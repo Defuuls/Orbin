@@ -323,15 +323,7 @@ private fun appearanceAndPrivacyRows(settings: AppSettings): List<SettingItem> =
             options = CatalogMode.entries.map { it.label },
             selected = settings.catalogMode.ordinal,
         ),
-        SettingItem(
-            id = SettingIds.APP_INTERFACE,
-            label = "Interface",
-            value = settings.appInterface.interfaceLabel(),
-            kind = SettingKind.CHOICE,
-            options = AppInterface.entries.map { it.interfaceLabel() },
-            selected = settings.appInterface.ordinal,
-            hint = "Pulse is an experimental single-stream view for Home and threads",
-        ),
+        interfaceRow(settings),
         SettingItem(
             id = SettingIds.SHARP_PREVIEWS,
             label = "Sharp previews",
@@ -629,6 +621,17 @@ internal const val STRICT_DNS_HINT =
 internal const val OPEN_LINKS_IN_APP_HINT =
     "Pages open in Orbin's own browser. It uses the device's DNS, not encrypted DNS, and keeps sites' logins " +
         "until you clear local activity."
+
+private fun interfaceRow(settings: AppSettings): SettingItem =
+    SettingItem(
+        id = SettingIds.APP_INTERFACE,
+        label = "Interface",
+        value = settings.appInterface.interfaceLabel(),
+        kind = SettingKind.CHOICE,
+        options = AppInterface.entries.map { it.interfaceLabel() },
+        selected = settings.appInterface.ordinal,
+        hint = "Pulse is an experimental single-stream view for Home and threads",
+    )
 
 private fun AppInterface.interfaceLabel(): String =
     when (this) {

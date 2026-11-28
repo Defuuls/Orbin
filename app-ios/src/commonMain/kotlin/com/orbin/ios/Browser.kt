@@ -172,7 +172,7 @@ private val Route.catalogBoard: SiteBoard?
  * still running, so a slow thread cannot overwrite the one the reader opened next.
  * Navigation and loading actions share one back stack, loader cache, and app-lifetime scope.
  */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 class Browser(
     private val providers: List<ImageBoardProvider>,
     private val bookmarks: BookmarkRepository,

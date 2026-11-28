@@ -23,6 +23,7 @@ kotlin {
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)
+            implementation(libs.truth)
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.robolectric)
