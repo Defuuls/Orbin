@@ -630,16 +630,51 @@ private val PulseIosMediaSlots =
                 contentScale = ContentScale.Crop,
             )
         },
-        full = { media, _, modifier ->
-            val model = if (media.video) media.previewUrl.takeIf { it.isNotBlank() } else media.sourceUrl
+        full = { media, active, modifier -> PulseIosFullMedia(media, active, modifier) },
+    )
+
+@Composable
+private fun PulseIosFullMedia(
+    media: com.orbin.uipulse.PulseMediaUi,
+    active: Boolean,
+    modifier: Modifier,
+) {
+    val still = media.previewUrl.takeIf { it.isNotBlank() }
+    val source = safeExternalLink(media.sourceUrl)
+    val ext =
+        source
+            ?.substringBefore('?')
+            ?.substringBefore('#')
+            ?.substringAfterLast('.', "")
+            ?.lowercase()
+            .orEmpty()
+    when {
+        media.video && active && source != null && ext in PULSE_IOS_NATIVE_VIDEO_EXTS ->
+            NativePlayer(
+                url = source,
+                active = active,
+                loop = true,
+                modifier = modifier,
+                autoPlay = true,
+            )
+        media.video && active && source != null && ext == "webm" && supportsWebM ->
+            NativeWebMPlayer(
+                url = source,
+                modifier = modifier,
+                active = active,
+                autoPlay = true,
+            )
+        else ->
             AsyncImage(
-                model = model,
+                model = if (media.video) still else media.sourceUrl,
                 contentDescription = null,
                 modifier = modifier,
                 contentScale = ContentScale.Fit,
             )
-        },
-    )
+    }
+}
+
+private val PULSE_IOS_NATIVE_VIDEO_EXTS = setOf("mp4", "m4v", "mov", "mp3", "m4a", "aac", "wav")
 
 @Composable
 private fun pulseIosMediaLabels(): PulseMediaLabels {
