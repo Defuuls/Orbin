@@ -530,10 +530,13 @@ private fun PulseIosShell(screen: PulseIosScreen) {
         runById(best)
     }
 
+    val activeFilter = command.trim().takeIf { it.isNotEmpty() && !it.startsWith("/") }
+    val summary = if (activeFilter == null) screen.summary else "${screen.summary} · \"$activeFilter\""
+
     Surface(modifier = Modifier.fillMaxSize()) {
         PulseStream(
             lensName = screen.title,
-            summary = screen.summary,
+            summary = summary,
             controlsLabel = stringResource(Res.string.pulse_controls_hold),
             lines = view.lines,
             onLineClick = screen.onLineClick,

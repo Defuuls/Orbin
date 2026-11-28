@@ -125,10 +125,13 @@ internal fun PulseShell(screen: PulseScreen) {
         runById(best)
     }
 
+    val activeFilter = command.trim().takeIf { it.isNotEmpty() && !it.startsWith("/") }
+    val summary = if (activeFilter == null) screen.summary else "${screen.summary} · \"$activeFilter\""
+
     Surface(modifier = Modifier.fillMaxSize()) {
         PulseStream(
             lensName = screen.title,
-            summary = screen.summary,
+            summary = summary,
             controlsLabel = stringResource(R.string.pulse_controls_hold),
             lines = view.lines,
             onLineClick = screen.onLineClick,
