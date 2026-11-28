@@ -17,11 +17,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -63,6 +71,7 @@ fun PulseStream(
     val scope = rememberCoroutineScope()
     val currentLines = rememberUpdatedState(lines)
     val reportVisible = rememberUpdatedState(onVisibleLines)
+    var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(listState) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } }
             .distinctUntilChanged()
@@ -73,7 +82,14 @@ fun PulseStream(
             modifier
                 .fillMaxSize()
                 .testTag(PULSE_STREAM_TAG)
-                .pointerInput(onOpenControls) {
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.utf16CodePoint == '/'.code) {
+                        onOpenControls()
+                        true
+                    } else {
+                        false
+                    }
+                }.pointerInput(onOpenControls) {
                     detectTapGestures(onLongPress = { onOpenControls() })
                 },
     ) {
@@ -85,7 +101,14 @@ fun PulseStream(
                     unreadLabel = unreadLabel,
                     clip = clip,
                     media = media,
-                    onClick = { onLineClick(line.id) },
+                    expanded = expandedId == line.id,
+                    onClick = {
+                        if (line.actions.isEmpty()) {
+                            onLineClick(line.id)
+                        } else {
+                            expandedId = if (expandedId == line.id) null else line.id
+                        }
+                    },
                     onRef = { postNo ->
                         val index = lineIndexOfNumber(currentLines.value, postNo)
                         if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
@@ -131,15 +154,35 @@ private fun StreamLine(
     unreadLabel: String,
     clip: PulseClipAction?,
     media: PulseStreamMedia?,
+    expanded: Boolean,
     onClick: () -> Unit,
     onRef: (Long) -> Unit,
 ) {
     val shownMedia = if (media == null) emptyList() else line.media
-    if (line.body.isEmpty() && shownMedia.isEmpty()) {
-        TitleLine(line, unreadLabel, onClick)
-    } else {
-        PostLine(line, unreadLabel, clip, onClick, onRef) {
-            if (media != null && shownMedia.isNotEmpty()) PulseInlineMedia(shownMedia, media)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (line.body.isEmpty() && shownMedia.isEmpty()) {
+            TitleLine(line, unreadLabel, onClick)
+        } else {
+            PostLine(line, unreadLabel, clip, onClick, onRef) {
+                if (media != null && shownMedia.isNotEmpty()) PulseInlineMedia(shownMedia, media)
+            }
+        }
+        if (expanded && line.actions.isNotEmpty()) {
+            LineActions(line.actions)
+        }
+    }
+}
+
+@Composable
+private fun LineActions(actions: List<PulseLineAction>) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = EdgePadding, end = EdgePadding, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        actions.forEach { action ->
+            TextButton(onClick = action.onClick, modifier = Modifier.heightIn(min = LineMinHeight)) {
+                Text(action.label)
+            }
         }
     }
 }

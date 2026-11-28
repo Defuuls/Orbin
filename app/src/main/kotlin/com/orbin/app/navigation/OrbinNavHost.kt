@@ -280,11 +280,17 @@ fun OrbinNavHost(
         }
 
         composable<Route.Thread> { backStackEntry ->
+            val route = backStackEntry.toRoute<Route.Thread>()
             if (appInterface == AppInterface.PULSE) {
-                PulseThreadRoute(onBack = { navController.navigateUp() }, onOpenLens = openLens)
+                PulseThreadRoute(
+                    onBack = { navController.navigateUp() },
+                    onOpenLens = openLens,
+                    onOpenMedia = { index ->
+                        navController.navigate(Route.Gallery(route.provider, route.board, route.thread, index))
+                    },
+                )
                 return@composable
             }
-            val route = backStackEntry.toRoute<Route.Thread>()
             val mediaScrollIndex by
                 backStackEntry.savedStateHandle
                     .getStateFlow(THREAD_MEDIA_SCROLL_INDEX_KEY, NO_THREAD_MEDIA_SCROLL_INDEX)

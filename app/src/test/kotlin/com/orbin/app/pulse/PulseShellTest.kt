@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.google.common.truth.Truth.assertThat
 import com.orbin.core.model.stream.StreamLens
@@ -140,13 +141,26 @@ class PulseShellTest {
     }
 
     @Test
-    fun theKeyboardActionOnAPlainFilterJustClosesTheControls() {
+    fun theKeyboardActionOnAPlainFilterClosesTheControlsAndKeepsTheFilter() {
         show()
         openControls()
         composeRule.onNodeWithTag(PULSE_COMMAND_TAG).performTextReplacement("night")
         composeRule.onNodeWithTag(PULSE_COMMAND_TAG).performImeAction()
         composeRule.runOnIdle { assertThat(lensesOpened).isEmpty() }
         composeRule.onNodeWithText("Controls").assertDoesNotExist()
+        composeRule.onNodeWithText("Seed saving").assertDoesNotExist()
+        composeRule.onNodeWithText("Night service").assertExists()
+    }
+
+    @Test
+    fun closingControlsClearsACommand() {
+        show()
+        openControls()
+        composeRule.onNodeWithTag(PULSE_COMMAND_TAG).performTextReplacement("/saved")
+        composeRule.onNodeWithText("Close").performScrollTo().performClick()
+        composeRule.onNodeWithText("Controls").assertDoesNotExist()
+        openControls()
+        composeRule.onNodeWithTag(PULSE_COMMAND_TAG).assertExists()
         composeRule.onNodeWithText("Seed saving").assertExists()
     }
 }
