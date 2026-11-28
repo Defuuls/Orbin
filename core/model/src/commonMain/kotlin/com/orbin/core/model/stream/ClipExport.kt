@@ -27,7 +27,10 @@ object ClipExport {
 
     /** The host and path of [url] without its scheme, shortened, so a clip reads without opening it. */
     fun titleFor(url: String): String {
-        val bare = url.removePrefix(SCHEME).substringBefore('#').substringBefore('?').trimEnd('/')
+        val withoutScheme = url.removePrefix(SCHEME)
+        val withoutFragment = withoutScheme.substringBefore('#')
+        val withoutQuery = withoutFragment.substringBefore('?')
+        val bare = withoutQuery.trimEnd('/')
         return StreamText.clip(bare.ifEmpty { url }, TITLE_MAX)
     }
 

@@ -5,8 +5,8 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 import com.orbin.data.database.dao.BoardDao
-import com.orbin.data.database.dao.ClipDao
 import com.orbin.data.database.dao.BookmarkDao
+import com.orbin.data.database.dao.ClipDao
 import com.orbin.data.database.dao.DownloadDao
 import com.orbin.data.database.dao.HistoryDao
 import com.orbin.data.database.dao.MediaLibraryDao
@@ -16,8 +16,8 @@ import com.orbin.data.database.dao.SavedSearchDao
 import com.orbin.data.database.dao.SavedThreadDao
 import com.orbin.data.database.dao.ThreadMemoryDao
 import com.orbin.data.database.entity.BoardEntity
-import com.orbin.data.database.entity.ClipEntity
 import com.orbin.data.database.entity.BookmarkEntity
+import com.orbin.data.database.entity.ClipEntity
 import com.orbin.data.database.entity.DownloadEntity
 import com.orbin.data.database.entity.HistoryEntity
 import com.orbin.data.database.entity.MediaLibraryEntity

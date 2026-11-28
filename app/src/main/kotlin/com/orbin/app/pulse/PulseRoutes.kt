@@ -82,7 +82,8 @@ internal fun PulseThreadRoute(
     val memoryLoaded by viewModel.initialScrollLoaded.collectAsStateWithLifecycle()
     val success = state as? ThreadUiState.Success
     val clipLabel = stringResource(R.string.pulse_clip)
-    val source = success?.thread?.key?.let { "/${it.board.value}/ ${it.thread.value}" }.orEmpty()
+    val key = success?.thread?.key
+    val source = if (key == null) "" else "/${key.board.value}/ ${key.thread.value}"
     val posts =
         remember(success, anonymous, mediaFormat) {
             val words = PulseThreadWords(anonymous) { count -> mediaFormat.format(Locale.getDefault(), count) }

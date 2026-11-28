@@ -79,8 +79,7 @@ private fun withNeedsYou(
 }
 
 /** The stream id of the thread [key] names, or `null` when it cannot be addressed. */
-internal fun threadId(key: ThreadKey): String? =
-    StreamIds.thread(key.provider.value, key.board.value, key.thread.value)
+internal fun threadId(key: ThreadKey): String? = StreamIds.thread(key.provider.value, key.board.value, key.thread.value)
 
 private fun threadLine(
     board: Board,
