@@ -80,7 +80,6 @@ class PulseMappingTest {
     ) = PulseFeedBoard(
         board = Board(id = BoardId(board), title = title),
         threads = threads.toList().toImmutableList(),
-        threadLimitOverride = null,
     )
 
     @Test

@@ -95,7 +95,7 @@ class PulseIosTest {
         runTest {
             val key = ThreadKey(ProviderId("4chan"), BoardId("g"), ThreadId(42L))
             val bookmarks = FakeBookmarks()
-            bookmarks.upsertBookmark(
+            bookmarks.addBookmark(
                 Bookmark(
                     key = key,
                     title = "Linux rice",
