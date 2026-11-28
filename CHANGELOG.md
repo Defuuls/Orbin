@@ -6,6 +6,18 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [223-Anatase] - 2026-11-28
+
+### Added
+- Orbin-Pulse (experimental): enable the new single-stream interface in Settings -> Interface -> Pulse on Android, iPhone, and iPad.
+- In-stream lenses and command palette: long-press, press `/`, or tap Menu for centered controls, stream filtering, and switching between Home, Watched, Feeds, Saved, History, Clips, and Settings.
+- Link clipping and export: clip links from post text or threads (capped at 500 newest on device), copy or remove clips in place, and export clips as plain text or Markdown.
+- Pulse thread reading and media: post references, greentext, unread/needs-you indicators, Watch/Save/Clip/Mark-all-read commands, inline media previews, fullscreen viewer, and latest-100 windowing for long threads.
+
+### Changed
+- Stream lines animate reordering and in-place action expansion, with hairline dividers, auto-focused command input, and active filter indicators.
+
+
 ### Added
 - Android, Pulse interface: a thread now shows each post's text line by line, with greentext and tappable `>>` references that scroll to the post they name. Unread replies carry a NEW label and clear as you read them, and watched threads with new replies come first in Home, marked with their count.
 - Android, Pulse interface: Watched, Saved, History and Clips are now lines of the stream itself instead of other screens. Tap [clip] beside a link in a thread to keep it; Clips lists them newest first, and the controls copy them as plain text or as a Markdown list. A link is only ever shown as text, and only well-formed `https` links can be clipped.
@@ -3349,7 +3361,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v222-Analcime...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v223-Anatase...HEAD
+[223-Anatase]: https://github.com/Defuuls/Orbin/compare/v222-Analcime...v223-Anatase
 [222-Analcime]: https://github.com/Defuuls/Orbin/compare/v221-Ammolite...v222-Analcime
 [221-Ammolite]: https://github.com/Defuuls/Orbin/compare/v220-Ametrine...v221-Ammolite
 [220-Ametrine]: https://github.com/Defuuls/Orbin/compare/v219-Amethyst...v220-Ametrine
