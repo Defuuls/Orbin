@@ -71,6 +71,8 @@ fun PulseStream(
     onVisibleLines: (List<String>) -> Unit = {},
     clip: PulseClipAction? = null,
     media: PulseStreamMedia? = null,
+    siteLabel: String? = null,
+    onCycleSite: (() -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -104,6 +106,8 @@ fun PulseStream(
             controlsLabel = controlsLabel,
             onOpenControls = onOpenControls,
             onScrollToTop = { scope.launch { listState.animateScrollToItem(0) } },
+            siteLabel = siteLabel,
+            onCycleSite = onCycleSite,
         )
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
             items(lines, key = { it.id }) { line ->
@@ -142,6 +146,8 @@ private fun StreamStrip(
     controlsLabel: String,
     onOpenControls: () -> Unit,
     onScrollToTop: () -> Unit,
+    siteLabel: String? = null,
+    onCycleSite: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = EdgePadding, end = 4.dp),
@@ -166,6 +172,11 @@ private fun StreamStrip(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             )
+        }
+        if (siteLabel != null && onCycleSite != null) {
+            TextButton(onClick = onCycleSite, modifier = Modifier.heightIn(min = TouchMinHeight)) {
+                Text(siteLabel)
+            }
         }
         TextButton(onClick = onOpenControls, modifier = Modifier.heightIn(min = TouchMinHeight)) {
             Text(controlsLabel)

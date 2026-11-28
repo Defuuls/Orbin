@@ -4,6 +4,7 @@ import com.orbin.core.model.stream.CommandRanking
 import com.orbin.core.model.stream.PaletteCommand
 import com.orbin.core.model.stream.PaletteInput
 import com.orbin.core.model.stream.StreamFilter
+import com.orbin.core.model.stream.StreamIds
 import com.orbin.core.model.stream.StreamLens
 import com.orbin.uipulse.PulseCommandUi
 import com.orbin.uipulse.PulseLineUi
@@ -69,6 +70,45 @@ fun windowThreadLines(
     showAll: Boolean,
     window: Int = PULSE_LATEST_WINDOW,
 ): List<PulseLineUi> = if (showAll || lines.size <= window) lines else lines.takeLast(window)
+
+/** Pure site-cycling and filtering over thread lines in the stream. */
+object PulseSiteFilter {
+    fun sitesIn(lines: List<PulseLineUi>): List<String> =
+        lines.mapNotNull { StreamIds.parseThread(it.id)?.provider }.distinct()
+
+    fun filter(
+        lines: List<PulseLineUi>,
+        site: String?,
+    ): List<PulseLineUi> = if (site == null) lines else lines.filter { StreamIds.parseThread(it.id)?.provider == site }
+
+    fun nextSite(
+        sites: List<String>,
+        current: String?,
+    ): String? {
+        if (sites.size <= 1) return null
+        val index = if (current == null) -1 else sites.indexOf(current)
+        return if (index + 1 >= sites.size) null else sites[index + 1]
+    }
+
+    fun label(site: String?): String =
+        when (site) {
+            null -> "All"
+            "fourchan" -> "4chan"
+            "bbwchan" -> "BBWChan"
+            else -> site
+        }
+
+    fun commands(
+        sites: List<String>,
+        onSelect: (String?) -> Unit,
+    ): List<PulseExtraCommand> {
+        if (sites.size <= 1) return emptyList()
+        return listOf(PulseExtraCommand("site:all", label(null), listOf("site", "all")) { onSelect(null) }) +
+            sites.map { site ->
+                PulseExtraCommand("site:$site", label(site), listOf("site", site)) { onSelect(site) }
+            }
+    }
+}
 
 /** What the stream shows for what is typed in the controls. */
 data class PulseView(
