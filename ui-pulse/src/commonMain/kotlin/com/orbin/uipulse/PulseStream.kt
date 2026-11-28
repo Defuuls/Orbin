@@ -59,7 +59,7 @@ fun PulseStream(
     summary: String,
     controlsLabel: String,
     lines: List<PulseLineUi>,
-    onLineClick: (String) -> Unit,
+    onLineClick: ((String) -> Unit)?,
     onOpenControls: () -> Unit,
     modifier: Modifier = Modifier,
     unreadLabel: String = "",
@@ -96,19 +96,23 @@ fun PulseStream(
         StreamStrip(lensName, summary, controlsLabel, onOpenControls)
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
             items(lines, key = { it.id }) { line ->
+                val lineClick: (() -> Unit)? =
+                    when {
+                        line.actions.isNotEmpty() -> {
+                            { expandedId = if (expandedId == line.id) null else line.id }
+                        }
+                        onLineClick != null -> {
+                            { onLineClick(line.id) }
+                        }
+                        else -> null
+                    }
                 StreamLine(
                     line = line,
                     unreadLabel = unreadLabel,
                     clip = clip,
                     media = media,
                     expanded = expandedId == line.id,
-                    onClick = {
-                        if (line.actions.isEmpty()) {
-                            onLineClick(line.id)
-                        } else {
-                            expandedId = if (expandedId == line.id) null else line.id
-                        }
-                    },
+                    onClick = lineClick,
                     onRef = { postNo ->
                         val index = lineIndexOfNumber(currentLines.value, postNo)
                         if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
@@ -155,13 +159,13 @@ private fun StreamLine(
     clip: PulseClipAction?,
     media: PulseStreamMedia?,
     expanded: Boolean,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     onRef: (Long) -> Unit,
 ) {
     val shownMedia = if (media == null) emptyList() else line.media
     Column(modifier = Modifier.fillMaxWidth()) {
         if (line.body.isEmpty() && shownMedia.isEmpty()) {
-            TitleLine(line, unreadLabel, onClick)
+            TitleLine(line, unreadLabel, onClick ?: {})
         } else {
             PostLine(line, unreadLabel, clip, onClick, onRef) {
                 if (media != null && shownMedia.isNotEmpty()) PulseInlineMedia(shownMedia, media)
@@ -252,17 +256,18 @@ private fun PostLine(
     line: PulseLineUi,
     unreadLabel: String,
     clip: PulseClipAction?,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     onRef: (Long) -> Unit,
     after: @Composable () -> Unit = {},
 ) {
     val accent = if (line.unread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     val refStyle = SpanStyle(color = MaterialTheme.colorScheme.primary)
+    val tapModifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
+                .then(tapModifier)
                 .padding(horizontal = EdgePadding, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

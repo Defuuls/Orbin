@@ -3,6 +3,7 @@ package com.orbin.uipulse
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -252,5 +253,24 @@ class PulseScreensTest {
             onBack = onBack,
             onDismiss = {},
         )
+    }
+
+    @Test
+    fun postLineWithoutOnLineClickIsNotClickable() {
+        val post =
+            PulseLineUi(
+                id = "p:7",
+                age = "1h",
+                title = "",
+                sub = "No.7 · Anon",
+                number = 7L,
+                body = listOf(PulseBodyLine(listOf(PulsePart.Text("read only")))),
+            )
+        composeRule.setContent {
+            MaterialTheme {
+                PulseStream("Thread", "1 post", "Menu", listOf(post), onLineClick = null, onOpenControls = {})
+            }
+        }
+        composeRule.onNodeWithText("read only").assertHasNoClickAction()
     }
 }
