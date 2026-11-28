@@ -4,9 +4,9 @@ Privacy-focused, read-only **Android & iOS imageboard browser** built with Kotli
 
 [Website](https://defuuls.github.io/Orbin/) · [Architecture](docs/architecture/README.md) · [Developer Guide](docs/wiki/Developer-Guide.md) · [iOS Build](docs/ios.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [License](LICENSE)
 
-**Current release:** [222 — Analcime](https://github.com/Defuuls/Orbin/releases/tag/v222-Analcime)
+**Current release:** [223 — Anatase](https://github.com/Defuuls/Orbin/releases/tag/v223-Anatase)
 
-**What's new in 222:** Links open in Orbin's own browser on Android, iPhone and iPad.
+**What's new in 223:** Orbin-Pulse arrives as an opt-in single-stream interface on Android, iPhone, and iPad.
 
 ## Orbin-Pulse (New UI)
 
