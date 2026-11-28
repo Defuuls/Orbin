@@ -1,4 +1,4 @@
-package com.orbin.app.pulse
+package com.orbin.core.reader.pulse
 
 import com.google.common.truth.Truth.assertThat
 import com.orbin.core.model.stream.StreamLens

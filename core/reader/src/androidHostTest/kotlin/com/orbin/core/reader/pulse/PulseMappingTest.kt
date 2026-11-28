@@ -1,4 +1,4 @@
-package com.orbin.app.pulse
+package com.orbin.core.reader.pulse
 
 import com.google.common.truth.Truth.assertThat
 import com.orbin.core.model.Board
@@ -16,7 +16,6 @@ import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.ThreadStats
-import com.orbin.feature.home.SubscribedBoardFeed
 import com.orbin.uipulse.PulsePart
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -78,7 +77,7 @@ class PulseMappingTest {
         board: String,
         title: String,
         vararg threads: CatalogThread,
-    ) = SubscribedBoardFeed(
+    ) = PulseFeedBoard(
         board = Board(id = BoardId(board), title = title),
         threads = threads.toList().toImmutableList(),
         threadLimitOverride = null,

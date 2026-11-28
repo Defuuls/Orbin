@@ -2,6 +2,7 @@ package com.orbin.app.pulse
 
 import com.google.common.truth.Truth.assertThat
 import com.orbin.core.model.stream.StreamLens
+import com.orbin.core.reader.pulse.PulseLenses
 import com.orbin.uinext.components.NextDestination
 import org.junit.Test
 

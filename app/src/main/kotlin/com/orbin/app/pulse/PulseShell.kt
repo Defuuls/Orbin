@@ -13,6 +13,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.orbin.app.R
 import com.orbin.core.model.stream.StreamLens
+import com.orbin.core.reader.pulse.PulseAction
+import com.orbin.core.reader.pulse.PulseCommandWords
+import com.orbin.core.reader.pulse.PulseLenses
+import com.orbin.core.reader.pulse.pulseCommands
+import com.orbin.core.reader.pulse.pulseView
+import com.orbin.core.reader.pulse.resolveAction
+import com.orbin.core.reader.pulse.submitAction
 import com.orbin.uipulse.PulseClipAction
 import com.orbin.uipulse.PulseControls
 import com.orbin.uipulse.PulseControlsLabels

@@ -114,6 +114,7 @@ private fun startApp(): StartedApp {
             threadMemory = graph.threadMemory,
             threadCopies = graph.savedThreads,
             networkMonitor = IosNetworkMonitor(),
+            clipsRepository = graph.clips,
         )
     // Saving files from threads, and the Downloads tab's list, through the same client and database.
     val managedMedia = IosManagedMediaFiles()
