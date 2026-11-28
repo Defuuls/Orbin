@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import org.junit.Assert.assertEquals
@@ -237,14 +238,14 @@ class PulseMediaTest {
     @Test
     fun manyAttachmentsShowTheFirstFewAndOpenTheRest() {
         val opened = mutableListOf<String>()
-        val items = (1..6).map { media("m$it") }.toTypedArray()
+        val items = (1..6).map { media("m$it") }
         composeRule.setContent {
             MaterialTheme {
                 PulseStream(
                     "Thread",
                     "1 post",
                     "Menu",
-                    listOf(post(1, *items)),
+                    listOf(post(1).copy(media = items)),
                     onLineClick = {},
                     onOpenControls = {},
                     media = hostMedia(onOpen = { opened += it }),
@@ -252,7 +253,7 @@ class PulseMediaTest {
             }
         }
         composeRule.onNodeWithTag(pulseMediaTag("m5")).assertDoesNotExist()
-        composeRule.onNodeWithText("+2 more").performClick()
+        composeRule.onNodeWithText("+2 more").performScrollTo().performClick()
         assertEquals(listOf("m5"), opened)
     }
 
