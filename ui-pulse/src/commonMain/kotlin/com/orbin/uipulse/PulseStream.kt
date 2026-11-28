@@ -55,6 +55,7 @@ fun PulseStream(
     modifier: Modifier = Modifier,
     unreadLabel: String = "",
     onVisibleLines: (List<String>) -> Unit = {},
+    clip: PulseClipAction? = null,
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -80,6 +81,7 @@ fun PulseStream(
                 StreamLine(
                     line = line,
                     unreadLabel = unreadLabel,
+                    clip = clip,
                     onClick = { onLineClick(line.id) },
                     onRef = { postNo ->
                         val index = lineIndexOfNumber(currentLines.value, postNo)
@@ -124,13 +126,14 @@ private fun StreamStrip(
 private fun StreamLine(
     line: PulseLineUi,
     unreadLabel: String,
+    clip: PulseClipAction?,
     onClick: () -> Unit,
     onRef: (Long) -> Unit,
 ) {
     if (line.body.isEmpty()) {
         TitleLine(line, unreadLabel, onClick)
     } else {
-        PostLine(line, unreadLabel, onClick, onRef)
+        PostLine(line, unreadLabel, clip, onClick, onRef)
     }
 }
 
@@ -195,6 +198,7 @@ private fun UnreadLabel(label: String) {
 private fun PostLine(
     line: PulseLineUi,
     unreadLabel: String,
+    clip: PulseClipAction?,
     onClick: () -> Unit,
     onRef: (Long) -> Unit,
 ) {
@@ -230,7 +234,7 @@ private fun PostLine(
         }
         line.body.forEach { bodyLine ->
             Text(
-                text = annotateBody(bodyLine, refStyle, onRef),
+                text = annotateBody(bodyLine, refStyle, clip, onRef),
                 style = MaterialTheme.typography.bodyMedium,
                 color =
                     if (bodyLine.quote) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,

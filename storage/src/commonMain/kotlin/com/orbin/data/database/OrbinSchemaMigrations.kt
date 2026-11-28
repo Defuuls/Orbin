@@ -139,5 +139,15 @@ object OrbinSchemaMigrations {
                         "ALTER TABLE `bookmarks` ADD COLUMN `statusCheckedAtMillis` INTEGER NOT NULL DEFAULT 0",
                     ),
             ),
+            OrbinSchemaMigration(
+                startVersion = 9,
+                endVersion = 10,
+                statements =
+                    listOf(
+                        "CREATE TABLE IF NOT EXISTS `clips` (" +
+                            "`url` TEXT NOT NULL, `title` TEXT NOT NULL, `source` TEXT NOT NULL, " +
+                            "`createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`url`))",
+                    ),
+            ),
         )
 }

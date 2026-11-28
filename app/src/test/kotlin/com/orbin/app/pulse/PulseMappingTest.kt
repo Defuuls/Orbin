@@ -315,12 +315,22 @@ class PulseMappingTest {
     }
 
     @Test
-    fun aLinkIsShownAsPlainTextNeverALink() {
-        val lines = body("see https://example.com/a. ok")
-        val parts = lines.single().parts
-        assertThat(parts.none { it is PulsePart.Ref }).isTrue()
-        val shown = parts.filterIsInstance<PulsePart.Text>().map { it.value }
-        assertThat(shown.joinToString("")).isEqualTo("see https://example.com/a. ok")
+    fun aLinkKeepsItsAddressWithoutItsTrailingPunctuation() {
+        val parts = body("see https://example.com/a. ok").single().parts
+
+        assertThat(parts)
+            .containsExactly(
+                PulsePart.Text("see "),
+                PulsePart.Link("https://example.com/a"),
+                PulsePart.Text(". ok"),
+            ).inOrder()
+    }
+
+    @Test
+    fun anUnsafeLinkStaysPlainText() {
+        val parts = body("see http://example.com/a and javascript:alert(1)").single().parts
+
+        assertThat(parts.none { it is PulsePart.Link }).isTrue()
     }
 
     @Test

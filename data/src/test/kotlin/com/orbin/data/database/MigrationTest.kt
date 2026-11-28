@@ -97,14 +97,35 @@ class MigrationTest {
         migrated.close()
     }
 
+    @Test
+    fun migrate9To10AddsAnEmptyClipsTableAndKeepsBookmarks() {
+        val previous = migrationTestHelper.createDatabase(9)
+        previous.execSQL(
+            "INSERT INTO bookmarks(provider, board, thread, title, thumbnailUrl, createdAtMillis, " +
+                "isWatched, lastSeenReplyCount, latestReplyCount, isThreadDead, availability, statusCheckedAtMillis) " +
+                "VALUES('fourchan', 'g', 7, 'Kept', NULL, 1, 1, 0, 0, 0, 'UNKNOWN', 0)",
+        )
+        previous.close()
+        val migrated = migrationTestHelper.runMigrationsAndValidate(10, listOf(MIGRATION_9_10))
+        migrated.prepare("SELECT COUNT(*) FROM clips").use { row ->
+            org.junit.Assert.assertTrue(row.step())
+            org.junit.Assert.assertEquals(0L, row.getLong(0))
+        }
+        migrated.prepare("SELECT title FROM bookmarks").use { row ->
+            org.junit.Assert.assertTrue(row.step())
+            org.junit.Assert.assertEquals("Kept", row.getText(0))
+        }
+        migrated.close()
+    }
+
     /** The full chain a v2 install actually walks through when it upgrades straight to current. */
     @Test
-    fun migrateAllTheWayFrom2To9() {
+    fun migrateAllTheWayFrom2To10() {
         migrationTestHelper.createDatabase(2).close()
 
         migrationTestHelper
             .runMigrationsAndValidate(
-                9,
+                10,
                 listOf(
                     MIGRATION_2_3,
                     MIGRATION_3_4,
@@ -113,6 +134,7 @@ class MigrationTest {
                     MIGRATION_6_7,
                     MIGRATION_7_8,
                     MIGRATION_8_9,
+                    MIGRATION_9_10,
                 ),
             ).close()
     }

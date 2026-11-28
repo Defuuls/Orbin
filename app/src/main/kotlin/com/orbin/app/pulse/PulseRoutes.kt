@@ -1,19 +1,24 @@
 package com.orbin.app.pulse
 
+import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbin.app.R
+import com.orbin.core.model.stream.ClipExport
 import com.orbin.core.model.stream.StreamIds
 import com.orbin.core.model.stream.StreamLens
 import com.orbin.feature.home.SubscribedFeedUiState
 import com.orbin.feature.home.SubscribedFeedViewModel
 import com.orbin.feature.thread.ThreadUiState
 import com.orbin.feature.thread.ThreadViewModel
+import com.orbin.uipulse.PulseClipAction
 import com.orbin.uipulse.PulseLineUi
 import java.util.Locale
 
@@ -68,6 +73,7 @@ internal fun PulseThreadRoute(
     onBack: () -> Unit,
     onOpenLens: (StreamLens) -> Unit,
     viewModel: ThreadViewModel = hiltViewModel(),
+    libraryViewModel: PulseLibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val anonymous = stringResource(R.string.pulse_anonymous)
@@ -75,6 +81,8 @@ internal fun PulseThreadRoute(
     val memory by viewModel.readerMemory.collectAsStateWithLifecycle()
     val memoryLoaded by viewModel.initialScrollLoaded.collectAsStateWithLifecycle()
     val success = state as? ThreadUiState.Success
+    val clipLabel = stringResource(R.string.pulse_clip)
+    val source = success?.thread?.key?.let { "/${it.board.value}/ ${it.thread.value}" }.orEmpty()
     val posts =
         remember(success, anonymous, mediaFormat) {
             val words = PulseThreadWords(anonymous) { count -> mediaFormat.format(Locale.getDefault(), count) }
@@ -104,9 +112,127 @@ internal fun PulseThreadRoute(
             onBack = onBack,
             onOpenLens = onOpenLens,
             onVisibleLines = { ids -> viewModel.markVisible(visiblePostNumbers(ids)) },
+            clip = PulseClipAction(label = clipLabel) { url -> libraryViewModel.clip(url, source) },
         ),
     )
 }
+
+/** One of the lenses that list what the reader keeps, as lines of the same stream. */
+@Composable
+internal fun PulseLensRoute(
+    lens: StreamLens,
+    onOpenThread: (provider: String, board: String, thread: Long, title: String) -> Unit,
+    onOpenLens: (StreamLens) -> Unit,
+    onBack: () -> Unit,
+    viewModel: PulseLibraryViewModel = hiltViewModel(),
+) {
+    val context = LocalContext.current
+    val copied = stringResource(R.string.pulse_clips_copied)
+    val content = lensContent(lens, viewModel)
+
+    fun copy(
+        label: String,
+        text: String,
+    ) {
+        if (text.isEmpty()) return
+        context.copyToClipboard(label, text)
+        Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+    }
+    PulseShell(
+        PulseScreen(
+            title = stringResource(lensTitle(lens)),
+            summary = content.summary,
+            lines = content.lines,
+            selectedLens = lens,
+            showBack = true,
+            onLineClick = { id ->
+                if (lens == StreamLens.Clips) {
+                    StreamIds.parseClip(id)?.let { copy("Orbin link", it) }
+                } else {
+                    openThreadLine(id, content.lines, onOpenThread)
+                }
+            },
+            onRefresh = {},
+            onBack = onBack,
+            onOpenLens = onOpenLens,
+            onCopyClips =
+                if (lens == StreamLens.Clips) {
+                    { markdown ->
+                        val clips = viewModel.clips.value
+                        val text = if (markdown) ClipExport.markdown(clips) else ClipExport.plainText(clips)
+                        copy("Orbin clips", text)
+                    }
+                } else {
+                    null
+                },
+        ),
+    )
+}
+
+private class LensContent(
+    val lines: List<PulseLineUi>,
+    val summary: String,
+)
+
+@Composable
+private fun lensContent(
+    lens: StreamLens,
+    viewModel: PulseLibraryViewModel,
+): LensContent =
+    when (lens) {
+        StreamLens.Watched -> {
+            val items by viewModel.watched.collectAsStateWithLifecycle()
+            val lines = remember(items) { watchedLines(items, System.currentTimeMillis()) }
+            threadsContent(lines, R.string.pulse_empty_watched)
+        }
+        StreamLens.Saved -> {
+            val items by viewModel.savedThreads.collectAsStateWithLifecycle()
+            val lines = remember(items) { savedLines(items, System.currentTimeMillis()) }
+            threadsContent(lines, R.string.pulse_empty_saved)
+        }
+        StreamLens.Clips -> {
+            val items by viewModel.clips.collectAsStateWithLifecycle()
+            val lines = remember(items) { clipLines(items, System.currentTimeMillis()) }
+            LensContent(
+                lines = lines,
+                summary =
+                    if (lines.isEmpty()) {
+                        stringResource(R.string.pulse_empty_clips)
+                    } else {
+                        pluralStringResource(R.plurals.pulse_summary_clips, lines.size, lines.size)
+                    },
+            )
+        }
+        else -> {
+            val items by viewModel.visited.collectAsStateWithLifecycle()
+            val lines = remember(items) { historyLines(items, System.currentTimeMillis()) }
+            threadsContent(lines, R.string.pulse_empty_history)
+        }
+    }
+
+@Composable
+private fun threadsContent(
+    lines: List<PulseLineUi>,
+    @StringRes empty: Int,
+): LensContent =
+    LensContent(
+        lines = lines,
+        summary =
+            if (lines.isEmpty()) {
+                stringResource(empty)
+            } else {
+                pluralStringResource(R.plurals.pulse_summary_threads, lines.size, lines.size)
+            },
+    )
+
+@StringRes
+private fun lensTitle(lens: StreamLens): Int =
+    when (lens) {
+        StreamLens.Watched -> R.string.pulse_lens_watched
+        StreamLens.Saved -> R.string.pulse_lens_saved
+        StreamLens.Clips -> R.string.pulse_lens_clips
+        else -> R.string.pulse_lens_history
+    }
 
 private fun openThreadLine(
     id: String,

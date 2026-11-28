@@ -12,6 +12,12 @@ sealed interface Route {
     @Serializable
     data object NextFeed : Route
 
+    /** A Pulse lens listed in the stream itself (Watched, Saved, History or Clips), by its lens id. */
+    @Serializable
+    data class PulseLens(
+        val lens: String,
+    ) : Route
+
     @Serializable
     data object BoardGallery : Route
 

@@ -13,6 +13,7 @@ import com.orbin.domain.repository.BoardPreferencesRepository
 import com.orbin.domain.repository.BoardRepository
 import com.orbin.domain.repository.BookmarkRepository
 import com.orbin.domain.repository.CatalogRepository
+import com.orbin.domain.repository.ClipRepository
 import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.MediaLibraryRepository
 import com.orbin.domain.repository.SavedThreadRepository
@@ -114,6 +115,9 @@ object SharedGraphModule {
 
     @Provides
     fun providesSearchRepository(graph: SharedGraph): SearchRepository = graph.search
+
+    @Provides
+    fun providesClipRepository(graph: SharedGraph): ClipRepository = graph.clips
 
     @Provides
     fun providesSettingsRepository(graph: SharedGraph): SettingsRepository = graph.settings

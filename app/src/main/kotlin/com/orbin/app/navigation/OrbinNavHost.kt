@@ -23,6 +23,8 @@ import androidx.navigation.toRoute
 import com.orbin.app.LocalOrbinSnackbarHostState
 import com.orbin.app.R
 import com.orbin.app.pulse.PulseHomeRoute
+import com.orbin.app.pulse.PulseLensRoute
+import com.orbin.app.pulse.PulseStreamLenses
 import com.orbin.app.pulse.PulseThreadRoute
 import com.orbin.app.pulse.destination
 import com.orbin.core.model.AppInterface
@@ -80,10 +82,17 @@ fun OrbinNavHost(
         navController.openPrimaryDestination(destination, library)
     }
     val openLens: (StreamLens) -> Unit = { lens ->
-        when (val destination = lens.destination()) {
-            null -> Unit
-            NextDestination.SETTINGS -> openPrimary(destination)
-            else -> onDestination(destination)
+        if (lens in PulseStreamLenses) {
+            navController.navigate(Route.PulseLens(lens.id)) {
+                popUpTo<Route.PulseLens> { inclusive = true }
+                launchSingleTop = true
+            }
+        } else {
+            when (val destination = lens.destination()) {
+                null -> Unit
+                NextDestination.SETTINGS -> openPrimary(destination)
+                else -> onDestination(destination)
+            }
         }
     }
     val pickBoard: (String, String, String) -> Unit = { provider, board, title ->
@@ -100,6 +109,17 @@ fun OrbinNavHost(
     ) {
         // Home is a thread source like Watched or Saved: on a tablet the feed stays on the left
         // and the thread it opens takes the right, instead of the thread covering the feed.
+        composable<Route.PulseLens> { backStackEntry ->
+            val lens = StreamLens.fromId(backStackEntry.toRoute<Route.PulseLens>().lens)
+            if (lens != null && lens in PulseStreamLenses) {
+                PulseLensRoute(
+                    lens = lens,
+                    onOpenThread = openThread,
+                    onOpenLens = openLens,
+                    onBack = { navController.navigateUp() },
+                )
+            }
+        }
         composable<Route.NextFeed> { backStackEntry ->
             if (appInterface == AppInterface.PULSE) {
                 PulseHomeRoute(onOpenThread = openThread, onOpenLens = openLens)

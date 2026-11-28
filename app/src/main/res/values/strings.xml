@@ -71,7 +71,17 @@
     <string name="pulse_lens_home">Home</string>
     <string name="pulse_lens_watched">Watched</string>
     <string name="pulse_lens_saved">Saved</string>
+    <string name="pulse_lens_history">History</string>
+    <string name="pulse_lens_clips">Clips</string>
     <string name="pulse_lens_settings">Settings</string>
+    <string name="pulse_clip">clip</string>
+    <string name="pulse_copy_text">Copy clips as text</string>
+    <string name="pulse_copy_markdown">Copy clips as Markdown</string>
+    <string name="pulse_clips_copied">Copied</string>
+    <string name="pulse_empty_watched">Nothing watched yet. Watch a thread to follow its replies here.</string>
+    <string name="pulse_empty_saved">Nothing saved yet.</string>
+    <string name="pulse_empty_history">Nothing opened yet.</string>
+    <string name="pulse_empty_clips">No clips yet. Tap [clip] beside a link in a thread.</string>
     <string name="pulse_thread">Thread</string>
     <string name="pulse_loading">Loading…</string>
     <string name="pulse_empty_feed">No threads yet. Follow boards from the Coral interface in Settings.</string>
@@ -83,6 +93,10 @@
     <plurals name="pulse_summary_threads">
         <item quantity="one">%1$d thread</item>
         <item quantity="other">%1$d threads</item>
+    </plurals>
+    <plurals name="pulse_summary_clips">
+        <item quantity="one">%1$d clip</item>
+        <item quantity="other">%1$d clips</item>
     </plurals>
     <plurals name="pulse_summary_posts">
         <item quantity="one">%1$d post</item>

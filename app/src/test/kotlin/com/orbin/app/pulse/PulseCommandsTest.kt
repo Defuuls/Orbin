@@ -6,7 +6,8 @@ import com.orbin.uipulse.PulseLineUi
 import org.junit.Test
 
 class PulseCommandsTest {
-    private val words = PulseCommandWords("Refresh", "Back", { it.label })
+    private val words =
+        PulseCommandWords("Refresh", "Back", { it.label }, copyText = "Copy as text", copyMarkdown = "Copy as Markdown")
     private val lines =
         listOf(
             PulseLineUi(id = "t:a|g|1", age = "1h", title = "Seed saving", sub = "/g/ · Garden", trailing = "7"),
@@ -16,10 +17,10 @@ class PulseCommandsTest {
     @Test
     fun commandsListRefreshBackOnlyWhenThereIsSomewhereToGoBackToAndEveryLens() {
         assertThat(pulseCommands(showBack = false, words).map { it.id })
-            .containsExactly("refresh", "home", "watched", "saved", "settings")
+            .containsExactly("refresh", "home", "watched", "saved", "history", "clips", "settings")
             .inOrder()
         assertThat(pulseCommands(showBack = true, words).map { it.id })
-            .containsExactly("refresh", "back", "home", "watched", "saved", "settings")
+            .containsExactly("refresh", "back", "home", "watched", "saved", "history", "clips", "settings")
             .inOrder()
     }
 
@@ -30,7 +31,8 @@ class PulseCommandsTest {
         assertThat(resolveAction("back", showBack = false)).isNull()
         assertThat(resolveAction("settings", showBack = false))
             .isEqualTo(PulseAction.OpenLens(StreamLens.Settings))
-        assertThat(resolveAction("clips", showBack = false)).isNull()
+        assertThat(resolveAction("clips", showBack = false)).isEqualTo(PulseAction.OpenLens(StreamLens.Clips))
+        assertThat(resolveAction("history", showBack = false)).isEqualTo(PulseAction.OpenLens(StreamLens.History))
         assertThat(resolveAction("feeds", showBack = false)).isNull()
         assertThat(resolveAction("nonsense", showBack = false)).isNull()
         assertThat(resolveAction(null, showBack = false)).isNull()
@@ -65,7 +67,7 @@ class PulseCommandsTest {
 
     @Test
     fun aBareSlashSuggestsEveryCommand() {
-        assertThat(pulseView(lines, "/", pulseCommands(true, words)).suggestions).hasSize(6)
+        assertThat(pulseView(lines, "/", pulseCommands(true, words)).suggestions).hasSize(8)
     }
 
     @Test
@@ -89,5 +91,26 @@ class PulseCommandsTest {
         val commands = pulseCommands(true, words)
         assertThat(submitAction("/back", commands, showBack = false)).isNull()
         assertThat(submitAction("/back", commands, showBack = true)).isEqualTo(PulseAction.Back)
+    }
+
+    @Test
+    fun theCopyCommandsExistOnlyWhereClipsCanBeExported() {
+        assertThat(pulseCommands(false, words).map { it.id }).containsNoneOf("copy-text", "copy-markdown")
+        assertThat(pulseCommands(false, words, canExport = true).map { it.id })
+            .containsAtLeast("copy-text", "copy-markdown")
+        assertThat(resolveAction("copy-text", showBack = false, canExport = true))
+            .isEqualTo(PulseAction.CopyClips(markdown = false))
+        assertThat(resolveAction("copy-markdown", showBack = false, canExport = true))
+            .isEqualTo(PulseAction.CopyClips(markdown = true))
+        assertThat(resolveAction("copy-text", showBack = false)).isNull()
+        assertThat(resolveAction("copy-markdown", showBack = false, canExport = false)).isNull()
+    }
+
+    @Test
+    fun submittingACopyCommandRunsItOnlyWhereItIsOffered() {
+        val commands = pulseCommands(false, words, canExport = true)
+        assertThat(submitAction("/markdown", commands, showBack = false, canExport = true))
+            .isEqualTo(PulseAction.CopyClips(markdown = true))
+        assertThat(submitAction("/markdown", commands, showBack = false, canExport = false)).isNull()
     }
 }

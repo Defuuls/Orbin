@@ -14,6 +14,7 @@ data class ThreadRef(
 object StreamIds {
     private const val THREAD_PREFIX = "t:"
     private const val POST_PREFIX = "p:"
+    private const val CLIP_PREFIX = "c:"
     private const val SEPARATOR = '|'
     private const val THREAD_PARTS = 3
 
@@ -29,6 +30,15 @@ object StreamIds {
     }
 
     fun post(postNo: Long): String = "$POST_PREFIX$postNo"
+
+    /** The id of a clip line. Only a safe link has one, so the id is never an unvetted string. */
+    fun clip(url: String): String? = if (PostText.isSafeLink(url)) "$CLIP_PREFIX$url" else null
+
+    /** The link in a clip line's id, or `null` for any other id or an unsafe link. */
+    fun parseClip(id: String?): String? {
+        val url = id?.takeIf { it.startsWith(CLIP_PREFIX) }?.removePrefix(CLIP_PREFIX)
+        return url?.takeIf { PostText.isSafeLink(it) }
+    }
 
     /** The post number in a post line's id, or `null` for any other id. */
     fun parsePost(id: String?): Long? {

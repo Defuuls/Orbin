@@ -9,20 +9,34 @@ import com.orbin.uipulse.PulseCommandUi
 import com.orbin.uipulse.PulseLineUi
 
 /**
- * The lenses Pulse offers on Android today. Each opens the existing screen for that place, so
- * nothing is unreachable while the rest of Pulse is still being built.
+ * The lenses Pulse offers on Android today. Home and Settings open their existing screens; the
+ * rest are lines in the stream itself.
  */
 internal val PulseLenses: List<StreamLens> =
-    listOf(StreamLens.Home, StreamLens.Watched, StreamLens.Saved, StreamLens.Settings)
+    listOf(
+        StreamLens.Home,
+        StreamLens.Watched,
+        StreamLens.Saved,
+        StreamLens.History,
+        StreamLens.Clips,
+        StreamLens.Settings,
+    )
 
 internal const val COMMAND_REFRESH = "refresh"
 internal const val COMMAND_BACK = "back"
+internal const val COMMAND_COPY_TEXT = "copy-text"
+internal const val COMMAND_COPY_MARKDOWN = "copy-markdown"
 
 /** What a command or a lens button does. */
 internal sealed interface PulseAction {
     data object Refresh : PulseAction
 
     data object Back : PulseAction
+
+    /** Put the clips on the clipboard, as plain text or as a Markdown list. */
+    data class CopyClips(
+        val markdown: Boolean,
+    ) : PulseAction
 
     data class OpenLens(
         val lens: StreamLens,
@@ -34,6 +48,8 @@ internal class PulseCommandWords(
     val refresh: String,
     val back: String,
     val lensLabel: (StreamLens) -> String,
+    val copyText: String = "",
+    val copyMarkdown: String = "",
 )
 
 /** What the stream shows for what is typed in the controls. */
@@ -45,10 +61,15 @@ internal data class PulseView(
 internal fun pulseCommands(
     showBack: Boolean,
     words: PulseCommandWords,
+    canExport: Boolean = false,
 ): List<PaletteCommand> =
     buildList {
         add(PaletteCommand(COMMAND_REFRESH, words.refresh, listOf("reload", "update")))
         if (showBack) add(PaletteCommand(COMMAND_BACK, words.back, listOf("return")))
+        if (canExport) {
+            add(PaletteCommand(COMMAND_COPY_TEXT, words.copyText, listOf("export", "clipboard")))
+            add(PaletteCommand(COMMAND_COPY_MARKDOWN, words.copyMarkdown, listOf("export", "md")))
+        }
         PulseLenses.forEach { add(PaletteCommand(it.id, words.lensLabel(it))) }
     }
 
@@ -56,10 +77,13 @@ internal fun pulseCommands(
 internal fun resolveAction(
     id: String?,
     showBack: Boolean,
+    canExport: Boolean = false,
 ): PulseAction? =
     when {
         id == COMMAND_REFRESH -> PulseAction.Refresh
         id == COMMAND_BACK -> PulseAction.Back.takeIf { showBack }
+        id == COMMAND_COPY_TEXT -> PulseAction.CopyClips(markdown = false).takeIf { canExport }
+        id == COMMAND_COPY_MARKDOWN -> PulseAction.CopyClips(markdown = true).takeIf { canExport }
         else -> StreamLens.fromId(id)?.takeIf { it in PulseLenses }?.let { PulseAction.OpenLens(it) }
     }
 
@@ -90,7 +114,8 @@ internal fun submitAction(
     command: String,
     commands: List<PaletteCommand>,
     showBack: Boolean,
+    canExport: Boolean = false,
 ): PulseAction? {
     val input = CommandRanking.parseInput(command) as? PaletteInput.Command ?: return null
-    return CommandRanking.rank(commands, input.query).firstNotNullOfOrNull { resolveAction(it.id, showBack) }
+    return CommandRanking.rank(commands, input.query).firstNotNullOfOrNull { resolveAction(it.id, showBack, canExport) }
 }
