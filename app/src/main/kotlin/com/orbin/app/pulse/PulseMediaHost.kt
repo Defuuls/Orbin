@@ -7,8 +7,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.orbin.app.R
+import com.orbin.core.model.stream.PostText
 import com.orbin.media.image.OrbinAsyncImage
 import com.orbin.media.image.ZoomableImage
+import com.orbin.media.video.VideoPlayer
 import com.orbin.uipulse.PulseMediaLabels
 import com.orbin.uipulse.PulseMediaSlots
 import com.orbin.uipulse.PulseMediaUi
@@ -38,21 +40,30 @@ private fun PulseFullMedia(
     modifier: Modifier,
 ) {
     val still = media.previewUrl.takeIf { it.isNotBlank() }
-    if (media.video) {
-        OrbinAsyncImage(
-            url = still,
-            contentDescription = null,
-            modifier = modifier,
-            contentScale = ContentScale.Fit,
-        )
-    } else {
-        ZoomableImage(
-            url = media.sourceUrl,
-            contentDescription = null,
-            modifier = modifier,
-            placeholderUrl = still,
-            active = active,
-        )
+    val safeSource = media.sourceUrl.takeIf { PostText.isSafeLink(it) }
+    when {
+        media.video && active && safeSource != null ->
+            VideoPlayer(
+                url = safeSource,
+                modifier = modifier,
+                autoPlay = true,
+                active = active,
+            )
+        media.video ->
+            OrbinAsyncImage(
+                url = still,
+                contentDescription = null,
+                modifier = modifier,
+                contentScale = ContentScale.Fit,
+            )
+        else ->
+            ZoomableImage(
+                url = media.sourceUrl,
+                contentDescription = null,
+                modifier = modifier,
+                placeholderUrl = still,
+                active = active,
+            )
     }
 }
 
