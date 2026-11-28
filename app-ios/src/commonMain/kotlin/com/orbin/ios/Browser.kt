@@ -557,7 +557,8 @@ class Browser(
                 page == Route.Downloads ||
                 page == Route.History ||
                 page == Route.Watched ||
-                page is Route.BoardMedia,
+                page is Route.BoardMedia ||
+                page is Route.PulseLens,
         ) { "Not a page: $page" }
         _backStack.update { it + page }
         loadCurrent()
