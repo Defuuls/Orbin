@@ -4,7 +4,10 @@ import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -15,6 +18,8 @@ import com.orbin.core.model.shouldLoadSharpPreview
 import com.orbin.core.model.stream.ClipExport
 import com.orbin.core.model.stream.StreamIds
 import com.orbin.core.model.stream.StreamLens
+import com.orbin.core.reader.pulse.PULSE_LATEST_WINDOW
+import com.orbin.core.reader.pulse.PulseExtraCommand
 import com.orbin.core.reader.pulse.PulseFeedBoard
 import com.orbin.core.reader.pulse.PulseThreadWords
 import com.orbin.core.reader.pulse.clipLines
@@ -26,6 +31,7 @@ import com.orbin.core.reader.pulse.threadLines
 import com.orbin.core.reader.pulse.unreadPosts
 import com.orbin.core.reader.pulse.visiblePostNumbers
 import com.orbin.core.reader.pulse.watchedLines
+import com.orbin.core.reader.pulse.windowThreadLines
 import com.orbin.feature.home.SubscribedFeedUiState
 import com.orbin.feature.home.SubscribedFeedViewModel
 import com.orbin.feature.thread.ThreadUiState
@@ -113,6 +119,9 @@ internal fun PulseThreadRoute(
     val saveLabel = stringResource(if (isSaved) R.string.pulse_unsave_thread else R.string.pulse_save_thread)
     val clipThreadLabel = stringResource(R.string.pulse_clip_thread)
     val markReadLabel = stringResource(R.string.pulse_mark_all_read)
+    val showAllLabel = stringResource(R.string.pulse_show_all_posts)
+    val latestLabel = stringResource(R.string.pulse_latest_posts)
+    var showAll by rememberSaveable { mutableStateOf(false) }
     val key = success?.thread?.key
     val source = if (key == null) "" else "/${key.board.value}/ ${key.thread.value}"
     val posts =
@@ -137,22 +146,42 @@ internal fun PulseThreadRoute(
                     )
                 }.orEmpty()
         }
+    val visiblePosts = remember(posts, showAll) { windowThreadLines(posts, showAll) }
     val lines =
-        remember(posts, success, memory.seenPostIds, memoryLoaded) {
+        remember(visiblePosts, success, memory.seenPostIds, memoryLoaded) {
             val unread = success?.takeIf { memoryLoaded }?.let { unreadPosts(it.thread, memory.seenPostIds) }
-            markUnread(posts, unread.orEmpty())
+            markUnread(visiblePosts, unread.orEmpty())
         }
     val summary =
         when (val current = state) {
             ThreadUiState.Loading -> stringResource(R.string.pulse_loading)
             is ThreadUiState.Error -> current.message
             ThreadUiState.Blocked -> stringResource(R.string.pulse_blocked)
-            is ThreadUiState.Success -> pluralStringResource(R.plurals.pulse_summary_posts, lines.size, lines.size)
+            is ThreadUiState.Success ->
+                if (!showAll && posts.size > PULSE_LATEST_WINDOW) {
+                    stringResource(R.string.pulse_summary_latest, lines.size, posts.size)
+                } else {
+                    pluralStringResource(R.plurals.pulse_summary_posts, lines.size, lines.size)
+                }
         }
     val threadUrl = viewModel.threadWebUrl
     val hasMedia = remember(success) { success?.thread?.allPosts?.any { it.attachments.isNotEmpty() } == true }
+    val isWindowed = posts.size > PULSE_LATEST_WINDOW
     val extraCommands =
-        remember(watchLabel, saveLabel, clipThreadLabel, markReadLabel, viewMediaLabel, threadUrl, hasMedia, isSaved) {
+        remember(
+            watchLabel,
+            saveLabel,
+            clipThreadLabel,
+            markReadLabel,
+            viewMediaLabel,
+            showAllLabel,
+            latestLabel,
+            threadUrl,
+            hasMedia,
+            isSaved,
+            isWindowed,
+            showAll,
+        ) {
             buildList {
                 add(PulseExtraCommand("watch", watchLabel, listOf("bookmark"), viewModel::toggleWatch))
                 add(
@@ -170,6 +199,15 @@ internal fun PulseThreadRoute(
                 add(PulseExtraCommand("mark-read", markReadLabel, listOf("read", "unread"), viewModel::markAllRead))
                 if (hasMedia) {
                     add(PulseExtraCommand("view-media", viewMediaLabel, listOf("media", "gallery")) { onOpenMedia(0) })
+                }
+                if (isWindowed) {
+                    add(
+                        PulseExtraCommand(
+                            "toggle-window",
+                            if (showAll) latestLabel else showAllLabel,
+                            listOf("all", "latest"),
+                        ) { showAll = !showAll },
+                    )
                 }
             }
         }

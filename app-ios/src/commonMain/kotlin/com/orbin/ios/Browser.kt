@@ -15,6 +15,7 @@ import com.orbin.core.model.ProviderId
 import com.orbin.core.model.SavedThreadSummary
 import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadKey
+import com.orbin.core.model.stream.ClipExport
 import com.orbin.core.reader.ThreadPresentationIndex
 import com.orbin.core.reader.preparePresentation
 import com.orbin.data.database.dao.DownloadDao
@@ -320,9 +321,12 @@ class Browser(
         url: String,
         source: String,
     ) {
-        scope.launch {
-            clipsRepository?.add(Clip(url = url, title = "", source = source, createdAtMillis = now()))
-        }
+        val clip = ClipExport.clipFor(url, source, now()) ?: return
+        scope.launch { clipsRepository?.add(clip) }
+    }
+
+    fun removeClip(url: String) {
+        scope.launch { clipsRepository?.remove(url) }
     }
 
     fun markThreadPostsSeen(

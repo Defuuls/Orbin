@@ -113,4 +113,14 @@ class PulseCommandsTest {
             .isEqualTo(PulseAction.CopyClips(markdown = true))
         assertThat(submitAction("/markdown", commands, showBack = false, canExport = false)).isNull()
     }
+
+    @Test
+    fun longThreadsWindowToTheLatestPostsUnlessShowAllIsEnabled() {
+        val many = (1..5).map { PulseLineUi(id = "p:$it", age = "1m", title = "Post $it", sub = "") }
+        assertThat(windowThreadLines(many, showAll = false, window = 3).map { it.id })
+            .containsExactly("p:3", "p:4", "p:5")
+            .inOrder()
+        assertThat(windowThreadLines(many, showAll = true, window = 3)).hasSize(5)
+        assertThat(windowThreadLines(many, showAll = false, window = 10)).hasSize(5)
+    }
 }

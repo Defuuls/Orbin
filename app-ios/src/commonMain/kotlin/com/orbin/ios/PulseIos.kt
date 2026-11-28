@@ -20,10 +20,15 @@ import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.shouldLoadSharpPreview
 import com.orbin.core.model.stream.ClipExport
+import com.orbin.core.model.stream.CommandRanking
+import com.orbin.core.model.stream.PaletteCommand
+import com.orbin.core.model.stream.PaletteInput
 import com.orbin.core.model.stream.StreamIds
 import com.orbin.core.model.stream.StreamLens
+import com.orbin.core.reader.pulse.PULSE_LATEST_WINDOW
 import com.orbin.core.reader.pulse.PulseAction
 import com.orbin.core.reader.pulse.PulseCommandWords
+import com.orbin.core.reader.pulse.PulseExtraCommand
 import com.orbin.core.reader.pulse.PulseFeedBoard
 import com.orbin.core.reader.pulse.PulseLenses
 import com.orbin.core.reader.pulse.PulseThreadWords
@@ -35,19 +40,21 @@ import com.orbin.core.reader.pulse.pulseCommands
 import com.orbin.core.reader.pulse.pulseView
 import com.orbin.core.reader.pulse.resolveAction
 import com.orbin.core.reader.pulse.savedLines
-import com.orbin.core.reader.pulse.submitAction
 import com.orbin.core.reader.pulse.threadLines
 import com.orbin.core.reader.pulse.unreadPosts
 import com.orbin.core.reader.pulse.visiblePostNumbers
 import com.orbin.core.reader.pulse.watchedLines
+import com.orbin.core.reader.pulse.windowThreadLines
 import com.orbin.ios.resources.Res
 import com.orbin.ios.resources.pulse_anonymous
 import com.orbin.ios.resources.pulse_back
 import com.orbin.ios.resources.pulse_clip
+import com.orbin.ios.resources.pulse_clip_thread
 import com.orbin.ios.resources.pulse_close
 import com.orbin.ios.resources.pulse_command_hint
 import com.orbin.ios.resources.pulse_controls_hold
 import com.orbin.ios.resources.pulse_controls_title
+import com.orbin.ios.resources.pulse_copy_link
 import com.orbin.ios.resources.pulse_copy_markdown
 import com.orbin.ios.resources.pulse_copy_text
 import com.orbin.ios.resources.pulse_empty_clips
@@ -55,13 +62,16 @@ import com.orbin.ios.resources.pulse_empty_feed
 import com.orbin.ios.resources.pulse_empty_history
 import com.orbin.ios.resources.pulse_empty_saved
 import com.orbin.ios.resources.pulse_empty_watched
+import com.orbin.ios.resources.pulse_latest_posts
 import com.orbin.ios.resources.pulse_lens_clips
+import com.orbin.ios.resources.pulse_lens_feeds
 import com.orbin.ios.resources.pulse_lens_history
 import com.orbin.ios.resources.pulse_lens_home
 import com.orbin.ios.resources.pulse_lens_saved
 import com.orbin.ios.resources.pulse_lens_settings
 import com.orbin.ios.resources.pulse_lens_watched
 import com.orbin.ios.resources.pulse_loading
+import com.orbin.ios.resources.pulse_mark_all_read
 import com.orbin.ios.resources.pulse_media_count
 import com.orbin.ios.resources.pulse_media_covered
 import com.orbin.ios.resources.pulse_media_image
@@ -69,17 +79,23 @@ import com.orbin.ios.resources.pulse_media_more
 import com.orbin.ios.resources.pulse_media_no_preview
 import com.orbin.ios.resources.pulse_media_video
 import com.orbin.ios.resources.pulse_refresh
+import com.orbin.ios.resources.pulse_remove_clip
+import com.orbin.ios.resources.pulse_show_all_posts
 import com.orbin.ios.resources.pulse_summary_clips
+import com.orbin.ios.resources.pulse_summary_latest
 import com.orbin.ios.resources.pulse_summary_needs_you
 import com.orbin.ios.resources.pulse_summary_posts
 import com.orbin.ios.resources.pulse_summary_threads
 import com.orbin.ios.resources.pulse_thread
 import com.orbin.ios.resources.pulse_unread
+import com.orbin.ios.resources.pulse_unwatch
+import com.orbin.ios.resources.pulse_watch
 import com.orbin.uinext.components.NextDestination
 import com.orbin.uipulse.PulseClipAction
 import com.orbin.uipulse.PulseControls
 import com.orbin.uipulse.PulseControlsLabels
 import com.orbin.uipulse.PulseLensUi
+import com.orbin.uipulse.PulseLineAction
 import com.orbin.uipulse.PulseLineUi
 import com.orbin.uipulse.PulseMediaLabels
 import com.orbin.uipulse.PulseMediaSlots
@@ -106,6 +122,7 @@ private class PulseIosScreen(
     val clip: PulseClipAction? = null,
     val onCopyClips: ((markdown: Boolean) -> Unit)? = null,
     val mediaSlots: PulseMediaSlots? = null,
+    val extraCommands: List<PulseExtraCommand> = emptyList(),
 )
 
 internal val PulseIosStreamLenses: Set<StreamLens> =
@@ -117,13 +134,13 @@ internal fun openPulseLens(
 ) {
     when (lens) {
         StreamLens.Home -> browser.openPrimaryDestination(NextDestination.FEED)
+        StreamLens.Feeds -> browser.openPrimaryDestination(NextDestination.BOARDS)
         StreamLens.Settings -> browser.openPrimaryDestination(NextDestination.SETTINGS)
         StreamLens.Watched,
         StreamLens.Saved,
         StreamLens.History,
         StreamLens.Clips,
         -> browser.open(Route.PulseLens(lens.id))
-        StreamLens.Feeds -> Unit
     }
 }
 
@@ -190,13 +207,24 @@ internal fun PulseThreadDestination(browser: Browser) {
     val anonymous = stringResource(Res.string.pulse_anonymous)
     val mediaTemplate = stringResource(Res.string.pulse_media_count)
     val clipLabel = stringResource(Res.string.pulse_clip)
+    val watchLabel = stringResource(Res.string.pulse_watch)
+    val unwatchLabel = stringResource(Res.string.pulse_unwatch)
+    val clipThreadLabel = stringResource(Res.string.pulse_clip_thread)
+    val markReadLabel = stringResource(Res.string.pulse_mark_all_read)
+    val showAllLabel = stringResource(Res.string.pulse_show_all_posts)
+    val latestLabel = stringResource(Res.string.pulse_latest_posts)
+    var showAll by rememberSaveable { mutableStateOf(false) }
     val loaded = (threadState as? Load.Ready)?.value
+    val key = loaded?.key
+    val isWatching by
+        remember(key) {
+            if (key == null) kotlinx.coroutines.flow.flowOf(false) else browser.watched(key)
+        }.collectAsState(false)
     val memoryList by browser.threadMemory.observeCurrent().collectAsState(emptyList())
     val seenPostIds =
         remember(memoryList, loaded) {
             loaded?.let { current -> memoryList.firstOrNull { it.key == current.key }?.seenPostIds }.orEmpty()
         }
-    val key = loaded?.key
     val source = if (key == null) "" else "/${key.board.value}/ ${key.thread.value}"
     val posts =
         remember(loaded, anonymous, mediaTemplate, settings.sharpPreviews, isMetered, isDataSaver) {
@@ -220,16 +248,75 @@ internal fun PulseThreadDestination(browser: Browser) {
                     )
                 }.orEmpty()
         }
+    val visiblePosts = remember(posts, showAll) { windowThreadLines(posts, showAll) }
     val lines =
-        remember(posts, loaded, seenPostIds) {
+        remember(visiblePosts, loaded, seenPostIds) {
             val unread = loaded?.let { unreadPosts(it, seenPostIds) }.orEmpty()
-            markUnread(posts, unread)
+            markUnread(visiblePosts, unread)
         }
     val summary =
         when (val current = threadState) {
             Load.Loading -> stringResource(Res.string.pulse_loading)
             is Load.Failed -> current.message
-            is Load.Ready -> pluralStringResource(Res.plurals.pulse_summary_posts, lines.size, lines.size)
+            is Load.Ready ->
+                if (!showAll && posts.size > PULSE_LATEST_WINDOW) {
+                    stringResource(Res.string.pulse_summary_latest, lines.size, posts.size)
+                } else {
+                    pluralStringResource(Res.plurals.pulse_summary_posts, lines.size, lines.size)
+                }
+        }
+    val threadUrl = key?.let { browser.threadWebUrl(it) }
+    val isWindowed = posts.size > PULSE_LATEST_WINDOW
+    val extraCommands =
+        remember(
+            loaded,
+            isWatching,
+            watchLabel,
+            unwatchLabel,
+            clipThreadLabel,
+            markReadLabel,
+            showAllLabel,
+            latestLabel,
+            threadUrl,
+            isWindowed,
+            showAll,
+        ) {
+            buildList {
+                if (loaded != null) {
+                    add(
+                        PulseExtraCommand(
+                            "watch",
+                            if (isWatching) unwatchLabel else watchLabel,
+                            listOf("bookmark"),
+                        ) { browser.toggleWatch(loaded) },
+                    )
+                }
+                if (threadUrl != null) {
+                    add(
+                        PulseExtraCommand("clip-thread", clipThreadLabel, listOf("clip", "link")) {
+                            browser.clipUrl(threadUrl, source)
+                        },
+                    )
+                }
+                if (loaded != null) {
+                    add(
+                        PulseExtraCommand("mark-read", markReadLabel, listOf("read", "unread")) {
+                            val allIds = loaded.allPosts.mapTo(HashSet()) { it.id.value }
+                            browser.markThreadPostsSeen(loaded.key, allIds)
+                            browser.markThreadRead(loaded.key)
+                        },
+                    )
+                }
+                if (isWindowed) {
+                    add(
+                        PulseExtraCommand(
+                            "toggle-window",
+                            if (showAll) latestLabel else showAllLabel,
+                            listOf("all", "latest"),
+                        ) { showAll = !showAll },
+                    )
+                }
+            }
         }
     PulseIosShell(
         PulseIosScreen(
@@ -250,6 +337,7 @@ internal fun PulseThreadDestination(browser: Browser) {
             },
             clip = PulseClipAction(label = clipLabel) { url -> browser.clipUrl(url, source) },
             mediaSlots = PulseIosMediaSlots,
+            extraCommands = extraCommands,
         ),
     )
 }
@@ -314,7 +402,21 @@ private fun pulseLensContent(
         }
         StreamLens.Clips -> {
             val items by browser.clips.collectAsState(emptyList())
-            val lines = remember(items) { clipLines(items, Clock.System.now().toEpochMilliseconds()) }
+            val copyLabel = stringResource(Res.string.pulse_copy_link)
+            val removeLabel = stringResource(Res.string.pulse_remove_clip)
+            val lines =
+                remember(items, copyLabel, removeLabel) {
+                    clipLines(items, Clock.System.now().toEpochMilliseconds()).map { line ->
+                        val url = StreamIds.parseClip(line.id) ?: return@map line
+                        line.copy(
+                            actions =
+                                listOf(
+                                    PulseLineAction(copyLabel) { copyToClipboard(url) },
+                                    PulseLineAction(removeLabel) { browser.removeClip(url) },
+                                ),
+                        )
+                    }
+                }
             PulseLensContent(
                 lines = lines,
                 summary =
@@ -372,7 +474,11 @@ private fun PulseIosShell(screen: PulseIosScreen) {
     val words = pulseIosWords()
     val mediaLabels = pulseIosMediaLabels()
     val canExport = screen.onCopyClips != null
-    val commands = remember(screen.showBack, words, canExport) { pulseCommands(screen.showBack, words, canExport) }
+    val commands =
+        remember(screen.showBack, words, canExport, screen.extraCommands) {
+            pulseCommands(screen.showBack, words, canExport) +
+                screen.extraCommands.map { PaletteCommand(it.id, it.label, it.keywords) }
+        }
     val view = pulseView(screen.lines, command, commands)
     val mediaItems = remember(view.lines) { streamMedia(view.lines) }
     val streamMedia =
@@ -388,10 +494,11 @@ private fun PulseIosShell(screen: PulseIosScreen) {
 
     fun close() {
         controlsOpen = false
-        command = ""
+        if (command.startsWith("/")) command = ""
     }
 
     fun perform(action: PulseAction?) {
+        if (action is PulseAction.OpenLens || action is PulseAction.Back) command = ""
         close()
         when (action) {
             PulseAction.Refresh -> screen.onRefresh()
@@ -400,6 +507,27 @@ private fun PulseIosShell(screen: PulseIosScreen) {
             is PulseAction.OpenLens -> if (action.lens != screen.selectedLens) screen.onOpenLens(action.lens)
             null -> Unit
         }
+    }
+
+    fun runById(id: String?) {
+        val action = resolveAction(id, screen.showBack, canExport)
+        if (action != null) {
+            perform(action)
+        } else {
+            val extra = screen.extraCommands.firstOrNull { it.id == id } ?: return
+            close()
+            extra.onRun()
+        }
+    }
+
+    fun submit() {
+        val input = CommandRanking.parseInput(command) as? PaletteInput.Command
+        if (input == null) {
+            close()
+            return
+        }
+        val best = CommandRanking.rank(commands, input.query).firstOrNull()?.id
+        runById(best)
     }
 
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -446,9 +574,9 @@ private fun PulseIosShell(screen: PulseIosScreen) {
         command = command,
         suggestions = view.suggestions,
         onCommandChange = { command = it },
-        onRunCommand = { perform(resolveAction(it, screen.showBack, canExport)) },
-        onSubmit = { perform(submitAction(command, commands, screen.showBack, canExport)) },
-        onLens = { perform(resolveAction(it, screen.showBack, canExport)) },
+        onRunCommand = ::runById,
+        onSubmit = ::submit,
+        onLens = ::runById,
         onRefresh = { perform(PulseAction.Refresh) },
         onBack = { perform(PulseAction.Back) },
         onDismiss = ::close,
@@ -461,13 +589,14 @@ private fun pulseIosWords(): PulseCommandWords {
     val back = stringResource(Res.string.pulse_back)
     val home = stringResource(Res.string.pulse_lens_home)
     val watched = stringResource(Res.string.pulse_lens_watched)
+    val feeds = stringResource(Res.string.pulse_lens_feeds)
     val saved = stringResource(Res.string.pulse_lens_saved)
     val history = stringResource(Res.string.pulse_lens_history)
     val clips = stringResource(Res.string.pulse_lens_clips)
     val settings = stringResource(Res.string.pulse_lens_settings)
     val copyText = stringResource(Res.string.pulse_copy_text)
     val copyMarkdown = stringResource(Res.string.pulse_copy_markdown)
-    return remember(refresh, back, home, watched, saved, history, clips, settings, copyText, copyMarkdown) {
+    return remember(refresh, back, home, watched, feeds, saved, history, clips, settings, copyText, copyMarkdown) {
         PulseCommandWords(
             refresh = refresh,
             back = back,
@@ -475,11 +604,11 @@ private fun pulseIosWords(): PulseCommandWords {
                 when (lens) {
                     StreamLens.Home -> home
                     StreamLens.Watched -> watched
+                    StreamLens.Feeds -> feeds
                     StreamLens.Saved -> saved
                     StreamLens.History -> history
                     StreamLens.Clips -> clips
                     StreamLens.Settings -> settings
-                    StreamLens.Feeds -> lens.label
                 }
             },
             copyText = copyText,
