@@ -31,6 +31,7 @@ import com.orbin.feature.home.SubscribedFeedViewModel
 import com.orbin.feature.thread.ThreadUiState
 import com.orbin.feature.thread.ThreadViewModel
 import com.orbin.uipulse.PulseClipAction
+import com.orbin.uipulse.PulseLineAction
 import com.orbin.uipulse.PulseLineUi
 import java.util.Locale
 
@@ -91,10 +92,13 @@ internal fun PulseHomeRoute(
 internal fun PulseThreadRoute(
     onBack: () -> Unit,
     onOpenLens: (StreamLens) -> Unit,
+    onOpenMedia: (Int) -> Unit = {},
     viewModel: ThreadViewModel = hiltViewModel(),
     libraryViewModel: PulseLibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val isWatching by viewModel.isWatching.collectAsStateWithLifecycle()
+    val isSaved by viewModel.isSaved.collectAsStateWithLifecycle()
     val anonymous = stringResource(R.string.pulse_anonymous)
     val mediaFormat = stringResource(R.string.pulse_media_count)
     val memory by viewModel.readerMemory.collectAsStateWithLifecycle()
@@ -104,6 +108,11 @@ internal fun PulseThreadRoute(
     val isDataSaver by viewModel.isDataSaver.collectAsStateWithLifecycle()
     val success = state as? ThreadUiState.Success
     val clipLabel = stringResource(R.string.pulse_clip)
+    val viewMediaLabel = stringResource(R.string.pulse_view_media)
+    val watchLabel = stringResource(if (isWatching) R.string.pulse_unwatch else R.string.pulse_watch)
+    val saveLabel = stringResource(if (isSaved) R.string.pulse_unsave_thread else R.string.pulse_save_thread)
+    val clipThreadLabel = stringResource(R.string.pulse_clip_thread)
+    val markReadLabel = stringResource(R.string.pulse_mark_all_read)
     val key = success?.thread?.key
     val source = if (key == null) "" else "/${key.board.value}/ ${key.thread.value}"
     val posts =
@@ -140,6 +149,30 @@ internal fun PulseThreadRoute(
             ThreadUiState.Blocked -> stringResource(R.string.pulse_blocked)
             is ThreadUiState.Success -> pluralStringResource(R.plurals.pulse_summary_posts, lines.size, lines.size)
         }
+    val threadUrl = viewModel.threadWebUrl
+    val hasMedia = remember(success) { success?.thread?.allPosts?.any { it.attachments.isNotEmpty() } == true }
+    val extraCommands =
+        remember(watchLabel, saveLabel, clipThreadLabel, markReadLabel, viewMediaLabel, threadUrl, hasMedia, isSaved) {
+            buildList {
+                add(PulseExtraCommand("watch", watchLabel, listOf("bookmark"), viewModel::toggleWatch))
+                add(
+                    PulseExtraCommand("save", saveLabel, listOf("offline")) {
+                        if (isSaved) viewModel.forgetSavedThread() else viewModel.saveThread()
+                    },
+                )
+                if (threadUrl != null) {
+                    add(
+                        PulseExtraCommand("clip-thread", clipThreadLabel, listOf("clip", "link")) {
+                            libraryViewModel.clip(threadUrl, source)
+                        },
+                    )
+                }
+                add(PulseExtraCommand("mark-read", markReadLabel, listOf("read", "unread"), viewModel::markAllRead))
+                if (hasMedia) {
+                    add(PulseExtraCommand("view-media", viewMediaLabel, listOf("media", "gallery")) { onOpenMedia(0) })
+                }
+            }
+        }
     PulseShell(
         PulseScreen(
             title = stringResource(R.string.pulse_thread),
@@ -154,6 +187,7 @@ internal fun PulseThreadRoute(
             onVisibleLines = { ids -> viewModel.markVisible(visiblePostNumbers(ids)) },
             clip = PulseClipAction(label = clipLabel) { url -> libraryViewModel.clip(url, source) },
             mediaSlots = PulseAndroidMediaSlots,
+            extraCommands = extraCommands,
         ),
     )
 }
@@ -169,7 +203,8 @@ internal fun PulseLensRoute(
 ) {
     val context = LocalContext.current
     val copied = stringResource(R.string.pulse_clips_copied)
-    val content = lensContent(lens, viewModel)
+    val copyLabel = stringResource(R.string.pulse_copy_link)
+    val removeLabel = stringResource(R.string.pulse_remove_clip)
 
     fun copy(
         label: String,
@@ -179,6 +214,7 @@ internal fun PulseLensRoute(
         context.copyToClipboard(label, text)
         Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
     }
+    val content = lensContent(lens, viewModel, copyLabel, removeLabel, { url -> copy("Orbin link", url) })
     PulseShell(
         PulseScreen(
             title = stringResource(lensTitle(lens)),
@@ -219,6 +255,9 @@ private class LensContent(
 private fun lensContent(
     lens: StreamLens,
     viewModel: PulseLibraryViewModel,
+    copyLabel: String,
+    removeLabel: String,
+    onCopyLink: (String) -> Unit,
 ): LensContent =
     when (lens) {
         StreamLens.Watched -> {
@@ -233,7 +272,19 @@ private fun lensContent(
         }
         StreamLens.Clips -> {
             val items by viewModel.clips.collectAsStateWithLifecycle()
-            val lines = remember(items) { clipLines(items, System.currentTimeMillis()) }
+            val lines =
+                remember(items, copyLabel, removeLabel) {
+                    clipLines(items, System.currentTimeMillis()).map { line ->
+                        val url = StreamIds.parseClip(line.id) ?: return@map line
+                        line.copy(
+                            actions =
+                                listOf(
+                                    PulseLineAction(copyLabel) { onCopyLink(url) },
+                                    PulseLineAction(removeLabel) { viewModel.removeClip(url) },
+                                ),
+                        )
+                    }
+                }
             LensContent(
                 lines = lines,
                 summary =

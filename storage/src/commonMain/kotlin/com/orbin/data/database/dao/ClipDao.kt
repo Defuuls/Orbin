@@ -19,6 +19,12 @@ interface ClipDao {
     @Query("DELETE FROM clips WHERE url = :url")
     suspend fun delete(url: String)
 
+    @Query(
+        "DELETE FROM clips WHERE url NOT IN " +
+            "(SELECT url FROM clips ORDER BY createdAtMillis DESC, url ASC LIMIT :limit)",
+    )
+    suspend fun trimTo(limit: Int)
+
     @Query("DELETE FROM clips")
     suspend fun clear()
 }

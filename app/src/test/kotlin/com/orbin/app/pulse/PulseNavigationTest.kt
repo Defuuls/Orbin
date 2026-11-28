@@ -20,12 +20,12 @@ class PulseNavigationTest {
     }
 
     @Test
-    fun homeAndSettingsOpenTheirScreensAndTheRestStayInTheStream() {
+    fun homeFeedsAndSettingsOpenTheirScreensAndTheRestStayInTheStream() {
         assertThat(StreamLens.Home.destination()).isEqualTo(NextDestination.FEED)
+        assertThat(StreamLens.Feeds.destination()).isEqualTo(NextDestination.BOARDS)
         assertThat(StreamLens.Settings.destination()).isEqualTo(NextDestination.SETTINGS)
         assertThat(PulseStreamLenses)
             .containsExactly(StreamLens.Watched, StreamLens.Saved, StreamLens.History, StreamLens.Clips)
-        assertThat(StreamLens.Feeds.destination()).isNull()
         assertThat(StreamLens.Feeds in PulseStreamLenses).isFalse()
     }
 

@@ -205,6 +205,28 @@ class PulseScreensTest {
         assertEquals(listOf("go:feeds"), ran)
     }
 
+    @Test
+    fun aLineWithActionsExpandsInPlaceOnTap() {
+        var clicked = 0
+        val actionable =
+            PulseLineUi(
+                "c:https://example.com",
+                "1m",
+                "example.com",
+                "https://example.com",
+                actions = listOf(PulseLineAction("Remove") { clicked++ }),
+            )
+        composeRule.setContent {
+            MaterialTheme {
+                PulseStream("Clips", "1 clip", "Menu", listOf(actionable), onLineClick = {}, onOpenControls = {})
+            }
+        }
+        composeRule.onNodeWithText("Remove").assertDoesNotExist()
+        composeRule.onNodeWithText("example.com").performClick()
+        composeRule.onNodeWithText("Remove").performClick()
+        composeRule.runOnIdle { assertEquals(1, clicked) }
+    }
+
     @Composable
     private fun Controls(
         visible: Boolean,

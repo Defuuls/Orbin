@@ -22,6 +22,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -65,6 +70,19 @@ fun PulseControls(
             shape = RoundedCornerShape(0.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
+            modifier =
+                Modifier.onPreviewKeyEvent { event ->
+                    val clearCommand =
+                        event.type == KeyEventType.KeyDown &&
+                            event.key == Key.Escape &&
+                            command.startsWith("/")
+                    if (clearCommand) {
+                        onCommandChange("")
+                        true
+                    } else {
+                        false
+                    }
+                },
         ) {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()).padding(ControlsPadding),

@@ -17,10 +17,10 @@ class PulseCommandsTest {
     @Test
     fun commandsListRefreshBackOnlyWhenThereIsSomewhereToGoBackToAndEveryLens() {
         assertThat(pulseCommands(showBack = false, words).map { it.id })
-            .containsExactly("refresh", "home", "watched", "saved", "history", "clips", "settings")
+            .containsExactly("refresh", "home", "watched", "feeds", "saved", "history", "clips", "settings")
             .inOrder()
         assertThat(pulseCommands(showBack = true, words).map { it.id })
-            .containsExactly("refresh", "back", "home", "watched", "saved", "history", "clips", "settings")
+            .containsExactly("refresh", "back", "home", "watched", "feeds", "saved", "history", "clips", "settings")
             .inOrder()
     }
 
@@ -33,7 +33,7 @@ class PulseCommandsTest {
             .isEqualTo(PulseAction.OpenLens(StreamLens.Settings))
         assertThat(resolveAction("clips", showBack = false)).isEqualTo(PulseAction.OpenLens(StreamLens.Clips))
         assertThat(resolveAction("history", showBack = false)).isEqualTo(PulseAction.OpenLens(StreamLens.History))
-        assertThat(resolveAction("feeds", showBack = false)).isNull()
+        assertThat(resolveAction("feeds", showBack = false)).isEqualTo(PulseAction.OpenLens(StreamLens.Feeds))
         assertThat(resolveAction("nonsense", showBack = false)).isNull()
         assertThat(resolveAction(null, showBack = false)).isNull()
         assertThat(resolveAction("", showBack = true)).isNull()

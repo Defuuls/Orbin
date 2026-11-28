@@ -47,6 +47,11 @@ class PulseLibraryViewModel
             viewModelScope.launch { clipRepository.add(clip) }
         }
 
+        /** Removes the clip for [url], if stored. */
+        fun removeClip(url: String) {
+            viewModelScope.launch { clipRepository.remove(url) }
+        }
+
         private fun <T> Flow<List<T>>.inScope(): StateFlow<List<T>> =
             stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 

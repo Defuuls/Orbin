@@ -12,6 +12,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.orbin.app.R
+import com.orbin.core.model.stream.CommandRanking
+import com.orbin.core.model.stream.PaletteCommand
+import com.orbin.core.model.stream.PaletteInput
 import com.orbin.core.model.stream.StreamLens
 import com.orbin.core.reader.pulse.PulseAction
 import com.orbin.core.reader.pulse.PulseCommandWords
@@ -19,7 +22,6 @@ import com.orbin.core.reader.pulse.PulseLenses
 import com.orbin.core.reader.pulse.pulseCommands
 import com.orbin.core.reader.pulse.pulseView
 import com.orbin.core.reader.pulse.resolveAction
-import com.orbin.core.reader.pulse.submitAction
 import com.orbin.uipulse.PulseClipAction
 import com.orbin.uipulse.PulseControls
 import com.orbin.uipulse.PulseControlsLabels
@@ -30,6 +32,14 @@ import com.orbin.uipulse.PulseStream
 import com.orbin.uipulse.PulseStreamMedia
 import com.orbin.uipulse.PulseViewer
 import com.orbin.uipulse.streamMedia
+
+/** An additional command supplied by a specific screen (such as Watch or Save in a thread). */
+internal class PulseExtraCommand(
+    val id: String,
+    val label: String,
+    val keywords: List<String> = emptyList(),
+    val onRun: () -> Unit,
+)
 
 /** What a screen hands the shell: its own title and lines, and what its actions do. */
 internal class PulseScreen(
@@ -49,6 +59,8 @@ internal class PulseScreen(
     val onCopyClips: ((markdown: Boolean) -> Unit)? = null,
     /** When set, posts show their attachments inline and tapping opens the fullscreen viewer. */
     val mediaSlots: PulseMediaSlots? = null,
+    /** Screen-specific commands added to the command palette. */
+    val extraCommands: List<PulseExtraCommand> = emptyList(),
 )
 
 /**
@@ -64,7 +76,11 @@ internal fun PulseShell(screen: PulseScreen) {
     val words = pulseWords()
     val mediaLabels = pulseMediaLabels()
     val canExport = screen.onCopyClips != null
-    val commands = remember(screen.showBack, words, canExport) { pulseCommands(screen.showBack, words, canExport) }
+    val commands =
+        remember(screen.showBack, words, canExport, screen.extraCommands) {
+            pulseCommands(screen.showBack, words, canExport) +
+                screen.extraCommands.map { PaletteCommand(it.id, it.label, it.keywords) }
+        }
     val view = pulseView(screen.lines, command, commands)
     val mediaItems = remember(view.lines) { streamMedia(view.lines) }
     val streamMedia =
@@ -80,10 +96,11 @@ internal fun PulseShell(screen: PulseScreen) {
 
     fun close() {
         controlsOpen = false
-        command = ""
+        if (command.startsWith("/")) command = ""
     }
 
     fun perform(action: PulseAction?) {
+        if (action is PulseAction.OpenLens || action is PulseAction.Back) command = ""
         close()
         when (action) {
             PulseAction.Refresh -> screen.onRefresh()
@@ -92,6 +109,27 @@ internal fun PulseShell(screen: PulseScreen) {
             is PulseAction.OpenLens -> if (action.lens != screen.selectedLens) screen.onOpenLens(action.lens)
             null -> Unit
         }
+    }
+
+    fun runById(id: String?) {
+        val action = resolveAction(id, screen.showBack, canExport)
+        if (action != null) {
+            perform(action)
+        } else {
+            val extra = screen.extraCommands.firstOrNull { it.id == id } ?: return
+            close()
+            extra.onRun()
+        }
+    }
+
+    fun submit() {
+        val input = CommandRanking.parseInput(command) as? PaletteInput.Command
+        if (input == null) {
+            close()
+            return
+        }
+        val best = CommandRanking.rank(commands, input.query).firstOrNull()?.id
+        runById(best)
     }
 
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -138,9 +176,9 @@ internal fun PulseShell(screen: PulseScreen) {
         command = command,
         suggestions = view.suggestions,
         onCommandChange = { command = it },
-        onRunCommand = { perform(resolveAction(it, screen.showBack, canExport)) },
-        onSubmit = { perform(submitAction(command, commands, screen.showBack, canExport)) },
-        onLens = { perform(resolveAction(it, screen.showBack, canExport)) },
+        onRunCommand = ::runById,
+        onSubmit = ::submit,
+        onLens = ::runById,
         onRefresh = { perform(PulseAction.Refresh) },
         onBack = { perform(PulseAction.Back) },
         onDismiss = ::close,
@@ -153,13 +191,14 @@ private fun pulseWords(): PulseCommandWords {
     val back = stringResource(R.string.pulse_back)
     val home = stringResource(R.string.pulse_lens_home)
     val watched = stringResource(R.string.pulse_lens_watched)
+    val feeds = stringResource(R.string.pulse_lens_feeds)
     val saved = stringResource(R.string.pulse_lens_saved)
     val history = stringResource(R.string.pulse_lens_history)
     val clips = stringResource(R.string.pulse_lens_clips)
     val settings = stringResource(R.string.pulse_lens_settings)
     val copyText = stringResource(R.string.pulse_copy_text)
     val copyMarkdown = stringResource(R.string.pulse_copy_markdown)
-    return remember(refresh, back, home, watched, saved, history, clips, settings, copyText, copyMarkdown) {
+    return remember(refresh, back, home, watched, feeds, saved, history, clips, settings, copyText, copyMarkdown) {
         PulseCommandWords(
             refresh = refresh,
             back = back,
@@ -167,11 +206,11 @@ private fun pulseWords(): PulseCommandWords {
                 when (lens) {
                     StreamLens.Home -> home
                     StreamLens.Watched -> watched
+                    StreamLens.Feeds -> feeds
                     StreamLens.Saved -> saved
                     StreamLens.History -> history
                     StreamLens.Clips -> clips
                     StreamLens.Settings -> settings
-                    StreamLens.Feeds -> lens.label
                 }
             },
             copyText = copyText,
