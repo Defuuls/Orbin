@@ -1,4 +1,4 @@
-package com.orbin.app.pulse
+package com.orbin.core.reader.pulse
 
 import com.orbin.core.model.Board
 import com.orbin.core.model.Bookmark
@@ -14,13 +14,18 @@ import com.orbin.core.model.stream.PostPart
 import com.orbin.core.model.stream.PostText
 import com.orbin.core.model.stream.StreamIds
 import com.orbin.core.model.stream.StreamText
-import com.orbin.feature.home.SubscribedBoardFeed
 import com.orbin.uipulse.PulseBodyLine
 import com.orbin.uipulse.PulseLineUi
 import com.orbin.uipulse.PulseMediaUi
 import com.orbin.uipulse.PulsePart
 
-internal const val HEADLINE_MAX = 140
+const val HEADLINE_MAX = 140
+
+/** A followed board and its catalog threads for [feedLines]. */
+data class PulseFeedBoard(
+    val board: Board,
+    val threads: List<CatalogThread>,
+)
 private const val POST_MAX = 600
 private const val BODY_MAX_CHARS = 2_000
 private const val BODY_MAX_LINES = 40
@@ -31,8 +36,8 @@ private const val BODY_MAX_LINES = 40
  * A thread that cannot be addressed (see [StreamIds.thread]) has no line, and a thread that
  * appears twice keeps its first, because the stream's lines are keyed by id.
  */
-internal fun feedLines(
-    boards: List<SubscribedBoardFeed>,
+fun feedLines(
+    boards: List<PulseFeedBoard>,
     nowMillis: Long,
     watched: List<Bookmark> = emptyList(),
 ): List<PulseLineUi> {
@@ -83,7 +88,7 @@ private fun withNeedsYou(
 }
 
 /** The stream id of the thread [key] names, or `null` when it cannot be addressed. */
-internal fun threadId(key: ThreadKey): String? = StreamIds.thread(key.provider.value, key.board.value, key.thread.value)
+fun threadId(key: ThreadKey): String? = StreamIds.thread(key.provider.value, key.board.value, key.thread.value)
 
 private fun threadLine(
     board: Board,
@@ -108,7 +113,7 @@ private fun threadLine(
 }
 
 /** The few words a post line shows, supplied by the host so this file needs no resources. */
-internal class PulseThreadWords(
+class PulseThreadWords(
     val anonymous: String,
     val media: (Int) -> String,
 )
@@ -118,7 +123,7 @@ internal class PulseThreadWords(
  * its first line, because the stream's lines are keyed by id. [sharp] says whether an image may
  * be previewed from its full file; it is the host's data saver and sharp-preview rule.
  */
-internal fun threadLines(
+fun threadLines(
     thread: Thread,
     nowMillis: Long,
     words: PulseThreadWords,
@@ -162,7 +167,7 @@ private fun postLine(
 private val ShownMedia = setOf(MediaType.IMAGE, MediaType.ANIMATED_IMAGE, MediaType.VIDEO)
 
 /** The stream id of attachment [attachmentId] of post [postNo]: unique across a thread. */
-internal fun mediaId(
+fun mediaId(
     postNo: Long,
     attachmentId: String,
 ): String = "m:$postNo:$attachmentId"
@@ -173,7 +178,7 @@ internal fun mediaId(
  * inline. A spoiler or app cover (NSFW, violent media) stays covered: the stream loads nothing
  * for it until the reader reveals it. Posts the content filter hides never reach this point.
  */
-internal fun mediaOf(
+fun mediaOf(
     post: Post,
     sharp: (MediaAttachment) -> Boolean = { false },
 ): List<PulseMediaUi> =
@@ -201,7 +206,7 @@ internal fun mediaOf(
  * A post's text as bounded body lines. A reference to a post that is not in the thread stays
  * plain text, because there is nowhere to scroll to. A link keeps its address for a clip button.
  */
-internal fun bodyOf(
+fun bodyOf(
     text: String,
     present: Set<Long>,
 ): List<PulseBodyLine> {

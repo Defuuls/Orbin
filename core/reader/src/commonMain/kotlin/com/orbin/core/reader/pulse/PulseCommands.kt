@@ -1,4 +1,4 @@
-package com.orbin.app.pulse
+package com.orbin.core.reader.pulse
 
 import com.orbin.core.model.stream.CommandRanking
 import com.orbin.core.model.stream.PaletteCommand
@@ -12,7 +12,7 @@ import com.orbin.uipulse.PulseLineUi
  * The lenses Pulse offers on Android today. Home and Settings open their existing screens; the
  * rest are lines in the stream itself.
  */
-internal val PulseLenses: List<StreamLens> =
+val PulseLenses: List<StreamLens> =
     listOf(
         StreamLens.Home,
         StreamLens.Watched,
@@ -22,13 +22,13 @@ internal val PulseLenses: List<StreamLens> =
         StreamLens.Settings,
     )
 
-internal const val COMMAND_REFRESH = "refresh"
-internal const val COMMAND_BACK = "back"
-internal const val COMMAND_COPY_TEXT = "copy-text"
-internal const val COMMAND_COPY_MARKDOWN = "copy-markdown"
+const val COMMAND_REFRESH = "refresh"
+const val COMMAND_BACK = "back"
+const val COMMAND_COPY_TEXT = "copy-text"
+const val COMMAND_COPY_MARKDOWN = "copy-markdown"
 
 /** What a command or a lens button does. */
-internal sealed interface PulseAction {
+sealed interface PulseAction {
     data object Refresh : PulseAction
 
     data object Back : PulseAction
@@ -44,7 +44,7 @@ internal sealed interface PulseAction {
 }
 
 /** The words the command list shows, supplied by the host so this file needs no resources. */
-internal class PulseCommandWords(
+class PulseCommandWords(
     val refresh: String,
     val back: String,
     val lensLabel: (StreamLens) -> String,
@@ -53,12 +53,12 @@ internal class PulseCommandWords(
 )
 
 /** What the stream shows for what is typed in the controls. */
-internal data class PulseView(
+data class PulseView(
     val lines: List<PulseLineUi>,
     val suggestions: List<PulseCommandUi>,
 )
 
-internal fun pulseCommands(
+fun pulseCommands(
     showBack: Boolean,
     words: PulseCommandWords,
     canExport: Boolean = false,
@@ -74,7 +74,7 @@ internal fun pulseCommands(
     }
 
 /** `null` for an id that is not an action here, so an unknown value is ignored rather than guessed at. */
-internal fun resolveAction(
+fun resolveAction(
     id: String?,
     showBack: Boolean,
     canExport: Boolean = false,
@@ -91,7 +91,7 @@ internal fun resolveAction(
  * `/` starts a command search and leaves the stream alone; anything else filters the stream and
  * shows no suggestions.
  */
-internal fun pulseView(
+fun pulseView(
     lines: List<PulseLineUi>,
     command: String,
     commands: List<PaletteCommand>,
@@ -110,7 +110,7 @@ internal fun pulseView(
     }
 
 /** What pressing the keyboard's action key does: run the best suggestion, or nothing. */
-internal fun submitAction(
+fun submitAction(
     command: String,
     commands: List<PaletteCommand>,
     showBack: Boolean,

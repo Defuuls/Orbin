@@ -15,6 +15,17 @@ import com.orbin.core.model.shouldLoadSharpPreview
 import com.orbin.core.model.stream.ClipExport
 import com.orbin.core.model.stream.StreamIds
 import com.orbin.core.model.stream.StreamLens
+import com.orbin.core.reader.pulse.PulseFeedBoard
+import com.orbin.core.reader.pulse.PulseThreadWords
+import com.orbin.core.reader.pulse.clipLines
+import com.orbin.core.reader.pulse.feedLines
+import com.orbin.core.reader.pulse.historyLines
+import com.orbin.core.reader.pulse.markUnread
+import com.orbin.core.reader.pulse.savedLines
+import com.orbin.core.reader.pulse.threadLines
+import com.orbin.core.reader.pulse.unreadPosts
+import com.orbin.core.reader.pulse.visiblePostNumbers
+import com.orbin.core.reader.pulse.watchedLines
 import com.orbin.feature.home.SubscribedFeedUiState
 import com.orbin.feature.home.SubscribedFeedViewModel
 import com.orbin.feature.thread.ThreadUiState
@@ -36,7 +47,14 @@ internal fun PulseHomeRoute(
     val success = state as? SubscribedFeedUiState.Success
     val lines =
         remember(success, needingYou) {
-            success?.let { feedLines(it.boards, it.loadedAtMillis, needingYou) }.orEmpty()
+            success
+                ?.let { feed ->
+                    feedLines(
+                        feed.boards.map { PulseFeedBoard(it.board, it.threads) },
+                        feed.loadedAtMillis,
+                        needingYou,
+                    )
+                }.orEmpty()
         }
     val needing = lines.count { it.unread }
     val summary =

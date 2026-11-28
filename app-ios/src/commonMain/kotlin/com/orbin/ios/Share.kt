@@ -8,3 +8,6 @@ internal expect fun shareContent(
     text: String,
     url: String? = null,
 )
+
+/** Puts [text] on the system clipboard. */
+internal expect fun copyToClipboard(text: String)
