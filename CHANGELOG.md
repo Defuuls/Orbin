@@ -8,6 +8,7 @@ All notable changes to Orbin are documented here. The format is based on
 
 ### Added
 - Android, Pulse interface: a thread now shows each post's text line by line, with greentext and tappable `>>` references that scroll to the post they name. Unread replies carry a NEW label and clear as you read them, and watched threads with new replies come first in Home, marked with their count.
+- Android, Pulse interface: Watched, Saved, History and Clips are now lines of the stream itself instead of other screens. Tap [clip] beside a link in a thread to keep it; Clips lists them newest first, and the controls copy them as plain text or as a Markdown list. A link is only ever shown as text, and only well-formed `https` links can be clipped.
 
 ### Added
 - Android: an experimental Interface setting (Settings, Appearance) switches Home and thread reading to Pulse, a single stream of text lines with a centered controls pop-up opened by holding the screen. Coral stays the default, Watched, Saved and Settings still open their existing screens, and the choice is kept in backups.

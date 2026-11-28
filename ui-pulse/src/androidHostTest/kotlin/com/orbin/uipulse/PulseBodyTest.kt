@@ -74,4 +74,37 @@ class PulseBodyTest {
         assertEquals(-1, lineIndexOfNumber(lines, -5L))
         assertEquals(-1, lineIndexOfNumber(emptyList(), 3L))
     }
+
+    @Test
+    fun aLinkWithoutAClipActionIsPlainText() {
+        val text = annotateBody(line(PulsePart.Text("go "), PulsePart.Link("https://a.com/x")), style) {}
+
+        assertEquals("go https://a.com/x", text.text)
+        assertTrue(text.getLinkAnnotations(0, text.length).isEmpty())
+    }
+
+    @Test
+    fun aLinkWithAClipActionGetsAButtonThatCallsBackWithTheLink() {
+        val clipped = mutableListOf<String>()
+        val action = PulseClipAction("clip") { clipped += it }
+        val text = annotateBody(line(PulsePart.Link("https://a.com/x")), style, action) {}
+
+        assertEquals("https://a.com/x [clip]", text.text)
+        val link = text.getLinkAnnotations(0, text.length).single()
+        assertEquals(16, link.start)
+        assertEquals(22, link.end)
+        val clickable = link.item as LinkAnnotation.Clickable
+        assertEquals(clipTag("https://a.com/x"), clickable.tag)
+        clickable.linkInteractionListener!!.onClick(clickable)
+        assertEquals(listOf("https://a.com/x"), clipped)
+    }
+
+    @Test
+    fun eachLinkOnALineGetsItsOwnButton() {
+        val action = PulseClipAction("clip") {}
+        val twoLinks = line(PulsePart.Link("https://a.com"), PulsePart.Text(" "), PulsePart.Link("https://b.com"))
+        val text = annotateBody(twoLinks, style, action) {}
+
+        assertEquals(2, text.getLinkAnnotations(0, text.length).size)
+    }
 }

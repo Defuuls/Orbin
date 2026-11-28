@@ -9,6 +9,7 @@ import com.orbin.data.repository.BoardRepositoryImpl
 import com.orbin.data.repository.BookmarkRepositoryImpl
 import com.orbin.data.repository.CatalogRepositoryImpl
 import com.orbin.data.repository.HistoryRepositoryImpl
+import com.orbin.data.repository.RoomClipRepository
 import com.orbin.data.repository.RoomMediaLibraryRepository
 import com.orbin.data.repository.RoomThreadMemoryRepository
 import com.orbin.data.repository.SavedThreadRepositoryImpl
@@ -23,6 +24,7 @@ import com.orbin.domain.repository.BoardPreferencesRepository
 import com.orbin.domain.repository.BoardRepository
 import com.orbin.domain.repository.BookmarkRepository
 import com.orbin.domain.repository.CatalogRepository
+import com.orbin.domain.repository.ClipRepository
 import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.MediaLibraryRepository
 import com.orbin.domain.repository.SavedThreadRepository
@@ -118,6 +120,7 @@ abstract class SharedGraph(
     abstract val mediaLibrary: MediaLibraryRepository
     abstract val savedThreads: SavedThreadRepository
     abstract val search: SearchRepository
+    abstract val clips: ClipRepository
     abstract val settings: SettingsRepository
     abstract val boardPreferencesRepository: BoardPreferencesRepository
     abstract val providerRegistry: ProviderRegistry
@@ -265,6 +268,13 @@ abstract class SharedGraph(
         dispatcher: CoroutineDispatcher,
     ): SearchRepository =
         SearchRepositoryImpl(registry, database.recentSearchDao(), database.savedSearchDao(), dispatcher)
+
+    @AppScope
+    @Provides
+    protected fun clipRepository(
+        database: OrbinDatabase,
+        dispatcher: CoroutineDispatcher,
+    ): ClipRepository = RoomClipRepository(database.clipDao(), dispatcher)
 
     @AppScope
     @Provides

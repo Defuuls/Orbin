@@ -7,19 +7,25 @@ import org.junit.Test
 
 class PulseNavigationTest {
     @Test
-    fun everyLensPulseOffersHasAScreenToOpen() {
-        PulseLenses.forEach { assertThat(it.destination()).isNotNull() }
+    fun everyLensPulseOffersIsEitherAScreenOrALensOfItsOwn() {
+        PulseLenses.forEach { lens ->
+            assertThat(lens.destination() != null || lens in PulseStreamLenses).isTrue()
+        }
     }
 
     @Test
-    fun lensesMapToTheScreensTheyNameAndTheRestToNothing() {
+    fun aLensIsNeverBothAScreenAndALensOfItsOwn() {
+        PulseStreamLenses.forEach { assertThat(it.destination()).isNull() }
+    }
+
+    @Test
+    fun homeAndSettingsOpenTheirScreensAndTheRestStayInTheStream() {
         assertThat(StreamLens.Home.destination()).isEqualTo(NextDestination.FEED)
-        assertThat(StreamLens.Watched.destination()).isEqualTo(NextDestination.WATCHED)
-        assertThat(StreamLens.Saved.destination()).isEqualTo(NextDestination.SAVED)
         assertThat(StreamLens.Settings.destination()).isEqualTo(NextDestination.SETTINGS)
+        assertThat(PulseStreamLenses)
+            .containsExactly(StreamLens.Watched, StreamLens.Saved, StreamLens.History, StreamLens.Clips)
         assertThat(StreamLens.Feeds.destination()).isNull()
-        assertThat(StreamLens.History.destination()).isNull()
-        assertThat(StreamLens.Clips.destination()).isNull()
+        assertThat(StreamLens.Feeds in PulseStreamLenses).isFalse()
     }
 
     @Test

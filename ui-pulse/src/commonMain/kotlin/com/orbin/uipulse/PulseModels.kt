@@ -31,7 +31,18 @@ sealed interface PulsePart {
         val label: String,
         val postNo: Long,
     ) : PulsePart
+
+    /** A well-formed `https` link. It is drawn as text; only the host's clip action acts on it. */
+    data class Link(
+        val url: String,
+    ) : PulsePart
 }
+
+/** The word on a link's clip button and what choosing it does. A stream without one draws links as text. */
+data class PulseClipAction(
+    val label: String,
+    val onClip: (String) -> Unit,
+)
 
 /** One view the person can switch to from the controls. */
 data class PulseLensUi(

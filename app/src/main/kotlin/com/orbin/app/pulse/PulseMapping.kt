@@ -5,6 +5,7 @@ import com.orbin.core.model.Bookmark
 import com.orbin.core.model.CatalogThread
 import com.orbin.core.model.Post
 import com.orbin.core.model.Thread
+import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.activityMillis
 import com.orbin.core.model.stream.PostPart
 import com.orbin.core.model.stream.PostText
@@ -15,7 +16,7 @@ import com.orbin.uipulse.PulseBodyLine
 import com.orbin.uipulse.PulseLineUi
 import com.orbin.uipulse.PulsePart
 
-private const val HEADLINE_MAX = 140
+internal const val HEADLINE_MAX = 140
 private const val POST_MAX = 600
 private const val BODY_MAX_CHARS = 2_000
 private const val BODY_MAX_LINES = 40
@@ -52,7 +53,7 @@ private fun withNeedsYou(
     val needing =
         watched
             .filter { it.isWatched && it.hasUnread }
-            .mapNotNull { bookmark -> bookmarkId(bookmark)?.let { it to bookmark } }
+            .mapNotNull { bookmark -> threadId(bookmark.key)?.let { it to bookmark } }
             .toMap()
     if (needing.isEmpty()) return lines
     val listed = lines.mapTo(HashSet()) { it.id }
@@ -77,8 +78,8 @@ private fun withNeedsYou(
     return (extra + marked).sortedByDescending { it.unread }
 }
 
-private fun bookmarkId(bookmark: Bookmark): String? =
-    StreamIds.thread(bookmark.key.provider.value, bookmark.key.board.value, bookmark.key.thread.value)
+/** The stream id of the thread [key] names, or `null` when it cannot be addressed. */
+internal fun threadId(key: ThreadKey): String? = StreamIds.thread(key.provider.value, key.board.value, key.thread.value)
 
 private fun threadLine(
     board: Board,
@@ -151,7 +152,7 @@ private fun postLine(
 
 /**
  * A post's text as bounded body lines. A reference to a post that is not in the thread stays
- * plain text, because there is nowhere to scroll to; a link stays plain text too.
+ * plain text, because there is nowhere to scroll to. A link keeps its address for a clip button.
  */
 internal fun bodyOf(
     text: String,
@@ -177,5 +178,5 @@ private fun bodyPart(
             } else {
                 PulsePart.Text(part.raw)
             }
-        is PostPart.Link -> PulsePart.Text(part.url)
+        is PostPart.Link -> PulsePart.Link(part.url)
     }

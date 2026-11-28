@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.orbin.app.R
 import com.orbin.core.model.stream.StreamLens
+import com.orbin.uipulse.PulseClipAction
 import com.orbin.uipulse.PulseControls
 import com.orbin.uipulse.PulseControlsLabels
 import com.orbin.uipulse.PulseLensUi
@@ -31,6 +32,10 @@ internal class PulseScreen(
     val onBack: () -> Unit,
     val onOpenLens: (StreamLens) -> Unit,
     val onVisibleLines: (List<String>) -> Unit = {},
+    /** Shown beside links in post text when set. */
+    val clip: PulseClipAction? = null,
+    /** Offers the copy commands when set; called with whether the export is Markdown. */
+    val onCopyClips: ((markdown: Boolean) -> Unit)? = null,
 )
 
 /**
@@ -42,7 +47,8 @@ internal fun PulseShell(screen: PulseScreen) {
     var controlsOpen by rememberSaveable { mutableStateOf(false) }
     var command by rememberSaveable { mutableStateOf("") }
     val words = pulseWords()
-    val commands = remember(screen.showBack, words) { pulseCommands(screen.showBack, words) }
+    val canExport = screen.onCopyClips != null
+    val commands = remember(screen.showBack, words, canExport) { pulseCommands(screen.showBack, words, canExport) }
     val view = pulseView(screen.lines, command, commands)
 
     fun close() {
@@ -55,6 +61,7 @@ internal fun PulseShell(screen: PulseScreen) {
         when (action) {
             PulseAction.Refresh -> screen.onRefresh()
             PulseAction.Back -> screen.onBack()
+            is PulseAction.CopyClips -> screen.onCopyClips?.invoke(action.markdown)
             is PulseAction.OpenLens -> if (action.lens != screen.selectedLens) screen.onOpenLens(action.lens)
             null -> Unit
         }
@@ -71,6 +78,7 @@ internal fun PulseShell(screen: PulseScreen) {
             modifier = Modifier.safeDrawingPadding(),
             unreadLabel = stringResource(R.string.pulse_unread),
             onVisibleLines = screen.onVisibleLines,
+            clip = screen.clip,
         )
     }
     PulseControls(
@@ -91,9 +99,9 @@ internal fun PulseShell(screen: PulseScreen) {
         command = command,
         suggestions = view.suggestions,
         onCommandChange = { command = it },
-        onRunCommand = { perform(resolveAction(it, screen.showBack)) },
-        onSubmit = { perform(submitAction(command, commands, screen.showBack)) },
-        onLens = { perform(resolveAction(it, screen.showBack)) },
+        onRunCommand = { perform(resolveAction(it, screen.showBack, canExport)) },
+        onSubmit = { perform(submitAction(command, commands, screen.showBack, canExport)) },
+        onLens = { perform(resolveAction(it, screen.showBack, canExport)) },
         onRefresh = { perform(PulseAction.Refresh) },
         onBack = { perform(PulseAction.Back) },
         onDismiss = ::close,
@@ -107,16 +115,28 @@ private fun pulseWords(): PulseCommandWords {
     val home = stringResource(R.string.pulse_lens_home)
     val watched = stringResource(R.string.pulse_lens_watched)
     val saved = stringResource(R.string.pulse_lens_saved)
+    val history = stringResource(R.string.pulse_lens_history)
+    val clips = stringResource(R.string.pulse_lens_clips)
     val settings = stringResource(R.string.pulse_lens_settings)
-    return remember(refresh, back, home, watched, saved, settings) {
-        PulseCommandWords(refresh, back) { lens ->
-            when (lens) {
-                StreamLens.Home -> home
-                StreamLens.Watched -> watched
-                StreamLens.Saved -> saved
-                StreamLens.Settings -> settings
-                else -> lens.label
-            }
-        }
+    val copyText = stringResource(R.string.pulse_copy_text)
+    val copyMarkdown = stringResource(R.string.pulse_copy_markdown)
+    return remember(refresh, back, home, watched, saved, history, clips, settings, copyText, copyMarkdown) {
+        PulseCommandWords(
+            refresh = refresh,
+            back = back,
+            lensLabel = { lens ->
+                when (lens) {
+                    StreamLens.Home -> home
+                    StreamLens.Watched -> watched
+                    StreamLens.Saved -> saved
+                    StreamLens.History -> history
+                    StreamLens.Clips -> clips
+                    StreamLens.Settings -> settings
+                    StreamLens.Feeds -> lens.label
+                }
+            },
+            copyText = copyText,
+            copyMarkdown = copyMarkdown,
+        )
     }
 }

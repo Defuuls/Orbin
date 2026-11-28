@@ -34,3 +34,5 @@ internal val MIGRATION_6_7 = androidMigration(6, 7)
 internal val MIGRATION_7_8 = androidMigration(7, 8)
 
 internal val MIGRATION_8_9 = androidMigration(8, 9)
+
+internal val MIGRATION_9_10 = androidMigration(9, 10)

@@ -12,6 +12,7 @@ import com.orbin.data.database.MIGRATION_5_6
 import com.orbin.data.database.MIGRATION_6_7
 import com.orbin.data.database.MIGRATION_7_8
 import com.orbin.data.database.MIGRATION_8_9
+import com.orbin.data.database.MIGRATION_9_10
 import com.orbin.data.database.OrbinDatabase
 import com.orbin.data.database.SelfHealingOpenHelperFactory
 import com.orbin.data.database.dao.BoardDao
@@ -88,6 +89,7 @@ object DatabaseModule {
                 MIGRATION_6_7,
                 MIGRATION_7_8,
                 MIGRATION_8_9,
+                MIGRATION_9_10,
             )
             // Only v1 predates exported schemas, so it cannot be migrated faithfully and is
             // recreated. Every version from 2 on migrates: a missing migration now fails loudly
