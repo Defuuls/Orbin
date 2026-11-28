@@ -273,4 +273,15 @@ class PulseScreensTest {
         }
         composeRule.onNodeWithText("read only").assertHasNoClickAction()
     }
+
+    @Test
+    fun titleLineWithoutOnLineClickIsNotClickable() {
+        val blankPost = PulseLineUi(id = "p:8", age = "1h", title = "No.8", sub = "No.8 · Anon", number = 8L)
+        composeRule.setContent {
+            MaterialTheme {
+                PulseStream("Thread", "1 post", "Menu", listOf(blankPost), onLineClick = null, onOpenControls = {})
+            }
+        }
+        composeRule.onNodeWithText("No.8").assertHasNoClickAction()
+    }
 }

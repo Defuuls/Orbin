@@ -108,7 +108,10 @@ fun PulseControls(
                         modifier = Modifier.fillMaxWidth().heightIn(min = ButtonMinHeight),
                     ) { Text(suggestion.label) }
                 }
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text(labels.close) }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.End).heightIn(min = ButtonMinHeight),
+                ) { Text(labels.close) }
             }
         }
     }

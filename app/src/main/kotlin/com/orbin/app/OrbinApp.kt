@@ -95,7 +95,12 @@ fun OrbinApp(
 ) {
     val initialStartDestination = remember { if (startWithOnboarding) Route.Onboarding else Route.NextFeed }
     val currentEntry by navController.currentBackStackEntryAsState()
-    val primaryDestination = currentEntry?.destination?.primaryNavigationDestination()
+    val primaryDestination =
+        if (appInterface == AppInterface.PULSE) {
+            null
+        } else {
+            currentEntry?.destination?.primaryNavigationDestination()
+        }
     val library = rememberSaveable(saver = LibraryMemory.Saver) { LibraryMemory() }
     val shownSection = currentEntry?.destination?.librarySection()
     LaunchedEffect(shownSection) { shownSection?.let { library.section = it } }

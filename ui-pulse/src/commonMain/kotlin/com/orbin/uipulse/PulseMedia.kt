@@ -2,6 +2,7 @@ package com.orbin.uipulse
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -27,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -55,6 +58,8 @@ internal const val MAX_ASPECT = 3f
 
 private val InlineMaxHeight = 420.dp
 private val PlayMarkSize = 48.dp
+private val TouchMinHeight = 48.dp
+private val DismissDragThreshold = 96.dp
 private const val PLAY_MARK_ALPHA = 0.55f
 
 /**
@@ -130,7 +135,10 @@ internal fun PulseInlineMedia(
         shown.forEach { item -> MediaTile(item, media) }
         val extra = items.size - shown.size
         if (extra > 0) {
-            TextButton(onClick = { media.onOpen(items[shown.size].id) }) { Text(media.labels.more(extra)) }
+            TextButton(
+                onClick = { media.onOpen(items[shown.size].id) },
+                modifier = Modifier.heightIn(min = TouchMinHeight),
+            ) { Text(media.labels.more(extra)) }
         }
     }
 }
@@ -206,7 +214,22 @@ fun PulseViewer(
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
             val pager = rememberPagerState(initialPage = start) { items.size }
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .safeDrawingPadding()
+                        .pointerInput(onClose) {
+                            var dragY = 0f
+                            val thresholdPx = DismissDragThreshold.toPx()
+                            detectVerticalDragGestures(
+                                onDragStart = { dragY = 0f },
+                                onVerticalDrag = { _, amount -> dragY += amount },
+                                onDragEnd = { if (dragY > thresholdPx) onClose() },
+                                onDragCancel = { dragY = 0f },
+                            )
+                        },
+            ) {
                 ViewerStrip(
                     position = viewerPosition(pager.currentPage, items.size),
                     details = items.getOrNull(pager.currentPage)?.details.orEmpty(),
@@ -245,7 +268,9 @@ private fun ViewerStrip(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onClose) { Text(close, color = Color.White) }
+        TextButton(onClick = onClose, modifier = Modifier.heightIn(min = TouchMinHeight)) {
+            Text(close, color = Color.White)
+        }
     }
 }
 
@@ -263,7 +288,10 @@ private fun ViewerPage(
         contentAlignment = Alignment.Center,
     ) {
         if (isHidden(item, revealed)) {
-            TextButton(onClick = { onReveal(item.id) }) { Text(labels.covered, color = Color.White) }
+            TextButton(
+                onClick = { onReveal(item.id) },
+                modifier = Modifier.heightIn(min = TouchMinHeight),
+            ) { Text(labels.covered, color = Color.White) }
         } else {
             slots.full(item, active, Modifier.fillMaxSize())
         }
