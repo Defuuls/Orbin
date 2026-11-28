@@ -38,7 +38,7 @@ internal class PulseScreen(
     val lines: List<PulseLineUi>,
     val selectedLens: StreamLens?,
     val showBack: Boolean,
-    val onLineClick: (String) -> Unit,
+    val onLineClick: ((String) -> Unit)?,
     val onRefresh: () -> Unit,
     val onBack: () -> Unit,
     val onOpenLens: (StreamLens) -> Unit,

@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -25,6 +27,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 
@@ -64,7 +67,7 @@ fun PulseControls(
             tonalElevation = 0.dp,
         ) {
             Column(
-                modifier = Modifier.padding(ControlsPadding),
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(ControlsPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
@@ -133,9 +136,13 @@ private fun LensButton(
 ) {
     val buttonModifier = modifier.heightIn(min = ButtonMinHeight).semantics { selected = lens.selected }
     if (lens.selected) {
-        Button(onClick = onClick, modifier = buttonModifier) { Text(lens.label) }
+        Button(onClick = onClick, modifier = buttonModifier) {
+            Text(lens.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     } else {
-        OutlinedButton(onClick = onClick, modifier = buttonModifier) { Text(lens.label) }
+        OutlinedButton(onClick = onClick, modifier = buttonModifier) {
+            Text(lens.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

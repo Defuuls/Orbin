@@ -51,7 +51,7 @@ fun PulseStream(
     summary: String,
     controlsLabel: String,
     lines: List<PulseLineUi>,
-    onLineClick: (String) -> Unit,
+    onLineClick: ((String) -> Unit)?,
     onOpenControls: () -> Unit,
     modifier: Modifier = Modifier,
     unreadLabel: String = "",
@@ -85,7 +85,7 @@ fun PulseStream(
                     unreadLabel = unreadLabel,
                     clip = clip,
                     media = media,
-                    onClick = { onLineClick(line.id) },
+                    onClick = onLineClick?.let { handler -> { handler(line.id) } },
                     onRef = { postNo ->
                         val index = lineIndexOfNumber(currentLines.value, postNo)
                         if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
@@ -131,12 +131,12 @@ private fun StreamLine(
     unreadLabel: String,
     clip: PulseClipAction?,
     media: PulseStreamMedia?,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     onRef: (Long) -> Unit,
 ) {
     val shownMedia = if (media == null) emptyList() else line.media
     if (line.body.isEmpty() && shownMedia.isEmpty()) {
-        TitleLine(line, unreadLabel, onClick)
+        TitleLine(line, unreadLabel, onClick ?: {})
     } else {
         PostLine(line, unreadLabel, clip, onClick, onRef) {
             if (media != null && shownMedia.isNotEmpty()) PulseInlineMedia(shownMedia, media)
@@ -209,17 +209,18 @@ private fun PostLine(
     line: PulseLineUi,
     unreadLabel: String,
     clip: PulseClipAction?,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     onRef: (Long) -> Unit,
     after: @Composable () -> Unit = {},
 ) {
     val accent = if (line.unread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     val refStyle = SpanStyle(color = MaterialTheme.colorScheme.primary)
+    val tapModifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
+                .then(tapModifier)
                 .padding(horizontal = EdgePadding, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

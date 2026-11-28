@@ -147,7 +147,7 @@ internal fun PulseThreadRoute(
             lines = lines,
             selectedLens = null,
             showBack = true,
-            onLineClick = {},
+            onLineClick = null,
             onRefresh = viewModel::refresh,
             onBack = onBack,
             onOpenLens = onOpenLens,
