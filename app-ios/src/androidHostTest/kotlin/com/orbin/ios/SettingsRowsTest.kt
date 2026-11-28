@@ -33,12 +33,13 @@ class SettingsRowsTest {
         assertTrue(groups.all { it.second.isNotEmpty() })
         val ids = groups.flatMap { it.second }.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
-        assertEquals(33, ids.size)
+        assertEquals(34, ids.size)
         assertEquals(
             setOf(
                 "themeMode",
                 "amoled",
                 "catalogMode",
+                "appInterface",
                 "sharpPreviews",
                 "accentTheme",
                 "hideNsfw",

@@ -12,6 +12,10 @@ import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.stream.StreamLens
 import com.orbin.domain.repository.ClipRepository
+import com.orbin.graph.orbinProviders
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -59,15 +63,18 @@ class PulseIosTest {
         scope: CoroutineScope,
         bookmarks: FakeBookmarks = FakeBookmarks(),
         clips: ClipRepository = FakeClips(),
-    ) = Browser(
-        providers = emptyList(),
-        bookmarks = bookmarks,
-        history = FakeHistory(),
-        boardPreferences = FakeBoardPreferences(),
-        settings = FakeSettings(),
-        scope = scope,
-        clipsRepository = clips,
-    )
+    ): Browser {
+        val engine = MockEngine { respond("", HttpStatusCode.NotFound) }
+        return Browser(
+            providers = orbinProviders(iosHttpClient(engine)),
+            bookmarks = bookmarks,
+            history = FakeHistory(),
+            boardPreferences = FakeBoardPreferences(),
+            settings = FakeSettings(),
+            scope = scope,
+            clipsRepository = clips,
+        )
+    }
 
     @Test
     fun clipboardHelperStoresCopiedText() {
