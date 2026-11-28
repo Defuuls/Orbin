@@ -20,6 +20,7 @@ import com.orbin.core.reader.pulse.PulseAction
 import com.orbin.core.reader.pulse.PulseCommandWords
 import com.orbin.core.reader.pulse.PulseExtraCommand
 import com.orbin.core.reader.pulse.PulseLenses
+import com.orbin.core.reader.pulse.PulseSiteFilter
 import com.orbin.core.reader.pulse.pulseCommands
 import com.orbin.core.reader.pulse.pulseView
 import com.orbin.core.reader.pulse.resolveAction
@@ -64,17 +65,23 @@ internal class PulseScreen(
 internal fun PulseShell(screen: PulseScreen) {
     var controlsOpen by rememberSaveable { mutableStateOf(false) }
     var command by rememberSaveable { mutableStateOf("") }
+    var selectedSite by rememberSaveable { mutableStateOf<String?>(null) }
     var openMediaId by rememberSaveable { mutableStateOf<String?>(null) }
     var revealedMedia by remember { mutableStateOf(emptySet<String>()) }
     val words = pulseWords()
     val mediaLabels = pulseMediaLabels()
     val canExport = screen.onCopyClips != null
+    val sites = remember(screen.lines) { PulseSiteFilter.sitesIn(screen.lines) }
+    val activeSite = selectedSite?.takeIf { it in sites }
+    val siteCommands = remember(sites) { PulseSiteFilter.commands(sites) { selectedSite = it } }
+    val allExtraCommands = remember(screen.extraCommands, siteCommands) { screen.extraCommands + siteCommands }
     val commands =
-        remember(screen.showBack, words, canExport, screen.extraCommands) {
+        remember(screen.showBack, words, canExport, allExtraCommands) {
             pulseCommands(screen.showBack, words, canExport) +
-                screen.extraCommands.map { PaletteCommand(it.id, it.label, it.keywords) }
+                allExtraCommands.map { PaletteCommand(it.id, it.label, it.keywords) }
         }
-    val view = pulseView(screen.lines, command, commands)
+    val siteFilteredLines = remember(screen.lines, activeSite) { PulseSiteFilter.filter(screen.lines, activeSite) }
+    val view = pulseView(siteFilteredLines, command, commands)
     val mediaItems = remember(view.lines) { streamMedia(view.lines) }
     val streamMedia =
         screen.mediaSlots?.let { slots ->
@@ -109,7 +116,7 @@ internal fun PulseShell(screen: PulseScreen) {
         if (action != null) {
             perform(action)
         } else {
-            val extra = screen.extraCommands.firstOrNull { it.id == id } ?: return
+            val extra = allExtraCommands.firstOrNull { it.id == id } ?: return
             close()
             extra.onRun()
         }
@@ -141,6 +148,8 @@ internal fun PulseShell(screen: PulseScreen) {
             onVisibleLines = screen.onVisibleLines,
             clip = screen.clip,
             media = streamMedia,
+            siteLabel = PulseSiteFilter.label(activeSite).takeIf { sites.size > 1 },
+            onCycleSite = { selectedSite = PulseSiteFilter.nextSite(sites, activeSite) }.takeIf { sites.size > 1 },
         )
     }
     screen.mediaSlots?.let { slots ->

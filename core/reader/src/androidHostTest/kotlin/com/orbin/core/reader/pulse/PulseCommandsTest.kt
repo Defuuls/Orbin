@@ -123,4 +123,22 @@ class PulseCommandsTest {
         assertThat(windowThreadLines(many, showAll = true, window = 3)).hasSize(5)
         assertThat(windowThreadLines(many, showAll = false, window = 10)).hasSize(5)
     }
+
+    @Test
+    fun siteFilterCyclesAndFiltersByProvider() {
+        val mixed =
+            listOf(
+                PulseLineUi(id = "t:fourchan|g|1", age = "1m", title = "4chan thread", sub = "/g/"),
+                PulseLineUi(id = "t:bbwchan|tech|2", age = "2m", title = "BBWChan thread", sub = "/tech/"),
+            )
+        val sites = PulseSiteFilter.sitesIn(mixed)
+        assertThat(sites).containsExactly("fourchan", "bbwchan").inOrder()
+        assertThat(PulseSiteFilter.label(null)).isEqualTo("All")
+        assertThat(PulseSiteFilter.label("fourchan")).isEqualTo("4chan")
+        assertThat(PulseSiteFilter.label("bbwchan")).isEqualTo("BBWChan")
+        assertThat(PulseSiteFilter.nextSite(sites, null)).isEqualTo("fourchan")
+        assertThat(PulseSiteFilter.nextSite(sites, "fourchan")).isEqualTo("bbwchan")
+        assertThat(PulseSiteFilter.nextSite(sites, "bbwchan")).isNull()
+        assertThat(PulseSiteFilter.filter(mixed, "bbwchan").map { it.id }).containsExactly("t:bbwchan|tech|2")
+    }
 }

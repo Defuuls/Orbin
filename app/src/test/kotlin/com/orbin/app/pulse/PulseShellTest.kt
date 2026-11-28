@@ -163,4 +163,38 @@ class PulseShellTest {
         composeRule.onNodeWithTag(PULSE_COMMAND_TAG).assertExists()
         composeRule.onNodeWithText("Seed saving").assertExists()
     }
+
+    @Test
+    fun tappingSiteChipCyclesSitesWhenMultipleProvidersArePresent() {
+        val mixed =
+            listOf(
+                PulseLineUi("t:fourchan|g|1", "1h", "Fourchan post", "/g/"),
+                PulseLineUi("t:bbwchan|tech|2", "2h", "Bbwchan post", "/tech/"),
+            )
+        composeRule.setContent {
+            MaterialTheme {
+                PulseShell(
+                    PulseScreen(
+                        title = "Stream",
+                        summary = "2 threads",
+                        lines = mixed,
+                        selectedLens = StreamLens.Home,
+                        showBack = false,
+                        onLineClick = {},
+                        onRefresh = {},
+                        onBack = {},
+                        onOpenLens = {},
+                    ),
+                )
+            }
+        }
+        composeRule.onNodeWithText("All").performClick()
+        composeRule.onNodeWithText("4chan").assertExists()
+        composeRule.onNodeWithText("Fourchan post").assertExists()
+        composeRule.onNodeWithText("Bbwchan post").assertDoesNotExist()
+        composeRule.onNodeWithText("4chan").performClick()
+        composeRule.onNodeWithText("BBWChan").assertExists()
+        composeRule.onNodeWithText("Bbwchan post").assertExists()
+        composeRule.onNodeWithText("Fourchan post").assertDoesNotExist()
+    }
 }
