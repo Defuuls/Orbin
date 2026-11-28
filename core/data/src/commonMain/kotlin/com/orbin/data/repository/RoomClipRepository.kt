@@ -18,7 +18,11 @@ class RoomClipRepository(
     override fun observeClips(): Flow<List<Clip>> = dao.observeAll().map { rows -> rows.map { it.toDomainModel() } }
 
     override suspend fun add(clip: Clip): Boolean =
-        withContext(ioDispatcher) { dao.insertIfAbsent(clip.toEntity()) != NOT_ADDED }
+        withContext(ioDispatcher) {
+            val added = dao.insertIfAbsent(clip.toEntity()) != NOT_ADDED
+            if (added) dao.trimTo(MAX_CLIPS)
+            added
+        }
 
     override suspend fun remove(url: String) = withContext(ioDispatcher) { dao.delete(url) }
 
@@ -26,5 +30,6 @@ class RoomClipRepository(
 
     private companion object {
         const val NOT_ADDED = -1L
+        const val MAX_CLIPS = 500
     }
 }

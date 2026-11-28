@@ -7,15 +7,15 @@ import com.orbin.uinext.components.NextDestination
 internal val PulseStreamLenses: Set<StreamLens> =
     setOf(StreamLens.Watched, StreamLens.Saved, StreamLens.History, StreamLens.Clips)
 
-/** The existing screen a lens opens, or `null` for a lens Pulse shows itself or does not have yet. */
+/** The existing screen a lens opens, or `null` for a lens Pulse shows itself. */
 internal fun StreamLens.destination(): NextDestination? =
     when (this) {
         StreamLens.Home -> NextDestination.FEED
+        StreamLens.Feeds -> NextDestination.BOARDS
         StreamLens.Settings -> NextDestination.SETTINGS
         StreamLens.Watched,
         StreamLens.Saved,
         StreamLens.History,
         StreamLens.Clips,
-        StreamLens.Feeds,
         -> null
     }

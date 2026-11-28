@@ -14,6 +14,14 @@ data class PulseLineUi(
     val body: List<PulseBodyLine> = emptyList(),
     /** The post's attachments, drawn under its text in this order. */
     val media: List<PulseMediaUi> = emptyList(),
+    /** Actions revealed in place when this line is tapped open. */
+    val actions: List<PulseLineAction> = emptyList(),
+)
+
+/** An action shown in place when a stream line is tapped open. */
+data class PulseLineAction(
+    val label: String,
+    val onClick: () -> Unit,
 )
 
 /**

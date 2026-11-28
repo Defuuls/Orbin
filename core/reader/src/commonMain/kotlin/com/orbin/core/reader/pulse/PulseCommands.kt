@@ -9,13 +9,14 @@ import com.orbin.uipulse.PulseCommandUi
 import com.orbin.uipulse.PulseLineUi
 
 /**
- * The lenses Pulse offers on Android today. Home and Settings open their existing screens; the
- * rest are lines in the stream itself.
+ * The lenses Pulse offers on Android today. Home, Feeds and Settings open their existing screens;
+ * the rest are lines in the stream itself.
  */
 val PulseLenses: List<StreamLens> =
     listOf(
         StreamLens.Home,
         StreamLens.Watched,
+        StreamLens.Feeds,
         StreamLens.Saved,
         StreamLens.History,
         StreamLens.Clips,
