@@ -1,5 +1,6 @@
 package com.orbin.uipulse
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -117,6 +119,7 @@ fun PulseStream(
                         val index = lineIndexOfNumber(currentLines.value, postNo)
                         if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
                     },
+                    modifier = Modifier.animateItem(),
                 )
             }
         }
@@ -161,9 +164,10 @@ private fun StreamLine(
     expanded: Boolean,
     onClick: (() -> Unit)?,
     onRef: (Long) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val shownMedia = if (media == null) emptyList() else line.media
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         if (line.body.isEmpty() && shownMedia.isEmpty()) {
             TitleLine(line, unreadLabel, onClick ?: {})
         } else {
@@ -171,9 +175,10 @@ private fun StreamLine(
                 if (media != null && shownMedia.isNotEmpty()) PulseInlineMedia(shownMedia, media)
             }
         }
-        if (expanded && line.actions.isNotEmpty()) {
+        AnimatedVisibility(visible = expanded && line.actions.isNotEmpty()) {
             LineActions(line.actions)
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 

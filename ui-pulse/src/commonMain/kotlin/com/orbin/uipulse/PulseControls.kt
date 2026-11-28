@@ -20,8 +20,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -65,6 +69,8 @@ fun PulseControls(
     onDismiss: () -> Unit,
 ) {
     if (!visible) return
+    val commandFocus = remember { FocusRequester() }
+    LaunchedEffect(visible) { commandFocus.requestFocus() }
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(0.dp),
@@ -95,7 +101,7 @@ fun PulseControls(
                 )
                 ActionRow(labels, showBack, onRefresh, onBack)
                 LensGrid(lenses, onLens)
-                CommandLine(labels, command, onCommandChange, onSubmit)
+                CommandLine(labels, command, onCommandChange, onSubmit, commandFocus)
                 suggestions.forEach { suggestion ->
                     TextButton(
                         onClick = { onRunCommand(suggestion.id) },
@@ -170,6 +176,7 @@ private fun CommandLine(
     command: String,
     onCommandChange: (String) -> Unit,
     onSubmit: () -> Unit,
+    focusRequester: FocusRequester,
 ) {
     OutlinedTextField(
         value = command,
@@ -178,6 +185,6 @@ private fun CommandLine(
         placeholder = { Text(labels.commandHint) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onSubmit() }),
-        modifier = Modifier.fillMaxWidth().testTag(PULSE_COMMAND_TAG),
+        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).testTag(PULSE_COMMAND_TAG),
     )
 }
