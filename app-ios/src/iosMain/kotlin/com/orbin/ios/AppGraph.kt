@@ -111,6 +111,7 @@ internal object AppGraph {
     val threadMemory = shared.threadMemory
     val mediaLibrary = shared.mediaLibrary
     val savedThreads = shared.savedThreads
+    val clips = shared.clips
 
     val whatsNew = shared.whatsNew
 

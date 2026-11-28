@@ -15,6 +15,7 @@ kotlin {
             api(project(":core:model"))
             api(project(":core:ui"))
             api(project(":ui-next"))
+            api(project(":ui-pulse"))
             implementation(project(":domain"))
             implementation(project(":provider:api"))
             implementation(libs.kotlinx.coroutines.core)
@@ -22,6 +23,7 @@ kotlin {
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)
+            implementation(libs.truth)
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.robolectric)

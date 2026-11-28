@@ -7,10 +7,12 @@ import com.orbin.core.model.BoardId
 import com.orbin.core.model.CatalogRequest
 import com.orbin.core.model.CatalogSort
 import com.orbin.core.model.CatalogThread
+import com.orbin.core.model.Clip
 import com.orbin.core.model.HomeFeedMode
 import com.orbin.core.model.MediaAttachment
 import com.orbin.core.model.PostId
 import com.orbin.core.model.ProviderId
+import com.orbin.core.model.SavedThreadSummary
 import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.reader.ThreadPresentationIndex
@@ -21,6 +23,7 @@ import com.orbin.domain.link.LinkPolicy
 import com.orbin.domain.notification.ThreadNotifier
 import com.orbin.domain.repository.BoardPreferencesRepository
 import com.orbin.domain.repository.BookmarkRepository
+import com.orbin.domain.repository.ClipRepository
 import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.SettingsRepository
 import com.orbin.provider.api.EngineKind
@@ -44,6 +47,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -105,6 +109,11 @@ sealed interface Route {
     /** Settings, opened from the feed's header or the boards list. */
     data object Settings : Route
 
+    /** An in-stream Pulse lens (Watched, Saved, History, Clips). */
+    data class PulseLens(
+        val lensId: String,
+    ) : Route
+
     data class Catalog(
         val board: SiteBoard,
     ) : Route
@@ -163,7 +172,7 @@ private val Route.catalogBoard: SiteBoard?
  * still running, so a slow thread cannot overwrite the one the reader opened next.
  * Navigation and loading actions share one back stack, loader cache, and app-lifetime scope.
  */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 class Browser(
     private val providers: List<ImageBoardProvider>,
     private val bookmarks: BookmarkRepository,
@@ -181,6 +190,7 @@ class Browser(
             .InMemoryThreadMemoryRepository(),
     private val threadCopies: com.orbin.domain.repository.SavedThreadRepository? = null,
     val networkMonitor: NetworkMonitor = StaticNetworkMonitor(),
+    private val clipsRepository: ClipRepository? = null,
 ) {
     private val byId = providers.associateBy { it.metadata.id }
 
@@ -303,6 +313,28 @@ class Browser(
             preferences = { this.settings.current.value },
         )
     val savedThreads = bookmarks.observeBookmarks()
+    val savedCopies: Flow<List<SavedThreadSummary>> = threadCopies?.observeSaved() ?: flowOf(emptyList())
+    val clips: Flow<List<Clip>> = clipsRepository?.observeClips() ?: flowOf(emptyList())
+
+    fun clipUrl(
+        url: String,
+        source: String,
+    ) {
+        scope.launch {
+            clipsRepository?.add(Clip(url = url, title = "", source = source, createdAtMillis = now()))
+        }
+    }
+
+    fun markThreadPostsSeen(
+        key: ThreadKey,
+        postIds: Set<Long>,
+    ) {
+        if (postIds.isEmpty()) return
+        scope.launch {
+            threadMemory.update(key) { it.copy(seenPostIds = it.seenPostIds + postIds) }
+        }
+    }
+
     val readingHistory = history.observeHistory()
 
     /** Reader visibility, rather than merely loading a response, clears watched unread counts. */
@@ -525,7 +557,8 @@ class Browser(
                 page == Route.Downloads ||
                 page == Route.History ||
                 page == Route.Watched ||
-                page is Route.BoardMedia,
+                page is Route.BoardMedia ||
+                page is Route.PulseLens,
         ) { "Not a page: $page" }
         _backStack.update { it + page }
         loadCurrent()
@@ -731,6 +764,7 @@ class Browser(
             Route.Watched,
             Route.Search,
             Route.Settings,
+            is Route.PulseLens,
             is Route.WebPage,
             -> Unit
             is Route.Catalog, is Route.BoardMedia -> {

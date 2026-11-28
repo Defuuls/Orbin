@@ -1,4 +1,4 @@
-package com.orbin.app.pulse
+package com.orbin.core.reader.pulse
 
 import com.orbin.core.model.Bookmark
 import com.orbin.core.model.Clip
@@ -33,7 +33,7 @@ private fun threadLine(
 }
 
 /** Watched threads, those with new replies first, then the ones watched longest ago last. */
-internal fun watchedLines(
+fun watchedLines(
     bookmarks: List<Bookmark>,
     nowMillis: Long,
 ): List<PulseLineUi> =
@@ -50,7 +50,7 @@ internal fun watchedLines(
             )
         }.distinctBy { it.id }
 
-internal fun savedLines(
+fun savedLines(
     saved: List<SavedThreadSummary>,
     nowMillis: Long,
 ): List<PulseLineUi> =
@@ -64,7 +64,7 @@ internal fun savedLines(
             )
         }.distinctBy { it.id }
 
-internal fun historyLines(
+fun historyLines(
     history: List<HistoryEntry>,
     nowMillis: Long,
 ): List<PulseLineUi> =
@@ -79,7 +79,7 @@ internal fun historyLines(
         }.distinctBy { it.id }
 
 /** Clips, newest first. The link is shown as text on the line; tapping the line copies it. */
-internal fun clipLines(
+fun clipLines(
     clips: List<Clip>,
     nowMillis: Long,
 ): List<PulseLineUi> =

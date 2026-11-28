@@ -5,6 +5,7 @@ import kotlinx.cinterop.useContents
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSURL
 import platform.UIKit.UIActivityViewController
+import platform.UIKit.UIPasteboard
 import platform.UIKit.popoverPresentationController
 
 internal actual fun shareFile(path: String) = present(listOf(NSURL.fileURLWithPath(path)))
@@ -13,6 +14,10 @@ internal actual fun shareContent(
     text: String,
     url: String?,
 ) = present(listOfNotNull(text, url?.let { NSURL.URLWithString(it) }))
+
+internal actual fun copyToClipboard(text: String) {
+    UIPasteboard.generalPasteboard.string = text
+}
 
 @OptIn(ExperimentalForeignApi::class)
 private fun present(items: List<Any>) {

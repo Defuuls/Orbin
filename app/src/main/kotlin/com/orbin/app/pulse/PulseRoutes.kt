@@ -11,9 +11,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbin.app.R
+import com.orbin.core.model.shouldLoadSharpPreview
 import com.orbin.core.model.stream.ClipExport
 import com.orbin.core.model.stream.StreamIds
 import com.orbin.core.model.stream.StreamLens
+import com.orbin.core.reader.pulse.PulseFeedBoard
+import com.orbin.core.reader.pulse.PulseThreadWords
+import com.orbin.core.reader.pulse.clipLines
+import com.orbin.core.reader.pulse.feedLines
+import com.orbin.core.reader.pulse.historyLines
+import com.orbin.core.reader.pulse.markUnread
+import com.orbin.core.reader.pulse.savedLines
+import com.orbin.core.reader.pulse.threadLines
+import com.orbin.core.reader.pulse.unreadPosts
+import com.orbin.core.reader.pulse.visiblePostNumbers
+import com.orbin.core.reader.pulse.watchedLines
 import com.orbin.feature.home.SubscribedFeedUiState
 import com.orbin.feature.home.SubscribedFeedViewModel
 import com.orbin.feature.thread.ThreadUiState
@@ -35,7 +47,14 @@ internal fun PulseHomeRoute(
     val success = state as? SubscribedFeedUiState.Success
     val lines =
         remember(success, needingYou) {
-            success?.let { feedLines(it.boards, it.loadedAtMillis, needingYou) }.orEmpty()
+            success
+                ?.let { feed ->
+                    feedLines(
+                        feed.boards.map { PulseFeedBoard(it.board, it.threads) },
+                        feed.loadedAtMillis,
+                        needingYou,
+                    )
+                }.orEmpty()
         }
     val needing = lines.count { it.unread }
     val summary =
@@ -80,14 +99,34 @@ internal fun PulseThreadRoute(
     val mediaFormat = stringResource(R.string.pulse_media_count)
     val memory by viewModel.readerMemory.collectAsStateWithLifecycle()
     val memoryLoaded by viewModel.initialScrollLoaded.collectAsStateWithLifecycle()
+    val preferences by viewModel.readerPreferences.collectAsStateWithLifecycle()
+    val isMetered by viewModel.isMetered.collectAsStateWithLifecycle()
+    val isDataSaver by viewModel.isDataSaver.collectAsStateWithLifecycle()
     val success = state as? ThreadUiState.Success
     val clipLabel = stringResource(R.string.pulse_clip)
     val key = success?.thread?.key
     val source = if (key == null) "" else "/${key.board.value}/ ${key.thread.value}"
     val posts =
-        remember(success, anonymous, mediaFormat) {
+        remember(success, anonymous, mediaFormat, preferences.sharpPreviews, isMetered, isDataSaver) {
             val words = PulseThreadWords(anonymous) { count -> mediaFormat.format(Locale.getDefault(), count) }
-            success?.let { threadLines(it.thread, System.currentTimeMillis(), words) }.orEmpty()
+            success
+                ?.let {
+                    threadLines(
+                        thread = it.thread,
+                        nowMillis = System.currentTimeMillis(),
+                        words = words,
+                        sharp = { attachment ->
+                            shouldLoadSharpPreview(
+                                modeWantsSharp = true,
+                                setting = preferences.sharpPreviews,
+                                isMetered = isMetered,
+                                isDataSaver = isDataSaver,
+                                mediaType = attachment.type,
+                                sizeBytes = attachment.sizeBytes,
+                            )
+                        },
+                    )
+                }.orEmpty()
         }
     val lines =
         remember(posts, success, memory.seenPostIds, memoryLoaded) {
@@ -114,6 +153,7 @@ internal fun PulseThreadRoute(
             onOpenLens = onOpenLens,
             onVisibleLines = { ids -> viewModel.markVisible(visiblePostNumbers(ids)) },
             clip = PulseClipAction(label = clipLabel) { url -> libraryViewModel.clip(url, source) },
+            mediaSlots = PulseAndroidMediaSlots,
         ),
     )
 }

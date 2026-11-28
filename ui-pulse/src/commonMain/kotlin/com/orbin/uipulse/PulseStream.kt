@@ -41,8 +41,9 @@ private val EdgePadding = 16.dp
 
 /**
  * The single stream: a heading, a one-line summary and a plain list of text lines. There are no
- * cards, thumbnails or bars. Holding anywhere on the stream opens the controls; [controlsLabel]
- * is the same action as a visible button, for keyboards and screen readers.
+ * cards or bars. A post's attachments sit under its text when [media] is given. Holding anywhere
+ * on the stream opens the controls; [controlsLabel] is the same action as a visible button, for
+ * keyboards and screen readers.
  */
 @Composable
 fun PulseStream(
@@ -56,6 +57,7 @@ fun PulseStream(
     unreadLabel: String = "",
     onVisibleLines: (List<String>) -> Unit = {},
     clip: PulseClipAction? = null,
+    media: PulseStreamMedia? = null,
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -82,6 +84,7 @@ fun PulseStream(
                     line = line,
                     unreadLabel = unreadLabel,
                     clip = clip,
+                    media = media,
                     onClick = { onLineClick(line.id) },
                     onRef = { postNo ->
                         val index = lineIndexOfNumber(currentLines.value, postNo)
@@ -127,13 +130,17 @@ private fun StreamLine(
     line: PulseLineUi,
     unreadLabel: String,
     clip: PulseClipAction?,
+    media: PulseStreamMedia?,
     onClick: () -> Unit,
     onRef: (Long) -> Unit,
 ) {
-    if (line.body.isEmpty()) {
+    val shownMedia = if (media == null) emptyList() else line.media
+    if (line.body.isEmpty() && shownMedia.isEmpty()) {
         TitleLine(line, unreadLabel, onClick)
     } else {
-        PostLine(line, unreadLabel, clip, onClick, onRef)
+        PostLine(line, unreadLabel, clip, onClick, onRef) {
+            if (media != null && shownMedia.isNotEmpty()) PulseInlineMedia(shownMedia, media)
+        }
     }
 }
 
@@ -193,7 +200,10 @@ private fun UnreadLabel(label: String) {
     )
 }
 
-/** A post: a detail row, then its text line by line, with references that scroll to their post. */
+/**
+ * A post: a detail row, then its text line by line, with references that scroll to their post,
+ * then whatever [after] draws (its attachments).
+ */
 @Composable
 private fun PostLine(
     line: PulseLineUi,
@@ -201,6 +211,7 @@ private fun PostLine(
     clip: PulseClipAction?,
     onClick: () -> Unit,
     onRef: (Long) -> Unit,
+    after: @Composable () -> Unit = {},
 ) {
     val accent = if (line.unread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     val refStyle = SpanStyle(color = MaterialTheme.colorScheme.primary)
@@ -240,5 +251,6 @@ private fun PostLine(
                     if (bodyLine.quote) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
             )
         }
+        after()
     }
 }

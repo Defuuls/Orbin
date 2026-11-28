@@ -90,6 +90,14 @@
     <string name="pulse_unread">NEW</string>
     <string name="pulse_summary_needs_you">%1$d need you</string>
     <string name="pulse_media_count">%1$d media</string>
+    <string name="pulse_media_image">Image</string>
+    <string name="pulse_media_video">Video</string>
+    <string name="pulse_media_covered">Covered, tap to show</string>
+    <string name="pulse_media_no_preview">No preview</string>
+    <plurals name="pulse_media_more">
+        <item quantity="one">+%1$d more</item>
+        <item quantity="other">+%1$d more</item>
+    </plurals>
     <plurals name="pulse_summary_threads">
         <item quantity="one">%1$d thread</item>
         <item quantity="other">%1$d threads</item>

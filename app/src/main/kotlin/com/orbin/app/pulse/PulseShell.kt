@@ -13,12 +13,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.orbin.app.R
 import com.orbin.core.model.stream.StreamLens
+import com.orbin.core.reader.pulse.PulseAction
+import com.orbin.core.reader.pulse.PulseCommandWords
+import com.orbin.core.reader.pulse.PulseLenses
+import com.orbin.core.reader.pulse.pulseCommands
+import com.orbin.core.reader.pulse.pulseView
+import com.orbin.core.reader.pulse.resolveAction
+import com.orbin.core.reader.pulse.submitAction
 import com.orbin.uipulse.PulseClipAction
 import com.orbin.uipulse.PulseControls
 import com.orbin.uipulse.PulseControlsLabels
 import com.orbin.uipulse.PulseLensUi
 import com.orbin.uipulse.PulseLineUi
+import com.orbin.uipulse.PulseMediaSlots
 import com.orbin.uipulse.PulseStream
+import com.orbin.uipulse.PulseStreamMedia
+import com.orbin.uipulse.PulseViewer
+import com.orbin.uipulse.streamMedia
 
 /** What a screen hands the shell: its own title and lines, and what its actions do. */
 internal class PulseScreen(
@@ -36,6 +47,8 @@ internal class PulseScreen(
     val clip: PulseClipAction? = null,
     /** Offers the copy commands when set; called with whether the export is Markdown. */
     val onCopyClips: ((markdown: Boolean) -> Unit)? = null,
+    /** When set, posts show their attachments inline and tapping opens the fullscreen viewer. */
+    val mediaSlots: PulseMediaSlots? = null,
 )
 
 /**
@@ -46,10 +59,24 @@ internal class PulseScreen(
 internal fun PulseShell(screen: PulseScreen) {
     var controlsOpen by rememberSaveable { mutableStateOf(false) }
     var command by rememberSaveable { mutableStateOf("") }
+    var openMediaId by rememberSaveable { mutableStateOf<String?>(null) }
+    var revealedMedia by remember { mutableStateOf(emptySet<String>()) }
     val words = pulseWords()
+    val mediaLabels = pulseMediaLabels()
     val canExport = screen.onCopyClips != null
     val commands = remember(screen.showBack, words, canExport) { pulseCommands(screen.showBack, words, canExport) }
     val view = pulseView(screen.lines, command, commands)
+    val mediaItems = remember(view.lines) { streamMedia(view.lines) }
+    val streamMedia =
+        screen.mediaSlots?.let { slots ->
+            PulseStreamMedia(
+                slots = slots,
+                labels = mediaLabels,
+                revealed = revealedMedia,
+                onReveal = { revealedMedia = revealedMedia + it },
+                onOpen = { openMediaId = it },
+            )
+        }
 
     fun close() {
         controlsOpen = false
@@ -79,6 +106,18 @@ internal fun PulseShell(screen: PulseScreen) {
             unreadLabel = stringResource(R.string.pulse_unread),
             onVisibleLines = screen.onVisibleLines,
             clip = screen.clip,
+            media = streamMedia,
+        )
+    }
+    screen.mediaSlots?.let { slots ->
+        PulseViewer(
+            items = mediaItems,
+            openId = openMediaId,
+            slots = slots,
+            labels = mediaLabels,
+            revealed = revealedMedia,
+            onReveal = { revealedMedia = revealedMedia + it },
+            onClose = { openMediaId = null },
         )
     }
     PulseControls(
