@@ -34,7 +34,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +49,7 @@ import kotlinx.coroutines.launch
 const val PULSE_STREAM_TAG = "pulse-stream"
 
 private val LineMinHeight = 56.dp
+private val TouchMinHeight = 48.dp
 private val EdgePadding = 16.dp
 
 /**
@@ -95,7 +98,13 @@ fun PulseStream(
                     detectTapGestures(onLongPress = { onOpenControls() })
                 },
     ) {
-        StreamStrip(lensName, summary, controlsLabel, onOpenControls)
+        StreamStrip(
+            lensName = lensName,
+            summary = summary,
+            controlsLabel = controlsLabel,
+            onOpenControls = onOpenControls,
+            onScrollToTop = { scope.launch { listState.animateScrollToItem(0) } },
+        )
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
             items(lines, key = { it.id }) { line ->
                 val lineClick: (() -> Unit)? =
@@ -132,26 +141,35 @@ private fun StreamStrip(
     summary: String,
     controlsLabel: String,
     onOpenControls: () -> Unit,
+    onScrollToTop: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = EdgePadding, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = lensName,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            text = summary,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        TextButton(onClick = onOpenControls) { Text(controlsLabel) }
+        Row(
+            modifier = Modifier.weight(1f).heightIn(min = TouchMinHeight).clickable(onClick = onScrollToTop),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = lensName,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        TextButton(onClick = onOpenControls, modifier = Modifier.heightIn(min = TouchMinHeight)) {
+            Text(controlsLabel)
+        }
     }
 }
 
@@ -169,7 +187,7 @@ private fun StreamLine(
     val shownMedia = if (media == null) emptyList() else line.media
     Column(modifier = modifier.fillMaxWidth()) {
         if (line.body.isEmpty() && shownMedia.isEmpty()) {
-            TitleLine(line, unreadLabel, onClick ?: {})
+            TitleLine(line, unreadLabel, onClick)
         } else {
             PostLine(line, unreadLabel, clip, onClick, onRef) {
                 if (media != null && shownMedia.isNotEmpty()) PulseInlineMedia(shownMedia, media)
@@ -200,15 +218,16 @@ private fun LineActions(actions: List<PulseLineAction>) {
 private fun TitleLine(
     line: PulseLineUi,
     unreadLabel: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
 ) {
     val accent = if (line.unread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    val tapModifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = LineMinHeight)
-                .clickable(onClick = onClick)
+                .then(tapModifier)
                 .padding(horizontal = EdgePadding, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -276,7 +295,11 @@ private fun PostLine(
                 .padding(horizontal = EdgePadding, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.semantics(mergeDescendants = true) {},
+        ) {
             if (line.unread && unreadLabel.isNotEmpty()) UnreadLabel(unreadLabel)
             Text(
                 text = line.age,
