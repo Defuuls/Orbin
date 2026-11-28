@@ -26,6 +26,7 @@ data class PulseFeedBoard(
     val board: Board,
     val threads: List<CatalogThread>,
 )
+
 private const val POST_MAX = 600
 private const val BODY_MAX_CHARS = 2_000
 private const val BODY_MAX_LINES = 40

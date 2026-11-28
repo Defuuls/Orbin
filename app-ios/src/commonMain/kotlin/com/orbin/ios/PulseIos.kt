@@ -87,7 +87,6 @@ import com.orbin.uipulse.PulseStream
 import com.orbin.uipulse.PulseStreamMedia
 import com.orbin.uipulse.PulseViewer
 import com.orbin.uipulse.streamMedia
-import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -140,16 +139,17 @@ internal fun PulseHomeDestination(browser: Browser) {
         }
     val lines =
         remember(readyFeed, directory, bookmarks) {
-            readyFeed?.let { items ->
-                val grouped =
-                    items
-                        .groupBy { it.provider to it.thread.key.board }
-                        .map { (key, group) ->
-                            val board = directory[key]?.board ?: Board(id = key.second, title = "", isNsfw = false)
-                            PulseFeedBoard(board, group.map { it.thread })
-                        }
-                feedLines(grouped, Clock.System.now().toEpochMilliseconds(), bookmarks)
-            }.orEmpty()
+            readyFeed
+                ?.let { items ->
+                    val grouped =
+                        items
+                            .groupBy { it.provider to it.thread.key.board }
+                            .map { (key, group) ->
+                                val board = directory[key]?.board ?: Board(id = key.second, title = "", isNsfw = false)
+                                PulseFeedBoard(board, group.map { it.thread })
+                            }
+                    feedLines(grouped, Clock.System.now().toEpochMilliseconds(), bookmarks)
+                }.orEmpty()
         }
     val needing = lines.count { it.unread }
     val summary =
@@ -240,7 +240,7 @@ internal fun PulseThreadDestination(browser: Browser) {
             showBack = true,
             onLineClick = {},
             onRefresh = browser::retry,
-            onBack = browser::goBack,
+            onBack = browser::back,
             onOpenLens = { lens -> openPulseLens(browser, lens) },
             onVisibleLines = { ids ->
                 if (key != null) {
@@ -276,7 +276,7 @@ internal fun PulseLensDestination(
                 }
             },
             onRefresh = {},
-            onBack = browser::goBack,
+            onBack = browser::back,
             onOpenLens = { next -> openPulseLens(browser, next) },
             onCopyClips =
                 if (lens == StreamLens.Clips) {

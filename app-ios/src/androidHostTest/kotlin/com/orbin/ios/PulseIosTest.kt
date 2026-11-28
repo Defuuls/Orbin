@@ -127,7 +127,7 @@ class PulseIosTest {
                     listOf(
                         Clip(
                             url = "https://example.com/guide",
-                            label = "",
+                            title = "",
                             source = "/g/ 42",
                             createdAtMillis = 1_000L,
                         ),

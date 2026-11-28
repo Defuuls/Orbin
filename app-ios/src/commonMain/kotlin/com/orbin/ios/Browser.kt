@@ -321,7 +321,7 @@ class Browser(
         source: String,
     ) {
         scope.launch {
-            clipsRepository?.add(Clip(url = url, label = "", source = source, createdAtMillis = now()))
+            clipsRepository?.add(Clip(url = url, title = "", source = source, createdAtMillis = now()))
         }
     }
 
@@ -334,6 +334,7 @@ class Browser(
             threadMemory.update(key) { it.copy(seenPostIds = it.seenPostIds + postIds) }
         }
     }
+
     val readingHistory = history.observeHistory()
 
     /** Reader visibility, rather than merely loading a response, clears watched unread counts. */
