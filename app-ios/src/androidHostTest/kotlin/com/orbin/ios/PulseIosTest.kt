@@ -150,6 +150,10 @@ class PulseIosTest {
             }
             composeRule.onNodeWithText("https://example.com/guide").assertExists()
             composeRule.onNodeWithText("https://example.com/guide").performClick()
+            composeRule.onNodeWithText("Copy").performClick()
             assertEquals("https://example.com/guide", lastCopiedClipboardText)
+            composeRule.onNodeWithText("Remove").performClick()
+            runCurrent()
+            composeRule.onNodeWithText("https://example.com/guide").assertDoesNotExist()
         }
 }

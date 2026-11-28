@@ -18,6 +18,7 @@ import com.orbin.core.model.stream.PaletteInput
 import com.orbin.core.model.stream.StreamLens
 import com.orbin.core.reader.pulse.PulseAction
 import com.orbin.core.reader.pulse.PulseCommandWords
+import com.orbin.core.reader.pulse.PulseExtraCommand
 import com.orbin.core.reader.pulse.PulseLenses
 import com.orbin.core.reader.pulse.pulseCommands
 import com.orbin.core.reader.pulse.pulseView
@@ -32,14 +33,6 @@ import com.orbin.uipulse.PulseStream
 import com.orbin.uipulse.PulseStreamMedia
 import com.orbin.uipulse.PulseViewer
 import com.orbin.uipulse.streamMedia
-
-/** An additional command supplied by a specific screen (such as Watch or Save in a thread). */
-internal class PulseExtraCommand(
-    val id: String,
-    val label: String,
-    val keywords: List<String> = emptyList(),
-    val onRun: () -> Unit,
-)
 
 /** What a screen hands the shell: its own title and lines, and what its actions do. */
 internal class PulseScreen(

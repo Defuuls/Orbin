@@ -110,6 +110,24 @@ internal class LocalThreadCollections(
     /** Saved membership is separate from whether background thread updates are enabled. */
     fun saved(key: ThreadKey): Flow<Boolean> = bookmarks.observeBookmark(key).map { it != null }
 
+    fun watched(key: ThreadKey): Flow<Boolean> = bookmarks.observeBookmark(key).map { it?.isWatched == true }
+
+    fun toggleWatch(thread: Thread) {
+        Haptics.light()
+        scope.launch {
+            mutations.withLock {
+                val existing = bookmarks.getBookmark(thread.key)
+                if (existing == null) {
+                    bookmarks.addBookmark(thread.toBookmark(now()).copy(isWatched = true))
+                    onWatch()
+                } else {
+                    bookmarks.setWatched(existing.key, !existing.isWatched)
+                    if (!existing.isWatched) onWatch()
+                }
+            }
+        }
+    }
+
     /** Watching keeps its saved record; turn watching off before removing the bookmark. */
     fun toggleSaved(thread: Thread) {
         Haptics.light()
@@ -192,6 +210,10 @@ internal class LocalThreadCollections(
 internal fun Browser.siteName(id: ProviderId): String = sites.firstOrNull { it.id == id }?.name ?: id.value
 
 internal fun Browser.saved(key: ThreadKey): Flow<Boolean> = collections.saved(key)
+
+internal fun Browser.watched(key: ThreadKey): Flow<Boolean> = collections.watched(key)
+
+internal fun Browser.toggleWatch(thread: Thread) = collections.toggleWatch(thread)
 
 internal fun Browser.toggleSaved(thread: Thread) = collections.toggleSaved(thread)
 

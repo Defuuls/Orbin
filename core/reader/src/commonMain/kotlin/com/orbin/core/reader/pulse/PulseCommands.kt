@@ -53,6 +53,23 @@ class PulseCommandWords(
     val copyMarkdown: String = "",
 )
 
+/** An additional command supplied by a specific screen (such as Watch or Save in a thread). */
+class PulseExtraCommand(
+    val id: String,
+    val label: String,
+    val keywords: List<String> = emptyList(),
+    val onRun: () -> Unit,
+)
+
+const val PULSE_LATEST_WINDOW = 100
+
+/** Returns all [lines] when [showAll] or within [window], else the latest [window] lines. */
+fun windowThreadLines(
+    lines: List<PulseLineUi>,
+    showAll: Boolean,
+    window: Int = PULSE_LATEST_WINDOW,
+): List<PulseLineUi> = if (showAll || lines.size <= window) lines else lines.takeLast(window)
+
 /** What the stream shows for what is typed in the controls. */
 data class PulseView(
     val lines: List<PulseLineUi>,

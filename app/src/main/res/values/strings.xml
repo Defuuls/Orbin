@@ -84,6 +84,8 @@
     <string name="pulse_unsave_thread">Unsave</string>
     <string name="pulse_clip_thread">Clip thread</string>
     <string name="pulse_mark_all_read">Mark all read</string>
+    <string name="pulse_show_all_posts">Show all posts</string>
+    <string name="pulse_latest_posts">Latest posts</string>
     <string name="pulse_view_media">View media</string>
     <string name="pulse_copy_text">Copy clips as text</string>
     <string name="pulse_copy_markdown">Copy clips as Markdown</string>
@@ -99,6 +101,7 @@
     <string name="pulse_anonymous">Anon</string>
     <string name="pulse_unread">NEW</string>
     <string name="pulse_summary_needs_you">%1$d need you</string>
+    <string name="pulse_summary_latest">latest %1$d of %2$d posts</string>
     <string name="pulse_media_count">%1$d media</string>
     <string name="pulse_media_image">Image</string>
     <string name="pulse_media_video">Video</string>
