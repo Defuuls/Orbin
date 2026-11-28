@@ -12,6 +12,28 @@ data class PulseLineUi(
     val number: Long = 0L,
     /** The text of a post. When present it is shown in place of [title], line by line. */
     val body: List<PulseBodyLine> = emptyList(),
+    /** The post's attachments, drawn under its text in this order. */
+    val media: List<PulseMediaUi> = emptyList(),
+)
+
+/**
+ * One attachment, already decided for display. The module never fetches anything itself: it hands
+ * this to the host's loader, and only when the attachment is not [covered] (or has been revealed).
+ */
+data class PulseMediaUi(
+    /** Unique within the stream, so the viewer can page across every post's media. */
+    val id: String,
+    /** What the inline view loads. The host picks it, honouring data saver and sharp previews. */
+    val previewUrl: String,
+    /** The full file, loaded only by the viewer. */
+    val sourceUrl: String,
+    val video: Boolean = false,
+    /** Spoilered or covered by a content setting. Nothing is loaded until the reader reveals it. */
+    val covered: Boolean = false,
+    /** Width over height, or 0 when unknown. */
+    val aspectRatio: Float = 0f,
+    /** Format, size and dimensions, for the viewer and screen readers. */
+    val details: String = "",
 )
 
 /** One line of a post's text. Greentext is [quote]. */

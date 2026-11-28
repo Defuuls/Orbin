@@ -3,10 +3,13 @@ package com.orbin.app.pulse
 import com.orbin.core.model.Board
 import com.orbin.core.model.Bookmark
 import com.orbin.core.model.CatalogThread
+import com.orbin.core.model.MediaAttachment
+import com.orbin.core.model.MediaType
 import com.orbin.core.model.Post
 import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.activityMillis
+import com.orbin.core.model.attachmentDetails
 import com.orbin.core.model.stream.PostPart
 import com.orbin.core.model.stream.PostText
 import com.orbin.core.model.stream.StreamIds
@@ -14,6 +17,7 @@ import com.orbin.core.model.stream.StreamText
 import com.orbin.feature.home.SubscribedBoardFeed
 import com.orbin.uipulse.PulseBodyLine
 import com.orbin.uipulse.PulseLineUi
+import com.orbin.uipulse.PulseMediaUi
 import com.orbin.uipulse.PulsePart
 
 internal const val HEADLINE_MAX = 140
@@ -111,16 +115,18 @@ internal class PulseThreadWords(
 
 /**
  * A thread as stream lines, opening post first, in reading order. A post number seen twice keeps
- * its first line, because the stream's lines are keyed by id.
+ * its first line, because the stream's lines are keyed by id. [sharp] says whether an image may
+ * be previewed from its full file; it is the host's data saver and sharp-preview rule.
  */
 internal fun threadLines(
     thread: Thread,
     nowMillis: Long,
     words: PulseThreadWords,
+    sharp: (MediaAttachment) -> Boolean = { false },
 ): List<PulseLineUi> {
     val posts = thread.allPosts.distinctBy { it.id.value }
     val present = posts.mapTo(HashSet()) { it.id.value }
-    return posts.map { post -> postLine(post, nowMillis, words, present) }
+    return posts.map { post -> postLine(post, nowMillis, words, present, sharp) }
 }
 
 private fun postLine(
@@ -128,6 +134,7 @@ private fun postLine(
     nowMillis: Long,
     words: PulseThreadWords,
     present: Set<Long>,
+    sharp: (MediaAttachment) -> Boolean,
 ): PulseLineUi {
     val number = post.id.value
     val body = post.comment.plainText().takeIf { it.isNotBlank() } ?: post.subject
@@ -147,8 +154,48 @@ private fun postLine(
         trailing = if (post.backlinks.isNotEmpty()) "+${post.backlinks.size}" else "",
         number = number,
         body = bodyOf(post.comment.plainText(), present),
+        media = mediaOf(post, sharp),
     )
 }
+
+/** The attachment kinds a stream can show. Audio and unknown files are counted, not drawn. */
+private val ShownMedia = setOf(MediaType.IMAGE, MediaType.ANIMATED_IMAGE, MediaType.VIDEO)
+
+/** The stream id of attachment [attachmentId] of post [postNo]: unique across a thread. */
+internal fun mediaId(
+    postNo: Long,
+    attachmentId: String,
+): String = "m:$postNo:$attachmentId"
+
+/**
+ * A post's attachments for the stream. The preview is the thumbnail unless [sharp] allows the
+ * full image; a video or animation always previews from its still, so nothing plays or animates
+ * inline. A spoiler or app cover (NSFW, violent media) stays covered: the stream loads nothing
+ * for it until the reader reveals it. Posts the content filter hides never reach this point.
+ */
+internal fun mediaOf(
+    post: Post,
+    sharp: (MediaAttachment) -> Boolean = { false },
+): List<PulseMediaUi> =
+    post.attachments
+        .filter { it.type in ShownMedia && it.sourceUrl.isNotBlank() }
+        .distinctBy { it.id }
+        .map { attachment ->
+            PulseMediaUi(
+                id = mediaId(post.id.value, attachment.id),
+                previewUrl =
+                    if (attachment.type == MediaType.IMAGE && sharp(attachment)) {
+                        attachment.sourceUrl
+                    } else {
+                        attachment.thumbnailUrl
+                    },
+                sourceUrl = attachment.sourceUrl,
+                video = attachment.type == MediaType.VIDEO,
+                covered = attachment.isSpoiler,
+                aspectRatio = attachment.previewAspectRatio,
+                details = attachment.attachmentDetails(),
+            )
+        }
 
 /**
  * A post's text as bounded body lines. A reference to a post that is not in the thread stays

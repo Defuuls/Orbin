@@ -367,4 +367,60 @@ class PulseMappingTest {
         assertThat(lines[1].body[0].parts[0]).isEqualTo(PulsePart.Ref(">>1", 1L))
         assertThat(lines[1].body[1].quote).isTrue()
     }
+
+    private fun attachment(
+        id: String,
+        type: MediaType = MediaType.IMAGE,
+        source: String = "https://x.example/$id.jpg",
+        thumb: String = "https://x.example/${id}s.jpg",
+        spoiler: Boolean = false,
+        width: Int = 800,
+        height: Int = 600,
+    ) = MediaAttachment(
+        id = id,
+        originalFileName = "$id.jpg",
+        extension = "jpg",
+        type = type,
+        sourceUrl = source,
+        thumbnailUrl = thumb,
+        width = width,
+        height = height,
+        isSpoiler = spoiler,
+    )
+
+    @Test
+    fun mediaMappingUsesThumbnailsUnlessSharpAllowsAndKeepsVideoAsStill() {
+        val image = attachment("img")
+        val gif = attachment("gif", type = MediaType.ANIMATED_IMAGE)
+        val video = attachment("vid", type = MediaType.VIDEO)
+        val p = post(5).copy(attachments = persistentListOf(image, gif, video))
+
+        val normal = mediaOf(p)
+        assertThat(normal.map { it.id }).containsExactly("m:5:img", "m:5:gif", "m:5:vid").inOrder()
+        assertThat(normal[0].previewUrl).isEqualTo(image.thumbnailUrl)
+        assertThat(normal[1].previewUrl).isEqualTo(gif.thumbnailUrl)
+        assertThat(normal[2].previewUrl).isEqualTo(video.thumbnailUrl)
+        assertThat(normal[2].video).isTrue()
+
+        val sharp = mediaOf(p, sharp = { true })
+        assertThat(sharp[0].previewUrl).isEqualTo(image.sourceUrl)
+        assertThat(sharp[1].previewUrl).isEqualTo(gif.thumbnailUrl)
+        assertThat(sharp[2].previewUrl).isEqualTo(video.thumbnailUrl)
+    }
+
+    @Test
+    fun mediaMappingCoversSpoilersAndDropsUnsupportedOrBlankSource() {
+        val covered = attachment("sp", spoiler = true)
+        val audio = attachment("aud", type = MediaType.AUDIO)
+        val unknown = attachment("unk", type = MediaType.UNKNOWN)
+        val blank = attachment("blk", source = "")
+        val noThumb = attachment("nt", thumb = "")
+        val p = post(9).copy(attachments = persistentListOf(covered, audio, unknown, blank, noThumb))
+
+        val mapped = mediaOf(p)
+        assertThat(mapped.map { it.id }).containsExactly("m:9:sp", "m:9:nt").inOrder()
+        assertThat(mapped[0].covered).isTrue()
+        assertThat(mapped[1].previewUrl).isEmpty()
+        assertThat(mapped[1].sourceUrl).isEqualTo("https://x.example/nt.jpg")
+    }
 }
