@@ -240,11 +240,17 @@ fun NextFeedScreen(
             modifier = modifier.fillMaxSize(),
         ) {
             if (settings.usePlatformNativeUi) {
+                val hiddenKeys by viewModel.sessionHiddenKeys.collectAsStateWithLifecycle()
+                val visibleEntries =
+                    remember(entries, hiddenKeys) {
+                        entries.filter { it.key !in hiddenKeys }
+                    }
                 val syncItems =
-                    remember(rows, byId) {
+                    remember(rows, byId, hiddenKeys) {
                         val list =
-                            rows.map { row ->
+                            rows.mapNotNull { row ->
                                 val entry = byId[row.id]
+                                if (entry != null && entry.key in hiddenKeys) return@mapNotNull null
                                 val boardCode = entry?.let { it.key.board.value } ?: ""
                                 val siteLabel = entry?.let { it.key.provider.value } ?: ""
                                 val timeLabel =
@@ -270,15 +276,38 @@ fun NextFeedScreen(
                             }
                         list.toImmutableList()
                     }
+                val drawerBoards =
+                    remember(state?.boards) {
+                        val list =
+                            state
+                                ?.boards
+                                .orEmpty()
+                                .map { boardFeed ->
+                                    val b = boardFeed.board
+                                    com.orbin.uisync.components.SyncDrawerBoardRow(
+                                        id = "${boardFeed.providerId}/${b.id.value}",
+                                        code = b.id.value,
+                                        title = b.title,
+                                        siteLabel = boardFeed.providerId,
+                                        favorite = false,
+                                    )
+                                }
+                        list.toImmutableList()
+                    }
                 SyncFeedShell(
                     title = "Home",
                     items = syncItems,
-                    drawerBoards = kotlinx.collections.immutable.persistentListOf(),
+                    drawerBoards = drawerBoards,
                     viewMode = settings.syncViewMode,
                     navigationStyle = settings.syncNavigationStyle,
+                    fabAction = settings.syncFabAction,
                     savedBadgeCount = activeDownloads,
-                    onCycleViewMode = {},
+                    onCycleViewMode = viewModel::cycleSyncViewMode,
                     onRefresh = viewModel::refresh,
+                    onHideRead = {
+                        val readKeys = visibleEntries.filter { it.row.read }.map { it.key }
+                        viewModel.hideReadThreads(readKeys)
+                    },
                     thumbnailSlot = { item, thumbModifier ->
                         byId[item.id]?.attachment?.let { attachment ->
                             MediaThumbnail(
@@ -298,8 +327,10 @@ fun NextFeedScreen(
                             com.orbin.uisync.components.SyncDestination.SETTINGS -> onOpenSettings()
                         }
                     },
-                    onOpenBoard = { boardId ->
-                        onOpenBoard?.invoke(providerFilter ?: "", boardId, boardId)
+                    onOpenBoard = { compositeId ->
+                        val provider = compositeId.substringBefore('/')
+                        val boardCode = compositeId.substringAfter('/')
+                        onOpenBoard?.invoke(provider, boardCode, "/$boardCode/")
                     },
                     callbacks =
                         com.orbin.uisync.components.SyncFeedCallbacks(
@@ -358,7 +389,9 @@ fun NextFeedScreen(
                                     )
                                 }
                             },
-                            onHide = { _ -> },
+                            onHide = { id ->
+                                byId[id]?.let { viewModel.hideThread(it.key) }
+                            },
                         ),
                 )
                 return@NextPullToRefresh

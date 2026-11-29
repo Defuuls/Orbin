@@ -134,9 +134,28 @@ class SubscribedFeedViewModel
         private val discoveryLimit = MutableStateFlow(DISCOVERY_PAGE_SIZE)
         private val indexResults = MutableStateFlow<Map<String, String?>>(emptyMap())
 
+        private val _sessionHiddenKeys = MutableStateFlow<Set<ThreadKey>>(emptySet())
+        val sessionHiddenKeys: StateFlow<Set<ThreadKey>> = _sessionHiddenKeys.asStateFlow()
+
+        fun hideThread(key: ThreadKey) {
+            _sessionHiddenKeys.update { it + key }
+        }
+
+        fun hideReadThreads(keys: List<ThreadKey>) {
+            if (keys.isEmpty()) return
+            _sessionHiddenKeys.update { it + keys }
+        }
+
         /** Home and board catalogs share the same persisted reader presentation. */
         fun setCatalogMode(mode: CatalogMode) {
             viewModelScope.launch { settingsRepository.setCatalogMode(mode) }
+        }
+
+        fun cycleSyncViewMode() {
+            val entries = com.orbin.core.model.SyncViewMode.entries
+            val current = settings.value.syncViewMode
+            val next = entries[(entries.indexOf(current) + 1) % entries.size]
+            viewModelScope.launch { settingsRepository.setSyncViewMode(next) }
         }
 
         /** Older callers cannot revive discovery; Home always contains explicit subscriptions. */

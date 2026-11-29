@@ -9,7 +9,27 @@ import com.orbin.core.model.AppSettings
  * Keeps Swift decoupled from Compose Multiplatform while reusing Orbin's KMP core & haptics.
  */
 object ApolloBridge {
-    fun defaultSwipeConfig(): ApolloSwipeConfig = AppSettings.Default.apolloSwipeConfig
+    private var currentSwipeConfig: ApolloSwipeConfig = AppSettings.Default.apolloSwipeConfig
+
+    fun defaultSwipeConfig(): ApolloSwipeConfig = currentSwipeConfig
+
+    fun updateSwipeConfig(
+        shortRight: ApolloSwipeAction,
+        longRight: ApolloSwipeAction,
+        shortLeft: ApolloSwipeAction,
+        longLeft: ApolloSwipeAction,
+    ): ApolloSwipeConfig {
+        currentSwipeConfig =
+            ApolloSwipeConfig(
+                shortRight = shortRight,
+                longRight = longRight,
+                shortLeft = shortLeft,
+                longLeft = longLeft,
+            )
+        return currentSwipeConfig
+    }
+
+    fun allSwipeActions(): List<ApolloSwipeAction> = ApolloSwipeAction.entries
 
     fun triggerShortSwipeHaptic() {
         Haptics.light()

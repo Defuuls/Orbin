@@ -3,6 +3,9 @@ package com.orbin.feature.home
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.ViewAgenda
@@ -22,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.orbin.core.model.SyncFabAction
 import com.orbin.core.model.SyncNavigationStyle
 import com.orbin.core.model.SyncViewMode
 import com.orbin.uisync.components.SyncBottomBar
@@ -60,9 +64,11 @@ fun SyncFeedShell(
     drawerBoards: ImmutableList<SyncDrawerBoardRow>,
     viewMode: SyncViewMode,
     navigationStyle: SyncNavigationStyle,
+    fabAction: SyncFabAction,
     savedBadgeCount: Int,
     onCycleViewMode: () -> Unit,
     onRefresh: () -> Unit,
+    onHideRead: () -> Unit,
     onSelectDestination: (SyncDestination) -> Unit,
     onOpenBoard: (String) -> Unit,
     callbacks: SyncFeedCallbacks,
@@ -72,6 +78,30 @@ fun SyncFeedShell(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var showMoreSheet by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
+    val pagerState = rememberPagerState(pageCount = { items.size })
+
+    val scrollToTop: () -> Unit = {
+        scope.launch {
+            when (viewMode) {
+                SyncViewMode.SLIDES -> if (items.isNotEmpty()) pagerState.animateScrollToPage(0)
+                SyncViewMode.SMALLER_CARDS -> gridState.animateScrollToItem(0)
+                else -> listState.animateScrollToItem(0)
+            }
+        }
+    }
+
+    val runFabPrimaryAction: () -> Unit = {
+        when (fabAction) {
+            SyncFabAction.MORE_ACTIONS -> showMoreSheet = true
+            SyncFabAction.REFRESH -> onRefresh()
+            SyncFabAction.CHANGE_VIEW -> onCycleViewMode()
+            SyncFabAction.SCROLL_TO_TOP -> scrollToTop()
+            SyncFabAction.WATCH -> onSelectDestination(SyncDestination.SAVED)
+            SyncFabAction.SEARCH -> onSelectDestination(SyncDestination.SEARCH)
+        }
+    }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -118,8 +148,14 @@ fun SyncFeedShell(
             },
             floatingActionButton = {
                 SyncFloatingActionButton(
-                    onTap = { showMoreSheet = true },
-                    onLongPress = onCycleViewMode,
+                    onTap = runFabPrimaryAction,
+                    onLongPress = {
+                        if (fabAction == SyncFabAction.MORE_ACTIONS) {
+                            onCycleViewMode()
+                        } else {
+                            showMoreSheet = true
+                        }
+                    },
                 )
             },
         ) { innerPadding ->
@@ -133,6 +169,9 @@ fun SyncFeedShell(
                     items = items,
                     style = viewMode.toSyncFeedStyle(),
                     callbacks = callbacks,
+                    listState = listState,
+                    gridState = gridState,
+                    pagerState = pagerState,
                     thumbnailSlot = thumbnailSlot,
                 )
             }
@@ -145,12 +184,12 @@ fun SyncFeedShell(
                 when (action) {
                     SyncMoreAction.CHANGE_VIEW -> onCycleViewMode()
                     SyncMoreAction.REFRESH -> onRefresh()
+                    SyncMoreAction.SCROLL_TO_TOP -> scrollToTop()
+                    SyncMoreAction.HIDE -> onHideRead()
+                    SyncMoreAction.WATCH -> onSelectDestination(SyncDestination.SAVED)
                     SyncMoreAction.SORT,
-                    SyncMoreAction.SCROLL_TO_TOP,
-                    SyncMoreAction.WATCH,
-                    SyncMoreAction.HIDE,
                     SyncMoreAction.OPEN_BROWSER,
-                    -> Unit
+                    -> onSelectDestination(SyncDestination.BOARDS)
                 }
             },
             onDismiss = { showMoreSheet = false },

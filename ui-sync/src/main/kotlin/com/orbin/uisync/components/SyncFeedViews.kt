@@ -109,29 +109,37 @@ fun SyncFeedCollection(
     callbacks: SyncFeedCallbacks,
     swipeToHideEnabled: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(bottom = 96.dp),
+    listState: androidx.compose.foundation.lazy.LazyListState =
+        androidx.compose.foundation.lazy.rememberLazyListState(),
+    gridState: androidx.compose.foundation.lazy.grid.LazyGridState =
+        androidx.compose.foundation.lazy.grid.rememberLazyGridState(),
+    pagerState: androidx.compose.foundation.pager.PagerState =
+        rememberPagerState(pageCount = { items.size }),
     thumbnailSlot: @Composable (item: SyncFeedItem, modifier: Modifier) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (style) {
         SyncFeedStyle.SLIDES -> {
-            val pagerState = rememberPagerState(pageCount = { items.size })
             HorizontalPager(
                 state = pagerState,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 pageSpacing = 12.dp,
                 modifier = modifier.fillMaxSize(),
             ) { page ->
-                val item = items[page]
-                SyncSlideCard(
-                    item = item,
-                    callbacks = callbacks,
-                    thumbnailSlot = thumbnailSlot,
-                )
+                if (page in items.indices) {
+                    val item = items[page]
+                    SyncSlideCard(
+                        item = item,
+                        callbacks = callbacks,
+                        thumbnailSlot = thumbnailSlot,
+                    )
+                }
             }
         }
 
         SyncFeedStyle.SMALLER_CARDS -> {
             LazyVerticalGrid(
+                state = gridState,
                 columns = GridCells.Adaptive(minSize = 164.dp),
                 contentPadding =
                     PaddingValues(
@@ -158,6 +166,7 @@ fun SyncFeedCollection(
             val isCardMode =
                 style == SyncFeedStyle.CARDS || style == SyncFeedStyle.FULL_HEIGHT_CARDS
             LazyColumn(
+                state = listState,
                 contentPadding = contentPadding,
                 verticalArrangement = if (isCardMode) Arrangement.spacedBy(10.dp) else Arrangement.Top,
                 modifier = modifier.fillMaxSize(),

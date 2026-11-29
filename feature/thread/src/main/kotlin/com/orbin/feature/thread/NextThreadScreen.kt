@@ -568,6 +568,8 @@ private fun LoadedThread(
                 wideWindow = wideWindow,
             )
             if (preferences.usePlatformNativeUi && layout != ThreadLayout.FILES) {
+                var threadSearchOpen by rememberSaveable(thread.key) { mutableStateOf(false) }
+                var threadSearchQuery by rememberSaveable(thread.key) { mutableStateOf("") }
                 SyncThreadNavOverlay(
                     unreadCount = unreadPostIds.size,
                     onPrevPost = {
@@ -594,9 +596,49 @@ private fun LoadedThread(
                             viewModel.toggleFold(row.branchPath)
                         }
                     },
-                    onSearchThread = {},
+                    onSearchThread = { threadSearchOpen = true },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
+                if (threadSearchOpen) {
+                    AlertDialog(
+                        onDismissRequest = { threadSearchOpen = false },
+                        title = { Text("Search in thread") },
+                        text = {
+                            androidx.compose.material3.OutlinedTextField(
+                                value = threadSearchQuery,
+                                onValueChange = { threadSearchQuery = it },
+                                singleLine = true,
+                                placeholder = { Text("Keyword or post #") },
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    val q = threadSearchQuery.trim()
+                                    if (q.isNotEmpty()) {
+                                        val match =
+                                            rows.firstOrNull { post ->
+                                                post.body.contains(q, ignoreCase = true) ||
+                                                    post.id.contains(q, ignoreCase = true)
+                                            }
+                                        if (match != null) {
+                                            match.id.toLongOrNull()?.let(viewModel::expandToPost)
+                                            scrollTarget = match.id
+                                        }
+                                    }
+                                    threadSearchOpen = false
+                                },
+                            ) {
+                                Text("Jump")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { threadSearchOpen = false }) {
+                                Text("Cancel")
+                            }
+                        },
+                    )
+                }
             }
             state.refreshFailure?.let { failure ->
                 ReaderRefreshFailure(

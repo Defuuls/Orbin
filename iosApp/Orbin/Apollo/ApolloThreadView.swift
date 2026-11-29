@@ -31,32 +31,71 @@ struct ApolloPostNode: Identifiable {
 }
 
 /// Native SwiftUI Apollo for Reddit thread view with themed vertical indent bars,
-/// swipe-to-collapse, draggable floating Jump button, and Select Mode sheet.
+/// tap/swipe-to-collapse child branches, draggable floating Jump button, and Select Mode sheet.
 struct ApolloThreadView: View {
     let threadTitle: String
     @State var posts: [ApolloPostNode]
     @State var commentTheme: ApolloCommentTheme = .rainbow
+    @State private var collapsedPostIds: Set<Int64> = []
     @State private var selectedTextForCopy: String?
     @State private var jumpButtonOffset: CGSize = .zero
+
+    private var visiblePosts: [(post: ApolloPostNode, hiddenChildren: Int)] {
+        var result: [(ApolloPostNode, Int)] = []
+        var skipDepth: Int?
+        var hiddenCount = 0
+        var lastParentIndex: Int?
+
+        for post in posts {
+            if let threshold = skipDepth {
+                if post.depth > threshold {
+                    hiddenCount += 1
+                    continue
+                } else {
+                    if let parentIdx = lastParentIndex {
+                        result[parentIdx].1 = hiddenCount
+                    }
+                    skipDepth = nil
+                    hiddenCount = 0
+                }
+            }
+
+            result.append((post, 0))
+            if collapsedPostIds.contains(post.id) {
+                skipDepth = post.depth
+                hiddenCount = 0
+                lastParentIndex = result.count - 1
+            }
+        }
+        if skipDepth != nil, let parentIdx = lastParentIndex {
+            result[parentIdx].1 = hiddenCount
+        }
+        return result
+    }
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             ScrollViewReader { proxy in
                 List {
-                    ForEach(posts) { post in
+                    ForEach(visiblePosts, id: \.post.id) { entry in
                         ApolloPostRow(
-                            post: post,
+                            post: entry.post,
+                            hiddenChildren: entry.hiddenChildren,
                             theme: commentTheme,
-                            onSelectText: { selectedTextForCopy = post.body }
+                            onToggleCollapse: { toggleCollapse(postId: entry.post.id) },
+                            onSelectText: { selectedTextForCopy = entry.post.body }
                         )
-                        .id(post.id)
+                        .id(entry.post.id)
                         .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
                         .modifier(
                             ApolloSwipeActionsModifier(
                                 shortRight: { ApolloBridge.shared.triggerActionCommittedHaptic() },
                                 longRight: { ApolloBridge.shared.triggerActionCommittedHaptic() },
-                                shortLeft: { ApolloBridge.shared.triggerActionCommittedHaptic() },
-                                longLeft: { selectedTextForCopy = post.body }
+                                shortLeft: {
+                                    toggleCollapse(postId: entry.post.id)
+                                    ApolloBridge.shared.triggerActionCommittedHaptic()
+                                },
+                                longLeft: { selectedTextForCopy = entry.post.body }
                             )
                         )
                     }
@@ -65,10 +104,10 @@ struct ApolloThreadView: View {
 
                 // Draggable Apollo Jump Button (next top-level post)
                 Button {
-                    if let nextTopLevel = posts.first(where: { $0.depth == 0 }) {
+                    if let nextTopLevel = visiblePosts.first(where: { $0.post.depth == 0 }) {
                         ApolloBridge.shared.triggerShortSwipeHaptic()
                         withAnimation {
-                            proxy.scrollTo(nextTopLevel.id, anchor: .top)
+                            proxy.scrollTo(nextTopLevel.post.id, anchor: .top)
                         }
                     }
                 } label: {
@@ -100,11 +139,21 @@ struct ApolloThreadView: View {
             }
         }
     }
+
+    private func toggleCollapse(postId: Int64) {
+        if collapsedPostIds.contains(postId) {
+            collapsedPostIds.remove(postId)
+        } else {
+            collapsedPostIds.insert(postId)
+        }
+    }
 }
 
 private struct ApolloPostRow: View {
     let post: ApolloPostNode
+    let hiddenChildren: Int
     let theme: ApolloCommentTheme
+    let onToggleCollapse: () -> Void
     let onSelectText: () -> Void
 
     var body: some View {
@@ -136,15 +185,24 @@ private struct ApolloPostRow: View {
                     Text("No.\(post.id)")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
+                    if hiddenChildren > 0 {
+                        Text("+\(hiddenChildren) collapsed")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(Color.accentColor)
+                    }
                     Spacer()
                     Text(post.timeLabel)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onToggleCollapse)
 
-                Text(post.body)
-                    .font(.body)
-                    .foregroundStyle(.primary)
+                if hiddenChildren == 0 {
+                    Text(post.body)
+                        .font(.body)
+                        .foregroundStyle(.primary)
+                }
             }
             .padding(.vertical, 4)
             .padding(.horizontal, post.isUnread ? 6 : 0)
@@ -159,6 +217,9 @@ private struct ApolloPostRow: View {
                 }
                 Button("Copy Post", systemImage: "doc.on.doc") {
                     UIPasteboard.general.string = post.body
+                }
+                Button(hiddenChildren > 0 ? "Expand Branch" : "Collapse Branch", systemImage: "arrow.up.and.down") {
+                    onToggleCollapse()
                 }
             }
         }
