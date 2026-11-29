@@ -68,6 +68,7 @@ class ReaderHomeLaunchTest {
         runBlocking {
             boards.setSubscribedBoard(ProviderId("fourchan"), BoardId("g"), true)
             settings.setOnboardingCompleted(true)
+            settings.setUsePlatformNativeUi(false)
             settings.setThemeMode(AppThemeMode.LIGHT)
             settings.setCatalogMode(CatalogMode.GRID)
         }

@@ -221,8 +221,8 @@ data class AppSettings(
     val syncDynamicColor: Boolean = true,
     /** iOS Apollo for Reddit 4-slot swipe gesture configuration. */
     val apolloSwipeConfig: ApolloSwipeConfig = ApolloSwipeConfig(),
-    /** Feature flag allowing incremental rollout of platform-native UIs over ui-next. */
-    val usePlatformNativeUi: Boolean = false,
+    /** Feature flag enabling platform-native Sync (Android) and Apollo (iOS) UIs by default. */
+    val usePlatformNativeUi: Boolean = true,
 ) {
     val nsfwContentHidden: Boolean
         get() = hideNsfwBoards || (nsfwEachSession && !nsfwSessionRevealed)

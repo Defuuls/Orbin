@@ -3,7 +3,6 @@ package com.orbin.core.model
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,7 +15,7 @@ class PlatformUiSettingsTest {
         assertEquals(SyncFabAction.MORE_ACTIONS, decoded.syncFabAction)
         assertTrue(decoded.syncDynamicColor)
         assertEquals(ApolloSwipeConfig(), decoded.apolloSwipeConfig)
-        assertFalse(decoded.usePlatformNativeUi)
+        assertTrue(decoded.usePlatformNativeUi)
     }
 
     @Test
@@ -34,7 +33,7 @@ class PlatformUiSettingsTest {
                         shortLeft = ApolloSwipeAction.HIDE,
                         longLeft = ApolloSwipeAction.OPEN_BOARD,
                     ),
-                usePlatformNativeUi = true,
+                usePlatformNativeUi = false,
             )
         val encoded = Json.encodeToString(settings)
         assertEquals(settings, Json.decodeFromString<AppSettings>(encoded))

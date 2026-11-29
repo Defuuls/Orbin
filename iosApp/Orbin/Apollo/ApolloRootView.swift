@@ -402,6 +402,10 @@ private struct ApolloSettingsView: View {
             }
 
             Section("Appearance") {
+                Toggle("Apollo for Reddit UI", isOn: Binding(
+                    get: { ApolloLiveController.shared.isApolloEnabled() },
+                    set: { ApolloLiveController.shared.setApolloEnabled(enabled: $0) }
+                ))
                 Picker("Comment Theme", selection: $commentTheme) {
                     Text("Rainbow").tag(ApolloCommentTheme.rainbow)
                     Text("Ocean").tag(ApolloCommentTheme.ocean)
