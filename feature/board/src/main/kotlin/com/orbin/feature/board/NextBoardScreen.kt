@@ -194,7 +194,7 @@ fun NextBoardScreen(
                                     onOpenThread = { id ->
                                         val threadNum = id.substringAfterLast('/').toLongOrNull()
                                         if (threadNum != null) {
-                                            val rowTitle = rows.firstOrNull { it.id == id }?.subject.orEmpty()
+                                            val rowTitle = rows.firstOrNull { it?.id == id }?.subject.orEmpty()
                                             onOpenThread(viewModel.providerId, viewModel.boardId, threadNum, rowTitle)
                                         }
                                     },
@@ -206,7 +206,10 @@ fun NextBoardScreen(
                                 ),
                             thumbnailSlot = { item, tileModifier ->
                                 val threadNum = item.id.substringAfterLast('/').toLongOrNull()
-                                val attachment = threadNum?.let { byThreadId[it]?.op?.media?.firstOrNull() }
+                                val attachment =
+                                    threadNum?.let { num ->
+                                        byThreadId[num]?.originalPost?.attachments?.firstOrNull()
+                                    }
                                 if (attachment != null) {
                                     MediaThumbnail(
                                         attachment.copy(isSpoiler = false),

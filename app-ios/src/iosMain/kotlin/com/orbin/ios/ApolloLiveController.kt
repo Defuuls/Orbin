@@ -143,7 +143,7 @@ object ApolloLiveController {
                 for (boardId in followed.take(MAX_BOARDS_PER_REFRESH)) {
                     val threads =
                         try {
-                            provider.getCatalog(CatalogRequest(boardId))
+                            provider.getCatalog(CatalogRequest(provider = meta.id, board = boardId))
                         } catch (cancel: CancellationException) {
                             throw cancel
                         } catch (_: Exception) {
@@ -152,8 +152,10 @@ object ApolloLiveController {
                     threads.take(MAX_THREADS_PER_BOARD).forEach { thread ->
                         val key = thread.key
                         val bookmark = bookmarks[key]
-                        val fallbackTitle = thread.op.comment.rawHtml.take(TITLE_FALLBACK_CHARS)
-                        val excerpt = thread.op.comment.rawHtml.take(EXCERPT_CHARS)
+                        val opPost = thread.originalPost
+                        val plain = opPost.comment.plainText()
+                        val fallbackTitle = plain.take(TITLE_FALLBACK_CHARS)
+                        val excerpt = plain.take(EXCERPT_CHARS)
                         feed +=
                             ApolloFeedRecord(
                                 id = "${key.provider.value}/${key.board.value}/${key.thread.value}",
@@ -161,7 +163,7 @@ object ApolloLiveController {
                                 boardCode = key.board.value,
                                 threadId = key.thread.value,
                                 siteLabel = meta.displayName,
-                                title = thread.subject ?: fallbackTitle,
+                                title = opPost.subject ?: fallbackTitle,
                                 excerpt = excerpt,
                                 timeLabel = "",
                                 replyCount = thread.stats.replyCount,
@@ -201,19 +203,18 @@ object ApolloLiveController {
                 onResult(emptyList())
                 return@launch
             }
-            val allPosts = listOf(thread.op) + thread.replies
             val mapped =
-                allPosts.mapIndexed { index, post ->
+                thread.allPosts.mapIndexed { index, post ->
                     val media = post.attachments.firstOrNull()
                     ApolloPostRecord(
                         id = post.id.value,
-                        author = post.author.name ?: "Anonymous",
+                        author = post.poster.name ?: "Anonymous",
                         isOP = index == 0,
                         timeLabel = "",
-                        body = post.comment.rawHtml,
+                        body = post.comment.plainText(),
                         depth = if (index == 0) 0 else 1,
                         isUnread = false,
-                        mediaUrl = media?.url,
+                        mediaUrl = media?.sourceUrl,
                         isVideo = media?.type == MediaType.VIDEO,
                     )
                 }
