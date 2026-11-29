@@ -1,14 +1,15 @@
 package com.orbin.ios
 
-import com.orbin.core.common.result.OrbinResult
 import com.orbin.core.model.ApolloSwipeAction
 import com.orbin.core.model.ApolloSwipeConfig
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.Bookmark
 import com.orbin.core.model.CatalogRequest
+import com.orbin.core.model.MediaType
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -91,33 +92,37 @@ object ApolloLiveController {
         return updated
     }
 
+    @Suppress("TooGenericExceptionCaught")
     fun loadBoards(onResult: (List<ApolloBoardRecord>) -> Unit) {
         AppGraph.scope.launch {
             val result = mutableListOf<ApolloBoardRecord>()
             for (provider in AppGraph.providers) {
                 val favorites = AppGraph.boardPreferences.observeFavoriteBoards(provider.metadata.id).first()
-                when (val boardsResult = provider.fetchBoards()) {
-                    is OrbinResult.Success -> {
-                        boardsResult.data.forEach { board ->
-                            result +=
-                                ApolloBoardRecord(
-                                    id = "${provider.metadata.id.value}/${board.id.value}",
-                                    providerId = provider.metadata.id.value,
-                                    code = board.id.value,
-                                    title = board.title,
-                                    siteLabel = provider.metadata.displayName,
-                                    isFavorite = board.id in favorites,
-                                )
-                        }
+                val boards =
+                    try {
+                        provider.getBoards()
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        emptyList()
                     }
-
-                    is OrbinResult.Failure -> Unit
+                boards.forEach { board ->
+                    result +=
+                        ApolloBoardRecord(
+                            id = "${provider.metadata.id.value}/${board.id.value}",
+                            providerId = provider.metadata.id.value,
+                            code = board.id.value,
+                            title = board.title,
+                            siteLabel = provider.metadata.displayName,
+                            isFavorite = board.id in favorites,
+                        )
                 }
             }
             onResult(result)
         }
     }
 
+    @Suppress("TooGenericExceptionCaught")
     fun loadFeed(
         providerId: String?,
         boardCode: String?,
@@ -127,38 +132,43 @@ object ApolloLiveController {
             val bookmarks = AppGraph.bookmarks.observeBookmarks().first().associateBy { it.key }
             val feed = mutableListOf<ApolloFeedRecord>()
             for (provider in AppGraph.providers) {
-                if (providerId != null && provider.metadata.id.value != providerId) continue
+                val meta = provider.metadata
+                if (providerId != null && meta.id.value != providerId) continue
                 val followed =
                     if (boardCode != null) {
                         setOf(BoardId(boardCode))
                     } else {
-                        AppGraph.boardPreferences.observeFollowedBoards(provider.metadata.id).first()
+                        AppGraph.boardPreferences.observeSubscribedBoards(meta.id).first()
                     }
                 for (boardId in followed.take(MAX_BOARDS_PER_REFRESH)) {
-                    when (val catalog = provider.fetchCatalog(CatalogRequest(boardId))) {
-                        is OrbinResult.Success -> {
-                            catalog.data.threads.take(MAX_THREADS_PER_BOARD).forEach { thread ->
-                                val key = thread.key
-                                val bookmark = bookmarks[key]
-                                feed +=
-                                    ApolloFeedRecord(
-                                        id = "${key.provider.value}/${key.board.value}/${key.thread.value}",
-                                        providerId = key.provider.value,
-                                        boardCode = key.board.value,
-                                        threadId = key.thread.value,
-                                        siteLabel = provider.metadata.displayName,
-                                        title = thread.subject ?: thread.op.comment.rawHtml.take(TITLE_FALLBACK_CHARS),
-                                        excerpt = thread.op.comment.rawHtml.take(EXCERPT_CHARS),
-                                        timeLabel = "",
-                                        replyCount = thread.stats.replyCount,
-                                        fileCount = thread.stats.imageCount,
-                                        isWatched = bookmark?.isWatched == true,
-                                        isSaved = bookmark != null,
-                                    )
-                            }
+                    val threads =
+                        try {
+                            provider.getCatalog(CatalogRequest(boardId))
+                        } catch (cancel: CancellationException) {
+                            throw cancel
+                        } catch (_: Exception) {
+                            emptyList()
                         }
-
-                        is OrbinResult.Failure -> Unit
+                    threads.take(MAX_THREADS_PER_BOARD).forEach { thread ->
+                        val key = thread.key
+                        val bookmark = bookmarks[key]
+                        val fallbackTitle = thread.op.comment.rawHtml.take(TITLE_FALLBACK_CHARS)
+                        val excerpt = thread.op.comment.rawHtml.take(EXCERPT_CHARS)
+                        feed +=
+                            ApolloFeedRecord(
+                                id = "${key.provider.value}/${key.board.value}/${key.thread.value}",
+                                providerId = key.provider.value,
+                                boardCode = key.board.value,
+                                threadId = key.thread.value,
+                                siteLabel = meta.displayName,
+                                title = thread.subject ?: fallbackTitle,
+                                excerpt = excerpt,
+                                timeLabel = "",
+                                replyCount = thread.stats.replyCount,
+                                fileCount = thread.stats.imageCount,
+                                isWatched = bookmark?.isWatched == true,
+                                isSaved = bookmark != null,
+                            )
                     }
                 }
             }
@@ -166,6 +176,7 @@ object ApolloLiveController {
         }
     }
 
+    @Suppress("TooGenericExceptionCaught")
     fun loadThread(
         providerId: String,
         boardCode: String,
@@ -178,30 +189,35 @@ object ApolloLiveController {
                 onResult(emptyList())
                 return@launch
             }
-            when (val res = provider.fetchThread(BoardId(boardCode), ThreadId(threadId))) {
-                is OrbinResult.Success -> {
-                    val thread = res.data
-                    val allPosts = listOf(thread.op) + thread.replies
-                    val mapped =
-                        allPosts.mapIndexed { index, post ->
-                            val media = post.attachments.firstOrNull()
-                            ApolloPostRecord(
-                                id = post.id.value,
-                                author = post.author.name ?: "Anonymous",
-                                isOP = index == 0,
-                                timeLabel = "",
-                                body = post.comment.rawHtml,
-                                depth = if (index == 0) 0 else 1,
-                                isUnread = false,
-                                mediaUrl = media?.url,
-                                isVideo = media?.type?.name == "VIDEO",
-                            )
-                        }
-                    onResult(mapped)
+            val thread =
+                try {
+                    provider.getThread(BoardId(boardCode), ThreadId(threadId))
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    null
                 }
-
-                is OrbinResult.Failure -> onResult(emptyList())
+            if (thread == null) {
+                onResult(emptyList())
+                return@launch
             }
+            val allPosts = listOf(thread.op) + thread.replies
+            val mapped =
+                allPosts.mapIndexed { index, post ->
+                    val media = post.attachments.firstOrNull()
+                    ApolloPostRecord(
+                        id = post.id.value,
+                        author = post.author.name ?: "Anonymous",
+                        isOP = index == 0,
+                        timeLabel = "",
+                        body = post.comment.rawHtml,
+                        depth = if (index == 0) 0 else 1,
+                        isUnread = false,
+                        mediaUrl = media?.url,
+                        isVideo = media?.type == MediaType.VIDEO,
+                    )
+                }
+            onResult(mapped)
         }
     }
 
