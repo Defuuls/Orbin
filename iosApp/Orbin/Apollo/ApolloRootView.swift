@@ -2,7 +2,7 @@ import OrbinKit
 import SwiftUI
 import UIKit
 
-enum class ApolloTab: Hashable {
+enum ApolloTab: Hashable {
     case posts
     case boards
     case library
