@@ -6,6 +6,19 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [224-Andalusite] - 2026-11-28
+
+### Added
+- Orbin Plus multi-tab thread switcher: switch between open threads in one tap from the thread tab bar on Android, iPhone, and iPad.
+- Fast thread and reply navigation: long-press the thread title to jump to the bottom, and step through expanded reply chains with Prev and Next controls.
+- Hold-for-2x video playback speed: press and hold on videos in the fullscreen viewer for temporary 2x speed with an on-screen 2x indicator.
+- RegEx post highlighting: configure filter rules with a Highlight action to accent-tint and mark matching posts without hiding them.
+
+### Changed
+- Orbin Plus is now the single unified default GUI across Android and iOS, retiring the separate Coral/Pulse interface switcher.
+- Updated Android compileSdk to 37.1, Compose BOM to 2026.11.01, and migrated Compose text fields to state-based APIs.
+
+
 ## [223-Anatase] - 2026-11-28
 
 ### Added
@@ -3361,7 +3374,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v223-Anatase...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v224-Andalusite...HEAD
+[224-Andalusite]: https://github.com/Defuuls/Orbin/compare/v223-Anatase...v224-Andalusite
 [223-Anatase]: https://github.com/Defuuls/Orbin/compare/v222-Analcime...v223-Anatase
 [222-Analcime]: https://github.com/Defuuls/Orbin/compare/v221-Ammolite...v222-Analcime
 [221-Ammolite]: https://github.com/Defuuls/Orbin/compare/v220-Ametrine...v221-Ammolite
