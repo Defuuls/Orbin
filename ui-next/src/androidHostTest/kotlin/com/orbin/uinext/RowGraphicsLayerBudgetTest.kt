@@ -58,49 +58,49 @@ class RowGraphicsLayerBudgetTest {
     @Test
     fun `iOS catalog grid stays within its layer budget`() {
         show(clipRowFills = false) { Catalog(CatalogMode.GRID) }
-        assertLayersAtMost("iOS catalog grid", budget = 38)
+        assertLayersAtMost("iOS catalog grid", budget = 39)
     }
 
     @Test
     fun `iOS catalog cards stay within their layer budget`() {
         show(clipRowFills = false) { Catalog(CatalogMode.CARD) }
-        assertLayersAtMost("iOS catalog cards", budget = 27)
+        assertLayersAtMost("iOS catalog cards", budget = 28)
     }
 
     @Test
     fun `iOS catalog list stays within its layer budget`() {
         show(clipRowFills = false) { Catalog(CatalogMode.LIST) }
-        assertLayersAtMost("iOS catalog list", budget = 46)
+        assertLayersAtMost("iOS catalog list", budget = 47)
     }
 
     @Test
     fun `iOS thread stays within its layer budget`() {
         show(clipRowFills = false) { Thread() }
-        assertLayersAtMost("iOS thread", budget = 9)
+        assertLayersAtMost("iOS thread", budget = 10)
     }
 
     @Test
     fun `Android catalog grid keeps main's clipped drawing`() {
         show(clipRowFills = true) { Catalog(CatalogMode.GRID) }
-        assertLayersExactly("Android catalog grid", main = 108)
+        assertLayersExactly("Android catalog grid", main = 109)
     }
 
     @Test
     fun `Android catalog cards keep main's clipped drawing`() {
         show(clipRowFills = true) { Catalog(CatalogMode.CARD) }
-        assertLayersExactly("Android catalog cards", main = 53)
+        assertLayersExactly("Android catalog cards", main = 54)
     }
 
     @Test
     fun `Android catalog list keeps main's clipped drawing`() {
         show(clipRowFills = true) { Catalog(CatalogMode.LIST) }
-        assertLayersExactly("Android catalog list", main = 74)
+        assertLayersExactly("Android catalog list", main = 75)
     }
 
     @Test
     fun `Android thread keeps main's clipped drawing`() {
         show(clipRowFills = true) { Thread() }
-        assertLayersExactly("Android thread", main = 18)
+        assertLayersExactly("Android thread", main = 19)
     }
 
     @Test

@@ -37,7 +37,8 @@ internal fun FeedSourceSheet(
     val contentDensity = LocalDensity.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        // CMP Material3 1.9.0 on iOS does not yet provide rememberBottomSheetState.
+        sheetState = @Suppress("DEPRECATION") rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = next.background,
         contentColor = next.ink,
         tonalElevation = 0.dp,

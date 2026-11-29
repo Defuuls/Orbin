@@ -30,9 +30,12 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -65,8 +68,6 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
@@ -849,9 +850,14 @@ private fun SettingTextEditor(
     item: SettingItem,
     onCommitText: (SettingItem, String) -> Unit,
 ) {
-    var draft by remember(item.id, item.text) { mutableStateOf(item.text) }
+    val draftState = rememberTextFieldState(item.text)
+    LaunchedEffect(item.id, item.text) {
+        if (draftState.text.toString() != item.text) {
+            draftState.setTextAndPlaceCursorAtEnd(item.text)
+        }
+    }
     val focus = remember { FocusRequester() }
-    val commit = { onCommitText(item, draft) }
+    val commit = { onCommitText(item, draftState.text.toString()) }
     val colors = settingsStyle
     LaunchedEffect(item.id) { focus.requestFocus() }
     Row(
@@ -861,23 +867,35 @@ private fun SettingTextEditor(
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box {
-                if (draft.isEmpty()) Text(item.value, style = preferenceTitleStyle, color = colors.muted)
-                BasicTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    singleLine = true,
-                    textStyle = preferenceTitleStyle.copy(color = colors.text),
-                    cursorBrush = SolidColor(colors.accent),
-                    keyboardOptions =
-                        KeyboardOptions(
-                            keyboardType = if (item.secret) KeyboardType.Password else KeyboardType.Unspecified,
-                            imeAction = ImeAction.Done,
-                        ),
-                    visualTransformation =
-                        if (item.secret) PasswordVisualTransformation() else VisualTransformation.None,
-                    keyboardActions = KeyboardActions(onDone = { commit() }),
-                    modifier = Modifier.readerTextEntry().fillMaxWidth().focusRequester(focus),
-                )
+                if (draftState.text.isEmpty()) Text(item.value, style = preferenceTitleStyle, color = colors.muted)
+                if (item.secret) {
+                    BasicSecureTextField(
+                        state = draftState,
+                        textStyle = preferenceTitleStyle.copy(color = colors.text),
+                        cursorBrush = SolidColor(colors.accent),
+                        keyboardOptions =
+                            KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done,
+                            ),
+                        onKeyboardAction = { commit() },
+                        modifier = Modifier.readerTextEntry().fillMaxWidth().focusRequester(focus),
+                    )
+                } else {
+                    BasicTextField(
+                        state = draftState,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        textStyle = preferenceTitleStyle.copy(color = colors.text),
+                        cursorBrush = SolidColor(colors.accent),
+                        keyboardOptions =
+                            KeyboardOptions(
+                                keyboardType = KeyboardType.Unspecified,
+                                imeAction = ImeAction.Done,
+                            ),
+                        onKeyboardAction = { commit() },
+                        modifier = Modifier.readerTextEntry().fillMaxWidth().focusRequester(focus),
+                    )
+                }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
         }

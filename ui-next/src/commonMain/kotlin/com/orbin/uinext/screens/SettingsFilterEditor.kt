@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,7 +40,7 @@ internal fun SettingsFilterEditor(
 ) {
     val posts = item.id == "postFilterRules"
     var rules by remember(item.filterRules) { mutableStateOf(item.filterRules.orEmpty()) }
-    var draft by remember(item.id) { mutableStateOf("") }
+    val draftState = rememberTextFieldState()
     var kind by remember(item.id) { mutableStateOf(0) }
     var action by remember(item.id) { mutableStateOf(0) }
     var regex by remember(item.id) { mutableStateOf(false) }
@@ -78,13 +81,11 @@ internal fun SettingsFilterEditor(
         }
         Text("Filter pattern", style = preferenceSummaryStyle, color = colors.muted)
         BasicTextField(
-            value = draft,
-            onValueChange = {
-                draft = it
-                error = false
-            },
+            state = draftState,
+            lineLimits = TextFieldLineLimits.Default,
             textStyle = preferenceTitleStyle.copy(color = colors.text),
             cursorBrush = SolidColor(colors.accent),
+            inputTransformation = { error = false },
             modifier =
                 Modifier.readerTextEntry().fillMaxWidth().background(colors.background).padding(12.dp).semantics {
                     contentDescription = "Filter pattern"
@@ -116,7 +117,7 @@ internal fun SettingsFilterEditor(
         }
         if (error) Text("Enter a valid regular expression.", style = preferenceSummaryStyle, color = colors.danger)
         InlineAction("Add filter", accent = true, onClick = {
-            val pattern = draft.trim()
+            val pattern = draftState.text.toString().trim()
             if (pattern.isNotEmpty()) {
                 if (posts && regex && runCatching { Regex(pattern) }.isFailure) {
                     error = true
@@ -132,7 +133,7 @@ internal fun SettingsFilterEditor(
                                 )
                         ).distinct()
                     onCommit(item, rules)
-                    draft = ""
+                    draftState.clearText()
                     error = false
                 }
             }

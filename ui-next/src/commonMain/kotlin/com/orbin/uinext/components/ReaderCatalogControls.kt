@@ -15,12 +15,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,10 +76,24 @@ fun ReaderCatalogSearch(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val label = stringResource(Res.string.reader_catalog_filter)
+        val queryState = rememberTextFieldState(query)
+        val latestQuery by androidx.compose.runtime.rememberUpdatedState(query)
+        val latestOnQueryChange by androidx.compose.runtime.rememberUpdatedState(onQueryChange)
+        androidx.compose.runtime.LaunchedEffect(query) {
+            if (queryState.text.toString() != query) {
+                queryState.setTextAndPlaceCursorAtEnd(query)
+            }
+        }
+        androidx.compose.runtime.LaunchedEffect(queryState) {
+            androidx.compose.runtime.snapshotFlow { queryState.text.toString() }.collect { text ->
+                if (text != latestQuery) {
+                    latestOnQueryChange(text)
+                }
+            }
+        }
         BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
+            state = queryState,
+            lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = OrbinType.stateBody.withReaderFont().copy(color = reader.ink),
             cursorBrush = SolidColor(reader.accent),
             modifier =
@@ -84,36 +103,37 @@ fun ReaderCatalogSearch(
                     .weight(1f)
                     .heightIn(min = ReaderSize.touchTarget)
                     .semantics { contentDescription = label },
-            decorationBox = { inner ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = ReaderSize.touchTarget)
-                        .clip(searchShape)
-                        .background(reader.surfaceVariant)
-                        .border(ReaderSize.hairline, reader.hairline, searchShape)
-                        .padding(horizontal = ReaderSpace.gapSmall, vertical = ReaderSpace.line),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(ReaderSpace.gapSmall),
-                ) {
-                    Icon(
-                        imageVector = ReaderIcons.Search,
-                        contentDescription = null,
-                        tint = reader.inkMuted,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) {
-                            Text(
-                                label,
-                                style = OrbinType.stateBody.withReaderFont(),
-                                color = reader.inkMuted,
-                            )
+            decorator =
+                TextFieldDecorator { inner ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = ReaderSize.touchTarget)
+                            .clip(searchShape)
+                            .background(reader.surfaceVariant)
+                            .border(ReaderSize.hairline, reader.hairline, searchShape)
+                            .padding(horizontal = ReaderSpace.gapSmall, vertical = ReaderSpace.line),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(ReaderSpace.gapSmall),
+                    ) {
+                        Icon(
+                            imageVector = ReaderIcons.Search,
+                            contentDescription = null,
+                            tint = reader.inkMuted,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            if (query.isEmpty()) {
+                                Text(
+                                    label,
+                                    style = OrbinType.stateBody.withReaderFont(),
+                                    color = reader.inkMuted,
+                                )
+                            }
+                            inner()
                         }
-                        inner()
                     }
-                }
-            },
+                },
         )
         NextIconAction(ReaderIcons.Close, stringResource(Res.string.reader_close_filter), onClose, tint = reader.ink)
     }
