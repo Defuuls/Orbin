@@ -4,9 +4,9 @@ Privacy-focused, read-only **Android & iOS imageboard browser** built with Kotli
 
 [Website](https://defuuls.github.io/Orbin/) · [Architecture](docs/architecture/README.md) · [Developer Guide](docs/wiki/Developer-Guide.md) · [iOS Build](docs/ios.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [License](LICENSE)
 
-**Current release:** [225 — Andesine](https://github.com/Defuuls/Orbin/releases/tag/v225-Andesine)
+**Current release:** [226 — Andradite](https://github.com/Defuuls/Orbin/releases/tag/v226-Andradite)
 
-**What's new in 225:** Opt-in platform-native Sync for Reddit (Android 16 Material 3 Expressive) and Apollo for Reddit (iOS SwiftUI/UIKit) UI modes.
+**What's new in 226:** Sync for Reddit (Android 16 Material 3 Expressive) and Apollo for Reddit (iOS SwiftUI/UIKit) are now enabled by default.
 
 ## Orbin Plus
 

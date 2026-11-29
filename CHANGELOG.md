@@ -6,6 +6,15 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [226-Andradite] - 2026-11-29
+
+### Changed
+- Platform-native UIs (`usePlatformNativeUi`) are now enabled by default on Android (Sync for Reddit Material 3 Expressive) and iOS (Apollo for Reddit SwiftUI/UIKit), with a toggle in Settings to switch back to Orbin Plus at any time.
+
+### Added
+- Reactive iOS root view controller switching via `ApolloLiveController.observeApolloEnabled` and an "Apollo for Reddit UI" toggle in `ApolloSettingsView`.
+
+
 ## [225-Andesine] - 2026-11-29
 
 ### Added
@@ -3385,7 +3394,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v225-Andesine...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v226-Andradite...HEAD
+[226-Andradite]: https://github.com/Defuuls/Orbin/compare/v225-Andesine...v226-Andradite
 [225-Andesine]: https://github.com/Defuuls/Orbin/compare/v224-Andalusite...v225-Andesine
 [224-Andalusite]: https://github.com/Defuuls/Orbin/compare/v223-Anatase...v224-Andalusite
 [223-Anatase]: https://github.com/Defuuls/Orbin/compare/v222-Analcime...v223-Anatase
