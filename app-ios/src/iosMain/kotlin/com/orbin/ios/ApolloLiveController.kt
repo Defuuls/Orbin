@@ -1,7 +1,5 @@
 package com.orbin.ios
 
-import com.orbin.core.model.ApolloSwipeAction
-import com.orbin.core.model.ApolloSwipeConfig
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.Bookmark
 import com.orbin.core.model.CatalogRequest
@@ -61,10 +59,10 @@ object ApolloLiveController {
             AppGraph.settingsStore.settings.collect { settings ->
                 cachedApolloEnabled = settings.usePlatformNativeUi
                 ApolloBridge.updateSwipeConfig(
-                    shortRight = settings.apolloSwipeConfig.shortRight,
-                    longRight = settings.apolloSwipeConfig.longRight,
-                    shortLeft = settings.apolloSwipeConfig.shortLeft,
-                    longLeft = settings.apolloSwipeConfig.longLeft,
+                    shortRight = ApolloSwipeAction.fromCore(settings.apolloSwipeConfig.shortRight),
+                    longRight = ApolloSwipeAction.fromCore(settings.apolloSwipeConfig.longRight),
+                    shortLeft = ApolloSwipeAction.fromCore(settings.apolloSwipeConfig.shortLeft),
+                    longLeft = ApolloSwipeAction.fromCore(settings.apolloSwipeConfig.longLeft),
                 )
             }
         }
@@ -87,7 +85,7 @@ object ApolloLiveController {
     ): ApolloSwipeConfig {
         val updated = ApolloBridge.updateSwipeConfig(shortRight, longRight, shortLeft, longLeft)
         AppGraph.scope.launch {
-            AppGraph.settingsStore.setApolloSwipeConfig(updated)
+            AppGraph.settingsStore.setApolloSwipeConfig(updated.toCore())
         }
         return updated
     }
