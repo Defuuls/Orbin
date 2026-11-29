@@ -67,6 +67,8 @@ enum class SyncFeedStyle {
     LIST,
 }
 
+private const val DEFAULT_MEDIA_ASPECT_RATIO = 4f / 3f
+
 @Immutable
 data class SyncFeedItem(
     val id: String,
@@ -83,7 +85,7 @@ data class SyncFeedItem(
     val isSaved: Boolean = false,
     val isRead: Boolean = false,
     val hasMedia: Boolean = false,
-    val mediaAspectRatio: Float = 4f / 3f,
+    val mediaAspectRatio: Float = DEFAULT_MEDIA_ASPECT_RATIO,
 )
 
 @Immutable

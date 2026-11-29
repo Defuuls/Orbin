@@ -143,23 +143,39 @@ private fun readSystemContrast(context: Context): Float {
     return runCatching { uiModeManager.contrast }.getOrDefault(0f)
 }
 
+private const val HIGH_CONTRAST_THRESHOLD = 0.5f
+private const val LIGHT_BG_HEX = 0xFFF4F5F7
+private const val LIGHT_INK_HEX = 0xFF14161F
+private const val LIGHT_SURFACE_LOW_HEX = 0xFFF8F9FA
+private const val LIGHT_SURFACE_HEX = 0xFFF1F3F5
+private const val LIGHT_SURFACE_HIGH_HEX = 0xFFEBEDF0
+private const val LIGHT_SURFACE_HIGHEST_HEX = 0xFFE3E6EA
+private const val DARK_ON_PRIMARY_HEX = 0xFF2B0D00
+private const val DARK_BG_HEX = 0xFF0B0D11
+private const val DARK_INK_HEX = 0xFFE8EAF0
+private const val DARK_SURFACE_LOWEST_HEX = 0xFF07080B
+private const val DARK_SURFACE_LOW_HEX = 0xFF101218
+private const val DARK_SURFACE_HEX = 0xFF141520
+private const val DARK_SURFACE_HIGH_HEX = 0xFF1B1D2B
+private const val DARK_SURFACE_HIGHEST_HEX = 0xFF232638
+
 private fun fallbackLightColorScheme(
     seed: Color,
     contrast: Float,
 ): ColorScheme {
-    val highContrast = contrast >= 0.5f
+    val highContrast = contrast >= HIGH_CONTRAST_THRESHOLD
     return lightColorScheme(
         primary = seed,
         onPrimary = Color.White,
-        background = if (highContrast) Color.White else Color(0xFFF4F5F7),
-        onBackground = if (highContrast) Color.Black else Color(0xFF14161F),
-        surface = if (highContrast) Color.White else Color(0xFFF4F5F7),
-        onSurface = if (highContrast) Color.Black else Color(0xFF14161F),
+        background = if (highContrast) Color.White else Color(LIGHT_BG_HEX),
+        onBackground = if (highContrast) Color.Black else Color(LIGHT_INK_HEX),
+        surface = if (highContrast) Color.White else Color(LIGHT_BG_HEX),
+        onSurface = if (highContrast) Color.Black else Color(LIGHT_INK_HEX),
         surfaceContainerLowest = Color.White,
-        surfaceContainerLow = Color(0xFFF8F9FA),
-        surfaceContainer = Color(0xFFF1F3F5),
-        surfaceContainerHigh = Color(0xFFEBEDF0),
-        surfaceContainerHighest = Color(0xFFE3E6EA),
+        surfaceContainerLow = Color(LIGHT_SURFACE_LOW_HEX),
+        surfaceContainer = Color(LIGHT_SURFACE_HEX),
+        surfaceContainerHigh = Color(LIGHT_SURFACE_HIGH_HEX),
+        surfaceContainerHighest = Color(LIGHT_SURFACE_HIGHEST_HEX),
     )
 }
 
@@ -167,18 +183,18 @@ private fun fallbackDarkColorScheme(
     seed: Color,
     contrast: Float,
 ): ColorScheme {
-    val highContrast = contrast >= 0.5f
+    val highContrast = contrast >= HIGH_CONTRAST_THRESHOLD
     return darkColorScheme(
         primary = seed,
-        onPrimary = Color(0xFF2B0D00),
-        background = if (highContrast) Color.Black else Color(0xFF0B0D11),
-        onBackground = if (highContrast) Color.White else Color(0xFFE8EAF0),
-        surface = if (highContrast) Color.Black else Color(0xFF0B0D11),
-        onSurface = if (highContrast) Color.White else Color(0xFFE8EAF0),
-        surfaceContainerLowest = Color(0xFF07080B),
-        surfaceContainerLow = Color(0xFF101218),
-        surfaceContainer = Color(0xFF141520),
-        surfaceContainerHigh = Color(0xFF1B1D2B),
-        surfaceContainerHighest = Color(0xFF232638),
+        onPrimary = Color(DARK_ON_PRIMARY_HEX),
+        background = if (highContrast) Color.Black else Color(DARK_BG_HEX),
+        onBackground = if (highContrast) Color.White else Color(DARK_INK_HEX),
+        surface = if (highContrast) Color.Black else Color(DARK_BG_HEX),
+        onSurface = if (highContrast) Color.White else Color(DARK_INK_HEX),
+        surfaceContainerLowest = Color(DARK_SURFACE_LOWEST_HEX),
+        surfaceContainerLow = Color(DARK_SURFACE_LOW_HEX),
+        surfaceContainer = Color(DARK_SURFACE_HEX),
+        surfaceContainerHigh = Color(DARK_SURFACE_HIGH_HEX),
+        surfaceContainerHighest = Color(DARK_SURFACE_HIGHEST_HEX),
     )
 }
