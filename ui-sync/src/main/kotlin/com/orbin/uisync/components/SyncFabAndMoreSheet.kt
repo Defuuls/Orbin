@@ -15,11 +15,11 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material.icons.outlined.VerticalAlignTop
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,7 +44,7 @@ enum class SyncMoreAction(
     val icon: ImageVector,
 ) {
     CHANGE_VIEW("Change view", Icons.Outlined.ViewAgenda),
-    SORT("Sort", Icons.Outlined.Sort),
+    SORT("Sort", Icons.AutoMirrored.Outlined.Sort),
     REFRESH("Refresh", Icons.Outlined.Refresh),
     SCROLL_TO_TOP("Scroll to top", Icons.Outlined.VerticalAlignTop),
     WATCH("Watch", Icons.Outlined.BookmarkAdd),
@@ -68,11 +69,12 @@ fun SyncFloatingActionButton(
         modifier = modifier,
     ) {
         Surface(
-            color = androidx.compose.ui.graphics.Color.Transparent,
-            modifier = Modifier.combinedClickable(
-                onClick = onTap,
-                onLongClick = onLongPress,
-            ),
+            color = Color.Transparent,
+            modifier =
+                Modifier.combinedClickable(
+                    onClick = onTap,
+                    onLongClick = onLongPress,
+                ),
         ) {
             Icon(
                 imageVector = Icons.Outlined.MoreHoriz,

@@ -242,27 +242,32 @@ fun NextFeedScreen(
             if (settings.usePlatformNativeUi) {
                 val syncItems =
                     remember(rows, byId) {
-                        rows.map { row ->
-                            val entry = byId[row.id]
-                            com.orbin.uisync.components.SyncFeedItem(
-                                id = row.id,
-                                boardCode = entry?.key?.board?.value.orEmpty(),
-                                siteLabel = entry?.key?.provider?.value.orEmpty(),
-                                title = row.title,
-                                excerpt = row.preview,
-                                authorLabel = "",
-                                timeLabel =
+                        val list =
+                            rows.map { row ->
+                                val entry = byId[row.id]
+                                val boardCode = entry?.let { it.key.board.value } ?: ""
+                                val siteLabel = entry?.let { it.key.provider.value } ?: ""
+                                val timeLabel =
                                     entry?.let { formatRelativeTime(it.activityMillis, nowMillis).orEmpty() }
-                                        ?: row.activity,
-                                replyCount = row.replyCount,
-                                fileCount = row.fileCount,
-                                unreadCount = row.unreadCount,
-                                isWatched = row.watched,
-                                isSaved = row.bookmarked,
-                                isRead = row.read,
-                                hasMedia = row.thumbnailUrl != null,
-                            )
-                        }.toImmutableList()
+                                        ?: row.activity
+                                com.orbin.uisync.components.SyncFeedItem(
+                                    id = row.id,
+                                    boardCode = boardCode,
+                                    siteLabel = siteLabel,
+                                    title = row.title,
+                                    excerpt = row.preview,
+                                    authorLabel = "",
+                                    timeLabel = timeLabel,
+                                    replyCount = row.replyCount,
+                                    fileCount = row.fileCount,
+                                    unreadCount = row.unreadCount,
+                                    isWatched = row.watched,
+                                    isSaved = row.bookmarked,
+                                    isRead = row.read,
+                                    hasMedia = row.thumbnailUrl != null,
+                                )
+                            }
+                        list.toImmutableList()
                     }
                 SyncFeedShell(
                     title = "Home",
@@ -346,14 +351,15 @@ fun NextFeedScreen(
                             onHide = { _ -> },
                         ),
                 )
-            } else {
-                val catalogMode =
-                    when (settings.catalogMode) {
-                        StoredCatalogMode.LIST -> CatalogMode.LIST
-                        StoredCatalogMode.GRID -> CatalogMode.GRID
-                        StoredCatalogMode.CARD -> CatalogMode.CARD
-                    }
-                FeedScreen(
+                return@NextPullToRefresh
+            }
+            val catalogMode =
+                when (settings.catalogMode) {
+                    StoredCatalogMode.LIST -> CatalogMode.LIST
+                    StoredCatalogMode.GRID -> CatalogMode.GRID
+                    StoredCatalogMode.CARD -> CatalogMode.CARD
+                }
+            FeedScreen(
                 state =
                     FeedScreenState(
                         rows = rows,
@@ -500,7 +506,6 @@ fun NextFeedScreen(
                     }
                 },
             )
-            }
         }
     }
 }

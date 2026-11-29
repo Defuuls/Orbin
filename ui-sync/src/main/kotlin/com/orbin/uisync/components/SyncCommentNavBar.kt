@@ -35,18 +35,20 @@ fun SyncCommentNavBar(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
         shape = RoundedCornerShape(24.dp),
         tonalElevation = 4.dp,
         shadowElevation = 2.dp,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -56,15 +58,27 @@ fun SyncCommentNavBar(
             IconButton(onClick = onNextPost) {
                 Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Next top-level post")
             }
+            val unreadBg =
+                if (unreadCount > 0) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                }
+            val unreadFg =
+                if (unreadCount > 0) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
             Surface(
                 onClick = onNextUnread,
                 shape = RoundedCornerShape(16.dp),
-                color = if (unreadCount > 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                color = unreadBg,
             ) {
                 Text(
                     text = if (unreadCount > 0) "$unreadCount new" else "Unread",
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (unreadCount > 0) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = unreadFg,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }

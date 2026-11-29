@@ -3,6 +3,7 @@ package com.orbin.uisync.theme
 import android.app.UiModeManager
 import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -19,7 +20,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -92,8 +92,6 @@ fun SyncTheme(
     val baseScheme: ColorScheme =
         when {
             config.dynamicColor -> {
-                // minSdk is 35 (Android 15+), so dynamic color schemes are always available and
-                // automatically incorporate Android 14–16+ wallpaper HCT palettes & contrast levels.
                 if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             }
 

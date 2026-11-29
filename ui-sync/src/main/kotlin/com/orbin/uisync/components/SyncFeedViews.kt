@@ -47,11 +47,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -131,12 +131,13 @@ fun SyncFeedCollection(
         SyncFeedStyle.SMALLER_CARDS -> {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 164.dp),
-                contentPadding = PaddingValues(
-                    start = 12.dp,
-                    end = 12.dp,
-                    top = 8.dp,
-                    bottom = contentPadding.calculateBottomPadding(),
-                ),
+                contentPadding =
+                    PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = 8.dp,
+                        bottom = contentPadding.calculateBottomPadding(),
+                    ),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = modifier.fillMaxSize(),
@@ -152,22 +153,48 @@ fun SyncFeedCollection(
         }
 
         else -> {
+            val isCardMode =
+                style == SyncFeedStyle.CARDS || style == SyncFeedStyle.FULL_HEIGHT_CARDS
             LazyColumn(
                 contentPadding = contentPadding,
-                verticalArrangement = if (style == SyncFeedStyle.CARDS || style == SyncFeedStyle.FULL_HEIGHT_CARDS) {
-                    Arrangement.spacedBy(10.dp)
-                } else {
-                    Arrangement.Top
-                },
+                verticalArrangement = if (isCardMode) Arrangement.spacedBy(10.dp) else Arrangement.Top,
                 modifier = modifier.fillMaxSize(),
             ) {
                 items(items, key = { it.id }) { item ->
                     val rowContent: @Composable () -> Unit = {
                         when (style) {
-                            SyncFeedStyle.CARDS -> SyncFullCard(item, fullHeight = false, callbacks, thumbnailSlot)
-                            SyncFeedStyle.FULL_HEIGHT_CARDS -> SyncFullCard(item, fullHeight = true, callbacks, thumbnailSlot)
-                            SyncFeedStyle.COMPACT -> SyncCompactRow(item, dense = true, callbacks, thumbnailSlot)
-                            SyncFeedStyle.LIST -> SyncCompactRow(item, dense = false, callbacks, thumbnailSlot)
+                            SyncFeedStyle.CARDS ->
+                                SyncFullCard(
+                                    item = item,
+                                    fullHeight = false,
+                                    callbacks = callbacks,
+                                    thumbnailSlot = thumbnailSlot,
+                                )
+
+                            SyncFeedStyle.FULL_HEIGHT_CARDS ->
+                                SyncFullCard(
+                                    item = item,
+                                    fullHeight = true,
+                                    callbacks = callbacks,
+                                    thumbnailSlot = thumbnailSlot,
+                                )
+
+                            SyncFeedStyle.COMPACT ->
+                                SyncCompactRow(
+                                    item = item,
+                                    dense = true,
+                                    callbacks = callbacks,
+                                    thumbnailSlot = thumbnailSlot,
+                                )
+
+                            SyncFeedStyle.LIST ->
+                                SyncCompactRow(
+                                    item = item,
+                                    dense = false,
+                                    callbacks = callbacks,
+                                    thumbnailSlot = thumbnailSlot,
+                                )
+
                             SyncFeedStyle.SLIDES, SyncFeedStyle.SMALLER_CARDS -> Unit
                         }
                     }
@@ -191,34 +218,31 @@ private fun SyncSwipeToHideRow(
     onHide: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val dismissState =
-        rememberSwipeToDismissBoxState(
-            confirmValueChange = { value ->
-                if (value == SwipeToDismissBoxValue.EndToStart || value == SwipeToDismissBoxValue.StartToEnd) {
-                    onHide()
-                    true
-                } else {
-                    false
-                }
-            },
-        )
+    val dismissState = rememberSwipeToDismissBoxState()
+    LaunchedEffect(dismissState.currentValue) {
+        if (dismissState.currentValue != SwipeToDismissBoxValue.Settled) {
+            onHide()
+        }
+    }
     SwipeToDismissBox(
         state = dismissState,
         backgroundContent = {
+            val bgTarget =
+                if (dismissState.targetValue == SwipeToDismissBoxValue.Settled) {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                } else {
+                    MaterialTheme.colorScheme.errorContainer
+                }
             val color by animateColorAsState(
-                targetValue =
-                    if (dismissState.targetValue == SwipeToDismissBoxValue.Settled) {
-                        MaterialTheme.colorScheme.surfaceContainerLow
-                    } else {
-                        MaterialTheme.colorScheme.errorContainer
-                    },
+                targetValue = bgTarget,
                 label = "syncSwipeHideBg",
             )
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(color)
-                    .padding(horizontal = 24.dp),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(color)
+                        .padding(horizontal = 24.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 Icon(
@@ -241,22 +265,29 @@ private fun SyncFullCard(
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .combinedClickable(
-                onClick = { callbacks.onOpenThread(item.id) },
-                onLongClick = { callbacks.onToggleWatch(item.id) },
-            ),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .combinedClickable(
+                    onClick = { callbacks.onOpenThread(item.id) },
+                    onLongClick = { callbacks.onToggleWatch(item.id) },
+                ),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             SyncCardHeader(item)
+            val titleColor =
+                if (item.isRead) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = if (item.isRead) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                color = titleColor,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
@@ -264,11 +295,12 @@ private fun SyncFullCard(
             if (item.hasMedia) {
                 val ratio = if (fullHeight) item.mediaAspectRatio.coerceIn(0.6f, 2.2f) else 16f / 10f
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp)
-                        .aspectRatio(ratio)
-                        .clickable { callbacks.onOpenMedia(item.id) },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp)
+                            .aspectRatio(ratio)
+                            .clickable { callbacks.onOpenMedia(item.id) },
                 ) {
                     thumbnailSlot(item, Modifier.fillMaxSize())
                 }
@@ -294,9 +326,10 @@ private fun SyncSlideCard(
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxSize()
-            .clickable { callbacks.onOpenThread(item.id) },
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .clickable { callbacks.onOpenThread(item.id) },
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
@@ -311,12 +344,13 @@ private fun SyncSlideCard(
             )
             if (item.hasMedia) {
                 Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .clip(MaterialTheme.shapes.medium)
-                        .clickable { callbacks.onOpenMedia(item.id) },
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable { callbacks.onOpenMedia(item.id) },
                 ) {
                     thumbnailSlot(item, Modifier.fillMaxSize())
                 }
@@ -325,9 +359,10 @@ private fun SyncSlideCard(
                     text = item.excerpt,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(16.dp),
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .padding(16.dp),
                 )
             }
             SyncCardActionBar(item, callbacks)
@@ -342,19 +377,21 @@ private fun SyncSmallCard(
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { callbacks.onOpenThread(item.id) },
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable { callbacks.onOpenThread(item.id) },
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Column {
             if (item.hasMedia) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(4f / 3f)
-                        .clickable { callbacks.onOpenMedia(item.id) },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(4f / 3f)
+                            .clickable { callbacks.onOpenMedia(item.id) },
                 ) {
                     thumbnailSlot(item, Modifier.fillMaxSize())
                 }
@@ -391,23 +428,26 @@ private fun SyncCompactRow(
 ) {
     val thumbSize = if (dense) 56.dp else 72.dp
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .clickable { callbacks.onOpenThread(item.id) },
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .clickable { callbacks.onOpenThread(item.id) },
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = if (dense) 8.dp else 12.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = if (dense) 8.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (item.hasMedia) {
                 Box(
-                    modifier = Modifier
-                        .size(thumbSize)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { callbacks.onOpenMedia(item.id) },
+                    modifier =
+                        Modifier
+                            .size(thumbSize)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { callbacks.onOpenMedia(item.id) },
                 ) {
                     thumbnailSlot(item, Modifier.fillMaxSize())
                 }
@@ -419,10 +459,16 @@ private fun SyncCompactRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val rowTitleColor =
+                    if (item.isRead) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    color = if (item.isRead) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    color = rowTitleColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -453,9 +499,10 @@ private fun SyncCompactRow(
 @Composable
 private fun SyncCardHeader(item: SyncFeedItem) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 2.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -489,9 +536,10 @@ private fun SyncCardActionBar(
     callbacks: SyncFeedCallbacks,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -526,18 +574,30 @@ private fun SyncCardActionBar(
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
+            val watchTint =
+                if (item.isWatched) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            val saveTint =
+                if (item.isSaved) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
             IconButton(onClick = { callbacks.onToggleWatch(item.id) }) {
                 Icon(
                     imageVector = Icons.Outlined.Visibility,
                     contentDescription = "Watch",
-                    tint = if (item.isWatched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = watchTint,
                 )
             }
             IconButton(onClick = { callbacks.onToggleSave(item.id) }) {
                 Icon(
                     imageVector = if (item.isSaved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
                     contentDescription = "Save",
-                    tint = if (item.isSaved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = saveTint,
                 )
             }
             IconButton(onClick = { callbacks.onShare(item.id) }) {

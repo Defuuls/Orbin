@@ -72,7 +72,13 @@ fun SyncBottomBar(
     onSelect: (SyncDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val primaryTabs = listOf(SyncDestination.POSTS, SyncDestination.BOARDS, SyncDestination.SEARCH, SyncDestination.SAVED)
+    val primaryTabs =
+        listOf(
+            SyncDestination.POSTS,
+            SyncDestination.BOARDS,
+            SyncDestination.SEARCH,
+            SyncDestination.SAVED,
+        )
     NavigationBar(modifier = modifier) {
         primaryTabs.forEach { destination ->
             NavigationBarItem(
@@ -141,9 +147,10 @@ fun SyncSlidingDrawer(
         drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .padding(vertical = 12.dp),
+            modifier =
+                Modifier
+                    .fillMaxHeight()
+                    .padding(vertical = 12.dp),
         ) {
             Text(
                 text = "Orbin",
@@ -173,10 +180,11 @@ fun SyncSlidingDrawer(
             ) {
                 items(boards, key = { it.id }) { board ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenBoard(board.id) }
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenBoard(board.id) }
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Surface(
