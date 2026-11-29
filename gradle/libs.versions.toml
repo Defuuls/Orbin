@@ -83,7 +83,7 @@ roborazzi = "1.79.0"
 
 # Quality
 detekt = "1.23.8"
-dependencyAnalysis = "3.20.3"
+dependencyAnalysis = "3.20.4"
 ktlintGradle = "14.2.0"
 kover = "0.9.11"
 
