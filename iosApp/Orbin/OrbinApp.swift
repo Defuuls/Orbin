@@ -89,7 +89,8 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
             _ = QuickActions.shared.perform(type: item.type)
         }
         let window = UIWindow(windowScene: windowScene)
-        if ApolloLiveController.shared.isApolloEnabled() {
+        var currentApolloMode = ApolloLiveController.shared.isApolloEnabled()
+        if currentApolloMode {
             window.rootViewController = UIHostingController(rootView: ApolloRootView())
         } else {
             // Compose receives the full window and handles notch/home-indicator safe areas itself.
@@ -97,6 +98,17 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         self.window = window
         window.makeKeyAndVisible()
+
+        ApolloLiveController.shared.observeApolloEnabled { enabled in
+            let isEnabled = enabled.boolValue
+            DispatchQueue.main.async {
+                guard isEnabled != currentApolloMode, let activeWindow = self.window else { return }
+                currentApolloMode = isEnabled
+                activeWindow.rootViewController = isEnabled
+                    ? UIHostingController(rootView: ApolloRootView())
+                    : MainViewControllerKt.MainViewController()
+            }
+        }
     }
 
     func windowScene(

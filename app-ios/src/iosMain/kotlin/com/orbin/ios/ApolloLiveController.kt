@@ -52,12 +52,17 @@ data class ApolloPostRecord(
  * and providers without Compose Multiplatform dependencies.
  */
 object ApolloLiveController {
-    private var cachedApolloEnabled: Boolean = false
+    private var cachedApolloEnabled: Boolean = true
+    private var onApolloEnabledChanged: ((Boolean) -> Unit)? = null
 
     init {
         AppGraph.scope.launch {
             AppGraph.settingsStore.settings.collect { settings ->
+                val changed = cachedApolloEnabled != settings.usePlatformNativeUi
                 cachedApolloEnabled = settings.usePlatformNativeUi
+                if (changed) {
+                    onApolloEnabledChanged?.invoke(cachedApolloEnabled)
+                }
                 ApolloBridge.updateSwipeConfig(
                     shortRight = ApolloSwipeAction.fromCore(settings.apolloSwipeConfig.shortRight),
                     longRight = ApolloSwipeAction.fromCore(settings.apolloSwipeConfig.longRight),
@@ -70,8 +75,17 @@ object ApolloLiveController {
 
     fun isApolloEnabled(): Boolean = cachedApolloEnabled
 
+    fun observeApolloEnabled(listener: (Boolean) -> Unit) {
+        onApolloEnabledChanged = listener
+        listener(cachedApolloEnabled)
+    }
+
     fun setApolloEnabled(enabled: Boolean) {
+        val changed = cachedApolloEnabled != enabled
         cachedApolloEnabled = enabled
+        if (changed) {
+            onApolloEnabledChanged?.invoke(enabled)
+        }
         AppGraph.scope.launch {
             AppGraph.settingsStore.setUsePlatformNativeUi(enabled)
         }
