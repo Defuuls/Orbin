@@ -266,6 +266,9 @@ fun OrbinActionSheet(
     onDismiss: () -> Unit,
 ) {
     val contentDensity = LocalDensity.current
+
+    // CMP Material3 1.9.0 on iOS does not yet provide rememberBottomSheetState.
+    @Suppress("DEPRECATION")
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val ios = LocalNextPlatform.current == NextPlatform.IOS
     val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)

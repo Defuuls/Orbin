@@ -33,7 +33,12 @@ class KmpAndroidLibraryConventionPlugin : Plugin<Project> {
 
             extensions.configure<KotlinMultiplatformExtension> {
                 (this as ExtensionAware).extensions.configure<KotlinMultiplatformAndroidLibraryExtension> {
-                    compileSdk = libs.findVersion("compileSdk").get().requiredVersion.toInt()
+                    compileSdk {
+                        version =
+                            release(libs.findVersion("compileSdk").get().requiredVersion.toInt()) {
+                                minorApiLevel = libs.findVersion("compileSdkMinor").get().requiredVersion.toInt()
+                            }
+                    }
                     minSdk = libs.findVersion("minSdk").get().requiredVersion.toInt()
                     withHostTest {
                         isIncludeAndroidResources = true

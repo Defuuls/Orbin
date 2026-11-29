@@ -21,8 +21,11 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
@@ -196,23 +199,35 @@ fun SchematicSearch(
     containerColor: Color? = null,
 ) {
     val fill = containerColor ?: reader.surfaceVariant
+    val state = rememberTextFieldState(value)
+    val latestValue by androidx.compose.runtime.rememberUpdatedState(value)
+    val latestOnChange by androidx.compose.runtime.rememberUpdatedState(onValueChange)
+    androidx.compose.runtime.LaunchedEffect(value) {
+        if (state.text.toString() != value) {
+            state.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(state) {
+        androidx.compose.runtime.snapshotFlow { state.text.toString() }.collect { text ->
+            if (text != latestValue) {
+                latestOnChange(text)
+            }
+        }
+    }
     Box(modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET), contentAlignment = Alignment.Center) {
         BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
+            state = state,
+            lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions =
                 KeyboardOptions(
                     imeAction =
-                        if (onSearch !=
-                            null
-                        ) {
+                        if (onSearch != null) {
                             ImeAction.Search
                         } else {
                             ImeAction.Default
                         },
                 ),
-            keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),
+            onKeyboardAction = { onSearch?.invoke() },
             textStyle = OrbinType.body.copy(color = next.ink, lineHeight = 20.sp),
             cursorBrush = SolidColor(reader.accent),
             modifier =
@@ -221,47 +236,48 @@ fun SchematicSearch(
                     .fillMaxWidth()
                     .heightIn(min = MIN_TOUCH_TARGET)
                     .semantics { contentDescription = placeholder },
-            decorationBox = { inner ->
-                Box(
-                    Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(shape)
-                            .background(fill)
-                            .border(1.dp, reader.hairline, shape)
-                            .padding(
-                                start = 14.dp,
-                                end = if (value.isEmpty()) 14.dp else 48.dp,
-                                top = 12.dp,
-                                bottom = 12.dp,
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            decorator =
+                TextFieldDecorator { inner ->
+                    Box(
+                        Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            ReaderIcons.Search,
-                            contentDescription = null,
-                            tint = next.muted,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Box(Modifier.weight(1f)) {
-                            if (value.isEmpty()) {
-                                Text(
-                                    placeholder,
-                                    style = OrbinType.body.copy(lineHeight = 20.sp),
-                                    color = next.muted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(shape)
+                                .background(fill)
+                                .border(1.dp, reader.hairline, shape)
+                                .padding(
+                                    start = 14.dp,
+                                    end = if (value.isEmpty()) 14.dp else 48.dp,
+                                    top = 12.dp,
+                                    bottom = 12.dp,
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                ReaderIcons.Search,
+                                contentDescription = null,
+                                tint = next.muted,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Box(Modifier.weight(1f)) {
+                                if (value.isEmpty()) {
+                                    Text(
+                                        placeholder,
+                                        style = OrbinType.body.copy(lineHeight = 20.sp),
+                                        color = next.muted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                inner()
                             }
-                            inner()
                         }
                     }
-                }
-            },
+                },
         )
         if (value.isNotEmpty()) {
             val clearLabel = stringResource(Res.string.next_clear_search)

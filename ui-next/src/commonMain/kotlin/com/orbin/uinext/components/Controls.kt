@@ -91,7 +91,8 @@ fun NextSlider(
     LaunchedEffect(isDragged) {
         onDragStateChange(isDragged)
     }
-
+    // CMP Material3 1.9.0 on iOS lacks the Material3 1.5 Slider(state, onValueChange) overload.
+    @Suppress("DEPRECATION")
     Slider(
         value = value,
         onValueChange = onValueChange,

@@ -13,6 +13,7 @@ kermit = "2.2.0"
 slf4j = "2.0.20"
 kotlincrypto = "0.8.0"
 compileSdk = "37"
+compileSdkMinor = "1"
 minSdk = "35"
 targetSdk = "37"
 
@@ -21,11 +22,11 @@ coreKtx = "1.19.1"
 lifecycle = "2.11.0"
 activityCompose = "1.13.0"
 splashscreen = "1.2.0"
-biometric = "1.4.0-beta01"
+biometric = "1.4.0-rc01"
 browser = "1.10.0"
 
 # Compose
-composeBom = "2026.09.00"
+composeBom = "2026.11.01"
 # Compose Multiplatform: the shared UI modules compile against JetBrains' artifacts, which resolve to
 # the androidx ones above on Android (the BOM still wins there) and to Skia-backed ones on iOS.
 # Material 3 and the icon set are versioned separately from the rest of the framework.

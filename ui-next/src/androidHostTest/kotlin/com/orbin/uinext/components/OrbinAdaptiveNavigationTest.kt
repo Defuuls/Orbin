@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -143,8 +142,10 @@ class OrbinAdaptiveNavigationTest {
                     navigation = { OrbinSideBar(selected = NextDestination.FEED, onSelect = {}) },
                 ) {
                     // Intentionally ordinary remember: resizing must retain the live body instance.
-                    var draft by remember { mutableStateOf("") }
-                    BasicTextField(draft, { draft = it }, Modifier.testTag(DRAFT))
+                    val draft =
+                        androidx.compose.foundation.text.input
+                            .rememberTextFieldState()
+                    BasicTextField(draft, Modifier.testTag(DRAFT))
                 }
             }
         }
