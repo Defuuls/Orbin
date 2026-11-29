@@ -170,7 +170,7 @@ fun NextBoardScreen(
                                     }
                                 kotlinx.collections.immutable
                                     .persistentListOf<com.orbin.uisync.components.SyncFeedItem>()
-                                    .addAll(list)
+                                    .addingAll(list)
                             }
                         com.orbin.uisync.components.SyncFeedCollection(
                             items = syncItems,

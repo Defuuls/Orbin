@@ -129,7 +129,8 @@ object ApolloLiveController {
         onResult: (List<ApolloFeedRecord>) -> Unit,
     ) {
         AppGraph.scope.launch {
-            val bookmarks = AppGraph.bookmarks.observeBookmarks().first().associateBy { it.key }
+            val allBookmarks = AppGraph.bookmarks.observeBookmarks().first()
+            val bookmarks = allBookmarks.associateBy { it.key }
             val feed = mutableListOf<ApolloFeedRecord>()
             for (provider in AppGraph.providers) {
                 val meta = provider.metadata
