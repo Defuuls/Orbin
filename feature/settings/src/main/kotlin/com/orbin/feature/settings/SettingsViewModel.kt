@@ -254,14 +254,21 @@ class SettingsViewModel
         fun setSyncViewMode(mode: com.orbin.core.model.SyncViewMode) = update { repository.setSyncViewMode(mode) }
 
         fun setSyncNavigationStyle(style: com.orbin.core.model.SyncNavigationStyle) =
-            update { repository.setSyncNavigationStyle(style) }
+            update {
+                repository.setSyncNavigationStyle(style)
+            }
 
-        fun setSyncFabAction(action: com.orbin.core.model.SyncFabAction) = update { repository.setSyncFabAction(action) }
+        fun setSyncFabAction(action: com.orbin.core.model.SyncFabAction) =
+            update {
+                repository.setSyncFabAction(action)
+            }
 
         fun setSyncDynamicColor(enabled: Boolean) = update { repository.setSyncDynamicColor(enabled) }
 
         fun setApolloSwipeConfig(config: com.orbin.core.model.ApolloSwipeConfig) =
-            update { repository.setApolloSwipeConfig(config) }
+            update {
+                repository.setApolloSwipeConfig(config)
+            }
 
         fun refreshImageCacheUsage() =
             update {

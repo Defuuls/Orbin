@@ -306,7 +306,10 @@ class SettingsStore(
                     ?: SharpPreviewsMode.WIFI_ONLY,
             videoCacheMegabytes = this[Keys.videoCacheMegabytes] ?: DEFAULT_VIDEO_CACHE_MEGABYTES,
             usePlatformNativeUi = this[Keys.usePlatformNativeUi] ?: false,
-            syncViewMode = SyncViewMode.entries.firstOrNull { it.name == this[Keys.syncViewMode] } ?: SyncViewMode.CARDS,
+            syncViewMode =
+                SyncViewMode.entries.firstOrNull {
+                    it.name == this[Keys.syncViewMode]
+                } ?: SyncViewMode.CARDS,
             syncNavigationStyle =
                 SyncNavigationStyle.entries.firstOrNull { it.name == this[Keys.syncNavigationStyle] }
                     ?: SyncNavigationStyle.BOTTOM_BAR,

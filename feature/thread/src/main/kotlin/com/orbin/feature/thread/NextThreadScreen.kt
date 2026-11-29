@@ -591,7 +591,7 @@ private fun LoadedThread(
                     },
                     onCollapseAll = {
                         rows.filter { it.depth == 0 }.forEach { row ->
-                            viewModel.toggleBranchFold(row.branchPath)
+                            viewModel.toggleFold(row.branchPath)
                         }
                     },
                     onSearchThread = {},

@@ -254,17 +254,18 @@ fun NextFeedScreen(
                                     id = row.id,
                                     boardCode = boardCode,
                                     siteLabel = siteLabel,
-                                    title = row.title,
-                                    excerpt = row.preview,
-                                    authorLabel = "",
+                                    title = row.subject,
+                                    excerpt = row.excerpt,
+                                    authorLabel = row.poster,
                                     timeLabel = timeLabel,
-                                    replyCount = row.replyCount,
-                                    fileCount = row.fileCount,
-                                    unreadCount = row.unreadCount,
+                                    replyCount = row.replies,
+                                    fileCount = row.media,
+                                    unreadCount = row.unread,
                                     isWatched = row.watched,
                                     isSaved = row.bookmarked,
                                     isRead = row.read,
-                                    hasMedia = row.thumbnailUrl != null,
+                                    hasMedia = row.hasPreview,
+                                    mediaAspectRatio = if (row.mediaAspectRatio > 0f) row.mediaAspectRatio else 4f / 3f,
                                 )
                             }
                         list.toImmutableList()
@@ -276,9 +277,18 @@ fun NextFeedScreen(
                     viewMode = settings.syncViewMode,
                     navigationStyle = settings.syncNavigationStyle,
                     savedBadgeCount = activeDownloads,
-                    thumbnailUrlById = { id -> byId[id]?.row?.thumbnailUrl },
                     onCycleViewMode = {},
                     onRefresh = viewModel::refresh,
+                    thumbnailSlot = { item, thumbModifier ->
+                        byId[item.id]?.attachment?.let { attachment ->
+                            MediaThumbnail(
+                                attachment.copy(isSpoiler = false),
+                                contentScale = ContentScale.Crop,
+                                cornerRadius = 0.dp,
+                                modifier = thumbModifier,
+                            )
+                        }
+                    },
                     onSelectDestination = { dest ->
                         when (dest) {
                             com.orbin.uisync.components.SyncDestination.POSTS -> Unit

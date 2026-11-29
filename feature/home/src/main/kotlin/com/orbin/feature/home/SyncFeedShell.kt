@@ -3,6 +3,9 @@ package com.orbin.feature.home
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -12,9 +15,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,10 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import com.orbin.core.model.SyncNavigationStyle
 import com.orbin.core.model.SyncViewMode
-import com.orbin.media.image.MediaThumbnail
 import com.orbin.uisync.components.SyncBottomBar
 import com.orbin.uisync.components.SyncDestination
 import com.orbin.uisync.components.SyncDrawerBoardRow
@@ -63,12 +61,12 @@ fun SyncFeedShell(
     viewMode: SyncViewMode,
     navigationStyle: SyncNavigationStyle,
     savedBadgeCount: Int,
-    thumbnailUrlById: (String) -> String?,
     onCycleViewMode: () -> Unit,
     onRefresh: () -> Unit,
     onSelectDestination: (SyncDestination) -> Unit,
     onOpenBoard: (String) -> Unit,
     callbacks: SyncFeedCallbacks,
+    thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -126,25 +124,16 @@ fun SyncFeedShell(
             },
         ) { innerPadding ->
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
             ) {
                 SyncFeedCollection(
                     items = items,
                     style = viewMode.toSyncFeedStyle(),
                     callbacks = callbacks,
-                    thumbnailSlot = { item, thumbModifier ->
-                        val url = thumbnailUrlById(item.id)
-                        if (url != null) {
-                            MediaThumbnail(
-                                url = url,
-                                contentDescription = item.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = thumbModifier,
-                            )
-                        }
-                    },
+                    thumbnailSlot = thumbnailSlot,
                 )
             }
         }
