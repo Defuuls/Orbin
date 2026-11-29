@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.orbin.core.model.AccentTheme
+import com.orbin.core.model.ApolloSwipeConfig
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.CatalogMode
@@ -21,6 +22,9 @@ import com.orbin.core.model.PlaybackSettings
 import com.orbin.core.model.PostFilterRule
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.SharpPreviewsMode
+import com.orbin.core.model.SyncFabAction
+import com.orbin.core.model.SyncNavigationStyle
+import com.orbin.core.model.SyncViewMode
 import com.orbin.core.model.ThreadLayout
 import com.orbin.domain.privacy.PrivacySession
 import com.orbin.domain.repository.SettingsRepository
@@ -203,6 +207,30 @@ class SettingsStore(
         edit { it[Keys.videoCacheMegabytes] = megabytes.coerceAtLeast(0) }
     }
 
+    override suspend fun setUsePlatformNativeUi(enabled: Boolean) {
+        edit { it[Keys.usePlatformNativeUi] = enabled }
+    }
+
+    override suspend fun setSyncViewMode(mode: SyncViewMode) {
+        edit { it[Keys.syncViewMode] = mode.name }
+    }
+
+    override suspend fun setSyncNavigationStyle(style: SyncNavigationStyle) {
+        edit { it[Keys.syncNavigationStyle] = style.name }
+    }
+
+    override suspend fun setSyncFabAction(action: SyncFabAction) {
+        edit { it[Keys.syncFabAction] = action.name }
+    }
+
+    override suspend fun setSyncDynamicColor(enabled: Boolean) {
+        edit { it[Keys.syncDynamicColor] = enabled }
+    }
+
+    override suspend fun setApolloSwipeConfig(config: ApolloSwipeConfig) {
+        edit { it[Keys.apolloSwipeConfig] = playbackJson.encodeToString(config) }
+    }
+
     private suspend fun initializePrivacyDefaults() {
         dataStore.edit { prefs ->
             if (PRIVACY_DEFAULTS_MIGRATED !in prefs) {
@@ -277,6 +305,19 @@ class SettingsStore(
                 SharpPreviewsMode.entries.firstOrNull { it.name == this[Keys.sharpPreviews] }
                     ?: SharpPreviewsMode.WIFI_ONLY,
             videoCacheMegabytes = this[Keys.videoCacheMegabytes] ?: DEFAULT_VIDEO_CACHE_MEGABYTES,
+            usePlatformNativeUi = this[Keys.usePlatformNativeUi] ?: false,
+            syncViewMode = SyncViewMode.entries.firstOrNull { it.name == this[Keys.syncViewMode] } ?: SyncViewMode.CARDS,
+            syncNavigationStyle =
+                SyncNavigationStyle.entries.firstOrNull { it.name == this[Keys.syncNavigationStyle] }
+                    ?: SyncNavigationStyle.BOTTOM_BAR,
+            syncFabAction =
+                SyncFabAction.entries.firstOrNull { it.name == this[Keys.syncFabAction] }
+                    ?: SyncFabAction.MORE_ACTIONS,
+            syncDynamicColor = this[Keys.syncDynamicColor] ?: true,
+            apolloSwipeConfig =
+                this[Keys.apolloSwipeConfig]?.let { encoded ->
+                    runCatching { playbackJson.decodeFromString<ApolloSwipeConfig>(encoded) }.getOrNull()
+                } ?: ApolloSwipeConfig(),
         )
 
     private fun Preferences.playbackPreferences(): PlaybackPreferences =
@@ -322,6 +363,12 @@ class SettingsStore(
         val catalogMode = stringPreferencesKey("catalog_mode")
         val sharpPreviews = stringPreferencesKey("sharp_previews")
         val videoCacheMegabytes = intPreferencesKey("video_cache_megabytes")
+        val usePlatformNativeUi = booleanPreferencesKey("use_platform_native_ui")
+        val syncViewMode = stringPreferencesKey("sync_view_mode")
+        val syncNavigationStyle = stringPreferencesKey("sync_navigation_style")
+        val syncFabAction = stringPreferencesKey("sync_fab_action")
+        val syncDynamicColor = booleanPreferencesKey("sync_dynamic_color")
+        val apolloSwipeConfig = stringPreferencesKey("apollo_swipe_config")
     }
 }
 

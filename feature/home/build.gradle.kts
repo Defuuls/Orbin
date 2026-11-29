@@ -17,6 +17,7 @@ dependencies {
     implementation(project(":media"))
     implementation(project(":core:reader"))
     implementation(project(":ui-next"))
+    implementation(project(":ui-sync"))
 
     // The feed's counts are plural resources now, so checking them means resolving them — which
     // needs a real resource table and a composition to read it from.

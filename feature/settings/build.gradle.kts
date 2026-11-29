@@ -12,6 +12,7 @@ android {
 
 dependencies {
     implementation(project(":ui-next"))
+    implementation(project(":ui-sync"))
     implementation(project(":core:data"))
     implementation(libs.okio)
     testImplementation(project(":core:testing"))

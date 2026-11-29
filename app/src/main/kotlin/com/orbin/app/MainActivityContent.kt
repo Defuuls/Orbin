@@ -106,13 +106,14 @@ internal fun AppContent(
             settings.amoled,
             settings.accentTheme.name,
         )
-    NextTheme(
-        darkTheme = nextPalette.dark,
-        amoled = nextPalette.amoled,
-        palette = nextPalette,
-        platform = NextPlatform.ANDROID,
-        showSavedMediaTab = settings.showSavedMediaTab,
-    ) {
+    val syncConfig =
+        remember(settings.syncDynamicColor, settings.amoled) {
+            com.orbin.uisync.theme.SyncThemeConfig(
+                dynamicColor = settings.syncDynamicColor,
+                amoled = settings.amoled,
+            )
+        }
+    val renderContent: @Composable () -> Unit = {
         // Exactly one appearance owner: a skipped parent must not compete with Home's
         // white icons or leave them behind when a light lock/loading surface replaces it.
         if (!ready || (shouldLock && !unlocked)) SystemBarAppearance()
@@ -150,6 +151,24 @@ internal fun AppContent(
             }
 
             if (ready) updateDialog()
+        }
+    }
+
+    NextTheme(
+        darkTheme = nextPalette.dark,
+        amoled = nextPalette.amoled,
+        palette = nextPalette,
+        platform = NextPlatform.ANDROID,
+        showSavedMediaTab = settings.showSavedMediaTab,
+    ) {
+        if (settings.usePlatformNativeUi) {
+            com.orbin.uisync.theme.SyncTheme(
+                darkTheme = nextPalette.dark,
+                config = syncConfig,
+                content = renderContent,
+            )
+        } else {
+            renderContent()
         }
     }
 }

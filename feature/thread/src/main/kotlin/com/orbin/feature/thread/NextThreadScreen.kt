@@ -567,6 +567,37 @@ private fun LoadedThread(
                 },
                 wideWindow = wideWindow,
             )
+            if (preferences.usePlatformNativeUi && layout != ThreadLayout.FILES) {
+                SyncThreadNavOverlay(
+                    unreadCount = unreadPostIds.size,
+                    onPrevPost = {
+                        val currentIdx = listState.firstVisibleItemIndex
+                        val target =
+                            rows
+                                .take(currentIdx.coerceAtMost(rows.size))
+                                .lastOrNull { it.depth == 0 }
+                        if (target != null) scrollTarget = target.id
+                    },
+                    onNextPost = {
+                        val currentIdx = listState.firstVisibleItemIndex
+                        val target =
+                            rows
+                                .drop((currentIdx + 1).coerceAtMost(rows.size))
+                                .firstOrNull { it.depth == 0 }
+                        if (target != null) scrollTarget = target.id
+                    },
+                    onNextUnread = {
+                        firstUnreadPostId?.let { scrollTarget = it.value.toString() }
+                    },
+                    onCollapseAll = {
+                        rows.filter { it.depth == 0 }.forEach { row ->
+                            viewModel.toggleBranchFold(row.branchPath)
+                        }
+                    },
+                    onSearchThread = {},
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
             state.refreshFailure?.let { failure ->
                 ReaderRefreshFailure(
                     cause = failure.readerCause(),

@@ -93,6 +93,64 @@ enum class CatalogMode(
     CARD("Card"),
 }
 
+/** Sync for Reddit v22 view modes for Android feeds and board catalogs. */
+@Serializable
+enum class SyncViewMode(
+    val label: String,
+) {
+    CARDS("Cards"),
+    FULL_HEIGHT_CARDS("Full-height cards"),
+    SLIDES("Slides"),
+    COMPACT("Compact"),
+    SMALLER_CARDS("Smaller cards"),
+    LIST("List"),
+}
+
+/** Sync for Reddit v22 navigation chrome style on Android. */
+@Serializable
+enum class SyncNavigationStyle(
+    val label: String,
+) {
+    BOTTOM_BAR("Bottom navigation"),
+    DRAWER_ONLY("Sliding drawer only"),
+}
+
+/** Sync for Reddit v22 primary FAB action on Android. */
+@Serializable
+enum class SyncFabAction(
+    val label: String,
+) {
+    MORE_ACTIONS("More actions"),
+    REFRESH("Refresh"),
+    CHANGE_VIEW("Change view"),
+    SCROLL_TO_TOP("Scroll to top"),
+    WATCH("Watch"),
+    SEARCH("Search"),
+}
+
+/** Apollo for Reddit customizable swipe actions mapped to read-only Orbin operations on iOS. */
+@Serializable
+enum class ApolloSwipeAction(
+    val label: String,
+) {
+    WATCH("Watch"),
+    SAVE("Save"),
+    HIDE("Hide"),
+    COLLAPSE("Collapse"),
+    SHARE("Share"),
+    OPEN_BOARD("Open board"),
+    NONE("None"),
+}
+
+/** Apollo for Reddit 4-slot swipe gesture configuration for feed cards and thread posts. */
+@Serializable
+data class ApolloSwipeConfig(
+    val shortRight: ApolloSwipeAction = ApolloSwipeAction.WATCH,
+    val longRight: ApolloSwipeAction = ApolloSwipeAction.SAVE,
+    val shortLeft: ApolloSwipeAction = ApolloSwipeAction.COLLAPSE,
+    val longLeft: ApolloSwipeAction = ApolloSwipeAction.SHARE,
+)
+
 /**
  * User-configurable application settings, persisted via DataStore. Grouped by the settings screen
  * sections (appearance / media / network) and exposed as one immutable snapshot so the UI observes
@@ -153,6 +211,18 @@ data class AppSettings(
     val openThreadComments: Boolean = false,
     /** On-disk streaming video cache limit in megabytes. */
     val videoCacheMegabytes: Int = DEFAULT_VIDEO_CACHE_MEGABYTES,
+    /** Android Sync for Reddit v22 view mode. */
+    val syncViewMode: SyncViewMode = SyncViewMode.CARDS,
+    /** Android Sync for Reddit v22 navigation style. */
+    val syncNavigationStyle: SyncNavigationStyle = SyncNavigationStyle.BOTTOM_BAR,
+    /** Android Sync for Reddit v22 primary FAB action. */
+    val syncFabAction: SyncFabAction = SyncFabAction.MORE_ACTIONS,
+    /** Android Material You dynamic color toggle. */
+    val syncDynamicColor: Boolean = true,
+    /** iOS Apollo for Reddit 4-slot swipe gesture configuration. */
+    val apolloSwipeConfig: ApolloSwipeConfig = ApolloSwipeConfig(),
+    /** Feature flag allowing incremental rollout of platform-native UIs over ui-next. */
+    val usePlatformNativeUi: Boolean = false,
 ) {
     val nsfwContentHidden: Boolean
         get() = hideNsfwBoards || (nsfwEachSession && !nsfwSessionRevealed)

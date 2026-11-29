@@ -93,6 +93,7 @@ dependencies {
 
     // Feature modules
     implementation(project(":ui-next"))
+    implementation(project(":ui-sync"))
     implementation(project(":feature:home"))
     implementation(project(":feature:board"))
     implementation(project(":feature:thread"))
