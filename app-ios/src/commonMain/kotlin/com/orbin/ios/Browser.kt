@@ -110,11 +110,6 @@ sealed interface Route {
     /** Settings, opened from the feed's header or the boards list. */
     data object Settings : Route
 
-    /** An in-stream Pulse lens (Watched, Saved, History, Clips). */
-    data class PulseLens(
-        val lensId: String,
-    ) : Route
-
     data class Catalog(
         val board: SiteBoard,
     ) : Route
@@ -417,6 +412,9 @@ class Browser(
 
     private val _thread = MutableStateFlow<Load<Thread>>(Load.Loading)
     val thread: StateFlow<Load<Thread>> = _thread.asStateFlow()
+    internal val openTabs =
+        com.orbin.core.reader
+            .OpenThreadTabs()
     private val _threadRefreshing = MutableStateFlow(false)
     val threadRefreshing: StateFlow<Boolean> = _threadRefreshing.asStateFlow()
     private val _threadRefreshFailure = MutableStateFlow<Load.Failed?>(null)
@@ -561,8 +559,7 @@ class Browser(
                 page == Route.Downloads ||
                 page == Route.History ||
                 page == Route.Watched ||
-                page is Route.BoardMedia ||
-                page is Route.PulseLens,
+                page is Route.BoardMedia,
         ) { "Not a page: $page" }
         _backStack.update { it + page }
         loadCurrent()
@@ -768,7 +765,6 @@ class Browser(
             Route.Watched,
             Route.Search,
             Route.Settings,
-            is Route.PulseLens,
             is Route.WebPage,
             -> Unit
             is Route.Catalog, is Route.BoardMedia -> {

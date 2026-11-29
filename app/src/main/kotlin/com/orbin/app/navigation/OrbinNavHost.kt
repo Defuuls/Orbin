@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -22,14 +23,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.orbin.app.LocalOrbinSnackbarHostState
 import com.orbin.app.R
-import com.orbin.app.pulse.PulseHomeRoute
-import com.orbin.app.pulse.PulseLensRoute
-import com.orbin.app.pulse.PulseStreamLenses
-import com.orbin.app.pulse.PulseThreadRoute
-import com.orbin.app.pulse.destination
-import com.orbin.core.model.AppInterface
 import com.orbin.core.model.ThreadPresentation
-import com.orbin.core.model.stream.StreamLens
 import com.orbin.feature.board.NextBoardScreen
 import com.orbin.feature.downloads.DownloadsScreen
 import com.orbin.feature.gallery.GalleryScreen
@@ -65,10 +59,16 @@ fun OrbinNavHost(
     chromeHidesOnScroll: Boolean = true,
     twoPaneBoardDetail: Boolean = false,
     threadPresentation: ThreadPresentation = ThreadPresentation.PAGE,
-    appInterface: AppInterface = AppInterface.CORAL,
     onChromeVisibleChange: (Boolean) -> Unit = {},
     onOnboardingCompleted: () -> Unit = {},
 ) {
+    val openTabs =
+        remember {
+            com.orbin.core.reader
+                .OpenThreadTabs()
+        }
+    val tabs by openTabs.tabs.collectAsStateWithLifecycle()
+    val activeTab by openTabs.activeKey.collectAsStateWithLifecycle()
     val openThread: (String, String, Long, String) -> Unit = { provider, board, thread, title ->
         navController.navigate(Route.Thread(provider, board, thread, title))
     }
@@ -80,20 +80,6 @@ fun OrbinNavHost(
     }
     val openPrimary: (NextDestination) -> Unit = { destination ->
         navController.openPrimaryDestination(destination, library)
-    }
-    val openLens: (StreamLens) -> Unit = { lens ->
-        if (lens in PulseStreamLenses) {
-            navController.navigate(Route.PulseLens(lens.id)) {
-                popUpTo<Route.PulseLens> { inclusive = true }
-                launchSingleTop = true
-            }
-        } else {
-            when (val destination = lens.destination()) {
-                null -> Unit
-                NextDestination.SETTINGS -> openPrimary(destination)
-                else -> onDestination(destination)
-            }
-        }
     }
     val pickBoard: (String, String, String) -> Unit = { provider, board, title ->
         navController.selectCatalogBoard(Route.Board(provider, board, title))
@@ -109,22 +95,7 @@ fun OrbinNavHost(
     ) {
         // Home is a thread source like Watched or Saved: on a tablet the feed stays on the left
         // and the thread it opens takes the right, instead of the thread covering the feed.
-        composable<Route.PulseLens> { backStackEntry ->
-            val lens = StreamLens.fromId(backStackEntry.toRoute<Route.PulseLens>().lens)
-            if (lens != null && lens in PulseStreamLenses) {
-                PulseLensRoute(
-                    lens = lens,
-                    onOpenThread = openThread,
-                    onOpenLens = openLens,
-                    onBack = { navController.navigateUp() },
-                )
-            }
-        }
         composable<Route.NextFeed> { backStackEntry ->
-            if (appInterface == AppInterface.PULSE) {
-                PulseHomeRoute(onOpenThread = openThread, onOpenLens = openLens)
-                return@composable
-            }
             SourceReaderRouteDestination(
                 navController = navController,
                 backStackEntry = backStackEntry,
@@ -281,16 +252,6 @@ fun OrbinNavHost(
 
         composable<Route.Thread> { backStackEntry ->
             val route = backStackEntry.toRoute<Route.Thread>()
-            if (appInterface == AppInterface.PULSE) {
-                PulseThreadRoute(
-                    onBack = { navController.navigateUp() },
-                    onOpenLens = openLens,
-                    onOpenMedia = { index ->
-                        navController.navigate(Route.Gallery(route.provider, route.board, route.thread, index))
-                    },
-                )
-                return@composable
-            }
             val mediaScrollIndex by
                 backStackEntry.savedStateHandle
                     .getStateFlow(THREAD_MEDIA_SCROLL_INDEX_KEY, NO_THREAD_MEDIA_SCROLL_INDEX)
@@ -298,6 +259,70 @@ fun OrbinNavHost(
             val initialPostId by backStackEntry.savedStateHandle
                 .getStateFlow(INITIAL_THREAD_POST_ID_KEY, -1L)
                 .collectAsStateWithLifecycle()
+            val routeKey =
+                com.orbin.core.model.ThreadKey(
+                    com.orbin.core.model
+                        .ProviderId(route.provider),
+                    com.orbin.core.model
+                        .BoardId(route.board),
+                    com.orbin.core.model
+                        .ThreadId(route.thread),
+                )
+            LaunchedEffect(routeKey, route.title) {
+                openTabs.open(routeKey, route.title)
+            }
+            val tabsBar: (@Composable () -> Unit)? =
+                if (tabs.size > 1) {
+                    {
+                        com.orbin.uinext.components.ThreadTabsBar(
+                            tabs =
+                                tabs.map {
+                                    com.orbin.uinext.components
+                                        .ThreadTabChip(it.tabId, it.title, it.unreadCount)
+                                },
+                            activeId = activeTab?.let { "${it.provider.value}:${it.board.value}:${it.thread.value}" },
+                            onSelect = { tabId ->
+                                tabs.firstOrNull { it.tabId == tabId }?.let { target ->
+                                    navController.navigate(
+                                        Route.Thread(
+                                            target.key.provider.value,
+                                            target.key.board.value,
+                                            target.key.thread.value,
+                                            target.title,
+                                        ),
+                                    ) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            },
+                            onClose = { tabId ->
+                                tabs.firstOrNull { it.tabId == tabId }?.let { target ->
+                                    val wasActive = target.key == routeKey
+                                    val next = openTabs.close(target.key)
+                                    if (wasActive) {
+                                        if (next != null) {
+                                            navController.navigate(
+                                                Route.Thread(
+                                                    next.provider.value,
+                                                    next.board.value,
+                                                    next.thread.value,
+                                                    tabs.firstOrNull { it.key == next }?.title.orEmpty(),
+                                                ),
+                                            ) {
+                                                popUpTo<Route.Thread> { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                        } else {
+                                            navController.navigateUp()
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    }
+                } else {
+                    null
+                }
             NextThreadScreen(
                 onBack = { navController.navigateUp() },
                 onOpenMedia = { index ->
@@ -315,6 +340,7 @@ fun OrbinNavHost(
                 },
                 initialPostId = initialPostId.takeIf { it > 0 },
                 onInitialPostConsumed = { backStackEntry.savedStateHandle[INITIAL_THREAD_POST_ID_KEY] = -1L },
+                threadTabsBar = tabsBar,
             )
         }
 

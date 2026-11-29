@@ -1,6 +1,7 @@
 package com.orbin.core.model
 
 import kotlinx.collections.immutable.persistentListOf
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,6 +44,24 @@ class PostFilterMatchingTest {
         assertFalse(
             post.copy(poster = PosterInfo()).matchesUserPostFilter(PostFilterRule(PostFilterKind.COUNTRY, "GB")),
         )
+    }
+
+    @Test
+    fun highlightRulesPopulateHighlightReasonWithoutHiding() {
+        val filters =
+            UserContentFilters(
+                postRules =
+                    listOf(
+                        PostFilterRule(
+                            PostFilterKind.TEXT,
+                            "hello.*garden",
+                            regex = true,
+                            action = PostFilterAction.HIGHLIGHT,
+                        ),
+                    ),
+            )
+        assertEquals(null, filters.reasonFor(post))
+        assertEquals("Highlighted · hello.*garden", filters.highlightReasonFor(post))
     }
 
     @Test

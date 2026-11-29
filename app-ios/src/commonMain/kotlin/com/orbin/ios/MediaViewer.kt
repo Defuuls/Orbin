@@ -549,40 +549,79 @@ private fun MediaPage(
         playable != null && !active -> MediaPoster(file)
         webm != null && supportsWebM && !active -> MediaPoster(file)
         playable != null ->
-            SystemPlayable(playable, showStatus = true) { playableUrl ->
-                NativePlayer(
-                    url = playableUrl,
-                    active = active,
-                    loop = looping,
-                    autoPlay = playback.autoplay,
-                    initiallyMuted = muted,
-                    onMuteIntentChange = onMuteChange,
-                    playbackSpeed = playbackSpeed,
-                    onDoubleTapSave = onDoubleTapSave,
-                    preloader = preloader,
-                    modifier = Modifier.fillMaxSize().safeDrawingPadding().testTag(MediaViewerTags.PLAYER),
-                    onPlaybackReadyChange = onPlaybackReadyChange,
-                    onPlaybackEnded = onPlaybackEnded,
-                )
+            HoldSpeedVideoBox(playbackSpeed = playbackSpeed) { effectiveSpeed ->
+                SystemPlayable(playable, showStatus = true) { playableUrl ->
+                    NativePlayer(
+                        url = playableUrl,
+                        active = active,
+                        loop = looping,
+                        autoPlay = playback.autoplay,
+                        initiallyMuted = muted,
+                        onMuteIntentChange = onMuteChange,
+                        playbackSpeed = effectiveSpeed,
+                        onDoubleTapSave = onDoubleTapSave,
+                        preloader = preloader,
+                        modifier = Modifier.fillMaxSize().safeDrawingPadding().testTag(MediaViewerTags.PLAYER),
+                        onPlaybackReadyChange = onPlaybackReadyChange,
+                        onPlaybackEnded = onPlaybackEnded,
+                    )
+                }
             }
         webm != null && supportsWebM ->
-            SystemPlayable(webm, showStatus = true) { playableUrl ->
-                NativeWebMPlayer(
-                    url = playableUrl,
-                    modifier = Modifier.fillMaxSize().safeDrawingPadding().testTag(MediaViewerTags.PLAYER),
-                    active = active,
-                    autoPlay = playback.autoplay,
-                    initiallyMuted = muted,
-                    onMuteIntentChange = onMuteChange,
-                    playbackSpeed = playbackSpeed,
-                    onDoubleTapSave = onDoubleTapSave,
-                    loop = looping,
-                    preloader = preloader,
-                    onPlaybackReadyChange = onPlaybackReadyChange,
-                    onPlaybackEnded = onPlaybackEnded,
-                )
+            HoldSpeedVideoBox(playbackSpeed = playbackSpeed) { effectiveSpeed ->
+                SystemPlayable(webm, showStatus = true) { playableUrl ->
+                    NativeWebMPlayer(
+                        url = playableUrl,
+                        modifier = Modifier.fillMaxSize().safeDrawingPadding().testTag(MediaViewerTags.PLAYER),
+                        active = active,
+                        autoPlay = playback.autoplay,
+                        initiallyMuted = muted,
+                        onMuteIntentChange = onMuteChange,
+                        playbackSpeed = effectiveSpeed,
+                        onDoubleTapSave = onDoubleTapSave,
+                        loop = looping,
+                        preloader = preloader,
+                        onPlaybackReadyChange = onPlaybackReadyChange,
+                        onPlaybackEnded = onPlaybackEnded,
+                    )
+                }
             }
         else -> ExternalFile(file)
+    }
+}
+
+@Composable
+private fun HoldSpeedVideoBox(
+    playbackSpeed: Float,
+    content: @Composable (effectiveSpeed: Float) -> Unit,
+) {
+    var holdSpeedActive by remember { mutableStateOf(false) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onLongPress = { holdSpeedActive = true },
+                    onPress = {
+                        tryAwaitRelease()
+                        holdSpeedActive = false
+                    },
+                )
+            },
+    ) {
+        content(if (holdSpeedActive) 2f else playbackSpeed)
+        if (holdSpeedActive) {
+            Text(
+                "2×",
+                color = Color.White,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 24.dp)
+                        .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
     }
 }
 

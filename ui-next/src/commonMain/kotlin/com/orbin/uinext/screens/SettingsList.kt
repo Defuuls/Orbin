@@ -123,6 +123,7 @@ data class SettingFilterRule(
     val kind: String = "TEXT",
     val pattern: String,
     val regex: Boolean = false,
+    val action: String = "HIDE",
 )
 
 enum class SettingKind {

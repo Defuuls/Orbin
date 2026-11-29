@@ -64,6 +64,11 @@ fun ThreadPresentationIndex.readerRows(
                     }
                 reason?.let { post.id to it }
             }.toMap()
+    val highlights =
+        rows
+            .mapNotNull { row ->
+                filters.highlightReasonFor(row.post)?.let { row.post.id to it }
+            }.toMap()
     val templates = if (nested) replyGraph.nested else replyGraph.flat
     val op =
         thread.originalPost.id.value
@@ -80,6 +85,7 @@ fun ThreadPresentationIndex.readerRows(
             add(
                 row.copy(
                     hiddenReason = hidden,
+                    highlightedReason = highlights[PostId(number)],
                     unseen = number in unseenPostIds,
                     hiddenByUser = number in hiddenPostIds,
                     hiddenByPoster = row.posterId?.let { it in hiddenPosterIds } == true,

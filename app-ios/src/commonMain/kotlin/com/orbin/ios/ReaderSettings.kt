@@ -1,7 +1,6 @@
 package com.orbin.ios
 
 import com.orbin.core.model.AccentTheme
-import com.orbin.core.model.AppInterface
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.CatalogMode
@@ -111,8 +110,6 @@ class ReaderSettings(
 
     fun setCatalogMode(mode: CatalogMode): Job = scope.launch { repository.setCatalogMode(mode) }
 
-    fun setAppInterface(value: AppInterface): Job = scope.launch { repository.setAppInterface(value) }
-
     fun setSharpPreviews(mode: SharpPreviewsMode): Job = scope.launch { repository.setSharpPreviews(mode) }
 
     fun setThemeMode(mode: AppThemeMode): Job = scope.launch { repository.setThemeMode(mode) }
@@ -134,6 +131,9 @@ class ReaderSettings(
                                 it,
                                 rule.pattern,
                                 rule.regex,
+                                com.orbin.core.model.PostFilterAction.entries
+                                    .firstOrNull { action -> action.name == rule.action }
+                                    ?: com.orbin.core.model.PostFilterAction.HIDE,
                             )
                         }
                     },
@@ -256,7 +256,6 @@ internal object SettingIds {
     const val AMOLED = "amoled"
     const val FEED_COLUMNS = "feedColumns"
     const val CATALOG_MODE = "catalogMode"
-    const val APP_INTERFACE = "appInterface"
     const val SHARP_PREVIEWS = "sharpPreviews"
     const val APP_LOCK = "biometric"
     const val SCREEN_PRIVACY = "screenPrivacy"
@@ -323,7 +322,6 @@ private fun appearanceAndPrivacyRows(settings: AppSettings): List<SettingItem> =
             options = CatalogMode.entries.map { it.label },
             selected = settings.catalogMode.ordinal,
         ),
-        interfaceRow(settings),
         SettingItem(
             id = SettingIds.SHARP_PREVIEWS,
             label = "Sharp previews",
@@ -473,7 +471,10 @@ private fun threadReadingSettingsRows(settings: AppSettings): List<SettingItem> 
                 "Hidden post filters",
                 settings.postFilterRules.size.toString(),
                 SettingKind.TEXT,
-                filterRules = settings.postFilterRules.map { SettingFilterRule(it.kind.name, it.pattern, it.regex) },
+                filterRules =
+                    settings.postFilterRules.map {
+                        SettingFilterRule(it.kind.name, it.pattern, it.regex, it.action.name)
+                    },
             ),
         )
     }
@@ -558,7 +559,6 @@ private fun settingsSections(groups: List<Pair<String, List<SettingItem>>>): Lis
             SettingIds.THEME,
             SettingIds.AMOLED,
             SettingIds.CATALOG_MODE,
-            SettingIds.APP_INTERFACE,
             SettingIds.SHARP_PREVIEWS,
         )
     val privacyIds =
@@ -621,20 +621,3 @@ internal const val STRICT_DNS_HINT =
 internal const val OPEN_LINKS_IN_APP_HINT =
     "Pages open in Orbin's own browser. It uses the device's DNS, not encrypted DNS, and keeps sites' logins " +
         "until you clear local activity."
-
-private fun interfaceRow(settings: AppSettings): SettingItem =
-    SettingItem(
-        id = SettingIds.APP_INTERFACE,
-        label = "Interface",
-        value = settings.appInterface.interfaceLabel(),
-        kind = SettingKind.CHOICE,
-        options = AppInterface.entries.map { it.interfaceLabel() },
-        selected = settings.appInterface.ordinal,
-        hint = "Pulse is an experimental single-stream view for Home and threads",
-    )
-
-private fun AppInterface.interfaceLabel(): String =
-    when (this) {
-        AppInterface.CORAL -> "Coral"
-        AppInterface.PULSE -> "Pulse"
-    }
