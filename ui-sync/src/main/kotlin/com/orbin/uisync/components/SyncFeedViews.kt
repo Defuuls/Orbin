@@ -19,11 +19,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -109,12 +114,9 @@ fun SyncFeedCollection(
     callbacks: SyncFeedCallbacks,
     swipeToHideEnabled: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(bottom = 96.dp),
-    listState: androidx.compose.foundation.lazy.LazyListState =
-        androidx.compose.foundation.lazy.rememberLazyListState(),
-    gridState: androidx.compose.foundation.lazy.grid.LazyGridState =
-        androidx.compose.foundation.lazy.grid.rememberLazyGridState(),
-    pagerState: androidx.compose.foundation.pager.PagerState =
-        rememberPagerState(pageCount = { items.size }),
+    listState: LazyListState = rememberLazyListState(),
+    gridState: LazyGridState = rememberLazyGridState(),
+    pagerState: PagerState = rememberPagerState(pageCount = { items.size }),
     thumbnailSlot: @Composable (item: SyncFeedItem, modifier: Modifier) -> Unit,
     modifier: Modifier = Modifier,
 ) {

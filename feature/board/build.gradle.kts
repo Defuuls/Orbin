@@ -14,6 +14,7 @@ android {
 
 dependencies {
     implementation(project(":ui-next"))
+    implementation(project(":ui-sync"))
     implementation(project(":media"))
     implementation(project(":provider:api"))
     implementation(project(":core:reader"))

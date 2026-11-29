@@ -66,6 +66,7 @@ fun SyncFeedShell(
     navigationStyle: SyncNavigationStyle,
     fabAction: SyncFabAction,
     savedBadgeCount: Int,
+    wideWindow: Boolean = false,
     onCycleViewMode: () -> Unit,
     onRefresh: () -> Unit,
     onHideRead: () -> Unit,
@@ -121,59 +122,69 @@ fun SyncFeedShell(
         },
         modifier = modifier,
     ) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text(title) },
-                    navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Outlined.Menu, contentDescription = "Open drawer")
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = onCycleViewMode) {
-                            Icon(Icons.Outlined.ViewAgenda, contentDescription = "Switch view mode")
-                        }
-                    },
+        androidx.compose.foundation.layout.Row(modifier = Modifier.fillMaxSize()) {
+            if (wideWindow) {
+                com.orbin.uisync.components.SyncNavigationRail(
+                    selected = SyncDestination.POSTS,
+                    savedBadgeCount = savedBadgeCount,
+                    onSelect = onSelectDestination,
                 )
-            },
-            bottomBar = {
-                if (navigationStyle == SyncNavigationStyle.BOTTOM_BAR) {
-                    SyncBottomBar(
-                        selected = SyncDestination.POSTS,
-                        savedBadgeCount = savedBadgeCount,
-                        onSelect = onSelectDestination,
+            }
+            Scaffold(
+                modifier = Modifier.weight(1f),
+                topBar = {
+                    TopAppBar(
+                        title = { Text(title) },
+                        navigationIcon = {
+                            IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                Icon(Icons.Outlined.Menu, contentDescription = "Open drawer")
+                            }
+                        },
+                        actions = {
+                            IconButton(onClick = onCycleViewMode) {
+                                Icon(Icons.Outlined.ViewAgenda, contentDescription = "Switch view mode")
+                            }
+                        },
+                    )
+                },
+                bottomBar = {
+                    if (!wideWindow && navigationStyle == SyncNavigationStyle.BOTTOM_BAR) {
+                        SyncBottomBar(
+                            selected = SyncDestination.POSTS,
+                            savedBadgeCount = savedBadgeCount,
+                            onSelect = onSelectDestination,
+                        )
+                    }
+                },
+                floatingActionButton = {
+                    SyncFloatingActionButton(
+                        onTap = runFabPrimaryAction,
+                        onLongPress = {
+                            if (fabAction == SyncFabAction.MORE_ACTIONS) {
+                                onCycleViewMode()
+                            } else {
+                                showMoreSheet = true
+                            }
+                        },
+                    )
+                },
+            ) { innerPadding ->
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding),
+                ) {
+                    SyncFeedCollection(
+                        items = items,
+                        style = viewMode.toSyncFeedStyle(),
+                        callbacks = callbacks,
+                        listState = listState,
+                        gridState = gridState,
+                        pagerState = pagerState,
+                        thumbnailSlot = thumbnailSlot,
                     )
                 }
-            },
-            floatingActionButton = {
-                SyncFloatingActionButton(
-                    onTap = runFabPrimaryAction,
-                    onLongPress = {
-                        if (fabAction == SyncFabAction.MORE_ACTIONS) {
-                            onCycleViewMode()
-                        } else {
-                            showMoreSheet = true
-                        }
-                    },
-                )
-            },
-        ) { innerPadding ->
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-            ) {
-                SyncFeedCollection(
-                    items = items,
-                    style = viewMode.toSyncFeedStyle(),
-                    callbacks = callbacks,
-                    listState = listState,
-                    gridState = gridState,
-                    pagerState = pagerState,
-                    thumbnailSlot = thumbnailSlot,
-                )
             }
         }
     }

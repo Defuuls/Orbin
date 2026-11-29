@@ -11,6 +11,8 @@ struct ApolloMediaViewer: View {
     let onDismiss: () -> Void
 
     @State private var scale: CGFloat = 1.0
+    @State private var lastDoubleTapTime: Date = .distantPast
+    @State private var oneHandedZoomBase: CGFloat?
     @State private var dismissOffsetY: CGFloat = 0
     @State private var scrubProgress: Double = 0
     @State private var isScrubbing: Bool = false
@@ -57,6 +59,7 @@ struct ApolloMediaViewer: View {
                     .gesture(
                         TapGesture(count: 2)
                             .onEnded {
+                                lastDoubleTapTime = Date()
                                 withAnimation(.spring()) {
                                     scale = scale > 1.0 ? 1.0 : 2.2
                                 }
@@ -69,14 +72,22 @@ struct ApolloMediaViewer: View {
                             }
                     )
                     .simultaneousGesture(
-                        DragGesture()
+                        DragGesture(minimumDistance: 6)
                             .onChanged { value in
-                                if scale == 1.0 {
+                                let withinOneHandedWindow = Date().timeIntervalSince(lastDoubleTapTime) < 0.8
+                                if withinOneHandedWindow || oneHandedZoomBase != nil {
+                                    let base = oneHandedZoomBase ?? scale
+                                    if oneHandedZoomBase == nil { oneHandedZoomBase = base }
+                                    let delta = value.translation.height / 140.0
+                                    scale = max(1.0, min(5.0, base + delta))
+                                } else if scale == 1.0 {
                                     dismissOffsetY = value.translation.height
                                 }
                             }
                             .onEnded { value in
-                                if scale == 1.0 && abs(value.translation.height) > 120 {
+                                if oneHandedZoomBase != nil {
+                                    oneHandedZoomBase = nil
+                                } else if scale == 1.0 && abs(value.translation.height) > 120 {
                                     onDismiss()
                                 } else {
                                     withAnimation(.spring()) { dismissOffsetY = 0 }

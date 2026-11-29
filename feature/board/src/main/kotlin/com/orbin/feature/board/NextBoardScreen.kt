@@ -143,6 +143,82 @@ fun NextBoardScreen(
         ) {
             Box(Modifier.fillMaxSize()) {
                 NextPullToRefresh(isRefreshing = load.isRefreshing, onRefresh = threads::refresh) {
+                    if (settings.usePlatformNativeUi) {
+                        val syncItems =
+                            remember(matching, rows, byThreadId) {
+                                val list =
+                                    matching.mapNotNull { sourceIdx ->
+                                        val row = rows.getOrNull(sourceIdx) ?: return@mapNotNull null
+                                        com.orbin.uisync.components.SyncFeedItem(
+                                            id = row.id,
+                                            boardCode = viewModel.boardId,
+                                            siteLabel = viewModel.providerId,
+                                            title = row.subject,
+                                            excerpt = row.excerpt,
+                                            authorLabel = row.poster,
+                                            timeLabel = row.activity,
+                                            replyCount = row.replies,
+                                            fileCount = row.media,
+                                            unreadCount = row.unread,
+                                            isWatched = row.watched,
+                                            isSaved = row.bookmarked,
+                                            isRead = row.read,
+                                            hasMedia = row.hasPreview,
+                                            mediaAspectRatio =
+                                                if (row.mediaAspectRatio > 0f) row.mediaAspectRatio else 4f / 3f,
+                                        )
+                                    }
+                                kotlinx.collections.immutable
+                                    .persistentListOf<com.orbin.uisync.components.SyncFeedItem>()
+                                    .addAll(list)
+                            }
+                        com.orbin.uisync.components.SyncFeedCollection(
+                            items = syncItems,
+                            style =
+                                when (settings.syncViewMode) {
+                                    com.orbin.core.model.SyncViewMode.CARDS ->
+                                        com.orbin.uisync.components.SyncFeedStyle.CARDS
+                                    com.orbin.core.model.SyncViewMode.FULL_HEIGHT_CARDS ->
+                                        com.orbin.uisync.components.SyncFeedStyle.FULL_HEIGHT_CARDS
+                                    com.orbin.core.model.SyncViewMode.SLIDES ->
+                                        com.orbin.uisync.components.SyncFeedStyle.SLIDES
+                                    com.orbin.core.model.SyncViewMode.COMPACT ->
+                                        com.orbin.uisync.components.SyncFeedStyle.COMPACT
+                                    com.orbin.core.model.SyncViewMode.SMALLER_CARDS ->
+                                        com.orbin.uisync.components.SyncFeedStyle.SMALLER_CARDS
+                                    com.orbin.core.model.SyncViewMode.LIST ->
+                                        com.orbin.uisync.components.SyncFeedStyle.LIST
+                                },
+                            callbacks =
+                                com.orbin.uisync.components.SyncFeedCallbacks(
+                                    onOpenThread = { id ->
+                                        val threadNum = id.substringAfterLast('/').toLongOrNull()
+                                        if (threadNum != null) {
+                                            val rowTitle = rows.firstOrNull { it.id == id }?.subject.orEmpty()
+                                            onOpenThread(viewModel.providerId, viewModel.boardId, threadNum, rowTitle)
+                                        }
+                                    },
+                                    onOpenMedia = { _ -> onOpenMedia?.invoke(viewModel.boardId) },
+                                    onToggleWatch = {},
+                                    onToggleSave = {},
+                                    onShare = {},
+                                    onHide = {},
+                                ),
+                            thumbnailSlot = { item, tileModifier ->
+                                val threadNum = item.id.substringAfterLast('/').toLongOrNull()
+                                val attachment = threadNum?.let { byThreadId[it]?.op?.media?.firstOrNull() }
+                                if (attachment != null) {
+                                    MediaThumbnail(
+                                        attachment.copy(isSpoiler = false),
+                                        contentScale = ContentScale.Crop,
+                                        cornerRadius = 0.dp,
+                                        modifier = tileModifier,
+                                    )
+                                }
+                            },
+                        )
+                        return@NextPullToRefresh
+                    }
                     BoardScreen(
                         state =
                             BoardScreenState(

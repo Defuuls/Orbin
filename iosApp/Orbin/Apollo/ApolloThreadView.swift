@@ -27,17 +27,30 @@ struct ApolloPostNode: Identifiable {
     let body: String
     let depth: Int
     let isUnread: Bool
+    let mediaUrl: String?
+    let isVideo: Bool
     var collapsedChildCount: Int = 0
 }
 
-/// Native SwiftUI Apollo for Reddit thread view with themed vertical indent bars,
-/// tap/swipe-to-collapse child branches, draggable floating Jump button, and Select Mode sheet.
+private struct ApolloPresentedMedia: Identifiable {
+    let id = UUID()
+    let url: URL
+    let isVideo: Bool
+}
+
+/// Native SwiftUI Apollo for Reddit thread view with live `OrbinKit` loading,
+/// themed vertical indent bars, tap/swipe-to-collapse, Jump button, Select Mode, and media viewer.
 struct ApolloThreadView: View {
+    let providerId: String
+    let boardCode: String
+    let threadId: Int64
     let threadTitle: String
-    @State var posts: [ApolloPostNode]
+    @State var posts: [ApolloPostNode] = []
     @State var commentTheme: ApolloCommentTheme = .rainbow
     @State private var collapsedPostIds: Set<Int64> = []
     @State private var selectedTextForCopy: String?
+    @State private var presentedMedia: ApolloPresentedMedia?
+    @State private var presentedLink: URL?
     @State private var jumpButtonOffset: CGSize = .zero
 
     private var visiblePosts: [(post: ApolloPostNode, hiddenChildren: Int)] {
@@ -83,14 +96,33 @@ struct ApolloThreadView: View {
                             hiddenChildren: entry.hiddenChildren,
                             theme: commentTheme,
                             onToggleCollapse: { toggleCollapse(postId: entry.post.id) },
-                            onSelectText: { selectedTextForCopy = entry.post.body }
+                            onSelectText: { selectedTextForCopy = entry.post.body },
+                            onOpenMedia: { url, isVideo in
+                                presentedMedia = ApolloPresentedMedia(url: url, isVideo: isVideo)
+                            }
                         )
                         .id(entry.post.id)
                         .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
                         .modifier(
                             ApolloSwipeActionsModifier(
-                                shortRight: { ApolloBridge.shared.triggerActionCommittedHaptic() },
-                                longRight: { ApolloBridge.shared.triggerActionCommittedHaptic() },
+                                shortRight: {
+                                    ApolloLiveController.shared.toggleWatch(
+                                        providerId: providerId,
+                                        boardCode: boardCode,
+                                        threadId: threadId,
+                                        title: threadTitle
+                                    )
+                                    ApolloBridge.shared.triggerActionCommittedHaptic()
+                                },
+                                longRight: {
+                                    ApolloLiveController.shared.toggleBookmark(
+                                        providerId: providerId,
+                                        boardCode: boardCode,
+                                        threadId: threadId,
+                                        title: threadTitle
+                                    )
+                                    ApolloBridge.shared.triggerActionCommittedHaptic()
+                                },
                                 shortLeft: {
                                     toggleCollapse(postId: entry.post.id)
                                     ApolloBridge.shared.triggerActionCommittedHaptic()
@@ -130,6 +162,44 @@ struct ApolloThreadView: View {
         }
         .navigationTitle(threadTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if posts.isEmpty && threadId > 0 {
+                ApolloLiveController.shared.loadThread(
+                    providerId: providerId,
+                    boardCode: boardCode,
+                    threadId: threadId
+                ) { records in
+                    DispatchQueue.main.async {
+                        posts = records.map { record in
+                            ApolloPostNode(
+                                id: record.id,
+                                author: record.author,
+                                isOP: record.isOP,
+                                timeLabel: record.timeLabel,
+                                body: record.body,
+                                depth: Int(record.depth),
+                                isUnread: record.isUnread,
+                                mediaUrl: record.mediaUrl,
+                                isVideo: record.isVideo
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        .fullScreenCover(item: $presentedMedia) { media in
+            ApolloMediaViewer(url: media.url, isVideo: media.isVideo) {
+                presentedMedia = nil
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { presentedLink != nil },
+            set: { if !$0 { presentedLink = nil } }
+        )) {
+            if let link = presentedLink {
+                ApolloSafariView(url: link)
+            }
+        }
         .sheet(isPresented: Binding(
             get: { selectedTextForCopy != nil },
             set: { if !$0 { selectedTextForCopy = nil } }
@@ -155,6 +225,7 @@ private struct ApolloPostRow: View {
     let theme: ApolloCommentTheme
     let onToggleCollapse: () -> Void
     let onSelectText: () -> Void
+    let onOpenMedia: (URL, Bool) -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -199,6 +270,15 @@ private struct ApolloPostRow: View {
                 .onTapGesture(perform: onToggleCollapse)
 
                 if hiddenChildren == 0 {
+                    if let urlString = post.mediaUrl, let url = URL(string: urlString) {
+                        Button {
+                            onOpenMedia(url, post.isVideo)
+                        } label: {
+                            Label(post.isVideo ? "Play video" : "View image", systemImage: post.isVideo ? "play.rectangle.fill" : "photo")
+                                .font(.caption.weight(.medium))
+                        }
+                        .buttonStyle(.bordered)
+                    }
                     Text(post.body)
                         .font(.body)
                         .foregroundStyle(.primary)

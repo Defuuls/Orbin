@@ -1,5 +1,6 @@
 import Network
 import OrbinKit
+import SwiftUI
 import UIKit
 
 /// UIKit owns the window and its status-bar controller; every screen remains shared Compose.
@@ -88,8 +89,12 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
             _ = QuickActions.shared.perform(type: item.type)
         }
         let window = UIWindow(windowScene: windowScene)
-        // Compose receives the full window and handles notch/home-indicator safe areas itself.
-        window.rootViewController = MainViewControllerKt.MainViewController()
+        if ApolloLiveController.shared.isApolloEnabled() {
+            window.rootViewController = UIHostingController(rootView: ApolloRootView())
+        } else {
+            // Compose receives the full window and handles notch/home-indicator safe areas itself.
+            window.rootViewController = MainViewControllerKt.MainViewController()
+        }
         self.window = window
         window.makeKeyAndVisible()
     }

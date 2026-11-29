@@ -302,6 +302,7 @@ fun NextFeedScreen(
                     navigationStyle = settings.syncNavigationStyle,
                     fabAction = settings.syncFabAction,
                     savedBadgeCount = activeDownloads,
+                    wideWindow = wideWindow,
                     onCycleViewMode = viewModel::cycleSyncViewMode,
                     onRefresh = viewModel::refresh,
                     onHideRead = {

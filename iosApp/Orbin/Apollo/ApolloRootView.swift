@@ -12,6 +12,7 @@ enum class ApolloTab: Hashable {
 
 struct ApolloBoardItem: Identifiable, Hashable {
     let id: String
+    let providerId: String
     let code: String
     let title: String
     let siteLabel: String
@@ -20,7 +21,9 @@ struct ApolloBoardItem: Identifiable, Hashable {
 
 struct ApolloFeedPost: Identifiable, Hashable {
     let id: String
+    let providerId: String
     let boardCode: String
+    let threadId: Int64
     let siteLabel: String
     let title: String
     let excerpt: String
@@ -32,11 +35,13 @@ struct ApolloFeedPost: Identifiable, Hashable {
     var isHidden: Bool = false
 }
 
-/// Native SwiftUI 5-tab Apollo for Reddit shell for Orbin on iOS.
+/// Native SwiftUI 5-tab Apollo for Reddit shell for Orbin on iOS, backed by `ApolloLiveController`.
 struct ApolloRootView: View {
     @State private var selectedTab: ApolloTab = .posts
     @State private var showJumpBar: Bool = false
     @State private var activeBoardTitle: String = "Home"
+    @State private var activeProviderId: String?
+    @State private var activeBoardCode: String?
     @State private var boards: [ApolloBoardItem] = []
     @State private var feedPosts: [ApolloFeedPost] = []
     @State private var searchQuery: String = ""
@@ -60,6 +65,7 @@ struct ApolloRootView: View {
                     swipeConfig: swipeConfig,
                     commentTheme: commentTheme,
                     onTapTitle: { showJumpBar = true },
+                    onRefresh: { refreshFeed() },
                     onExecuteAction: { postId, action in
                         executePostAction(postId: postId, action: action)
                     }
@@ -73,11 +79,16 @@ struct ApolloRootView: View {
             NavigationStack {
                 List(boards) { board in
                     Button {
-                        activeBoardTitle = "/\(board.code)/"
+                        selectBoard(board)
                         selectedTab = .posts
                     } label: {
                         HStack {
-                            Text("/\(board.code)/ — \(board.title)")
+                            VStack(alignment: .leading) {
+                                Text("/\(board.code)/ — \(board.title)")
+                                Text(board.siteLabel)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                             Spacer()
                             if board.isFavorite {
                                 Image(systemName: "star.fill").foregroundStyle(.yellow)
@@ -95,12 +106,22 @@ struct ApolloRootView: View {
 
             NavigationStack {
                 List(savedPosts) { post in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("/\(post.boardCode)/ · \(post.timeLabel)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text(post.title)
-                            .font(.body.weight(.medium))
+                    NavigationLink {
+                        ApolloThreadView(
+                            providerId: post.providerId,
+                            boardCode: post.boardCode,
+                            threadId: post.threadId,
+                            threadTitle: post.title,
+                            commentTheme: commentTheme
+                        )
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("/\(post.boardCode)/ · \(post.siteLabel)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(post.title)
+                                .font(.body.weight(.medium))
+                        }
                     }
                 }
                 .navigationTitle("Library")
@@ -114,7 +135,17 @@ struct ApolloRootView: View {
                 List(visiblePosts.filter {
                     searchQuery.isEmpty || $0.title.localizedCaseInsensitiveContains(searchQuery)
                 }) { post in
-                    Text(post.title)
+                    NavigationLink {
+                        ApolloThreadView(
+                            providerId: post.providerId,
+                            boardCode: post.boardCode,
+                            threadId: post.threadId,
+                            threadTitle: post.title,
+                            commentTheme: commentTheme
+                        )
+                    } label: {
+                        Text(post.title)
+                    }
                 }
                 .searchable(text: $searchQuery, prompt: "Search followed boards…")
                 .navigationTitle("Search")
@@ -135,11 +166,14 @@ struct ApolloRootView: View {
             }
             .tag(ApolloTab.settings)
         }
+        .onAppear {
+            loadInitialData()
+        }
         .sheet(isPresented: $showJumpBar) {
             ApolloJumpBarSheet(
                 boards: boards,
                 onSelect: { board in
-                    activeBoardTitle = "/\(board.code)/"
+                    selectBoard(board)
                     showJumpBar = false
                 }
             )
@@ -147,19 +181,86 @@ struct ApolloRootView: View {
         }
     }
 
+    private func loadInitialData() {
+        ApolloLiveController.shared.loadBoards { records in
+            DispatchQueue.main.async {
+                boards = records.map {
+                    ApolloBoardItem(
+                        id: $0.id,
+                        providerId: $0.providerId,
+                        code: $0.code,
+                        title: $0.title,
+                        siteLabel: $0.siteLabel,
+                        isFavorite: $0.isFavorite
+                    )
+                }
+            }
+        }
+        refreshFeed()
+    }
+
+    private func selectBoard(_ board: ApolloBoardItem) {
+        activeBoardTitle = "/\(board.code)/"
+        activeProviderId = board.providerId
+        activeBoardCode = board.code
+        refreshFeed()
+    }
+
+    private func refreshFeed() {
+        ApolloLiveController.shared.loadFeed(
+            providerId: activeProviderId,
+            boardCode: activeBoardCode
+        ) { records in
+            DispatchQueue.main.async {
+                feedPosts = records.map {
+                    ApolloFeedPost(
+                        id: $0.id,
+                        providerId: $0.providerId,
+                        boardCode: $0.boardCode,
+                        threadId: $0.threadId,
+                        siteLabel: $0.siteLabel,
+                        title: $0.title,
+                        excerpt: $0.excerpt,
+                        timeLabel: $0.timeLabel,
+                        replyCount: Int($0.replyCount),
+                        fileCount: Int($0.fileCount),
+                        isWatched: $0.isWatched,
+                        isSaved: $0.isSaved
+                    )
+                }
+            }
+        }
+    }
+
     private func executePostAction(postId: String, action: ApolloSwipeAction) {
         guard let idx = feedPosts.firstIndex(where: { $0.id == postId }) else { return }
+        let post = feedPosts[idx]
         switch action {
         case .watch:
             feedPosts[idx].isWatched.toggle()
+            ApolloLiveController.shared.toggleWatch(
+                providerId: post.providerId,
+                boardCode: post.boardCode,
+                threadId: post.threadId,
+                title: post.title
+            )
         case .save:
             feedPosts[idx].isSaved.toggle()
+            ApolloLiveController.shared.toggleBookmark(
+                providerId: post.providerId,
+                boardCode: post.boardCode,
+                threadId: post.threadId,
+                title: post.title
+            )
         case .hide, .collapse:
             feedPosts[idx].isHidden = true
         case .share:
-            UIPasteboard.general.string = feedPosts[idx].title
+            UIPasteboard.general.string = post.title
         case .openBoard:
-            activeBoardTitle = "/\(feedPosts[idx].boardCode)/"
+            activeBoardTitle = "/\(post.boardCode)/"
+            activeProviderId = post.providerId
+            activeBoardCode = post.boardCode
+            refreshFeed()
         case .none:
             return
         default:
@@ -175,14 +276,17 @@ private struct ApolloFeedListView: View {
     let swipeConfig: ApolloSwipeConfig
     let commentTheme: ApolloCommentTheme
     let onTapTitle: () -> Void
+    let onRefresh: () -> Void
     let onExecuteAction: (String, ApolloSwipeAction) -> Void
 
     var body: some View {
         List(posts) { post in
             NavigationLink {
                 ApolloThreadView(
+                    providerId: post.providerId,
+                    boardCode: post.boardCode,
+                    threadId: post.threadId,
                     threadTitle: post.title,
-                    posts: [],
                     commentTheme: commentTheme
                 )
             } label: {
@@ -224,6 +328,7 @@ private struct ApolloFeedListView: View {
             )
         }
         .listStyle(.plain)
+        .refreshable { onRefresh() }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -253,7 +358,7 @@ private struct ApolloSettingsView: View {
                 swipePicker(title: "Short Right", selection: Binding(
                     get: { swipeConfig.shortRight },
                     set: {
-                        swipeConfig = ApolloBridge.shared.updateSwipeConfig(
+                        swipeConfig = ApolloLiveController.shared.saveSwipeConfig(
                             shortRight: $0,
                             longRight: swipeConfig.longRight,
                             shortLeft: swipeConfig.shortLeft,
@@ -264,7 +369,7 @@ private struct ApolloSettingsView: View {
                 swipePicker(title: "Long Right", selection: Binding(
                     get: { swipeConfig.longRight },
                     set: {
-                        swipeConfig = ApolloBridge.shared.updateSwipeConfig(
+                        swipeConfig = ApolloLiveController.shared.saveSwipeConfig(
                             shortRight: swipeConfig.shortRight,
                             longRight: $0,
                             shortLeft: swipeConfig.shortLeft,
@@ -275,7 +380,7 @@ private struct ApolloSettingsView: View {
                 swipePicker(title: "Short Left", selection: Binding(
                     get: { swipeConfig.shortLeft },
                     set: {
-                        swipeConfig = ApolloBridge.shared.updateSwipeConfig(
+                        swipeConfig = ApolloLiveController.shared.saveSwipeConfig(
                             shortRight: swipeConfig.shortRight,
                             longRight: swipeConfig.longRight,
                             shortLeft: $0,
@@ -286,7 +391,7 @@ private struct ApolloSettingsView: View {
                 swipePicker(title: "Long Left", selection: Binding(
                     get: { swipeConfig.longLeft },
                     set: {
-                        swipeConfig = ApolloBridge.shared.updateSwipeConfig(
+                        swipeConfig = ApolloLiveController.shared.saveSwipeConfig(
                             shortRight: swipeConfig.shortRight,
                             longRight: swipeConfig.longRight,
                             shortLeft: swipeConfig.shortLeft,
