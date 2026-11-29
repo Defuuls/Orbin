@@ -7,7 +7,6 @@
 | Clover / Kuroba / KurobaEx | Thread tabs, bottom navigation bar (KurobaEx), customizable colored themes, media on its own screen, bookmark groups, composite catalogs |
 | Dashchan / Overchan | Extension-based multi-site clients, thread watcher, image gallery and player |
 | Chanu | Grid of image thumbnails |
-| Chance | Tabs, multi-column layout on large screens, gallery, tap-status-bar to scroll |
 | Orbin (NekoSurf-inspired) | Bottom bar, List / Grid / Card catalogs, adaptive two-pane |
 
 ## Do not resemble

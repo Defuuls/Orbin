@@ -138,6 +138,7 @@ import com.orbin.uinext.resources.reader_reply_link
 import com.orbin.uinext.resources.reader_thread_op
 import com.orbin.uinext.resources.reader_thread_share
 import com.orbin.uinext.resources.reader_view_card
+import com.orbin.uinext.tokens.NextMaterials
 import com.orbin.uinext.tokens.OrbinRadius
 import com.orbin.uinext.tokens.OrbinType
 import com.orbin.uinext.tokens.ReaderSize
@@ -185,6 +186,7 @@ data class Post(
     val ancestorPaths: List<String> = emptyList(),
     val descendantIds: Set<String> = emptySet(),
     val hiddenReason: String? = null,
+    val highlightedReason: String? = null,
     val preview: Boolean = false,
     val unseen: Boolean = false,
     val posterId: String? = null,
@@ -270,6 +272,7 @@ fun ThreadScreen(
     onMediaFilterChange: (MediaKindFilter) -> Unit = {},
     unreadPostIds: Set<String> = emptySet(),
     externalPostId: String? = null,
+    threadTabsBar: (@Composable () -> Unit)? = null,
 ) {
     var detailPostId by rememberSaveable(subject, board, siteName) { mutableStateOf<String?>(null) }
     val detailPost = detailPostId?.let { id -> allPosts.firstOrNull { it.id == id } }
@@ -510,6 +513,12 @@ fun ThreadScreen(
             onNavigation = if (detailPost != null) closeDetail else onBack ?: {},
             onTitleTap = { scope.launch { state.animateScrollToItem(0) } },
             titleTapLabel = stringResource(Res.string.next_thread_scroll_top),
+            onTitleLongPress = {
+                scope.launch {
+                    val last = (state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+                    state.animateScrollToItem(last)
+                }
+            },
             actions =
                 threadActions(
                     watching,
@@ -537,6 +546,7 @@ fun ThreadScreen(
                         onMarkAllRead?.let { ReaderMenuItem("Mark all read", icon = ReaderIcons.Check, onClick = it) },
                     ),
         )
+        threadTabsBar?.invoke()
         Box(Modifier.fillMaxWidth().height(ReaderSize.progress)) {
             if (reloading) {
                 Box(
@@ -551,6 +561,40 @@ fun ThreadScreen(
         if (stateContent != null) {
             stateContent()
             return@Column
+        }
+        if (detailPost != null && showingPosts && displayedPosts.size > 1) {
+            val currentDetailIndex =
+                (detailState.firstVisibleItemIndex - HEADER_ITEMS).coerceIn(0, displayedPosts.lastIndex)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(colors.appBar)
+                    .padding(horizontal = ReaderSpace.gutter, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                OrbinTextButton(
+                    "Prev",
+                    onClick = {
+                        val target = (currentDetailIndex - 1).coerceAtLeast(0)
+                        scope.launch { detailState.animateScrollToItem(target + HEADER_ITEMS) }
+                    },
+                    enabled = currentDetailIndex > 0,
+                )
+                Text(
+                    "${currentDetailIndex + 1} / ${displayedPosts.size}",
+                    style = OrbinType.postDetails.withReaderFont(),
+                    color = colors.inkMuted,
+                )
+                OrbinTextButton(
+                    "Next",
+                    onClick = {
+                        val target = (currentDetailIndex + 1).coerceAtMost(displayedPosts.lastIndex)
+                        scope.launch { detailState.animateScrollToItem(target + HEADER_ITEMS) }
+                    },
+                    enabled = currentDetailIndex < displayedPosts.lastIndex,
+                )
+            }
         }
         val unreadFrom =
             firstUnreadPostId?.let { id -> displayedPosts.indexOfFirst { it.id == id } }?.takeIf { it > 0 }
@@ -1078,7 +1122,12 @@ private fun PostCell(
                         .then(clickModifier)
                         .semantics(mergeDescendants = true) {},
                 elevated = false,
-                containerColor = if (post.unseen) colors.accent.copy(alpha = 0.08f) else null,
+                containerColor =
+                    when {
+                        post.highlightedReason != null -> colors.accent.copy(alpha = NextMaterials.SELECTED_FILL_LIGHT)
+                        post.unseen -> colors.accent.copy(alpha = 0.08f)
+                        else -> null
+                    },
                 shape = RoundedCornerShape(OrbinRadius.card),
             ) {
                 Column(
@@ -1090,6 +1139,9 @@ private fun PostCell(
                 ) {
                     DisableSelection {
                         PostHeader(post, original, collapsed, onToggleCollapse, detailStyle, onShowId)
+                        post.highlightedReason?.let { reason ->
+                            Text(reason, style = detailStyle, color = colors.accent)
+                        }
                         if (collapsed &&
                             unreadReplies > 0
                         ) {
@@ -1117,14 +1169,38 @@ private fun PostCell(
                 Modifier
                     .testTag(ThreadTags.POST)
                     .fillMaxWidth()
-                    .background(if (post.unseen) colors.accent.copy(alpha = 0.08f) else colors.background)
-                    .then(clickModifier)
+                    .background(
+                        when {
+                            post.highlightedReason != null ->
+                                colors.accent.copy(
+                                    alpha = NextMaterials.SELECTED_FILL_LIGHT,
+                                )
+                            post.unseen -> colors.accent.copy(alpha = 0.08f)
+                            else -> colors.background
+                        },
+                    ).then(clickModifier)
                     .semantics(mergeDescendants = true) {},
             ) {
                 Column(
                     Modifier
                         .fillMaxWidth()
                         .drawBehind {
+                            if (post.highlightedReason != null) {
+                                val edgeX =
+                                    if (layoutDirection ==
+                                        LayoutDirection.Ltr
+                                    ) {
+                                        2.dp.toPx()
+                                    } else {
+                                        size.width - 2.dp.toPx()
+                                    }
+                                drawLine(
+                                    color = colors.accent,
+                                    start = Offset(edgeX, 4.dp.toPx()),
+                                    end = Offset(edgeX, (size.height - 4.dp.toPx()).coerceAtLeast(4.dp.toPx())),
+                                    strokeWidth = 3.dp.toPx(),
+                                )
+                            }
                             if (post.depth > 0) {
                                 val leading = (indent + 8.dp).toPx()
                                 val barX = if (layoutDirection == LayoutDirection.Ltr) leading else size.width - leading
@@ -1140,6 +1216,9 @@ private fun PostCell(
                 ) {
                     DisableSelection {
                         PostHeader(post, original, collapsed, onToggleCollapse, detailStyle, onShowId)
+                        post.highlightedReason?.let { reason ->
+                            Text(reason, style = detailStyle, color = colors.accent)
+                        }
                         if (collapsed &&
                             unreadReplies > 0
                         ) {

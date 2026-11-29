@@ -269,9 +269,12 @@ fun VideoPlayer(
         exoPlayer.setAudioAttributes(exoPlayer.audioAttributes, !isMuted)
     }
 
-    LaunchedEffect(exoPlayer, playbackSpeed) {
+    var holdSpeedActive by remember { mutableStateOf(false) }
+    val effectiveSpeed = if (holdSpeedActive) 2f else playbackSpeed
+
+    LaunchedEffect(exoPlayer, effectiveSpeed) {
         // Updating the rate keeps the same player, media position and play/pause intent.
-        exoPlayer.setPlaybackSpeed(mediaPlaybackSpeed(playbackSpeed))
+        exoPlayer.setPlaybackSpeed(mediaPlaybackSpeed(effectiveSpeed))
     }
 
     // Explicit playback preferences override the legacy duration-based default.
@@ -420,11 +423,21 @@ fun VideoPlayer(
             Modifier
                 .pointerInput(playbackError, exoPlayer, onLongPress, onControlsToggle, onDoubleTapSave) {
                     detectTapGestures(
-                        onLongPress = onLongPress?.let { handler -> { handler() } },
+                        onLongPress = {
+                            val handler = onLongPress
+                            if (handler != null) {
+                                handler()
+                            } else if (playbackError == null) {
+                                holdSpeedActive = true
+                            }
+                        },
                         // Toggle on release rather than waiting out the double-tap timeout: a double
                         // tap toggles twice, which leaves the controls as they were, and then seeks.
                         onPress = {
-                            if (tryAwaitRelease() && playbackError == null) {
+                            val released = tryAwaitRelease()
+                            val wasHolding = holdSpeedActive
+                            holdSpeedActive = false
+                            if (released && !wasHolding && playbackError == null) {
                                 val newVisible = !controlsVisible
                                 controlsVisible = newVisible
                                 onControlsToggle?.invoke(newVisible)
@@ -477,6 +490,21 @@ fun VideoPlayer(
         if (isBuffering) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 NextCircularProgress()
+            }
+        }
+        if (holdSpeedActive) {
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 24.dp)
+                        .background(
+                            Color.Black.copy(alpha = 0.65f),
+                            androidx.compose.foundation.shape
+                                .RoundedCornerShape(16.dp),
+                        ).padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Text("2×", color = Color.White, style = OrbinType.body)
             }
         }
         if (skipSeconds != 0) {

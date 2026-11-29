@@ -33,13 +33,12 @@ class SettingsRowsTest {
         assertTrue(groups.all { it.second.isNotEmpty() })
         val ids = groups.flatMap { it.second }.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
-        assertEquals(34, ids.size)
+        assertEquals(33, ids.size)
         assertEquals(
             setOf(
                 "themeMode",
                 "amoled",
                 "catalogMode",
-                "appInterface",
                 "sharpPreviews",
                 "accentTheme",
                 "hideNsfw",
@@ -214,19 +213,14 @@ class SettingsRowsTest {
                 SettingIds.THEME,
                 SettingIds.AMOLED,
                 SettingIds.CATALOG_MODE,
-                SettingIds.APP_INTERFACE,
                 SettingIds.SHARP_PREVIEWS,
             ),
             appearance.map { it.id },
         )
         assertEquals(
-            listOf("Theme", "AMOLED black", "Catalog view", "Interface", "Sharp previews"),
+            listOf("Theme", "AMOLED black", "Catalog view", "Sharp previews"),
             appearance.map { it.label },
         )
-        val iface = appearance.single { it.id == SettingIds.APP_INTERFACE }
-        assertEquals(listOf("Coral", "Pulse"), iface.options)
-        assertEquals("Coral", iface.value)
-        assertEquals(0, iface.selected)
         val catalog = appearance.single { it.id == SettingIds.CATALOG_MODE }
         assertEquals(listOf("List", "Grid", "Card"), catalog.options)
         assertEquals("Grid", catalog.value)

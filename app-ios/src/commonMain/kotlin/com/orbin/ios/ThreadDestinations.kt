@@ -150,6 +150,40 @@ internal fun ThreadDestination(
         } else {
             val watching by remember(loaded.key) { browser.watched.watching(loaded.key) }.collectAsState(false)
             val saved by remember(loaded.key) { browser.saved(loaded.key) }.collectAsState(false)
+            val openTabs by browser.openTabs.tabs.collectAsState()
+            val activeTab by browser.openTabs.activeKey.collectAsState()
+            val title =
+                loaded.subject?.takeIf { it.isNotBlank() } ?: "/${loaded.key.board.value}/ #${loaded.key.thread.value}"
+            LaunchedEffect(loaded.key, title) {
+                browser.openTabs.open(loaded.key, title)
+            }
+            val tabsBar: (@Composable () -> Unit)? =
+                if (openTabs.size > 1) {
+                    {
+                        com.orbin.uinext.components.ThreadTabsBar(
+                            tabs =
+                                openTabs.map {
+                                    com.orbin.uinext.components
+                                        .ThreadTabChip(it.tabId, it.title, it.unreadCount)
+                                },
+                            activeId = activeTab?.let { "${it.provider.value}:${it.board.value}:${it.thread.value}" },
+                            onSelect = { tabId ->
+                                openTabs.firstOrNull { it.tabId == tabId }?.let { browser.openThread(it.key) }
+                            },
+                            onClose = { tabId ->
+                                openTabs.firstOrNull { it.tabId == tabId }?.let { target ->
+                                    val wasActive = target.key == loaded.key
+                                    val next = browser.openTabs.close(target.key)
+                                    if (wasActive) {
+                                        if (next != null) browser.openThread(next) else browser.back()
+                                    }
+                                }
+                            },
+                        )
+                    }
+                } else {
+                    null
+                }
             ThreadContent(
                 memoryRepository = browser.threadMemory,
                 preferences = preferences,
@@ -186,6 +220,7 @@ internal fun ThreadDestination(
                         ?.value
                         ?.toString(),
                 onInitialPostConsumed = { initialPostTarget?.let(browser::clearPendingThreadPost) },
+                threadTabsBar = tabsBar,
                 onDownloadFiles = { indices ->
                     val files =
                         indices.mapNotNull { index ->
@@ -247,6 +282,7 @@ internal fun ThreadContent(
     onDownloadFiles: ((List<Int>) -> Unit)? = null,
     initialPostId: String? = null,
     onInitialPostConsumed: () -> Unit = {},
+    threadTabsBar: (@Composable () -> Unit)? = null,
 ) {
     val thread = presentation.thread
     val statusText = readerThreadStatus(presentation)
@@ -528,6 +564,7 @@ internal fun ThreadContent(
             allPosts = detailPosts,
             externalPostId = initialPostId,
             onMediaFilterChange = { mediaFilter = it },
+            threadTabsBar = threadTabsBar,
             onHidePost = { post ->
                 post.id.toLongOrNull()?.let { id ->
                     revealed = revealed - id

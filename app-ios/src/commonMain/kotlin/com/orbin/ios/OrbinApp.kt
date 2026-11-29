@@ -21,10 +21,8 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.orbin.core.model.AppInterface
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.FormFactor
-import com.orbin.core.model.stream.StreamLens
 import com.orbin.domain.repository.WhatsNewRepository
 import com.orbin.uinext.components.LibraryNavigation
 import com.orbin.uinext.components.LocalLibraryNavigation
@@ -146,10 +144,8 @@ fun OrbinApp(
                         OnboardingDestination(browser)
                     } else if (!lockState.locked) {
                         val route = backStack.last()
-                        val isPulse = settings.appInterface == AppInterface.PULSE
-                        val sourceReader = if (isPulse) null else sourceReaderRoute(backStack)
-                        val primaryDestination =
-                            if (isPulse) null else primaryNavigationDestination(sourceReader?.source ?: route)
+                        val sourceReader = sourceReaderRoute(backStack)
+                        val primaryDestination = primaryNavigationDestination(sourceReader?.source ?: route)
                         val downloadBadge = rememberActiveDownloadBadge(downloads)
                         val watchedBadge = rememberWatchedBadge(browser)
                         CompositionLocalProvider(
@@ -174,7 +170,7 @@ fun OrbinApp(
                                     )
                                 },
                             ) {
-                                val boardReader = if (isPulse) null else boardReaderRoute(backStack)
+                                val boardReader = boardReaderRoute(backStack)
                                 if (boardReader != null) {
                                     BoardReaderDestination(browser, boardReader, downloads, pages, stateHolder)
                                 } else if (sourceReader != null) {
@@ -192,7 +188,6 @@ fun OrbinApp(
                                             pages,
                                             cloudSync,
                                             systemLinks,
-                                            isPulse,
                                         )
                                     }
                                 }
@@ -339,23 +334,17 @@ private fun Destination(
     pages: ThreadPages?,
     cloudSync: CloudSyncController?,
     systemLinks: UriHandler,
-    isPulse: Boolean,
 ) {
     when (route) {
-        Route.Feed -> if (isPulse) PulseHomeDestination(browser) else FeedDestination(browser, downloads)
+        Route.Feed -> FeedDestination(browser, downloads)
         Route.Boards -> BoardsDestination(browser, downloads)
         Route.Downloads -> DownloadsDestination(browser, downloads)
         Route.Saved, Route.History, Route.Watched -> ThreadCollectionsDestination(browser, route)
         Route.Search -> SearchDestination(browser)
         Route.Settings -> SettingsDestination(browser, lock, backup, formFactor, version, downloads, cloudSync)
-        is Route.PulseLens -> {
-            val lens = StreamLens.fromId(route.lensId)
-            if (lens != null && lens in PulseIosStreamLenses) PulseLensDestination(browser, lens)
-        }
         is Route.Catalog -> CatalogDestination(browser, route.board)
         is Route.BoardMedia -> BoardMediaDestination(browser, route.board)
-        is Route.ThreadPage ->
-            if (isPulse) PulseThreadDestination(browser) else ThreadDestination(browser, downloads, pages)
+        is Route.ThreadPage -> ThreadDestination(browser, downloads, pages)
         is Route.Media -> MediaDestination(browser, downloads, route)
         is Route.ThreadVideos -> ThreadVideosDestination(browser, downloads, route)
         is Route.WebPage -> WebPageDestination(browser, route, systemLinks)

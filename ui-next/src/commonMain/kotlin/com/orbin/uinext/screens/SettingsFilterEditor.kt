@@ -39,9 +39,11 @@ internal fun SettingsFilterEditor(
     var rules by remember(item.filterRules) { mutableStateOf(item.filterRules.orEmpty()) }
     var draft by remember(item.id) { mutableStateOf("") }
     var kind by remember(item.id) { mutableStateOf(0) }
+    var action by remember(item.id) { mutableStateOf(0) }
     var regex by remember(item.id) { mutableStateOf(false) }
     var error by remember(item.id) { mutableStateOf(false) }
     val kinds = listOf("TEXT", "NAME", "TRIPCODE", "COUNTRY")
+    val actions = listOf("HIDE", "HIGHLIGHT")
     val colors = settingsStyle
     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterRuleList(rules, posts) { index ->
@@ -59,6 +61,18 @@ internal fun SettingsFilterEditor(
                     selected = kind,
                 ),
                 onSelect = { kind = it },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            SettingsSegments(
+                SettingItem(
+                    "filterAction",
+                    "Action",
+                    "",
+                    SettingKind.CHOICE,
+                    options = listOf("Hide", "Highlight"),
+                    selected = action,
+                ),
+                onSelect = { action = it },
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -114,6 +128,7 @@ internal fun SettingsFilterEditor(
                                     if (posts) kinds[kind] else "TEXT",
                                     pattern,
                                     posts && regex,
+                                    if (posts) actions[action] else "HIDE",
                                 )
                         ).distinct()
                     onCommit(item, rules)
@@ -136,7 +151,9 @@ private fun FilterRuleList(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (posts) {
-                    "${rule.kind.lowercase()}: ${rule.pattern}${if (rule.regex) " (regex)" else ""}"
+                    val actionSuffix = if (rule.action == "HIGHLIGHT") " · highlight" else ""
+                    val regexSuffix = if (rule.regex) " (regex)" else ""
+                    "${rule.kind.lowercase()}: ${rule.pattern}$regexSuffix$actionSuffix"
                 } else {
                     rule.pattern
                 },

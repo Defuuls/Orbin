@@ -348,7 +348,7 @@ private fun ThemeOptionCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Chance-inspired SavedThemeThumbnail mini preview card (simulated header + post + greentext)
+            // Orbin Plus SavedThemeThumbnail mini preview card (simulated header + post + greentext)
             Column(
                 modifier =
                     Modifier

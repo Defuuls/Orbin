@@ -137,6 +137,7 @@ fun ReaderAppBar(
     titleClickLabel: String? = null,
     onTitleTap: (() -> Unit)? = null,
     titleTapLabel: String? = null,
+    onTitleLongPress: (() -> Unit)? = null,
     actions: List<ReaderAction> = emptyList(),
     overflow: List<ReaderMenuItem> = emptyList(),
 ) {
@@ -210,7 +211,12 @@ fun ReaderAppBar(
                             .widthIn(min = ReaderSize.touchTarget)
                             .heightIn(min = ReaderSize.touchTarget)
                             .semantics { titleTapLabel?.let { contentDescription = it } }
-                            .nextClickable(role = Role.Button, onClickLabel = titleTapLabel, onClick = onTitleTap)
+                            .nextClickable(
+                                role = Role.Button,
+                                onClickLabel = titleTapLabel,
+                                onLongClick = onTitleLongPress,
+                                onClick = onTitleTap,
+                            )
                     else -> Modifier
                 }
             Box(

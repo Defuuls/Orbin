@@ -63,7 +63,6 @@ import com.orbin.app.navigation.openPendingRoute
 import com.orbin.app.navigation.openPrimaryDestination
 import com.orbin.app.navigation.primaryNavigationDestination
 import com.orbin.app.navigation.primaryWatchedBadge
-import com.orbin.core.model.AppInterface
 import com.orbin.core.model.showsTwoPanes
 import com.orbin.feature.home.FeedDownloadBadgeViewModel
 import com.orbin.uinext.components.LibraryNavigation
@@ -88,19 +87,13 @@ fun OrbinApp(
     navController: NavHostController = rememberNavController(),
     startWithOnboarding: Boolean = false,
     isOnline: Boolean = true,
-    appInterface: AppInterface = AppInterface.CORAL,
     pendingRoute: Route? = null,
     onPendingRouteHandled: () -> Unit = {},
     onOnboardingCompleted: () -> Unit = {},
 ) {
     val initialStartDestination = remember { if (startWithOnboarding) Route.Onboarding else Route.NextFeed }
     val currentEntry by navController.currentBackStackEntryAsState()
-    val primaryDestination =
-        if (appInterface == AppInterface.PULSE) {
-            null
-        } else {
-            currentEntry?.destination?.primaryNavigationDestination()
-        }
+    val primaryDestination = currentEntry?.destination?.primaryNavigationDestination()
     val library = rememberSaveable(saver = LibraryMemory.Saver) { LibraryMemory() }
     val shownSection = currentEntry?.destination?.librarySection()
     LaunchedEffect(shownSection) { shownSection?.let { library.section = it } }
@@ -172,7 +165,6 @@ fun OrbinApp(
                                 startDestination = initialStartDestination,
                                 chromeHidesOnScroll = false,
                                 twoPaneBoardDetail = twoPaneBoardDetail,
-                                appInterface = appInterface,
                                 onOnboardingCompleted = acknowledgeCompletion,
                             )
                         }

@@ -15,7 +15,6 @@ kotlin {
             api(project(":core:model"))
             api(project(":core:ui"))
             api(project(":ui-next"))
-            api(project(":ui-pulse"))
             implementation(project(":domain"))
             implementation(project(":provider:api"))
             implementation(libs.kotlinx.coroutines.core)

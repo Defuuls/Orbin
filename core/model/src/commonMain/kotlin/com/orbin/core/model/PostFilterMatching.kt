@@ -8,22 +8,30 @@ class UserContentFilters(
     private val posts = postRules.filter { it.pattern.isNotBlank() }.map { it to textMatcher(it.pattern, it.regex) }
     private val threads = threadPatterns.filter(String::isNotBlank).map { textMatcher(it, regex = true) }
 
-    fun reasonFor(post: Post): String? =
+    fun reasonFor(post: Post): String? = firstMatch(post, PostFilterAction.HIDE)?.let { "Hidden · ${it.pattern}" }
+
+    fun highlightReasonFor(post: Post): String? =
+        firstMatch(post, PostFilterAction.HIGHLIGHT)?.let { "Highlighted · ${it.pattern}" }
+
+    private fun firstMatch(
+        post: Post,
+        action: PostFilterAction,
+    ): PostFilterRule? =
         posts
             .firstOrNull { (rule, matches) ->
-                when (rule.kind) {
-                    PostFilterKind.TEXT ->
-                        matches(
-                            listOfNotNull(post.subject, post.comment.plainText()).joinToString("\n"),
-                        )
-                    PostFilterKind.NAME -> identityMatches(post.poster.name, rule, matches)
-                    PostFilterKind.TRIPCODE -> identityMatches(post.poster.tripcode, rule, matches)
-                    PostFilterKind.COUNTRY ->
-                        identityMatches(post.poster.countryName, rule, matches) ||
-                            identityMatches(post.poster.countryCode, rule, matches)
-                }
+                rule.action == action &&
+                    when (rule.kind) {
+                        PostFilterKind.TEXT ->
+                            matches(
+                                listOfNotNull(post.subject, post.comment.plainText()).joinToString("\n"),
+                            )
+                        PostFilterKind.NAME -> identityMatches(post.poster.name, rule, matches)
+                        PostFilterKind.TRIPCODE -> identityMatches(post.poster.tripcode, rule, matches)
+                        PostFilterKind.COUNTRY ->
+                            identityMatches(post.poster.countryName, rule, matches) ||
+                                identityMatches(post.poster.countryCode, rule, matches)
+                    }
             }?.first
-            ?.let { "Hidden · ${it.pattern}" }
 
     fun hidesThread(thread: CatalogThread): Boolean {
         val text =
@@ -35,7 +43,8 @@ class UserContentFilters(
     }
 }
 
-fun Post.matchesUserPostFilter(rule: PostFilterRule): Boolean = UserContentFilters(listOf(rule)).reasonFor(this) != null
+fun Post.matchesUserPostFilter(rule: PostFilterRule): Boolean =
+    UserContentFilters(listOf(rule)).let { it.reasonFor(this) != null || it.highlightReasonFor(this) != null }
 
 fun CatalogThread.matchesUserThreadPatterns(patterns: List<String>): Boolean =
     UserContentFilters(threadPatterns = patterns).hidesThread(this)

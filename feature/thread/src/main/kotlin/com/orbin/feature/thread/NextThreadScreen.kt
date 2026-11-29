@@ -77,6 +77,7 @@ fun NextThreadScreen(
     onOpenMediaFiltered: ((Int, com.orbin.uinext.components.MediaKindFilter) -> Unit)? = null,
     initialPostId: Long? = null,
     onInitialPostConsumed: () -> Unit = {},
+    threadTabsBar: (@Composable () -> Unit)? = null,
 ) {
     val windowSize = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
@@ -151,6 +152,7 @@ fun NextThreadScreen(
                     onOpenMediaFiltered = onOpenMediaFiltered,
                     initialPostId = initialPostId,
                     onInitialPostConsumed = onInitialPostConsumed,
+                    threadTabsBar = threadTabsBar,
                 )
         }
     }
@@ -175,6 +177,7 @@ private fun LoadedThread(
     onOpenMediaFiltered: ((Int, com.orbin.uinext.components.MediaKindFilter) -> Unit)? = null,
     initialPostId: Long? = null,
     onInitialPostConsumed: () -> Unit = {},
+    threadTabsBar: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -483,6 +486,7 @@ private fun LoadedThread(
                 },
                 listState = listState,
                 scrollToPostId = scrollTarget,
+                threadTabsBar = threadTabsBar,
                 firstUnreadPostId = firstUnreadPostId?.value?.toString(),
                 onScrollConsumed = { scrollTarget = null },
                 onWatch = {
