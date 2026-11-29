@@ -1,25 +1,27 @@
-# Orbin 223 - Anatase
+# Orbin 224 - Andalusite
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 223
-codename = "Anatase"
-version_code = 241
+number = 224
+codename = "Andalusite"
+version_code = 242
 
-highlight = "Orbin-Pulse arrives as an opt-in single-stream interface on Android, iPhone, and iPad."
+highlight = "Orbin Plus becomes the unified default GUI across Android, iPhone, and iPad."
 
 summary = [
-  "bump Orbin to 223-Anatase / versionCode 241",
-  "add opt-in Orbin-Pulse single-stream UI across Android and iOS",
-  "add in-stream lenses, link clipping, inline/fullscreen media, and long-thread windowing",
+  "bump Orbin to 224-Andalusite / versionCode 242",
+  "launch Orbin Plus as the single default GUI across Android and iOS",
+  "add multi-tab thread switcher, jump-to-bottom, reply-chain stepping, hold-for-2x video speed, and RegEx post highlighting",
+  "migrate to Android compileSdk 37.1 and Compose BOM 2026.11.01",
 ]
 
 [changelog]
 Added = [
-  "Orbin-Pulse (experimental): enable the new single-stream interface in Settings -> Interface -> Pulse on Android, iPhone, and iPad.",
-  "In-stream lenses and command palette: long-press, press `/`, or tap Menu for centered controls, stream filtering, and switching between Home, Watched, Feeds, Saved, History, Clips, and Settings.",
-  "Link clipping and export: clip links from post text or threads (capped at 500 newest on device), copy or remove clips in place, and export clips as plain text or Markdown.",
-  "Pulse thread reading and media: post references, greentext, unread/needs-you indicators, Watch/Save/Clip/Mark-all-read commands, inline media previews, fullscreen viewer, and latest-100 windowing for long threads.",
+  "Orbin Plus multi-tab thread switcher: switch between open threads in one tap from the thread tab bar on Android, iPhone, and iPad.",
+  "Fast thread and reply navigation: long-press the thread title to jump to the bottom, and step through expanded reply chains with Prev and Next controls.",
+  "Hold-for-2x video playback speed: press and hold on videos in the fullscreen viewer for temporary 2x speed with an on-screen 2x indicator.",
+  "RegEx post highlighting: configure filter rules with a Highlight action to accent-tint and mark matching posts without hiding them.",
 ]
 Changed = [
-  "Stream lines animate reordering and in-place action expansion, with hairline dividers, auto-focused command input, and active filter indicators.",
+  "Orbin Plus is now the single unified default GUI across Android and iOS, retiring the separate Coral/Pulse interface switcher.",
+  "Updated Android compileSdk to 37.1, Compose BOM to 2026.11.01, and migrated Compose text fields to state-based APIs.",
 ]
