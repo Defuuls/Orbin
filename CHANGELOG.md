@@ -6,6 +6,17 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [225-Andesine] - 2026-11-29
+
+### Added
+- Android Sync for Reddit UI mode (`:ui-sync`): opt-in Material 3 Expressive theme with dynamic color, all 6 Sync view modes (`Cards`, `Full-height cards`, `Slides`, `Compact`, `Smaller cards`, `List`), sliding drawer, navigation rail, FAB actions, and thread comment-nav bar.
+- iOS Apollo for Reddit UI mode (`ApolloRootView`, `ApolloThreadView`, `ApolloMediaViewer`, `ApolloSafariView`): opt-in 5-tab SwiftUI/UIKit experience with 4-slot customizable swipe gestures, Taptic Engine haptics, rainbow/ocean thread indent bars, and gesture media scrubber.
+- Settings → Appearance preference (`usePlatformNativeUi`, Sync layout/FAB/dynamic-color options, and Apollo 4-slot swipe configuration) persisted in DataStore while keeping Orbin Plus as the default.
+
+### Fixed
+- Updated `ConnectionMigrationsIosTest` to assert `OrbinDatabase.VERSION` (`10`) after running `OrbinSchemaMigrations.all` on iOS.
+
+
 ## [224-Andalusite] - 2026-11-28
 
 ### Added
@@ -3374,7 +3385,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v224-Andalusite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v225-Andesine...HEAD
+[225-Andesine]: https://github.com/Defuuls/Orbin/compare/v224-Andalusite...v225-Andesine
 [224-Andalusite]: https://github.com/Defuuls/Orbin/compare/v223-Anatase...v224-Andalusite
 [223-Anatase]: https://github.com/Defuuls/Orbin/compare/v222-Analcime...v223-Anatase
 [222-Analcime]: https://github.com/Defuuls/Orbin/compare/v221-Ammolite...v222-Analcime
