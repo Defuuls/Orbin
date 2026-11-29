@@ -1,25 +1,22 @@
-# Orbin 225 - Andesine
+# Orbin 226 - Andradite
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 225
-codename = "Andesine"
-version_code = 243
+number = 226
+codename = "Andradite"
+version_code = 244
 
-highlight = "Opt-in platform-native Sync for Reddit (Android 16 Material 3 Expressive) and Apollo for Reddit (iOS SwiftUI/UIKit) UI modes."
+highlight = "Sync for Reddit (Android 16 Material 3 Expressive) and Apollo for Reddit (iOS SwiftUI/UIKit) are now enabled by default."
 
 summary = [
-  "bump Orbin to 225-Andesine / versionCode 243",
-  "add opt-in Sync for Reddit (Android 16 Material 3 Expressive) UI mode in :ui-sync",
-  "add opt-in Apollo for Reddit (iOS SwiftUI/UIKit) UI mode in iosApp/Orbin/Apollo and OrbinKit",
-  "fix ConnectionMigrationsIosTest user_version assertion for Room schema version 10",
+  "bump Orbin to 226-Andradite / versionCode 244",
+  "enable Sync for Reddit (Android) and Apollo for Reddit (iOS) UIs by default",
+  "add reactive root view switching and Apollo UI toggle in iOS Settings",
 ]
 
 [changelog]
-Added = [
-  "Android Sync for Reddit UI mode (`:ui-sync`): opt-in Material 3 Expressive theme with dynamic color, all 6 Sync view modes (`Cards`, `Full-height cards`, `Slides`, `Compact`, `Smaller cards`, `List`), sliding drawer, navigation rail, FAB actions, and thread comment-nav bar.",
-  "iOS Apollo for Reddit UI mode (`ApolloRootView`, `ApolloThreadView`, `ApolloMediaViewer`, `ApolloSafariView`): opt-in 5-tab SwiftUI/UIKit experience with 4-slot customizable swipe gestures, Taptic Engine haptics, rainbow/ocean thread indent bars, and gesture media scrubber.",
-  "Settings → Appearance preference (`usePlatformNativeUi`, Sync layout/FAB/dynamic-color options, and Apollo 4-slot swipe configuration) persisted in DataStore while keeping Orbin Plus as the default.",
+Changed = [
+  "Platform-native UIs (`usePlatformNativeUi`) are now enabled by default on Android (Sync for Reddit Material 3 Expressive) and iOS (Apollo for Reddit SwiftUI/UIKit), with a toggle in Settings to switch back to Orbin Plus at any time.",
 ]
-Fixed = [
-  "Updated `ConnectionMigrationsIosTest` to assert `OrbinDatabase.VERSION` (`10`) after running `OrbinSchemaMigrations.all` on iOS.",
+Added = [
+  "Reactive iOS root view controller switching via `ApolloLiveController.observeApolloEnabled` and an \"Apollo for Reddit UI\" toggle in `ApolloSettingsView`.",
 ]
