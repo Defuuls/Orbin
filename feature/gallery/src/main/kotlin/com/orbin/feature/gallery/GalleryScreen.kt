@@ -275,7 +275,6 @@ fun GalleryScreen(
                                     muted = viewerMuted,
                                     loop = playback.loopVideos && !settings.fullscreenAutoAdvance,
                                     active = true,
-                                    onLongPress = { actionsFor = item },
                                     playbackSpeed = playbackSpeed,
                                     onDoubleTapSave = { save(item) },
                                     onPlaybackEnded = {

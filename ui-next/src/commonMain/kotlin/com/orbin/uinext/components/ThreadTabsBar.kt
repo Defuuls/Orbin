@@ -69,24 +69,32 @@ fun ThreadTabsBar(
                             width = 1.dp,
                             color = if (selected) colors.accent else colors.hairline,
                             shape = shape,
-                        ).clickable(role = Role.Tab, onClick = { onSelect(tab.id) })
-                        .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                        ).padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(
-                    text = tab.label,
-                    style = OrbinType.postDetails.withReaderFont(),
-                    color = if (selected) colors.accent else colors.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (tab.unreadCount > 0) {
+                Row(
+                    modifier =
+                        Modifier
+                            .clickable(role = Role.Tab, onClick = { onSelect(tab.id) })
+                            .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     Text(
-                        text = tab.unreadCount.toString(),
+                        text = tab.label,
                         style = OrbinType.postDetails.withReaderFont(),
-                        color = colors.accent,
+                        color = if (selected) colors.accent else colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    if (tab.unreadCount > 0) {
+                        Text(
+                            text = tab.unreadCount.toString(),
+                            style = OrbinType.postDetails.withReaderFont(),
+                            color = colors.accent,
+                        )
+                    }
                 }
                 Icon(
                     imageVector = ReaderIcons.Close,
@@ -94,8 +102,8 @@ fun ThreadTabsBar(
                     tint = colors.inkMuted,
                     modifier =
                         Modifier
-                            .size(18.dp)
                             .clickable(role = Role.Button, onClick = { onClose(tab.id) })
+                            .size(22.dp)
                             .padding(2.dp),
                 )
             }
