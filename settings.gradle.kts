@@ -71,3 +71,4 @@ include(":feature:downloads")
 include(":feature:onboarding")
 
 include(":ui-next")
+include(":ui-sync")

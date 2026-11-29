@@ -24,7 +24,18 @@ class SettingsIndexTest {
     fun `settings groups keep every preference editable in place`() {
         assertThat(buildModel().groups.map { rows -> rows.second.map { it.id } })
             .containsExactly(
-                listOf("themeMode", "amoled", "catalogMode", "sharpPreviews", "accentTheme"),
+                listOf(
+                    "themeMode",
+                    "amoled",
+                    "catalogMode",
+                    "sharpPreviews",
+                    "accentTheme",
+                    "usePlatformNativeUi",
+                    "syncDynamicColor",
+                    "syncViewMode",
+                    "syncNavigationStyle",
+                    "syncFabAction",
+                ),
                 listOf(
                     "hideNsfw",
                     "coverViolent",
@@ -86,11 +97,31 @@ class SettingsIndexTest {
     fun `appearance includes brightness AMOLED catalog view and stable accent choices`() {
         val appearance = buildModel().groups.single { it.first == "Appearance" }.second
         assertThat(appearance.map { it.label })
-            .containsExactly("Theme", "AMOLED black", "Catalog view", "Sharp previews", "Accent color")
-            .inOrder()
+            .containsExactly(
+                "Theme",
+                "AMOLED black",
+                "Catalog view",
+                "Sharp previews",
+                "Accent color",
+                "Sync for Reddit UI (Preview)",
+                "Material You dynamic color",
+                "Sync view mode",
+                "Sync navigation style",
+                "Sync FAB long-press",
+            ).inOrder()
         assertThat(appearance.map { it.id })
-            .containsExactly("themeMode", "amoled", "catalogMode", "sharpPreviews", "accentTheme")
-            .inOrder()
+            .containsExactly(
+                "themeMode",
+                "amoled",
+                "catalogMode",
+                "sharpPreviews",
+                "accentTheme",
+                "usePlatformNativeUi",
+                "syncDynamicColor",
+                "syncViewMode",
+                "syncNavigationStyle",
+                "syncFabAction",
+            ).inOrder()
         val accent = appearance.single { it.id == "accentTheme" }
         assertThat(accent.kind).isEqualTo(SettingKind.CHOICE)
         assertThat(accent.value).isEqualTo("Orbin")

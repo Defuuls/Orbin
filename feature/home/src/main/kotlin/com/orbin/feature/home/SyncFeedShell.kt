@@ -1,0 +1,209 @@
+package com.orbin.feature.home
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import com.orbin.core.model.SyncFabAction
+import com.orbin.core.model.SyncNavigationStyle
+import com.orbin.core.model.SyncViewMode
+import com.orbin.uisync.components.SyncBottomBar
+import com.orbin.uisync.components.SyncDestination
+import com.orbin.uisync.components.SyncDrawerBoardRow
+import com.orbin.uisync.components.SyncFeedCallbacks
+import com.orbin.uisync.components.SyncFeedCollection
+import com.orbin.uisync.components.SyncFeedItem
+import com.orbin.uisync.components.SyncFeedStyle
+import com.orbin.uisync.components.SyncFloatingActionButton
+import com.orbin.uisync.components.SyncMoreAction
+import com.orbin.uisync.components.SyncMoreActionsSheet
+import com.orbin.uisync.components.SyncSlidingDrawer
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.launch
+
+fun SyncViewMode.toSyncFeedStyle(): SyncFeedStyle =
+    when (this) {
+        SyncViewMode.CARDS -> SyncFeedStyle.CARDS
+        SyncViewMode.FULL_HEIGHT_CARDS -> SyncFeedStyle.FULL_HEIGHT_CARDS
+        SyncViewMode.SLIDES -> SyncFeedStyle.SLIDES
+        SyncViewMode.COMPACT -> SyncFeedStyle.COMPACT
+        SyncViewMode.SMALLER_CARDS -> SyncFeedStyle.SMALLER_CARDS
+        SyncViewMode.LIST -> SyncFeedStyle.LIST
+    }
+
+/**
+ * Sync for Reddit v22 feed shell for Android, hosting the Discord-style sliding drawer,
+ * optional bottom navigation bar, rounded-square FAB + More Actions sheet, and 6 view modes.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SyncFeedShell(
+    title: String,
+    items: ImmutableList<SyncFeedItem>,
+    drawerBoards: ImmutableList<SyncDrawerBoardRow>,
+    viewMode: SyncViewMode,
+    navigationStyle: SyncNavigationStyle,
+    fabAction: SyncFabAction,
+    savedBadgeCount: Int,
+    wideWindow: Boolean = false,
+    onCycleViewMode: () -> Unit,
+    onRefresh: () -> Unit,
+    onHideRead: () -> Unit,
+    onSelectDestination: (SyncDestination) -> Unit,
+    onOpenBoard: (String) -> Unit,
+    callbacks: SyncFeedCallbacks,
+    thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    var showMoreSheet by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
+    val pagerState = rememberPagerState(pageCount = { items.size })
+
+    val scrollToTop: () -> Unit = {
+        scope.launch {
+            when (viewMode) {
+                SyncViewMode.SLIDES -> if (items.isNotEmpty()) pagerState.animateScrollToPage(0)
+                SyncViewMode.SMALLER_CARDS -> gridState.animateScrollToItem(0)
+                else -> listState.animateScrollToItem(0)
+            }
+        }
+    }
+
+    val runFabPrimaryAction: () -> Unit = {
+        when (fabAction) {
+            SyncFabAction.MORE_ACTIONS -> showMoreSheet = true
+            SyncFabAction.REFRESH -> onRefresh()
+            SyncFabAction.CHANGE_VIEW -> onCycleViewMode()
+            SyncFabAction.SCROLL_TO_TOP -> scrollToTop()
+            SyncFabAction.WATCH -> onSelectDestination(SyncDestination.SAVED)
+            SyncFabAction.SEARCH -> onSelectDestination(SyncDestination.SEARCH)
+        }
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            SyncSlidingDrawer(
+                selected = SyncDestination.POSTS,
+                boards = drawerBoards,
+                onSelectDestination = { dest ->
+                    scope.launch { drawerState.close() }
+                    onSelectDestination(dest)
+                },
+                onOpenBoard = { boardId ->
+                    scope.launch { drawerState.close() }
+                    onOpenBoard(boardId)
+                },
+            )
+        },
+        modifier = modifier,
+    ) {
+        androidx.compose.foundation.layout.Row(modifier = Modifier.fillMaxSize()) {
+            if (wideWindow) {
+                com.orbin.uisync.components.SyncNavigationRail(
+                    selected = SyncDestination.POSTS,
+                    savedBadgeCount = savedBadgeCount,
+                    onSelect = onSelectDestination,
+                )
+            }
+            Scaffold(
+                modifier = Modifier.weight(1f),
+                topBar = {
+                    TopAppBar(
+                        title = { Text(title) },
+                        navigationIcon = {
+                            IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                Icon(Icons.Outlined.Menu, contentDescription = "Open drawer")
+                            }
+                        },
+                        actions = {
+                            IconButton(onClick = onCycleViewMode) {
+                                Icon(Icons.Outlined.ViewAgenda, contentDescription = "Switch view mode")
+                            }
+                        },
+                    )
+                },
+                bottomBar = {
+                    if (!wideWindow && navigationStyle == SyncNavigationStyle.BOTTOM_BAR) {
+                        SyncBottomBar(
+                            selected = SyncDestination.POSTS,
+                            savedBadgeCount = savedBadgeCount,
+                            onSelect = onSelectDestination,
+                        )
+                    }
+                },
+                floatingActionButton = {
+                    SyncFloatingActionButton(
+                        onTap = runFabPrimaryAction,
+                        onLongPress = {
+                            if (fabAction == SyncFabAction.MORE_ACTIONS) {
+                                onCycleViewMode()
+                            } else {
+                                showMoreSheet = true
+                            }
+                        },
+                    )
+                },
+            ) { innerPadding ->
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding),
+                ) {
+                    SyncFeedCollection(
+                        items = items,
+                        style = viewMode.toSyncFeedStyle(),
+                        callbacks = callbacks,
+                        listState = listState,
+                        gridState = gridState,
+                        pagerState = pagerState,
+                        thumbnailSlot = thumbnailSlot,
+                    )
+                }
+            }
+        }
+    }
+
+    if (showMoreSheet) {
+        SyncMoreActionsSheet(
+            onSelect = { action ->
+                when (action) {
+                    SyncMoreAction.CHANGE_VIEW -> onCycleViewMode()
+                    SyncMoreAction.REFRESH -> onRefresh()
+                    SyncMoreAction.SCROLL_TO_TOP -> scrollToTop()
+                    SyncMoreAction.HIDE -> onHideRead()
+                    SyncMoreAction.WATCH -> onSelectDestination(SyncDestination.SAVED)
+                    SyncMoreAction.SORT,
+                    SyncMoreAction.OPEN_BROWSER,
+                    -> onSelectDestination(SyncDestination.BOARDS)
+                }
+            },
+            onDismiss = { showMoreSheet = false },
+        )
+    }
+}

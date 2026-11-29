@@ -62,7 +62,7 @@ class ConnectionMigrationsIosTest {
                             statement.getLong(0)
                         }
                     }
-                assertEquals(9L, version)
+                assertEquals(OrbinDatabase.VERSION.toLong(), version)
                 for ((table, expected) in SCHEMA_9_COLUMNS) {
                     val actual = migrated.readStrings("PRAGMA table_info(`$table`)", column = 1)
                     assertTrue(actual.containsAll(expected), "$table columns after migrating: $actual")

@@ -239,6 +239,164 @@ fun NextFeedScreen(
             onRefresh = viewModel::refresh,
             modifier = modifier.fillMaxSize(),
         ) {
+            if (settings.usePlatformNativeUi) {
+                val hiddenKeys by viewModel.sessionHiddenKeys.collectAsStateWithLifecycle()
+                val visibleEntries =
+                    remember(entries, hiddenKeys) {
+                        entries.filter { it.key !in hiddenKeys }
+                    }
+                val syncItems =
+                    remember(rows, byId, hiddenKeys) {
+                        val list =
+                            rows.mapNotNull { row ->
+                                val entry = byId[row.id]
+                                if (entry != null && entry.key in hiddenKeys) return@mapNotNull null
+                                val boardCode = entry?.let { it.key.board.value } ?: ""
+                                val siteLabel = entry?.let { it.key.provider.value } ?: ""
+                                val timeLabel =
+                                    entry?.let { formatRelativeTime(it.activityMillis, nowMillis).orEmpty() }
+                                        ?: row.activity
+                                com.orbin.uisync.components.SyncFeedItem(
+                                    id = row.id,
+                                    boardCode = boardCode,
+                                    siteLabel = siteLabel,
+                                    title = row.subject,
+                                    excerpt = row.excerpt,
+                                    authorLabel = row.poster,
+                                    timeLabel = timeLabel,
+                                    replyCount = row.replies,
+                                    fileCount = row.media,
+                                    unreadCount = row.unread,
+                                    isWatched = row.watched,
+                                    isSaved = row.bookmarked,
+                                    isRead = row.read,
+                                    hasMedia = row.hasPreview,
+                                    mediaAspectRatio = if (row.mediaAspectRatio > 0f) row.mediaAspectRatio else 4f / 3f,
+                                )
+                            }
+                        list.toImmutableList()
+                    }
+                val drawerBoards =
+                    remember(state?.boards) {
+                        val list =
+                            state
+                                ?.boards
+                                .orEmpty()
+                                .map { boardFeed ->
+                                    val b = boardFeed.board
+                                    com.orbin.uisync.components.SyncDrawerBoardRow(
+                                        id = "${boardFeed.providerId}/${b.id.value}",
+                                        code = b.id.value,
+                                        title = b.title,
+                                        siteLabel = boardFeed.providerId,
+                                        favorite = false,
+                                    )
+                                }
+                        list.toImmutableList()
+                    }
+                SyncFeedShell(
+                    title = "Home",
+                    items = syncItems,
+                    drawerBoards = drawerBoards,
+                    viewMode = settings.syncViewMode,
+                    navigationStyle = settings.syncNavigationStyle,
+                    fabAction = settings.syncFabAction,
+                    savedBadgeCount = activeDownloads,
+                    wideWindow = wideWindow,
+                    onCycleViewMode = viewModel::cycleSyncViewMode,
+                    onRefresh = viewModel::refresh,
+                    onHideRead = {
+                        val readKeys = visibleEntries.filter { it.row.read }.map { it.key }
+                        viewModel.hideReadThreads(readKeys)
+                    },
+                    thumbnailSlot = { item, thumbModifier ->
+                        byId[item.id]?.attachment?.let { attachment ->
+                            MediaThumbnail(
+                                attachment.copy(isSpoiler = false),
+                                contentScale = ContentScale.Crop,
+                                cornerRadius = 0.dp,
+                                modifier = thumbModifier,
+                            )
+                        }
+                    },
+                    onSelectDestination = { dest ->
+                        when (dest) {
+                            com.orbin.uisync.components.SyncDestination.POSTS -> Unit
+                            com.orbin.uisync.components.SyncDestination.BOARDS -> onOpenBoards?.invoke()
+                            com.orbin.uisync.components.SyncDestination.SEARCH -> onOpenSearch?.invoke()
+                            com.orbin.uisync.components.SyncDestination.SAVED -> onOpenSaved?.invoke()
+                            com.orbin.uisync.components.SyncDestination.SETTINGS -> onOpenSettings()
+                        }
+                    },
+                    onOpenBoard = { compositeId ->
+                        val provider = compositeId.substringBefore('/')
+                        val boardCode = compositeId.substringAfter('/')
+                        onOpenBoard?.invoke(provider, boardCode, "/$boardCode/")
+                    },
+                    callbacks =
+                        com.orbin.uisync.components.SyncFeedCallbacks(
+                            onOpenThread = { id ->
+                                byId[id]?.let { entry ->
+                                    onOpenThread(
+                                        entry.key.provider.value,
+                                        entry.key.board.value,
+                                        entry.key.thread.value,
+                                        entry.title,
+                                    )
+                                }
+                            },
+                            onOpenMedia = { id ->
+                                byId[id]?.let { entry ->
+                                    val att = entry.attachment
+                                    if (att != null && onOpenMedia != null) {
+                                        onOpenMedia(
+                                            entry.key.provider.value,
+                                            entry.key.board.value,
+                                            entry.key.thread.value,
+                                            att,
+                                        )
+                                    } else {
+                                        onOpenThread(
+                                            entry.key.provider.value,
+                                            entry.key.board.value,
+                                            entry.key.thread.value,
+                                            entry.title,
+                                        )
+                                    }
+                                }
+                            },
+                            onToggleWatch = { id ->
+                                byId[id]?.let(actionsViewModel::toggleWatch)
+                            },
+                            onToggleSave = { id ->
+                                byId[id]?.let(actionsViewModel::toggleSaved)
+                            },
+                            onShare = { id ->
+                                byId[id]?.let { entry ->
+                                    val send =
+                                        Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_SUBJECT, entry.title)
+                                            putExtra(
+                                                Intent.EXTRA_TEXT,
+                                                listOfNotNull(
+                                                    entry.title,
+                                                    actionsViewModel.shareUrl(entry.key),
+                                                ).joinToString("\n"),
+                                            )
+                                        }
+                                    context.startActivity(
+                                        Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }
+                            },
+                            onHide = { id ->
+                                byId[id]?.let { viewModel.hideThread(it.key) }
+                            },
+                        ),
+                )
+                return@NextPullToRefresh
+            }
             val catalogMode =
                 when (settings.catalogMode) {
                     StoredCatalogMode.LIST -> CatalogMode.LIST

@@ -162,15 +162,19 @@ def main() -> int:
             if imported.startswith(provider_forbidden_packages):
                 fail(errors, f"{file.relative_to(ROOT)} imports forbidden outer layer: {imported}")
 
-    # ui-next is presentation-only. The feature convention puts several Orbin modules on its
-    # classpath, so enforce the source-level seam as well as explicit Gradle dependencies.
-    for dep in sorted(deps.get(":ui-next", set())):
-        if dep.startswith(":feature:") or dep.startswith(":provider:") or dep in {":data", ":domain", ":network"}:
-            fail(errors, f":ui-next has forbidden dependency {dep}")
-    allowed_ui_packages = ("com.orbin.uinext.", "com.orbin.core.designsystem.")
-    for file, imported in source_imports(":ui-next"):
-        if imported.startswith("com.orbin.") and not imported.startswith(allowed_ui_packages):
-            fail(errors, f"{file.relative_to(ROOT)} crosses ui-next presentation seam: {imported}")
+    # ui-next and ui-sync are presentation-only. Enforce the source-level seam as well as explicit
+    # Gradle dependencies.
+    for ui_module, allowed_pkg in (
+        (":ui-next", "com.orbin.uinext."),
+        (":ui-sync", "com.orbin.uisync."),
+    ):
+        for dep in sorted(deps.get(ui_module, set())):
+            if dep.startswith(":feature:") or dep.startswith(":provider:") or dep in {":data", ":domain", ":network"}:
+                fail(errors, f"{ui_module} has forbidden dependency {dep}")
+        allowed_ui_packages = (allowed_pkg, "com.orbin.core.designsystem.")
+        for file, imported in source_imports(ui_module):
+            if imported.startswith("com.orbin.") and not imported.startswith(allowed_ui_packages):
+                fail(errors, f"{file.relative_to(ROOT)} crosses {ui_module} presentation seam: {imported}")
 
     # Inside ui-next, shared pieces sit below whole screens (redesign step 10): files in the tokens and
     # components packages may not import from com.orbin.uinext.screens.

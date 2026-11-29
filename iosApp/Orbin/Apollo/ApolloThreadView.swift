@@ -1,0 +1,332 @@
+import OrbinKit
+import SwiftUI
+
+struct ApolloCommentTheme: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let barColors: [Color]
+
+    static let rainbow = ApolloCommentTheme(
+        id: "rainbow",
+        name: "Rainbow",
+        barColors: [.red, .orange, .yellow, .green, .blue, .purple]
+    )
+
+    static let ocean = ApolloCommentTheme(
+        id: "ocean",
+        name: "Ocean",
+        barColors: [.cyan, .teal, .blue, .indigo]
+    )
+}
+
+struct ApolloPostNode: Identifiable {
+    let id: Int64
+    let author: String
+    let isOP: Bool
+    let timeLabel: String
+    let body: String
+    let depth: Int
+    let isUnread: Bool
+    let mediaUrl: String?
+    let isVideo: Bool
+    var collapsedChildCount: Int = 0
+}
+
+private struct ApolloPresentedMedia: Identifiable {
+    let id = UUID()
+    let url: URL
+    let isVideo: Bool
+}
+
+/// Native SwiftUI Apollo for Reddit thread view with live `OrbinKit` loading,
+/// themed vertical indent bars, tap/swipe-to-collapse, Jump button, Select Mode, and media viewer.
+struct ApolloThreadView: View {
+    let providerId: String
+    let boardCode: String
+    let threadId: Int64
+    let threadTitle: String
+    @State var posts: [ApolloPostNode] = []
+    @State var commentTheme: ApolloCommentTheme = .rainbow
+    @State private var collapsedPostIds: Set<Int64> = []
+    @State private var selectedTextForCopy: String?
+    @State private var presentedMedia: ApolloPresentedMedia?
+    @State private var presentedLink: URL?
+    @State private var jumpButtonOffset: CGSize = .zero
+
+    private var visiblePosts: [(post: ApolloPostNode, hiddenChildren: Int)] {
+        var result: [(ApolloPostNode, Int)] = []
+        var skipDepth: Int?
+        var hiddenCount = 0
+        var lastParentIndex: Int?
+
+        for post in posts {
+            if let threshold = skipDepth {
+                if post.depth > threshold {
+                    hiddenCount += 1
+                    continue
+                } else {
+                    if let parentIdx = lastParentIndex {
+                        result[parentIdx].1 = hiddenCount
+                    }
+                    skipDepth = nil
+                    hiddenCount = 0
+                }
+            }
+
+            result.append((post, 0))
+            if collapsedPostIds.contains(post.id) {
+                skipDepth = post.depth
+                hiddenCount = 0
+                lastParentIndex = result.count - 1
+            }
+        }
+        if skipDepth != nil, let parentIdx = lastParentIndex {
+            result[parentIdx].1 = hiddenCount
+        }
+        return result
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            ScrollViewReader { proxy in
+                List {
+                    ForEach(visiblePosts, id: \.post.id) { entry in
+                        ApolloPostRow(
+                            post: entry.post,
+                            hiddenChildren: entry.hiddenChildren,
+                            theme: commentTheme,
+                            onToggleCollapse: { toggleCollapse(postId: entry.post.id) },
+                            onSelectText: { selectedTextForCopy = entry.post.body },
+                            onOpenMedia: { url, isVideo in
+                                presentedMedia = ApolloPresentedMedia(url: url, isVideo: isVideo)
+                            }
+                        )
+                        .id(entry.post.id)
+                        .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+                        .modifier(
+                            ApolloSwipeActionsModifier(
+                                shortRight: {
+                                    ApolloLiveController.shared.toggleWatch(
+                                        providerId: providerId,
+                                        boardCode: boardCode,
+                                        threadId: threadId,
+                                        title: threadTitle
+                                    )
+                                    ApolloBridge.shared.triggerActionCommittedHaptic()
+                                },
+                                longRight: {
+                                    ApolloLiveController.shared.toggleBookmark(
+                                        providerId: providerId,
+                                        boardCode: boardCode,
+                                        threadId: threadId,
+                                        title: threadTitle
+                                    )
+                                    ApolloBridge.shared.triggerActionCommittedHaptic()
+                                },
+                                shortLeft: {
+                                    toggleCollapse(postId: entry.post.id)
+                                    ApolloBridge.shared.triggerActionCommittedHaptic()
+                                },
+                                longLeft: { selectedTextForCopy = entry.post.body }
+                            )
+                        )
+                    }
+                }
+                .listStyle(.plain)
+
+                // Draggable Apollo Jump Button (next top-level post)
+                Button {
+                    if let nextTopLevel = visiblePosts.first(where: { $0.post.depth == 0 }) {
+                        ApolloBridge.shared.triggerShortSwipeHaptic()
+                        withAnimation {
+                            proxy.scrollTo(nextTopLevel.post.id, anchor: .top)
+                        }
+                    }
+                } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(Color.accentColor.opacity(0.92)))
+                        .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+                }
+                .padding(20)
+                .offset(jumpButtonOffset)
+                .gesture(
+                    DragGesture()
+                        .onChanged { value in
+                            jumpButtonOffset = value.translation
+                        }
+                )
+            }
+        }
+        .navigationTitle(threadTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if posts.isEmpty && threadId > 0 {
+                ApolloLiveController.shared.loadThread(
+                    providerId: providerId,
+                    boardCode: boardCode,
+                    threadId: threadId
+                ) { records in
+                    DispatchQueue.main.async {
+                        posts = records.map { record in
+                            ApolloPostNode(
+                                id: record.id,
+                                author: record.author,
+                                isOP: record.isOP,
+                                timeLabel: record.timeLabel,
+                                body: record.body,
+                                depth: Int(record.depth),
+                                isUnread: record.isUnread,
+                                mediaUrl: record.mediaUrl,
+                                isVideo: record.isVideo
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        .fullScreenCover(item: $presentedMedia) { media in
+            ApolloMediaViewer(url: media.url, isVideo: media.isVideo) {
+                presentedMedia = nil
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { presentedLink != nil },
+            set: { if !$0 { presentedLink = nil } }
+        )) {
+            if let link = presentedLink {
+                ApolloSafariView(url: link)
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { selectedTextForCopy != nil },
+            set: { if !$0 { selectedTextForCopy = nil } }
+        )) {
+            if let text = selectedTextForCopy {
+                ApolloSelectModeSheet(text: text)
+            }
+        }
+    }
+
+    private func toggleCollapse(postId: Int64) {
+        if collapsedPostIds.contains(postId) {
+            collapsedPostIds.remove(postId)
+        } else {
+            collapsedPostIds.insert(postId)
+        }
+    }
+}
+
+private struct ApolloPostRow: View {
+    let post: ApolloPostNode
+    let hiddenChildren: Int
+    let theme: ApolloCommentTheme
+    let onToggleCollapse: () -> Void
+    let onSelectText: () -> Void
+    let onOpenMedia: (URL, Bool) -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            if post.depth > 0 {
+                HStack(spacing: 5) {
+                    ForEach(0..<min(post.depth, 6), id: \.self) { level in
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(theme.barColors[level % theme.barColors.count])
+                            .frame(width: 2.5)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(post.author)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(post.isOP ? Color.accentColor : .secondary)
+                    if post.isOP {
+                        Text("OP")
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(Color.accentColor.opacity(0.18)))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    Text("No.\(post.id)")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                    if hiddenChildren > 0 {
+                        Text("+\(hiddenChildren) collapsed")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    Spacer()
+                    Text(post.timeLabel)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onToggleCollapse)
+
+                if hiddenChildren == 0 {
+                    if let urlString = post.mediaUrl, let url = URL(string: urlString) {
+                        Button {
+                            onOpenMedia(url, post.isVideo)
+                        } label: {
+                            Label(post.isVideo ? "Play video" : "View image", systemImage: post.isVideo ? "play.rectangle.fill" : "photo")
+                                .font(.caption.weight(.medium))
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    Text(post.body)
+                        .font(.body)
+                        .foregroundStyle(.primary)
+                }
+            }
+            .padding(.vertical, 4)
+            .padding(.horizontal, post.isUnread ? 6 : 0)
+            .background(
+                post.isUnread
+                    ? RoundedRectangle(cornerRadius: 8).fill(Color.accentColor.opacity(0.10))
+                    : nil
+            )
+            .contextMenu {
+                Button("Select Text", systemImage: "text.cursor") {
+                    onSelectText()
+                }
+                Button("Copy Post", systemImage: "doc.on.doc") {
+                    UIPasteboard.general.string = post.body
+                }
+                Button(hiddenChildren > 0 ? "Expand Branch" : "Collapse Branch", systemImage: "arrow.up.and.down") {
+                    onToggleCollapse()
+                }
+            }
+        }
+    }
+}
+
+/// Apollo's "Select Mode" overlay allowing partial text selection from any post.
+struct ApolloSelectModeSheet: View {
+    let text: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                Text(text)
+                    .textSelection(.enabled)
+                    .font(.body)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+            }
+            .navigationTitle("Select Text")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+}

@@ -39,7 +39,19 @@ internal fun buildSettings(
             rows.historyAndMediaExtras(settings, vm) + rows.readingExtras(settings, vm) +
             rows.filterEditors(settings) + rows.strictDns(dns, vm)
     val data = rows.data(settings, vm, updateState, imageCacheLabel, videoCacheLabel, clearArmed, mediaCacheLabel)
-    val appearanceIds = setOf("themeMode", "accentTheme", "amoled", "catalogMode", "sharpPreviews")
+    val appearanceIds =
+        setOf(
+            "themeMode",
+            "accentTheme",
+            "amoled",
+            "catalogMode",
+            "sharpPreviews",
+            "usePlatformNativeUi",
+            "syncDynamicColor",
+            "syncViewMode",
+            "syncNavigationStyle",
+            "syncFabAction",
+        )
     val groups =
         listOf(
             strings.get(R.string.settings_section_appearance) to preferences.filter { it.id in appearanceIds },
@@ -84,6 +96,44 @@ private class Rows(
             settings.accentTheme,
             Enum<*>::titleCase,
             vm::setAccentTheme,
+        ),
+        toggle(
+            "usePlatformNativeUi",
+            "Sync for Reddit UI (Preview)",
+            settings.usePlatformNativeUi,
+            vm::setUsePlatformNativeUi,
+            "Use Material 3 Expressive Sync UI on Android",
+        ),
+        toggle(
+            "syncDynamicColor",
+            "Material You dynamic color",
+            settings.syncDynamicColor,
+            vm::setSyncDynamicColor,
+            "Extract Android 16+ wallpaper palette",
+        ),
+        choice(
+            "syncViewMode",
+            "Sync view mode",
+            com.orbin.core.model.SyncViewMode.entries,
+            settings.syncViewMode,
+            { it.label },
+            vm::setSyncViewMode,
+        ),
+        choice(
+            "syncNavigationStyle",
+            "Sync navigation style",
+            com.orbin.core.model.SyncNavigationStyle.entries,
+            settings.syncNavigationStyle,
+            { it.label },
+            vm::setSyncNavigationStyle,
+        ),
+        choice(
+            "syncFabAction",
+            "Sync FAB long-press",
+            com.orbin.core.model.SyncFabAction.entries,
+            settings.syncFabAction,
+            { it.label },
+            vm::setSyncFabAction,
         ),
     )
 

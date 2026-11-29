@@ -249,6 +249,27 @@ class SettingsViewModel
 
         fun setAmoled(enabled: Boolean) = update { repository.setAmoled(enabled) }
 
+        fun setUsePlatformNativeUi(enabled: Boolean) = update { repository.setUsePlatformNativeUi(enabled) }
+
+        fun setSyncViewMode(mode: com.orbin.core.model.SyncViewMode) = update { repository.setSyncViewMode(mode) }
+
+        fun setSyncNavigationStyle(style: com.orbin.core.model.SyncNavigationStyle) =
+            update {
+                repository.setSyncNavigationStyle(style)
+            }
+
+        fun setSyncFabAction(action: com.orbin.core.model.SyncFabAction) =
+            update {
+                repository.setSyncFabAction(action)
+            }
+
+        fun setSyncDynamicColor(enabled: Boolean) = update { repository.setSyncDynamicColor(enabled) }
+
+        fun setApolloSwipeConfig(config: com.orbin.core.model.ApolloSwipeConfig) =
+            update {
+                repository.setApolloSwipeConfig(config)
+            }
+
         fun refreshImageCacheUsage() =
             update {
                 _imageCacheUsageBytes.value = imageCacheRepository.usageBytes()

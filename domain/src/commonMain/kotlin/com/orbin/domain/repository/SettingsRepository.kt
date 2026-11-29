@@ -1,6 +1,7 @@
 package com.orbin.domain.repository
 
 import com.orbin.core.model.AccentTheme
+import com.orbin.core.model.ApolloSwipeConfig
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.CatalogMode
@@ -11,6 +12,9 @@ import com.orbin.core.model.PlaybackSettings
 import com.orbin.core.model.PostFilterRule
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.SharpPreviewsMode
+import com.orbin.core.model.SyncFabAction
+import com.orbin.core.model.SyncNavigationStyle
+import com.orbin.core.model.SyncViewMode
 import com.orbin.core.model.ThreadLayout
 import kotlinx.coroutines.flow.Flow
 
@@ -97,4 +101,16 @@ interface SettingsRepository {
 
     /** Saves the on-disk video cache limit in megabytes. */
     suspend fun setVideoCacheMegabytes(megabytes: Int)
+
+    suspend fun setUsePlatformNativeUi(enabled: Boolean) {}
+
+    suspend fun setSyncViewMode(mode: SyncViewMode) {}
+
+    suspend fun setSyncNavigationStyle(style: SyncNavigationStyle) {}
+
+    suspend fun setSyncFabAction(action: SyncFabAction) {}
+
+    suspend fun setSyncDynamicColor(enabled: Boolean) {}
+
+    suspend fun setApolloSwipeConfig(config: ApolloSwipeConfig) {}
 }
