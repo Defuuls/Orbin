@@ -130,7 +130,7 @@ fun GalleryScreen(
         if (settings.askBeforePhotos && !settings.privateSavedFiles) pendingPublicSave = action else action()
     }
 
-    com.orbin.uisync.theme.SyncTheme(darkTheme = true) {
+    com.orbin.uisync.theme.ReaderTheme(darkTheme = true) {
         if (pendingPublicSave != null) {
             NextConfirmDialog(
                 title = stringResource(R.string.gallery_public_save_title),
@@ -188,7 +188,7 @@ fun GalleryScreen(
                     }
                 }
             }
-            return@SyncTheme
+            return@ReaderTheme
         }
 
         val ready = checkNotNull(loaded)
