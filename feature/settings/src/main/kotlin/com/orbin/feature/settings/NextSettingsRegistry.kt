@@ -48,6 +48,7 @@ internal fun buildSettings(
             rows.historyAndMediaExtras(settings, vm) + rows.readingExtras(settings, vm) +
             rows.filterEditors(settings) + rows.strictDns(dns, vm)
     val data = rows.data(settings, vm, updateState, imageCacheLabel, videoCacheLabel, clearArmed, mediaCacheLabel)
+    val androidGroups = rows.androidReaderGroups(settings, vm)
     val appearanceIds =
         setOf(
             "themeMode",
@@ -71,7 +72,7 @@ internal fun buildSettings(
             PEEK_MEDIA_ON_LONG_PRESS,
             CARD_AUTOPLAY,
         ) + POST_SWIPE_IDS + LOOK_IDS
-    val groups =
+    val baseGroups =
         listOf(
             strings.get(R.string.settings_section_appearance) to preferences.filter { it.id in appearanceIds },
             strings.get(R.string.settings_section_privacy) to
@@ -80,6 +81,7 @@ internal fun buildSettings(
             strings.get(R.string.settings_section_updates) to
                 (preferences.filter { it.id == "updateOnLaunch" } + data.filter { it.id == "checkUpdates" }),
         )
+    val groups = baseGroups.insertAfterAppearance(androidGroups)
     return SettingsModel(groups, rows.toggles.toMap(), rows.choices.toMap(), rows.texts.toMap())
 }
 
@@ -90,7 +92,7 @@ internal fun buildSettings(
  * toggle's closure flips the state it was built from rather than re-reading it later.
  */
 @Suppress("LargeClass")
-private class Rows(
+internal class Rows(
     private val strings: SettingsStrings,
 ) {
     val toggles = mutableMapOf<String, () -> Unit>()
@@ -925,3 +927,10 @@ private const val COLORFUL_INDENTS = "colorfulIndents"
 private const val QUOTE_PREVIEWS = "quotePreviews"
 private const val VOLUME_KEY_NAVIGATION = "volumeKeyNavigation"
 private const val LIVE_REFRESH = "liveRefresh"
+
+private fun List<Pair<String, List<SettingItem>>>.insertAfterAppearance(
+    extra: List<Pair<String, List<SettingItem>>>,
+): List<Pair<String, List<SettingItem>>> {
+    if (extra.isEmpty() || isEmpty()) return this + extra
+    return listOf(first()) + extra + drop(1)
+}

@@ -28,7 +28,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.orbin.core.model.MediaAttachment
 import com.orbin.core.model.allowsOnNetwork
+import com.orbin.core.model.effectiveSharpPreviews
 import com.orbin.core.model.isWideWindow
+import com.orbin.core.model.shouldLoadSharpPreview
 import com.orbin.core.reader.boardLabel
 import com.orbin.media.image.MediaThumbnail
 import com.orbin.media.share.sharePostImage
@@ -123,6 +125,9 @@ fun NextBoardScreen(
             title = "/$board/ — ${viewModel.title}",
             modifier = modifier,
             hideBarsOnScroll = settings.hideBarsOnScroll,
+            toolbarQuickReturn = settings.androidReader.toolbarQuickReturn,
+            expandedToolbar = settings.androidReader.expandedToolbar,
+            showBottomNavLabels = settings.androidReader.showBottomNavLabels,
             selectedDestination =
                 com.orbin.uisync.components.SyncDestination.BOARDS
                     .takeIf { onDestination != null },
@@ -147,7 +152,7 @@ fun NextBoardScreen(
                 NextPullToRefresh(isRefreshing = load.isRefreshing, onRefresh = threads::refresh) {
                     run {
                         val syncItems =
-                            remember(matching, rows, byThreadId, hiddenThreadIds) {
+                            remember(matching, rows, byThreadId, hiddenThreadIds, settings) {
                                 val list =
                                     matching.mapNotNull { sourceIdx ->
                                         val row = rows.getOrNull(sourceIdx) ?: return@mapNotNull null
@@ -171,6 +176,7 @@ fun NextBoardScreen(
                                             hasMedia = row.hasPreview,
                                             mediaAspectRatio =
                                                 if (row.mediaAspectRatio > 0f) row.mediaAspectRatio else 4f / 3f,
+                                            mediaLabel = row.mediaLabel,
                                             isSticky = stats?.isSticky == true,
                                             isClosed = stats?.isClosed == true,
                                             isArchived = stats?.isArchived == true,
@@ -178,7 +184,7 @@ fun NextBoardScreen(
                                     }
                                 kotlinx.collections.immutable
                                     .persistentListOf<com.orbin.uisync.components.SyncFeedItem>()
-                                    .addingAll(list)
+                                    .addingAll(list.filterAllowed(settings))
                             }
                         val attachmentFor: (com.orbin.uisync.components.SyncFeedItem) -> MediaAttachment? = { item ->
                             catalogThread(item.id)?.originalPost?.attachments?.firstOrNull()
@@ -314,6 +320,7 @@ fun NextBoardScreen(
                                         id.substringAfterLast('/').toLongOrNull()?.let(viewModel::hideThread)
                                     },
                                 ),
+                            chrome = settings.currentFeedChrome(),
                             thumbnailSlot = { item, tileModifier ->
                                 val threadNum = item.id.substringAfterLast('/').toLongOrNull()
                                 val attachment =
@@ -323,6 +330,15 @@ fun NextBoardScreen(
                                 if (attachment != null) {
                                     MediaThumbnail(
                                         attachment,
+                                        fullResolution =
+                                            shouldLoadSharpPreview(
+                                                modeWantsSharp = true,
+                                                setting = settings.effectiveSharpPreviews,
+                                                isMetered = isMetered,
+                                                isDataSaver = isDataSaver,
+                                                mediaType = attachment.type,
+                                                sizeBytes = attachment.sizeBytes,
+                                            ),
                                         contentScale = ContentScale.Crop,
                                         // Only the card in view plays, muted, and only when autoplay allows it.
                                         playing =

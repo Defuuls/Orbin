@@ -314,6 +314,10 @@ class FakeSettingsRepository(
         update { copy(swipeSettings = settings) }
     }
 
+    override suspend fun setAndroidReaderSettings(settings: com.orbin.core.model.AndroidReaderSettings) {
+        update { copy(androidReader = settings) }
+    }
+
     override suspend fun setNativeLaunchBoard(value: String) {
         update { copy(nativeLaunchBoard = value) }
     }

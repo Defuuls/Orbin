@@ -91,11 +91,16 @@ fun SyncFeedShell(
     onOpenBoard: (String) -> Unit,
     callbacks: SyncFeedCallbacks,
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    modifier: Modifier = Modifier,
     swipe: SyncPostSwipe = SyncPostSwipe.HideOnly,
     hideBarsOnScroll: Boolean = false,
     backOpensDrawer: Boolean = false,
+    confirmExit: Boolean = false,
+    toolbarQuickReturn: Boolean = true,
+    showBottomNavLabels: Boolean = true,
+    chrome: com.orbin.uisync.components.SyncFeedChrome =
+        com.orbin.uisync.components.SyncFeedChrome.Default,
     onToggleDim: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
     onOpenDownloads: (() -> Unit)? = null,
     onSort: (() -> Unit)? = null,
     onOpenBrowser: (() -> Unit)? = null,
@@ -103,12 +108,16 @@ fun SyncFeedShell(
     peekSlot: (@Composable (SyncFeedItem, Modifier) -> Unit)? = null,
     boardIconSlot: (@Composable (SyncFeedItem, Modifier) -> Unit)? = null,
 ) {
-    val bars = rememberSyncBarsOnScroll(hideBarsOnScroll)
+    val bars = rememberSyncBarsOnScroll(hideBarsOnScroll, toolbarQuickReturn)
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     // An open drawer always closes on Back; with the option on, Back on Home opens it first.
+    var showExitConfirm by remember { mutableStateOf(false) }
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
     BackHandler(enabled = backOpensDrawer && drawerState.isClosed) { scope.launch { drawerState.open() } }
+    BackHandler(enabled = confirmExit && drawerState.isClosed && !backOpensDrawer) {
+        showExitConfirm = true
+    }
     var showMoreSheet by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
@@ -220,6 +229,7 @@ fun SyncFeedShell(
                             selected = SyncDestination.POSTS,
                             savedBadgeCount = savedBadgeCount,
                             onSelect = selectDestination,
+                            showLabels = showBottomNavLabels,
                         )
                     }
                 },
@@ -251,6 +261,7 @@ fun SyncFeedShell(
                         gridState = gridState,
                         pagerState = pagerState,
                         thumbnailSlot = thumbnailSlot,
+                        chrome = chrome,
                         options = cardOptions,
                         peekSlot = peekSlot,
                         boardIconSlot = boardIconSlot,
@@ -258,6 +269,28 @@ fun SyncFeedShell(
                 }
             }
         }
+    }
+
+    if (showExitConfirm) {
+        val activity = androidx.activity.compose.LocalActivity.current
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showExitConfirm = false },
+            title = { androidx.compose.material3.Text("Leave Orbin?") },
+            text = { androidx.compose.material3.Text("Are you sure you want to close the app?") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        showExitConfirm = false
+                        activity?.finish()
+                    },
+                ) { androidx.compose.material3.Text("Leave") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showExitConfirm = false }) {
+                    androidx.compose.material3.Text("Stay")
+                }
+            },
+        )
     }
 
     if (showMoreSheet) {

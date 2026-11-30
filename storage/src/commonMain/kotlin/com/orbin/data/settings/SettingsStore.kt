@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.orbin.core.model.AccentTheme
+import com.orbin.core.model.AndroidReaderSettings
 import com.orbin.core.model.ApolloSwipeConfig
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
@@ -313,6 +314,10 @@ class SettingsStore(
         }
     }
 
+    override suspend fun setAndroidReaderSettings(settings: AndroidReaderSettings) {
+        edit { it[Keys.androidReaderSettings] = playbackJson.encodeToString(settings) }
+    }
+
     override suspend fun setNativeLaunchBoard(value: String) {
         edit { it[Keys.nativeLaunchBoard] = value }
     }
@@ -401,6 +406,7 @@ class SettingsStore(
                 CardAutoplayMode.entries.firstOrNull { it.name == this[Keys.cardAutoplay] } ?: CardAutoplayMode.NEVER,
             apolloSwipeConfig = storedApolloSwipeConfig() ?: ApolloSwipeConfig(),
             swipeSettings = swipeSettings(),
+            androidReader = androidReaderSettings(),
             nativeLaunchBoard = this[Keys.nativeLaunchBoard] ?: "",
             swipeAnywhereToGoBack = this[Keys.swipeAnywhereToGoBack] ?: false,
         ).withMediaViewer(this).withLook(this)
@@ -449,6 +455,11 @@ class SettingsStore(
         this[Keys.swipeSettings]?.let { encoded ->
             runCatching { playbackJson.decodeFromString<SwipeSettings>(encoded) }.getOrNull()
         } ?: migrateSwipeSettings(storedApolloSwipeConfig())
+
+    private fun Preferences.androidReaderSettings(): AndroidReaderSettings =
+        this[Keys.androidReaderSettings]?.let { encoded ->
+            runCatching { playbackJson.decodeFromString<AndroidReaderSettings>(encoded) }.getOrNull()
+        } ?: AndroidReaderSettings()
 
     private fun Preferences.playbackPreferences(): PlaybackPreferences =
         this[Keys.playback]?.let { encoded ->
@@ -518,6 +529,7 @@ class SettingsStore(
         val savedThemes = stringPreferencesKey("saved_themes")
         val apolloSwipeConfig = stringPreferencesKey("apollo_swipe_config")
         val swipeSettings = stringPreferencesKey("swipe_settings")
+        val androidReaderSettings = stringPreferencesKey("android_reader_settings")
         val nativeLaunchBoard = stringPreferencesKey("native_launch_board")
         val swipeAnywhereToGoBack = booleanPreferencesKey("swipe_anywhere_to_go_back")
     }

@@ -2,11 +2,14 @@
 
 package com.orbin.uisync.components
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,11 +29,13 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -50,13 +55,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -91,6 +100,7 @@ data class SyncFeedItem(
     val isRead: Boolean = false,
     val hasMedia: Boolean = false,
     val mediaAspectRatio: Float = DEFAULT_MEDIA_ASPECT_RATIO,
+    val mediaLabel: String = "",
     val isSticky: Boolean = false,
     val isClosed: Boolean = false,
     val isArchived: Boolean = false,
@@ -124,11 +134,49 @@ fun SyncFeedCollection(
     pagerState: PagerState = rememberPagerState(pageCount = { items.size }),
     thumbnailSlot: @Composable (item: SyncFeedItem, modifier: Modifier) -> Unit,
     modifier: Modifier = Modifier,
+    chrome: SyncFeedChrome = SyncFeedChrome.Default,
     options: FeedCardOptions = FeedCardOptions(),
     /** The large picture shown while a card's media is held; peeking needs it and [FeedCardOptions.peek]. */
     peekSlot: (@Composable (item: SyncFeedItem, modifier: Modifier) -> Unit)? = null,
     /** The board's icon, drawn beside the header on Slides. */
     boardIconSlot: (@Composable (item: SyncFeedItem, modifier: Modifier) -> Unit)? = null,
+) {
+    CompositionLocalProvider(LocalSyncFeedChrome provides chrome) {
+        SyncFeedCollectionBody(
+            items = items,
+            style = style,
+            callbacks = callbacks,
+            swipe = swipe,
+            contentPadding = contentPadding,
+            listState = listState,
+            gridState = gridState,
+            pagerState = pagerState,
+            thumbnailSlot = thumbnailSlot,
+            modifier = modifier,
+            chrome = chrome,
+            options = options,
+            peekSlot = peekSlot,
+            boardIconSlot = boardIconSlot,
+        )
+    }
+}
+
+@Composable
+private fun SyncFeedCollectionBody(
+    items: ImmutableList<SyncFeedItem>,
+    style: SyncFeedStyle,
+    callbacks: SyncFeedCallbacks,
+    swipe: SyncPostSwipe,
+    contentPadding: PaddingValues,
+    listState: LazyListState,
+    gridState: LazyGridState,
+    pagerState: PagerState,
+    thumbnailSlot: @Composable (item: SyncFeedItem, modifier: Modifier) -> Unit,
+    modifier: Modifier,
+    chrome: SyncFeedChrome,
+    options: FeedCardOptions,
+    peekSlot: (@Composable (item: SyncFeedItem, modifier: Modifier) -> Unit)?,
+    boardIconSlot: (@Composable (item: SyncFeedItem, modifier: Modifier) -> Unit)?,
 ) {
     var menuFor by remember { mutableStateOf<String?>(null) }
     var captureFor by remember { mutableStateOf<String?>(null) }
@@ -187,6 +235,8 @@ fun SyncFeedCollection(
                 onPeek = onPeek,
                 boardIconSlot = boardIconSlot,
                 withMenu = withMenu,
+                modifier = modifier,
+                chrome = chrome,
             )
         }
         val held = peeking
@@ -210,14 +260,21 @@ private fun FeedLayout(
     onPeek: ((SyncFeedItem, Boolean) -> Unit)?,
     boardIconSlot: (@Composable (SyncFeedItem, Modifier) -> Unit)?,
     withMenu: @Composable (SyncFeedItem, @Composable () -> Unit) -> Unit,
+    modifier: Modifier,
+    chrome: SyncFeedChrome,
 ) {
     when (style) {
         SyncFeedStyle.SLIDES -> {
             HorizontalPager(
                 state = pagerState,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                pageSpacing = 12.dp,
-                modifier = Modifier.fillMaxSize(),
+                contentPadding =
+                    if (chrome.fullWidth) {
+                        PaddingValues(vertical = 12.dp)
+                    } else {
+                        PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                    },
+                pageSpacing = if (chrome.fullWidth) 0.dp else 12.dp,
+                modifier = modifier.fillMaxSize(),
             ) { page ->
                 if (page in items.indices) {
                     val item = items[page]
@@ -237,7 +294,7 @@ private fun FeedLayout(
         SyncFeedStyle.SMALLER_CARDS -> {
             LazyVerticalGrid(
                 state = gridState,
-                columns = GridCells.Adaptive(minSize = 164.dp),
+                columns = GridCells.Fixed(chrome.columns.coerceAtLeast(1)),
                 contentPadding =
                     PaddingValues(
                         start = 12.dp,
@@ -265,65 +322,123 @@ private fun FeedLayout(
         else -> {
             val isCardMode =
                 style == SyncFeedStyle.CARDS || style == SyncFeedStyle.FULL_HEIGHT_CARDS
-            LazyColumn(
-                state = listState,
-                contentPadding = contentPadding,
-                verticalArrangement = if (isCardMode) Arrangement.spacedBy(10.dp) else Arrangement.Top,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                items(items, key = { it.id }) { item ->
-                    val rowContent: @Composable () -> Unit = {
-                        when (style) {
-                            SyncFeedStyle.CARDS ->
-                                SyncFullCard(
-                                    item = item,
-                                    fullHeight = false,
-                                    callbacks = cardCallbacks,
-                                    thumbnailSlot = thumbnailSlot,
-                                    onPeek = onPeek,
-                                )
-
-                            SyncFeedStyle.FULL_HEIGHT_CARDS ->
-                                SyncFullCard(
-                                    item = item,
-                                    fullHeight = true,
-                                    callbacks = cardCallbacks,
-                                    thumbnailSlot = thumbnailSlot,
-                                    onPeek = onPeek,
-                                )
-
-                            SyncFeedStyle.COMPACT ->
-                                SyncCompactRow(
-                                    item = item,
-                                    dense = true,
-                                    callbacks = cardCallbacks,
-                                    thumbnailSlot = thumbnailSlot,
-                                    onPeek = onPeek,
-                                )
-
-                            SyncFeedStyle.LIST ->
-                                SyncCompactRow(
-                                    item = item,
-                                    dense = false,
-                                    callbacks = cardCallbacks,
-                                    thumbnailSlot = thumbnailSlot,
-                                    onPeek = onPeek,
-                                )
-
-                            SyncFeedStyle.SLIDES, SyncFeedStyle.SMALLER_CARDS -> Unit
+            val columns = chrome.columns.coerceAtLeast(1)
+            if (columns > 1) {
+                LazyVerticalGrid(
+                    state = gridState,
+                    columns = GridCells.Fixed(columns),
+                    contentPadding = contentPadding,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isCardMode) 10.dp else 0.dp),
+                    modifier = modifier.fillMaxSize(),
+                ) {
+                    items(items, key = { it.id }) { item ->
+                        val rowContent: @Composable () -> Unit = {
+                            SyncFeedRow(style, item, cardCallbacks, thumbnailSlot, onPeek)
+                        }
+                        withMenu(item) {
+                            SyncPostSwipeRow(
+                                swipe = swipe,
+                                onOutcome = { outcome -> callbacks.run(outcome, item.id) },
+                                content = rowContent,
+                            )
                         }
                     }
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = contentPadding,
+                    verticalArrangement = if (isCardMode) Arrangement.spacedBy(10.dp) else Arrangement.Top,
+                    modifier = modifier.fillMaxSize().feedScrollbar(listState, chrome.showScrollbar),
+                ) {
+                    itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+                        if (chrome.showPageDividers && index % PAGE_DIVIDER_SIZE == 0) {
+                            SyncPageDivider(page = index / PAGE_DIVIDER_SIZE + 1)
+                        }
+                        val rowContent: @Composable () -> Unit = {
+                            when (style) {
+                                SyncFeedStyle.CARDS ->
+                                    SyncFullCard(
+                                        item = item,
+                                        fullHeight = false,
+                                        callbacks = cardCallbacks,
+                                        thumbnailSlot = thumbnailSlot,
+                                    )
 
-                    withMenu(item) {
-                        SyncPostSwipeRow(
-                            swipe = swipe,
-                            onOutcome = { outcome -> callbacks.run(outcome, item.id) },
-                            content = rowContent,
-                        )
+                                SyncFeedStyle.FULL_HEIGHT_CARDS ->
+                                    SyncFullCard(
+                                        item = item,
+                                        fullHeight = true,
+                                        callbacks = cardCallbacks,
+                                        thumbnailSlot = thumbnailSlot,
+                                    )
+
+                                SyncFeedStyle.COMPACT ->
+                                    SyncCompactRow(
+                                        item = item,
+                                        dense = true,
+                                        callbacks = cardCallbacks,
+                                        thumbnailSlot = thumbnailSlot,
+                                    )
+
+                                SyncFeedStyle.LIST ->
+                                    SyncCompactRow(
+                                        item = item,
+                                        dense = false,
+                                        callbacks = cardCallbacks,
+                                        thumbnailSlot = thumbnailSlot,
+                                    )
+
+                                SyncFeedStyle.SLIDES, SyncFeedStyle.SMALLER_CARDS -> Unit
+                            }
+                        }
+
+                        withMenu(item) {
+                            SyncPostSwipeRow(
+                                swipe = swipe,
+                                onOutcome = { outcome -> callbacks.run(outcome, item.id) },
+                                content = rowContent,
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+private const val PAGE_DIVIDER_SIZE = 15
+
+@Composable
+private fun SyncPageDivider(page: Int) {
+    Text(
+        text = "Page $page",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
+private fun SyncFeedRow(
+    style: SyncFeedStyle,
+    item: SyncFeedItem,
+    callbacks: SyncFeedCallbacks,
+    thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    onPeek: ((SyncFeedItem, Boolean) -> Unit)? = null,
+) {
+    when (style) {
+        SyncFeedStyle.CARDS ->
+            SyncFullCard(item, fullHeight = false, callbacks, thumbnailSlot, onPeek = onPeek)
+        SyncFeedStyle.FULL_HEIGHT_CARDS ->
+            SyncFullCard(item, fullHeight = true, callbacks, thumbnailSlot, onPeek = onPeek)
+        SyncFeedStyle.COMPACT ->
+            SyncCompactRow(item, dense = true, callbacks, thumbnailSlot, onPeek = onPeek)
+        SyncFeedStyle.LIST ->
+            SyncCompactRow(item, dense = false, callbacks, thumbnailSlot, onPeek = onPeek)
+        SyncFeedStyle.SLIDES, SyncFeedStyle.SMALLER_CARDS ->
+            SyncSmallCard(item, callbacks, thumbnailSlot)
     }
 }
 
@@ -355,11 +470,12 @@ private fun SyncFullCard(
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
     onPeek: ((SyncFeedItem, Boolean) -> Unit)? = null,
 ) {
+    val chrome = LocalSyncFeedChrome.current
     Card(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp)
+                .padding(horizontal = if (chrome.fullWidth) 0.dp else 12.dp)
                 .combinedClickable(
                     onClick = { callbacks.onOpenThread(item.id) },
                     onLongClick = { callbacks.onLongPress(item.id) },
@@ -369,46 +485,35 @@ private fun SyncFullCard(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             SyncCardHeader(item)
-            val titleColor =
-                if (item.isRead) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurface
+            val mediaBlock: @Composable () -> Unit = {
+                if (item.hasMedia) {
+                    val ratio = if (fullHeight) item.mediaAspectRatio.coerceIn(0.6f, 2.2f) else 16f / 10f
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp)
+                                .aspectRatio(ratio)
+                                .then(if (chrome.dimViewedImages && item.isRead) Modifier.alpha(0.45f) else Modifier)
+                                .mediaGestures(
+                                    onTap = { callbacks.onOpenMedia(item.id) },
+                                    onPeek = onPeek?.let { peek -> { held -> peek(item, held) } },
+                                ),
+                    ) {
+                        ChromeThumbnail(item, Modifier.fillMaxSize(), thumbnailSlot)
+                        SyncTypeBadge(item)
+                    }
                 }
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = titleColor,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
-            )
-            if (item.hasMedia) {
-                val ratio = if (fullHeight) item.mediaAspectRatio.coerceIn(0.6f, 2.2f) else 16f / 10f
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp)
-                            .aspectRatio(ratio)
-                            .mediaGestures(
-                                onTap = { callbacks.onOpenMedia(item.id) },
-                                onPeek = onPeek?.let { peek -> { held -> peek(item, held) } },
-                            ),
-                ) {
-                    thumbnailSlot(item, Modifier.fillMaxSize())
-                }
-            } else if (item.excerpt.isNotBlank()) {
-                Text(
-                    text = item.excerpt,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
-                )
             }
-            SyncCardActionBar(item, callbacks)
+            if (chrome.imageAboveTitle) mediaBlock()
+            SyncSelectableTitle(item, maxLines = if (chrome.singleLineTitles) 1 else 3)
+            if (!chrome.imageAboveTitle) mediaBlock()
+            if (!item.hasMedia && item.excerpt.isNotBlank()) {
+                SyncExcerpt(item)
+            }
+            if (chrome.showActionRow) {
+                SyncCardActionBar(item, callbacks)
+            }
         }
     }
 }
@@ -421,6 +526,7 @@ private fun SyncSlideCard(
     onPeek: ((SyncFeedItem, Boolean) -> Unit)? = null,
     boardIconSlot: (@Composable (SyncFeedItem, Modifier) -> Unit)? = null,
 ) {
+    val chrome = LocalSyncFeedChrome.current
     Card(
         modifier =
             Modifier
@@ -434,27 +540,31 @@ private fun SyncSlideCard(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             SyncCardHeader(item, leading = boardIconSlot)
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-            )
+            if (!chrome.imageAboveTitle) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    maxLines = if (chrome.singleLineTitles) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
             if (item.hasMedia) {
                 Box(
                     modifier =
                         Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
+                            .padding(horizontal = if (chrome.fullWidth) 0.dp else 12.dp)
                             .clip(MaterialTheme.shapes.medium)
+                            .then(if (chrome.dimViewedImages && item.isRead) Modifier.alpha(0.45f) else Modifier)
                             .mediaGestures(
                                 onTap = { callbacks.onOpenMedia(item.id) },
                                 onPeek = onPeek?.let { peek -> { held -> peek(item, held) } },
                             ),
                 ) {
-                    thumbnailSlot(item, Modifier.fillMaxSize())
+                    ChromeThumbnail(item, Modifier.fillMaxSize(), thumbnailSlot)
+                    SyncTypeBadge(item)
                 }
             } else {
                 Text(
@@ -464,10 +574,28 @@ private fun SyncSlideCard(
                     modifier =
                         Modifier
                             .weight(1f)
-                            .padding(16.dp),
+                            .padding(16.dp)
+                            .then(
+                                if (chrome.textPreviewBorder) {
+                                    Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                } else {
+                                    Modifier
+                                },
+                            ),
                 )
             }
-            SyncCardActionBar(item, callbacks)
+            if (chrome.imageAboveTitle) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    maxLines = if (chrome.singleLineTitles) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
+            if (chrome.showActionRow) {
+                SyncCardActionBar(item, callbacks)
+            }
         }
     }
 }
@@ -479,6 +607,7 @@ private fun SyncSmallCard(
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
     onPeek: ((SyncFeedItem, Boolean) -> Unit)? = null,
 ) {
+    val chrome = LocalSyncFeedChrome.current
     Card(
         modifier =
             Modifier
@@ -497,12 +626,14 @@ private fun SyncSmallCard(
                         Modifier
                             .fillMaxWidth()
                             .aspectRatio(4f / 3f)
+                            .then(if (chrome.dimViewedImages && item.isRead) Modifier.alpha(0.45f) else Modifier)
                             .mediaGestures(
                                 onTap = { callbacks.onOpenMedia(item.id) },
                                 onPeek = onPeek?.let { peek -> { held -> peek(item, held) } },
                             ),
                 ) {
-                    thumbnailSlot(item, Modifier.fillMaxSize())
+                    ChromeThumbnail(item, Modifier.fillMaxSize(), thumbnailSlot)
+                    SyncTypeBadge(item)
                 }
             }
             Column(modifier = Modifier.padding(10.dp)) {
@@ -518,7 +649,7 @@ private fun SyncSmallCard(
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 2,
+                    maxLines = if (chrome.singleLineTitles) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(4.dp))
@@ -540,6 +671,7 @@ private fun SyncCompactRow(
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
     onPeek: ((SyncFeedItem, Boolean) -> Unit)? = null,
 ) {
+    val chrome = LocalSyncFeedChrome.current
     val thumbSize = if (dense) 56.dp else 72.dp
     Column(
         modifier =
@@ -558,21 +690,26 @@ private fun SyncCompactRow(
                     .padding(horizontal = 14.dp, vertical = if (dense) 8.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (item.hasMedia) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(thumbSize)
-                            .clip(RoundedCornerShape(10.dp))
-                            .mediaGestures(
-                                onTap = { callbacks.onOpenMedia(item.id) },
-                                onPeek = onPeek?.let { peek -> { held -> peek(item, held) } },
-                            ),
-                ) {
-                    thumbnailSlot(item, Modifier.fillMaxSize())
+            val thumb: @Composable () -> Unit = {
+                if (item.hasMedia) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(thumbSize)
+                                .clip(RoundedCornerShape(10.dp))
+                                .then(if (chrome.dimViewedImages && item.isRead) Modifier.alpha(0.45f) else Modifier)
+                                .mediaGestures(
+                                    onTap = { callbacks.onOpenMedia(item.id) },
+                                    onPeek = onPeek?.let { peek -> { held -> peek(item, held) } },
+                                ),
+                    ) {
+                        ChromeThumbnail(item, Modifier.fillMaxSize(), thumbnailSlot)
+                        SyncTypeBadge(item)
+                    }
+                    if (!chrome.thumbnailAlignRight) Spacer(Modifier.width(12.dp))
                 }
-                Spacer(Modifier.width(12.dp))
             }
+            if (!chrome.thumbnailAlignRight) thumb()
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -592,7 +729,7 @@ private fun SyncCompactRow(
                     text = item.title,
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                     color = rowTitleColor,
-                    maxLines = 2,
+                    maxLines = if (chrome.singleLineTitles) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -601,7 +738,7 @@ private fun SyncCompactRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (item.unreadCount > 0) {
+            if (chrome.showNewReplyCount && item.unreadCount > 0) {
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
@@ -614,8 +751,15 @@ private fun SyncCompactRow(
                     )
                 }
             }
+            if (chrome.thumbnailAlignRight) {
+                if (item.hasMedia) Spacer(Modifier.width(12.dp))
+                thumb()
+            }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        HorizontalDivider(
+            thickness = if (chrome.thickDivider) 3.dp else 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+        )
     }
 }
 
@@ -624,6 +768,19 @@ private fun SyncCardHeader(
     item: SyncFeedItem,
     leading: (@Composable (SyncFeedItem, Modifier) -> Unit)? = null,
 ) {
+    val chrome = LocalSyncFeedChrome.current
+    val meta =
+        buildString {
+            append("/${item.boardCode}/")
+            if (chrome.showAuthor && item.authorLabel.isNotBlank()) {
+                append(" · ")
+                append(item.authorLabel)
+            }
+            append(" · ")
+            append(item.siteLabel)
+            append(" · ")
+            append(item.timeLabel)
+        }
     Row(
         modifier =
             Modifier
@@ -637,7 +794,7 @@ private fun SyncCardHeader(
             Spacer(Modifier.width(8.dp))
         }
         Text(
-            text = "/${item.boardCode}/ · ${item.siteLabel} · ${item.timeLabel}",
+            text = meta,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -645,7 +802,7 @@ private fun SyncCardHeader(
             modifier = Modifier.weight(1f),
         )
         ThreadStatusIcons(item, Modifier.padding(horizontal = 6.dp))
-        if (item.unreadCount > 0) {
+        if (chrome.showNewReplyCount && item.unreadCount > 0) {
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = MaterialTheme.colorScheme.primary,
@@ -724,27 +881,156 @@ private fun SyncCardActionBar(
                     tint = watchTint,
                 )
             }
-            IconButton(onClick = { callbacks.onToggleSave(item.id) }) {
-                Icon(
-                    imageVector = if (item.isSaved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
-                    contentDescription = "Save",
-                    tint = saveTint,
-                )
+            val chrome = LocalSyncFeedChrome.current
+            if (chrome.showSaveButton) {
+                IconButton(onClick = { callbacks.onToggleSave(item.id) }) {
+                    Icon(
+                        imageVector = if (item.isSaved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
+                        contentDescription = "Save",
+                        tint = saveTint,
+                    )
+                }
             }
-            IconButton(onClick = { callbacks.onShare(item.id) }) {
-                Icon(
-                    imageVector = Icons.Outlined.Share,
-                    contentDescription = "Share",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (chrome.showShareButton) {
+                IconButton(onClick = { callbacks.onShare(item.id) }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Share,
+                        contentDescription = "Share",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            IconButton(onClick = { callbacks.onHide(item.id) }) {
-                Icon(
-                    imageVector = Icons.Outlined.VisibilityOff,
-                    contentDescription = "Hide",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (chrome.showHideButton) {
+                IconButton(onClick = { callbacks.onHide(item.id) }) {
+                    Icon(
+                        imageVector = Icons.Outlined.VisibilityOff,
+                        contentDescription = "Hide",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
 }
+
+@Composable
+private fun SyncSelectableTitle(
+    item: SyncFeedItem,
+    maxLines: Int,
+) {
+    val chrome = LocalSyncFeedChrome.current
+    val titleColor =
+        if (item.isRead) {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
+    val text: @Composable () -> Unit = {
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = titleColor,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+        )
+    }
+    if (chrome.longPressSelectsText) SelectionContainer(content = text) else text()
+}
+
+@Composable
+private fun SyncExcerpt(item: SyncFeedItem) {
+    val chrome = LocalSyncFeedChrome.current
+    val border =
+        if (chrome.textPreviewBorder) {
+            Modifier.border(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant,
+            )
+        } else {
+            Modifier
+        }
+    val text: @Composable () -> Unit = {
+        Text(
+            text = item.excerpt,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp).then(border),
+        )
+    }
+    if (chrome.longPressSelectsText) SelectionContainer(content = text) else text()
+}
+
+@Composable
+private fun BoxScope.SyncTypeBadge(item: SyncFeedItem) {
+    val chrome = LocalSyncFeedChrome.current
+    if (!chrome.typeIndicators || item.mediaLabel.isBlank()) return
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f),
+        modifier =
+            Modifier
+                .padding(6.dp)
+                .align(Alignment.TopEnd),
+    ) {
+        Text(
+            text = item.mediaLabel,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.inverseOnSurface,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+    }
+}
+
+private fun Modifier.feedScrollbar(
+    state: LazyListState,
+    enabled: Boolean,
+): Modifier {
+    if (!enabled) return this
+    return this.drawWithContent {
+        drawContent()
+        val info = state.layoutInfo
+        val total = info.totalItemsCount
+        if (total == 0) return@drawWithContent
+        val visibleRatio = info.visibleItemsInfo.size.toFloat() / total.toFloat()
+        val first = state.firstVisibleItemIndex
+        val fraction = first.toFloat() / total.toFloat()
+        val handle = size.height * visibleRatio.coerceIn(SCROLLBAR_MIN_FRACTION, 1f)
+        val top = (size.height - handle) * fraction
+        drawRect(
+            color =
+                androidx.compose.ui.graphics.Color.Black
+                    .copy(alpha = SCROLLBAR_ALPHA),
+            topLeft =
+                androidx.compose.ui.geometry
+                    .Offset(size.width - 6.dp.toPx(), top),
+            size =
+                androidx.compose.ui.geometry
+                    .Size(3.dp.toPx(), handle),
+        )
+    }
+}
+
+@Composable
+private fun ChromeThumbnail(
+    item: SyncFeedItem,
+    modifier: Modifier,
+    thumbnailSlot: @Composable (item: SyncFeedItem, modifier: Modifier) -> Unit,
+) {
+    val animate = LocalSyncFeedChrome.current.animateImageTransitions
+    if (!animate) {
+        thumbnailSlot(item, modifier)
+        return
+    }
+    var shown by remember(item.id) { mutableStateOf(false) }
+    LaunchedEffect(item.id) { shown = true }
+    val alpha by animateFloatAsState(targetValue = if (shown) 1f else 0f, label = "thumbFade")
+    Box(modifier.graphicsLayer { this.alpha = alpha }) {
+        thumbnailSlot(item, Modifier.fillMaxSize())
+    }
+}
+
+private const val SCROLLBAR_MIN_FRACTION = 0.08f
+private const val SCROLLBAR_ALPHA = 0.35f
