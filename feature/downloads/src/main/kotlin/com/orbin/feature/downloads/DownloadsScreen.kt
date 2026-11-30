@@ -75,9 +75,15 @@ fun DownloadsScreen(
                 onBack = onBack,
                 actions = {
                     if (!librarySelected && downloads.isNotEmpty()) {
-                        androidx.compose.material3.TextButton(onClick = { showClearDialog = true }) {
-                            androidx.compose.material3.Text(clearLabel)
-                        }
+                        com.orbin.uisync.components.SyncOverflowMenuButton(
+                            actionLabel = clearLabel,
+                            onAction = { showClearDialog = true },
+                            modifier =
+                                Modifier.testTag(
+                                    com.orbin.uinext.components
+                                        .ReaderAppBarTags.OVERFLOW,
+                                ),
+                        )
                     }
                 },
             ) { innerPadding ->
