@@ -285,6 +285,8 @@ class SettingsViewModel
         ) {
             val current = settings.value.androidReader
             setAndroidReaderSettings(current.transform())
+        }
+
         fun setNightSchedule(schedule: com.orbin.core.model.NightSchedule) =
             update { repository.setNightSchedule(schedule) }
 

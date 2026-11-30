@@ -195,6 +195,7 @@ internal fun SyncPostSwipeRow(
                             }
                         animate(offsetPx, target) { value, _ -> offsetPx = value }
                         currentOutcome(outcome)
+                        if (animateHide) offsetPx = 0f
                     },
                 ),
         ) {
