@@ -35,6 +35,7 @@ internal typealias OpenSourceThread = (provider: String, board: String, thread: 
 
 /** Gallery returns target the source entry, since its selected thread lives in the detail graph. */
 @Composable
+@Suppress("UnusedParameter")
 internal fun SourceReaderRouteDestination(
     navController: NavHostController,
     backStackEntry: NavBackStackEntry,

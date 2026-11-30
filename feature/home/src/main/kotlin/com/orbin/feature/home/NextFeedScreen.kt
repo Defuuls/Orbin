@@ -46,6 +46,7 @@ import kotlinx.coroutines.withContext
 private const val RELATIVE_TIME_TICK_MS = 60_000L
 
 @Composable
+@Suppress("UnusedParameter")
 fun NextFeedScreen(
     onOpenThread: (provider: String, board: String, thread: Long, title: String) -> Unit,
     onOpenSettings: () -> Unit,
@@ -191,7 +192,6 @@ fun NextFeedScreen(
             ?.entries
             .orEmpty()
             .filter { it.key in eligibleKeys }
-    val mappingCurrent = state != null && mapped?.scope == presentationScope && mapped?.boards === state.boards
     val nowMillis by produceState(initialValue = System.currentTimeMillis()) {
         while (true) {
             delay(RELATIVE_TIME_TICK_MS)
@@ -206,18 +206,6 @@ fun NextFeedScreen(
                 val bookmark = bookmarksByKey[entry.key]
                 entry.row.copy(bookmarked = bookmark != null, watched = bookmark?.isWatched == true)
             }
-        }
-    val failedBoardCount = state?.boards?.count { it.failed } ?: 0
-    val baseSubtitle = feedSubtitle(entries.size, state?.boards?.size ?: 0)
-    val statusSubtitle =
-        when {
-            failedBoardCount > 0 -> "$baseSubtitle · ${pluralStringResource(
-                R.plurals.next_feed_failed_boards,
-                failedBoardCount,
-                failedBoardCount,
-            )}"
-            state?.stale == true -> stringResource(R.string.next_feed_stale_status, baseSubtitle)
-            else -> null
         }
     SyncTheme {
         NextPullToRefresh(

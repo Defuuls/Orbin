@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -23,7 +22,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
-import androidx.paging.compose.itemKey
 import com.orbin.core.model.isWideWindow
 import com.orbin.core.reader.boardLabel
 import com.orbin.media.image.MediaThumbnail
@@ -35,6 +33,7 @@ import com.orbin.uinext.screens.ReaderRefreshFailure
 
 /** A paged catalog keeps its frame and loaded rows through refresh failures. */
 @Composable
+@Suppress("UnusedParameter")
 fun NextBoardScreen(
     onOpenThread: (provider: String, board: String, thread: Long, title: String) -> Unit,
     modifier: Modifier = Modifier,
@@ -60,7 +59,6 @@ fun NextBoardScreen(
         }
     }
     val threads = viewModel.preparedCatalog.collectAsLazyPagingItems()
-    val catalogItemKey = threads.itemKey { prepared -> prepared.row.id }
     val visitedThreadIds by viewModel.visitedThreadIds.collectAsStateWithLifecycle()
     val watchedUnread by viewModel.watchedUnread.collectAsStateWithLifecycle()
     val catalogSort by viewModel.catalogSort.collectAsStateWithLifecycle()
@@ -71,9 +69,7 @@ fun NextBoardScreen(
     val boardOptions by picker.options.collectAsStateWithLifecycle()
     val windowSize = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
-    val uriHandler = LocalUriHandler.current
     var query by rememberSaveable { mutableStateOf("") }
-    var searchVisible by rememberSaveable { mutableStateOf(false) }
     var pickerVisible by rememberSaveable { mutableStateOf(false) }
     val board = boardLabel(viewModel.boardId)
     val snapshot = threads.itemSnapshotList
@@ -103,7 +99,6 @@ fun NextBoardScreen(
         }
     val load = boardCatalogLoadState(threads.itemCount, threads.loadState.refresh)
     val failure = (load.failure ?: retainedRefreshFailure)?.catalogFailure()
-    val browserUrl = picker.boardWebUrl(viewModel.providerId, viewModel.boardId)
 
     com.orbin.uisync.theme.SyncTheme {
         com.orbin.uisync.components.SyncScaffold(
