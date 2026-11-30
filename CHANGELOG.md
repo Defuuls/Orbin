@@ -17,6 +17,12 @@ All notable changes to Orbin are documented here. The format is based on
 - iOS: links in the native reader follow "Open links in the app" and open in Orbin's hardened browser, and its WebM player no longer shares site data with that browser.
 - iOS: the native reader now honors the app lock and screen privacy. With Face ID lock on, it opens locked, locks again after the app goes to the background, and is hidden in the app switcher, as the default reader already was.
 - iOS: the native reader now applies content filters, the sticky thread setting and the NSFW hide to its feed and board list, as the default reader already did.
+- iOS native UI: thread replies nest under the posts they quote, and tapping a post header folds its whole branch.
+- iOS native UI: the jump button moves to the next top-level reply below the current place, and stays where it is dragged.
+- iOS native UI: Share opens the share sheet with the thread's title and web address.
+- iOS native UI: feed and thread rows show how long ago they were posted, new-reply marks and the opening post's thumbnail.
+- iOS native UI: post bodies show quote links that jump within the thread, greentext, spoilers and tappable web links.
+- iOS native UI: comment theme, compact posts and hidden threads are kept across launches.
 
 ## [226-Andradite] - 2026-11-29
 
