@@ -258,6 +258,22 @@ class FakeSettingsRepository(
         update { copy(openLinksInApp = enabled) }
     }
 
+    override suspend fun setDimScreen(enabled: Boolean) {
+        update { copy(dimScreen = enabled) }
+    }
+
+    override suspend fun setBackOpensDrawer(enabled: Boolean) {
+        update { copy(backOpensDrawer = enabled) }
+    }
+
+    override suspend fun setHideBarsOnScroll(enabled: Boolean) {
+        update { copy(hideBarsOnScroll = enabled) }
+    }
+
+    override suspend fun setSwipeSettings(settings: com.orbin.core.model.SwipeSettings) {
+        update { copy(swipeSettings = settings) }
+    }
+
     override suspend fun setDohProvider(provider: DohProvider) {
         update { copy(dohProvider = provider) }
     }

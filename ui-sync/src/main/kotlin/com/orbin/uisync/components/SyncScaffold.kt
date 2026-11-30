@@ -1,5 +1,8 @@
 package com.orbin.uisync.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,10 +24,18 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,8 +58,11 @@ fun SyncScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     snackbarHostState: SnackbarHostState? = null,
+    /** The toolbar and bottom bar slide away while the content scrolls down, as an option. */
+    hideBarsOnScroll: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val bars = rememberSyncBarsOnScroll(hideBarsOnScroll)
     val railVisible = wideWindow && selectedDestination != null && onSelectDestination != null
     val bottomBarVisible = !wideWindow && showBottomBar && selectedDestination != null && onSelectDestination != null
 
@@ -61,7 +75,7 @@ fun SyncScaffold(
             )
         }
         Scaffold(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).then(bars.modifier),
             topBar = {
                 TopAppBar(
                     title = {
@@ -86,6 +100,7 @@ fun SyncScaffold(
                         }
                     },
                     actions = actions,
+                    scrollBehavior = bars.topBar,
                     colors =
                         TopAppBarDefaults.topAppBarColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -94,12 +109,18 @@ fun SyncScaffold(
                 )
             },
             bottomBar = {
-                if (bottomBarVisible) {
-                    SyncBottomBar(
-                        selected = selectedDestination,
-                        savedBadgeCount = savedBadgeCount,
-                        onSelect = onSelectDestination,
-                    )
+                AnimatedVisibility(
+                    visible = bottomBarVisible && bars.bottomBarShown,
+                    enter = slideInVertically { it },
+                    exit = slideOutVertically { it },
+                ) {
+                    if (selectedDestination != null && onSelectDestination != null) {
+                        SyncBottomBar(
+                            selected = selectedDestination,
+                            savedBadgeCount = savedBadgeCount,
+                            onSelect = onSelectDestination,
+                        )
+                    }
                 }
             },
             floatingActionButton = floatingActionButton,
@@ -149,5 +170,60 @@ fun SyncOverflowMenuButton(
                 },
             )
         }
+    }
+}
+
+/**
+ * The toolbar and bottom bar hiding while content scrolls, for any Sync screen's scaffold: put
+ * [modifier] on the scaffold, [topBar] on its TopAppBar, and show the bottom bar while
+ * [bottomBarShown]. When off, nothing moves.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Stable
+class SyncBarsOnScroll internal constructor(
+    val enabled: Boolean,
+    private val topBehavior: TopAppBarScrollBehavior,
+    private val bottom: BottomBarOnScroll,
+) {
+    val modifier: Modifier =
+        if (enabled) Modifier.nestedScroll(topBehavior.nestedScrollConnection).nestedScroll(bottom) else Modifier
+
+    val topBar: TopAppBarScrollBehavior? get() = topBehavior.takeIf { enabled }
+
+    val bottomBarShown: Boolean get() = !enabled || bottom.visible
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rememberSyncBarsOnScroll(enabled: Boolean): SyncBarsOnScroll {
+    val top = TopAppBarDefaults.enterAlwaysScrollBehavior(canScroll = { enabled })
+    val bottom = remember { BottomBarOnScroll() }
+    return remember(enabled, top, bottom) { SyncBarsOnScroll(enabled, top, bottom) }
+}
+
+/**
+ * Hides the bottom bar once the content has scrolled a little way down, and shows it again on any
+ * scroll back up, like the toolbar's enter-always behaviour.
+ */
+internal class BottomBarOnScroll : NestedScrollConnection {
+    var visible by mutableStateOf(true)
+    private var travelled = 0f
+
+    override fun onPreScroll(
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset {
+        travelled = if (travelled * available.y < 0f) available.y else travelled + available.y
+        if (travelled < -HIDE_AFTER_PX) {
+            visible = false
+        } else if (travelled > SHOW_AFTER_PX) {
+            visible = true
+        }
+        return Offset.Zero
+    }
+
+    private companion object {
+        const val HIDE_AFTER_PX = 48f
+        const val SHOW_AFTER_PX = 16f
     }
 }

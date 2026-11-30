@@ -1,6 +1,7 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.orbin.uisync.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,14 +47,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -101,10 +101,12 @@ data class SyncFeedCallbacks(
     val onToggleSave: (String) -> Unit,
     val onShare: (String) -> Unit,
     val onHide: (String) -> Unit,
+    /** Opens the post's long-press menu; [SyncFeedCollection] supplies it, hosts leave it. */
+    val onLongPress: (String) -> Unit = {},
 )
 
 /**
- * Renders a feed/catalog in any of Sync for Reddit v22's 6 view modes, with swipe-to-hide
+ * Renders a feed/catalog in any of the 6 view modes, with the configured post swipes
  * and a slot for the host's Coil/Media3 thumbnail composable.
  */
 @Composable
@@ -112,7 +114,7 @@ fun SyncFeedCollection(
     items: ImmutableList<SyncFeedItem>,
     style: SyncFeedStyle,
     callbacks: SyncFeedCallbacks,
-    swipeToHideEnabled: Boolean = true,
+    swipe: SyncPostSwipe = SyncPostSwipe.HideOnly,
     contentPadding: PaddingValues = PaddingValues(bottom = 96.dp),
     listState: LazyListState = rememberLazyListState(),
     gridState: LazyGridState = rememberLazyGridState(),
@@ -120,6 +122,22 @@ fun SyncFeedCollection(
     thumbnailSlot: @Composable (item: SyncFeedItem, modifier: Modifier) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    val cardCallbacks = callbacks.copy(onLongPress = { menuFor = it })
+    val withMenu: @Composable (SyncFeedItem, @Composable () -> Unit) -> Unit = { item, card ->
+        Box {
+            card()
+            SyncPostMenu(
+                expanded = menuFor == item.id,
+                kinds = swipe.menu,
+                onDismiss = { menuFor = null },
+                onSelect = { kind ->
+                    menuFor = null
+                    callbacks.run(SyncSwipeOutcome.Run(kind), item.id)
+                },
+            )
+        }
+    }
     when (style) {
         SyncFeedStyle.SLIDES -> {
             HorizontalPager(
@@ -130,11 +148,13 @@ fun SyncFeedCollection(
             ) { page ->
                 if (page in items.indices) {
                     val item = items[page]
-                    SyncSlideCard(
-                        item = item,
-                        callbacks = callbacks,
-                        thumbnailSlot = thumbnailSlot,
-                    )
+                    withMenu(item) {
+                        SyncSlideCard(
+                            item = item,
+                            callbacks = cardCallbacks,
+                            thumbnailSlot = thumbnailSlot,
+                        )
+                    }
                 }
             }
         }
@@ -155,11 +175,13 @@ fun SyncFeedCollection(
                 modifier = modifier.fillMaxSize(),
             ) {
                 items(items, key = { it.id }) { item ->
-                    SyncSmallCard(
-                        item = item,
-                        callbacks = callbacks,
-                        thumbnailSlot = thumbnailSlot,
-                    )
+                    withMenu(item) {
+                        SyncSmallCard(
+                            item = item,
+                            callbacks = cardCallbacks,
+                            thumbnailSlot = thumbnailSlot,
+                        )
+                    }
                 }
             }
         }
@@ -180,7 +202,7 @@ fun SyncFeedCollection(
                                 SyncFullCard(
                                     item = item,
                                     fullHeight = false,
-                                    callbacks = callbacks,
+                                    callbacks = cardCallbacks,
                                     thumbnailSlot = thumbnailSlot,
                                 )
 
@@ -188,7 +210,7 @@ fun SyncFeedCollection(
                                 SyncFullCard(
                                     item = item,
                                     fullHeight = true,
-                                    callbacks = callbacks,
+                                    callbacks = cardCallbacks,
                                     thumbnailSlot = thumbnailSlot,
                                 )
 
@@ -196,7 +218,7 @@ fun SyncFeedCollection(
                                 SyncCompactRow(
                                     item = item,
                                     dense = true,
-                                    callbacks = callbacks,
+                                    callbacks = cardCallbacks,
                                     thumbnailSlot = thumbnailSlot,
                                 )
 
@@ -204,7 +226,7 @@ fun SyncFeedCollection(
                                 SyncCompactRow(
                                     item = item,
                                     dense = false,
-                                    callbacks = callbacks,
+                                    callbacks = cardCallbacks,
                                     thumbnailSlot = thumbnailSlot,
                                 )
 
@@ -212,13 +234,12 @@ fun SyncFeedCollection(
                         }
                     }
 
-                    if (swipeToHideEnabled) {
-                        SyncSwipeToHideRow(
-                            onHide = { callbacks.onHide(item.id) },
+                    withMenu(item) {
+                        SyncPostSwipeRow(
+                            swipe = swipe,
+                            onOutcome = { outcome -> callbacks.run(outcome, item.id) },
                             content = rowContent,
                         )
-                    } else {
-                        rowContent()
                     }
                 }
             }
@@ -226,49 +247,23 @@ fun SyncFeedCollection(
     }
 }
 
-@Composable
-private fun SyncSwipeToHideRow(
-    onHide: () -> Unit,
-    content: @Composable () -> Unit,
+/** Runs what a finished post swipe chose, through the same callbacks as the row's buttons. */
+internal fun SyncFeedCallbacks.run(
+    outcome: SyncSwipeOutcome,
+    id: String,
 ) {
-    val dismissState = rememberSwipeToDismissBoxState()
-    LaunchedEffect(dismissState.currentValue) {
-        if (dismissState.currentValue != SwipeToDismissBoxValue.Settled) {
-            onHide()
-            // A host that keeps the row (or removes it a frame later) must never see a blank card.
-            dismissState.reset()
-        }
-    }
-    SwipeToDismissBox(
-        state = dismissState,
-        backgroundContent = {
-            val bgTarget =
-                if (dismissState.targetValue == SwipeToDismissBoxValue.Settled) {
-                    MaterialTheme.colorScheme.surfaceContainerLow
-                } else {
-                    MaterialTheme.colorScheme.errorContainer
-                }
-            val color by animateColorAsState(
-                targetValue = bgTarget,
-                label = "syncSwipeHideBg",
-            )
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .background(color)
-                        .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.VisibilityOff,
-                    contentDescription = "Hide thread",
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                )
+    when (outcome) {
+        is SyncSwipeOutcome.Run ->
+            when (outcome.kind) {
+                SyncSwipeKind.WATCH -> onToggleWatch(id)
+                SyncSwipeKind.SAVE -> onToggleSave(id)
+                SyncSwipeKind.HIDE -> onHide(id)
+                SyncSwipeKind.SHARE -> onShare(id)
+                SyncSwipeKind.OPEN_MEDIA -> onOpenMedia(id)
             }
-        },
-        content = { content() },
-    )
+        SyncSwipeOutcome.Hide -> onHide(id)
+        SyncSwipeOutcome.None -> Unit
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -286,7 +281,7 @@ private fun SyncFullCard(
                 .padding(horizontal = 12.dp)
                 .combinedClickable(
                     onClick = { callbacks.onOpenThread(item.id) },
-                    onLongClick = { callbacks.onToggleWatch(item.id) },
+                    onLongClick = { callbacks.onLongPress(item.id) },
                 ),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -344,7 +339,10 @@ private fun SyncSlideCard(
         modifier =
             Modifier
                 .fillMaxSize()
-                .clickable { callbacks.onOpenThread(item.id) },
+                .combinedClickable(
+                    onClick = { callbacks.onOpenThread(item.id) },
+                    onLongClick = { callbacks.onLongPress(item.id) },
+                ),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
@@ -395,7 +393,10 @@ private fun SyncSmallCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable { callbacks.onOpenThread(item.id) },
+                .combinedClickable(
+                    onClick = { callbacks.onOpenThread(item.id) },
+                    onLongClick = { callbacks.onLongPress(item.id) },
+                ),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
@@ -447,7 +448,10 @@ private fun SyncCompactRow(
             Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
-                .clickable { callbacks.onOpenThread(item.id) },
+                .combinedClickable(
+                    onClick = { callbacks.onOpenThread(item.id) },
+                    onLongClick = { callbacks.onLongPress(item.id) },
+                ),
     ) {
         Row(
             modifier =

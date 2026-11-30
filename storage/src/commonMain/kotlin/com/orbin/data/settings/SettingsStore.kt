@@ -22,10 +22,15 @@ import com.orbin.core.model.PlaybackSettings
 import com.orbin.core.model.PostFilterRule
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.SharpPreviewsMode
+import com.orbin.core.model.SwipeSettings
 import com.orbin.core.model.SyncFabAction
 import com.orbin.core.model.SyncNavigationStyle
 import com.orbin.core.model.SyncViewMode
 import com.orbin.core.model.ThreadLayout
+import com.orbin.core.model.migrateSwipeSettings
+import com.orbin.core.model.toEdgeSwipeSet
+import com.orbin.core.model.toLegacySwipeConfig
+import com.orbin.core.model.withPostEdges
 import com.orbin.domain.privacy.PrivacySession
 import com.orbin.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
@@ -227,8 +232,33 @@ class SettingsStore(
         edit { it[Keys.syncDynamicColor] = enabled }
     }
 
+    override suspend fun setHideBarsOnScroll(enabled: Boolean) {
+        edit { it[Keys.hideBarsOnScroll] = enabled }
+    }
+
+    override suspend fun setBackOpensDrawer(enabled: Boolean) {
+        edit { it[Keys.backOpensDrawer] = enabled }
+    }
+
+    override suspend fun setDimScreen(enabled: Boolean) {
+        edit { it[Keys.dimScreen] = enabled }
+    }
+
     override suspend fun setApolloSwipeConfig(config: ApolloSwipeConfig) {
-        edit { it[Keys.apolloSwipeConfig] = playbackJson.encodeToString(config) }
+        edit { prefs ->
+            // Keep the shared model in step so both formats always describe the same post swipes.
+            val shared = prefs.swipeSettings().withPostEdges(config.toEdgeSwipeSet())
+            prefs[Keys.apolloSwipeConfig] = playbackJson.encodeToString(config)
+            prefs[Keys.swipeSettings] = playbackJson.encodeToString(shared)
+        }
+    }
+
+    override suspend fun setSwipeSettings(settings: SwipeSettings) {
+        edit { prefs ->
+            prefs[Keys.swipeSettings] = playbackJson.encodeToString(settings)
+            // Mirror the post edge set into the four-slot format still read by the current iOS settings screen.
+            prefs[Keys.apolloSwipeConfig] = playbackJson.encodeToString(settings.posts.edge.toLegacySwipeConfig())
+        }
     }
 
     private suspend fun initializePrivacyDefaults() {
@@ -317,10 +347,24 @@ class SettingsStore(
                 SyncFabAction.entries.firstOrNull { it.name == this[Keys.syncFabAction] }
                     ?: SyncFabAction.MORE_ACTIONS,
             syncDynamicColor = this[Keys.syncDynamicColor] ?: true,
+            hideBarsOnScroll = this[Keys.hideBarsOnScroll] ?: false,
+            backOpensDrawer = this[Keys.backOpensDrawer] ?: false,
+            dimScreen = this[Keys.dimScreen] ?: false,
             apolloSwipeConfig =
                 this[Keys.apolloSwipeConfig]?.let { encoded ->
                     runCatching { playbackJson.decodeFromString<ApolloSwipeConfig>(encoded) }.getOrNull()
                 } ?: ApolloSwipeConfig(),
+            swipeSettings = swipeSettings(),
+        )
+
+    /** Saved shared swipe settings, or ones migrated from the four-slot format, or the defaults. */
+    private fun Preferences.swipeSettings(): SwipeSettings =
+        this[Keys.swipeSettings]?.let { encoded ->
+            runCatching { playbackJson.decodeFromString<SwipeSettings>(encoded) }.getOrNull()
+        } ?: migrateSwipeSettings(
+            this[Keys.apolloSwipeConfig]?.let { encoded ->
+                runCatching { playbackJson.decodeFromString<ApolloSwipeConfig>(encoded) }.getOrNull()
+            },
         )
 
     private fun Preferences.playbackPreferences(): PlaybackPreferences =
@@ -371,7 +415,11 @@ class SettingsStore(
         val syncNavigationStyle = stringPreferencesKey("sync_navigation_style")
         val syncFabAction = stringPreferencesKey("sync_fab_action")
         val syncDynamicColor = booleanPreferencesKey("sync_dynamic_color")
+        val hideBarsOnScroll = booleanPreferencesKey("hide_bars_on_scroll")
+        val backOpensDrawer = booleanPreferencesKey("back_opens_drawer")
+        val dimScreen = booleanPreferencesKey("dim_screen")
         val apolloSwipeConfig = stringPreferencesKey("apollo_swipe_config")
+        val swipeSettings = stringPreferencesKey("swipe_settings")
     }
 }
 

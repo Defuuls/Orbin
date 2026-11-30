@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Refresh
@@ -49,6 +50,7 @@ enum class SyncMoreAction(
     SCROLL_TO_TOP("Scroll to top", Icons.Outlined.VerticalAlignTop),
     WATCH("Watch", Icons.Outlined.BookmarkAdd),
     HIDE("Hide read", Icons.Outlined.VisibilityOff),
+    DIM("Dim screen", Icons.Outlined.DarkMode),
     OPEN_BROWSER("Open in browser", Icons.Outlined.OpenInBrowser),
 }
 

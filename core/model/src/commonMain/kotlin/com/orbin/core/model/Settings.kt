@@ -219,8 +219,20 @@ data class AppSettings(
     val syncFabAction: SyncFabAction = SyncFabAction.MORE_ACTIONS,
     /** Android Material You dynamic color toggle. */
     val syncDynamicColor: Boolean = true,
+    /** Android: the toolbar and bottom bar hide while the feed scrolls down, and return on scroll up. */
+    val hideBarsOnScroll: Boolean = false,
+    /** Android: Back on Home opens the board drawer instead of leaving the app. */
+    val backOpensDrawer: Boolean = false,
+    /** Android: a dark layer over the whole reader, for reading in the dark (More Actions → Dim screen). */
+    val dimScreen: Boolean = false,
     /** iOS Apollo for Reddit 4-slot swipe gesture configuration. */
     val apolloSwipeConfig: ApolloSwipeConfig = ApolloSwipeConfig(),
+    /**
+     * Shared swipe and long-press configuration for both platform UIs: separate sets for posts and
+     * replies. Saved installs that only have [apolloSwipeConfig] are migrated by
+     * [migrateSwipeSettings]; see `SwipeActions.kt`.
+     */
+    val swipeSettings: SwipeSettings = SwipeSettings.Default,
     /**
      * iOS only: show the native SwiftUI reader instead of the Compose one. Off by default until the
      * native reader matches the Compose one on every policy it must keep (lock, filters, DNS, links).

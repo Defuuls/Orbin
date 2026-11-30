@@ -1,5 +1,9 @@
 package com.orbin.feature.home
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -31,9 +35,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import com.orbin.core.model.SwipeLayout
+import com.orbin.core.model.SwipeSettings
+import com.orbin.core.model.SwipeTarget
 import com.orbin.core.model.SyncFabAction
 import com.orbin.core.model.SyncNavigationStyle
 import com.orbin.core.model.SyncViewMode
+import com.orbin.core.model.sequentialStage
 import com.orbin.uisync.components.SyncBottomBar
 import com.orbin.uisync.components.SyncDestination
 import com.orbin.uisync.components.SyncDrawerBoardRow
@@ -44,7 +52,9 @@ import com.orbin.uisync.components.SyncFeedStyle
 import com.orbin.uisync.components.SyncFloatingActionButton
 import com.orbin.uisync.components.SyncMoreAction
 import com.orbin.uisync.components.SyncMoreActionsSheet
+import com.orbin.uisync.components.SyncPostSwipe
 import com.orbin.uisync.components.SyncSlidingDrawer
+import com.orbin.uisync.components.rememberSyncBarsOnScroll
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.launch
 
@@ -80,13 +90,21 @@ fun SyncFeedShell(
     onOpenBoard: (String) -> Unit,
     callbacks: SyncFeedCallbacks,
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    swipe: SyncPostSwipe = SyncPostSwipe.HideOnly,
+    hideBarsOnScroll: Boolean = false,
+    backOpensDrawer: Boolean = false,
+    onToggleDim: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     onOpenDownloads: (() -> Unit)? = null,
     onSort: (() -> Unit)? = null,
     onOpenBrowser: (() -> Unit)? = null,
 ) {
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val bars = rememberSyncBarsOnScroll(hideBarsOnScroll)
     val scope = rememberCoroutineScope()
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    // An open drawer always closes on Back; with the option on, Back on Home opens it first.
+    BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
+    BackHandler(enabled = backOpensDrawer && drawerState.isClosed) { scope.launch { drawerState.open() } }
     var showMoreSheet by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
@@ -100,6 +118,11 @@ fun SyncFeedShell(
                 else -> listState.animateScrollToItem(0)
             }
         }
+    }
+
+    // Home is the Posts tab: picking it again goes back to the top, as Sync's bottom bar does.
+    val selectDestination: (SyncDestination) -> Unit = { destination ->
+        routeFeedTab(destination, scrollToTop, onSelectDestination)
     }
 
     val runFabPrimaryAction: () -> Unit = {
@@ -143,13 +166,14 @@ fun SyncFeedShell(
                 com.orbin.uisync.components.SyncNavigationRail(
                     selected = SyncDestination.POSTS,
                     savedBadgeCount = savedBadgeCount,
-                    onSelect = onSelectDestination,
+                    onSelect = selectDestination,
                 )
             }
             Scaffold(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).then(bars.modifier),
                 topBar = {
                     TopAppBar(
+                        scrollBehavior = bars.topBar,
                         title = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -182,11 +206,16 @@ fun SyncFeedShell(
                     )
                 },
                 bottomBar = {
-                    if (!wideWindow && navigationStyle == SyncNavigationStyle.BOTTOM_BAR) {
+                    AnimatedVisibility(
+                        visible =
+                            !wideWindow && navigationStyle == SyncNavigationStyle.BOTTOM_BAR && bars.bottomBarShown,
+                        enter = slideInVertically { it },
+                        exit = slideOutVertically { it },
+                    ) {
                         SyncBottomBar(
                             selected = SyncDestination.POSTS,
                             savedBadgeCount = savedBadgeCount,
-                            onSelect = onSelectDestination,
+                            onSelect = selectDestination,
                         )
                     }
                 },
@@ -213,6 +242,7 @@ fun SyncFeedShell(
                         items = items,
                         style = viewMode.toSyncFeedStyle(),
                         callbacks = callbacks,
+                        swipe = swipe,
                         listState = listState,
                         gridState = gridState,
                         pagerState = pagerState,
@@ -230,6 +260,7 @@ fun SyncFeedShell(
                     when (action) {
                         SyncMoreAction.SORT -> onSort != null
                         SyncMoreAction.OPEN_BROWSER -> onOpenBrowser != null
+                        SyncMoreAction.DIM -> onToggleDim != null
                         else -> true
                     }
                 },
@@ -242,9 +273,32 @@ fun SyncFeedShell(
                     SyncMoreAction.WATCH -> onSelectDestination(SyncDestination.SAVED)
                     SyncMoreAction.SORT -> onSort?.invoke()
                     SyncMoreAction.OPEN_BROWSER -> onOpenBrowser?.invoke()
+                    SyncMoreAction.DIM -> onToggleDim?.invoke()
                 }
             },
             onDismiss = { showMoreSheet = false },
         )
     }
+}
+
+/** The post swipe the settings describe, for the feed and the board catalog alike. */
+fun SwipeSettings.toSyncPostSwipe(): SyncPostSwipe {
+    val sequential = sequentialSet(SwipeTarget.POST)
+    return SyncPostSwipe.fromSettings(
+        enabled = sequential.enabled,
+        actionNames = sequential.actions.map { it.name },
+        vibrate = sequential.vibrate,
+        hideEnabled = swipeToHidePosts,
+        stageAt = { sequentialStage(it, thresholds) },
+        menuNames = longPressMenu(SwipeTarget.POST, SwipeLayout.SEQUENTIAL).map { it.name },
+    )
+}
+
+/** On Home, the Posts tab is the screen itself, so choosing it scrolls to the top; others navigate. */
+internal fun routeFeedTab(
+    destination: SyncDestination,
+    scrollToTop: () -> Unit,
+    navigate: (SyncDestination) -> Unit,
+) {
+    if (destination == SyncDestination.POSTS) scrollToTop() else navigate(destination)
 }

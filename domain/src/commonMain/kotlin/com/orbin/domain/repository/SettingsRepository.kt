@@ -12,6 +12,7 @@ import com.orbin.core.model.PlaybackSettings
 import com.orbin.core.model.PostFilterRule
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.SharpPreviewsMode
+import com.orbin.core.model.SwipeSettings
 import com.orbin.core.model.SyncFabAction
 import com.orbin.core.model.SyncNavigationStyle
 import com.orbin.core.model.SyncViewMode
@@ -112,5 +113,14 @@ interface SettingsRepository {
 
     suspend fun setSyncDynamicColor(enabled: Boolean) {}
 
+    suspend fun setHideBarsOnScroll(enabled: Boolean) {}
+
+    suspend fun setBackOpensDrawer(enabled: Boolean) {}
+
+    suspend fun setDimScreen(enabled: Boolean) {}
+
     suspend fun setApolloSwipeConfig(config: ApolloSwipeConfig) {}
+
+    /** Saves the shared post and reply swipe sets used by both platform UIs. */
+    suspend fun setSwipeSettings(settings: SwipeSettings) {}
 }

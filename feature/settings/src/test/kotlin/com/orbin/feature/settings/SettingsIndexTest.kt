@@ -34,6 +34,14 @@ class SettingsIndexTest {
                     "syncViewMode",
                     "syncNavigationStyle",
                     "syncFabAction",
+                    "hideBarsOnScroll",
+                    "backOpensDrawer",
+                    "postSwipeEnabled",
+                    "postSwipeAction1",
+                    "postSwipeAction2",
+                    "postSwipeAction3",
+                    "postSwipeVibrate",
+                    "swipeToHidePosts",
                 ),
                 listOf(
                     "hideNsfw",
@@ -106,6 +114,14 @@ class SettingsIndexTest {
                 "Feed layout",
                 "Navigation style",
                 "Floating button long-press",
+                "Hide bars while scrolling",
+                "Back opens the drawer",
+                "Post swipe actions",
+                "First swipe action",
+                "Second swipe action",
+                "Third swipe action",
+                "Vibrate on each action",
+                "Swipe left to hide",
             ).inOrder()
         assertThat(appearance.map { it.id })
             .containsExactly(
@@ -118,6 +134,14 @@ class SettingsIndexTest {
                 "syncViewMode",
                 "syncNavigationStyle",
                 "syncFabAction",
+                "hideBarsOnScroll",
+                "backOpensDrawer",
+                "postSwipeEnabled",
+                "postSwipeAction1",
+                "postSwipeAction2",
+                "postSwipeAction3",
+                "postSwipeVibrate",
+                "swipeToHidePosts",
             ).inOrder()
         val accent = appearance.single { it.id == "accentTheme" }
         assertThat(accent.kind).isEqualTo(SettingKind.CHOICE)
@@ -172,6 +196,25 @@ class SettingsIndexTest {
             .contains("Encrypted DNS is blocked on this network")
         assertThat(strictRow(DnsRowState(strict = true, fallbackActive = true)).hint)
             .contains("never falls back")
+    }
+
+    @Test
+    fun `post swipe slots offer the feed's actions and save in order without gaps`() {
+        val slot = allRows().single { it.id == "postSwipeAction1" }
+        assertThat(slot.kind).isEqualTo(SettingKind.CHOICE)
+        assertThat(slot.options).containsExactly("None", "Watch", "Save", "Hide", "Share", "Open media").inOrder()
+        // Defaults: Watch, Save, Share, with the switch off until the reader turns it on.
+        assertThat(allRows().single { it.id == "postSwipeAction3" }.value).isEqualTo("Share")
+        assertThat(allRows().single { it.id == "postSwipeEnabled" }.value).isEqualTo("Off")
+        assertThat(allRows().single { it.id == "swipeToHidePosts" }.value).isEqualTo("On")
+
+        val watch = com.orbin.core.model.SwipeAction.WATCH
+        val save = com.orbin.core.model.SwipeAction.SAVE
+        val share = com.orbin.core.model.SwipeAction.SHARE
+        val none = com.orbin.core.model.SwipeAction.NONE
+        assertThat(listOf(watch, save, share).withSlot(1, share)).containsExactly(watch, share, share).inOrder()
+        assertThat(listOf(watch, save, share).withSlot(0, none)).containsExactly(save, share).inOrder()
+        assertThat(listOf(watch).withSlot(2, save)).containsExactly(watch, save).inOrder()
     }
 
     private fun allRows() = buildModel().groups.flatMap { it.second }
