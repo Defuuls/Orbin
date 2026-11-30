@@ -416,7 +416,6 @@ struct NativeRootView: View {
             selectedThreadId = visiblePosts.last?.id
         }
     }
-    }
 
     private var activeBoardIsFavorite: Bool? {
         guard let provider = activeProviderId, let code = activeBoardCode else { return nil }
