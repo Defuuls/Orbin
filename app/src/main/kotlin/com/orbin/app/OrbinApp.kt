@@ -61,7 +61,6 @@ import com.orbin.app.navigation.librarySection
 import com.orbin.app.navigation.openLibrary
 import com.orbin.app.navigation.openPendingRoute
 import com.orbin.app.navigation.openPrimaryDestination
-import com.orbin.app.navigation.primaryNavigationDestination
 import com.orbin.app.navigation.primaryWatchedBadge
 import com.orbin.core.model.showsTwoPanes
 import com.orbin.feature.home.FeedDownloadBadgeViewModel
@@ -69,8 +68,6 @@ import com.orbin.uinext.components.LibraryNavigation
 import com.orbin.uinext.components.LocalLibraryNavigation
 import com.orbin.uinext.components.NextDestination
 import com.orbin.uinext.components.NextSnackbarHost
-import com.orbin.uinext.components.OrbinAdaptiveNavigation
-import com.orbin.uinext.components.OrbinSideBar
 import com.orbin.uinext.components.next
 import com.orbin.uinext.components.reader
 import com.orbin.uinext.tokens.NextMotion
@@ -93,7 +90,6 @@ fun OrbinApp(
 ) {
     val initialStartDestination = remember { if (startWithOnboarding) Route.Onboarding else Route.NextFeed }
     val currentEntry by navController.currentBackStackEntryAsState()
-    val primaryDestination = currentEntry?.destination?.primaryNavigationDestination()
     val library = rememberSaveable(saver = LibraryMemory.Saver) { LibraryMemory() }
     val shownSection = currentEntry?.destination?.librarySection()
     LaunchedEffect(shownSection) { shownSection?.let { library.section = it } }
@@ -141,33 +137,21 @@ fun OrbinApp(
                             downloadBadge = downloadBadge,
                         ),
                 ) {
-                    OrbinAdaptiveNavigation(
-                        enabled = primaryDestination != null,
-                        navigation = {
-                            OrbinSideBar(
-                                selected = checkNotNull(primaryDestination),
-                                onSelect = openPrimary,
-                                downloadBadge = downloadBadge,
-                                watchedBadge = watchedBadge,
-                            )
-                        },
-                    ) {
-                        OnboardingNavigation(
+                    OnboardingNavigation(
+                        navController = navController,
+                        startWithOnboarding = startWithOnboarding,
+                        pendingRoute = pendingRoute,
+                        onPendingRouteHandled = onPendingRouteHandled,
+                        onOnboardingCompleted = onOnboardingCompleted,
+                    ) { acknowledgeCompletion ->
+                        OrbinNavHost(
                             navController = navController,
-                            startWithOnboarding = startWithOnboarding,
-                            pendingRoute = pendingRoute,
-                            onPendingRouteHandled = onPendingRouteHandled,
-                            onOnboardingCompleted = onOnboardingCompleted,
-                        ) { acknowledgeCompletion ->
-                            OrbinNavHost(
-                                navController = navController,
-                                modifier = Modifier.fillMaxSize(),
-                                startDestination = initialStartDestination,
-                                chromeHidesOnScroll = false,
-                                twoPaneBoardDetail = twoPaneBoardDetail,
-                                onOnboardingCompleted = acknowledgeCompletion,
-                            )
-                        }
+                            modifier = Modifier.fillMaxSize(),
+                            startDestination = initialStartDestination,
+                            chromeHidesOnScroll = false,
+                            twoPaneBoardDetail = twoPaneBoardDetail,
+                            onOnboardingCompleted = acknowledgeCompletion,
+                        )
                     }
                 }
             }
