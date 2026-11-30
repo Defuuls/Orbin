@@ -75,36 +75,15 @@ fun DownloadsScreen(
                 onBack = onBack,
                 actions = {
                     if (!librarySelected && downloads.isNotEmpty()) {
-                        var overflowOpen by remember { mutableStateOf(false) }
-                        androidx.compose.foundation.layout.Box {
-                            androidx.compose.material3.IconButton(
-                                onClick = { overflowOpen = true },
-                                modifier =
-                                    Modifier.testTag(
-                                        com.orbin.uinext.components
-                                            .ReaderAppBarTags.OVERFLOW,
-                                    ),
-                            ) {
-                                androidx.compose.material3.Icon(
-                                    imageVector =
-                                        androidx.compose.material.icons.Icons.Filled
-                                            .MoreVert,
-                                    contentDescription = "More options",
-                                )
-                            }
-                            androidx.compose.material3.DropdownMenu(
-                                expanded = overflowOpen,
-                                onDismissRequest = { overflowOpen = false },
-                            ) {
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { androidx.compose.material3.Text(clearLabel) },
-                                    onClick = {
-                                        overflowOpen = false
-                                        showClearDialog = true
-                                    },
-                                )
-                            }
-                        }
+                        com.orbin.uisync.components.SyncOverflowMenuButton(
+                            actionLabel = clearLabel,
+                            onAction = { showClearDialog = true },
+                            modifier =
+                                Modifier.testTag(
+                                    com.orbin.uinext.components
+                                        .ReaderAppBarTags.OVERFLOW,
+                                ),
+                        )
                     }
                 },
             ) { innerPadding ->

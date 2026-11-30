@@ -106,3 +106,35 @@ fun SyncScaffold(
         )
     }
 }
+
+/**
+ * Sync for Reddit Material 3 overflow menu button for top app bar actions.
+ */
+@Composable
+fun SyncOverflowMenuButton(
+    actionLabel: String,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    Box(modifier = modifier) {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = androidx.compose.material.icons.Icons.Outlined.MoreVert,
+                contentDescription = "More options",
+            )
+        }
+        androidx.compose.material3.DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(actionLabel) },
+                onClick = {
+                    expanded = false
+                    onAction()
+                },
+            )
+        }
+    }
+}
