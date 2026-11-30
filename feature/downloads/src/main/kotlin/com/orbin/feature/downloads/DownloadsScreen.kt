@@ -87,7 +87,7 @@ fun DownloadsScreen(
                             ) {
                                 androidx.compose.material3.Icon(
                                     imageVector =
-                                        androidx.compose.material.icons.Icons.Outlined
+                                        androidx.compose.material.icons.Icons.Filled
                                             .MoreVert,
                                     contentDescription = "More options",
                                 )
