@@ -6,11 +6,11 @@ import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.DohProvider
 import com.orbin.core.model.LiveRefreshInterval
-import com.orbin.core.model.SEQUENTIAL_REPLY_SWIPE_ACTIONS
-import com.orbin.core.model.SequentialSwipeSet
 import com.orbin.core.model.NightSchedule
 import com.orbin.core.model.ReaderFont
 import com.orbin.core.model.ReaderFonts
+import com.orbin.core.model.SEQUENTIAL_REPLY_SWIPE_ACTIONS
+import com.orbin.core.model.SequentialSwipeSet
 import com.orbin.core.model.SharpPreviewsMode
 import com.orbin.core.model.SwipeAction
 import com.orbin.core.model.SwipeTarget
