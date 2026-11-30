@@ -1,3 +1,4 @@
+import Combine
 import Network
 import OrbinKit
 import SwiftUI
@@ -78,6 +79,9 @@ private func applyOrbinEncryptedDns(resolverURL: String, bootstrap: [String], re
 /// launched the app, or one tapped while it was already running.
 private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
+    private var lockModel: AppLockModel?
+    private var lockWindow: UIWindow?
+    private var lockObservation: AnyCancellable?
 
     func scene(
         _ scene: UIScene,
@@ -90,12 +94,8 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         let window = UIWindow(windowScene: windowScene)
         var currentApolloMode = ApolloLiveController.shared.isApolloEnabled()
-        if currentApolloMode {
-            window.rootViewController = UIHostingController(rootView: ApolloRootView())
-        } else {
-            // Compose receives the full window and handles notch/home-indicator safe areas itself.
-            window.rootViewController = MainViewControllerKt.MainViewController()
-        }
+        // Compose receives the full window and handles notch/home-indicator safe areas itself.
+        window.rootViewController = currentApolloMode ? nativeRoot(in: windowScene) : composeRoot()
         self.window = window
         window.makeKeyAndVisible()
 
@@ -104,9 +104,44 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
             DispatchQueue.main.async {
                 guard isEnabled != currentApolloMode, let activeWindow = self.window else { return }
                 currentApolloMode = isEnabled
-                activeWindow.rootViewController = isEnabled
-                    ? UIHostingController(rootView: ApolloRootView())
-                    : MainViewControllerKt.MainViewController()
+                activeWindow.rootViewController = isEnabled ? self.nativeRoot(in: windowScene) : self.composeRoot()
+            }
+        }
+    }
+
+    private func nativeRoot(in scene: UIWindowScene) -> UIViewController {
+        let lock = lockModel ?? AppLockModel()
+        lockModel = lock
+        installLockWindow(in: scene, lock: lock)
+        return UIHostingController(rootView: LockedApolloRoot(lock: lock))
+    }
+
+    /// The Compose root draws its own lock screen, so the native one's window goes away.
+    private func composeRoot() -> UIViewController {
+        lockObservation = nil
+        lockWindow?.isHidden = true
+        lockWindow = nil
+        return MainViewControllerKt.MainViewController()
+    }
+
+    /// The lock cover lives in its own window above the reader's. Drawn inside the reader's root,
+    /// it would sit under whatever the native reader presents over itself (the media viewer,
+    /// sheets, the in-app browser), leaving those visible while locked and in the app switcher.
+    private func installLockWindow(in scene: UIWindowScene, lock: AppLockModel) {
+        guard lockWindow == nil else { return }
+        let cover = UIWindow(windowScene: scene)
+        cover.windowLevel = .alert + 1
+        let host = UIHostingController(rootView: AppLockCover(lock: lock))
+        host.view.accessibilityViewIsModal = true
+        cover.rootViewController = host
+        // Shown without becoming key, so presentation still finds the reader's window.
+        cover.isHidden = !lock.covered
+        lockWindow = cover
+        lockObservation = lock.objectWillChange.sink { [weak self, weak lock] _ in
+            // objectWillChange fires before the new value is stored.
+            DispatchQueue.main.async {
+                guard let self, let lock else { return }
+                self.lockWindow?.isHidden = !lock.covered
             }
         }
     }
@@ -117,5 +152,94 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         completionHandler: @escaping (Bool) -> Void
     ) {
         completionHandler(QuickActions.shared.perform(type: shortcutItem.type))
+    }
+}
+
+/// The native reader behind the app lock and screen privacy. The cover itself is drawn in its own
+/// window (see `installLockWindow`); while it is up, the reader also takes no taps and is hidden
+/// from VoiceOver, so nothing underneath can be reached.
+private struct LockedApolloRoot: View {
+    @ObservedObject var lock: AppLockModel
+
+    var body: some View {
+        ApolloRootView()
+            .accessibilityHidden(lock.covered)
+            .allowsHitTesting(!lock.covered)
+    }
+}
+
+/// The app lock's state from Kotlin, on the main thread.
+private final class AppLockModel: ObservableObject {
+    // Covered until the lock has read the settings, as the Compose root is.
+    @Published private(set) var locked = false
+    @Published private(set) var obscured = true
+    @Published private(set) var unlocking = false
+    @Published private(set) var message: String?
+
+    var covered: Bool { locked || obscured }
+
+    init() {
+        MainViewControllerKt.observeAppLock { [weak self] state in
+            let locked = state.locked
+            let obscured = state.obscured
+            let unlocking = state.unlocking
+            let message = state.message
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.locked = locked
+                self.obscured = obscured
+                self.unlocking = unlocking
+                self.message = message
+            }
+        }
+    }
+
+    func unlock() {
+        MainViewControllerKt.requestAppUnlock()
+    }
+}
+
+/// What covers the Apollo UI: a blank screen while the app is only hidden, and the lock screen,
+/// with the same words as the Compose one, while it is locked.
+private struct AppLockCover: View {
+    @ObservedObject var lock: AppLockModel
+
+    var body: some View {
+        ZStack {
+            Color(uiColor: .systemBackground).ignoresSafeArea()
+            if lock.locked {
+                VStack(spacing: 12) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 44, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    Text("Orbin is locked")
+                        .font(.title2.weight(.heavy))
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(lock.message ?? "Authenticate to continue.")
+                        .font(.body)
+                        .foregroundStyle(lock.message == nil ? Color.secondary : Color.red)
+                        .multilineTextAlignment(.center)
+                    if lock.unlocking {
+                        Text("Unlocking\u{2026}")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 8)
+                    } else {
+                        Button {
+                            lock.unlock()
+                        } label: {
+                            Text("Unlock").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .padding(.top, 8)
+                    }
+                }
+                .frame(maxWidth: 480)
+                .padding(24)
+            }
+        }
     }
 }

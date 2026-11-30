@@ -34,7 +34,7 @@ import kotlinx.serialization.json.Json
 @Immutable
 @Serializable
 data class SyncThemeConfig(
-    val name: String = "Orbin Sync",
+    val name: String = "Orbin",
     val dynamicColor: Boolean = true,
     val amoled: Boolean = false,
     val expressiveMotion: Boolean = true,

@@ -6,21 +6,22 @@ Privacy-focused, read-only **Android & iOS imageboard browser** built with Kotli
 
 **Current release:** [226 — Andradite](https://github.com/Defuuls/Orbin/releases/tag/v226-Andradite)
 
-**What's new in 226:** Sync for Reddit (Android 16 Material 3 Expressive) and Apollo for Reddit (iOS SwiftUI/UIKit) are now enabled by default.
+**What's new in 226:** A new Android interface built on Material 3 Expressive, and a native iOS reader you can turn on in Settings.
 
-![Orbin side-by-side: Sync for Reddit Material 3 Expressive on Android and Apollo for Reddit on iOS](docs/assets/orbin-hero-screenshot.svg)
+![Orbin on Android and iOS, side by side](docs/assets/orbin-hero-screenshot.svg)
 
-## Platform-Native Experiences
+## Interfaces
 
-### Android — Sync for Reddit (Android 16+ Material 3 Expressive)
+### Android (Material 3 Expressive)
 - **Material 3 Expressive & Dynamic Color:** Wallpaper-extracted dynamic color (`dynamicDarkColorScheme` / `dynamicLightColorScheme`), `MotionScheme.expressive()`, system contrast awareness, full `surfaceContainer*` tonal hierarchy, and AMOLED pure-black mode.
 - **6 Feed & Catalog View Modes:** `Cards`, `Full-height cards`, `Slides`, `Compact`, `Smaller cards`, and `List` across Home and Board catalogs.
-- **Sync Navigation Chrome:** Discord-style sliding board drawer, adaptive bottom navigation bar / wide-screen navigation rail, rounded-square primary FAB with customizable long-press / More Actions sheet, and thread bottom comment-navigation bar (previous/next post, unread jump, collapse all, inline search).
+- **Navigation Chrome:** Sliding board drawer, adaptive bottom navigation bar / wide-screen navigation rail, rounded-square primary FAB with customizable long-press / More Actions sheet, and thread bottom comment-navigation bar (previous/next post, unread jump, collapse all, inline search).
 
-### iOS — Apollo for Reddit (SwiftUI + UIKit)
-- **Native 5-Tab Shell:** `Posts`, `Boards` (grouped Favorites & All Boards), `Library`, `Search`, and `Settings` with SF Symbol icon badges and `SFSafariViewController` Reader mode links.
-- **Title-Tap Jump Bar & 4-Slot Swipe Gestures:** Fuzzy-search board switcher on title tap, plus customizable Short/Long Left & Right swipes (`Watch`, `Save`, `Hide`, `Collapse`, `Share`, `Open board`) with Taptic Engine haptics.
-- **Threaded Comments & Gesture Media Viewer:** `Rainbow`, `Ocean`, `Forest`, and `Monochrome` indent bars, tap/swipe-to-collapse branches, draggable Jump button, Select Mode text copy, horizontal drag-to-scrub videos, and one-handed double-tap + drag zoom.
+### iOS (native reader, in progress)
+The native SwiftUI reader is off by default while it is completed; turn it on in Settings → Appearance → Native iOS reader. It draws in Swift and leaves fetching to Orbin's shared code, so it keeps the same encrypted DNS, media policy, link rule and app lock as the default reader.
+- **Native 5-Tab Shell:** `Posts`, `Boards` (grouped Favorites & All Boards), `Library`, `Search`, and `Settings`.
+- **Title-Tap Jump Bar & 4-Slot Swipe Gestures:** Board switcher on title tap, plus customizable Short/Long Left & Right swipes (`Watch`, `Save`, `Hide`, `Collapse`, `Share`, `Open board`) with haptics.
+- **Threaded Replies & Gesture Media Viewer:** colored indent bars, tap/swipe-to-collapse branches, a Jump button, text selection, horizontal drag-to-scrub videos, and one-handed double-tap + drag zoom.
 
 ## Privacy & Security
 

@@ -319,9 +319,9 @@ private fun appearanceAndPrivacyRows(settings: AppSettings): List<SettingItem> =
         toggle(SettingIds.AMOLED, "AMOLED black", settings.amoled),
         toggle(
             "usePlatformNativeUi",
-            "Apollo for Reddit UI",
+            NATIVE_READER_LABEL,
             settings.usePlatformNativeUi,
-            hint = "Use the native SwiftUI/UIKit Apollo experience on iOS",
+            hint = "Use the native SwiftUI reader instead of the default one. It is still being completed.",
         ),
         SettingItem(
             id = SettingIds.CATALOG_MODE,
@@ -631,3 +631,6 @@ internal const val STRICT_DNS_HINT =
 internal const val OPEN_LINKS_IN_APP_HINT =
     "Pages open in Orbin's own browser. It uses the device's DNS, not encrypted DNS, and keeps sites' logins " +
         "until you clear local activity."
+
+/** The setting that switches to the native SwiftUI reader; its own Settings tab uses the same words. */
+internal const val NATIVE_READER_LABEL = "Native iOS reader"

@@ -221,8 +221,12 @@ data class AppSettings(
     val syncDynamicColor: Boolean = true,
     /** iOS Apollo for Reddit 4-slot swipe gesture configuration. */
     val apolloSwipeConfig: ApolloSwipeConfig = ApolloSwipeConfig(),
-    /** Feature flag enabling platform-native Sync (Android) and Apollo (iOS) UIs by default. */
-    val usePlatformNativeUi: Boolean = true,
+    /**
+     * iOS only: show the native SwiftUI reader instead of the Compose one. Off by default until the
+     * native reader matches the Compose one on every policy it must keep (lock, filters, DNS, links).
+     * Android has a single UI and does not read this.
+     */
+    val usePlatformNativeUi: Boolean = false,
 ) {
     val nsfwContentHidden: Boolean
         get() = hideNsfwBoards || (nsfwEachSession && !nsfwSessionRevealed)

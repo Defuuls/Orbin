@@ -1,7 +1,7 @@
 import AVKit
+import OrbinKit
 import SwiftUI
 import UIKit
-import WebKit
 
 /// Apollo for Reddit-inspired full-screen media viewer with:
 /// - Horizontal drag-to-scrub on MP4/MOV videos
@@ -9,9 +9,17 @@ import WebKit
 /// - One-handed double-tap + vertical drag zoom on images
 /// - Vertical flick-to-dismiss
 /// - Mute toggle, Save/Download, and Share actions
+///
+/// Every fetch goes through Kotlin (`NativeUiMedia`): video reaches the system players only when
+/// Orbin's media policy allows it and is otherwise played from a copy the app fetched itself,
+/// images come through the app's client, and saves go through the app's downloads.
 struct ApolloMediaViewer: View {
     let url: URL
     let isVideo: Bool
+    /// The thread the file belongs to, so a save is recorded with it like any other.
+    let providerId: String
+    let boardCode: String
+    let threadId: Int64
     let onDismiss: () -> Void
 
     @State private var scale: CGFloat = 1.0
@@ -24,6 +32,9 @@ struct ApolloMediaViewer: View {
     @State private var isDownloading: Bool = false
     @State private var saveBannerText: String?
     @State private var player: AVPlayer?
+    @State private var playback: NativePlaybackState?
+    @State private var playbackTask: NativeUiTask?
+    @State private var confirmingSave = false
 
     private var isWebM: Bool {
         url.pathExtension.lowercased() == "webm"
@@ -34,8 +45,10 @@ struct ApolloMediaViewer: View {
             Color.black.ignoresSafeArea()
 
             Group {
-                if isVideo && isWebM {
-                    ApolloWebMPlayerView(url: url, isMuted: isMuted)
+                if isVideo && playback?.readyUrl == nil {
+                    stagedStatus
+                } else if isVideo && isWebM, let ready = playback?.readyUrl {
+                    NativeWebMPlayerView(url: ready, isMuted: isMuted)
                         .ignoresSafeArea()
                 } else if isVideo {
                     VideoPlayer(player: player)
@@ -62,13 +75,20 @@ struct ApolloMediaViewer: View {
                                 }
                         )
                 } else {
-                    AsyncImage(url: url) { image in
-                        image
-                            .resizable()
-                            .scaledToFit()
-                            .scaleEffect(scale)
-                    } placeholder: {
-                        ProgressView().tint(.white)
+                    OrbinRemoteImage(url: url) { phase in
+                        switch phase {
+                        case let .success(image):
+                            image
+                                .resizable()
+                                .scaledToFit()
+                                .scaleEffect(scale)
+                        case .failure:
+                            Text("Couldn\u{2019}t load this image.")
+                                .font(.body)
+                                .foregroundStyle(.white)
+                        case .empty:
+                            ProgressView().tint(.white)
+                        }
                     }
                     .gesture(
                         TapGesture(count: 2)
@@ -180,8 +200,11 @@ struct ApolloMediaViewer: View {
             }
         }
         .onAppear {
-            if isVideo && !isWebM {
-                let avPlayer = AVPlayer(url: url)
+            guard isVideo, playbackTask == nil else { return }
+            playbackTask = NativeUiMedia.shared.preparePlayback(url: url.absoluteString) { state in
+                playback = state
+                guard !isWebM, player == nil, let ready = state.readyUrl, let playable = URL(string: ready) else { return }
+                let avPlayer = AVPlayer(url: playable)
                 avPlayer.isMuted = isMuted
                 avPlayer.play()
                 player = avPlayer
@@ -190,6 +213,29 @@ struct ApolloMediaViewer: View {
         .onDisappear {
             player?.pause()
             player = nil
+            playbackTask?.cancel()
+            playbackTask = nil
+        }
+        .alert("Save to Photos?", isPresented: $confirmingSave) {
+            Button("Save") { requestSave(confirmed: true) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This file will be added to your Photos library.")
+        }
+    }
+
+    /// While a copy is fetched for strict encrypted DNS, or when it could not be.
+    @ViewBuilder private var stagedStatus: some View {
+        if playback?.failed == true {
+            Text("This video couldn\u{2019}t be loaded. You can still save it.")
+                .font(.body)
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .padding(24)
+        } else if let progress = playback?.progress, progress >= 0 {
+            ProgressView(value: Double(progress)).tint(.white).padding(.horizontal, 48)
+        } else {
+            ProgressView().tint(.white)
         }
     }
 
@@ -202,36 +248,29 @@ struct ApolloMediaViewer: View {
     }
 
     private func downloadMedia() {
+        requestSave(confirmed: false)
+    }
+
+    /// Saves through the app's downloads, which keep private saves out of Photos and list the
+    /// file in Downloads; "Ask before saving to Photos" comes back as a confirmation to show.
+    private func requestSave(confirmed: Bool) {
         isDownloading = true
-        URLSession.shared.downloadTask(with: url) { tempURL, _, error in
-            DispatchQueue.main.async {
-                isDownloading = false
-                guard let tempURL, error == nil else {
-                    showSaveBanner("Download failed")
-                    return
-                }
-                let fileName = url.lastPathComponent.isEmpty ? "orbin-media" : url.lastPathComponent
-                if !isVideo, let data = try? Data(contentsOf: tempURL), let image = UIImage(data: data) {
-                    UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil)
-                    showSaveBanner("Saved to Photos")
-                    return
-                }
-                let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-                if let destDir = docs?.appendingPathComponent("Downloads", isDirectory: true) {
-                    try? FileManager.default.createDirectory(at: destDir, withIntermediateDirectories: true)
-                    let dest = destDir.appendingPathComponent(fileName)
-                    try? FileManager.default.removeItem(at: dest)
-                    if (try? FileManager.default.copyItem(at: tempURL, to: dest)) != nil {
-                        if isVideo && !isWebM && UIVideoAtPathIsCompatibleWithSavedPhotosAlbum(dest.path) {
-                            UISaveVideoAtPathToSavedPhotosAlbum(dest.path, nil, nil, nil)
-                        }
-                        showSaveBanner("Saved \(fileName)")
-                        return
-                    }
-                }
-                showSaveBanner("Saved")
+        NativeUiMedia.shared.save(
+            providerId: providerId,
+            boardCode: boardCode,
+            threadId: threadId,
+            sourceUrl: url.absoluteString,
+            confirmed: confirmed
+        ) { result in
+            isDownloading = false
+            if result == NativeSaveResult.needsConfirmation {
+                confirmingSave = true
+            } else if result == NativeSaveResult.saved {
+                showSaveBanner("Saving\u{2026} See Downloads")
+            } else {
+                showSaveBanner("This file can\u{2019}t be saved")
             }
-        }.resume()
+        }
     }
 
     private func shareMedia() {
@@ -254,42 +293,32 @@ struct ApolloMediaViewer: View {
     }
 }
 
-private struct ApolloWebMPlayerView: UIViewRepresentable {
-    let url: URL
+/// The WebM page Kotlin builds (`NativeWebMPlayer`), in Orbin's in-memory media store and under its
+/// navigation rule, for an address `preparePlayback` has cleared.
+private struct NativeWebMPlayerView: UIViewRepresentable {
+    let url: String
     let isMuted: Bool
 
-    func makeUIView(context: Context) -> WKWebView {
-        let config = WKWebViewConfiguration()
-        config.allowsInlineMediaPlayback = true
-        config.mediaTypesRequiringUserActionForPlayback = []
-        let webView = WKWebView(frame: .zero, configuration: config)
-        webView.isOpaque = false
-        webView.backgroundColor = .black
-        webView.scrollView.isScrollEnabled = false
-        loadVideo(in: webView)
-        return webView
+    final class Coordinator {
+        var player: NativeWebMPlayer?
     }
 
-    func updateUIView(_ webView: WKWebView, context: Context) {
-        webView.evaluateJavaScript(
-            "document.querySelector('video')?.muted = \(isMuted ? "true" : "false");",
-            completionHandler: nil
-        )
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> UIView {
+        guard let player = NativeUiMedia.shared.makeWebMPlayer(playableUrl: url, muted: isMuted) else {
+            return UIView()
+        }
+        context.coordinator.player = player
+        return player.view
     }
 
-    private func loadVideo(in webView: WKWebView) {
-        let escaped = url.absoluteString
-            .replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "\"", with: "&quot;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
-        let html = """
-        <!doctype html>
-        <html><head><meta name="viewport" content="width=device-width,initial-scale=1.0">
-        <style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;display:flex;align-items:center;justify-content:center;}
-        video{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;}</style></head>
-        <body><video src="\(escaped)" autoplay loop playsinline controls \(isMuted ? "muted" : "")></video></body></html>
-        """
-        webView.loadHTMLString(html, baseURL: nil)
+    func updateUIView(_ view: UIView, context: Context) {
+        context.coordinator.player?.setMuted(muted: isMuted)
+    }
+
+    static func dismantleUIView(_ view: UIView, coordinator: Coordinator) {
+        coordinator.player?.close()
+        coordinator.player = nil
     }
 }

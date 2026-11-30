@@ -127,6 +127,18 @@ class SettingsStoreTest {
         }
 
     @Test
+    fun theNativeIosReaderIsOffUntilChosenAndAChoiceIsKept() =
+        runTest {
+            val dataStore = backgroundScope.dataStore()
+            assertEquals(false, SettingsStore(dataStore).settings.first().usePlatformNativeUi)
+
+            SettingsStore(dataStore).setUsePlatformNativeUi(true)
+            assertEquals(true, SettingsStore(dataStore).settings.first().usePlatformNativeUi)
+            SettingsStore(dataStore).setUsePlatformNativeUi(false)
+            assertEquals(false, SettingsStore(dataStore).settings.first().usePlatformNativeUi)
+        }
+
+    @Test
     fun everyCatalogModeSurvivesAStoreWrapperRecreation() =
         runTest {
             val dataStore = backgroundScope.dataStore()
