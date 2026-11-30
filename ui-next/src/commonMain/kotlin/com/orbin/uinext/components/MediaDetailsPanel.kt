@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.orbin.uinext.resources.Res
 import com.orbin.uinext.resources.media_details_hide
 import com.orbin.uinext.resources.media_details_show
+import com.orbin.uinext.tokens.OrbinRadius
 import com.orbin.uinext.tokens.OrbinType
 import org.jetbrains.compose.resources.stringResource
 
@@ -97,8 +98,8 @@ fun MediaDetailsPanel(
                     .testTag("media-details-handle")
                     .heightIn(min = 48.dp)
                     .padding(vertical = 6.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(reader.background.copy(alpha = 0.82f))
+                    .clip(RoundedCornerShape(OrbinRadius.pill))
+                    .background(reader.surfaceVariant)
                     .clickable(role = Role.Button) { change(!currentOpen) }
                     .padding(horizontal = 16.dp, vertical = 10.dp),
         )
@@ -107,8 +108,8 @@ fun MediaDetailsPanel(
                 Modifier
                     .testTag("media-details-panel")
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                    .background(reader.background.copy(alpha = 0.94f))
+                    .clip(RoundedCornerShape(topStart = OrbinRadius.sheet, topEnd = OrbinRadius.sheet))
+                    .background(reader.background)
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
