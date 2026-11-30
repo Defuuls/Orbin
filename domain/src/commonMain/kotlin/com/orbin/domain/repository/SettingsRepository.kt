@@ -144,4 +144,9 @@ interface SettingsRepository {
 
     /** Saves the Android reader preferences (general, feed layout, posts, filters and the rest). */
     suspend fun setAndroidReaderSettings(settings: AndroidReaderSettings) {}
+    /** iOS native reader: see [com.orbin.core.model.AppSettings.nativeLaunchBoard]. */
+    suspend fun setNativeLaunchBoard(value: String) {}
+
+    /** iOS native reader: see [com.orbin.core.model.AppSettings.swipeAnywhereToGoBack]. */
+    suspend fun setSwipeAnywhereToGoBack(enabled: Boolean) {}
 }

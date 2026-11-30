@@ -302,6 +302,12 @@ class SettingsStore(
 
     override suspend fun setAndroidReaderSettings(settings: AndroidReaderSettings) {
         edit { it[Keys.androidReaderSettings] = playbackJson.encodeToString(settings) }
+    override suspend fun setNativeLaunchBoard(value: String) {
+        edit { it[Keys.nativeLaunchBoard] = value }
+    }
+
+    override suspend fun setSwipeAnywhereToGoBack(enabled: Boolean) {
+        edit { it[Keys.swipeAnywhereToGoBack] = enabled }
     }
 
     private suspend fun initializePrivacyDefaults() {
@@ -335,24 +341,8 @@ class SettingsStore(
             askBeforePhotos = this[Keys.askBeforePhotos] ?: false,
             showSavedMediaTab = this[Keys.showSavedMediaTab] ?: true,
             fullscreenAutoAdvance = this[Keys.fullscreenAutoAdvance] ?: false,
-            hiddenThreadPatterns =
-                this[Keys.hiddenThreadPatterns]?.let {
-                    runCatching {
-                        playbackJson.decodeFromString<List<String>>(
-                            it,
-                        )
-                    }.getOrNull()
-                }
-                    ?: emptyList(),
-            postFilterRules =
-                this[Keys.postFilterRules]?.let {
-                    runCatching {
-                        playbackJson.decodeFromString<List<PostFilterRule>>(
-                            it,
-                        )
-                    }.getOrNull()
-                }
-                    ?: emptyList(),
+            hiddenThreadPatterns = hiddenThreadPatterns(),
+            postFilterRules = postFilterRules(),
             playbackPreferences = playbackPreferences(),
             hideNsfwBoards = this[Keys.hideNsfwBoards] ?: false,
             coverViolentMedia = this[Keys.coverViolentMedia] ?: true,
@@ -400,7 +390,19 @@ class SettingsStore(
             apolloSwipeConfig = storedApolloSwipeConfig() ?: ApolloSwipeConfig(),
             swipeSettings = swipeSettings(),
             androidReader = androidReaderSettings(),
+            nativeLaunchBoard = this[Keys.nativeLaunchBoard] ?: "",
+            swipeAnywhereToGoBack = this[Keys.swipeAnywhereToGoBack] ?: false,
         ).withLook(this)
+
+    private fun Preferences.hiddenThreadPatterns(): List<String> =
+        this[Keys.hiddenThreadPatterns]?.let { encoded ->
+            runCatching { playbackJson.decodeFromString<List<String>>(encoded) }.getOrNull()
+        } ?: emptyList()
+
+    private fun Preferences.postFilterRules(): List<PostFilterRule> =
+        this[Keys.postFilterRules]?.let { encoded ->
+            runCatching { playbackJson.decodeFromString<List<PostFilterRule>>(encoded) }.getOrNull()
+        } ?: emptyList()
 
     /** The Android look: the night timer, a picked color, fonts and saved themes. */
     private fun AppSettings.withLook(prefs: Preferences): AppSettings =
@@ -493,6 +495,8 @@ class SettingsStore(
         val apolloSwipeConfig = stringPreferencesKey("apollo_swipe_config")
         val swipeSettings = stringPreferencesKey("swipe_settings")
         val androidReaderSettings = stringPreferencesKey("android_reader_settings")
+        val nativeLaunchBoard = stringPreferencesKey("native_launch_board")
+        val swipeAnywhereToGoBack = booleanPreferencesKey("swipe_anywhere_to_go_back")
     }
 }
 
