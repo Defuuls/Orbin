@@ -136,7 +136,7 @@ private class RichTextBuilder {
         val start = out.length
         out.append(value)
         bareUrl.findAll(value).forEach { match ->
-            val url = match.value.trimEnd(*trailingPunctuation)
+            val url = match.value.trimEnd { it in TRAILING_PUNCTUATION }
             val target = if (url.startsWith("www.", ignoreCase = true)) "https://$url" else url
             spans += ApolloTextSpan(start + match.range.first, url.length, "link", target)
         }
@@ -163,7 +163,7 @@ private fun styleKind(style: InlineStyle): String? =
     }
 
 private val bareUrl = Regex("""(?i)\b(?:https?://|www\.)[^\s<>"']+""")
-private val trailingPunctuation = charArrayOf('.', ',', ';', ':', '!', '?', ')', ']')
+private const val TRAILING_PUNCTUATION = ".,;:!?)]"
 
 private const val MINUTE_MILLIS = 60_000L
 private const val MINUTES_PER_HOUR = 60L
