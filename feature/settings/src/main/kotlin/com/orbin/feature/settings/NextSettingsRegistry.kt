@@ -93,6 +93,7 @@ private class Rows(
      */
     val texts = mutableMapOf<String, (String) -> Unit>()
 
+    @Suppress("LongMethod")
     fun appearanceExtras(
         settings: AppSettings,
         vm: SettingsViewModel,
