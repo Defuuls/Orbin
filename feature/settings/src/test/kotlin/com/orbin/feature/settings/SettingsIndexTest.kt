@@ -130,6 +130,7 @@ class SettingsIndexTest {
         assertThat(duplicates).isEmpty()
     }
 
+    @Suppress("LongMethod")
     @Test
     fun `appearance includes brightness AMOLED catalog view and stable accent choices`() {
         val appearance = buildModel().groups.single { it.first == "Appearance" }.second
