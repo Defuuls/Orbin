@@ -221,6 +221,12 @@ data class AppSettings(
     val syncDynamicColor: Boolean = true,
     /** iOS Apollo for Reddit 4-slot swipe gesture configuration. */
     val apolloSwipeConfig: ApolloSwipeConfig = ApolloSwipeConfig(),
+    /**
+     * Shared swipe and long-press configuration for both platform UIs: separate sets for posts and
+     * replies. Saved installs that only have [apolloSwipeConfig] are migrated by
+     * [migrateSwipeSettings]; see `SwipeActions.kt`.
+     */
+    val swipeSettings: SwipeSettings = SwipeSettings.Default,
     /** Feature flag enabling platform-native Sync (Android) and Apollo (iOS) UIs by default. */
     val usePlatformNativeUi: Boolean = true,
 ) {
