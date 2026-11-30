@@ -529,7 +529,7 @@ private struct ApolloSettingsView: View {
                     get: { ApolloLiveController.shared.isApolloEnabled() },
                     set: { ApolloLiveController.shared.setApolloEnabled(enabled: $0) }
                 )) {
-                    apolloSettingLabel("Apollo for Reddit UI", icon: "sparkles", color: .blue)
+                    apolloSettingLabel("Native iOS reader", icon: "sparkles", color: .blue)
                 }
                 Toggle(isOn: $compactMode) {
                     apolloSettingLabel("Compact Posts", icon: "textformat.size", color: .indigo)

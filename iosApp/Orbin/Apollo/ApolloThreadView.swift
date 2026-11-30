@@ -62,7 +62,6 @@ struct ApolloThreadView: View {
     @State private var collapsedPostIds: Set<Int64> = []
     @State private var selectedTextForCopy: String?
     @State private var presentedMedia: ApolloPresentedMedia?
-    @State private var presentedLink: URL?
     @State private var jumpButtonOffset: CGSize = .zero
 
     private var visiblePosts: [(post: ApolloPostNode, hiddenChildren: Int)] {
@@ -200,16 +199,14 @@ struct ApolloThreadView: View {
             }
         }
         .fullScreenCover(item: $presentedMedia) { media in
-            ApolloMediaViewer(url: media.url, isVideo: media.isVideo) {
+            ApolloMediaViewer(
+                url: media.url,
+                isVideo: media.isVideo,
+                providerId: providerId,
+                boardCode: boardCode,
+                threadId: threadId
+            ) {
                 presentedMedia = nil
-            }
-        }
-        .sheet(isPresented: Binding(
-            get: { presentedLink != nil },
-            set: { if !$0 { presentedLink = nil } }
-        )) {
-            if let link = presentedLink {
-                ApolloSafariView(url: link)
             }
         }
         .sheet(isPresented: Binding(
@@ -287,7 +284,7 @@ private struct ApolloPostRow: View {
                             onOpenMedia(url, post.isVideo)
                         } label: {
                             ZStack(alignment: .bottomTrailing) {
-                                AsyncImage(url: url) { phase in
+                                OrbinRemoteImage(url: url) { phase in
                                     switch phase {
                                     case let .success(image):
                                         image

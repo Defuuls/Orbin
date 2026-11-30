@@ -305,7 +305,7 @@ class SettingsStore(
                 SharpPreviewsMode.entries.firstOrNull { it.name == this[Keys.sharpPreviews] }
                     ?: SharpPreviewsMode.WIFI_ONLY,
             videoCacheMegabytes = this[Keys.videoCacheMegabytes] ?: DEFAULT_VIDEO_CACHE_MEGABYTES,
-            usePlatformNativeUi = this[Keys.usePlatformNativeUi] ?: true,
+            usePlatformNativeUi = this[Keys.usePlatformNativeUi] ?: false,
             syncViewMode =
                 SyncViewMode.entries.firstOrNull {
                     it.name == this[Keys.syncViewMode]

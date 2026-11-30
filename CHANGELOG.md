@@ -9,18 +9,18 @@ All notable changes to Orbin are documented here. The format is based on
 ## [226-Andradite] - 2026-11-29
 
 ### Changed
-- Platform-native UIs (`usePlatformNativeUi`) are now enabled by default on Android (Sync for Reddit Material 3 Expressive) and iOS (Apollo for Reddit SwiftUI/UIKit), with a toggle in Settings to switch back to Orbin Plus at any time.
+- Platform-native UIs (`usePlatformNativeUi`) are now enabled by default on Android (Material 3 Expressive) and iOS (native SwiftUI/UIKit reader), with a toggle in Settings to switch back to Orbin Plus at any time.
 
 ### Added
-- Reactive iOS root view controller switching via `ApolloLiveController.observeApolloEnabled` and an "Apollo for Reddit UI" toggle in `ApolloSettingsView`.
+- Reactive iOS root view controller switching, with a toggle for the native reader in its Settings tab.
 
 
 ## [225-Andesine] - 2026-11-29
 
 ### Added
-- Android Sync for Reddit UI mode (`:ui-sync`): opt-in Material 3 Expressive theme with dynamic color, all 6 Sync view modes (`Cards`, `Full-height cards`, `Slides`, `Compact`, `Smaller cards`, `List`), sliding drawer, navigation rail, FAB actions, and thread comment-nav bar.
-- iOS Apollo for Reddit UI mode (`ApolloRootView`, `ApolloThreadView`, `ApolloMediaViewer`, `ApolloSafariView`): opt-in 5-tab SwiftUI/UIKit experience with 4-slot customizable swipe gestures, Taptic Engine haptics, rainbow/ocean thread indent bars, and gesture media scrubber.
-- Settings → Appearance preference (`usePlatformNativeUi`, Sync layout/FAB/dynamic-color options, and Apollo 4-slot swipe configuration) persisted in DataStore while keeping Orbin Plus as the default.
+- Android Material 3 Expressive UI mode (`:ui-sync`): opt-in theme with dynamic color, all 6 view modes (`Cards`, `Full-height cards`, `Slides`, `Compact`, `Smaller cards`, `List`), sliding drawer, navigation rail, FAB actions, and thread comment-nav bar.
+- iOS native SwiftUI/UIKit reader: opt-in 5-tab experience with 4-slot customizable swipe gestures, haptics, rainbow/ocean thread indent bars, and gesture media scrubber.
+- Settings → Appearance preference (`usePlatformNativeUi`, Android layout/FAB/dynamic-color options, and the iOS 4-slot swipe configuration) persisted in DataStore while keeping Orbin Plus as the default.
 
 ### Fixed
 - Updated `ConnectionMigrationsIosTest` to assert `OrbinDatabase.VERSION` (`10`) after running `OrbinSchemaMigrations.all` on iOS.

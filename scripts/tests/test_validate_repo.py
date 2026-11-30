@@ -40,6 +40,61 @@ class ValidateRepoTest(unittest.TestCase):
             validate_repo.failures,
         )
 
+    def test_native_networking_refuses_swift_that_fetches_or_browses_by_itself(self) -> None:
+        sources = {
+            "iosApp/Orbin/Apollo/New.swift": (
+                "import WebKit\n"
+                "let task = URLSession.shared.dataTask(with: u)\n"
+                "AsyncImage(url: u)\n"
+                "let p = AVPlayer(url: u)\n"
+                "let s = SFSafariViewController(url: u)\n"
+                "UIApplication.shared.open(u)\n"
+                "let d = try? Data(contentsOf: u)\n"
+            ),
+        }
+
+        validate_repo.check_native_networking(sources)
+
+        rules = [failure.split(" uses ")[1].split(" ")[0] for failure in validate_repo.failures]
+        self.assertEqual(
+            ["async-image", "contents-of-url", "open-url", "safari", "system-player-url", "url-session", "web-view"],
+            rules,
+        )
+
+    def test_native_networking_ignores_comments_strings_tests_and_lookalike_names(self) -> None:
+        sources = {
+            "iosApp/Orbin/Apollo/Doc.swift": (
+                "/// Never URLSession or AsyncImage here.\n"
+                "/* WKWebView */ let label = \"Open in Safari: SFSafariViewController\"\n"
+                "func application(_ a: UIApplication, handleEventsForBackgroundURLSession id: String) {}\n"
+                "NavigationLink(destination: Detail()) { Text(\"x\") }\n"
+            ),
+            "iosApp/OrbinUITests/Smoke.swift": "let task = URLSession.shared.dataTask(with: u)\n",
+        }
+
+        validate_repo.check_native_networking(sources)
+
+        self.assertEqual([], validate_repo.failures)
+
+    def test_native_networking_allowlist_counts_are_exact_and_stale_entries_fail(self) -> None:
+        viewer = "iosApp/Orbin/Apollo/ApolloMediaViewer.swift"
+        sources = {
+            viewer: "let a = AVPlayer(url: ready)\nlet b = AVPlayer(url: other)\n",
+            "iosApp/Orbin/MediaConversion.swift": "// no longer reads the output\n",
+            "iosApp/Orbin/CloudSync.swift": "let a = try? Data(contentsOf: x)\nlet b = try? Data(contentsOf: y)\n",
+        }
+
+        validate_repo.check_native_networking(sources)
+
+        self.assertEqual(2, len(validate_repo.failures))
+        self.assertIn(f"{viewer} uses system-player-url 2x, but 1x is allowed", validate_repo.failures[0])
+        self.assertIn("MediaConversion.swift no longer uses system-player-url", validate_repo.failures[1])
+
+    def test_native_networking_passes_on_the_current_tree(self) -> None:
+        validate_repo.check_native_networking()
+
+        self.assertEqual([], validate_repo.failures)
+
     def test_privacy_hosts_ignores_tests_tooling_and_placeholders(self) -> None:
         sources = {
             "app/src/test/kotlin/ApiTest.kt": '"https://only-in-a-test.io/"',

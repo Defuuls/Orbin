@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.FormFactor
 import com.orbin.domain.repository.WhatsNewRepository
@@ -28,6 +29,7 @@ import com.orbin.uinext.components.LibraryNavigation
 import com.orbin.uinext.components.LocalLibraryNavigation
 import com.orbin.uinext.components.NextDestination
 import com.orbin.uinext.components.NextLoading
+import com.orbin.uinext.components.NextPalette
 import com.orbin.uinext.components.NextPlatform
 import com.orbin.uinext.components.NextTheme
 import com.orbin.uinext.components.OrbinAdaptiveNavigation
@@ -92,13 +94,7 @@ fun OrbinApp(
         }
     }
     val fontScale = rememberSystemFontScale()
-    val dark =
-        when (settings.themeMode) {
-            AppThemeMode.SYSTEM -> isSystemInDarkTheme()
-            AppThemeMode.LIGHT -> false
-            AppThemeMode.DARK -> true
-        }
-    val palette = canonicalNextPalette(dark, settings.amoled, settings.accentTheme.name)
+    val palette = readerPalette(settings)
     val lightIcons = lightStatusBarIcons(backStack.last(), palette.dark, firstRun.needed, lockState)
     SideEffect { onStatusBarAppearance(lightIcons) }
     // Every link goes through one handler, as on Android; "Open in browser" keeps the system's.
@@ -362,4 +358,16 @@ private fun LockCover(
     Box(Modifier.fillMaxSize().background(reader.background).pointerInput(Unit) {}) {
         if (state.locked) LockScreen(message = state.message, unlocking = state.unlocking, onUnlock = { lock.unlock() })
     }
+}
+
+/** The reader's colors for [settings]: its theme mode (following the system's when asked), AMOLED and accent. */
+@Composable
+internal fun readerPalette(settings: AppSettings): NextPalette {
+    val dark =
+        when (settings.themeMode) {
+            AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+            AppThemeMode.LIGHT -> false
+            AppThemeMode.DARK -> true
+        }
+    return canonicalNextPalette(dark, settings.amoled, settings.accentTheme.name)
 }

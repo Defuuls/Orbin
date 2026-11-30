@@ -217,6 +217,7 @@ object ApolloLiveController {
                 onResult(emptyList())
                 return@launch
             }
+            NativeUiThreads.remember(thread)
             val mapped =
                 thread.allPosts.mapIndexed { index, post ->
                     val media = post.attachments.firstOrNull()

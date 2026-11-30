@@ -220,7 +220,7 @@ class SettingsRowsTest {
             appearance.map { it.id },
         )
         assertEquals(
-            listOf("Theme", "AMOLED black", "Apollo for Reddit UI", "Catalog view", "Sharp previews"),
+            listOf("Theme", "AMOLED black", NATIVE_READER_LABEL, "Catalog view", "Sharp previews"),
             appearance.map { it.label },
         )
         val catalog = appearance.single { it.id == SettingIds.CATALOG_MODE }

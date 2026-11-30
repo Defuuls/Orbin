@@ -100,13 +100,27 @@ internal fun WebPageDestination(
     route: Route.WebPage,
     external: UriHandler,
 ) {
-    val page = rememberInAppWebPage(route.url)
-    val current = { page.chrome.url.ifBlank { route.url } }
+    InAppBrowserScreen(route.url, onClose = { browser.back() }, external = external)
+}
+
+/**
+ * The in-app browser for [url], closed with [onClose]. The Compose reader shows it as a page of its
+ * navigation; the native reader presents it over its own screens, so both get the same hardened
+ * web view, link rule and frame.
+ */
+@Composable
+internal fun InAppBrowserScreen(
+    url: String,
+    onClose: () -> Unit,
+    external: UriHandler,
+) {
+    val page = rememberInAppWebPage(url)
+    val current = { page.chrome.url.ifBlank { url } }
     BrowserScreen(
         state = page.chrome,
         actions =
             BrowserActions(
-                onClose = { browser.back() },
+                onClose = onClose,
                 onReload = page::reload,
                 onBack = page::goBack,
                 onForward = page::goForward,

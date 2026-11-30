@@ -329,6 +329,69 @@ def check_privacy_hosts(sources: dict[str, str] | None = None, policy: str | Non
             fail("privacy-hosts", f"{host} (in {rel}) is not listed in PRIVACY.md under 'Who the app talks to'")
 
 
+# The native iOS reader draws in Swift and fetches nothing itself: images, video, saves and links
+# go through Kotlin (app-ios NativeUiBridge.kt), which keeps the app's encrypted DNS, strict-DNS
+# media policy, identification, download rules and link rule. Each rule is an API that would let a
+# Swift screen go around that. Only the shipped app is scanned; tests may use anything.
+NATIVE_SWIFT_ROOT = "iosApp/Orbin/"
+NATIVE_NETWORK_RULES = {
+    "url-session": re.compile(r"\bURLSession\b"),
+    "async-image": re.compile(r"\bAsyncImage\b"),
+    "system-player-url": re.compile(r"\b(?:AVPlayer|AVPlayerItem|AVURLAsset)\s*\(\s*url\s*:"),
+    "safari": re.compile(r"\bSFSafariViewController\b|\bimport\s+SafariServices\b"),
+    "web-view": re.compile(r"\bWKWebView\b|\bimport\s+WebKit\b"),
+    "open-url": re.compile(r"\bUIApplication\.shared\.open\s*\(|\.openURL\b|\bLink\s*\("),
+    "contents-of-url": re.compile(r"\b(?:Data|String|NSData)\s*\(\s*contentsOf\s*:"),
+}
+# (file, rule) -> (exact count, why it is safe). A new use, or a use going away, fails the check.
+NATIVE_NETWORK_ALLOWED = {
+    ("iosApp/Orbin/Apollo/ApolloMediaViewer.swift", "system-player-url"): (
+        1,
+        "plays only the address NativeUiMedia.preparePlayback cleared: the media policy's, or a staged local copy",
+    ),
+    ("iosApp/Orbin/MediaConversion.swift", "system-player-url"): (1, "reads the local file it just converted"),
+    ("iosApp/Orbin/CloudSync.swift", "contents-of-url"): (2, "reads the app's own executable and provisioning profile"),
+}
+SWIFT_STRING = re.compile(r'"(?:\\.|[^"\\\n])*"')
+SWIFT_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+SWIFT_LINE_COMMENT = re.compile(r"//[^\n]*")
+
+
+def swift_code(text: str) -> str:
+    """[text] without comments or string literals, so prose and messages never count as calls."""
+    text = SWIFT_BLOCK_COMMENT.sub(" ", text)
+    text = SWIFT_STRING.sub('""', text)
+    return SWIFT_LINE_COMMENT.sub(" ", text)
+
+
+def check_native_networking(sources: dict[str, str] | None = None) -> None:
+    """The shipped Swift sources use no networking or browsing API outside the allowlist."""
+    if sources is None:
+        tracked = subprocess.check_output(["git", "ls-files", f"{NATIVE_SWIFT_ROOT}*.swift"], cwd=ROOT, text=True)
+        sources = {rel: read(rel) for rel in tracked.splitlines()}
+    seen: dict[tuple[str, str], int] = {}
+    for rel, text in sorted(sources.items()):
+        if not rel.startswith(NATIVE_SWIFT_ROOT) or not rel.endswith(".swift"):
+            continue
+        code = swift_code(text)
+        for rule, pattern in NATIVE_NETWORK_RULES.items():
+            count = len(pattern.findall(code))
+            if count:
+                seen[(rel, rule)] = count
+    for (rel, rule), count in sorted(seen.items()):
+        allowed = NATIVE_NETWORK_ALLOWED.get((rel, rule))
+        if allowed is None:
+            fail(
+                "native-networking",
+                f"{rel} uses {rule} ({count}x): fetch and open links through Kotlin's NativeUiMedia / NativeUiLinks",
+            )
+        elif allowed[0] != count:
+            fail("native-networking", f"{rel} uses {rule} {count}x, but {allowed[0]}x is allowed ({allowed[1]})")
+    for (rel, rule), (count, _) in sorted(NATIVE_NETWORK_ALLOWED.items()):
+        if (rel, rule) not in seen and rel in sources:
+            fail("native-networking", f"{rel} no longer uses {rule}: remove its allowlist entry")
+
+
 MIRROR_FILE = "gradle/maven-central-mirror.txt"
 # Each Gradle settings file whose repositories must try the mirror before Maven Central.
 MIRROR_SETTINGS = ("settings.gradle.kts", "build-logic/settings.gradle.kts")
@@ -408,6 +471,7 @@ def main() -> int:
     check_emulator_options()
     check_tracked_hygiene()
     check_privacy_hosts()
+    check_native_networking()
     check_maven_mirror()
 
     for note in notes:
