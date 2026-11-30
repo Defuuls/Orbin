@@ -103,9 +103,9 @@ class SettingsIndexTest {
                 "Sharp previews",
                 "Accent color",
                 "Material You dynamic color",
-                "Sync view mode",
-                "Sync navigation style",
-                "Sync FAB long-press",
+                "Native view mode",
+                "Native navigation style",
+                "Native action button long-press",
             ).inOrder()
         assertThat(appearance.map { it.id })
             .containsExactly(

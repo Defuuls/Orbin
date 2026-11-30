@@ -62,7 +62,7 @@
     <text x="60" y="360" text-anchor="middle" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="11" font-weight="700">/tech/</text>
     <text x="94" y="360" fill="#CAC4D0" font-family="system-ui, sans-serif" font-size="11">BBWChan · 18m</text>
     <text x="34" y="386" fill="#E6E0E9" font-family="system-ui, sans-serif" font-size="14" font-weight="600">Material 3 Expressive dynamic color tokens</text>
-    <text x="34" y="408" fill="#938F99" font-family="system-ui, sans-serif" font-size="12">All 6 Sync view modes: Cards, Slides, Compact…</text>
+    <text x="34" y="408" fill="#938F99" font-family="system-ui, sans-serif" font-size="12">All 6 view modes: Cards, Slides, Compact…</text>
     <text x="34" y="446" fill="#CAC4D0" font-family="system-ui, sans-serif" font-size="11">💬 64   🖼 9</text>
 
     <!-- Sync Rounded-Square FAB -->

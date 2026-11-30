@@ -319,9 +319,9 @@ private fun appearanceAndPrivacyRows(settings: AppSettings): List<SettingItem> =
         toggle(SettingIds.AMOLED, "AMOLED black", settings.amoled),
         toggle(
             "usePlatformNativeUi",
-            "Apollo for Reddit UI",
+            "Native iOS interface",
             settings.usePlatformNativeUi,
-            hint = "Use the native SwiftUI/UIKit Apollo experience on iOS",
+            hint = "Use the native SwiftUI interface on iOS",
         ),
         SettingItem(
             id = SettingIds.CATALOG_MODE,

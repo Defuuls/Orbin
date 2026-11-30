@@ -6,6 +6,10 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- iOS: the native interface's Settings tab now shows the shared Orbin settings (theme, AMOLED black, accent, catalog view, sharp previews, hide NSFW, cover violent and NSFW media, app lock, screen privacy, encrypted DNS, history, playback defaults, saved files, thread reading, clear activity and About), written through the same settings store, so they no longer require turning the native interface off. Backup, iCloud sync, filters, feed columns, per-site playback and cache clearing stay in the full settings behind a "More settings" row.
+- Settings labels no longer name other apps: "Apollo for Reddit UI" is now "Native iOS interface", and Android's "Sync view mode", "Sync navigation style" and "Sync FAB long-press" are now "Native view mode", "Native navigation style" and "Native action button long-press".
+
 ## [226-Andradite] - 2026-11-29
 
 ### Changed

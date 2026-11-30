@@ -105,7 +105,7 @@ private class Rows(
         ),
         choice(
             "syncViewMode",
-            "Sync view mode",
+            "Native view mode",
             com.orbin.core.model.SyncViewMode.entries,
             settings.syncViewMode,
             { it.label },
@@ -113,7 +113,7 @@ private class Rows(
         ),
         choice(
             "syncNavigationStyle",
-            "Sync navigation style",
+            "Native navigation style",
             com.orbin.core.model.SyncNavigationStyle.entries,
             settings.syncNavigationStyle,
             { it.label },
@@ -121,7 +121,7 @@ private class Rows(
         ),
         choice(
             "syncFabAction",
-            "Sync FAB long-press",
+            "Native action button long-press",
             com.orbin.core.model.SyncFabAction.entries,
             settings.syncFabAction,
             { it.label },
