@@ -236,6 +236,8 @@ private fun SyncFeedCollectionBody(
                 onPeek = onPeek,
                 boardIconSlot = boardIconSlot,
                 withMenu = withMenu,
+                modifier = modifier,
+                chrome = chrome,
             )
         }
         val held = peeking
@@ -259,6 +261,8 @@ private fun FeedLayout(
     onPeek: ((SyncFeedItem, Boolean) -> Unit)?,
     boardIconSlot: (@Composable (SyncFeedItem, Modifier) -> Unit)?,
     withMenu: @Composable (SyncFeedItem, @Composable () -> Unit) -> Unit,
+    modifier: Modifier,
+    chrome: SyncFeedChrome,
 ) {
     when (style) {
         SyncFeedStyle.SLIDES -> {
