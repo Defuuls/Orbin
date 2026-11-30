@@ -79,13 +79,20 @@ private val SyncExpressiveShapes =
         extraLarge = RoundedCornerShape(28.dp),
     )
 
+private val LocalSyncThemeInstalled = staticCompositionLocalOf { false }
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SyncTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     config: SyncThemeConfig = SyncThemeConfig(),
+    explicitOverride: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    if (LocalSyncThemeInstalled.current && !explicitOverride) {
+        content()
+        return
+    }
     val context = LocalContext.current
     val systemContrast = readSystemContrast(context)
 
@@ -128,7 +135,10 @@ fun SyncTheme(
     val motionScheme =
         if (config.expressiveMotion) MotionScheme.expressive() else MotionScheme.standard()
 
-    CompositionLocalProvider(LocalSyncExtendedColors provides extended) {
+    CompositionLocalProvider(
+        LocalSyncExtendedColors provides extended,
+        LocalSyncThemeInstalled provides true,
+    ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = motionScheme,

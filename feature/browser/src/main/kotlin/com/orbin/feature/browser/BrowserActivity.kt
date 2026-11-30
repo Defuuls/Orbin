@@ -14,7 +14,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.orbin.core.common.link.InAppBrowser
 import com.orbin.core.common.link.SafeExternalLinks
 import com.orbin.domain.link.LinkPolicy
-import com.orbin.uinext.components.NextTheme
 import com.orbin.uinext.screens.BrowserActions
 import com.orbin.uinext.screens.BrowserScreen
 
@@ -47,7 +46,10 @@ class BrowserActivity : ComponentActivity() {
         webView = view
         if (savedInstanceState == null || view.restoreState(savedInstanceState) == null) view.loadUrl(start)
         setContent {
-            NextTheme(darkTheme = appearance.dark, amoled = appearance.amoled) {
+            com.orbin.uisync.theme.SyncTheme(
+                darkTheme = appearance.dark,
+                config = com.orbin.uisync.theme.SyncThemeConfig(amoled = appearance.amoled),
+            ) {
                 BackHandler(enabled = page.chrome.canGoBack) { view.goBack() }
                 BrowserScreen(
                     state = page.chrome,

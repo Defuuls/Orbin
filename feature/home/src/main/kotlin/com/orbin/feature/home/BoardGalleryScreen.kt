@@ -1,30 +1,65 @@
 package com.orbin.feature.home
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Casino
+import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.Button
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbin.core.model.Board
+import com.orbin.core.model.isWideWindow
 import com.orbin.core.model.matchesFilterTokens
-import com.orbin.feature.home.R
 import com.orbin.provider.api.parseThreadLink
-import com.orbin.uinext.components.NextTheme
 import com.orbin.uinext.components.OpenThreadLinkDialog
-import com.orbin.uinext.components.PlatformSegments
-import com.orbin.uinext.screens.BoardTile
-import com.orbin.uinext.screens.BoardsScreen
+import com.orbin.uisync.components.SyncDestination
+import com.orbin.uisync.components.SyncScaffold
+import com.orbin.uisync.theme.SyncTheme
 
 /**
- * Boards destination: Next-styled tile grid with DestinationPill chrome.
- *
- * Following includes boards chosen in first run and later in this directory. Tapping a tile opens
- * that board; Surprise me picks one at random.
+ * Sync for Reddit Material 3 Expressive Boards directory on Android.
  */
 @Composable
 fun BoardGalleryScreen(
@@ -44,7 +79,10 @@ fun BoardGalleryScreen(
     watchedBadge: Int = 0,
     onOpenThread: ((provider: String, board: String, thread: Long, title: String) -> Unit)? = null,
 ) {
+    @Suppress("UNUSED_VARIABLE")
+    val unusedParams = Triple(hideRailOnScroll, onChromeVisibleChange, onOpenDownloads)
     var linkDialog by rememberSaveable { mutableStateOf(false) }
+    var filterQuery by rememberSaveable { mutableStateOf("") }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val providerId by viewModel.providerId.collectAsStateWithLifecycle()
     val followed by viewModel.followedBoards.collectAsStateWithLifecycle()
@@ -56,83 +94,204 @@ fun BoardGalleryScreen(
     }
 
     val visibleBoards =
-        remember(uiState, providerId, settings.nsfwContentHidden) {
-            (uiState as? HomeUiState.Success)
-                ?.takeIf { it.providerId == providerId }
-                ?.boards
-                ?.filterNot { board -> settings.nsfwContentHidden && board.isNsfw }
-                // The permanent filter, with no reader tags on top of it.
-                ?.filterNot { board -> board.matchesFilterTokens(emptySet()) }
-                .orEmpty()
-        }
-
-    val tiles =
-        remember(visibleBoards, followed, favorites, providerId) {
-            visibleBoards.map { board ->
-                BoardTile(
-                    id = board.id.value,
-                    path = "/${board.id.value}/",
-                    title = board.title,
-                    nsfw = board.isNsfw,
-                    followed = followed.contains(providerId, board.id.value),
-                    favorite = favorites.contains(providerId, board.id.value),
-                    site = providerId,
-                )
+        remember(uiState, providerId, settings.nsfwContentHidden, filterQuery) {
+            val base =
+                (uiState as? HomeUiState.Success)
+                    ?.takeIf { it.providerId == providerId }
+                    ?.boards
+                    ?.filterNot { board -> settings.nsfwContentHidden && board.isNsfw }
+                    ?.filterNot { board -> board.matchesFilterTokens(emptySet()) }
+                    .orEmpty()
+            val query = filterQuery.trim()
+            if (query.isEmpty()) {
+                base
+            } else {
+                base.filter {
+                    it.id.value.contains(query, ignoreCase = true) ||
+                        it.title.contains(query, ignoreCase = true)
+                }
             }
         }
 
-    NextTheme {
-        BoardsScreen(
-            onOpenLink = onOpenThread?.let { { linkDialog = true } },
-            downloadBadge = downloadBadge,
-            boards = tiles,
-            headerContent = {
-                if (viewModel.sites.size > 1) {
-                    PlatformSegments(
-                        labels = viewModel.sites.map { it.label },
-                        selected = viewModel.sites.indexOfFirst { it.id == providerId },
-                        onSelect = { index -> viewModel.selectSite(viewModel.sites[index].id) },
-                        compact = true,
-                    )
+    val density = LocalDensity.current
+    val widthDp = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val wideWindow = isWideWindow(widthDp)
+
+    SyncTheme {
+        SyncScaffold(
+            title = "Boards",
+            modifier = modifier,
+            selectedDestination = SyncDestination.BOARDS,
+            savedBadgeCount = watchedBadge + downloadBadge,
+            wideWindow = wideWindow,
+            onSelectDestination = { destination ->
+                when (destination) {
+                    SyncDestination.POSTS -> onOpenFeed?.invoke()
+                    SyncDestination.BOARDS -> Unit
+                    SyncDestination.SEARCH -> onOpenSearch?.invoke()
+                    SyncDestination.SAVED -> (onOpenSaved ?: onOpenLibrary)?.invoke()
+                    SyncDestination.SETTINGS -> onOpenSettings?.invoke()
                 }
             },
-            onFollowBoard = { board, checked ->
-                viewModel.setFollowed(board.id, checked, board.site ?: providerId)
+            actions = {
+                if (visibleBoards.isNotEmpty()) {
+                    IconButton(onClick = { visibleBoards.randomOrNull()?.let(openBoard) }) {
+                        Icon(Icons.Outlined.Casino, contentDescription = "Random board")
+                    }
+                }
+                if (onOpenThread != null) {
+                    IconButton(onClick = { linkDialog = true }) {
+                        Icon(Icons.Outlined.Link, contentDescription = "Open thread link")
+                    }
+                }
+                if (onOpenSettings != null) {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Outlined.Settings, contentDescription = "Settings")
+                    }
+                }
             },
-            onFavoriteBoard = { board, checked -> viewModel.setFavorite(board.id, checked, board.site ?: providerId) },
-            onOpenBoard = { tile ->
-                visibleBoards.firstOrNull { it.id.value == tile.id }?.let(openBoard)
-            },
-            onRandom =
-                if (visibleBoards.isEmpty()) {
-                    null
-                } else {
-                    { visibleBoards.randomOrNull()?.let(openBoard) }
-                },
-            onOpenFeed = onOpenFeed,
-            onOpenDownloads = onOpenDownloads,
-            onOpenSettings = onOpenSettings,
-            onOpenSearch = onOpenSearch,
-            onOpenSaved = onOpenSaved,
-            onOpenWatched = onOpenWatched,
-            onOpenLibrary = onOpenLibrary,
-            watchedBadge = watchedBadge,
-            hideRailOnScroll = hideRailOnScroll,
-            onChromeVisibleChange = onChromeVisibleChange,
-            emptyMessage =
-                when (val state = uiState) {
-                    HomeUiState.Loading -> stringResource(R.string.board_gallery_loading)
-                    is HomeUiState.Error -> state.message
-                    is HomeUiState.Success ->
-                        if (state.boards.isEmpty()) {
-                            stringResource(R.string.board_gallery_empty)
-                        } else {
-                            stringResource(R.string.board_gallery_filtered)
+        ) { innerPadding ->
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(horizontal = 12.dp),
+            ) {
+                OutlinedTextField(
+                    value = filterQuery,
+                    onValueChange = { filterQuery = it },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    placeholder = { Text("Filter boards…") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (filterQuery.isNotEmpty()) {
+                            IconButton(onClick = { filterQuery = "" }) {
+                                Icon(Icons.Outlined.Clear, contentDescription = "Clear")
+                            }
                         }
-                },
-            onRetry = if (uiState is HomeUiState.Error) viewModel::load else null,
-            modifier = modifier,
-        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                )
+
+                if (viewModel.sites.size > 1) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(viewModel.sites, key = { it.id }) { site ->
+                            FilterChip(
+                                selected = site.id == providerId,
+                                onClick = { viewModel.selectSite(site.id) },
+                                label = { Text(site.label) },
+                            )
+                        }
+                    }
+                } else {
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                if (visibleBoards.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            val emptyText =
+                                when (val state = uiState) {
+                                    HomeUiState.Loading -> stringResource(R.string.board_gallery_loading)
+                                    is HomeUiState.Error -> state.message
+                                    is HomeUiState.Success ->
+                                        if (state.boards.isEmpty()) {
+                                            stringResource(R.string.board_gallery_empty)
+                                        } else {
+                                            stringResource(R.string.board_gallery_filtered)
+                                        }
+                                }
+                            Text(
+                                text = emptyText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (uiState is HomeUiState.Error) {
+                                Button(onClick = viewModel::load) {
+                                    Text("Retry")
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(visibleBoards, key = { "$providerId:${it.id.value}" }) { board ->
+                            val isFollowed = followed.contains(providerId, board.id.value)
+                            val isFavorite = favorites.contains(providerId, board.id.value)
+                            ElevatedCard(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { openBoard(board) },
+                                shape = RoundedCornerShape(16.dp),
+                            ) {
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "/${board.id.value}/",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                        Text(
+                                            text = board.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { viewModel.setFavorite(board.id, !isFavorite, providerId) },
+                                    ) {
+                                        Icon(
+                                            imageVector =
+                                                if (isFavorite) Icons.Outlined.Star else Icons.Outlined.StarOutline,
+                                            contentDescription = "Favorite",
+                                            tint =
+                                                if (isFavorite) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                        )
+                                    }
+                                    Spacer(Modifier.width(4.dp))
+                                    Switch(
+                                        checked = isFollowed,
+                                        onCheckedChange = { checked ->
+                                            viewModel.setFollowed(board.id, checked, providerId)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         if (linkDialog) {
             OpenThreadLinkDialog(
                 onDismiss = { linkDialog = false },

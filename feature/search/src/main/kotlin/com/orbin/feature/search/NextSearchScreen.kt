@@ -10,7 +10,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbin.core.model.SearchResult
-import com.orbin.uinext.components.NextTheme
 import com.orbin.uinext.screens.SearchRow
 import com.orbin.uinext.screens.SearchScreen
 import com.orbin.uinext.screens.SearchState
@@ -28,7 +27,7 @@ fun NextSearchScreen(
     var query by rememberSaveable { mutableStateOf("") }
     val byRow = remember(state) { (state as? SearchUiState.Results)?.results.orEmpty().associateBy { it.rowId } }
 
-    NextTheme {
+    com.orbin.uisync.theme.SyncTheme {
         val webProvider = viewModel.webSearchProvider
         val webBoards = viewModel.webSearchBoards
         val fallbackBoards =

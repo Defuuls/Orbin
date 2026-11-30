@@ -8,7 +8,6 @@ import androidx.compose.runtime.remember
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbin.core.model.AppThemeMode
-import com.orbin.uinext.components.NextTheme
 import com.orbin.uinext.components.canonicalNextPalette
 import com.orbin.uinext.screens.OnboardingBoard
 import com.orbin.uinext.screens.OnboardingBoards
@@ -42,7 +41,10 @@ fun OnboardingScreen(
             AppThemeMode.DARK -> true
         }
     val palette = canonicalNextPalette(dark, settings.amoled)
-    NextTheme(darkTheme = palette.dark, amoled = palette.amoled, palette = palette) {
+    com.orbin.uisync.theme.SyncTheme(
+        darkTheme = palette.dark,
+        config = com.orbin.uisync.theme.SyncThemeConfig(amoled = palette.amoled),
+    ) {
         SharedOnboardingScreen(
             boards = remember(boards) { boards.toShared() },
             following = subscribed,

@@ -18,7 +18,6 @@ import com.orbin.domain.media.AllMediaUiState
 import com.orbin.media.image.MediaThumbnail
 import com.orbin.uinext.components.MessageScreen
 import com.orbin.uinext.components.NextPullToRefresh
-import com.orbin.uinext.components.NextTheme
 import com.orbin.uinext.components.mediaKindOf
 import com.orbin.uinext.screens.MediaCell
 import com.orbin.uinext.screens.MediaWallScreen
@@ -84,7 +83,7 @@ fun NextAllMediaContent(
     var actionsFor by remember { mutableStateOf<AllMediaItem?>(null) }
     val byId = remember(uiState.items) { uiState.items.associateBy { it.toCell().id } }
 
-    NextTheme {
+    com.orbin.uisync.theme.SyncTheme {
         // Nothing swept yet and nothing to show: the sweep itself is the content, so the progress
         // line has no grid to sit above.
         if (uiState.isInitialLoad) {
@@ -94,7 +93,7 @@ fun NextAllMediaContent(
                 where = wallTitle,
                 modifier = modifier,
             )
-            return@NextTheme
+            return@SyncTheme
         }
         if (cells.isEmpty()) {
             MessageScreen(
@@ -105,7 +104,7 @@ fun NextAllMediaContent(
                 where = wallTitle,
                 modifier = modifier,
             )
-            return@NextTheme
+            return@SyncTheme
         }
         NextPullToRefresh(
             isRefreshing = isRefreshing,

@@ -161,15 +161,12 @@ internal fun AppContent(
         platform = NextPlatform.ANDROID,
         showSavedMediaTab = settings.showSavedMediaTab,
     ) {
-        if (settings.usePlatformNativeUi) {
-            com.orbin.uisync.theme.SyncTheme(
-                darkTheme = nextPalette.dark,
-                config = syncConfig,
-                content = renderContent,
-            )
-        } else {
-            renderContent()
-        }
+        com.orbin.uisync.theme.SyncTheme(
+            darkTheme = nextPalette.dark,
+            config = syncConfig,
+            explicitOverride = true,
+            content = renderContent,
+        )
     }
 }
 

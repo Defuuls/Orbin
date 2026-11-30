@@ -26,10 +26,7 @@ import com.orbin.uinext.components.DownloadRow
 import com.orbin.uinext.components.DownloadTags
 import com.orbin.uinext.components.NextConfirmDialog
 import com.orbin.uinext.components.NextDestination
-import com.orbin.uinext.components.NextTheme
 import com.orbin.uinext.components.PlatformSegments
-import com.orbin.uinext.components.ReaderMenuItem
-import com.orbin.uinext.components.ReaderScaffold
 import com.orbin.uinext.screens.ReaderEmptyState
 import com.orbin.uinext.tokens.ReaderSpace
 
@@ -53,24 +50,39 @@ fun DownloadsScreen(
     val clearLabel = stringResource(R.string.downloads_clear_action)
     val title = stringResource(R.string.downloads_title)
 
-    NextTheme {
+    com.orbin.uisync.theme.SyncTheme {
         Column(Modifier.fillMaxSize()) {
-            ReaderScaffold(
+            com.orbin.uisync.components.SyncScaffold(
                 title = title,
                 modifier = Modifier.weight(1f),
-                destination = NextDestination.DOWNLOADS,
-                onDestination = onDestination,
-                onBack = onBack,
-                overflow =
-                    if (librarySelected || downloads.isEmpty()) {
-                        emptyList()
-                    } else {
-                        listOf(
-                            ReaderMenuItem(clearLabel) { showClearDialog = true },
-                        )
+                selectedDestination =
+                    com.orbin.uisync.components.SyncDestination.SAVED
+                        .takeIf { onDestination != null },
+                onSelectDestination =
+                    onDestination?.let { navigate ->
+                        { dest ->
+                            val nextDest =
+                                when (dest) {
+                                    com.orbin.uisync.components.SyncDestination.POSTS -> NextDestination.FEED
+                                    com.orbin.uisync.components.SyncDestination.BOARDS -> NextDestination.BOARDS
+                                    com.orbin.uisync.components.SyncDestination.SEARCH -> NextDestination.SEARCH
+                                    com.orbin.uisync.components.SyncDestination.SAVED -> NextDestination.SAVED
+                                    com.orbin.uisync.components.SyncDestination.SETTINGS -> NextDestination.SETTINGS
+                                }
+                            navigate(nextDest)
+                        }
                     },
-            ) { bottomPad ->
-                Column(Modifier.fillMaxSize()) {
+                onBack = onBack,
+                actions = {
+                    if (!librarySelected && downloads.isNotEmpty()) {
+                        androidx.compose.material3.TextButton(onClick = { showClearDialog = true }) {
+                            androidx.compose.material3.Text(clearLabel)
+                        }
+                    }
+                },
+            ) { innerPadding ->
+                val bottomPad = innerPadding.calculateBottomPadding()
+                Column(Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding())) {
                     PlatformSegments(
                         labels =
                             listOf(

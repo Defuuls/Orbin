@@ -2,6 +2,7 @@ package com.orbin.feature.board
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -15,7 +16,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -23,30 +23,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
-import androidx.paging.compose.itemKey
-import com.orbin.core.model.CatalogSort
 import com.orbin.core.model.isWideWindow
-import com.orbin.core.model.shouldLoadSharpPreview
 import com.orbin.core.reader.boardLabel
 import com.orbin.media.image.MediaThumbnail
 import com.orbin.uinext.components.FeedRow
 import com.orbin.uinext.components.NextDestination
 import com.orbin.uinext.components.NextPullToRefresh
-import com.orbin.uinext.components.NextTheme
 import com.orbin.uinext.components.ReaderBoardPicker
-import com.orbin.uinext.components.ReaderCatalogSearch
-import com.orbin.uinext.components.ReaderNavigation
-import com.orbin.uinext.components.ReaderScaffold
-import com.orbin.uinext.screens.BoardScreen
-import com.orbin.uinext.screens.BoardScreenActions
-import com.orbin.uinext.screens.BoardScreenState
-import com.orbin.uinext.screens.CatalogMode
-import com.orbin.uinext.screens.ReaderCatalogSkeleton
-import com.orbin.uinext.screens.ReaderEmptyState
-import com.orbin.uinext.screens.ReaderErrorState
 import com.orbin.uinext.screens.ReaderRefreshFailure
-import com.orbin.uinext.screens.catalogSortTabs
-import com.orbin.core.model.CatalogMode as StoredCatalogMode
 
 /** A paged catalog keeps its frame and loaded rows through refresh failures. */
 @Composable
@@ -132,18 +116,33 @@ fun NextBoardScreen(
     val failure = (load.failure ?: retainedRefreshFailure)?.catalogFailure()
     val browserUrl = picker.boardWebUrl(viewModel.providerId, viewModel.boardId)
 
-    NextTheme {
-        ReaderScaffold(
-            title = board,
+    com.orbin.uisync.theme.SyncTheme {
+        com.orbin.uisync.components.SyncScaffold(
+            title = "/$board/ — ${viewModel.title}",
             modifier = modifier,
-            destination = NextDestination.BOARDS,
-            onDestination = onDestination,
-            onBack = onBack.takeIf { onDestination == null },
-            drawAppBar = false,
-        ) {
-            Box(Modifier.fillMaxSize()) {
+            selectedDestination =
+                com.orbin.uisync.components.SyncDestination.BOARDS
+                    .takeIf { onDestination != null },
+            wideWindow = wide,
+            onSelectDestination =
+                onDestination?.let { navigate ->
+                    { dest ->
+                        val nextDest =
+                            when (dest) {
+                                com.orbin.uisync.components.SyncDestination.POSTS -> NextDestination.FEED
+                                com.orbin.uisync.components.SyncDestination.BOARDS -> NextDestination.BOARDS
+                                com.orbin.uisync.components.SyncDestination.SEARCH -> NextDestination.SEARCH
+                                com.orbin.uisync.components.SyncDestination.SAVED -> NextDestination.SAVED
+                                com.orbin.uisync.components.SyncDestination.SETTINGS -> NextDestination.SETTINGS
+                            }
+                        navigate(nextDest)
+                    }
+                },
+            onBack = onBack,
+        ) { innerPadding ->
+            Box(Modifier.fillMaxSize().padding(innerPadding)) {
                 NextPullToRefresh(isRefreshing = load.isRefreshing, onRefresh = threads::refresh) {
-                    if (settings.usePlatformNativeUi) {
+                    run {
                         val syncItems =
                             remember(matching, rows, byThreadId) {
                                 val list =
@@ -220,132 +219,7 @@ fun NextBoardScreen(
                                 }
                             },
                         )
-                        return@NextPullToRefresh
                     }
-                    BoardScreen(
-                        state =
-                            BoardScreenState(
-                                board = board,
-                                description = viewModel.title,
-                                itemCount = matching.size,
-                                rowAt = rowFor,
-                                rowKey = { index -> catalogItemKey(matching[index]) },
-                                sortLabel = catalogSort.label,
-                                sortTabs = catalogSortTabs(),
-                                selectedSortId = catalogSort.name,
-                                navigation = if (onBack != null) ReaderNavigation.BACK else ReaderNavigation.NONE,
-                                mode = mode,
-                                reloading = load.isRefreshing,
-                                wideWindow = wide,
-                                selectedRowId =
-                                    selectedThread?.let {
-                                        "${viewModel.providerId}/${viewModel.boardId}/$it"
-                                    },
-                            ),
-                        actions =
-                            BoardScreenActions(
-                                onSort = viewModel::cycleCatalogSort,
-                                onSelectSort = { id ->
-                                    runCatching { CatalogSort.valueOf(id) }.getOrNull()?.let(viewModel::setCatalogSort)
-                                },
-                                onNavigation = onBack ?: {},
-                                onPickBoard =
-                                    onOpenBoard?.let {
-                                        {
-                                            picker.refresh()
-                                            pickerVisible = true
-                                        }
-                                    },
-                                onSearch = {
-                                    searchVisible = !searchVisible
-                                    if (!searchVisible) query = ""
-                                },
-                                onOpenBrowser = browserUrl?.let { url -> { uriHandler.openUri(url) } },
-                                onOpenMedia = onOpenMedia?.let { open -> { open(viewModel.boardId) } },
-                                onOpenRow = { row ->
-                                    row.threadId()?.let { id ->
-                                        onOpenThread(
-                                            viewModel.providerId,
-                                            viewModel.boardId,
-                                            id,
-                                            byThreadId[id]?.originalPost?.subject ?: "No.$id",
-                                        )
-                                    }
-                                },
-                                onModeChange = { selected ->
-                                    viewModel.setCatalogMode(
-                                        when (selected) {
-                                            CatalogMode.LIST -> StoredCatalogMode.LIST
-                                            CatalogMode.GRID -> StoredCatalogMode.GRID
-                                            CatalogMode.CARD -> StoredCatalogMode.CARD
-                                        },
-                                    )
-                                },
-                                onReload = threads::refresh,
-                            ),
-                        headerContent =
-                            if (searchVisible) {
-                                {
-                                    ReaderCatalogSearch(query, { query = it }, {
-                                        query = ""
-                                        searchVisible = false
-                                    })
-                                }
-                            } else {
-                                null
-                            },
-                        stateContent =
-                            when (load.content) {
-                                BoardCatalogContent.LOADING -> {
-                                    { ReaderCatalogSkeleton(mode = mode, wideWindow = wide, showProgress = false) }
-                                }
-                                BoardCatalogContent.ERROR -> {
-                                    { ReaderErrorState(failure!!.readerCause, threads::retry) }
-                                }
-                                BoardCatalogContent.EMPTY -> {
-                                    {
-                                        ReaderEmptyState(
-                                            stringResource(R.string.next_board_empty),
-                                            stringResource(R.string.board_empty_hint),
-                                            threads::refresh,
-                                        )
-                                    }
-                                }
-                                BoardCatalogContent.CONTENT ->
-                                    if (matching.isEmpty()) {
-                                        {
-                                            ReaderEmptyState(
-                                                stringResource(R.string.board_no_matches),
-                                                stringResource(R.string.board_no_matches_hint),
-                                            )
-                                        }
-                                    } else {
-                                        null
-                                    }
-                            },
-                        thumbnail = { row, tileModifier ->
-                            row.threadId()?.let { id ->
-                                byThreadId[id]?.originalPost?.attachments?.firstOrNull()?.let { attachment ->
-                                    MediaThumbnail(
-                                        // The shared catalog slot owns spoiler reveal before composing media.
-                                        attachment = attachment.copy(isSpoiler = false),
-                                        fullResolution =
-                                            shouldLoadSharpPreview(
-                                                modeWantsSharp = mode.sharpensThumbnails,
-                                                setting = settings.sharpPreviews,
-                                                isMetered = isMetered,
-                                                isDataSaver = isDataSaver,
-                                                mediaType = attachment.type,
-                                                sizeBytes = attachment.sizeBytes,
-                                            ),
-                                        contentScale = ContentScale.Crop,
-                                        cornerRadius = 0.dp,
-                                        modifier = tileModifier,
-                                    )
-                                }
-                            }
-                        },
-                    )
                 }
                 if (failure != null &&
                     (load.content == BoardCatalogContent.CONTENT || load.content == BoardCatalogContent.EMPTY)

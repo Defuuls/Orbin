@@ -23,10 +23,40 @@ import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.SettingsRepository
 import com.orbin.domain.repository.ThreadMemoryRepository
 import com.orbin.provider.api.ProviderRegistry
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.orbin.uinext.components.NextDestination
 import com.orbin.uinext.screens.ThreadCollectionRow
-import com.orbin.uinext.screens.ThreadCollectionScreen
 import com.orbin.uinext.screens.ThreadCollectionStatus
+import com.orbin.uisync.components.SyncDestination
+import com.orbin.uisync.components.SyncScaffold
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -220,39 +250,114 @@ internal fun ThreadCollectionsDestination(
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     LaunchedEffect(kind) { if (kind != CollectionKind.HISTORY) viewModel.refresh() }
     val entries = collections[kind].orEmpty()
-    val byId = entries.associateBy { it.row.id }
     val bookmarkCollection = kind != CollectionKind.HISTORY
-    ThreadCollectionScreen(
+    SyncScaffold(
         title = title,
-        rows = entries.map { it.row },
-        onOpen = { row ->
-            byId[row.id]?.let {
-                onOpenThread(
-                    it.key.provider.value,
-                    it.key.board.value,
-                    it.key.thread.value,
-                    it.row.title,
-                )
+        selectedDestination = SyncDestination.SAVED.takeIf { onDestination != null },
+        onSelectDestination =
+            onDestination?.let { navigate ->
+                { dest ->
+                    val nextDest =
+                        when (dest) {
+                            SyncDestination.POSTS -> NextDestination.FEED
+                            SyncDestination.BOARDS -> NextDestination.BOARDS
+                            SyncDestination.SEARCH -> NextDestination.SEARCH
+                            SyncDestination.SAVED -> NextDestination.SAVED
+                            SyncDestination.SETTINGS -> NextDestination.SETTINGS
+                        }
+                    navigate(nextDest)
+                }
+            },
+        onBack = onBack,
+        actions = {
+            if (bookmarkCollection) {
+                IconButton(onClick = { viewModel.refresh(true) }, enabled = !refreshing) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                }
+                IconButton(onClick = { viewModel.markAllRead(kind) }) {
+                    Icon(Icons.Outlined.DoneAll, contentDescription = "Mark all read")
+                }
+            }
+            IconButton(onClick = viewModel::toggleOrder) {
+                Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = if (newestFirst) "Newest first" else "Oldest first")
+            }
+            if (entries.isNotEmpty()) {
+                IconButton(onClick = { viewModel.clear(kind) }) {
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Clear")
+                }
+            }
+            if (onSettings != null) {
+                IconButton(onClick = onSettings) {
+                    Icon(Icons.Outlined.Settings, contentDescription = "Settings")
+                }
             }
         },
-        onBack = onBack,
-        onSettings = onSettings,
-        onDestination = onDestination,
-        selectedDestination = if (kind == CollectionKind.WATCHED) NextDestination.WATCHED else NextDestination.SAVED,
-        newestFirst = newestFirst,
-        refreshing = refreshing,
-        onRefresh = { viewModel.refresh(true) }.takeIf { bookmarkCollection },
-        onToggleOrder = viewModel::toggleOrder,
-        onRemove = { row -> byId[row.id]?.let { viewModel.remove(kind, it.key) } },
-        onMarkRead =
-            { row: ThreadCollectionRow ->
-                byId[row.id]?.let { viewModel.markRead(it.key) }
-                Unit
-            }.takeIf { bookmarkCollection },
-        onMarkAllRead = { viewModel.markAllRead(kind) }.takeIf { bookmarkCollection },
-        onClear = { viewModel.clear(kind) },
-        onRemoveDeleted = { viewModel.removeDeleted(kind) }.takeIf { bookmarkCollection },
-    )
+    ) { innerPadding ->
+        if (entries.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(innerPadding).padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "No threads in $title yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(entries, key = { it.row.id }) { item ->
+                    ElevatedCard(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onOpenThread(
+                                        item.key.provider.value,
+                                        item.key.board.value,
+                                        item.key.thread.value,
+                                        item.row.title,
+                                    )
+                                },
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "${item.row.source} · ${item.row.time}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Text(
+                                    text = item.row.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (item.row.unread > 0) {
+                                Badge { Text(item.row.unread.toString()) }
+                            }
+                            IconButton(onClick = { viewModel.remove(kind, item.key) }) {
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remove")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 private fun ThreadKey.collectionSource(): String {

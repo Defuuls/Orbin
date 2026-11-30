@@ -70,7 +70,6 @@ import com.orbin.uinext.components.NextEmpty
 import com.orbin.uinext.components.NextError
 import com.orbin.uinext.components.NextLinearProgress
 import com.orbin.uinext.components.NextLoading
-import com.orbin.uinext.components.NextTheme
 import com.orbin.uinext.components.ReaderMediaAction
 import com.orbin.uinext.components.ReaderMediaClose
 import com.orbin.uinext.components.ReaderMediaTitle
@@ -131,7 +130,7 @@ fun GalleryScreen(
         if (settings.askBeforePhotos && !settings.privateSavedFiles) pendingPublicSave = action else action()
     }
 
-    NextTheme(darkTheme = true) {
+    com.orbin.uisync.theme.SyncTheme(darkTheme = true) {
         if (pendingPublicSave != null) {
             NextConfirmDialog(
                 title = stringResource(R.string.gallery_public_save_title),
@@ -189,7 +188,7 @@ fun GalleryScreen(
                     }
                 }
             }
-            return@NextTheme
+            return@SyncTheme
         }
 
         val ready = checkNotNull(loaded)

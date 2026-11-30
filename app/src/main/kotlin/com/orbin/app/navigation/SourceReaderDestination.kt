@@ -26,7 +26,7 @@ import com.orbin.core.model.ThreadPresentation
 import com.orbin.core.model.readerPaneWidths
 import com.orbin.feature.thread.NextThreadScreen
 import com.orbin.uinext.components.NextDestination
-import com.orbin.uinext.components.ReaderScaffold
+import androidx.compose.foundation.layout.Box
 import com.orbin.uinext.components.ReaderTwoPane
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
@@ -182,12 +182,7 @@ internal fun SourceReaderDestination(
         sourcePane(onOpenThread, sourceContent)
         return
     }
-    ReaderScaffold(
-        title = title,
-        destination = destination,
-        onDestination = onDestination,
-        drawAppBar = false,
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             ReaderTwoPane(
                 catalogWidth = readerPaneWidths(maxWidth.value.roundToInt()).catalogDp.dp,

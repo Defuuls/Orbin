@@ -32,6 +32,7 @@ dependencies {
     implementation(libs.kermit)
     implementation(libs.kotlinx.serialization.json)
     implementation(project(":ui-next"))
+    implementation(project(":ui-sync"))
     implementation(project(":media"))
 
     testImplementation(libs.robolectric)

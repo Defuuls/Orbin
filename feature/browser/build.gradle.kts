@@ -10,6 +10,7 @@ android {
 // it uses no dependency injection and never opens the settings store.
 dependencies {
     implementation(project(":ui-next"))
+    implementation(project(":ui-sync"))
     implementation(libs.androidx.activity.compose)
 
     testImplementation(libs.junit)
