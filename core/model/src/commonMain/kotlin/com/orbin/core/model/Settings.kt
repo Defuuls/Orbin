@@ -222,6 +222,12 @@ data class AppSettings(
     /** iOS Apollo for Reddit 4-slot swipe gesture configuration. */
     val apolloSwipeConfig: ApolloSwipeConfig = ApolloSwipeConfig(),
     /**
+     * Shared swipe and long-press configuration for both platform UIs: separate sets for posts and
+     * replies. Saved installs that only have [apolloSwipeConfig] are migrated by
+     * [migrateSwipeSettings]; see `SwipeActions.kt`.
+     */
+    val swipeSettings: SwipeSettings = SwipeSettings.Default,
+    /**
      * iOS only: show the native SwiftUI reader instead of the Compose one. Off by default until the
      * native reader matches the Compose one on every policy it must keep (lock, filters, DNS, links).
      * Android has a single UI and does not read this.

@@ -10,15 +10,22 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.orbin.core.model.AccentTheme
+import com.orbin.core.model.ApolloSwipeAction
+import com.orbin.core.model.ApolloSwipeConfig
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.DohProvider
+import com.orbin.core.model.EdgeSwipeSet
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.PlaybackSettings
 import com.orbin.core.model.PostFilterKind
 import com.orbin.core.model.PostFilterRule
+import com.orbin.core.model.SequentialSwipeSet
 import com.orbin.core.model.SharpPreviewsMode
+import com.orbin.core.model.SurfaceSwipeSettings
+import com.orbin.core.model.SwipeAction
+import com.orbin.core.model.SwipeSettings
 import com.orbin.core.model.ThreadLayout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -67,6 +74,79 @@ class SettingsStoreTest {
             assertEquals(listOf("example.*"), restored.hiddenThreadPatterns)
             assertEquals(rules, restored.postFilterRules)
             assertTrue(LegacyThemeMigration.COLOR_THEME !in dataStore.data.first())
+        }
+
+    @Test
+    fun aSavedFourSlotSwipeConfigMigratesIntoTheSharedSwipeSettings() =
+        runTest {
+            val dataStore = backgroundScope.dataStore()
+            dataStore.edit {
+                it[stringPreferencesKey("apollo_swipe_config")] =
+                    """{"shortRight":"SAVE","longRight":"OPEN_BOARD","shortLeft":"COLLAPSE","longLeft":"NONE"}"""
+            }
+            val store = SettingsStore(dataStore)
+            val migrated = store.settings.first().swipeSettings
+            assertEquals(
+                EdgeSwipeSet(SwipeAction.SAVE, SwipeAction.OPEN_BOARD, SwipeAction.HIDE, SwipeAction.NONE),
+                migrated.posts.edge,
+            )
+            assertEquals(SwipeSettings.Default.replies, migrated.replies)
+            assertEquals(
+                ApolloSwipeAction.COLLAPSE,
+                store.settings
+                    .first()
+                    .apolloSwipeConfig.shortLeft,
+            )
+        }
+
+    @Test
+    fun swipeSettingsRoundTripAndStayInStepWithTheFourSlotConfig() =
+        runTest {
+            val dataStore = backgroundScope.dataStore()
+            val store = SettingsStore(dataStore)
+            assertEquals(SwipeSettings.Default, store.settings.first().swipeSettings)
+            val custom =
+                SwipeSettings(
+                    posts =
+                        SurfaceSwipeSettings(
+                            edge =
+                                EdgeSwipeSet(
+                                    SwipeAction.SHARE,
+                                    SwipeAction.COPY_LINK,
+                                    SwipeAction.HIDE,
+                                    SwipeAction.WATCH,
+                                ),
+                            sequential =
+                                SequentialSwipeSet(
+                                    true,
+                                    listOf(SwipeAction.SAVE, SwipeAction.HIDE),
+                                    vibrate = true,
+                                ),
+                        ),
+                    replies =
+                        SurfaceSwipeSettings(
+                            edge = EdgeSwipeSet(SwipeAction.COLLAPSE, SwipeAction.FILTER_POSTER_ID),
+                        ),
+                    swipeToHidePosts = false,
+                )
+            store.setSwipeSettings(custom)
+            val restored = SettingsStore(dataStore).settings.first()
+            assertEquals(custom, restored.swipeSettings)
+            assertEquals(
+                ApolloSwipeConfig(
+                    ApolloSwipeAction.SHARE,
+                    ApolloSwipeAction.NONE,
+                    ApolloSwipeAction.HIDE,
+                    ApolloSwipeAction.WATCH,
+                ),
+                restored.apolloSwipeConfig,
+            )
+            store.setApolloSwipeConfig(ApolloSwipeConfig(shortRight = ApolloSwipeAction.SAVE))
+            val afterLegacySave = SettingsStore(dataStore).settings.first().swipeSettings
+            assertEquals(SwipeAction.SAVE, afterLegacySave.posts.edge.leadingShort)
+            assertEquals(custom.posts.sequential, afterLegacySave.posts.sequential)
+            assertEquals(custom.replies, afterLegacySave.replies)
+            assertEquals(false, afterLegacySave.swipeToHidePosts)
         }
 
     @Test
