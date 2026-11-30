@@ -122,6 +122,7 @@ interface SettingsRepository {
 
     /** Saves the Android thread and reply reading options. */
     suspend fun setThreadReadingSettings(settings: com.orbin.core.model.ThreadReadingSettings) {}
+
     suspend fun setMarkReadOnScroll(enabled: Boolean) {}
 
     suspend fun setPeekMediaOnLongPress(enabled: Boolean) {}
