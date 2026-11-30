@@ -50,6 +50,7 @@ internal fun buildSettings(
             "syncViewMode",
             "syncNavigationStyle",
             "syncFabAction",
+            HIDE_BARS_ON_SCROLL,
         ) + POST_SWIPE_IDS
     val groups =
         listOf(
@@ -126,6 +127,13 @@ private class Rows(
             settings.syncFabAction,
             { it.label },
             vm::setSyncFabAction,
+        ),
+        toggle(
+            HIDE_BARS_ON_SCROLL,
+            "Hide bars while scrolling",
+            settings.hideBarsOnScroll,
+            vm::setHideBarsOnScroll,
+            "The toolbar and bottom bar slide away as you scroll down and return as you scroll up",
         ),
     ) + postSwipeRows(settings, vm)
 
@@ -569,6 +577,7 @@ internal data class DnsRowState(
     val fallbackActive: Boolean = false,
 )
 
+private const val HIDE_BARS_ON_SCROLL = "hideBarsOnScroll"
 private const val POST_SWIPE_ENABLED = "postSwipeEnabled"
 private const val POST_SWIPE_VIBRATE = "postSwipeVibrate"
 private const val SWIPE_TO_HIDE_POSTS = "swipeToHidePosts"

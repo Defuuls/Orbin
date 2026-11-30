@@ -219,6 +219,8 @@ data class AppSettings(
     val syncFabAction: SyncFabAction = SyncFabAction.MORE_ACTIONS,
     /** Android Material You dynamic color toggle. */
     val syncDynamicColor: Boolean = true,
+    /** Android: the toolbar and bottom bar hide while the feed scrolls down, and return on scroll up. */
+    val hideBarsOnScroll: Boolean = false,
     /** iOS Apollo for Reddit 4-slot swipe gesture configuration. */
     val apolloSwipeConfig: ApolloSwipeConfig = ApolloSwipeConfig(),
     /**

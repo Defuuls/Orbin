@@ -114,6 +114,7 @@ fun NextBoardScreen(
         com.orbin.uisync.components.SyncScaffold(
             title = "/$board/ — ${viewModel.title}",
             modifier = modifier,
+            hideBarsOnScroll = settings.hideBarsOnScroll,
             selectedDestination =
                 com.orbin.uisync.components.SyncDestination.BOARDS
                     .takeIf { onDestination != null },

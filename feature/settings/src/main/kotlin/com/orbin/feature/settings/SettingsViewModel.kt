@@ -268,6 +268,8 @@ class SettingsViewModel
 
         fun setSyncDynamicColor(enabled: Boolean) = update { repository.setSyncDynamicColor(enabled) }
 
+        fun setHideBarsOnScroll(enabled: Boolean) = update { repository.setHideBarsOnScroll(enabled) }
+
         fun setApolloSwipeConfig(config: com.orbin.core.model.ApolloSwipeConfig) =
             update {
                 repository.setApolloSwipeConfig(config)

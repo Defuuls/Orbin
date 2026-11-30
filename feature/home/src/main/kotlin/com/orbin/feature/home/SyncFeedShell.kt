@@ -1,5 +1,8 @@
 package com.orbin.feature.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -49,6 +52,7 @@ import com.orbin.uisync.components.SyncMoreAction
 import com.orbin.uisync.components.SyncMoreActionsSheet
 import com.orbin.uisync.components.SyncPostSwipe
 import com.orbin.uisync.components.SyncSlidingDrawer
+import com.orbin.uisync.components.rememberSyncBarsOnScroll
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.launch
 
@@ -85,11 +89,13 @@ fun SyncFeedShell(
     callbacks: SyncFeedCallbacks,
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
     swipe: SyncPostSwipe = SyncPostSwipe.HideOnly,
+    hideBarsOnScroll: Boolean = false,
     modifier: Modifier = Modifier,
     onOpenDownloads: (() -> Unit)? = null,
     onSort: (() -> Unit)? = null,
     onOpenBrowser: (() -> Unit)? = null,
 ) {
+    val bars = rememberSyncBarsOnScroll(hideBarsOnScroll)
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var showMoreSheet by remember { mutableStateOf(false) }
@@ -152,9 +158,10 @@ fun SyncFeedShell(
                 )
             }
             Scaffold(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).then(bars.modifier),
                 topBar = {
                     TopAppBar(
+                        scrollBehavior = bars.topBar,
                         title = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -187,7 +194,12 @@ fun SyncFeedShell(
                     )
                 },
                 bottomBar = {
-                    if (!wideWindow && navigationStyle == SyncNavigationStyle.BOTTOM_BAR) {
+                    AnimatedVisibility(
+                        visible =
+                            !wideWindow && navigationStyle == SyncNavigationStyle.BOTTOM_BAR && bars.bottomBarShown,
+                        enter = slideInVertically { it },
+                        exit = slideOutVertically { it },
+                    ) {
                         SyncBottomBar(
                             selected = SyncDestination.POSTS,
                             savedBadgeCount = savedBadgeCount,

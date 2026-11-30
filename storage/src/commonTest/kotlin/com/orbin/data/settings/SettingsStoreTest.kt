@@ -207,6 +207,15 @@ class SettingsStoreTest {
         }
 
     @Test
+    fun barsStayPutUntilHidingOnScrollIsTurnedOn() =
+        runTest {
+            val dataStore = backgroundScope.dataStore()
+            assertEquals(false, SettingsStore(dataStore).settings.first().hideBarsOnScroll)
+            SettingsStore(dataStore).setHideBarsOnScroll(true)
+            assertEquals(true, SettingsStore(dataStore).settings.first().hideBarsOnScroll)
+        }
+
+    @Test
     fun theNativeIosReaderIsOffUntilChosenAndAChoiceIsKept() =
         runTest {
             val dataStore = backgroundScope.dataStore()
