@@ -60,9 +60,12 @@ fun SyncScaffold(
     snackbarHostState: SnackbarHostState? = null,
     /** The toolbar and bottom bar slide away while the content scrolls down, as an option. */
     hideBarsOnScroll: Boolean = false,
+    toolbarQuickReturn: Boolean = true,
+    expandedToolbar: Boolean = false,
+    showBottomNavLabels: Boolean = true,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val bars = rememberSyncBarsOnScroll(hideBarsOnScroll)
+    val bars = rememberSyncBarsOnScroll(hideBarsOnScroll, toolbarQuickReturn)
     val railVisible = wideWindow && selectedDestination != null && onSelectDestination != null
     val bottomBarVisible = !wideWindow && showBottomBar && selectedDestination != null && onSelectDestination != null
 
@@ -81,7 +84,7 @@ fun SyncScaffold(
                     title = {
                         Text(
                             text = title,
-                            maxLines = 1,
+                            maxLines = if (expandedToolbar) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -119,6 +122,7 @@ fun SyncScaffold(
                             selected = selectedDestination,
                             savedBadgeCount = savedBadgeCount,
                             onSelect = onSelectDestination,
+                            showLabels = showBottomNavLabels,
                         )
                     }
                 }
@@ -195,10 +199,18 @@ class SyncBarsOnScroll internal constructor(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun rememberSyncBarsOnScroll(enabled: Boolean): SyncBarsOnScroll {
-    val top = TopAppBarDefaults.enterAlwaysScrollBehavior(canScroll = { enabled })
+fun rememberSyncBarsOnScroll(
+    enabled: Boolean,
+    quickReturn: Boolean = true,
+): SyncBarsOnScroll {
+    val top =
+        if (quickReturn) {
+            TopAppBarDefaults.enterAlwaysScrollBehavior(canScroll = { enabled })
+        } else {
+            TopAppBarDefaults.exitUntilCollapsedScrollBehavior(canScroll = { enabled })
+        }
     val bottom = remember { BottomBarOnScroll() }
-    return remember(enabled, top, bottom) { SyncBarsOnScroll(enabled, top, bottom) }
+    return remember(enabled, quickReturn, top, bottom) { SyncBarsOnScroll(enabled, top, bottom) }
 }
 
 /**

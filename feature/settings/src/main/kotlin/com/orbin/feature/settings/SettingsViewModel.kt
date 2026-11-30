@@ -272,6 +272,16 @@ class SettingsViewModel
 
         fun setBackOpensDrawer(enabled: Boolean) = update { repository.setBackOpensDrawer(enabled) }
 
+        fun setAndroidReaderSettings(settings: com.orbin.core.model.AndroidReaderSettings) =
+            update { repository.setAndroidReaderSettings(settings) }
+
+        fun updateAndroidReader(
+            transform: com.orbin.core.model.AndroidReaderSettings.() -> com.orbin.core.model.AndroidReaderSettings,
+        ) {
+            val current = settings.value.androidReader
+            setAndroidReaderSettings(current.transform())
+        }
+
         fun setApolloSwipeConfig(config: com.orbin.core.model.ApolloSwipeConfig) =
             update {
                 repository.setApolloSwipeConfig(config)

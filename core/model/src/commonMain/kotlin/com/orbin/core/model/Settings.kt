@@ -239,6 +239,11 @@ data class AppSettings(
      * Android has a single UI and does not read this.
      */
     val usePlatformNativeUi: Boolean = false,
+    /**
+     * Android reader preferences from the remaining settings screens (general, feed layout,
+     * posts, filters, history, links, data-saving and animations). Persisted as one snapshot.
+     */
+    val androidReader: AndroidReaderSettings = AndroidReaderSettings(),
 ) {
     val nsfwContentHidden: Boolean
         get() = hideNsfwBoards || (nsfwEachSession && !nsfwSessionRevealed)

@@ -29,7 +29,9 @@ import com.orbin.core.model.MediaType
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.activityMillis
 import com.orbin.core.model.comparator
+import com.orbin.core.model.effectiveSharpPreviews
 import com.orbin.core.model.isWideWindow
+import com.orbin.core.model.shouldLoadSharpPreview
 import com.orbin.core.reader.boardLabel
 import com.orbin.core.reader.threadRowId
 import com.orbin.core.ui.date.formatRelativeTime
@@ -245,6 +247,7 @@ fun NextFeedScreen(
                                 isRead = row.read,
                                 hasMedia = row.hasPreview,
                                 mediaAspectRatio = if (row.mediaAspectRatio > 0f) row.mediaAspectRatio else 4f / 3f,
+                                mediaLabel = row.mediaLabel,
                             )
                         }
                     list.toImmutableList()
@@ -267,14 +270,20 @@ fun NextFeedScreen(
                             }
                     list.toImmutableList()
                 }
+            val visibleItems =
+                remember(syncItems, settings) { syncItems.filterAllowed(settings).toImmutableList() }
             SyncFeedShell(
                 title = "Home",
-                items = syncItems,
+                items = visibleItems,
                 drawerBoards = drawerBoards,
                 viewMode = settings.syncViewMode,
                 swipe = settings.swipeSettings.toSyncPostSwipe(),
                 hideBarsOnScroll = settings.hideBarsOnScroll,
                 backOpensDrawer = settings.backOpensDrawer,
+                confirmExit = settings.androidReader.confirmExit,
+                toolbarQuickReturn = settings.androidReader.toolbarQuickReturn,
+                showBottomNavLabels = settings.androidReader.showBottomNavLabels,
+                chrome = settings.currentFeedChrome(),
                 onToggleDim = viewModel::toggleDimScreen,
                 navigationStyle = settings.syncNavigationStyle,
                 fabAction = settings.syncFabAction,
@@ -290,6 +299,15 @@ fun NextFeedScreen(
                     byId[item.id]?.attachment?.let { attachment ->
                         MediaThumbnail(
                             attachment,
+                            fullResolution =
+                                shouldLoadSharpPreview(
+                                    modeWantsSharp = true,
+                                    setting = settings.effectiveSharpPreviews,
+                                    isMetered = isMetered,
+                                    isDataSaver = isDataSaver,
+                                    mediaType = attachment.type,
+                                    sizeBytes = attachment.sizeBytes,
+                                ),
                             contentScale = ContentScale.Crop,
                             cornerRadius = 0.dp,
                             modifier = thumbModifier,

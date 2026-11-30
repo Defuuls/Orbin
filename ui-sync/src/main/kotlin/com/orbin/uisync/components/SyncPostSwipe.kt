@@ -27,6 +27,7 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
@@ -159,6 +161,8 @@ internal fun SyncPostSwipeRow(
     val currentSwipe by rememberUpdatedState(swipe)
     val currentOutcome by rememberUpdatedState(onOutcome)
     var lastStage by remember { mutableIntStateOf(0) }
+    var rowWidth by remember { mutableFloatStateOf(0f) }
+    val animateHidePosts = LocalSyncFeedChrome.current.animateHidePosts
     val offsetDp = with(density) { offset.value.toDp().value }
     val draggable =
         rememberDraggableState { delta ->
@@ -172,7 +176,7 @@ internal fun SyncPostSwipeRow(
                 lastStage = stage
             }
         }
-    Box(Modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxWidth().onSizeChanged { rowWidth = it.width.toFloat() }) {
         SwipeBackground(swipe, offsetDp, Modifier.matchParentSize())
         Box(
             Modifier
@@ -183,7 +187,13 @@ internal fun SyncPostSwipeRow(
                     onDragStopped = {
                         val outcome = currentSwipe.outcomeAt(with(density) { offset.value.toDp().value })
                         lastStage = 0
-                        offset.animateTo(0f)
+                        val animateHide = outcome == SyncSwipeOutcome.Hide && animateHidePosts
+                        if (animateHide) {
+                            val width = rowWidth.takeIf { it > 0f } ?: offset.value
+                            offset.animateTo(-width)
+                        } else {
+                            offset.animateTo(0f)
+                        }
                         currentOutcome(outcome)
                     },
                 ),

@@ -39,6 +39,7 @@ internal fun buildSettings(
             rows.historyAndMediaExtras(settings, vm) + rows.readingExtras(settings, vm) +
             rows.filterEditors(settings) + rows.strictDns(dns, vm)
     val data = rows.data(settings, vm, updateState, imageCacheLabel, videoCacheLabel, clearArmed, mediaCacheLabel)
+    val androidGroups = rows.androidReaderGroups(settings, vm)
     val appearanceIds =
         setOf(
             "themeMode",
@@ -53,7 +54,7 @@ internal fun buildSettings(
             HIDE_BARS_ON_SCROLL,
             BACK_OPENS_DRAWER,
         ) + POST_SWIPE_IDS
-    val groups =
+    val baseGroups =
         listOf(
             strings.get(R.string.settings_section_appearance) to preferences.filter { it.id in appearanceIds },
             strings.get(R.string.settings_section_privacy) to
@@ -62,6 +63,7 @@ internal fun buildSettings(
             strings.get(R.string.settings_section_updates) to
                 (preferences.filter { it.id == "updateOnLaunch" } + data.filter { it.id == "checkUpdates" }),
         )
+    val groups = baseGroups.insertAfterAppearance(androidGroups)
     return SettingsModel(groups, rows.toggles.toMap(), rows.choices.toMap(), rows.texts.toMap())
 }
 
@@ -71,7 +73,7 @@ internal fun buildSettings(
  * A row's effect is recorded from the same value the row displays, so the two cannot drift: a
  * toggle's closure flips the state it was built from rather than re-reading it later.
  */
-private class Rows(
+internal class Rows(
     private val strings: SettingsStrings,
 ) {
     val toggles = mutableMapOf<String, () -> Unit>()
@@ -610,4 +612,11 @@ internal fun List<com.orbin.core.model.SwipeAction>.withSlot(
     while (padded.size <= slot) padded += com.orbin.core.model.SwipeAction.NONE
     padded[slot] = action
     return padded.filter { it != com.orbin.core.model.SwipeAction.NONE }
+}
+
+private fun List<Pair<String, List<SettingItem>>>.insertAfterAppearance(
+    extra: List<Pair<String, List<SettingItem>>>,
+): List<Pair<String, List<SettingItem>>> {
+    if (extra.isEmpty() || isEmpty()) return this + extra
+    return listOf(first()) + extra + drop(1)
 }

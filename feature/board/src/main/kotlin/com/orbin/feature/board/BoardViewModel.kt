@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -104,6 +105,20 @@ class BoardViewModel
 
         val catalogSort: StateFlow<CatalogSort> =
             savedStateHandle.getStateFlow(CATALOG_SORT_KEY, CatalogSort.BUMP_ORDER)
+
+        init {
+            if (!savedStateHandle.contains(CATALOG_SORT_KEY)) {
+                viewModelScope.launch {
+                    val defaultSort =
+                        settingsRepository.settings
+                            .first()
+                            .androidReader.defaultCatalogSort
+                    if (!savedStateHandle.contains(CATALOG_SORT_KEY)) {
+                        savedStateHandle[CATALOG_SORT_KEY] = defaultSort
+                    }
+                }
+            }
+        }
 
         fun cycleCatalogSort() {
             savedStateHandle[CATALOG_SORT_KEY] = catalogSort.value.next()

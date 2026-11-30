@@ -11,6 +11,9 @@ import com.orbin.domain.link.LinkPolicy
  * when one is available and otherwise with a plain VIEW intent. Fails closed on anything else.
  */
 object SafeExternalLinks {
+    private const val CHROME_INCOGNITO_EXTRA =
+        "com.google.android.apps.chrome.EXTRA_OPEN_NEW_INCOGNITO_TAB"
+
     /** Returns a https URL safe to hand to a browser, or null when the input must not be opened. */
     fun sanitizeHttps(url: String): String? = LinkPolicy.sanitize(url)
 
@@ -18,16 +21,21 @@ object SafeExternalLinks {
     fun open(
         context: Context,
         url: String,
+        incognito: Boolean = false,
     ): Boolean {
         val safe = sanitizeHttps(url) ?: return false
         val uri = safe.toUri()
         return runCatching {
-            CustomTabsIntent
-                .Builder()
-                .setShowTitle(true)
-                .setShareState(CustomTabsIntent.SHARE_STATE_ON)
-                .build()
-                .launchUrl(context, uri)
+            val tab =
+                CustomTabsIntent
+                    .Builder()
+                    .setShowTitle(true)
+                    .setShareState(CustomTabsIntent.SHARE_STATE_ON)
+                    .build()
+            if (incognito) {
+                tab.intent.putExtra(CHROME_INCOGNITO_EXTRA, true)
+            }
+            tab.launchUrl(context, uri)
             true
         }.recoverCatching {
             val intent =

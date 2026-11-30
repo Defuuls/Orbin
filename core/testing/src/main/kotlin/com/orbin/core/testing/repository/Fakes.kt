@@ -274,6 +274,10 @@ class FakeSettingsRepository(
         update { copy(swipeSettings = settings) }
     }
 
+    override suspend fun setAndroidReaderSettings(settings: com.orbin.core.model.AndroidReaderSettings) {
+        update { copy(androidReader = settings) }
+    }
+
     override suspend fun setDohProvider(provider: DohProvider) {
         update { copy(dohProvider = provider) }
     }

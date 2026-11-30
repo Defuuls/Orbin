@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.orbin.core.model.AccentTheme
+import com.orbin.core.model.AndroidReaderSettings
 import com.orbin.core.model.ApolloSwipeConfig
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
@@ -261,6 +262,10 @@ class SettingsStore(
         }
     }
 
+    override suspend fun setAndroidReaderSettings(settings: AndroidReaderSettings) {
+        edit { it[Keys.androidReaderSettings] = playbackJson.encodeToString(settings) }
+    }
+
     private suspend fun initializePrivacyDefaults() {
         dataStore.edit { prefs ->
             if (PRIVACY_DEFAULTS_MIGRATED !in prefs) {
@@ -355,6 +360,7 @@ class SettingsStore(
                     runCatching { playbackJson.decodeFromString<ApolloSwipeConfig>(encoded) }.getOrNull()
                 } ?: ApolloSwipeConfig(),
             swipeSettings = swipeSettings(),
+            androidReader = androidReaderSettings(),
         )
 
     /** Saved shared swipe settings, or ones migrated from the four-slot format, or the defaults. */
@@ -366,6 +372,11 @@ class SettingsStore(
                 runCatching { playbackJson.decodeFromString<ApolloSwipeConfig>(encoded) }.getOrNull()
             },
         )
+
+    private fun Preferences.androidReaderSettings(): AndroidReaderSettings =
+        this[Keys.androidReaderSettings]?.let { encoded ->
+            runCatching { playbackJson.decodeFromString<AndroidReaderSettings>(encoded) }.getOrNull()
+        } ?: AndroidReaderSettings()
 
     private fun Preferences.playbackPreferences(): PlaybackPreferences =
         this[Keys.playback]?.let { encoded ->
@@ -420,6 +431,7 @@ class SettingsStore(
         val dimScreen = booleanPreferencesKey("dim_screen")
         val apolloSwipeConfig = stringPreferencesKey("apollo_swipe_config")
         val swipeSettings = stringPreferencesKey("swipe_settings")
+        val androidReaderSettings = stringPreferencesKey("android_reader_settings")
     }
 }
 

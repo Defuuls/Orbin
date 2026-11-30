@@ -7,6 +7,8 @@ All notable changes to Orbin are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- Android: the remaining Sync-style reader settings are in Settings, grouped as General, Feed layout, Posts, Filters, History, Link handling and Animations. They are saved under `android_reader_settings` and each one changes something in the app: text size, confirm before exit, swipe a thread to go back, incognito keyboard and custom tabs, data saving (which keeps Sharp previews from loading full-size stills in the feed), download folders, the current feed layout (image above title, full width, single-line titles, thumbnail side, type badges, action buttons, thick dividers, text-preview border and columns), foldable and tablet column counts, default catalog sort, author and scrollbar, new-reply counts and page dividers, long-press to select text, show or hide image, GIF, album, video and text posts, hide the app switcher preview when NSFW boards can appear, fade opened thumbnails, a transparent status bar, bottom-bar labels, an expanded toolbar and quick-return, plus short image fades and a hide-row animation.
+
 - Android: More Actions has a Dim screen tile that puts a dark layer over the app for reading in the dark; tap it again to turn it off.
 - Android: long-press any post on Home or in a board for a menu of actions (Watch, Save, Hide, Share, Open media), led by your swipe actions. Before, long-press only toggled Watch on large cards.
 - Android: tapping Posts while on Home scrolls back to the top, and an option makes Back on Home open your boards instead of leaving the app (Settings → Appearance → Back opens the drawer).

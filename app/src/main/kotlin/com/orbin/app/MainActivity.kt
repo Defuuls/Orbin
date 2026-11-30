@@ -31,6 +31,7 @@ import com.orbin.app.routing.parseRoute
 import com.orbin.app.update.LocalDataNoticeDialog
 import com.orbin.core.common.lock.AppLockController
 import com.orbin.core.model.AppThemeMode
+import com.orbin.core.model.secureRecentsForNsfw
 import com.orbin.data.notification.NotificationLaunchToken
 import com.orbin.domain.repository.DiagnosticsRepository
 import com.orbin.domain.repository.VersionGuardRepository
@@ -246,10 +247,17 @@ class MainActivity : FragmentActivity() {
             previousShouldLock = shouldLock
         }
 
-        LaunchedEffect(ready, shouldLock, relockOnResume, lifecycleState, settings.screenPrivacyEnabled) {
+        LaunchedEffect(
+            ready,
+            shouldLock,
+            relockOnResume,
+            lifecycleState,
+            settings.screenPrivacyEnabled,
+            settings.secureRecentsForNsfw,
+        ) {
             if (!ready) return@LaunchedEffect
 
-            setSecureContent(enabled = shouldLock || settings.screenPrivacyEnabled)
+            setSecureContent(enabled = shouldLock || settings.screenPrivacyEnabled || settings.secureRecentsForNsfw)
 
             if (shouldLock) {
                 if (relockOnResume) {
