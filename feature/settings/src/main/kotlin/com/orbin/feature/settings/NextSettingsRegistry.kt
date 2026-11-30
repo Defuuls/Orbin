@@ -55,6 +55,7 @@ internal fun buildSettings(
             "syncFabAction",
             HIDE_BARS_ON_SCROLL,
             BACK_OPENS_DRAWER,
+            TINTED_MEDIA_BACKGROUND,
             MARK_READ_ON_SCROLL,
             PEEK_MEDIA_ON_LONG_PRESS,
             CARD_AUTOPLAY,
@@ -92,6 +93,7 @@ private class Rows(
      */
     val texts = mutableMapOf<String, (String) -> Unit>()
 
+    @Suppress("LongMethod")
     fun appearanceExtras(
         settings: AppSettings,
         vm: SettingsViewModel,
@@ -172,7 +174,51 @@ private class Rows(
             vm::setCardAutoplay,
             hint = "The card in view plays its video or GIF muted",
         ),
-    ) + postSwipeRows(settings, vm) + lookRows(settings, vm)
+    ) + postSwipeRows(settings, vm) +
+        toggle(
+            TINTED_MEDIA_BACKGROUND,
+            "Tinted media background",
+            settings.tintedMediaBackground,
+            vm::setTintedMediaBackground,
+            "Full-screen pictures sit on a dark shade of their own colors instead of black",
+        ) + lookRows(settings, vm)
+
+    /** What the media viewer fetches ahead of the file on screen: Always, Wi-Fi only or Never, each. */
+    private fun mediaPreloadRows(
+        settings: AppSettings,
+        vm: SettingsViewModel,
+    ): List<SettingItem> {
+        val preload = settings.mediaPreload
+        return listOf(
+            choice(
+                PRELOAD_THUMBNAILS,
+                "Preload thumbnails",
+                SharpPreviewsMode.entries,
+                preload.thumbnails,
+                SharpPreviewsMode::label,
+                { vm.setMediaPreload(preload.copy(thumbnails = it)) },
+                hint = "Thumbnails of the files either side of the one you are viewing",
+            ),
+            choice(
+                PRELOAD_IMAGES,
+                "Preload images",
+                SharpPreviewsMode.entries,
+                preload.images,
+                SharpPreviewsMode::label,
+                { vm.setMediaPreload(preload.copy(images = it)) },
+                hint = "Full pictures either side, so swiping to them is instant",
+            ),
+            choice(
+                PRELOAD_CLIPS,
+                "Preload clips",
+                SharpPreviewsMode.entries,
+                preload.clips,
+                SharpPreviewsMode::label,
+                { vm.setMediaPreload(preload.copy(clips = it)) },
+                hint = "The start of the next video, when Preload next clip is on",
+            ),
+        )
+    }
 
     /**
      * The look: night mode on a timer, a picked color, a font for each part of the reader, and
@@ -592,48 +638,49 @@ private class Rows(
         videoCacheLabel: String,
         clearArmed: Boolean,
         mediaCacheLabel: String,
-    ) = listOf(
-        action(
-            "clearActivity",
-            strings.get(R.string.settings_clear_activity),
-            // Confirmed in place: the first tap arms the row, a second tap deletes.
-            strings.get(
-                if (clearArmed) R.string.settings_clear_activity_armed else R.string.settings_clear_activity_action,
+    ) = mediaPreloadRows(settings, vm) +
+        listOf(
+            action(
+                "clearActivity",
+                strings.get(R.string.settings_clear_activity),
+                // Confirmed in place: the first tap arms the row, a second tap deletes.
+                strings.get(
+                    if (clearArmed) R.string.settings_clear_activity_armed else R.string.settings_clear_activity_action,
+                ),
+                strings.get(R.string.settings_clear_activity_hint),
+                destructive = true,
             ),
-            strings.get(R.string.settings_clear_activity_hint),
-            destructive = true,
-        ),
-        action(
-            "clearMediaCache",
-            strings.get(R.string.settings_clear_media_cache),
-            mediaCacheLabel,
-            strings.get(R.string.settings_clear_media_cache_hint),
-            destructive = true,
-        ),
-        action(
-            "clearImageCache",
-            strings.get(R.string.settings_clear_image_cache),
-            imageCacheLabel,
-            destructive = true,
-        ),
-        choice(
-            "videoCacheLimit",
-            strings.get(R.string.settings_video_cache_limit),
-            VIDEO_CACHE_MEGABYTE_OPTIONS,
-            settings.videoCacheMegabytes,
-            ::formatCacheLimitMb,
-            vm::setVideoCacheMegabytes,
-        ),
-        action(
-            "clearVideoCache",
-            strings.get(R.string.settings_clear_video_cache),
-            videoCacheLabel,
-            destructive = true,
-        ),
-        action("checkUpdates", strings.get(R.string.settings_check_updates), updateState),
-        action("exportBackup", strings.get(R.string.settings_export), strings.get(R.string.settings_export_action)),
-        action("importBackup", strings.get(R.string.settings_import), strings.get(R.string.settings_import_action)),
-    )
+            action(
+                "clearMediaCache",
+                strings.get(R.string.settings_clear_media_cache),
+                mediaCacheLabel,
+                strings.get(R.string.settings_clear_media_cache_hint),
+                destructive = true,
+            ),
+            action(
+                "clearImageCache",
+                strings.get(R.string.settings_clear_image_cache),
+                imageCacheLabel,
+                destructive = true,
+            ),
+            choice(
+                "videoCacheLimit",
+                strings.get(R.string.settings_video_cache_limit),
+                VIDEO_CACHE_MEGABYTE_OPTIONS,
+                settings.videoCacheMegabytes,
+                ::formatCacheLimitMb,
+                vm::setVideoCacheMegabytes,
+            ),
+            action(
+                "clearVideoCache",
+                strings.get(R.string.settings_clear_video_cache),
+                videoCacheLabel,
+                destructive = true,
+            ),
+            action("checkUpdates", strings.get(R.string.settings_check_updates), updateState),
+            action("exportBackup", strings.get(R.string.settings_export), strings.get(R.string.settings_export_action)),
+            action("importBackup", strings.get(R.string.settings_import), strings.get(R.string.settings_import_action)),
+        )
 }
 
 private const val MEGABYTES_PER_GIGABYTE = 1024
@@ -682,6 +729,10 @@ internal data class DnsRowState(
 )
 
 private const val HIDE_BARS_ON_SCROLL = "hideBarsOnScroll"
+private const val TINTED_MEDIA_BACKGROUND = "tintedMediaBackground"
+private const val PRELOAD_THUMBNAILS = "preloadThumbnails"
+private const val PRELOAD_IMAGES = "preloadImages"
+private const val PRELOAD_CLIPS = "preloadClips"
 private const val NIGHT_TIMER = "nightTimer"
 private const val NIGHT_START = "nightStart"
 private const val NIGHT_END = "nightEnd"

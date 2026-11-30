@@ -7,6 +7,8 @@ import android.util.Rational
 import android.view.LayoutInflater
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +32,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -99,6 +103,8 @@ fun VideoPlayer(
     playbackSpeed: Float = 1f,
     onDoubleTapSave: (() -> Unit)? = null,
     onPlaybackEnded: (() -> Unit)? = null,
+    /** Pinch to zoom into the picture and drag to pan while zoomed, as in the image viewer. */
+    zoomable: Boolean = false,
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -466,9 +472,30 @@ fun VideoPlayer(
                     }
                 }
         }
+    var videoScale by remember(url) { mutableFloatStateOf(1f) }
+    var videoOffset by remember(url) { mutableStateOf(Offset.Zero) }
+    val videoZoom =
+        rememberTransformableState { _, zoomChange, panChange, _ ->
+            videoScale = (videoScale * zoomChange).coerceIn(1f, MAX_VIDEO_ZOOM)
+            videoOffset = if (videoScale > 1f) videoOffset + panChange else Offset.Zero
+        }
+    val zoomModifier =
+        if (zoomable && !feedMode) {
+            Modifier
+                .transformable(videoZoom, canPan = { videoScale > 1f })
+                .graphicsLayer {
+                    scaleX = videoScale
+                    scaleY = videoScale
+                    translationX = videoOffset.x
+                    translationY = videoOffset.y
+                }
+        } else {
+            Modifier
+        }
     Box(modifier = modifier.then(viewerGestures)) {
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            // The player draws into a TextureView, so the layer's scale reaches the picture.
+            modifier = Modifier.fillMaxSize().then(zoomModifier),
             factory = { ctx ->
                 (LayoutInflater.from(ctx).inflate(R.layout.media_texture_player_view, null, false) as PlayerView)
                     .apply {
@@ -691,3 +718,6 @@ internal const val SKIP_SECONDS = 5
 internal const val LOOP_UNDER_MS = 30_000L
 private const val SKIP_LABEL_VISIBLE_MS = 700L
 internal const val SKIP_LABEL_FILL_ALPHA = 0.55f
+
+/** How far a video can be pinched in. */
+private const val MAX_VIDEO_ZOOM = 4f
