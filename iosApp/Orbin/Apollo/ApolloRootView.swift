@@ -49,9 +49,23 @@ struct ApolloRootView: View {
     @State private var feedPosts: [ApolloFeedPost] = []
     @State private var searchQuery: String = ""
     @State private var swipeConfig: ApolloSwipeConfig = ApolloBridge.shared.defaultSwipeConfig()
-    @State private var commentTheme: ApolloCommentTheme = .rainbow
-    @State private var compactMode: Bool = false
+    // Kept across launches in the app's own defaults; the shared settings store has no rows for these yet.
+    @AppStorage("orbin.native.commentTheme") private var commentThemeId: String = ApolloCommentTheme.rainbow.id
+    @AppStorage("orbin.native.compactMode") private var compactMode: Bool = false
+    @AppStorage("orbin.native.hiddenThreads") private var hiddenThreadIds: String = ""
     @State private var sortOrder: ApolloSortOrder = .recent
+
+    private var commentTheme: ApolloCommentTheme {
+        [ApolloCommentTheme.rainbow, .ocean, .forest, .monochrome].first { $0.id == commentThemeId } ?? .rainbow
+    }
+
+    private var commentThemeBinding: Binding<ApolloCommentTheme> {
+        Binding(get: { commentTheme }, set: { commentThemeId = $0.id })
+    }
+
+    private var hiddenThreadSet: Set<String> {
+        Set(hiddenThreadIds.split(separator: "\n").map(String.init))
+    }
 
     private var visiblePosts: [ApolloFeedPost] {
         let base = feedPosts.filter { !$0.isHidden }
@@ -169,7 +183,7 @@ struct ApolloRootView: View {
             NavigationStack {
                 ApolloSettingsView(
                     swipeConfig: $swipeConfig,
-                    commentTheme: $commentTheme,
+                    commentTheme: commentThemeBinding,
                     compactMode: $compactMode
                 )
             }
@@ -224,6 +238,7 @@ struct ApolloRootView: View {
             boardCode: activeBoardCode
         ) { records in
             DispatchQueue.main.async {
+                let hidden = hiddenThreadSet
                 feedPosts = records.map {
                     ApolloFeedPost(
                         id: $0.id,
@@ -240,7 +255,8 @@ struct ApolloRootView: View {
                         isSaved: $0.isSaved,
                         isUnread: $0.isUnread,
                         thumbnailUrl: $0.thumbnailUrl,
-                        webUrl: $0.webUrl
+                        webUrl: $0.webUrl,
+                        isHidden: hidden.contains($0.id)
                     )
                 }
             }
@@ -269,6 +285,10 @@ struct ApolloRootView: View {
             )
         case .hide, .collapse:
             feedPosts[idx].isHidden = true
+            // Newest last; the oldest fall off so the stored list stays small.
+            hiddenThreadIds = (Array(hiddenThreadIds.split(separator: "\n").map(String.init)) + [post.id])
+                .suffix(500)
+                .joined(separator: "\n")
         case .share:
             presentShareSheet(for: post)
         case .openBoard:

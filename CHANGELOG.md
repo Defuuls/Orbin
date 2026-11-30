@@ -12,6 +12,7 @@ All notable changes to Orbin are documented here. The format is based on
 - iOS native UI: Share opens the share sheet with the thread's title and web address.
 - iOS native UI: feed and thread rows show how long ago they were posted, new-reply marks and the opening post's thumbnail.
 - iOS native UI: post bodies show quote links that jump within the thread, greentext, spoilers and tappable web links.
+- iOS native UI: comment theme, compact posts and hidden threads are kept across launches.
 
 ## [226-Andradite] - 2026-11-29
 
