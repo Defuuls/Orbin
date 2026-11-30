@@ -6,6 +6,23 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [228-Anhydrite] - 2026-11-30
+
+### Added
+- Android: reply swipes, new-reply highlighting, OP badges, colorful thread indent guides, reply filters, inline quote previews, volume-key navigation and live thread refresh.
+- Android: remaining Sync-style reader settings (General, Feed layout, Posts, Filters, History, Link handling and Animations), saved under `android_reader_settings`.
+- Android: media viewer Details handle (name, format, size and position), tinted media background, one-finger double-tap zoom, pinch-zoomable clips and separate thumbnail/image/clip preload settings.
+- Android: post card peek-on-long-press, muted card autoplay, mark-read-on-scroll, sticky/closed/archived status marks and Share as image.
+- iOS native reader: separate post and reply swipes, long-press context menus, Swipe Anywhere to Go Back, status-bar tap to scroll to top/back and the Jump Bar (Cmd-L).
+
+### Changed
+- Shared swipe and long-press action model in `:core:model` (`SwipeActions.kt`) supporting both iOS edge swipes and Android sequential swipes.
+- Android reader theme and font configuration unified under `ReaderTheme` with timer-based night mode, custom accent color picker and shareable themes.
+
+### Fixed
+- Android: post swipe animation state, lint checks and settings registry tests across all reader preference groups.
+
+
 ## [227-Anglesite] - 2026-11-30
 
 ### Added
@@ -3439,7 +3456,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v227-Anglesite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v228-Anhydrite...HEAD
+[228-Anhydrite]: https://github.com/Defuuls/Orbin/compare/v227-Anglesite...v228-Anhydrite
 [227-Anglesite]: https://github.com/Defuuls/Orbin/compare/v226-Andradite...v227-Anglesite
 [226-Andradite]: https://github.com/Defuuls/Orbin/compare/v225-Andesine...v226-Andradite
 [225-Andesine]: https://github.com/Defuuls/Orbin/compare/v224-Andalusite...v225-Andesine

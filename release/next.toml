@@ -1,47 +1,31 @@
-# Orbin 227 - Anglesite
+# Orbin 228 - Anhydrite
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 227
-codename = "Anglesite"
-version_code = 245
+number = 228
+codename = "Anhydrite"
+version_code = 246
 
-highlight = "Swipe and long-press posts on Android your way, and a native iOS reader that keeps every privacy setting."
+highlight = "Android reply swipes, live refresh, volume-key navigation, Sync-style reader settings, media viewer details and iOS Jump Bar."
 
 summary = [
-  "bump Orbin to 227-Anglesite / versionCode 245",
-  "Android post swipes, long-press menu, hide-on-scroll bars, Dim screen and drawer options",
-  "native iOS reader off by default and kept inside Orbin's privacy rules",
+  "bump Orbin to 228-Anhydrite / versionCode 246",
+  "Android reply swipes, new-reply highlights, OP badges, indent colors, quote previews, volume keys and live refresh",
+  "Android Sync-style reader settings, media viewer details panel, tinted background and one-finger zoom",
+  "iOS native reader swipes, context menus, swipe-to-go-back, status-bar scroll-to-top and Jump Bar",
 ]
 
 [changelog]
 Added = [
-  "Android: More Actions has a Dim screen tile that puts a dark layer over the app for reading in the dark; tap it again to turn it off.",
-  "Android: long-press any post on Home or in a board for a menu of actions (Watch, Save, Hide, Share, Open media), led by your swipe actions. Before, long-press only toggled Watch on large cards.",
-  "Android: tapping Posts while on Home scrolls back to the top, and an option makes Back on Home open your boards instead of leaving the app (Settings → Appearance → Back opens the drawer).",
-  "Android: an option to hide the toolbar and bottom bar while you scroll down Home or a board, bringing them back as you scroll up (Settings → Appearance → Hide bars while scrolling).",
-  "Android: swipe a post right to step through up to three actions of your choice (Watch, Save, Hide, Share, Open media), with an optional vibration at each step, on Home and in board catalogs. Swipe left to hide is now its own switch. Set them in Settings → Appearance.",
-  "Shared swipe and long-press model in `:core:model` (`SwipeActions.kt`): one `SwipeAction` enum (read-only imageboard actions with platform-neutral icon and colour tokens) with two layouts per surface (posts and replies): `EdgeSwipeSet` (leading/trailing short and long slots, used on iOS) and `SequentialSwipeSet` (on/off, first/second/third action, vibrate, used on Android), plus a separate `swipeToHidePosts` switch. Pure resolvers `resolveSwipe`, `resolveSwipeOffset`, `resolveSequentialSwipe`, `resolveSequentialOffset` and `longPressMenuActions` work for both layouts.",
-  "`AppSettings.swipeSettings` and `SettingsRepository.setSwipeSettings`, persisted under `swipe_settings`. Saved four-slot post swipe settings migrate into the edge layout automatically, and both formats are kept in step while the current iOS settings screen still writes the old one.",
-  "Android: more control over the look, in Settings → Appearance. Night mode can run on a timer (pick when night starts and ends), any color can replace the accent with a color picker, and post titles, body text and replies can each have their own font (Default, Condensed, Serif or Monospace, all open-licence). Themes can be saved, shared as text through the share sheet, and imported by pasting that text back.",
+  "Android: reply swipes, new-reply highlighting, OP badges, colorful thread indent guides, reply filters, inline quote previews, volume-key navigation and live thread refresh.",
+  "Android: remaining Sync-style reader settings (General, Feed layout, Posts, Filters, History, Link handling and Animations), saved under `android_reader_settings`.",
+  "Android: media viewer Details handle (name, format, size and position), tinted media background, one-finger double-tap zoom, pinch-zoomable clips and separate thumbnail/image/clip preload settings.",
+  "Android: post card peek-on-long-press, muted card autoplay, mark-read-on-scroll, sticky/closed/archived status marks and Share as image.",
+  "iOS native reader: separate post and reply swipes, long-press context menus, Swipe Anywhere to Go Back, status-bar tap to scroll to top/back and the Jump Bar (Cmd-L).",
 ]
 Changed = [
-  "iOS: the native reader is off by default again while it is completed, so everyone gets the reader that honors every privacy setting. If you turned it on yourself, it stays on. Its setting is now called \"Native iOS reader\".",
-  "The Android settings for the feed are named for what they do: Feed layout, Navigation style and Floating button long-press.",
-  "iOS: the native reader's feed, board list and thread rows (reply nesting, times, new-reply marks, rich bodies) are now built by shared Kotlin presentation models with host tests, and SwiftUI only draws them. Its code uses neutral Native names; stored settings are unchanged.",
-  "iOS: in the native reader, feed thumbnails, web links in posts and the Settings tab's links now go through Orbin's own connection and link rule.",
+  "Shared swipe and long-press action model in `:core:model` (`SwipeActions.kt`) supporting both iOS edge swipes and Android sequential swipes.",
+  "Android reader theme and font configuration unified under `ReaderTheme` with timer-based night mode, custom accent color picker and shareable themes.",
 ]
 Fixed = [
-  "iOS: in the native reader, the lock and privacy screen now also cover the media viewer, sheets and the in-app browser, not just the screen underneath.",
-  "iOS: with Strict encrypted DNS on, the native reader no longer lets the system's video players look up sites themselves: it plays a copy Orbin fetched over encrypted DNS, as the default reader does.",
-  "iOS: the native reader's images and saves now go through Orbin's own connection. Saves respect \"Private saved files\" and \"Ask before saving to Photos\", and appear in Downloads.",
-  "iOS: links in the native reader follow \"Open links in the app\" and open in Orbin's hardened browser, and its WebM player no longer shares site data with that browser.",
-  "iOS: the native reader now honors the app lock and screen privacy. With Face ID lock on, it opens locked, locks again after the app goes to the background, and is hidden in the app switcher, as the default reader already was.",
-  "iOS: the native reader now applies content filters, the sticky thread setting and the NSFW hide to its feed and board list, as the default reader already did.",
-  "iOS native UI: thread replies nest under the posts they quote, and tapping a post header folds its whole branch.",
-  "iOS native UI: the jump button moves to the next top-level reply below the current place, and stays where it is dragged.",
-  "iOS native UI: Share opens the share sheet with the thread's title and web address.",
-  "iOS native UI: feed and thread rows show how long ago they were posted, new-reply marks and the opening post's thumbnail.",
-  "iOS native UI: post bodies show quote links that jump within the thread, greentext, spoilers and tappable web links.",
-  "iOS native UI: comment theme, compact posts and hidden threads are kept across launches.",
-  "iOS: the native interface's Settings tab now shows the shared Orbin settings (theme, AMOLED black, accent, catalog view, sharp previews, hide NSFW, cover violent and NSFW media, app lock, screen privacy, encrypted DNS, history, playback defaults, saved files, thread reading, clear activity and About), written through the same settings store, so they no longer require turning the native interface off. Backup, iCloud sync, filters, feed columns, per-site playback and cache clearing stay in the full settings behind a \"More settings\" row.",
+  "Android: post swipe animation state, lint checks and settings registry tests across all reader preference groups.",
 ]
