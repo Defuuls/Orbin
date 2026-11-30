@@ -7,7 +7,8 @@ All notable changes to Orbin are documented here. The format is based on
 ## [Unreleased]
 
 ### Fixed
-- iOS: the Apollo UI now honors the app lock and screen privacy. With Face ID lock on, it opens locked, locks again after the app goes to the background, and is hidden in the app switcher, as the Orbin Plus UI already was.
+- iOS: the native reader now honors the app lock and screen privacy. With Face ID lock on, it opens locked, locks again after the app goes to the background, and is hidden in the app switcher, as the default reader already was.
+- iOS: the native reader now applies content filters, the sticky thread setting and the NSFW hide to its feed and board list, as the default reader already did.
 
 ## [226-Andradite] - 2026-11-29
 
