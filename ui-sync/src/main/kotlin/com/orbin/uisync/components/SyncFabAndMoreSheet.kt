@@ -53,8 +53,8 @@ enum class SyncMoreAction(
 }
 
 /**
- * Sync for Reddit v22 rounded-square MD3 FAB. Tap opens More Actions; long-press triggers
- * the user's configured quick action.
+ * Sync for Reddit v22 rounded-square MD3 FAB. Tap runs the user's configured FAB action;
+ * long-press opens More Actions (or, when the FAB action is More Actions, runs the first tile).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

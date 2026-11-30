@@ -31,6 +31,7 @@ import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.InMemoryThreadMemoryRepository
 import com.orbin.domain.repository.SettingsRepository
 import com.orbin.domain.repository.ThreadMemoryRepository
+import com.orbin.domain.repository.ThreadRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +66,7 @@ class BoardViewModel
         private val settingsRepository: SettingsRepository,
         threadMemoryRepository: ThreadMemoryRepository = InMemoryThreadMemoryRepository(),
         networkMonitor: NetworkMonitor = StaticNetworkMonitor(),
+        private val threadRepository: ThreadRepository? = null,
     ) : ViewModel() {
         val providerId: String = savedStateHandle.get<String>("provider").orEmpty()
         val boardId: String = savedStateHandle.get<String>("board").orEmpty()
@@ -198,6 +200,29 @@ class BoardViewModel
                 }
             }
         }
+
+        private val _hiddenThreadIds = MutableStateFlow<Set<Long>>(emptySet())
+
+        /** Session-only hides from the Sync catalog's swipe and long-press actions. */
+        val hiddenThreadIds: StateFlow<Set<Long>> = _hiddenThreadIds.asStateFlow()
+
+        fun hideThread(threadId: Long) {
+            _hiddenThreadIds.value = _hiddenThreadIds.value + threadId
+        }
+
+        /** Same Saved contract as Home: a watched reference is kept until Watch is turned off. */
+        fun toggleSaved(thread: CatalogThread) {
+            viewModelScope.launch {
+                val existing = bookmarkRepository.getBookmark(thread.key)
+                if (existing == null) {
+                    bookmarkRepository.addBookmark(thread.toWatchedBookmark().copy(isWatched = false))
+                } else if (!existing.isWatched) {
+                    bookmarkRepository.removeBookmark(thread.key)
+                }
+            }
+        }
+
+        fun shareUrl(thread: CatalogThread): String? = threadRepository?.threadWebUrl(thread.key)
 
         private fun CatalogThread.toWatchedBookmark(): Bookmark =
             Bookmark(

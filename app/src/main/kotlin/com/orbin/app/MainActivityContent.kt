@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbin.app.navigation.Route
@@ -107,10 +108,18 @@ internal fun AppContent(
             settings.accentTheme.name,
         )
     val syncConfig =
-        remember(settings.syncDynamicColor, settings.amoled) {
+        remember(settings.syncDynamicColor, settings.amoled, settings.accentTheme, nextPalette.accent) {
+            // A picked accent wins over wallpaper color; the Orbin accent keeps the Sync default seed.
+            val customAccent = settings.accentTheme != com.orbin.core.model.AccentTheme.ORBIN
             com.orbin.uisync.theme.SyncThemeConfig(
-                dynamicColor = settings.syncDynamicColor,
+                dynamicColor = settings.syncDynamicColor && !customAccent,
                 amoled = settings.amoled,
+                seedArgb =
+                    if (customAccent) {
+                        nextPalette.accent.toArgb().toLong() and 0xFFFFFFFFL
+                    } else {
+                        com.orbin.uisync.theme.SyncThemeConfig().seedArgb
+                    },
             )
         }
     val renderContent: @Composable () -> Unit = {

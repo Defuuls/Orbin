@@ -82,6 +82,8 @@ fun SyncFeedShell(
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
     modifier: Modifier = Modifier,
     onOpenDownloads: (() -> Unit)? = null,
+    onSort: (() -> Unit)? = null,
+    onOpenBrowser: (() -> Unit)? = null,
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -223,6 +225,14 @@ fun SyncFeedShell(
 
     if (showMoreSheet) {
         SyncMoreActionsSheet(
+            actions =
+                SyncMoreAction.entries.filter { action ->
+                    when (action) {
+                        SyncMoreAction.SORT -> onSort != null
+                        SyncMoreAction.OPEN_BROWSER -> onOpenBrowser != null
+                        else -> true
+                    }
+                },
             onSelect = { action ->
                 when (action) {
                     SyncMoreAction.CHANGE_VIEW -> onCycleViewMode()
@@ -230,9 +240,8 @@ fun SyncFeedShell(
                     SyncMoreAction.SCROLL_TO_TOP -> scrollToTop()
                     SyncMoreAction.HIDE -> onHideRead()
                     SyncMoreAction.WATCH -> onSelectDestination(SyncDestination.SAVED)
-                    SyncMoreAction.SORT,
-                    SyncMoreAction.OPEN_BROWSER,
-                    -> onSelectDestination(SyncDestination.BOARDS)
+                    SyncMoreAction.SORT -> onSort?.invoke()
+                    SyncMoreAction.OPEN_BROWSER -> onOpenBrowser?.invoke()
                 }
             },
             onDismiss = { showMoreSheet = false },
