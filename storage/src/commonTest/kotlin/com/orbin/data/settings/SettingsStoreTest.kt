@@ -258,6 +258,18 @@ class SettingsStoreTest {
         }
 
     @Test
+    fun nativeLaunchBoardAndSwipeBackAreKept() =
+        runTest {
+            val dataStore = backgroundScope.dataStore()
+            assertEquals("", SettingsStore(dataStore).settings.first().nativeLaunchBoard)
+            assertEquals(false, SettingsStore(dataStore).settings.first().swipeAnywhereToGoBack)
+            SettingsStore(dataStore).setNativeLaunchBoard("fourchan/g")
+            SettingsStore(dataStore).setSwipeAnywhereToGoBack(true)
+            assertEquals("fourchan/g", SettingsStore(dataStore).settings.first().nativeLaunchBoard)
+            assertEquals(true, SettingsStore(dataStore).settings.first().swipeAnywhereToGoBack)
+        }
+
+    @Test
     fun theNativeIosReaderIsOffUntilChosenAndAChoiceIsKept() =
         runTest {
             val dataStore = backgroundScope.dataStore()

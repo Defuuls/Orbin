@@ -28,13 +28,7 @@ object NativeReaderController {
                 if (changed) {
                     onEnabledChanged?.invoke(cachedEnabled)
                 }
-                val swipes = nativeSwipeConfig(settings.apolloSwipeConfig)
-                NativeReaderBridge.updateSwipeConfig(
-                    shortRight = swipes.shortRight,
-                    longRight = swipes.longRight,
-                    shortLeft = swipes.shortLeft,
-                    longLeft = swipes.longLeft,
-                )
+                NativeGestureController.update(settings)
             }
         }
     }
@@ -57,19 +51,6 @@ object NativeReaderController {
         }
     }
 
-    fun saveSwipeConfig(
-        shortRight: NativeSwipeAction,
-        longRight: NativeSwipeAction,
-        shortLeft: NativeSwipeAction,
-        longLeft: NativeSwipeAction,
-    ): NativeSwipeConfig {
-        val updated = NativeReaderBridge.updateSwipeConfig(shortRight, longRight, shortLeft, longLeft)
-        AppGraph.scope.launch {
-            AppGraph.settingsStore.setApolloSwipeConfig(updated.toCore())
-        }
-        return updated
-    }
-
     @Suppress("TooGenericExceptionCaught")
     fun loadBoards(onResult: (List<NativeBoardRecord>) -> Unit) {
         AppGraph.scope.launch {
@@ -87,14 +68,29 @@ object NativeReaderController {
                     }
                 result += nativeBoardRecords(provider.metadata, boards, favorites, settings)
             }
+            NativeJumpController.remember(result.toList())
             onResult(result)
         }
     }
 
-    @Suppress("TooGenericExceptionCaught")
+    /** All: new threads from the first boards each site lists, with the same filters as Home. */
+    fun loadAllFeed(onResult: (List<NativeFeedRecord>) -> Unit) {
+        loadFeed(providerId = null, boardCode = null, everyBoard = true, onResult = onResult)
+    }
+
     fun loadFeed(
         providerId: String?,
         boardCode: String?,
+        onResult: (List<NativeFeedRecord>) -> Unit,
+    ) {
+        loadFeed(providerId, boardCode, everyBoard = false, onResult = onResult)
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun loadFeed(
+        providerId: String?,
+        boardCode: String?,
+        everyBoard: Boolean,
         onResult: (List<NativeFeedRecord>) -> Unit,
     ) {
         AppGraph.scope.launch {
@@ -106,12 +102,6 @@ object NativeReaderController {
             for (provider in AppGraph.providers) {
                 val meta = provider.metadata
                 if (providerId != null && meta.id.value != providerId) continue
-                val followed =
-                    if (boardCode != null) {
-                        setOf(BoardId(boardCode))
-                    } else {
-                        AppGraph.boardPreferences.observeSubscribedBoards(meta.id).first()
-                    }
                 // The board list says which boards are NSFW or filtered; without it, the feed
                 // treats every board as NSFW while NSFW content is hidden, as the thread reader does.
                 val directory =
@@ -122,7 +112,13 @@ object NativeReaderController {
                     } catch (_: Exception) {
                         emptyMap()
                     }
-                for (boardId in followed.take(NATIVE_BOARDS_PER_REFRESH)) {
+                val subscribed =
+                    if (boardCode == null && !everyBoard) {
+                        AppGraph.boardPreferences.observeSubscribedBoards(meta.id).first()
+                    } else {
+                        emptySet()
+                    }
+                for (boardId in nativeFeedBoards(boardCode, everyBoard, subscribed, directory.values, settings)) {
                     val board = directory[boardId]
                     if (nativeFeedSkipsBoard(board, settings)) continue
                     val threads =

@@ -123,6 +123,7 @@ interface SettingsRepository {
     suspend fun setTintedMediaBackground(enabled: Boolean) {}
 
     suspend fun setMediaPreload(preload: com.orbin.core.model.MediaPreload) {}
+
     suspend fun setMarkReadOnScroll(enabled: Boolean) {}
 
     suspend fun setPeekMediaOnLongPress(enabled: Boolean) {}
@@ -143,4 +144,10 @@ interface SettingsRepository {
 
     /** Saves the shared post and reply swipe sets used by both platform UIs. */
     suspend fun setSwipeSettings(settings: SwipeSettings) {}
+
+    /** iOS native reader: see [com.orbin.core.model.AppSettings.nativeLaunchBoard]. */
+    suspend fun setNativeLaunchBoard(value: String) {}
+
+    /** iOS native reader: see [com.orbin.core.model.AppSettings.swipeAnywhereToGoBack]. */
+    suspend fun setSwipeAnywhereToGoBack(enabled: Boolean) {}
 }
