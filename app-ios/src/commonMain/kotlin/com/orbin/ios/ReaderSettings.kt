@@ -158,6 +158,9 @@ class ReaderSettings(
                 "nsfwEachSession" -> {
                     { repository.setNsfwEachSession(!settings.nsfwEachSession) }
                 }
+                "usePlatformNativeUi" -> {
+                    { repository.setUsePlatformNativeUi(!settings.usePlatformNativeUi) }
+                }
                 "coverNsfwMedia" -> {
                     { repository.setCoverNsfwMedia(!settings.coverNsfwMedia) }
                 }
@@ -314,6 +317,12 @@ private fun appearanceAndPrivacyRows(settings: AppSettings): List<SettingItem> =
             selected = settings.themeMode.ordinal,
         ),
         toggle(SettingIds.AMOLED, "AMOLED black", settings.amoled),
+        toggle(
+            "usePlatformNativeUi",
+            "Apollo for Reddit UI",
+            settings.usePlatformNativeUi,
+            hint = "Use the native SwiftUI/UIKit Apollo experience on iOS",
+        ),
         SettingItem(
             id = SettingIds.CATALOG_MODE,
             label = "Catalog view",
@@ -558,6 +567,7 @@ private fun settingsSections(groups: List<Pair<String, List<SettingItem>>>): Lis
         setOf(
             SettingIds.THEME,
             SettingIds.AMOLED,
+            "usePlatformNativeUi",
             SettingIds.CATALOG_MODE,
             SettingIds.SHARP_PREVIEWS,
         )

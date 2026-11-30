@@ -52,14 +52,15 @@ data class ApolloPostRecord(
  * and providers without Compose Multiplatform dependencies.
  */
 object ApolloLiveController {
-    private var cachedApolloEnabled: Boolean = true
+    private var cachedApolloEnabled: Boolean = false
     private var onApolloEnabledChanged: ((Boolean) -> Unit)? = null
 
     init {
         AppGraph.scope.launch {
             AppGraph.settingsStore.settings.collect { settings ->
-                val changed = cachedApolloEnabled != settings.usePlatformNativeUi
-                cachedApolloEnabled = settings.usePlatformNativeUi
+                val enabled = settings.usePlatformNativeUi && settings.onboardingCompleted
+                val changed = cachedApolloEnabled != enabled
+                cachedApolloEnabled = enabled
                 if (changed) {
                     onApolloEnabledChanged?.invoke(cachedApolloEnabled)
                 }
