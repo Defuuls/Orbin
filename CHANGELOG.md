@@ -9,6 +9,9 @@ All notable changes to Orbin are documented here. The format is based on
 ## [227-Anglesite] - 2026-11-30
 
 ### Added
+- iOS native reader: separate post and reply swipes, each with a short and a long swipe on both edges and a coloured background, set in Settings and shared with the other reader's swipe settings. Long-press a post or reply for a preview and its actions (watch, save, hide, share, open media, copy link and more; all read-only).
+- iOS native reader: "Swipe Anywhere to Go Back" in a thread (off by default), and tapping the status bar goes to the top, then back to where you were on a second tap.
+- iOS native reader: the Jump Bar lists Home, All, your favorites and every board, opens any board by typing its code, adds or removes favorites (also from the star inside a board), sets the board to open on launch, and opens with Cmd-L.
 - Android: hold a post's picture on Home or in a board to see it large, and let go to close it (Settings → Appearance → Peek media, on by default).
 - Android: cards can play their video or GIF muted while they're the card in view: Always, Wi-Fi only or Never (Settings → Appearance → Autoplay in cards, Never by default). Playback goes through the app's own media pipeline.
 - Android: an option to mark threads read as you scroll past them on Home or in a board, while browsing history is saved (Settings → Appearance → Mark read on scroll).

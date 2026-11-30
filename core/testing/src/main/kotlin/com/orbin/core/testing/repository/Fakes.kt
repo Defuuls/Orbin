@@ -306,6 +306,14 @@ class FakeSettingsRepository(
         update { copy(swipeSettings = settings) }
     }
 
+    override suspend fun setNativeLaunchBoard(value: String) {
+        update { copy(nativeLaunchBoard = value) }
+    }
+
+    override suspend fun setSwipeAnywhereToGoBack(enabled: Boolean) {
+        update { copy(swipeAnywhereToGoBack = enabled) }
+    }
+
     override suspend fun setDohProvider(provider: DohProvider) {
         update { copy(dohProvider = provider) }
     }

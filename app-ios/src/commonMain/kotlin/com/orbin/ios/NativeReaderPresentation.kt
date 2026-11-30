@@ -87,6 +87,26 @@ fun nativeFeedSkipsBoard(
     settings: AppSettings,
 ): Boolean = settings.nsfwContentHidden && board?.isNsfw != false
 
+/**
+ * The boards a feed loads, at most [NATIVE_BOARDS_PER_REFRESH]: one board when [boardCode] is set;
+ * for All ([everyBoard]) the first boards the site lists that may show; otherwise the followed ones.
+ */
+fun nativeFeedBoards(
+    boardCode: String?,
+    everyBoard: Boolean,
+    subscribed: Set<BoardId>,
+    directory: Collection<Board>,
+    settings: AppSettings,
+): List<BoardId> =
+    when {
+        boardCode != null -> listOf(BoardId(boardCode))
+        everyBoard ->
+            directory
+                .filter { nativeShowsBoard(it, settings) && !nativeFeedSkipsBoard(it, settings) }
+                .map { it.id }
+        else -> subscribed.toList()
+    }.take(NATIVE_BOARDS_PER_REFRESH)
+
 /** One board's feed rows: the filtered catalog, capped, with watch, save and unread marks. */
 fun nativeFeedRecords(
     meta: ProviderMetadata,

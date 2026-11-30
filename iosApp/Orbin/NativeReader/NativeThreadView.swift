@@ -1,5 +1,6 @@
 import OrbinKit
 import SwiftUI
+import UIKit
 
 struct NativeCommentTheme: Identifiable, Hashable {
     let id: String
@@ -58,6 +59,8 @@ struct NativeThreadView: View {
     let boardCode: String
     let threadId: Int64
     let threadTitle: String
+    /// The thread's page on its site, for sharing and copying post links.
+    var webUrl: String? = nil
     @State var posts: [NativePostNode] = []
     @State var commentTheme: NativeCommentTheme = .rainbow
     @State private var collapsedPostIds: Set<Int64> = []
@@ -67,6 +70,8 @@ struct NativeThreadView: View {
     @State private var jumpButtonRestOffset: CGSize = .zero
     @State private var jumpCursor: Int64?
     @State private var onScreenPostIds: Set<Int64> = []
+    @State private var hiddenPostIds: Set<Int64> = []
+    @Environment(\.dismiss) private var dismiss
 
     private var visiblePosts: [(post: NativePostNode, hiddenChildren: Int)] {
         var result: [(NativePostNode, Int)] = []
@@ -74,7 +79,7 @@ struct NativeThreadView: View {
         var hiddenCount = 0
         var lastParentIndex: Int?
 
-        for post in posts {
+        for post in posts where !hiddenPostIds.contains(post.id) {
             if let threshold = skipDepth {
                 if post.depth > threshold {
                     hiddenCount += 1
@@ -120,36 +125,20 @@ struct NativeThreadView: View {
                         .onAppear { onScreenPostIds.insert(entry.post.id) }
                         .onDisappear { onScreenPostIds.remove(entry.post.id) }
                         .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
-                        .modifier(
-                            NativeSwipeActionsModifier(
-                                shortRight: {
-                                    NativeReaderController.shared.toggleWatch(
-                                        providerId: providerId,
-                                        boardCode: boardCode,
-                                        threadId: threadId,
-                                        title: threadTitle
-                                    )
-                                    NativeReaderBridge.shared.triggerActionCommittedHaptic()
-                                },
-                                longRight: {
-                                    NativeReaderController.shared.toggleBookmark(
-                                        providerId: providerId,
-                                        boardCode: boardCode,
-                                        threadId: threadId,
-                                        title: threadTitle
-                                    )
-                                    NativeReaderBridge.shared.triggerActionCommittedHaptic()
-                                },
-                                shortLeft: {
-                                    toggleCollapse(postId: entry.post.id)
-                                    NativeReaderBridge.shared.triggerActionCommittedHaptic()
-                                },
-                                longLeft: { selectedTextForCopy = entry.post.body }
-                            )
-                        )
+                        .modifier(NativeRowSwipe(isReply: !entry.post.isOP, inThread: true) {
+                            perform($0.name, on: entry.post)
+                        })
+                        .contextMenu {
+                            NativeContextMenuItems(isReply: !entry.post.isOP, hasMedia: entry.post.mediaUrl != nil) {
+                                perform($0.name, on: entry.post)
+                            }
+                        } preview: {
+                            NativeReplyPreview(post: entry.post)
+                        }
                     }
                 }
                 .listStyle(.plain)
+                .nativeStatusBarReturn()
                 .environment(\.openURL, OpenURLAction { url in
                     if url.scheme == NativeRichBody.quoteScheme, let target = Int64(url.host ?? "") {
                         if posts.contains(where: { $0.id == target }) {
@@ -196,6 +185,7 @@ struct NativeThreadView: View {
                 )
             }
         }
+        .nativeSwipeAnywhereBack(dismiss)
         .navigationTitle(threadTitle)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -256,6 +246,48 @@ struct NativeThreadView: View {
         return visiblePosts.enumerated().first(where: {
             $0.offset > current && $0.element.post.depth == 0
         })?.element.post.id
+    }
+
+    /// Runs a swipe or context-menu action on a post in this thread. Every action is read-only.
+    private func perform(_ action: String, on post: NativePostNode) {
+        let postLink = webUrl.map { NativeGesturesKt.nativePostWebUrl(threadUrl: $0, postId: post.id) }
+        switch action {
+        case "WATCH":
+            NativeReaderController.shared.toggleWatch(
+                providerId: providerId,
+                boardCode: boardCode,
+                threadId: threadId,
+                title: threadTitle
+            )
+        case "SAVE":
+            NativeReaderController.shared.toggleBookmark(
+                providerId: providerId,
+                boardCode: boardCode,
+                threadId: threadId,
+                title: threadTitle
+            )
+        case "HIDE":
+            withAnimation { _ = hiddenPostIds.insert(post.id) }
+        case "COLLAPSE":
+            toggleCollapse(postId: post.id)
+        case "SHARE":
+            var items: [Any] = [threadTitle]
+            if let link = postLink, let url = URL(string: link) { items.append(url) }
+            nativePresentShare(items)
+        case "COPY_LINK":
+            UIPasteboard.general.string = postLink
+        case "COPY_TEXT":
+            selectedTextForCopy = post.body
+        case "OPEN_MEDIA":
+            guard let urlString = post.mediaUrl, let url = URL(string: urlString) else { return }
+            presentedMedia = NativePresentedMedia(url: url, isVideo: post.isVideo)
+        case "OPEN_IN_BROWSER":
+            guard let link = postLink else { return }
+            NativeUiLinks.shared.open(url: link)
+        default:
+            return
+        }
+        NativeReaderBridge.shared.triggerActionCommittedHaptic()
     }
 
     private func toggleCollapse(postId: Int64) {
@@ -445,5 +477,28 @@ enum NativeRichBody {
             }
         }
         return result
+    }
+}
+
+/// The preview a long-press shows above a post's context menu.
+private struct NativeReplyPreview: View {
+    let post: NativePostNode
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(post.author).font(.subheadline.weight(.semibold))
+                if post.isOP {
+                    Text("OP").font(.caption2.weight(.bold)).foregroundStyle(Color.accentColor)
+                }
+                Spacer()
+                Text(post.timeLabel).font(.caption2).foregroundStyle(.secondary)
+            }
+            Text(post.richBody)
+                .font(.subheadline)
+                .lineLimit(12)
+        }
+        .padding()
+        .frame(width: 320, alignment: .leading)
     }
 }
