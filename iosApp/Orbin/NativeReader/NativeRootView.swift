@@ -192,9 +192,22 @@ struct NativeRootView: View {
 
     private var ipadLayout: some View {
         NavigationSplitView {
-            List(NativeTab.allCases, selection: $selectedTab) { tab in
-                Label(tab.title, systemImage: tab.icon)
-                    .tag(tab)
+            List {
+                ForEach(NativeTab.allCases) { tab in
+                    Button {
+                        selectedTab = tab
+                    } label: {
+                        HStack {
+                            Label(tab.title, systemImage: tab.icon)
+                            Spacer()
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(
+                        selectedTab == tab ? Color.accentColor.opacity(0.15) : Color.clear
+                    )
+                }
             }
             .navigationTitle("Orbin")
             .listStyle(.sidebar)
