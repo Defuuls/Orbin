@@ -84,6 +84,7 @@ import com.orbin.uinext.components.LocalClipShapedRowFills
 import com.orbin.uinext.components.LocalPostTextSelectionHoisted
 import com.orbin.uinext.components.LocalReaderInputState
 import com.orbin.uinext.components.LocalReaderPostBodyStyle
+import com.orbin.uinext.components.LocalReaderReplyFontFamily
 import com.orbin.uinext.components.MIN_TOUCH_TARGET
 import com.orbin.uinext.components.MediaFilterPills
 import com.orbin.uinext.components.MediaKind
@@ -1127,7 +1128,9 @@ private fun PostCell(
     val readingStyle = LocalThreadReadingStyle.current
     val indent = ReaderSpace.gap * post.depth.coerceIn(0, MAX_REPLY_DEPTH)
     val showThumbnail = post.hasMedia && !collapsed
-    val bodyStyle = if (wideWindow) OrbinType.postBodyWide.withReaderFont() else OrbinType.postBody.withReaderFont()
+    val readerBodyStyle =
+        if (wideWindow) OrbinType.postBodyWide.withReaderFont() else OrbinType.postBody.withReaderFont()
+    val bodyStyle = LocalReaderReplyFontFamily.current?.let { readerBodyStyle.copy(fontFamily = it) } ?: readerBodyStyle
     val detailStyle =
         if (wideWindow) {
             OrbinType.postDetailsWide.withReaderFont()
