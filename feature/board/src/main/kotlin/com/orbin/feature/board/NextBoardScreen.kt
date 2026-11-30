@@ -23,6 +23,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import com.orbin.core.model.isWideWindow
 import com.orbin.core.reader.boardLabel
 import com.orbin.media.image.MediaThumbnail
@@ -87,18 +88,6 @@ fun NextBoardScreen(
             }
         }
     val matching = remember(rows, query) { catalogMatchingIndices(rows, query) }
-    val rowFor: (Int) -> FeedRow? = { index ->
-        val sourceIndex = matching[index]
-        // Accessing the Paging item triggers prefetch without rebuilding the presentation.
-        if (sourceIndex in 0 until threads.itemCount) threads[sourceIndex]
-        rows.getOrNull(sourceIndex)
-    }
-    val mode =
-        when (settings.catalogMode) {
-            StoredCatalogMode.LIST -> CatalogMode.LIST
-            StoredCatalogMode.GRID -> CatalogMode.GRID
-            StoredCatalogMode.CARD -> CatalogMode.CARD
-        }
     val wide =
         with(density) {
             isWideWindow(

@@ -114,8 +114,20 @@ fun BoardGalleryScreen(
         }
 
     val density = LocalDensity.current
-    val widthDp = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val wideWindow = isWideWindow(widthDp)
+    val windowSize = LocalWindowInfo.current.containerSize
+    val wideWindow =
+        with(density) {
+            isWideWindow(
+                windowSize.width
+                    .toDp()
+                    .value
+                    .toInt(),
+                windowSize.height
+                    .toDp()
+                    .value
+                    .toInt(),
+            )
+        }
 
     SyncTheme {
         SyncScaffold(
@@ -263,7 +275,7 @@ fun BoardGalleryScreen(
                                         )
                                     }
                                     IconButton(
-                                        onClick = { viewModel.setFavorite(board.id, !isFavorite, providerId) },
+                                        onClick = { viewModel.setFavorite(board.id.value, !isFavorite, providerId) },
                                     ) {
                                         Icon(
                                             imageVector =
@@ -281,7 +293,7 @@ fun BoardGalleryScreen(
                                     Switch(
                                         checked = isFollowed,
                                         onCheckedChange = { checked ->
-                                            viewModel.setFollowed(board.id, checked, providerId)
+                                            viewModel.setFollowed(board.id.value, checked, providerId)
                                         },
                                     )
                                 }

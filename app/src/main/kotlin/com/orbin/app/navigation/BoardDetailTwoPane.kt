@@ -1,13 +1,13 @@
 package com.orbin.app.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
@@ -15,13 +15,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.orbin.app.R
 import com.orbin.core.model.ThreadPresentation
 import com.orbin.core.model.readerPaneWidths
 import com.orbin.feature.board.NextBoardScreen
 import com.orbin.feature.thread.NextThreadScreen
 import com.orbin.uinext.components.NextDestination
-import androidx.compose.foundation.layout.Box
 import com.orbin.uinext.components.ReaderTwoPane
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt

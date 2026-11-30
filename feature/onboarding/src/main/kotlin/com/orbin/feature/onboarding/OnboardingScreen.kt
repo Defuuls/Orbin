@@ -43,7 +43,9 @@ fun OnboardingScreen(
     val palette = canonicalNextPalette(dark, settings.amoled)
     com.orbin.uisync.theme.SyncTheme(
         darkTheme = palette.dark,
-        config = com.orbin.uisync.theme.SyncThemeConfig(amoled = palette.amoled),
+        config =
+            com.orbin.uisync.theme
+                .SyncThemeConfig(amoled = palette.amoled),
     ) {
         SharedOnboardingScreen(
             boards = remember(boards) { boards.toShared() },

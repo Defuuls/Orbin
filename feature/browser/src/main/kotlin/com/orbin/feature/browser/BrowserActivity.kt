@@ -48,7 +48,9 @@ class BrowserActivity : ComponentActivity() {
         setContent {
             com.orbin.uisync.theme.SyncTheme(
                 darkTheme = appearance.dark,
-                config = com.orbin.uisync.theme.SyncThemeConfig(amoled = appearance.amoled),
+                config =
+                    com.orbin.uisync.theme
+                        .SyncThemeConfig(amoled = appearance.amoled),
             ) {
                 BackHandler(enabled = page.chrome.canGoBack) { view.goBack() }
                 BrowserScreen(

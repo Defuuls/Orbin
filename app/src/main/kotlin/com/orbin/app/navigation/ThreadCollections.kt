@@ -1,28 +1,5 @@
 package com.orbin.app.navigation
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import com.orbin.core.model.Board
-import com.orbin.core.model.BoardId
-import com.orbin.core.model.PermanentContentFilter
-import com.orbin.core.model.ProviderId
-import com.orbin.core.model.ThreadAvailability
-import com.orbin.core.model.ThreadKey
-import com.orbin.core.model.isPermanentlyFiltered
-import com.orbin.core.ui.date.formatPostDateTime
-import com.orbin.domain.bookmarks.BookmarkStatusRefresher
-import com.orbin.domain.bookmarks.collectionUnread
-import com.orbin.domain.repository.BoardRepository
-import com.orbin.domain.repository.BookmarkRepository
-import com.orbin.domain.repository.HistoryRepository
-import com.orbin.domain.repository.SettingsRepository
-import com.orbin.domain.repository.ThreadMemoryRepository
-import com.orbin.provider.api.ProviderRegistry
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,11 +24,34 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.orbin.core.model.Board
+import com.orbin.core.model.BoardId
+import com.orbin.core.model.PermanentContentFilter
+import com.orbin.core.model.ProviderId
+import com.orbin.core.model.ThreadAvailability
+import com.orbin.core.model.ThreadKey
+import com.orbin.core.model.isPermanentlyFiltered
+import com.orbin.core.ui.date.formatPostDateTime
+import com.orbin.domain.bookmarks.BookmarkStatusRefresher
+import com.orbin.domain.bookmarks.collectionUnread
+import com.orbin.domain.repository.BoardRepository
+import com.orbin.domain.repository.BookmarkRepository
+import com.orbin.domain.repository.HistoryRepository
+import com.orbin.domain.repository.SettingsRepository
+import com.orbin.domain.repository.ThreadMemoryRepository
+import com.orbin.provider.api.ProviderRegistry
 import com.orbin.uinext.components.NextDestination
 import com.orbin.uinext.screens.ThreadCollectionRow
 import com.orbin.uinext.screens.ThreadCollectionStatus
@@ -279,7 +279,10 @@ internal fun ThreadCollectionsDestination(
                 }
             }
             IconButton(onClick = viewModel::toggleOrder) {
-                Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = if (newestFirst) "Newest first" else "Oldest first")
+                Icon(
+                    Icons.AutoMirrored.Outlined.Sort,
+                    contentDescription = if (newestFirst) "Newest first" else "Oldest first",
+                )
             }
             if (entries.isNotEmpty()) {
                 IconButton(onClick = { viewModel.clear(kind) }) {

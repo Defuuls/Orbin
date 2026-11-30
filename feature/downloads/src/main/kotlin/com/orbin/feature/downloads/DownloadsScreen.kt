@@ -81,7 +81,9 @@ fun DownloadsScreen(
                     }
                 },
             ) { innerPadding ->
-                val bottomPad = innerPadding.calculateBottomPadding()
+                val bottomPad =
+                    androidx.compose.foundation.layout
+                        .PaddingValues(bottom = innerPadding.calculateBottomPadding())
                 Column(Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding())) {
                     PlatformSegments(
                         labels =
