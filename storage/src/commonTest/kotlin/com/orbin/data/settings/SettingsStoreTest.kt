@@ -14,6 +14,7 @@ import com.orbin.core.model.ApolloSwipeAction
 import com.orbin.core.model.ApolloSwipeConfig
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
+import com.orbin.core.model.CardAutoplayMode
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.DohProvider
 import com.orbin.core.model.EdgeSwipeSet
@@ -244,6 +245,15 @@ class SettingsStoreTest {
             assertEquals(false, SettingsStore(dataStore).settings.first().dimScreen)
             SettingsStore(dataStore).setDimScreen(true)
             assertEquals(true, SettingsStore(dataStore).settings.first().dimScreen)
+            assertEquals(false, SettingsStore(dataStore).settings.first().markReadOnScroll)
+            SettingsStore(dataStore).setMarkReadOnScroll(true)
+            assertEquals(true, SettingsStore(dataStore).settings.first().markReadOnScroll)
+            assertEquals(true, SettingsStore(dataStore).settings.first().peekMediaOnLongPress)
+            SettingsStore(dataStore).setPeekMediaOnLongPress(false)
+            assertEquals(false, SettingsStore(dataStore).settings.first().peekMediaOnLongPress)
+            assertEquals(CardAutoplayMode.NEVER, SettingsStore(dataStore).settings.first().cardAutoplay)
+            SettingsStore(dataStore).setCardAutoplay(CardAutoplayMode.WIFI_ONLY)
+            assertEquals(CardAutoplayMode.WIFI_ONLY, SettingsStore(dataStore).settings.first().cardAutoplay)
         }
 
     @Test
