@@ -378,6 +378,9 @@ class SettingsIndexTest {
                     "strictDns",
                 ),
                 listOf(
+                    "preloadThumbnails",
+                    "preloadImages",
+                    "preloadClips",
                     "clearActivity",
                     "clearMediaCache",
                     "clearImageCache",
