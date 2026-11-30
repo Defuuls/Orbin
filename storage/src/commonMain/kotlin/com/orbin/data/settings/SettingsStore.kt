@@ -252,6 +252,8 @@ class SettingsStore(
 
     override suspend fun setThreadReadingSettings(settings: ThreadReadingSettings) {
         edit { it[Keys.threadReadingSettings] = playbackJson.encodeToString(settings) }
+    }
+
     override suspend fun setTintedMediaBackground(enabled: Boolean) {
         edit { it[Keys.tintedMediaBackground] = enabled }
     }
