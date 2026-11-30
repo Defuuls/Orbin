@@ -408,6 +408,7 @@ private fun FeedLayout(
         }
     }
 }
+}
 
 private const val PAGE_DIVIDER_SIZE = 15
 
