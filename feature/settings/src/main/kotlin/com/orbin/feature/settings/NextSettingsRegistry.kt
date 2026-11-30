@@ -88,6 +88,7 @@ internal fun buildSettings(
  * A row's effect is recorded from the same value the row displays, so the two cannot drift: a
  * toggle's closure flips the state it was built from rather than re-reading it later.
  */
+@Suppress("LargeClass")
 private class Rows(
     private val strings: SettingsStrings,
 ) {

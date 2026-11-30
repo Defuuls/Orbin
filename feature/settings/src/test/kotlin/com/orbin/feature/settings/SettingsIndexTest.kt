@@ -21,6 +21,7 @@ class SettingsIndexTest {
     }
 
     @Test
+    @Suppress("LongMethod")
     fun `settings groups keep every preference editable in place`() {
         assertThat(buildModel().groups.map { rows -> rows.second.map { it.id } })
             .containsExactly(
