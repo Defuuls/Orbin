@@ -27,6 +27,7 @@ import com.orbin.uinext.components.canonicalNextPalette
 import com.orbin.uinext.components.next
 import com.orbin.uinext.components.reader
 import com.orbin.uinext.screens.LockScreen
+import com.orbin.uisync.theme.SyncThemeConfig
 import kotlinx.coroutines.launch
 
 // What MainActivity draws once it is past safe mode and the version guard: the app itself, its
@@ -186,4 +187,4 @@ private fun shouldRequestNotificationPermission(
     alreadyRequested: Boolean,
 ): Boolean = ready && (unlocked || !shouldLock) && !alreadyRequested
 
-private val DefaultSyncSeedArgb: Long = com.orbin.uisync.theme.SyncThemeConfig().seedArgb
+private val DefaultSyncSeedArgb: Long = SyncThemeConfig().seedArgb
