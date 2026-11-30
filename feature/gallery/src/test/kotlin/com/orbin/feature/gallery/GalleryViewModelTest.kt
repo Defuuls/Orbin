@@ -5,11 +5,14 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import com.orbin.core.common.network.NetworkMonitor
+import com.orbin.core.common.network.StaticNetworkMonitor
 import com.orbin.core.common.result.DataError
 import com.orbin.core.common.result.OrbinResult
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.MediaAttachment
+import com.orbin.core.model.MediaPreload
 import com.orbin.core.model.MediaType
 import com.orbin.core.model.PlaybackPreferences
 import com.orbin.core.model.PlaybackScope
@@ -17,6 +20,7 @@ import com.orbin.core.model.PlaybackSettings
 import com.orbin.core.model.Post
 import com.orbin.core.model.PostId
 import com.orbin.core.model.ProviderId
+import com.orbin.core.model.SharpPreviewsMode
 import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
@@ -145,6 +149,43 @@ class GalleryViewModelTest {
             verify { preloader.prefetchBatch(listOf("https://example.org/current"), any(), any()) }
             viewModel.prefetchAround(0, listOf(items.first().copy(isSpoiler = true)))
             verify { preloader.prefetchBatch(emptyList(), any(), any()) }
+        }
+
+    @Test
+    fun `neighbour full pictures load ahead only when their preload choice allows it`() {
+        val items =
+            listOf(
+                attachment("before", MediaType.IMAGE),
+                attachment("now", MediaType.IMAGE),
+                attachment("clip", MediaType.VIDEO),
+            )
+        assertThat(galleryPrefetchUrls(items, 1, thumbnails = false, images = false))
+            .containsExactly("https://example.org/now")
+        assertThat(galleryPrefetchUrls(items, 1, thumbnails = true, images = true))
+            .containsExactly(
+                "https://example.org/before/thumb",
+                "https://example.org/before",
+                "https://example.org/now",
+                "https://example.org/clip/thumb",
+            ).inOrder()
+    }
+
+    @Test
+    fun `wifi only clip preload waits on a metered connection`() =
+        runTest {
+            val video = mockk<VideoPreloader>(relaxed = true)
+            val settings =
+                FakeSettingsRepository(
+                    AppSettings(mediaPreload = MediaPreload(clips = SharpPreviewsMode.WIFI_ONLY)),
+                )
+            val viewModel = createViewModel(settings, video = video, network = StaticNetworkMonitor(isMetered = true))
+            val items = listOf(attachment("image", MediaType.IMAGE), attachment("next", MediaType.VIDEO))
+            viewModel.prefetchAround(0, items)
+            verify(exactly = 0) { video.prefetch(any(), any(), any()) }
+
+            val onWifi = createViewModel(settings, video = video, network = StaticNetworkMonitor(isMetered = false))
+            onWifi.prefetchAround(0, items)
+            verify(exactly = 1) { video.prefetch("https://example.org/next", any(), any()) }
         }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -362,6 +403,7 @@ class GalleryViewModelTest {
         videosOnly: Boolean = false,
         attachmentId: String? = null,
         repository: ThreadRepository = FakeThreadRepository(thread()),
+        network: NetworkMonitor = StaticNetworkMonitor(),
     ) = GalleryViewModel(
         savedStateHandle =
             SavedStateHandle(
@@ -381,6 +423,7 @@ class GalleryViewModelTest {
         imageClipboard = mockk(relaxed = true),
         imagePreloader = preloader,
         videoPreloader = video,
+        networkMonitor = network,
     ).also { model ->
         viewModelJobs += model.viewModelScope.coroutineContext.job
         viewModelStore.put("gallery-${viewModelJobs.size}", model)

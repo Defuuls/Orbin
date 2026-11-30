@@ -287,6 +287,10 @@ class SettingsViewModel
             setAndroidReaderSettings(current.transform())
         }
 
+        fun setTintedMediaBackground(enabled: Boolean) = update { repository.setTintedMediaBackground(enabled) }
+
+        fun setMediaPreload(preload: com.orbin.core.model.MediaPreload) = update { repository.setMediaPreload(preload) }
+
         fun setMarkReadOnScroll(enabled: Boolean) = update { repository.setMarkReadOnScroll(enabled) }
 
         fun setPeekMediaOnLongPress(enabled: Boolean) = update { repository.setPeekMediaOnLongPress(enabled) }

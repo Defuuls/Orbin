@@ -121,6 +121,10 @@ interface SettingsRepository {
 
     suspend fun setDimScreen(enabled: Boolean) {}
 
+    suspend fun setTintedMediaBackground(enabled: Boolean) {}
+
+    suspend fun setMediaPreload(preload: com.orbin.core.model.MediaPreload) {}
+
     suspend fun setMarkReadOnScroll(enabled: Boolean) {}
 
     suspend fun setPeekMediaOnLongPress(enabled: Boolean) {}

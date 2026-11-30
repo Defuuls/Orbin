@@ -13,4 +13,6 @@
     <string name="media_file_unknown">Not supplied by the source</string>
     <string name="media_reverse_search_title">Search image with</string>
     <string name="media_features_done">Done</string>
+    <string name="media_details_show">Details</string>
+    <string name="media_details_hide">Hide details</string>
 </resources>

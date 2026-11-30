@@ -296,6 +296,10 @@ data class AppSettings(
     val cardAutoplay: CardAutoplayMode = CardAutoplayMode.NEVER,
     /** Android: a dark layer over the whole reader, for reading in the dark (More Actions → Dim screen). */
     val dimScreen: Boolean = false,
+    /** Android: the media viewer tints its background with the colors of the picture on screen. */
+    val tintedMediaBackground: Boolean = true,
+    /** Android: what the media viewer fetches ahead, separately for thumbnails, images and clips. */
+    val mediaPreload: MediaPreload = MediaPreload(),
     /** Android: night mode on a timer, which overrides [themeMode] while it is on. */
     val nightSchedule: NightSchedule = NightSchedule(),
     /**
