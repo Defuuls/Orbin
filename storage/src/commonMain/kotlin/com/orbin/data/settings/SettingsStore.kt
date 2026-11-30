@@ -254,6 +254,8 @@ class SettingsStore(
 
     override suspend fun setMediaPreload(preload: MediaPreload) {
         edit { it[Keys.mediaPreload] = playbackJson.encodeToString(preload) }
+    }
+
     override suspend fun setNightSchedule(schedule: NightSchedule) {
         edit { it[Keys.nightSchedule] = playbackJson.encodeToString(schedule) }
     }
