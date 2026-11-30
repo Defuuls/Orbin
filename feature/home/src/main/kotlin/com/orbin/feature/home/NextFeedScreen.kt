@@ -46,7 +46,7 @@ import com.orbin.uinext.components.NextPullToRefresh
 import com.orbin.uinext.components.sourceLabel
 import com.orbin.uisync.components.FeedCardOptions
 import com.orbin.uisync.components.LocalInlinePlayingPost
-import com.orbin.uisync.theme.SyncTheme
+import com.orbin.uisync.theme.ReaderTheme
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -219,7 +219,7 @@ fun NextFeedScreen(
                 entry.row.copy(bookmarked = bookmark != null, watched = bookmark?.isWatched == true)
             }
         }
-    SyncTheme {
+    ReaderTheme {
         NextPullToRefresh(
             isRefreshing = isRefreshing,
             onRefresh = viewModel::refresh,

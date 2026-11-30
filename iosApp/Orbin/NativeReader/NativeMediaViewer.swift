@@ -3,7 +3,7 @@ import OrbinKit
 import SwiftUI
 import UIKit
 
-/// Apollo for Reddit-inspired full-screen media viewer with:
+/// Native full-screen media viewer with:
 /// - Horizontal drag-to-scrub on MP4/MOV videos
 /// - Inline WebKit streaming for WebM videos
 /// - One-handed double-tap + vertical drag zoom on images
@@ -13,7 +13,7 @@ import UIKit
 /// Every fetch goes through Kotlin (`NativeUiMedia`): video reaches the system players only when
 /// Orbin's media policy allows it and is otherwise played from a copy the app fetched itself,
 /// images come through the app's client, and saves go through the app's downloads.
-struct ApolloMediaViewer: View {
+struct NativeMediaViewer: View {
     let url: URL
     let isVideo: Bool
     /// The thread the file belongs to, so a save is recorded with it like any other.

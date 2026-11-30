@@ -65,6 +65,8 @@ fun NextSettingsScreen(
     var playbackBoard by rememberSaveable { mutableStateOf("") }
     val playbackScope = PlaybackScope(playbackProvider, playbackBoard)
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
+    val themeMessage by viewModel.themeMessage.collectAsStateWithLifecycle()
+    var pickingColor by rememberSaveable { mutableStateOf(false) }
     val updateCheck by viewModel.updateCheck.collectAsStateWithLifecycle()
     val checkUpdatesOnLaunch by viewModel.checkUpdatesOnLaunch.collectAsStateWithLifecycle()
     val strictDns by viewModel.strictDns.collectAsStateWithLifecycle()
@@ -117,6 +119,21 @@ fun NextSettingsScreen(
             }
         }
 
+    LaunchedEffect(themeMessage) {
+        val message = themeMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        viewModel.clearThemeMessage()
+    }
+    if (pickingColor) {
+        ColorPickerDialog(
+            initialArgb = settings.customColorArgb,
+            onPick = { argb ->
+                viewModel.setCustomColor(argb)
+                pickingColor = false
+            },
+            onDismiss = { pickingColor = false },
+        )
+    }
     LaunchedEffect(backupStatus) {
         val status = backupStatus ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(status.message(strings))
@@ -159,7 +176,7 @@ fun NextSettingsScreen(
             )
         }
 
-    com.orbin.uisync.theme.SyncTheme {
+    com.orbin.uisync.theme.ReaderTheme {
         SettingsScreen(
             subtitle = appVersionName(context),
             bottomBar = bottomBar,
@@ -245,6 +262,8 @@ fun NextSettingsScreen(
                                         },
                                         onClearImageCache = viewModel::clearImageCache,
                                         onClearVideoCache = viewModel::clearVideoCache,
+                                        onPickColor = { pickingColor = true },
+                                        onShareTheme = { shareTheme(context, settings) },
                                         onCheckUpdates = {
                                             if (updateCheck != UpdateCheckState.Checking) {
                                                 viewModel.checkForUpdate(appVersionName(context))
@@ -294,6 +313,8 @@ private data class SettingsActions(
     val onClearMediaCache: () -> Unit,
     val onClearImageCache: () -> Unit,
     val onClearVideoCache: () -> Unit,
+    val onPickColor: () -> Unit,
+    val onShareTheme: () -> Unit,
     val onCheckUpdates: () -> Unit,
 )
 
@@ -309,7 +330,31 @@ private fun dispatch(
         "clearImageCache" -> actions.onClearImageCache()
         "clearVideoCache" -> actions.onClearVideoCache()
         "checkUpdates" -> actions.onCheckUpdates()
+        CUSTOM_COLOR -> actions.onPickColor()
+        SHARE_THEME -> actions.onShareTheme()
     }
+}
+
+/**
+ * Hands the current look to the system share sheet as plain text (its JSON), which another Orbin
+ * pastes into "Import a theme". Nothing leaves the device unless the reader sends it somewhere.
+ */
+private fun shareTheme(
+    context: android.content.Context,
+    settings: com.orbin.core.model.AppSettings,
+) {
+    val theme = ThemeSharing.current(settings, "Orbin theme")
+    val send =
+        android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_SUBJECT, theme.name)
+            putExtra(android.content.Intent.EXTRA_TEXT, theme.toJson())
+        }
+    context.startActivity(
+        android.content.Intent
+            .createChooser(send, null)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
 }
 
 private fun Long.cacheSizeLabel(strings: SettingsStrings): String {

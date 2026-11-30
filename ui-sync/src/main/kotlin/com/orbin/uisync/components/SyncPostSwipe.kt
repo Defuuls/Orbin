@@ -1,6 +1,6 @@
 package com.orbin.uisync.components
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -27,9 +27,9 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -154,18 +153,19 @@ internal fun SyncPostSwipeRow(
     }
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-    val offset = remember { Animatable(0f) }
+    // Moved in step with the finger, not through a launched snap: a snap still queued when the
+    // finger lifts would cancel the spring back and the release would never be reported.
+    var offsetPx by remember { mutableFloatStateOf(0f) }
     val currentSwipe by rememberUpdatedState(swipe)
     val currentOutcome by rememberUpdatedState(onOutcome)
     var lastStage by remember { mutableIntStateOf(0) }
-    val offsetDp = with(density) { offset.value.toDp().value }
+    val offsetDp = with(density) { offsetPx.toDp().value }
     val draggable =
         rememberDraggableState { delta ->
-            val next = offset.value + delta
+            val next = offsetPx + delta
             // Only the directions this swipe uses can be dragged at all.
             val allowed = (next > 0f && currentSwipe.actions.isNotEmpty()) || (next < 0f && currentSwipe.hideEnabled)
-            scope.launch { offset.snapTo(if (allowed) next else 0f) }
+            offsetPx = if (allowed) next else 0f
             val stage = currentSwipe.stageAt(with(density) { next.toDp().value })
             if (stage != lastStage) {
                 if (currentSwipe.vibrate && stage > 0) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -176,14 +176,14 @@ internal fun SyncPostSwipeRow(
         SwipeBackground(swipe, offsetDp, Modifier.matchParentSize())
         Box(
             Modifier
-                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .offset { IntOffset(offsetPx.roundToInt(), 0) }
                 .draggable(
                     state = draggable,
                     orientation = Orientation.Horizontal,
                     onDragStopped = {
-                        val outcome = currentSwipe.outcomeAt(with(density) { offset.value.toDp().value })
+                        val outcome = currentSwipe.outcomeAt(with(density) { offsetPx.toDp().value })
                         lastStage = 0
-                        offset.animateTo(0f)
+                        animate(offsetPx, 0f) { value, _ -> offsetPx = value }
                         currentOutcome(outcome)
                     },
                 ),

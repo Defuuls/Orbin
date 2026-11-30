@@ -45,6 +45,16 @@ class SettingsIndexTest {
                     "postSwipeAction3",
                     "postSwipeVibrate",
                     "swipeToHidePosts",
+                    "nightTimer",
+                    "nightStart",
+                    "nightEnd",
+                    "customColor",
+                    "titleFont",
+                    "bodyFont",
+                    "replyFont",
+                    "saveTheme",
+                    "shareTheme",
+                    "importTheme",
                 ),
                 listOf(
                     "hideNsfw",
@@ -128,6 +138,16 @@ class SettingsIndexTest {
                 "Third swipe action",
                 "Vibrate on each action",
                 "Swipe left to hide",
+                "Night mode on a timer",
+                "Night starts",
+                "Night ends",
+                "Custom color",
+                "Title font",
+                "Body text font",
+                "Reply font",
+                "Save this theme",
+                "Share this theme",
+                "Import a theme",
             ).inOrder()
         assertThat(appearance.map { it.id })
             .containsExactly(
@@ -151,7 +171,22 @@ class SettingsIndexTest {
                 "postSwipeAction3",
                 "postSwipeVibrate",
                 "swipeToHidePosts",
+                "nightTimer",
+                "nightStart",
+                "nightEnd",
+                "customColor",
+                "titleFont",
+                "bodyFont",
+                "replyFont",
+                "saveTheme",
+                "shareTheme",
+                "importTheme",
             ).inOrder()
+    }
+
+    @Test
+    fun `the accent choices are stable and start at Orbin`() {
+        val appearance = buildModel().groups.single { it.first == "Appearance" }.second
         val accent = appearance.single { it.id == "accentTheme" }
         assertThat(accent.kind).isEqualTo(SettingKind.CHOICE)
         assertThat(accent.value).isEqualTo("Orbin")

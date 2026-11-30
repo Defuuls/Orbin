@@ -6,6 +6,8 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [227-Anglesite] - 2026-11-30
+
 ### Added
 - Android: hold a post's picture on Home or in a board to see it large, and let go to close it (Settings → Appearance → Peek media, on by default).
 - Android: cards can play their video or GIF muted while they're the card in view: Always, Wi-Fi only or Never (Settings → Appearance → Autoplay in cards, Never by default). Playback goes through the app's own media pipeline.
@@ -19,10 +21,13 @@ All notable changes to Orbin are documented here. The format is based on
 - Android: swipe a post right to step through up to three actions of your choice (Watch, Save, Hide, Share, Open media), with an optional vibration at each step, on Home and in board catalogs. Swipe left to hide is now its own switch. Set them in Settings → Appearance.
 - Shared swipe and long-press model in `:core:model` (`SwipeActions.kt`): one `SwipeAction` enum (read-only imageboard actions with platform-neutral icon and colour tokens) with two layouts per surface (posts and replies): `EdgeSwipeSet` (leading/trailing short and long slots, used on iOS) and `SequentialSwipeSet` (on/off, first/second/third action, vibrate, used on Android), plus a separate `swipeToHidePosts` switch. Pure resolvers `resolveSwipe`, `resolveSwipeOffset`, `resolveSequentialSwipe`, `resolveSequentialOffset` and `longPressMenuActions` work for both layouts.
 - `AppSettings.swipeSettings` and `SettingsRepository.setSwipeSettings`, persisted under `swipe_settings`. Saved four-slot post swipe settings migrate into the edge layout automatically, and both formats are kept in step while the current iOS settings screen still writes the old one.
+- Android: more control over the look, in Settings → Appearance. Night mode can run on a timer (pick when night starts and ends), any color can replace the accent with a color picker, and post titles, body text and replies can each have their own font (Default, Condensed, Serif or Monospace, all open-licence). Themes can be saved, shared as text through the share sheet, and imported by pasting that text back.
 
 ### Changed
 - iOS: the native reader is off by default again while it is completed, so everyone gets the reader that honors every privacy setting. If you turned it on yourself, it stays on. Its setting is now called "Native iOS reader".
 - The Android settings for the feed are named for what they do: Feed layout, Navigation style and Floating button long-press.
+- iOS: the native reader's feed, board list and thread rows (reply nesting, times, new-reply marks, rich bodies) are now built by shared Kotlin presentation models with host tests, and SwiftUI only draws them. Its code uses neutral Native names; stored settings are unchanged.
+- iOS: in the native reader, feed thumbnails, web links in posts and the Settings tab's links now go through Orbin's own connection and link rule.
 
 ### Fixed
 - iOS: in the native reader, the lock and privacy screen now also cover the media viewer, sheets and the in-app browser, not just the screen underneath.
@@ -31,6 +36,14 @@ All notable changes to Orbin are documented here. The format is based on
 - iOS: links in the native reader follow "Open links in the app" and open in Orbin's hardened browser, and its WebM player no longer shares site data with that browser.
 - iOS: the native reader now honors the app lock and screen privacy. With Face ID lock on, it opens locked, locks again after the app goes to the background, and is hidden in the app switcher, as the default reader already was.
 - iOS: the native reader now applies content filters, the sticky thread setting and the NSFW hide to its feed and board list, as the default reader already did.
+- iOS native UI: thread replies nest under the posts they quote, and tapping a post header folds its whole branch.
+- iOS native UI: the jump button moves to the next top-level reply below the current place, and stays where it is dragged.
+- iOS native UI: Share opens the share sheet with the thread's title and web address.
+- iOS native UI: feed and thread rows show how long ago they were posted, new-reply marks and the opening post's thumbnail.
+- iOS native UI: post bodies show quote links that jump within the thread, greentext, spoilers and tappable web links.
+- iOS native UI: comment theme, compact posts and hidden threads are kept across launches.
+- iOS: the native interface's Settings tab now shows the shared Orbin settings (theme, AMOLED black, accent, catalog view, sharp previews, hide NSFW, cover violent and NSFW media, app lock, screen privacy, encrypted DNS, history, playback defaults, saved files, thread reading, clear activity and About), written through the same settings store, so they no longer require turning the native interface off. Backup, iCloud sync, filters, feed columns, per-site playback and cache clearing stay in the full settings behind a "More settings" row.
+
 
 ## [226-Andradite] - 2026-11-29
 
@@ -3420,7 +3433,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v226-Andradite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v227-Anglesite...HEAD
+[227-Anglesite]: https://github.com/Defuuls/Orbin/compare/v226-Andradite...v227-Anglesite
 [226-Andradite]: https://github.com/Defuuls/Orbin/compare/v225-Andesine...v226-Andradite
 [225-Andesine]: https://github.com/Defuuls/Orbin/compare/v224-Andalusite...v225-Andesine
 [224-Andalusite]: https://github.com/Defuuls/Orbin/compare/v223-Anatase...v224-Andalusite

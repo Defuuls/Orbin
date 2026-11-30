@@ -7,8 +7,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -19,13 +21,15 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
- * Sync for Reddit v22 theme configuration, aligned with Android 16+ Material 3 Expressive:
+ * The Android reader's theme, aligned with Android 16+ Material 3 Expressive, and the shape a theme
+ * is saved, shared and imported in (see [toJson] and [fromJson]):
  * - Wallpaper-driven [dynamicDarkColorScheme] / [dynamicLightColorScheme] (API 35+ baseline)
  * - System contrast level awareness ([UiModeManager.getContrast]) for custom seed fallbacks
  * - Full tonal surfaceContainer hierarchy & AMOLED pure-black preservation
@@ -33,7 +37,7 @@ import kotlinx.serialization.json.Json
  */
 @Immutable
 @Serializable
-data class SyncThemeConfig(
+data class ReaderThemeConfig(
     val name: String = "Orbin",
     val dynamicColor: Boolean = true,
     val amoled: Boolean = false,
@@ -41,28 +45,42 @@ data class SyncThemeConfig(
     val seedArgb: Long = 0xFFC2410C,
     val quoteColorArgb: Long = 0xFF2E7D32,
     val opBadgeArgb: Long = 0xFF0369A1,
+    /** The accent theme's stable name, used when [customColor] is false. */
+    val accent: String = "ORBIN",
+    /** Whether [seedArgb] is a color the reader picked rather than the default seed. */
+    val customColor: Boolean = false,
+    /** Font names for post titles, body text and replies (`ReaderFont` names; unknown reads as default). */
+    val titleFont: String = DEFAULT_FONT,
+    val bodyFont: String = DEFAULT_FONT,
+    val replyFont: String = DEFAULT_FONT,
 ) {
-    fun toJson(): String = SyncThemeJson.encodeToString(this)
+    fun toJson(): String = ReaderThemeJson.encodeToString(this)
 
     companion object {
-        private val SyncThemeJson = Json { ignoreUnknownKeys = true }
+        const val DEFAULT_FONT = "DEFAULT"
 
-        fun fromJson(raw: String): Result<SyncThemeConfig> =
-            runCatching { SyncThemeJson.decodeFromString<SyncThemeConfig>(raw) }
+        private val ReaderThemeJson =
+            Json {
+                ignoreUnknownKeys = true
+                encodeDefaults = true
+            }
+
+        fun fromJson(raw: String): Result<ReaderThemeConfig> =
+            runCatching { ReaderThemeJson.decodeFromString<ReaderThemeConfig>(raw) }
     }
 }
 
 @Immutable
-data class SyncExtendedColors(
+data class ReaderExtendedColors(
     val quote: Color,
     val opBadge: Color,
     val unreadHighlight: Color,
     val cardBorder: Color,
 )
 
-val LocalSyncExtendedColors =
+val LocalReaderExtendedColors =
     staticCompositionLocalOf {
-        SyncExtendedColors(
+        ReaderExtendedColors(
             quote = Color(0xFF2E7D32),
             opBadge = Color(0xFF0369A1),
             unreadHighlight = Color(0x1FFB923C),
@@ -70,7 +88,7 @@ val LocalSyncExtendedColors =
         )
     }
 
-private val SyncExpressiveShapes =
+private val ReaderExpressiveShapes =
     Shapes(
         extraSmall = RoundedCornerShape(6.dp),
         small = RoundedCornerShape(10.dp),
@@ -79,17 +97,18 @@ private val SyncExpressiveShapes =
         extraLarge = RoundedCornerShape(28.dp),
     )
 
-private val LocalSyncThemeInstalled = staticCompositionLocalOf { false }
+private val LocalReaderThemeInstalled = staticCompositionLocalOf { false }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SyncTheme(
+fun ReaderTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    config: SyncThemeConfig = SyncThemeConfig(),
+    config: ReaderThemeConfig = ReaderThemeConfig(),
     explicitOverride: Boolean = false,
+    fonts: ReaderElementFonts = ReaderElementFonts(),
     content: @Composable () -> Unit,
 ) {
-    if (LocalSyncThemeInstalled.current && !explicitOverride) {
+    if (LocalReaderThemeInstalled.current && !explicitOverride) {
         content()
         return
     }
@@ -125,7 +144,7 @@ fun SyncTheme(
         }
 
     val extended =
-        SyncExtendedColors(
+        ReaderExtendedColors(
             quote = if (config.dynamicColor) colorScheme.tertiary else Color(config.quoteColorArgb),
             opBadge = if (config.dynamicColor) colorScheme.secondary else Color(config.opBadgeArgb),
             unreadHighlight = colorScheme.primaryContainer.copy(alpha = if (darkTheme) 0.28f else 0.40f),
@@ -136,15 +155,51 @@ fun SyncTheme(
         if (config.expressiveMotion) MotionScheme.expressive() else MotionScheme.standard()
 
     CompositionLocalProvider(
-        LocalSyncExtendedColors provides extended,
-        LocalSyncThemeInstalled provides true,
+        LocalReaderExtendedColors provides extended,
+        LocalReaderThemeInstalled provides true,
     ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = motionScheme,
-            shapes = SyncExpressiveShapes,
+            shapes = ReaderExpressiveShapes,
+            // Null inherits the surrounding typography, as before any font was picked.
+            typography = if (fonts.isDefault) null else fonts.applyTo(MaterialTheme.typography),
             content = content,
         )
+    }
+}
+
+/**
+ * Font families for the parts of the feed: [titles] for post titles (Material title and headline
+ * styles) and [body] for previews and body text (Material body styles). Null keeps the default face.
+ * Replies in a thread are drawn by the shared reader and take their font from `LocalReaderReplyFontFamily`.
+ */
+@Immutable
+data class ReaderElementFonts(
+    val titles: FontFamily? = null,
+    val body: FontFamily? = null,
+) {
+    val isDefault: Boolean get() = titles == null && body == null
+
+    fun applyTo(base: Typography): Typography {
+        val withTitles =
+            titles?.let { family ->
+                base.copy(
+                    headlineLarge = base.headlineLarge.copy(fontFamily = family),
+                    headlineMedium = base.headlineMedium.copy(fontFamily = family),
+                    headlineSmall = base.headlineSmall.copy(fontFamily = family),
+                    titleLarge = base.titleLarge.copy(fontFamily = family),
+                    titleMedium = base.titleMedium.copy(fontFamily = family),
+                    titleSmall = base.titleSmall.copy(fontFamily = family),
+                )
+            } ?: base
+        return body?.let { family ->
+            withTitles.copy(
+                bodyLarge = withTitles.bodyLarge.copy(fontFamily = family),
+                bodyMedium = withTitles.bodyMedium.copy(fontFamily = family),
+                bodySmall = withTitles.bodySmall.copy(fontFamily = family),
+            )
+        } ?: withTitles
     }
 }
 
