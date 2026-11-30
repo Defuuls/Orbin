@@ -16,13 +16,8 @@ export async function copyText(text) {
   return ok;
 }
 
-// In the hosted viewer, pages may not trigger downloads themselves: the platform's
-// `downloads` capability saves the file (and may be declined). Elsewhere, a blob link works.
+// Saves the text as a file through a temporary blob link.
 export async function downloadText(name, text, mime) {
-  try {
-    const downloads = await window.claude?.use?.('downloads');
-    if (downloads) { await downloads.save({ filename: name, data: text }); return true; }
-  } catch { return false; }
   try {
     const url = URL.createObjectURL(new Blob([text], { type: `${mime};charset=utf-8` }));
     const a = document.createElement('a');
