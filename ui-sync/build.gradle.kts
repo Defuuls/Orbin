@@ -21,4 +21,9 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.truth)
+    // Compose UI tests for the post swipe row and the bars that hide on scroll, hosted by
+    // Robolectric. Both are already in the catalog.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
