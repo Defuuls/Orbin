@@ -62,7 +62,7 @@ struct NativeFeedPost: Identifiable, Hashable {
 /// Native SwiftUI 5-tab reader shell for Orbin on iOS, backed by `NativeReaderController`.
 struct NativeRootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @SceneStorage("orbin.native.selectedThreadId") private var selectedThreadId: String? = nil
+    @SceneStorage("orbin.native.selectedThreadId") private var selectedThreadId: String?
     @State private var selectedTab: NativeTab = .posts
     @State private var showJumpBar: Bool = false
     @State private var activeBoardTitle: String = "Home"
