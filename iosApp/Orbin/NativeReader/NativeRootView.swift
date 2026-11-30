@@ -2,7 +2,7 @@ import OrbinKit
 import SwiftUI
 import UIKit
 
-enum ApolloTab: Hashable {
+enum NativeTab: Hashable {
     case posts
     case boards
     case library
@@ -10,7 +10,7 @@ enum ApolloTab: Hashable {
     case settings
 }
 
-struct ApolloBoardItem: Identifiable, Hashable {
+struct NativeBoardItem: Identifiable, Hashable {
     let id: String
     let providerId: String
     let code: String
@@ -19,7 +19,7 @@ struct ApolloBoardItem: Identifiable, Hashable {
     let isFavorite: Bool
 }
 
-struct ApolloFeedPost: Identifiable, Hashable {
+struct NativeFeedPost: Identifiable, Hashable {
     let id: String
     let providerId: String
     let boardCode: String
@@ -32,25 +32,42 @@ struct ApolloFeedPost: Identifiable, Hashable {
     let fileCount: Int
     var isWatched: Bool = false
     var isSaved: Bool = false
+    var isUnread: Bool = false
+    var thumbnailUrl: String?
+    var webUrl: String?
     var isHidden: Bool = false
 }
 
-/// Native SwiftUI 5-tab Apollo for Reddit shell for Orbin on iOS, backed by `ApolloLiveController`.
-struct ApolloRootView: View {
-    @State private var selectedTab: ApolloTab = .posts
+/// Native SwiftUI 5-tab reader shell for Orbin on iOS, backed by `NativeReaderController`.
+struct NativeRootView: View {
+    @State private var selectedTab: NativeTab = .posts
     @State private var showJumpBar: Bool = false
     @State private var activeBoardTitle: String = "Home"
     @State private var activeProviderId: String?
     @State private var activeBoardCode: String?
-    @State private var boards: [ApolloBoardItem] = []
-    @State private var feedPosts: [ApolloFeedPost] = []
+    @State private var boards: [NativeBoardItem] = []
+    @State private var feedPosts: [NativeFeedPost] = []
     @State private var searchQuery: String = ""
-    @State private var swipeConfig: ApolloSwipeConfig = ApolloBridge.shared.defaultSwipeConfig()
-    @State private var commentTheme: ApolloCommentTheme = .rainbow
-    @State private var compactMode: Bool = false
-    @State private var sortOrder: ApolloSortOrder = .recent
+    @State private var swipeConfig: NativeSwipeConfig = NativeReaderBridge.shared.defaultSwipeConfig()
+    // Kept across launches in the app's own defaults; the shared settings store has no rows for these yet.
+    @AppStorage("orbin.native.commentTheme") private var commentThemeId: String = NativeCommentTheme.rainbow.id
+    @AppStorage("orbin.native.compactMode") private var compactMode: Bool = false
+    @AppStorage("orbin.native.hiddenThreads") private var hiddenThreadIds: String = ""
+    @State private var sortOrder: NativeSortOrder = .recent
 
-    private var visiblePosts: [ApolloFeedPost] {
+    private var commentTheme: NativeCommentTheme {
+        [NativeCommentTheme.rainbow, .ocean, .forest, .monochrome].first { $0.id == commentThemeId } ?? .rainbow
+    }
+
+    private var commentThemeBinding: Binding<NativeCommentTheme> {
+        Binding(get: { commentTheme }, set: { commentThemeId = $0.id })
+    }
+
+    private var hiddenThreadSet: Set<String> {
+        Set(hiddenThreadIds.split(separator: "\n").map(String.init))
+    }
+
+    private var visiblePosts: [NativeFeedPost] {
         let base = feedPosts.filter { !$0.isHidden }
         switch sortOrder {
         case .recent:
@@ -62,14 +79,14 @@ struct ApolloRootView: View {
         }
     }
 
-    private var savedPosts: [ApolloFeedPost] {
+    private var savedPosts: [NativeFeedPost] {
         feedPosts.filter { $0.isSaved || $0.isWatched }
     }
 
     var body: some View {
         TabView(selection: $selectedTab) {
             NavigationStack {
-                ApolloFeedListView(
+                NativeFeedListView(
                     boardTitle: activeBoardTitle,
                     posts: visiblePosts,
                     swipeConfig: swipeConfig,
@@ -86,7 +103,7 @@ struct ApolloRootView: View {
             .tabItem {
                 Label("Posts", systemImage: "doc.plaintext")
             }
-            .tag(ApolloTab.posts)
+            .tag(NativeTab.posts)
 
             NavigationStack {
                 List {
@@ -94,13 +111,13 @@ struct ApolloRootView: View {
                     if !favoriteBoards.isEmpty {
                         Section("Favorites") {
                             ForEach(favoriteBoards) { board in
-                                apolloBoardRow(board)
+                                nativeBoardRow(board)
                             }
                         }
                     }
                     Section("All Boards") {
                         ForEach(boards) { board in
-                            apolloBoardRow(board)
+                            nativeBoardRow(board)
                         }
                     }
                 }
@@ -110,12 +127,12 @@ struct ApolloRootView: View {
             .tabItem {
                 Label("Boards", systemImage: "list.bullet.rectangle")
             }
-            .tag(ApolloTab.boards)
+            .tag(NativeTab.boards)
 
             NavigationStack {
                 List(savedPosts) { post in
                     NavigationLink {
-                        ApolloThreadView(
+                        NativeThreadView(
                             providerId: post.providerId,
                             boardCode: post.boardCode,
                             threadId: post.threadId,
@@ -137,14 +154,14 @@ struct ApolloRootView: View {
             .tabItem {
                 Label("Library", systemImage: "bookmark")
             }
-            .tag(ApolloTab.library)
+            .tag(NativeTab.library)
 
             NavigationStack {
                 List(visiblePosts.filter {
                     searchQuery.isEmpty || $0.title.localizedCaseInsensitiveContains(searchQuery)
                 }) { post in
                     NavigationLink {
-                        ApolloThreadView(
+                        NativeThreadView(
                             providerId: post.providerId,
                             boardCode: post.boardCode,
                             threadId: post.threadId,
@@ -161,25 +178,25 @@ struct ApolloRootView: View {
             .tabItem {
                 Label("Search", systemImage: "magnifyingglass")
             }
-            .tag(ApolloTab.search)
+            .tag(NativeTab.search)
 
             NavigationStack {
-                ApolloSettingsView(
+                NativeSettingsView(
                     swipeConfig: $swipeConfig,
-                    commentTheme: $commentTheme,
+                    commentTheme: commentThemeBinding,
                     compactMode: $compactMode
                 )
             }
             .tabItem {
                 Label("Settings", systemImage: "gearshape")
             }
-            .tag(ApolloTab.settings)
+            .tag(NativeTab.settings)
         }
         .onAppear {
             loadInitialData()
         }
         .sheet(isPresented: $showJumpBar) {
-            ApolloJumpBarSheet(
+            NativeJumpBarSheet(
                 boards: boards,
                 onSelect: { board in
                     selectBoard(board)
@@ -191,10 +208,10 @@ struct ApolloRootView: View {
     }
 
     private func loadInitialData() {
-        ApolloLiveController.shared.loadBoards { records in
+        NativeReaderController.shared.loadBoards { records in
             DispatchQueue.main.async {
                 boards = records.map {
-                    ApolloBoardItem(
+                    NativeBoardItem(
                         id: $0.id,
                         providerId: $0.providerId,
                         code: $0.code,
@@ -208,7 +225,7 @@ struct ApolloRootView: View {
         refreshFeed()
     }
 
-    private func selectBoard(_ board: ApolloBoardItem) {
+    private func selectBoard(_ board: NativeBoardItem) {
         activeBoardTitle = "/\(board.code)/"
         activeProviderId = board.providerId
         activeBoardCode = board.code
@@ -216,13 +233,14 @@ struct ApolloRootView: View {
     }
 
     private func refreshFeed() {
-        ApolloLiveController.shared.loadFeed(
+        NativeReaderController.shared.loadFeed(
             providerId: activeProviderId,
             boardCode: activeBoardCode
         ) { records in
             DispatchQueue.main.async {
+                let hidden = hiddenThreadSet
                 feedPosts = records.map {
-                    ApolloFeedPost(
+                    NativeFeedPost(
                         id: $0.id,
                         providerId: $0.providerId,
                         boardCode: $0.boardCode,
@@ -234,20 +252,24 @@ struct ApolloRootView: View {
                         replyCount: Int($0.replyCount),
                         fileCount: Int($0.fileCount),
                         isWatched: $0.isWatched,
-                        isSaved: $0.isSaved
+                        isSaved: $0.isSaved,
+                        isUnread: $0.isUnread,
+                        thumbnailUrl: $0.thumbnailUrl,
+                        webUrl: $0.webUrl,
+                        isHidden: hidden.contains($0.id)
                     )
                 }
             }
         }
     }
 
-    private func executePostAction(postId: String, action: ApolloSwipeAction) {
+    private func executePostAction(postId: String, action: NativeSwipeAction) {
         guard let idx = feedPosts.firstIndex(where: { $0.id == postId }) else { return }
         let post = feedPosts[idx]
         switch action {
         case .watch:
             feedPosts[idx].isWatched.toggle()
-            ApolloLiveController.shared.toggleWatch(
+            NativeReaderController.shared.toggleWatch(
                 providerId: post.providerId,
                 boardCode: post.boardCode,
                 threadId: post.threadId,
@@ -255,7 +277,7 @@ struct ApolloRootView: View {
             )
         case .save:
             feedPosts[idx].isSaved.toggle()
-            ApolloLiveController.shared.toggleBookmark(
+            NativeReaderController.shared.toggleBookmark(
                 providerId: post.providerId,
                 boardCode: post.boardCode,
                 threadId: post.threadId,
@@ -263,8 +285,12 @@ struct ApolloRootView: View {
             )
         case .hide, .collapse:
             feedPosts[idx].isHidden = true
+            // Newest last; the oldest fall off so the stored list stays small.
+            hiddenThreadIds = (Array(hiddenThreadIds.split(separator: "\n").map(String.init)) + [post.id])
+                .suffix(500)
+                .joined(separator: "\n")
         case .share:
-            UIPasteboard.general.string = post.title
+            presentShareSheet(for: post)
         case .openBoard:
             activeBoardTitle = "/\(post.boardCode)/"
             activeProviderId = post.providerId
@@ -275,11 +301,27 @@ struct ApolloRootView: View {
         default:
             return
         }
-        ApolloBridge.shared.triggerActionCommittedHaptic()
+        NativeReaderBridge.shared.triggerActionCommittedHaptic()
+    }
+
+    /// The system share sheet with the thread's title and its address on the site.
+    private func presentShareSheet(for post: NativeFeedPost) {
+        var items: [Any] = [post.title]
+        if let link = post.webUrl, let url = URL(string: link) {
+            items.append(url)
+        }
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              let root = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController
+        else { return }
+        var presenter = root
+        while let presented = presenter.presentedViewController {
+            presenter = presented
+        }
+        presenter.present(UIActivityViewController(activityItems: items, applicationActivities: nil), animated: true)
     }
 
     @ViewBuilder
-    private func apolloBoardRow(_ board: ApolloBoardItem) -> some View {
+    private func nativeBoardRow(_ board: NativeBoardItem) -> some View {
         Button {
             selectBoard(board)
             selectedTab = .posts
@@ -306,27 +348,27 @@ struct ApolloRootView: View {
     }
 }
 
-enum ApolloSortOrder: String, CaseIterable {
+enum NativeSortOrder: String, CaseIterable {
     case recent = "Recent"
     case mostReplies = "Most Replies"
     case mostMedia = "Most Media"
 }
 
-private struct ApolloFeedListView: View {
+private struct NativeFeedListView: View {
     let boardTitle: String
-    let posts: [ApolloFeedPost]
-    let swipeConfig: ApolloSwipeConfig
-    let commentTheme: ApolloCommentTheme
+    let posts: [NativeFeedPost]
+    let swipeConfig: NativeSwipeConfig
+    let commentTheme: NativeCommentTheme
     @Binding var compactMode: Bool
-    @Binding var sortOrder: ApolloSortOrder
+    @Binding var sortOrder: NativeSortOrder
     let onTapTitle: () -> Void
     let onRefresh: () -> Void
-    let onExecuteAction: (String, ApolloSwipeAction) -> Void
+    let onExecuteAction: (String, NativeSwipeAction) -> Void
 
     var body: some View {
         List(posts) { post in
             NavigationLink {
-                ApolloThreadView(
+                NativeThreadView(
                     providerId: post.providerId,
                     boardCode: post.boardCode,
                     threadId: post.threadId,
@@ -344,6 +386,8 @@ private struct ApolloFeedListView: View {
                                     .font(.caption2.weight(.bold))
                                     .foregroundStyle(Color.accentColor)
                             }
+                            .overlay { NativeFeedThumbnail(url: post.thumbnailUrl) }
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         VStack(alignment: .leading, spacing: 4) {
                             Text(post.title)
                                 .font(.subheadline.weight(.semibold))
@@ -353,6 +397,7 @@ private struct ApolloFeedListView: View {
                                 Label("\(post.replyCount)", systemImage: "bubble.right")
                                 Label("\(post.fileCount)", systemImage: "photo")
                                 Spacer()
+                                if post.isUnread { NativeUnreadDot() }
                                 Text(post.timeLabel)
                             }
                             .font(.caption2)
@@ -373,6 +418,7 @@ private struct ApolloFeedListView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Spacer()
+                            if post.isUnread { NativeUnreadDot() }
                             if post.isWatched {
                                 Image(systemName: "eye.fill").font(.caption).foregroundStyle(Color.accentColor)
                             }
@@ -383,14 +429,24 @@ private struct ApolloFeedListView: View {
                                 .font(.caption2)
                                 .foregroundStyle(.tertiary)
                         }
-                        Text(post.title)
-                            .font(.body.weight(.semibold))
-                            .lineLimit(3)
-                        if !post.excerpt.isEmpty {
-                            Text(post.excerpt)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
+                        HStack(alignment: .top, spacing: 10) {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(post.title)
+                                    .font(.body.weight(.semibold))
+                                    .lineLimit(3)
+                                if !post.excerpt.isEmpty {
+                                    Text(post.excerpt)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                            if post.thumbnailUrl != nil {
+                                NativeFeedThumbnail(url: post.thumbnailUrl)
+                                    .frame(width: 72, height: 72)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            }
                         }
                         HStack(spacing: 16) {
                             Label("\(post.replyCount)", systemImage: "bubble.right")
@@ -408,7 +464,7 @@ private struct ApolloFeedListView: View {
                 }
             }
             .modifier(
-                ApolloSwipeActionsModifier(
+                NativeSwipeActionsModifier(
                     shortRight: { onExecuteAction(post.id, swipeConfig.shortRight) },
                     longRight: { onExecuteAction(post.id, swipeConfig.longRight) },
                     shortLeft: { onExecuteAction(post.id, swipeConfig.shortLeft) },
@@ -433,7 +489,7 @@ private struct ApolloFeedListView: View {
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu {
-                    ForEach(ApolloSortOrder.allCases, id: \.self) { order in
+                    ForEach(NativeSortOrder.allCases, id: \.self) { order in
                         Button {
                             sortOrder = order
                         } label: {
@@ -468,12 +524,12 @@ private struct ApolloFeedListView: View {
     }
 }
 
-private struct ApolloSettingsView: View {
-    @Binding var swipeConfig: ApolloSwipeConfig
-    @Binding var commentTheme: ApolloCommentTheme
+private struct NativeSettingsView: View {
+    @Binding var swipeConfig: NativeSwipeConfig
+    @Binding var commentTheme: NativeCommentTheme
     @Binding var compactMode: Bool
 
-    private let actions = ApolloBridge.shared.allSwipeActions()
+    private let actions = NativeReaderBridge.shared.allSwipeActions()
 
     var body: some View {
         Form {
@@ -481,7 +537,7 @@ private struct ApolloSettingsView: View {
                 swipePicker(title: "Short Right", color: .blue, icon: "arrow.right", selection: Binding(
                     get: { swipeConfig.shortRight },
                     set: {
-                        swipeConfig = ApolloLiveController.shared.saveSwipeConfig(
+                        swipeConfig = NativeReaderController.shared.saveSwipeConfig(
                             shortRight: $0,
                             longRight: swipeConfig.longRight,
                             shortLeft: swipeConfig.shortLeft,
@@ -492,7 +548,7 @@ private struct ApolloSettingsView: View {
                 swipePicker(title: "Long Right", color: .orange, icon: "arrow.right.to.line", selection: Binding(
                     get: { swipeConfig.longRight },
                     set: {
-                        swipeConfig = ApolloLiveController.shared.saveSwipeConfig(
+                        swipeConfig = NativeReaderController.shared.saveSwipeConfig(
                             shortRight: swipeConfig.shortRight,
                             longRight: $0,
                             shortLeft: swipeConfig.shortLeft,
@@ -503,7 +559,7 @@ private struct ApolloSettingsView: View {
                 swipePicker(title: "Short Left", color: .purple, icon: "arrow.left", selection: Binding(
                     get: { swipeConfig.shortLeft },
                     set: {
-                        swipeConfig = ApolloLiveController.shared.saveSwipeConfig(
+                        swipeConfig = NativeReaderController.shared.saveSwipeConfig(
                             shortRight: swipeConfig.shortRight,
                             longRight: swipeConfig.longRight,
                             shortLeft: $0,
@@ -514,7 +570,7 @@ private struct ApolloSettingsView: View {
                 swipePicker(title: "Long Left", color: .green, icon: "arrow.left.to.line", selection: Binding(
                     get: { swipeConfig.longLeft },
                     set: {
-                        swipeConfig = ApolloLiveController.shared.saveSwipeConfig(
+                        swipeConfig = NativeReaderController.shared.saveSwipeConfig(
                             shortRight: swipeConfig.shortRight,
                             longRight: swipeConfig.longRight,
                             shortLeft: swipeConfig.shortLeft,
@@ -526,28 +582,30 @@ private struct ApolloSettingsView: View {
 
             Section("Appearance") {
                 Toggle(isOn: Binding(
-                    get: { ApolloLiveController.shared.isApolloEnabled() },
-                    set: { ApolloLiveController.shared.setApolloEnabled(enabled: $0) }
+                    get: { NativeReaderController.shared.isNativeReaderEnabled() },
+                    set: { NativeReaderController.shared.setNativeReaderEnabled(enabled: $0) }
                 )) {
-                    apolloSettingLabel("Native iOS reader", icon: "sparkles", color: .blue)
+                    nativeSettingLabel("Native iOS reader", icon: "sparkles", color: .blue)
                 }
                 Toggle(isOn: $compactMode) {
-                    apolloSettingLabel("Compact Posts", icon: "textformat.size", color: .indigo)
+                    nativeSettingLabel("Compact Posts", icon: "textformat.size", color: .indigo)
                 }
                 Picker(selection: $commentTheme) {
-                    Text("Rainbow").tag(ApolloCommentTheme.rainbow)
-                    Text("Ocean").tag(ApolloCommentTheme.ocean)
-                    Text("Forest").tag(ApolloCommentTheme.forest)
-                    Text("Monochrome").tag(ApolloCommentTheme.monochrome)
+                    Text("Rainbow").tag(NativeCommentTheme.rainbow)
+                    Text("Ocean").tag(NativeCommentTheme.ocean)
+                    Text("Forest").tag(NativeCommentTheme.forest)
+                    Text("Monochrome").tag(NativeCommentTheme.monochrome)
                 } label: {
-                    apolloSettingLabel("Comment Theme", icon: "paintbrush.fill", color: .pink)
+                    nativeSettingLabel("Comment Theme", icon: "paintbrush.fill", color: .pink)
                 }
             }
+
+            NativeSharedSettingsSections()
         }
         .navigationTitle("Settings")
     }
 
-    private func apolloSettingLabel(_ title: String, icon: String, color: Color) -> some View {
+    private func nativeSettingLabel(_ title: String, icon: String, color: Color) -> some View {
         Label {
             Text(title)
         } icon: {
@@ -563,25 +621,25 @@ private struct ApolloSettingsView: View {
         title: String,
         color: Color,
         icon: String,
-        selection: Binding<ApolloSwipeAction>
+        selection: Binding<NativeSwipeAction>
     ) -> some View {
         Picker(selection: selection) {
             ForEach(actions, id: \.self) { action in
-                Text(ApolloBridge.shared.swipeActionLabel(action: action)).tag(action)
+                Text(NativeReaderBridge.shared.swipeActionLabel(action: action)).tag(action)
             }
         } label: {
-            apolloSettingLabel(title, icon: icon, color: color)
+            nativeSettingLabel(title, icon: icon, color: color)
         }
     }
 }
 
-/// Apollo's signature title-tap fuzzy-search board switcher.
-struct ApolloJumpBarSheet: View {
-    let boards: [ApolloBoardItem]
-    let onSelect: (ApolloBoardItem) -> Void
+/// The title-tap fuzzy-search board switcher.
+struct NativeJumpBarSheet: View {
+    let boards: [NativeBoardItem]
+    let onSelect: (NativeBoardItem) -> Void
     @State private var query: String = ""
 
-    private var filtered: [ApolloBoardItem] {
+    private var filtered: [NativeBoardItem] {
         guard !query.isEmpty else { return boards }
         return boards.filter {
             $0.code.localizedCaseInsensitiveContains(query) ||
@@ -619,8 +677,8 @@ struct ApolloJumpBarSheet: View {
     }
 }
 
-/// Apollo's 4-slot customizable short/long swipe gesture modifier with haptic threshold snaps.
-struct ApolloSwipeActionsModifier: ViewModifier {
+/// A 4-slot customizable short/long swipe gesture modifier with haptic threshold snaps.
+struct NativeSwipeActionsModifier: ViewModifier {
     let shortRight: () -> Void
     let longRight: () -> Void
     let shortLeft: () -> Void
@@ -644,10 +702,10 @@ struct ApolloSwipeActionsModifier: ViewModifier {
                         let absDx = abs(dx)
                         if absDx >= longThreshold && !crossedLong {
                             crossedLong = true
-                            ApolloBridge.shared.triggerLongSwipeHaptic()
+                            NativeReaderBridge.shared.triggerLongSwipeHaptic()
                         } else if absDx >= shortThreshold && !crossedShort {
                             crossedShort = true
-                            ApolloBridge.shared.triggerShortSwipeHaptic()
+                            NativeReaderBridge.shared.triggerShortSwipeHaptic()
                         } else if absDx < shortThreshold {
                             crossedShort = false
                             crossedLong = false
@@ -671,5 +729,32 @@ struct ApolloSwipeActionsModifier: ViewModifier {
                         crossedLong = false
                     }
             )
+    }
+}
+
+/// The opening post's thumbnail; draws nothing until it loads, so the row's own tile shows meanwhile.
+private struct NativeFeedThumbnail: View {
+    let url: String?
+
+    var body: some View {
+        if let url, let address = URL(string: url) {
+            OrbinRemoteImage(url: address) { phase in
+                if case let .success(image) = phase {
+                    image.resizable().scaledToFill()
+                } else {
+                    Color.clear
+                }
+            }
+        }
+    }
+}
+
+/// Marks a thread with replies posted since it was last read.
+private struct NativeUnreadDot: View {
+    var body: some View {
+        Circle()
+            .fill(Color.accentColor)
+            .frame(width: 7, height: 7)
+            .accessibilityLabel("New replies")
     }
 }

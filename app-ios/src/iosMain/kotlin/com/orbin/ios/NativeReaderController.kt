@@ -3,89 +3,54 @@ package com.orbin.ios
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.Bookmark
 import com.orbin.core.model.CatalogRequest
-import com.orbin.core.model.MediaType
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-
-data class ApolloBoardRecord(
-    val id: String,
-    val providerId: String,
-    val code: String,
-    val title: String,
-    val siteLabel: String,
-    val isFavorite: Boolean,
-)
-
-data class ApolloFeedRecord(
-    val id: String,
-    val providerId: String,
-    val boardCode: String,
-    val threadId: Long,
-    val siteLabel: String,
-    val title: String,
-    val excerpt: String,
-    val timeLabel: String,
-    val replyCount: Int,
-    val fileCount: Int,
-    val isWatched: Boolean,
-    val isSaved: Boolean,
-)
-
-data class ApolloPostRecord(
-    val id: Long,
-    val author: String,
-    val isOP: Boolean,
-    val timeLabel: String,
-    val body: String,
-    val depth: Int,
-    val isUnread: Boolean,
-    val mediaUrl: String?,
-    val isVideo: Boolean,
-)
+import kotlin.time.Clock
 
 /**
- * Live iOS bridge connecting SwiftUI/UIKit Apollo views in `iosApp` to `AppGraph` repositories
+ * Live iOS bridge connecting SwiftUI/UIKit native reader views in `iosApp` to `AppGraph` repositories
  * and providers without Compose Multiplatform dependencies.
  */
-object ApolloLiveController {
-    private var cachedApolloEnabled: Boolean = false
-    private var onApolloEnabledChanged: ((Boolean) -> Unit)? = null
+object NativeReaderController {
+    private var cachedEnabled: Boolean = false
+    private var onEnabledChanged: ((Boolean) -> Unit)? = null
 
     init {
         AppGraph.scope.launch {
             AppGraph.settingsStore.settings.collect { settings ->
-                val enabled = settings.usePlatformNativeUi && settings.onboardingCompleted
-                val changed = cachedApolloEnabled != enabled
-                cachedApolloEnabled = enabled
+                val enabled = nativeReaderEnabled(settings)
+                val changed = cachedEnabled != enabled
+                cachedEnabled = enabled
                 if (changed) {
-                    onApolloEnabledChanged?.invoke(cachedApolloEnabled)
+                    onEnabledChanged?.invoke(cachedEnabled)
                 }
-                ApolloBridge.updateSwipeConfig(
-                    shortRight = ApolloSwipeAction.fromCore(settings.apolloSwipeConfig.shortRight),
-                    longRight = ApolloSwipeAction.fromCore(settings.apolloSwipeConfig.longRight),
-                    shortLeft = ApolloSwipeAction.fromCore(settings.apolloSwipeConfig.shortLeft),
-                    longLeft = ApolloSwipeAction.fromCore(settings.apolloSwipeConfig.longLeft),
+                val swipes = nativeSwipeConfig(settings.apolloSwipeConfig)
+                NativeReaderBridge.updateSwipeConfig(
+                    shortRight = swipes.shortRight,
+                    longRight = swipes.longRight,
+                    shortLeft = swipes.shortLeft,
+                    longLeft = swipes.longLeft,
                 )
             }
         }
     }
 
-    fun isApolloEnabled(): Boolean = cachedApolloEnabled
+    fun isNativeReaderEnabled(): Boolean = cachedEnabled
 
-    fun observeApolloEnabled(listener: (Boolean) -> Unit) {
-        onApolloEnabledChanged = listener
-        listener(cachedApolloEnabled)
+    fun observeNativeReaderEnabled(listener: (Boolean) -> Unit) {
+        onEnabledChanged = listener
+        listener(cachedEnabled)
     }
 
-    fun setApolloEnabled(enabled: Boolean) {
-        val changed = cachedApolloEnabled != enabled
-        cachedApolloEnabled = enabled
+    fun setNativeReaderEnabled(enabled: Boolean) {
+        val changed = cachedEnabled != enabled
+        cachedEnabled = enabled
         if (changed) {
-            onApolloEnabledChanged?.invoke(enabled)
+            onEnabledChanged?.invoke(enabled)
         }
         AppGraph.scope.launch {
             AppGraph.settingsStore.setUsePlatformNativeUi(enabled)
@@ -93,12 +58,12 @@ object ApolloLiveController {
     }
 
     fun saveSwipeConfig(
-        shortRight: ApolloSwipeAction,
-        longRight: ApolloSwipeAction,
-        shortLeft: ApolloSwipeAction,
-        longLeft: ApolloSwipeAction,
-    ): ApolloSwipeConfig {
-        val updated = ApolloBridge.updateSwipeConfig(shortRight, longRight, shortLeft, longLeft)
+        shortRight: NativeSwipeAction,
+        longRight: NativeSwipeAction,
+        shortLeft: NativeSwipeAction,
+        longLeft: NativeSwipeAction,
+    ): NativeSwipeConfig {
+        val updated = NativeReaderBridge.updateSwipeConfig(shortRight, longRight, shortLeft, longLeft)
         AppGraph.scope.launch {
             AppGraph.settingsStore.setApolloSwipeConfig(updated.toCore())
         }
@@ -106,10 +71,10 @@ object ApolloLiveController {
     }
 
     @Suppress("TooGenericExceptionCaught")
-    fun loadBoards(onResult: (List<ApolloBoardRecord>) -> Unit) {
+    fun loadBoards(onResult: (List<NativeBoardRecord>) -> Unit) {
         AppGraph.scope.launch {
             val settings = AppGraph.settingsStore.settings.first()
-            val result = mutableListOf<ApolloBoardRecord>()
+            val result = mutableListOf<NativeBoardRecord>()
             for (provider in AppGraph.providers) {
                 val favorites = AppGraph.boardPreferences.observeFavoriteBoards(provider.metadata.id).first()
                 val boards =
@@ -120,17 +85,7 @@ object ApolloLiveController {
                     } catch (_: Exception) {
                         emptyList()
                     }
-                boards.filter { apolloShowsBoard(it, settings) }.forEach { board ->
-                    result +=
-                        ApolloBoardRecord(
-                            id = "${provider.metadata.id.value}/${board.id.value}",
-                            providerId = provider.metadata.id.value,
-                            code = board.id.value,
-                            title = board.title,
-                            siteLabel = provider.metadata.displayName,
-                            isFavorite = board.id in favorites,
-                        )
-                }
+                result += nativeBoardRecords(provider.metadata, boards, favorites, settings)
             }
             onResult(result)
         }
@@ -140,13 +95,14 @@ object ApolloLiveController {
     fun loadFeed(
         providerId: String?,
         boardCode: String?,
-        onResult: (List<ApolloFeedRecord>) -> Unit,
+        onResult: (List<NativeFeedRecord>) -> Unit,
     ) {
         AppGraph.scope.launch {
             val allBookmarks = AppGraph.bookmarks.observeBookmarks().first()
             val bookmarks = allBookmarks.associateBy { it.key }
             val settings = AppGraph.settingsStore.settings.first()
-            val feed = mutableListOf<ApolloFeedRecord>()
+            val feed = mutableListOf<NativeFeedRecord>()
+            val now = Clock.System.now().toEpochMilliseconds()
             for (provider in AppGraph.providers) {
                 val meta = provider.metadata
                 if (providerId != null && meta.id.value != providerId) continue
@@ -166,9 +122,9 @@ object ApolloLiveController {
                     } catch (_: Exception) {
                         emptyMap()
                     }
-                for (boardId in followed.take(MAX_BOARDS_PER_REFRESH)) {
+                for (boardId in followed.take(NATIVE_BOARDS_PER_REFRESH)) {
                     val board = directory[boardId]
-                    if (settings.nsfwContentHidden && board?.isNsfw != false) continue
+                    if (nativeFeedSkipsBoard(board, settings)) continue
                     val threads =
                         try {
                             provider.getCatalog(CatalogRequest(provider = meta.id, board = boardId))
@@ -177,29 +133,7 @@ object ApolloLiveController {
                         } catch (_: Exception) {
                             emptyList()
                         }
-                    apolloFeedThreads(board, threads, settings).take(MAX_THREADS_PER_BOARD).forEach { thread ->
-                        val key = thread.key
-                        val bookmark = bookmarks[key]
-                        val opPost = thread.originalPost
-                        val plain = opPost.comment.plainText()
-                        val fallbackTitle = plain.take(TITLE_FALLBACK_CHARS)
-                        val excerpt = plain.take(EXCERPT_CHARS)
-                        feed +=
-                            ApolloFeedRecord(
-                                id = "${key.provider.value}/${key.board.value}/${key.thread.value}",
-                                providerId = key.provider.value,
-                                boardCode = key.board.value,
-                                threadId = key.thread.value,
-                                siteLabel = meta.displayName,
-                                title = opPost.subject ?: fallbackTitle,
-                                excerpt = excerpt,
-                                timeLabel = "",
-                                replyCount = thread.stats.replyCount,
-                                fileCount = thread.stats.imageCount,
-                                isWatched = bookmark?.isWatched == true,
-                                isSaved = bookmark != null,
-                            )
-                    }
+                    feed += nativeFeedRecords(meta, board, threads, bookmarks, settings, now)
                 }
             }
             onResult(feed)
@@ -211,7 +145,7 @@ object ApolloLiveController {
         providerId: String,
         boardCode: String,
         threadId: Long,
-        onResult: (List<ApolloPostRecord>) -> Unit,
+        onResult: (List<NativePostRecord>) -> Unit,
     ) {
         AppGraph.scope.launch {
             val provider = AppGraph.providers.firstOrNull { it.metadata.id.value == providerId }
@@ -232,21 +166,11 @@ object ApolloLiveController {
                 return@launch
             }
             NativeUiThreads.remember(thread)
-            val mapped =
-                thread.allPosts.mapIndexed { index, post ->
-                    val media = post.attachments.firstOrNull()
-                    ApolloPostRecord(
-                        id = post.id.value,
-                        author = post.poster.name ?: "Anonymous",
-                        isOP = index == 0,
-                        timeLabel = "",
-                        body = post.comment.plainText(),
-                        depth = if (index == 0) 0 else 1,
-                        isUnread = false,
-                        mediaUrl = media?.sourceUrl,
-                        isVideo = media?.type == MediaType.VIDEO,
-                    )
-                }
+            val key = ThreadKey(ProviderId(providerId), BoardId(boardCode), ThreadId(threadId))
+            val memory = AppGraph.threadMemory.get(key)
+            val now = Clock.System.now().toEpochMilliseconds()
+            val mapped = nativePostRecords(key, thread.allPosts, memory, now)
+            AppGraph.threadMemory.update(key) { nativeMemoryAfterVisit(it, thread.allPosts) }
             onResult(mapped)
         }
     }
@@ -300,9 +224,4 @@ object ApolloLiveController {
             }
         }
     }
-
-    private const val MAX_BOARDS_PER_REFRESH = 5
-    private const val MAX_THREADS_PER_BOARD = 20
-    private const val TITLE_FALLBACK_CHARS = 80
-    private const val EXCERPT_CHARS = 180
 }
