@@ -50,7 +50,7 @@ fun DownloadsScreen(
     val clearLabel = stringResource(R.string.downloads_clear_action)
     val title = stringResource(R.string.downloads_title)
 
-    com.orbin.uisync.theme.SyncTheme {
+    com.orbin.uisync.theme.ReaderTheme {
         Column(Modifier.fillMaxSize()) {
             com.orbin.uisync.components.SyncScaffold(
                 title = title,

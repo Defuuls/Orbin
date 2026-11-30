@@ -37,7 +37,7 @@ fun DowngradeBlockedScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    com.orbin.uisync.theme.SyncTheme {
+    com.orbin.uisync.theme.ReaderTheme {
         Column(
             modifier =
                 modifier

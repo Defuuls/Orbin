@@ -7,6 +7,7 @@ All notable changes to Orbin are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- Android: more control over the look, in Settings → Appearance. Night mode can run on a timer (pick when night starts and ends), any color can replace the accent with a color picker, and post titles, body text and replies can each have their own font (Default, Condensed, Serif or Monospace, all open-licence). Themes can be saved, shared as text through the share sheet, and imported by pasting that text back.
 - Android: More Actions has a Dim screen tile that puts a dark layer over the app for reading in the dark; tap it again to turn it off.
 - Android: long-press any post on Home or in a board for a menu of actions (Watch, Save, Hide, Share, Open media), led by your swipe actions. Before, long-press only toggled Watch on large cards.
 - Android: tapping Posts while on Home scrolls back to the top, and an option makes Back on Home open your boards instead of leaving the app (Settings → Appearance → Back opens the drawer).

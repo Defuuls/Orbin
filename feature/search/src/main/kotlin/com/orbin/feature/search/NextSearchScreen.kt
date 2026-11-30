@@ -27,7 +27,7 @@ fun NextSearchScreen(
     var query by rememberSaveable { mutableStateOf("") }
     val byRow = remember(state) { (state as? SearchUiState.Results)?.results.orEmpty().associateBy { it.rowId } }
 
-    com.orbin.uisync.theme.SyncTheme {
+    com.orbin.uisync.theme.ReaderTheme {
         val webProvider = viewModel.webSearchProvider
         val webBoards = viewModel.webSearchBoards
         val fallbackBoards =
