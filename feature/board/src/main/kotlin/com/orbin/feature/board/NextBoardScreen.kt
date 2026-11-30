@@ -4,6 +4,10 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -88,6 +92,7 @@ fun NextBoardScreen(
     val density = LocalDensity.current
     var query by rememberSaveable { mutableStateOf("") }
     var pickerVisible by rememberSaveable { mutableStateOf(false) }
+    var showAboutPanel by rememberSaveable { mutableStateOf(false) }
     val board = boardLabel(viewModel.boardId)
     val snapshot = threads.itemSnapshotList
     val byThreadId = remember(snapshot) { snapshot.items.associate { it.thread.key.thread.value to it.thread } }
@@ -147,6 +152,14 @@ fun NextBoardScreen(
                     }
                 },
             onBack = onBack,
+            actions = {
+                IconButton(onClick = { showAboutPanel = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = "About board",
+                    )
+                }
+            },
         ) { innerPadding ->
             Box(Modifier.fillMaxSize().padding(innerPadding)) {
                 NextPullToRefresh(isRefreshing = load.isRefreshing, onRefresh = threads::refresh) {
@@ -372,6 +385,14 @@ fun NextBoardScreen(
                 onDismiss = { pickerVisible = false },
                 selectedProvider = viewModel.providerId,
                 selectedBoard = viewModel.boardId,
+            )
+        }
+        if (showAboutPanel) {
+            BoardAboutSheet(
+                boardCode = viewModel.boardId,
+                title = viewModel.title,
+                isNsfw = !settings.nsfwContentHidden,
+                onDismiss = { showAboutPanel = false },
             )
         }
     }

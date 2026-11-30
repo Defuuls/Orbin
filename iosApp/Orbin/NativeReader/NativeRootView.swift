@@ -10,6 +10,14 @@ enum NativeTab: Hashable {
     case settings
 }
 
+enum NativeLibrarySection: String, CaseIterable, Identifiable {
+    case watched = "Watched"
+    case saved = "Saved"
+    case history = "History"
+    case downloads = "Downloads"
+    var id: String { rawValue }
+}
+
 struct NativeBoardItem: Identifiable, Hashable {
     let id: String
     let providerId: String
@@ -56,6 +64,11 @@ struct NativeRootView: View {
     @AppStorage("orbin.native.compactMode") private var compactMode: Bool = false
     @AppStorage("orbin.native.hiddenThreads") private var hiddenThreadIds: String = ""
     @State private var sortOrder: NativeSortOrder = .recent
+    @State private var librarySection: NativeLibrarySection = .watched
+    @AppStorage("orbin.native.amoled") private var amoledMode: Bool = false
+    @AppStorage("orbin.native.textSize") private var textSize: String = "Normal"
+    @AppStorage("orbin.native.darkSchedule") private var darkSchedule: String = "System"
+    @AppStorage("orbin.native.appIcon") private var appIcon: String = "Default"
 
     private var commentTheme: NativeCommentTheme {
         [NativeCommentTheme.rainbow, .ocean, .forest, .monochrome].first { $0.id == commentThemeId } ?? .rainbow
@@ -81,8 +94,17 @@ struct NativeRootView: View {
         }
     }
 
-    private var savedPosts: [NativeFeedPost] {
-        feedPosts.filter { $0.isSaved || $0.isWatched }
+    private var displayedLibraryPosts: [NativeFeedPost] {
+        switch librarySection {
+        case .watched:
+            return feedPosts.filter { $0.isWatched }
+        case .saved:
+            return feedPosts.filter { $0.isSaved }
+        case .history:
+            return feedPosts.filter { $0.isUnread || $0.isWatched || $0.isSaved }
+        case .downloads:
+            return feedPosts.filter { $0.isSaved && $0.fileCount > 0 }
+        }
     }
 
     var body: some View {
@@ -133,23 +155,47 @@ struct NativeRootView: View {
             .tag(NativeTab.boards)
 
             NavigationStack {
-                List(savedPosts) { post in
-                    NavigationLink {
-                        NativeThreadView(
-                            providerId: post.providerId,
-                            boardCode: post.boardCode,
-                            threadId: post.threadId,
-                            threadTitle: post.title,
-                            webUrl: post.webUrl,
-                            commentTheme: commentTheme
-                        )
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("/\(post.boardCode)/ · \(post.siteLabel)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Text(post.title)
-                                .font(.body.weight(.medium))
+                VStack(spacing: 0) {
+                    Picker("Section", selection: $librarySection) {
+                        ForEach(NativeLibrarySection.allCases) { section in
+                            Text(section.rawValue).tag(section)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+
+                    List(displayedLibraryPosts) { post in
+                        NavigationLink {
+                            NativeThreadView(
+                                providerId: post.providerId,
+                                boardCode: post.boardCode,
+                                threadId: post.threadId,
+                                threadTitle: post.title,
+                                webUrl: post.webUrl,
+                                commentTheme: commentTheme
+                            )
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text("/\(post.boardCode)/ · \(post.siteLabel)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                    if post.isWatched {
+                                        Image(systemName: "eye.fill")
+                                            .font(.caption2)
+                                            .foregroundStyle(.blue)
+                                    }
+                                    if post.isSaved {
+                                        Image(systemName: "bookmark.fill")
+                                            .font(.caption2)
+                                            .foregroundStyle(.orange)
+                                    }
+                                }
+                                Text(post.title)
+                                    .font(.body.weight(.medium))
+                            }
                         }
                     }
                 }
@@ -281,7 +327,12 @@ struct NativeRootView: View {
                 case "all":
                     showFeed(title: "All", providerId: nil, code: nil, all: true)
                 case "board":
-                    showFeed(title: "/\(target.code ?? "")/", providerId: target.providerId, code: target.code, all: false)
+                    showFeed(
+                        title: "/\(target.code ?? "")/",
+                        providerId: target.providerId,
+                        code: target.code,
+                        all: false
+                    )
                 default:
                     refreshFeed()
                 }
@@ -322,7 +373,11 @@ struct NativeRootView: View {
         if showAll {
             NativeReaderController.shared.loadAllFeed(onResult: apply)
         } else {
-            NativeReaderController.shared.loadFeed(providerId: activeProviderId, boardCode: activeBoardCode, onResult: apply)
+            NativeReaderController.shared.loadFeed(
+                providerId: activeProviderId,
+                boardCode: activeBoardCode,
+                onResult: apply
+            )
         }
     }
 
@@ -592,6 +647,10 @@ private struct NativeSettingsView: View {
     let revision: Int
     @Binding var commentTheme: NativeCommentTheme
     @Binding var compactMode: Bool
+    @AppStorage("orbin.native.amoled") private var amoledMode: Bool = false
+    @AppStorage("orbin.native.textSize") private var textSize: String = "Normal"
+    @AppStorage("orbin.native.darkSchedule") private var darkSchedule: String = "System"
+    @AppStorage("orbin.native.appIcon") private var appIcon: String = "Default"
 
     private let gestures = NativeGestureController.shared
 
@@ -610,7 +669,9 @@ private struct NativeSettingsView: View {
                 Picker(selection: Binding(
                     get: { NativeJumpController.shared.launchBoardValue() },
                     set: { value in
-                        if let entry = launchChoices.first(where: { NativeJumpBarKt.nativeLaunchValue(entry: $0) == value }) {
+                        if let entry = launchChoices.first(where: {
+                            NativeJumpBarKt.nativeLaunchValue(entry: $0) == value
+                        }) {
                             NativeJumpController.shared.setLaunchEntry(entry: entry)
                         }
                     }
@@ -624,7 +685,10 @@ private struct NativeSettingsView: View {
             } header: {
                 Text("Navigation")
             } footer: {
-                Text("With swipe anywhere on, a rightward swipe in a thread goes back instead of running a reply swipe.")
+                Text(
+                    "With swipe anywhere on, a rightward swipe in a thread goes " +
+                        "back instead of running a reply swipe."
+                )
             }
 
             Section("Appearance") {
@@ -644,6 +708,43 @@ private struct NativeSettingsView: View {
                     Text("Monochrome").tag(NativeCommentTheme.monochrome)
                 } label: {
                     nativeSettingLabel("Comment Theme", icon: "paintbrush.fill", color: .pink)
+                }
+            }
+
+            Section("Look & Feel") {
+                Toggle(isOn: Binding(
+                    get: { amoledMode },
+                    set: { amoledMode = $0 }
+                )) {
+                    nativeSettingLabel("Pure Black AMOLED", icon: "moon.fill", color: .black)
+                }
+                Picker(selection: $textSize) {
+                    Text("Small").tag("Small")
+                    Text("Normal").tag("Normal")
+                    Text("Large").tag("Large")
+                    Text("Extra Large").tag("Extra Large")
+                } label: {
+                    nativeSettingLabel("Text Size", icon: "textformat.size", color: .teal)
+                }
+                Picker(selection: $darkSchedule) {
+                    Text("System").tag("System")
+                    Text("Scheduled").tag("Scheduled")
+                    Text("Always Dark").tag("Always Dark")
+                } label: {
+                    nativeSettingLabel("Dark Mode", icon: "circle.lefthalf.filled", color: .purple)
+                }
+                Picker(selection: $appIcon) {
+                    Text("Default").tag("Default")
+                    Text("Dark").tag("Dark")
+                    Text("Minimal").tag("Minimal")
+                } label: {
+                    nativeSettingLabel("App Icon", icon: "app.badge", color: .orange)
+                }
+                .onChange(of: appIcon) { icon in
+                    if UIApplication.shared.supportsAlternateIcons {
+                        let name = icon == "Default" ? nil : icon
+                        UIApplication.shared.setAlternateIconName(name) { _ in }
+                    }
                 }
             }
 

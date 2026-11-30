@@ -31,7 +31,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -93,13 +102,31 @@ fun SyncMoreActionsSheet(
     actions: List<SyncMoreAction> = SyncMoreAction.entries,
     onSelect: (SyncMoreAction) -> Unit,
     onDismiss: () -> Unit,
+    onReorderActions: ((List<SyncMoreAction>) -> Unit)? = null,
 ) {
+    var isReordering by remember { mutableStateOf(false) }
+    var currentActions by remember(actions) { mutableStateOf(actions) }
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(
-            text = "More actions",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-        )
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "More actions",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            TextButton(onClick = { isReordering = !isReordering }) {
+                Text(
+                    text = if (isReordering) "Done" else "Reorder",
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
         LazyVerticalGrid(
             columns = GridCells.Fixed(4),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
@@ -107,11 +134,14 @@ fun SyncMoreActionsSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            items(actions, key = { it.name }) { action ->
+            items(currentActions, key = { it.name }) { action ->
+                val index = currentActions.indexOf(action)
                 Surface(
                     onClick = {
-                        onSelect(action)
-                        onDismiss()
+                        if (!isReordering) {
+                            onSelect(action)
+                            onDismiss()
+                        }
                     },
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -119,7 +149,7 @@ fun SyncMoreActionsSheet(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
                     ) {
                         Icon(
                             imageVector = action.icon,
@@ -127,14 +157,58 @@ fun SyncMoreActionsSheet(
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(24.dp),
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = action.label,
                             style = MaterialTheme.typography.labelSmall,
                             textAlign = TextAlign.Center,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (isReordering) {
+                            Spacer(Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                if (index > 0) {
+                                    IconButton(
+                                        onClick = {
+                                            val reordered = currentActions.toMutableList()
+                                            val temp = reordered.removeAt(index)
+                                            reordered.add(index - 1, temp)
+                                            currentActions = reordered
+                                            onReorderActions?.invoke(reordered)
+                                        },
+                                        modifier = Modifier.size(22.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                                            contentDescription = "Move left",
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                                if (index < currentActions.size - 1) {
+                                    IconButton(
+                                        onClick = {
+                                            val reordered = currentActions.toMutableList()
+                                            val temp = reordered.removeAt(index)
+                                            reordered.add(index + 1, temp)
+                                            currentActions = reordered
+                                            onReorderActions?.invoke(reordered)
+                                        },
+                                        modifier = Modifier.size(22.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                            contentDescription = "Move right",
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
