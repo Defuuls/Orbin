@@ -56,6 +56,9 @@ internal fun buildSettings(
             HIDE_BARS_ON_SCROLL,
             BACK_OPENS_DRAWER,
             TINTED_MEDIA_BACKGROUND,
+            MARK_READ_ON_SCROLL,
+            PEEK_MEDIA_ON_LONG_PRESS,
+            CARD_AUTOPLAY,
         ) + POST_SWIPE_IDS + LOOK_IDS
     val groups =
         listOf(
@@ -146,6 +149,29 @@ private class Rows(
             settings.backOpensDrawer,
             vm::setBackOpensDrawer,
             "On Home, Back shows your boards instead of leaving the app",
+        ),
+        toggle(
+            MARK_READ_ON_SCROLL,
+            "Mark read on scroll",
+            settings.markReadOnScroll,
+            vm::setMarkReadOnScroll,
+            "Threads you scroll past on Home or a board count as read, while browsing history is saved",
+        ),
+        toggle(
+            PEEK_MEDIA_ON_LONG_PRESS,
+            "Peek media",
+            settings.peekMediaOnLongPress,
+            vm::setPeekMediaOnLongPress,
+            "Hold a post's picture to see it large; let go to close it",
+        ),
+        choice(
+            CARD_AUTOPLAY,
+            "Autoplay in cards",
+            com.orbin.core.model.CardAutoplayMode.entries,
+            settings.cardAutoplay,
+            { it.label },
+            vm::setCardAutoplay,
+            hint = "The card in view plays its video or GIF muted",
         ),
     ) + postSwipeRows(settings, vm) + lookRows(settings, vm) +
         toggle(
@@ -744,6 +770,9 @@ private const val RGB_MASK = 0xFFFFFFL
 private const val HEX_RADIX = 16
 private const val RGB_DIGITS = 6
 private const val BACK_OPENS_DRAWER = "backOpensDrawer"
+private const val MARK_READ_ON_SCROLL = "markReadOnScroll"
+private const val PEEK_MEDIA_ON_LONG_PRESS = "peekMediaOnLongPress"
+private const val CARD_AUTOPLAY = "cardAutoplay"
 private const val POST_SWIPE_ENABLED = "postSwipeEnabled"
 private const val POST_SWIPE_VIBRATE = "postSwipeVibrate"
 private const val SWIPE_TO_HIDE_POSTS = "swipeToHidePosts"

@@ -16,6 +16,7 @@ import com.orbin.core.model.Bookmark
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.CatalogSort
 import com.orbin.core.model.CatalogThread
+import com.orbin.core.model.HistoryEntry
 import com.orbin.core.model.MediaFilter
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadKey
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -62,7 +64,7 @@ class BoardViewModel
         private val savedStateHandle: SavedStateHandle,
         catalogRepository: CatalogRepository,
         private val bookmarkRepository: BookmarkRepository,
-        historyRepository: HistoryRepository,
+        private val historyRepository: HistoryRepository,
         private val settingsRepository: SettingsRepository,
         threadMemoryRepository: ThreadMemoryRepository = InMemoryThreadMemoryRepository(),
         networkMonitor: NetworkMonitor = StaticNetworkMonitor(),
@@ -208,6 +210,32 @@ class BoardViewModel
 
         fun hideThread(threadId: Long) {
             _hiddenThreadIds.value = _hiddenThreadIds.value + threadId
+        }
+
+        /**
+         * Mark read on scroll: threads scrolled past count as visited. Nothing is written unless
+         * the option is on and browsing history is being saved.
+         */
+        fun markScrolledPastRead(threads: List<CatalogThread>) {
+            if (threads.isEmpty()) return
+            viewModelScope.launch {
+                val current = settingsRepository.settings.first()
+                if (!current.markReadOnScroll || !current.saveBrowsingHistory) return@launch
+                val now = System.currentTimeMillis()
+                threads.forEach { thread ->
+                    historyRepository.record(
+                        HistoryEntry(
+                            key = thread.key,
+                            title = thread.originalPost.subject ?: "/${thread.key.board.value}/",
+                            thumbnailUrl =
+                                thread.originalPost.attachments
+                                    .firstOrNull()
+                                    ?.thumbnailUrl,
+                            lastVisitedMillis = now,
+                        ),
+                    )
+                }
+            }
         }
 
         /** Same Saved contract as Home: a watched reference is kept until Watch is turned off. */

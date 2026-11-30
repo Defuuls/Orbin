@@ -246,6 +246,7 @@ internal fun SyncPostMenu(
     kinds: ImmutableList<SyncSwipeKind>,
     onDismiss: () -> Unit,
     onSelect: (SyncSwipeKind) -> Unit,
+    onShareImage: (() -> Unit)? = null,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         kinds.forEach { kind ->
@@ -253,6 +254,13 @@ internal fun SyncPostMenu(
                 text = { Text(kind.label) },
                 leadingIcon = { Icon(kind.icon, contentDescription = null) },
                 onClick = { onSelect(kind) },
+            )
+        }
+        if (onShareImage != null) {
+            DropdownMenuItem(
+                text = { Text("Share as image") },
+                leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) },
+                onClick = onShareImage,
             )
         }
     }
