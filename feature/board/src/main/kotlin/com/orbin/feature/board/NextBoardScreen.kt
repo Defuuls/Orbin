@@ -9,10 +9,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -25,14 +27,19 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.orbin.core.model.MediaAttachment
+import com.orbin.core.model.allowsOnNetwork
 import com.orbin.core.model.isWideWindow
 import com.orbin.core.reader.boardLabel
 import com.orbin.media.image.MediaThumbnail
+import com.orbin.media.share.sharePostImage
+import com.orbin.uinext.components.BoardIcon
 import com.orbin.uinext.components.FeedRow
 import com.orbin.uinext.components.NextDestination
 import com.orbin.uinext.components.NextPullToRefresh
 import com.orbin.uinext.components.ReaderBoardPicker
 import com.orbin.uinext.screens.ReaderRefreshFailure
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 /** A paged catalog keeps its frame and loaded rows through refresh failures. */
 @Composable
@@ -74,6 +81,7 @@ fun NextBoardScreen(
     val boardOptions by picker.options.collectAsStateWithLifecycle()
     val hiddenThreadIds by viewModel.hiddenThreadIds.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val shareScope = rememberCoroutineScope()
     val windowSize = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
     var query by rememberSaveable { mutableStateOf("") }
@@ -145,6 +153,7 @@ fun NextBoardScreen(
                                         val row = rows.getOrNull(sourceIdx) ?: return@mapNotNull null
                                         val rowThread = row.id.substringAfterLast('/').toLongOrNull()
                                         if (rowThread != null && rowThread in hiddenThreadIds) return@mapNotNull null
+                                        val stats = rowThread?.let { byThreadId[it]?.stats }
                                         com.orbin.uisync.components.SyncFeedItem(
                                             id = row.id,
                                             boardCode = viewModel.boardId,
@@ -162,14 +171,60 @@ fun NextBoardScreen(
                                             hasMedia = row.hasPreview,
                                             mediaAspectRatio =
                                                 if (row.mediaAspectRatio > 0f) row.mediaAspectRatio else 4f / 3f,
+                                            isSticky = stats?.isSticky == true,
+                                            isClosed = stats?.isClosed == true,
+                                            isArchived = stats?.isArchived == true,
                                         )
                                     }
                                 kotlinx.collections.immutable
                                     .persistentListOf<com.orbin.uisync.components.SyncFeedItem>()
                                     .addingAll(list)
                             }
+                        val attachmentFor: (com.orbin.uisync.components.SyncFeedItem) -> MediaAttachment? = { item ->
+                            catalogThread(item.id)?.originalPost?.attachments?.firstOrNull()
+                        }
                         com.orbin.uisync.components.SyncFeedCollection(
                             items = syncItems,
+                            options =
+                                com.orbin.uisync.components.FeedCardOptions(
+                                    autoplay = settings.cardAutoplay.allowsOnNetwork(isMetered, isDataSaver),
+                                    peek = settings.peekMediaOnLongPress,
+                                    onScrolledPast =
+                                        if (settings.markReadOnScroll) {
+                                            { ids -> viewModel.markScrolledPastRead(ids.mapNotNull(catalogThread)) }
+                                        } else {
+                                            null
+                                        },
+                                    onShareImage = { id, image ->
+                                        val subject =
+                                            catalogThread(id)?.originalPost?.subject ?: "/${viewModel.boardId}/"
+                                        shareScope.launch {
+                                            runCatching { sharePostImage(context, image.asAndroidBitmap(), subject) }
+                                                .onFailure { if (it is CancellationException) throw it }
+                                        }
+                                    },
+                                ),
+                            peekSlot = { item, peekModifier ->
+                                attachmentFor(item)?.let { attachment ->
+                                    MediaThumbnail(
+                                        attachment,
+                                        fullResolution = true,
+                                        contentScale = ContentScale.Fit,
+                                        showPlayBadge = false,
+                                        cornerRadius = 0.dp,
+                                        modifier = peekModifier,
+                                    )
+                                }
+                            },
+                            boardIconSlot = { item, iconModifier ->
+                                BoardIcon(
+                                    siteId = viewModel.providerId,
+                                    boardId = item.boardCode,
+                                    title = viewModel.title,
+                                    modifier = iconModifier,
+                                    size = BOARD_ICON_SIZE,
+                                )
+                            },
                             // The same post swipe as Home (feature:home's toSyncPostSwipe); features can't share code.
                             swipe =
                                 settings.swipeSettings.let { swipes ->
@@ -269,6 +324,9 @@ fun NextBoardScreen(
                                     MediaThumbnail(
                                         attachment,
                                         contentScale = ContentScale.Crop,
+                                        // Only the card in view plays, muted, and only when autoplay allows it.
+                                        playing =
+                                            com.orbin.uisync.components.LocalInlinePlayingPost.current == item.id,
                                         cornerRadius = 0.dp,
                                         modifier = tileModifier,
                                     )
@@ -320,3 +378,5 @@ internal fun catalogMatchingIndices(
 
 /** The thread number encoded in a row's id, or null if the id is not one this screen made. */
 private fun FeedRow.threadId(): Long? = id.substringAfterLast('/').toLongOrNull()
+
+private val BOARD_ICON_SIZE = 28.dp

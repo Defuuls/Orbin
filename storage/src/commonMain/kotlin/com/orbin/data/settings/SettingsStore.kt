@@ -11,6 +11,7 @@ import com.orbin.core.model.AccentTheme
 import com.orbin.core.model.ApolloSwipeConfig
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
+import com.orbin.core.model.CardAutoplayMode
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.DEFAULT_VIDEO_CACHE_MEGABYTES
 import com.orbin.core.model.DEFAULT_WIDE_FEED_COLUMNS
@@ -244,6 +245,18 @@ class SettingsStore(
         edit { it[Keys.dimScreen] = enabled }
     }
 
+    override suspend fun setMarkReadOnScroll(enabled: Boolean) {
+        edit { it[Keys.markReadOnScroll] = enabled }
+    }
+
+    override suspend fun setPeekMediaOnLongPress(enabled: Boolean) {
+        edit { it[Keys.peekMediaOnLongPress] = enabled }
+    }
+
+    override suspend fun setCardAutoplay(mode: CardAutoplayMode) {
+        edit { it[Keys.cardAutoplay] = mode.name }
+    }
+
     override suspend fun setApolloSwipeConfig(config: ApolloSwipeConfig) {
         edit { prefs ->
             // Keep the shared model in step so both formats always describe the same post swipes.
@@ -350,22 +363,25 @@ class SettingsStore(
             hideBarsOnScroll = this[Keys.hideBarsOnScroll] ?: false,
             backOpensDrawer = this[Keys.backOpensDrawer] ?: false,
             dimScreen = this[Keys.dimScreen] ?: false,
-            apolloSwipeConfig =
-                this[Keys.apolloSwipeConfig]?.let { encoded ->
-                    runCatching { playbackJson.decodeFromString<ApolloSwipeConfig>(encoded) }.getOrNull()
-                } ?: ApolloSwipeConfig(),
+            markReadOnScroll = this[Keys.markReadOnScroll] ?: false,
+            peekMediaOnLongPress = this[Keys.peekMediaOnLongPress] ?: true,
+            cardAutoplay =
+                CardAutoplayMode.entries.firstOrNull { it.name == this[Keys.cardAutoplay] } ?: CardAutoplayMode.NEVER,
+            apolloSwipeConfig = storedApolloSwipeConfig() ?: ApolloSwipeConfig(),
             swipeSettings = swipeSettings(),
         )
+
+    /** The saved four-slot swipe configuration, or null when none is saved or it can't be read. */
+    private fun Preferences.storedApolloSwipeConfig(): ApolloSwipeConfig? =
+        this[Keys.apolloSwipeConfig]?.let { encoded ->
+            runCatching { playbackJson.decodeFromString<ApolloSwipeConfig>(encoded) }.getOrNull()
+        }
 
     /** Saved shared swipe settings, or ones migrated from the four-slot format, or the defaults. */
     private fun Preferences.swipeSettings(): SwipeSettings =
         this[Keys.swipeSettings]?.let { encoded ->
             runCatching { playbackJson.decodeFromString<SwipeSettings>(encoded) }.getOrNull()
-        } ?: migrateSwipeSettings(
-            this[Keys.apolloSwipeConfig]?.let { encoded ->
-                runCatching { playbackJson.decodeFromString<ApolloSwipeConfig>(encoded) }.getOrNull()
-            },
-        )
+        } ?: migrateSwipeSettings(storedApolloSwipeConfig())
 
     private fun Preferences.playbackPreferences(): PlaybackPreferences =
         this[Keys.playback]?.let { encoded ->
@@ -418,6 +434,9 @@ class SettingsStore(
         val hideBarsOnScroll = booleanPreferencesKey("hide_bars_on_scroll")
         val backOpensDrawer = booleanPreferencesKey("back_opens_drawer")
         val dimScreen = booleanPreferencesKey("dim_screen")
+        val markReadOnScroll = booleanPreferencesKey("mark_read_on_scroll")
+        val peekMediaOnLongPress = booleanPreferencesKey("peek_media_on_long_press")
+        val cardAutoplay = stringPreferencesKey("card_autoplay")
         val apolloSwipeConfig = stringPreferencesKey("apollo_swipe_config")
         val swipeSettings = stringPreferencesKey("swipe_settings")
     }

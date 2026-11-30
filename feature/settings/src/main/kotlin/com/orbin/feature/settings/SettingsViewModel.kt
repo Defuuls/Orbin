@@ -272,6 +272,12 @@ class SettingsViewModel
 
         fun setBackOpensDrawer(enabled: Boolean) = update { repository.setBackOpensDrawer(enabled) }
 
+        fun setMarkReadOnScroll(enabled: Boolean) = update { repository.setMarkReadOnScroll(enabled) }
+
+        fun setPeekMediaOnLongPress(enabled: Boolean) = update { repository.setPeekMediaOnLongPress(enabled) }
+
+        fun setCardAutoplay(mode: com.orbin.core.model.CardAutoplayMode) = update { repository.setCardAutoplay(mode) }
+
         fun setApolloSwipeConfig(config: com.orbin.core.model.ApolloSwipeConfig) =
             update {
                 repository.setApolloSwipeConfig(config)
