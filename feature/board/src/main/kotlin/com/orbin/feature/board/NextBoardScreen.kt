@@ -169,6 +169,21 @@ fun NextBoardScreen(
                             }
                         com.orbin.uisync.components.SyncFeedCollection(
                             items = syncItems,
+                            // The same post swipe as Home (feature:home's toSyncPostSwipe); features can't share code.
+                            swipe =
+                                settings.swipeSettings.let { swipes ->
+                                    val sequential = swipes.sequentialSet(com.orbin.core.model.SwipeTarget.POST)
+                                    com.orbin.uisync.components.SyncPostSwipe.fromSettings(
+                                        enabled = sequential.enabled,
+                                        actionNames = sequential.actions.map { it.name },
+                                        vibrate = sequential.vibrate,
+                                        hideEnabled = swipes.swipeToHidePosts,
+                                        stageAt = {
+                                            com.orbin.core.model
+                                                .sequentialStage(it, swipes.thresholds)
+                                        },
+                                    )
+                                },
                             style =
                                 when (settings.syncViewMode) {
                                     com.orbin.core.model.SyncViewMode.CARDS ->

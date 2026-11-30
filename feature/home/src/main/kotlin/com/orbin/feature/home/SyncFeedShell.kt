@@ -31,9 +31,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import com.orbin.core.model.SwipeSettings
+import com.orbin.core.model.SwipeTarget
 import com.orbin.core.model.SyncFabAction
 import com.orbin.core.model.SyncNavigationStyle
 import com.orbin.core.model.SyncViewMode
+import com.orbin.core.model.sequentialStage
 import com.orbin.uisync.components.SyncBottomBar
 import com.orbin.uisync.components.SyncDestination
 import com.orbin.uisync.components.SyncDrawerBoardRow
@@ -44,6 +47,7 @@ import com.orbin.uisync.components.SyncFeedStyle
 import com.orbin.uisync.components.SyncFloatingActionButton
 import com.orbin.uisync.components.SyncMoreAction
 import com.orbin.uisync.components.SyncMoreActionsSheet
+import com.orbin.uisync.components.SyncPostSwipe
 import com.orbin.uisync.components.SyncSlidingDrawer
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.launch
@@ -80,6 +84,7 @@ fun SyncFeedShell(
     onOpenBoard: (String) -> Unit,
     callbacks: SyncFeedCallbacks,
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    swipe: SyncPostSwipe = SyncPostSwipe.HideOnly,
     modifier: Modifier = Modifier,
     onOpenDownloads: (() -> Unit)? = null,
     onSort: (() -> Unit)? = null,
@@ -213,6 +218,7 @@ fun SyncFeedShell(
                         items = items,
                         style = viewMode.toSyncFeedStyle(),
                         callbacks = callbacks,
+                        swipe = swipe,
                         listState = listState,
                         gridState = gridState,
                         pagerState = pagerState,
@@ -247,4 +253,16 @@ fun SyncFeedShell(
             onDismiss = { showMoreSheet = false },
         )
     }
+}
+
+/** The post swipe the settings describe, for the feed and the board catalog alike. */
+fun SwipeSettings.toSyncPostSwipe(): SyncPostSwipe {
+    val sequential = sequentialSet(SwipeTarget.POST)
+    return SyncPostSwipe.fromSettings(
+        enabled = sequential.enabled,
+        actionNames = sequential.actions.map { it.name },
+        vibrate = sequential.vibrate,
+        hideEnabled = swipeToHidePosts,
+        stageAt = { sequentialStage(it, thresholds) },
+    )
 }

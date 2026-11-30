@@ -258,6 +258,10 @@ class FakeSettingsRepository(
         update { copy(openLinksInApp = enabled) }
     }
 
+    override suspend fun setSwipeSettings(settings: com.orbin.core.model.SwipeSettings) {
+        update { copy(swipeSettings = settings) }
+    }
+
     override suspend fun setDohProvider(provider: DohProvider) {
         update { copy(dohProvider = provider) }
     }

@@ -272,6 +272,7 @@ fun NextFeedScreen(
                 items = syncItems,
                 drawerBoards = drawerBoards,
                 viewMode = settings.syncViewMode,
+                swipe = settings.swipeSettings.toSyncPostSwipe(),
                 navigationStyle = settings.syncNavigationStyle,
                 fabAction = settings.syncFabAction,
                 savedBadgeCount = activeDownloads,

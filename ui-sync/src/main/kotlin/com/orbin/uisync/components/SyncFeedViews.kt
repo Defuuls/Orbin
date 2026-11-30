@@ -1,6 +1,5 @@
 package com.orbin.uisync.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,14 +45,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,7 +98,7 @@ data class SyncFeedCallbacks(
 )
 
 /**
- * Renders a feed/catalog in any of Sync for Reddit v22's 6 view modes, with swipe-to-hide
+ * Renders a feed/catalog in any of the 6 view modes, with the configured post swipes
  * and a slot for the host's Coil/Media3 thumbnail composable.
  */
 @Composable
@@ -112,7 +106,7 @@ fun SyncFeedCollection(
     items: ImmutableList<SyncFeedItem>,
     style: SyncFeedStyle,
     callbacks: SyncFeedCallbacks,
-    swipeToHideEnabled: Boolean = true,
+    swipe: SyncPostSwipe = SyncPostSwipe.HideOnly,
     contentPadding: PaddingValues = PaddingValues(bottom = 96.dp),
     listState: LazyListState = rememberLazyListState(),
     gridState: LazyGridState = rememberLazyGridState(),
@@ -212,63 +206,34 @@ fun SyncFeedCollection(
                         }
                     }
 
-                    if (swipeToHideEnabled) {
-                        SyncSwipeToHideRow(
-                            onHide = { callbacks.onHide(item.id) },
-                            content = rowContent,
-                        )
-                    } else {
-                        rowContent()
-                    }
+                    SyncPostSwipeRow(
+                        swipe = swipe,
+                        onOutcome = { outcome -> callbacks.run(outcome, item.id) },
+                        content = rowContent,
+                    )
                 }
             }
         }
     }
 }
 
-@Composable
-private fun SyncSwipeToHideRow(
-    onHide: () -> Unit,
-    content: @Composable () -> Unit,
+/** Runs what a finished post swipe chose, through the same callbacks as the row's buttons. */
+internal fun SyncFeedCallbacks.run(
+    outcome: SyncSwipeOutcome,
+    id: String,
 ) {
-    val dismissState = rememberSwipeToDismissBoxState()
-    LaunchedEffect(dismissState.currentValue) {
-        if (dismissState.currentValue != SwipeToDismissBoxValue.Settled) {
-            onHide()
-            // A host that keeps the row (or removes it a frame later) must never see a blank card.
-            dismissState.reset()
-        }
-    }
-    SwipeToDismissBox(
-        state = dismissState,
-        backgroundContent = {
-            val bgTarget =
-                if (dismissState.targetValue == SwipeToDismissBoxValue.Settled) {
-                    MaterialTheme.colorScheme.surfaceContainerLow
-                } else {
-                    MaterialTheme.colorScheme.errorContainer
-                }
-            val color by animateColorAsState(
-                targetValue = bgTarget,
-                label = "syncSwipeHideBg",
-            )
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .background(color)
-                        .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.VisibilityOff,
-                    contentDescription = "Hide thread",
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                )
+    when (outcome) {
+        is SyncSwipeOutcome.Run ->
+            when (outcome.kind) {
+                SyncSwipeKind.WATCH -> onToggleWatch(id)
+                SyncSwipeKind.SAVE -> onToggleSave(id)
+                SyncSwipeKind.HIDE -> onHide(id)
+                SyncSwipeKind.SHARE -> onShare(id)
+                SyncSwipeKind.OPEN_MEDIA -> onOpenMedia(id)
             }
-        },
-        content = { content() },
-    )
+        SyncSwipeOutcome.Hide -> onHide(id)
+        SyncSwipeOutcome.None -> Unit
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

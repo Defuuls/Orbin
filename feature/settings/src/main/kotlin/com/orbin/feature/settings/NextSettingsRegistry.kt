@@ -50,7 +50,7 @@ internal fun buildSettings(
             "syncViewMode",
             "syncNavigationStyle",
             "syncFabAction",
-        )
+        ) + POST_SWIPE_IDS
     val groups =
         listOf(
             strings.get(R.string.settings_section_appearance) to preferences.filter { it.id in appearanceIds },
@@ -127,7 +127,55 @@ private class Rows(
             { it.label },
             vm::setSyncFabAction,
         ),
-    )
+    ) + postSwipeRows(settings, vm)
+
+    /**
+     * The post swipe, as the Android feed offers it: an on/off switch, the first, second and third
+     * action a right swipe steps through, a vibrate toggle, and swipe left to hide as its own switch.
+     */
+    private fun postSwipeRows(
+        settings: AppSettings,
+        vm: SettingsViewModel,
+    ): List<SettingItem> {
+        val swipes = settings.swipeSettings
+        val sequential = swipes.posts.sequential
+        val save = { next: com.orbin.core.model.SequentialSwipeSet ->
+            vm.setSwipeSettings(
+                swipes.withSurface(com.orbin.core.model.SwipeTarget.POST, swipes.posts.copy(sequential = next)),
+            )
+        }
+        val slots =
+            (0 until com.orbin.core.model.SequentialSwipeSet.MAX_ACTIONS).map { slot ->
+                choice(
+                    POST_SWIPE_SLOT_IDS[slot],
+                    POST_SWIPE_SLOT_LABELS[slot],
+                    listOf(com.orbin.core.model.SwipeAction.NONE) + com.orbin.core.model.SEQUENTIAL_POST_SWIPE_ACTIONS,
+                    sequential.actions.getOrNull(slot) ?: com.orbin.core.model.SwipeAction.NONE,
+                    { it.label },
+                    { action -> save(sequential.copy(actions = sequential.actions.withSlot(slot, action))) },
+                )
+            }
+        return listOf(
+            toggle(
+                POST_SWIPE_ENABLED,
+                "Post swipe actions",
+                sequential.enabled,
+                { on -> save(sequential.copy(enabled = on)) },
+                "Swipe a post right to step through up to three actions",
+            ),
+        ) + slots +
+            listOf(
+                toggle(POST_SWIPE_VIBRATE, "Vibrate on each action", sequential.vibrate, { on ->
+                    save(sequential.copy(vibrate = on))
+                }),
+                toggle(
+                    SWIPE_TO_HIDE_POSTS,
+                    "Swipe left to hide",
+                    swipes.swipeToHidePosts,
+                    { on -> vm.setSwipeSettings(swipes.copy(swipeToHidePosts = on)) },
+                ),
+            )
+    }
 
     fun privacyExtras(
         settings: AppSettings,
@@ -520,3 +568,28 @@ internal data class DnsRowState(
     val strict: Boolean = false,
     val fallbackActive: Boolean = false,
 )
+
+private const val POST_SWIPE_ENABLED = "postSwipeEnabled"
+private const val POST_SWIPE_VIBRATE = "postSwipeVibrate"
+private const val SWIPE_TO_HIDE_POSTS = "swipeToHidePosts"
+private val POST_SWIPE_SLOT_IDS = listOf("postSwipeAction1", "postSwipeAction2", "postSwipeAction3")
+
+/** Every post swipe row, in the order they appear under Appearance. */
+private val POST_SWIPE_IDS =
+    listOf(POST_SWIPE_ENABLED) + POST_SWIPE_SLOT_IDS + listOf(POST_SWIPE_VIBRATE, SWIPE_TO_HIDE_POSTS)
+
+private val POST_SWIPE_SLOT_LABELS = listOf("First swipe action", "Second swipe action", "Third swipe action")
+
+/**
+ * [this] with [slot] set to [action], keeping the order of the others: [SwipeAction.NONE] empties
+ * the slot, and later slots move up, as the list has no gaps.
+ */
+internal fun List<com.orbin.core.model.SwipeAction>.withSlot(
+    slot: Int,
+    action: com.orbin.core.model.SwipeAction,
+): List<com.orbin.core.model.SwipeAction> {
+    val padded = toMutableList()
+    while (padded.size <= slot) padded += com.orbin.core.model.SwipeAction.NONE
+    padded[slot] = action
+    return padded.filter { it != com.orbin.core.model.SwipeAction.NONE }
+}

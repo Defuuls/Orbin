@@ -253,6 +253,9 @@ class SettingsViewModel
 
         fun setSyncViewMode(mode: com.orbin.core.model.SyncViewMode) = update { repository.setSyncViewMode(mode) }
 
+        fun setSwipeSettings(settings: com.orbin.core.model.SwipeSettings) =
+            update { repository.setSwipeSettings(settings) }
+
         fun setSyncNavigationStyle(style: com.orbin.core.model.SyncNavigationStyle) =
             update {
                 repository.setSyncNavigationStyle(style)

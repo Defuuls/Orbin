@@ -463,3 +463,11 @@ private fun SwipeAction.toLegacyAction(): ApolloSwipeAction =
     }
 
 private fun SwipeAction.orNoneFor(target: SwipeTarget) = if (appliesTo(target)) this else SwipeAction.NONE
+
+/**
+ * The actions the Android feed's sequential post swipe carries out, in the order its settings list
+ * them. Its UI maps each by name (`ui-sync` SyncSwipeKind); a test in `feature:home` keeps the two
+ * in step.
+ */
+val SEQUENTIAL_POST_SWIPE_ACTIONS: List<SwipeAction> =
+    listOf(SwipeAction.WATCH, SwipeAction.SAVE, SwipeAction.HIDE, SwipeAction.SHARE, SwipeAction.OPEN_MEDIA)
