@@ -116,22 +116,27 @@ fun SyncOverflowMenuButton(
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var expanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val expanded =
+        androidx.compose.runtime.remember {
+            androidx.compose.runtime.mutableStateOf(false)
+        }
     Box(modifier = modifier) {
-        IconButton(onClick = { expanded = true }) {
+        IconButton(onClick = { expanded.value = true }) {
             Icon(
-                imageVector = androidx.compose.material.icons.Icons.Outlined.MoreVert,
+                imageVector =
+                    androidx.compose.material.icons.Icons.Default
+                        .MoreVert,
                 contentDescription = "More options",
             )
         }
         androidx.compose.material3.DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
+            expanded = expanded.value,
+            onDismissRequest = { expanded.value = false },
         ) {
             androidx.compose.material3.DropdownMenuItem(
                 text = { Text(actionLabel) },
                 onClick = {
-                    expanded = false
+                    expanded.value = false
                     onAction()
                 },
             )
