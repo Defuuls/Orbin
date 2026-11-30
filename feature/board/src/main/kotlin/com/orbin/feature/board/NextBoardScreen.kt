@@ -1,5 +1,6 @@
 package com.orbin.feature.board
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -13,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
@@ -22,6 +24,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.orbin.core.model.MediaAttachment
 import com.orbin.core.model.isWideWindow
 import com.orbin.core.reader.boardLabel
 import com.orbin.media.image.MediaThumbnail
@@ -38,6 +41,8 @@ fun NextBoardScreen(
     onOpenThread: (provider: String, board: String, thread: Long, title: String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenMedia: ((board: String) -> Unit)? = null,
+    onOpenThreadMedia: ((provider: String, board: String, thread: Long, attachment: MediaAttachment) -> Unit)? =
+        null,
     selectedThread: Long? = null,
     viewModel: BoardViewModel = hiltViewModel(),
     onDestination: ((NextDestination) -> Unit)? = null,
@@ -67,6 +72,8 @@ fun NextBoardScreen(
     val isMetered by viewModel.isMetered.collectAsStateWithLifecycle()
     val isDataSaver by viewModel.isDataSaver.collectAsStateWithLifecycle()
     val boardOptions by picker.options.collectAsStateWithLifecycle()
+    val hiddenThreadIds by viewModel.hiddenThreadIds.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val windowSize = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
     var query by rememberSaveable { mutableStateOf("") }
@@ -83,6 +90,9 @@ fun NextBoardScreen(
                 }
             }
         }
+    val catalogThread: (String) -> com.orbin.core.model.CatalogThread? = { id ->
+        id.substringAfterLast('/').toLongOrNull()?.let { byThreadId[it] }
+    }
     val matching = remember(rows, query) { catalogMatchingIndices(rows, query) }
     val wide =
         with(density) {
@@ -128,10 +138,12 @@ fun NextBoardScreen(
                 NextPullToRefresh(isRefreshing = load.isRefreshing, onRefresh = threads::refresh) {
                     run {
                         val syncItems =
-                            remember(matching, rows, byThreadId) {
+                            remember(matching, rows, byThreadId, hiddenThreadIds) {
                                 val list =
                                     matching.mapNotNull { sourceIdx ->
                                         val row = rows.getOrNull(sourceIdx) ?: return@mapNotNull null
+                                        val rowThread = row.id.substringAfterLast('/').toLongOrNull()
+                                        if (rowThread != null && rowThread in hiddenThreadIds) return@mapNotNull null
                                         com.orbin.uisync.components.SyncFeedItem(
                                             id = row.id,
                                             boardCode = viewModel.boardId,
@@ -181,11 +193,49 @@ fun NextBoardScreen(
                                             onOpenThread(viewModel.providerId, viewModel.boardId, threadNum, rowTitle)
                                         }
                                     },
-                                    onOpenMedia = { _ -> onOpenMedia?.invoke(viewModel.boardId) },
-                                    onToggleWatch = {},
-                                    onToggleSave = {},
-                                    onShare = {},
-                                    onHide = {},
+                                    onOpenMedia = { id ->
+                                        val thread = catalogThread(id)
+                                        val attachment = thread?.originalPost?.attachments?.firstOrNull()
+                                        if (thread != null && attachment != null && onOpenThreadMedia != null) {
+                                            onOpenThreadMedia(
+                                                viewModel.providerId,
+                                                viewModel.boardId,
+                                                thread.key.thread.value,
+                                                attachment,
+                                            )
+                                        } else {
+                                            onOpenMedia?.invoke(viewModel.boardId)
+                                        }
+                                    },
+                                    onToggleWatch = { id ->
+                                        catalogThread(id)?.let(viewModel::toggleThreadSubscription)
+                                    },
+                                    onToggleSave = { id -> catalogThread(id)?.let(viewModel::toggleSaved) },
+                                    onShare = { id ->
+                                        catalogThread(id)?.let { thread ->
+                                            val subject = thread.originalPost.subject.orEmpty()
+                                            val send =
+                                                Intent(Intent.ACTION_SEND).apply {
+                                                    type = "text/plain"
+                                                    putExtra(Intent.EXTRA_SUBJECT, subject)
+                                                    putExtra(
+                                                        Intent.EXTRA_TEXT,
+                                                        listOfNotNull(
+                                                            subject.ifBlank { null },
+                                                            viewModel.shareUrl(thread),
+                                                        ).joinToString("\n"),
+                                                    )
+                                                }
+                                            context.startActivity(
+                                                Intent
+                                                    .createChooser(send, null)
+                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                            )
+                                        }
+                                    },
+                                    onHide = { id ->
+                                        id.substringAfterLast('/').toLongOrNull()?.let(viewModel::hideThread)
+                                    },
                                 ),
                             thumbnailSlot = { item, tileModifier ->
                                 val threadNum = item.id.substringAfterLast('/').toLongOrNull()
@@ -195,7 +245,7 @@ fun NextBoardScreen(
                                     }
                                 if (attachment != null) {
                                     MediaThumbnail(
-                                        attachment.copy(isSpoiler = false),
+                                        attachment,
                                         contentScale = ContentScale.Crop,
                                         cornerRadius = 0.dp,
                                         modifier = tileModifier,

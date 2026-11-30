@@ -238,6 +238,9 @@ fun OrbinNavHost(
                     onOpenMedia = { board ->
                         navController.navigate(Route.BoardMedia(board = board, provider = boardRoute.provider))
                     },
+                    onOpenThreadMedia = { provider, board, thread, attachment ->
+                        navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
+                    },
                 )
             }
         }

@@ -235,6 +235,8 @@ private fun SyncSwipeToHideRow(
     LaunchedEffect(dismissState.currentValue) {
         if (dismissState.currentValue != SwipeToDismissBoxValue.Settled) {
             onHide()
+            // A host that keeps the row (or removes it a frame later) must never see a blank card.
+            dismissState.reset()
         }
     }
     SwipeToDismissBox(

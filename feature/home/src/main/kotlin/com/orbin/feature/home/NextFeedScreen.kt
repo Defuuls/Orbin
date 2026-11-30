@@ -285,7 +285,7 @@ fun NextFeedScreen(
                 thumbnailSlot = { item, thumbModifier ->
                     byId[item.id]?.attachment?.let { attachment ->
                         MediaThumbnail(
-                            attachment.copy(isSpoiler = false),
+                            attachment,
                             contentScale = ContentScale.Crop,
                             cornerRadius = 0.dp,
                             modifier = thumbModifier,
