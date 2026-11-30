@@ -49,6 +49,26 @@ fun shouldLoadSharpPreview(
     return setting.allowsOnNetwork(isMetered, isDataSaver)
 }
 
+/**
+ * What the media viewer may fetch ahead of the file on screen, each on its own network rule:
+ * [thumbnails] of the files either side, the full [images] either side, and the next [clips].
+ * All of it still waits for the viewer's "Preload next clip" switch. Thumbnails and clips default to
+ * always, as they were fetched before these choices existed; full images default to Wi-Fi only.
+ */
+@Serializable
+data class MediaPreload(
+    val thumbnails: SharpPreviewsMode = SharpPreviewsMode.ALWAYS,
+    val images: SharpPreviewsMode = SharpPreviewsMode.WIFI_ONLY,
+    val clips: SharpPreviewsMode = SharpPreviewsMode.ALWAYS,
+)
+
+/** Whether [mode] lets a preload run now. Data Saver turns Wi-Fi only into never, as for previews. */
+fun allowsPreload(
+    mode: SharpPreviewsMode,
+    isMetered: Boolean,
+    isDataSaver: Boolean,
+): Boolean = mode.allowsOnNetwork(isMetered, isDataSaver)
+
 private fun SharpPreviewsMode.allowsOnNetwork(
     isMetered: Boolean,
     isDataSaver: Boolean,

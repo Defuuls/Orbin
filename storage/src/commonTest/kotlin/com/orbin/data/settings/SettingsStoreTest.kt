@@ -19,6 +19,7 @@ import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.DohProvider
 import com.orbin.core.model.EdgeSwipeSet
 import com.orbin.core.model.LiveRefreshInterval
+import com.orbin.core.model.MediaPreload
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.PlaybackSettings
 import com.orbin.core.model.PostFilterKind
@@ -501,5 +502,24 @@ class SettingsStoreTest {
             assertTrue(settings.strictDohEnabled)
             assertEquals(true, settings.saveSearchHistory)
             assertEquals(false, settings.saveBrowsingHistory)
+        }
+
+    @Test
+    fun mediaViewerChoicesRoundTrip() =
+        runTest {
+            val store = SettingsStore(backgroundScope.dataStore())
+            assertTrue(store.settings.first().tintedMediaBackground)
+            assertEquals(MediaPreload(), store.settings.first().mediaPreload)
+            val preload =
+                MediaPreload(
+                    thumbnails = SharpPreviewsMode.WIFI_ONLY,
+                    images = SharpPreviewsMode.NEVER,
+                    clips = SharpPreviewsMode.ALWAYS,
+                )
+            store.setTintedMediaBackground(false)
+            store.setMediaPreload(preload)
+            val settings = store.settings.first()
+            assertEquals(false, settings.tintedMediaBackground)
+            assertEquals(preload, settings.mediaPreload)
         }
 }

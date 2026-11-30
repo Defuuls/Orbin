@@ -18,6 +18,7 @@ import com.orbin.core.model.DEFAULT_VIDEO_CACHE_MEGABYTES
 import com.orbin.core.model.DEFAULT_WIDE_FEED_COLUMNS
 import com.orbin.core.model.DohProvider
 import com.orbin.core.model.FormFactor
+import com.orbin.core.model.MediaPreload
 import com.orbin.core.model.NightSchedule
 import com.orbin.core.model.PlaybackPreferences
 import com.orbin.core.model.PlaybackScope
@@ -251,6 +252,12 @@ class SettingsStore(
 
     override suspend fun setThreadReadingSettings(settings: ThreadReadingSettings) {
         edit { it[Keys.threadReadingSettings] = playbackJson.encodeToString(settings) }
+    override suspend fun setTintedMediaBackground(enabled: Boolean) {
+        edit { it[Keys.tintedMediaBackground] = enabled }
+    }
+
+    override suspend fun setMediaPreload(preload: MediaPreload) {
+        edit { it[Keys.mediaPreload] = playbackJson.encodeToString(preload) }
     }
 
     override suspend fun setMarkReadOnScroll(enabled: Boolean) {
@@ -394,7 +401,17 @@ class SettingsStore(
             swipeSettings = swipeSettings(),
             nativeLaunchBoard = this[Keys.nativeLaunchBoard] ?: "",
             swipeAnywhereToGoBack = this[Keys.swipeAnywhereToGoBack] ?: false,
-        ).withLook(this)
+        ).withMediaViewer(this).withLook(this)
+
+    /** The Android media viewer's tint and its preload choices. */
+    private fun AppSettings.withMediaViewer(prefs: Preferences): AppSettings =
+        copy(
+            tintedMediaBackground = prefs[Keys.tintedMediaBackground] ?: true,
+            mediaPreload =
+                prefs[Keys.mediaPreload]?.let { encoded ->
+                    runCatching { playbackJson.decodeFromString<MediaPreload>(encoded) }.getOrNull()
+                } ?: MediaPreload(),
+        )
 
     private fun Preferences.hiddenThreadPatterns(): List<String> =
         this[Keys.hiddenThreadPatterns]?.let { encoded ->
@@ -488,6 +505,8 @@ class SettingsStore(
         val hideBarsOnScroll = booleanPreferencesKey("hide_bars_on_scroll")
         val backOpensDrawer = booleanPreferencesKey("back_opens_drawer")
         val dimScreen = booleanPreferencesKey("dim_screen")
+        val tintedMediaBackground = booleanPreferencesKey("tinted_media_background")
+        val mediaPreload = stringPreferencesKey("media_preload")
         val markReadOnScroll = booleanPreferencesKey("mark_read_on_scroll")
         val peekMediaOnLongPress = booleanPreferencesKey("peek_media_on_long_press")
         val cardAutoplay = stringPreferencesKey("card_autoplay")

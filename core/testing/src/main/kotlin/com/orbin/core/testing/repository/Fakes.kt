@@ -264,6 +264,12 @@ class FakeSettingsRepository(
 
     override suspend fun setThreadReadingSettings(settings: com.orbin.core.model.ThreadReadingSettings) {
         update { copy(threadReading = settings) }
+    override suspend fun setTintedMediaBackground(enabled: Boolean) {
+        update { copy(tintedMediaBackground = enabled) }
+    }
+
+    override suspend fun setMediaPreload(preload: com.orbin.core.model.MediaPreload) {
+        update { copy(mediaPreload = preload) }
     }
 
     override suspend fun setNightSchedule(schedule: com.orbin.core.model.NightSchedule) {

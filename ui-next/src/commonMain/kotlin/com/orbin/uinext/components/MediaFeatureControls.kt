@@ -151,35 +151,44 @@ fun MediaFileInfoDialog(
         title = { Text(stringResource(Res.string.media_file_information), color = reader.ink) },
         text = {
             SelectionContainer {
-                Column(
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(info.fileName, style = OrbinType.body.withReaderFont(), color = reader.ink)
-                    Text(
-                        stringResource(
-                            Res.string.media_file_format,
-                            info.format.uppercase().ifBlank { stringResource(Res.string.media_file_unknown) },
-                        ),
-                        color = reader.inkMuted,
-                    )
-                    if (info.width > 0 && info.height > 0) {
-                        Text(
-                            stringResource(Res.string.media_file_dimensions, info.width, info.height),
-                            color = reader.inkMuted,
-                        )
-                    }
-                    if (info.sizeBytes >
-                        0
-                    ) {
-                        Text(stringResource(Res.string.media_file_bytes, info.sizeBytes), color = reader.inkMuted)
-                    }
-                    info.durationMs?.takeIf { it > 0 }?.let {
-                        Text(stringResource(Res.string.media_file_duration, it / 1000), color = reader.inkMuted)
-                    }
-                }
+                MediaFileDetails(info, Modifier.fillMaxWidth().verticalScroll(rememberScrollState()))
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.media_features_done)) } },
     )
+}
+
+/**
+ * A file's name, format, dimensions, size and duration, as the file information dialog and the
+ * media viewer's details panel show them.
+ */
+@Composable
+fun MediaFileDetails(
+    info: MediaFileInfo,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(info.fileName, style = OrbinType.body.withReaderFont(), color = reader.ink)
+        Text(
+            stringResource(
+                Res.string.media_file_format,
+                info.format.uppercase().ifBlank { stringResource(Res.string.media_file_unknown) },
+            ),
+            color = reader.inkMuted,
+        )
+        if (info.width > 0 && info.height > 0) {
+            Text(
+                stringResource(Res.string.media_file_dimensions, info.width, info.height),
+                color = reader.inkMuted,
+            )
+        }
+        if (info.sizeBytes >
+            0
+        ) {
+            Text(stringResource(Res.string.media_file_bytes, info.sizeBytes), color = reader.inkMuted)
+        }
+        info.durationMs?.takeIf { it > 0 }?.let {
+            Text(stringResource(Res.string.media_file_duration, it / 1000), color = reader.inkMuted)
+        }
+    }
 }

@@ -320,6 +320,7 @@ class MainActivity : FragmentActivity() {
     }
 
     /** An open thread can take the volume keys to step between posts (Settings → Volume keys). */
+    @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         VolumeKeyNavigation.onKeyEvent(event) || super.dispatchKeyEvent(event)
 
