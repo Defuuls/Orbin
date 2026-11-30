@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.orbin.core.model.AccentTheme
 import com.orbin.core.model.ApolloSwipeConfig
@@ -16,11 +17,13 @@ import com.orbin.core.model.DEFAULT_VIDEO_CACHE_MEGABYTES
 import com.orbin.core.model.DEFAULT_WIDE_FEED_COLUMNS
 import com.orbin.core.model.DohProvider
 import com.orbin.core.model.FormFactor
+import com.orbin.core.model.NightSchedule
 import com.orbin.core.model.PlaybackPreferences
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.PlaybackSettings
 import com.orbin.core.model.PostFilterRule
 import com.orbin.core.model.ProviderId
+import com.orbin.core.model.ReaderFonts
 import com.orbin.core.model.SharpPreviewsMode
 import com.orbin.core.model.SwipeSettings
 import com.orbin.core.model.SyncFabAction
@@ -244,6 +247,28 @@ class SettingsStore(
         edit { it[Keys.dimScreen] = enabled }
     }
 
+    override suspend fun setNightSchedule(schedule: NightSchedule) {
+        edit { it[Keys.nightSchedule] = playbackJson.encodeToString(schedule) }
+    }
+
+    override suspend fun setCustomColor(argb: Long?) {
+        edit { prefs ->
+            if (argb == null) {
+                prefs.remove(Keys.customColor)
+            } else {
+                prefs[Keys.customColor] = argb and ARGB_MASK
+            }
+        }
+    }
+
+    override suspend fun setReaderFonts(fonts: ReaderFonts) {
+        edit { it[Keys.readerFonts] = playbackJson.encodeToString(fonts) }
+    }
+
+    override suspend fun setSavedThemes(themes: List<String>) {
+        edit { it[Keys.savedThemes] = playbackJson.encodeToString(themes) }
+    }
+
     override suspend fun setApolloSwipeConfig(config: ApolloSwipeConfig) {
         edit { prefs ->
             // Keep the shared model in step so both formats always describe the same post swipes.
@@ -349,7 +374,7 @@ class SettingsStore(
             swipeSettings = swipeSettings(),
             nativeLaunchBoard = this[Keys.nativeLaunchBoard] ?: "",
             swipeAnywhereToGoBack = this[Keys.swipeAnywhereToGoBack] ?: false,
-        )
+        ).withLook(this)
 
     private fun Preferences.hiddenThreadPatterns(): List<String> =
         this[Keys.hiddenThreadPatterns]?.let { encoded ->
@@ -360,6 +385,19 @@ class SettingsStore(
         this[Keys.postFilterRules]?.let { encoded ->
             runCatching { playbackJson.decodeFromString<List<PostFilterRule>>(encoded) }.getOrNull()
         } ?: emptyList()
+
+    /** The Android look: the night timer, a picked color, fonts and saved themes. */
+    private fun AppSettings.withLook(prefs: Preferences): AppSettings =
+        copy(
+            nightSchedule = prefs.decoded<NightSchedule>(Keys.nightSchedule) ?: NightSchedule(),
+            customColorArgb = prefs[Keys.customColor],
+            readerFonts = prefs.decoded<ReaderFonts>(Keys.readerFonts) ?: ReaderFonts(),
+            savedThemes = prefs.decoded<List<String>>(Keys.savedThemes) ?: emptyList(),
+        )
+
+    /** A JSON-encoded value, or null when it is missing or does not read. */
+    private inline fun <reified T> Preferences.decoded(key: Preferences.Key<String>): T? =
+        this[key]?.let { encoded -> runCatching { playbackJson.decodeFromString<T>(encoded) }.getOrNull() }
 
     /** Saved shared swipe settings, or ones migrated from the four-slot format, or the defaults. */
     private fun Preferences.swipeSettings(): SwipeSettings =
@@ -422,12 +460,19 @@ class SettingsStore(
         val hideBarsOnScroll = booleanPreferencesKey("hide_bars_on_scroll")
         val backOpensDrawer = booleanPreferencesKey("back_opens_drawer")
         val dimScreen = booleanPreferencesKey("dim_screen")
+        val nightSchedule = stringPreferencesKey("night_schedule")
+        val customColor = longPreferencesKey("custom_color_argb")
+        val readerFonts = stringPreferencesKey("reader_fonts")
+        val savedThemes = stringPreferencesKey("saved_themes")
         val apolloSwipeConfig = stringPreferencesKey("apollo_swipe_config")
         val swipeSettings = stringPreferencesKey("swipe_settings")
         val nativeLaunchBoard = stringPreferencesKey("native_launch_board")
         val swipeAnywhereToGoBack = booleanPreferencesKey("swipe_anywhere_to_go_back")
     }
 }
+
+/** A color is stored as its 32 ARGB bits, whatever sign the caller's Long carried. */
+private const val ARGB_MASK = 0xFFFFFFFFL
 
 private val PRIVACY_DEFAULTS_MIGRATED = booleanPreferencesKey("privacy_defaults_migrated")
 

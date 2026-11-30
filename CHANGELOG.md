@@ -6,6 +6,8 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [227-Anglesite] - 2026-11-30
+
 ### Added
 - iOS native reader: separate post and reply swipes, each with a short and a long swipe on both edges and a coloured background, set in Settings and shared with the other reader's swipe settings. Long-press a post or reply for a preview and its actions (watch, save, hide, share, open media, copy link and more; all read-only).
 - iOS native reader: "Swipe Anywhere to Go Back" in a thread (off by default), and tapping the status bar goes to the top, then back to where you were on a second tap.
@@ -17,6 +19,7 @@ All notable changes to Orbin are documented here. The format is based on
 - Android: swipe a post right to step through up to three actions of your choice (Watch, Save, Hide, Share, Open media), with an optional vibration at each step, on Home and in board catalogs. Swipe left to hide is now its own switch. Set them in Settings → Appearance.
 - Shared swipe and long-press model in `:core:model` (`SwipeActions.kt`): one `SwipeAction` enum (read-only imageboard actions with platform-neutral icon and colour tokens) with two layouts per surface (posts and replies): `EdgeSwipeSet` (leading/trailing short and long slots, used on iOS) and `SequentialSwipeSet` (on/off, first/second/third action, vibrate, used on Android), plus a separate `swipeToHidePosts` switch. Pure resolvers `resolveSwipe`, `resolveSwipeOffset`, `resolveSequentialSwipe`, `resolveSequentialOffset` and `longPressMenuActions` work for both layouts.
 - `AppSettings.swipeSettings` and `SettingsRepository.setSwipeSettings`, persisted under `swipe_settings`. Saved four-slot post swipe settings migrate into the edge layout automatically, and both formats are kept in step while the current iOS settings screen still writes the old one.
+- Android: more control over the look, in Settings → Appearance. Night mode can run on a timer (pick when night starts and ends), any color can replace the accent with a color picker, and post titles, body text and replies can each have their own font (Default, Condensed, Serif or Monospace, all open-licence). Themes can be saved, shared as text through the share sheet, and imported by pasting that text back.
 
 ### Changed
 - iOS: the native reader is off by default again while it is completed, so everyone gets the reader that honors every privacy setting. If you turned it on yourself, it stays on. Its setting is now called "Native iOS reader".
@@ -38,6 +41,7 @@ All notable changes to Orbin are documented here. The format is based on
 - iOS native UI: post bodies show quote links that jump within the thread, greentext, spoilers and tappable web links.
 - iOS native UI: comment theme, compact posts and hidden threads are kept across launches.
 - iOS: the native interface's Settings tab now shows the shared Orbin settings (theme, AMOLED black, accent, catalog view, sharp previews, hide NSFW, cover violent and NSFW media, app lock, screen privacy, encrypted DNS, history, playback defaults, saved files, thread reading, clear activity and About), written through the same settings store, so they no longer require turning the native interface off. Backup, iCloud sync, filters, feed columns, per-site playback and cache clearing stay in the full settings behind a "More settings" row.
+
 
 ## [226-Andradite] - 2026-11-29
 
@@ -3427,7 +3431,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v226-Andradite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v227-Anglesite...HEAD
+[227-Anglesite]: https://github.com/Defuuls/Orbin/compare/v226-Andradite...v227-Anglesite
 [226-Andradite]: https://github.com/Defuuls/Orbin/compare/v225-Andesine...v226-Andradite
 [225-Andesine]: https://github.com/Defuuls/Orbin/compare/v224-Andalusite...v225-Andesine
 [224-Andalusite]: https://github.com/Defuuls/Orbin/compare/v223-Anatase...v224-Andalusite

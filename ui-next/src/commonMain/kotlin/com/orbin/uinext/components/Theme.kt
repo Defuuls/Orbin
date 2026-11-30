@@ -72,6 +72,8 @@ data class NextPalette(
     val dark: Boolean,
     val amoled: Boolean = false,
     val accentTheme: NextAccentTheme = NextAccentTheme.ORBIN,
+    /** A color the reader picked in place of [accentTheme]'s accent (Android), or null. */
+    val customAccent: Color? = null,
 )
 
 enum class NextPlatform { IOS, ANDROID }

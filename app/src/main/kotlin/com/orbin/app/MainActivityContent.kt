@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,13 +23,15 @@ import com.orbin.app.navigation.Route
 import com.orbin.app.update.UpdateDialog
 import com.orbin.app.update.UpdateDialogActions
 import com.orbin.core.model.AppSettings
+import com.orbin.uinext.components.LocalReaderReplyFontFamily
 import com.orbin.uinext.components.NextPlatform
 import com.orbin.uinext.components.NextTheme
 import com.orbin.uinext.components.canonicalNextPalette
 import com.orbin.uinext.components.next
 import com.orbin.uinext.components.reader
+import com.orbin.uinext.components.withCustomAccent
 import com.orbin.uinext.screens.LockScreen
-import com.orbin.uisync.theme.SyncThemeConfig
+import com.orbin.uisync.theme.ReaderThemeConfig
 import kotlinx.coroutines.launch
 
 // What MainActivity draws once it is past safe mode and the version guard: the app itself, its
@@ -103,24 +106,33 @@ internal fun AppContent(
     // do not pay a second MaterialTheme. Reachable destinations draw through NextTheme; nested
     // Material sliders / snackbars / pull-to-refresh were replaced with Next controls, so the
     // MaterialOrbinTheme adapter is gone.
+    // Night mode on a timer decides light or dark while it is on; otherwise the theme setting does.
+    val dark = rememberNightModeNow(settings.nightSchedule) ?: settings.themeMode.isDark()
+    val pickedColor =
+        settings.customColorArgb?.let {
+            androidx.compose.ui.graphics
+                .Color(it.toInt())
+        }
     val nextPalette =
         canonicalNextPalette(
-            settings.themeMode.isDark(),
+            dark,
             settings.amoled,
             settings.accentTheme.name,
-        )
+        ).withCustomAccent(pickedColor)
+    val elementFonts = rememberReaderElementFonts(settings.readerFonts)
     val syncConfig =
         remember(settings.syncDynamicColor, settings.amoled, settings.accentTheme, nextPalette.accent) {
-            // A picked accent wins over wallpaper color; the Orbin accent keeps the Sync default seed.
-            val customAccent = settings.accentTheme != com.orbin.core.model.AccentTheme.ORBIN
-            com.orbin.uisync.theme.SyncThemeConfig(
+            // A picked color or accent wins over wallpaper color; the Orbin accent keeps the default seed.
+            val customAccent =
+                pickedColor != null || settings.accentTheme != com.orbin.core.model.AccentTheme.ORBIN
+            com.orbin.uisync.theme.ReaderThemeConfig(
                 dynamicColor = settings.syncDynamicColor && !customAccent,
                 amoled = settings.amoled,
                 seedArgb =
                     if (customAccent) {
                         nextPalette.accent.toArgb().toLong() and 0xFFFFFFFFL
                     } else {
-                        DefaultSyncSeedArgb
+                        DefaultReaderSeedArgb
                     },
             )
         }
@@ -174,12 +186,15 @@ internal fun AppContent(
         platform = NextPlatform.ANDROID,
         showSavedMediaTab = settings.showSavedMediaTab,
     ) {
-        com.orbin.uisync.theme.SyncTheme(
-            darkTheme = nextPalette.dark,
-            config = syncConfig,
-            explicitOverride = true,
-            content = renderContent,
-        )
+        CompositionLocalProvider(LocalReaderReplyFontFamily provides elementFonts.replies) {
+            com.orbin.uisync.theme.ReaderTheme(
+                darkTheme = nextPalette.dark,
+                config = syncConfig,
+                explicitOverride = true,
+                fonts = elementFonts.feed,
+                content = renderContent,
+            )
+        }
     }
 }
 
@@ -190,7 +205,7 @@ private fun shouldRequestNotificationPermission(
     alreadyRequested: Boolean,
 ): Boolean = ready && (unlocked || !shouldLock) && !alreadyRequested
 
-private val DefaultSyncSeedArgb: Long = SyncThemeConfig().seedArgb
+private val DefaultReaderSeedArgb: Long = ReaderThemeConfig().seedArgb
 
 /** The "Dim screen" layer: a dark veil the reader can still be used through. */
 @Composable

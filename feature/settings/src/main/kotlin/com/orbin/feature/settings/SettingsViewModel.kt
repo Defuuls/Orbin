@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -68,6 +69,10 @@ class SettingsViewModel
         private val inAppBrowserDataRepository: InAppBrowserDataRepository = EmptyInAppBrowserDataRepository,
     ) : ViewModel() {
         private val _backupStatus = MutableStateFlow<BackupStatus?>(null)
+        private val _themeMessage = MutableStateFlow<String?>(null)
+
+        /** What saving or importing a theme last did, for a snackbar. */
+        val themeMessage: StateFlow<String?> = _themeMessage.asStateFlow()
         private val _updateCheck = MutableStateFlow<UpdateCheckState>(UpdateCheckState.Idle)
         private val _imageCacheUsageBytes = MutableStateFlow(0L)
         private val _videoCacheUsageBytes = MutableStateFlow(0L)
@@ -271,6 +276,61 @@ class SettingsViewModel
         fun setHideBarsOnScroll(enabled: Boolean) = update { repository.setHideBarsOnScroll(enabled) }
 
         fun setBackOpensDrawer(enabled: Boolean) = update { repository.setBackOpensDrawer(enabled) }
+
+        fun setNightSchedule(schedule: com.orbin.core.model.NightSchedule) =
+            update { repository.setNightSchedule(schedule) }
+
+        /** A picked color (0xAARRGGBB), or null to go back to the accent theme. */
+        fun setCustomColor(argb: Long?) = update { repository.setCustomColor(argb) }
+
+        fun setReaderFonts(fonts: com.orbin.core.model.ReaderFonts) = update { repository.setReaderFonts(fonts) }
+
+        /** Saves the current look under [name]; a saved theme of the same name is replaced. */
+        fun saveCurrentTheme(name: String) =
+            update {
+                val current = repository.settings.first()
+                val theme = ThemeSharing.current(current, name)
+                repository.setSavedThemes(ThemeSharing.withSaved(current.savedThemes, theme))
+                _themeMessage.value = "Saved \u201c${theme.name}\u201d"
+            }
+
+        /** Applies a pasted theme and keeps it with the saved ones; says so when the text is not a theme. */
+        fun importTheme(raw: String) =
+            update {
+                val theme = ThemeSharing.parse(raw)
+                if (theme == null) {
+                    _themeMessage.value = "That text isn\u2019t an Orbin theme"
+                } else {
+                    applyTheme(theme)
+                    repository.setSavedThemes(ThemeSharing.withSaved(repository.settings.first().savedThemes, theme))
+                    _themeMessage.value = "Imported \u201c${theme.name}\u201d"
+                }
+            }
+
+        fun applySavedTheme(theme: com.orbin.uisync.theme.ReaderThemeConfig) = update { applyTheme(theme) }
+
+        fun removeSavedTheme(theme: com.orbin.uisync.theme.ReaderThemeConfig) =
+            update {
+                repository.setSavedThemes(
+                    repository.settings
+                        .first()
+                        .savedThemes
+                        .filterNot { ThemeSharing.parse(it)?.name == theme.name },
+                )
+            }
+
+        fun clearThemeMessage() {
+            _themeMessage.value = null
+        }
+
+        private suspend fun applyTheme(theme: com.orbin.uisync.theme.ReaderThemeConfig) {
+            val applied = ThemeSharing.applied(theme)
+            repository.setAmoled(applied.amoled)
+            repository.setSyncDynamicColor(applied.dynamicColor)
+            repository.setAccentTheme(applied.accent)
+            repository.setCustomColor(applied.customColorArgb)
+            repository.setReaderFonts(applied.fonts)
+        }
 
         fun setApolloSwipeConfig(config: com.orbin.core.model.ApolloSwipeConfig) =
             update {

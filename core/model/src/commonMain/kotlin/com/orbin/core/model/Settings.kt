@@ -128,6 +128,71 @@ enum class SyncFabAction(
     SEARCH("Search"),
 }
 
+/**
+ * A typeface for one part of the Android reader. Every face is open-licence: the default and
+ * condensed faces are the Roboto files Orbin already bundles (Apache 2.0), and serif and monospace are
+ * the platform's own Noto Serif and Droid Sans Mono (OFL and Apache 2.0). Nothing is downloaded.
+ */
+@Serializable
+enum class ReaderFont(
+    val label: String,
+) {
+    DEFAULT("Default"),
+    CONDENSED("Condensed"),
+    SERIF("Serif"),
+    MONOSPACE("Monospace"),
+}
+
+/** Separate fonts for post titles, body text and replies. */
+@Serializable
+data class ReaderFonts(
+    val titles: ReaderFont = ReaderFont.DEFAULT,
+    val body: ReaderFont = ReaderFont.DEFAULT,
+    val replies: ReaderFont = ReaderFont.DEFAULT,
+)
+
+private const val MINUTES_PER_HOUR = 60
+private const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
+private const val DEFAULT_NIGHT_START_MINUTE = 22 * MINUTES_PER_HOUR
+private const val DEFAULT_NIGHT_END_MINUTE = 7 * MINUTES_PER_HOUR
+
+/**
+ * Night mode on a timer: while [enabled], the reader is dark from [startMinute] to [endMinute]
+ * (minutes after local midnight) and light otherwise, whatever the theme setting says. A window
+ * may cross midnight; equal times mean no night at all.
+ */
+@Serializable
+data class NightSchedule(
+    val enabled: Boolean = false,
+    val startMinute: Int = DEFAULT_NIGHT_START_MINUTE,
+    val endMinute: Int = DEFAULT_NIGHT_END_MINUTE,
+) {
+    /** Whether [minuteOfDay] (0 until 1440) falls inside the night window. */
+    fun isNight(minuteOfDay: Int): Boolean {
+        val minute = minuteOfDay.mod(MINUTES_PER_DAY)
+        val start = startMinute.mod(MINUTES_PER_DAY)
+        val end = endMinute.mod(MINUTES_PER_DAY)
+        return when {
+            start == end -> false
+            start < end -> minute in start until end
+            else -> minute >= start || minute < end
+        }
+    }
+
+    companion object {
+        /** The times a start or end can be set to: every half hour. */
+        val CHOICES: List<Int> = (0 until MINUTES_PER_DAY step MINUTES_PER_HOUR / 2).toList()
+
+        /** 1320 -> "22:00". */
+        fun label(minute: Int): String {
+            val m = minute.mod(MINUTES_PER_DAY)
+            val hours = (m / MINUTES_PER_HOUR).toString().padStart(2, '0')
+            val minutes = (m % MINUTES_PER_HOUR).toString().padStart(2, '0')
+            return "$hours:$minutes"
+        }
+    }
+}
+
 /** Apollo for Reddit customizable swipe actions mapped to read-only Orbin operations on iOS. */
 @Serializable
 enum class ApolloSwipeAction(
@@ -225,6 +290,17 @@ data class AppSettings(
     val backOpensDrawer: Boolean = false,
     /** Android: a dark layer over the whole reader, for reading in the dark (More Actions → Dim screen). */
     val dimScreen: Boolean = false,
+    /** Android: night mode on a timer, which overrides [themeMode] while it is on. */
+    val nightSchedule: NightSchedule = NightSchedule(),
+    /**
+     * Android: a color the reader picked (0xAARRGGBB) that replaces the accent and wallpaper colors,
+     * or null to use [accentTheme].
+     */
+    val customColorArgb: Long? = null,
+    /** Android: separate fonts for post titles, body text and replies. */
+    val readerFonts: ReaderFonts = ReaderFonts(),
+    /** Android: themes the reader saved or imported, each as its shareable JSON text. */
+    val savedThemes: List<String> = emptyList(),
     /** iOS Apollo for Reddit 4-slot swipe gesture configuration. */
     val apolloSwipeConfig: ApolloSwipeConfig = ApolloSwipeConfig(),
     /**

@@ -56,7 +56,7 @@ import com.orbin.provider.api.parseThreadLink
 import com.orbin.uinext.components.OpenThreadLinkDialog
 import com.orbin.uisync.components.SyncDestination
 import com.orbin.uisync.components.SyncScaffold
-import com.orbin.uisync.theme.SyncTheme
+import com.orbin.uisync.theme.ReaderTheme
 
 /**
  * Sync for Reddit Material 3 Expressive Boards directory on Android.
@@ -129,7 +129,7 @@ fun BoardGalleryScreen(
             )
         }
 
-    SyncTheme {
+    ReaderTheme {
         SyncScaffold(
             title = "Boards",
             modifier = modifier,
