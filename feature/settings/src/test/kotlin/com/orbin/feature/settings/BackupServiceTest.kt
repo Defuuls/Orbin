@@ -6,6 +6,7 @@ import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.Bookmark
 import com.orbin.core.model.CatalogMode
+import com.orbin.core.model.LiveRefreshInterval
 import com.orbin.core.model.PlaybackPreferences
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.PlaybackSettings
@@ -13,8 +14,13 @@ import com.orbin.core.model.ProviderId
 import com.orbin.core.model.SavedSearch
 import com.orbin.core.model.SearchContentType
 import com.orbin.core.model.SearchFilters
+import com.orbin.core.model.SequentialSwipeSet
+import com.orbin.core.model.SwipeAction
+import com.orbin.core.model.SwipeSettings
+import com.orbin.core.model.SwipeTarget
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
+import com.orbin.core.model.ThreadReadingSettings
 import com.orbin.core.testing.repository.FakeBoardPreferencesRepository
 import com.orbin.core.testing.repository.FakeImageBoardProvider
 import com.orbin.core.testing.repository.FakeProviderRegistry
@@ -48,6 +54,25 @@ class BackupServiceTest {
             biometricLockEnabled = true,
             onboardingCompleted = true,
             openThreadComments = true,
+            threadReading =
+                ThreadReadingSettings(
+                    newReplyBackground = false,
+                    markOpReplies = false,
+                    volumeKeyNavigation = true,
+                    liveRefresh = LiveRefreshInterval.SECONDS_30,
+                ),
+            swipeSettings =
+                SwipeSettings.Default.withSurface(
+                    SwipeTarget.REPLY,
+                    SwipeSettings.Default.replies.copy(
+                        sequential =
+                            SequentialSwipeSet(
+                                enabled = true,
+                                actions = listOf(SwipeAction.HIDE, SwipeAction.COPY_LINK),
+                                vibrate = true,
+                            ),
+                    ),
+                ),
             playbackPreferences =
                 PlaybackPreferences(
                     defaults = PlaybackSettings(autoplay = false, startMuted = false),

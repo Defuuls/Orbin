@@ -24,6 +24,7 @@ import com.orbin.uinext.components.MediaKind
 import com.orbin.uinext.components.next
 import com.orbin.uinext.components.reader
 import com.orbin.uinext.components.withReaderFont
+import com.orbin.uinext.screens.LocalQuoteClickInterceptor
 import com.orbin.uinext.screens.MediaCell
 import com.orbin.uinext.tokens.ReaderAmoledColors
 import com.orbin.uinext.tokens.ReaderDarkColors
@@ -258,6 +259,7 @@ fun ReaderPostComment(
             0
         }
     val style = LocalReaderPostBodyStyle.current.withReaderFont().copy(color = reader.ink)
+    val quoteInterceptor = LocalQuoteClickInterceptor.current
     // Replace the surrounding Material line height as well as its size: Clover uses natural
     // font metrics, including when a rich comment is rendered outside a ThreadScreen.
     CompositionLocalProvider(LocalTextStyle provides style) {
@@ -268,7 +270,10 @@ fun ReaderPostComment(
             // A thread list hoists one container above its rows; elsewhere the comment owns one.
             selectable = !LocalPostTextSelectionHoisted.current,
             style = style,
-            onQuoteClick = onQuoteClick,
+            onQuoteClick = { target ->
+                // A thread screen may preview the quoted post instead of jumping to it.
+                if (quoteInterceptor?.invoke(target.value.toString()) != true) onQuoteClick(target)
+            },
             onLinkClick = { safeExternalLink(it)?.let(onLinkClick) },
         )
     }

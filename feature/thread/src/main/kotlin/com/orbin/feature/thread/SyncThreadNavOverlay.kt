@@ -2,10 +2,14 @@ package com.orbin.feature.thread
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.orbin.uisync.components.SyncCommentNavBar
+import com.orbin.uinext.screens.LocalThreadReadingController
+import com.orbin.uinext.screens.ThreadPostFilter
+import com.orbin.uisync.components.CommentNavBar
 
 /**
- * Sync for Reddit v22 thread comment-navigation overlay wired to [ThreadViewModel] actions.
+ * The thread's comment navigation bar wired to [ThreadViewModel] actions. Long-pressing it filters
+ * the replies to OP only or new only; while a filter is on, the arrows step through the replies it
+ * shows instead of between top-level posts.
  */
 @Composable
 fun SyncThreadNavOverlay(
@@ -17,13 +21,19 @@ fun SyncThreadNavOverlay(
     onSearchThread: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SyncCommentNavBar(
+    val controller = LocalThreadReadingController.current
+    val filter = controller?.filter ?: ThreadPostFilter.ALL
+    val filtering = filter != ThreadPostFilter.ALL
+    CommentNavBar(
         unreadCount = unreadCount,
-        onPrevPost = onPrevPost,
-        onNextPost = onNextPost,
+        onPrevPost = { if (filtering) controller?.step(-1) else onPrevPost() },
+        onNextPost = { if (filtering) controller?.step(1) else onNextPost() },
         onNextUnread = onNextUnread,
         onCollapseAll = onCollapseAll,
         onSearchThread = onSearchThread,
         modifier = modifier,
+        filterOptions = if (controller != null) ThreadPostFilter.entries.map { it.label } else emptyList(),
+        selectedFilter = filter.ordinal,
+        onSelectFilter = { index -> controller?.filter = ThreadPostFilter.entries[index] },
     )
 }

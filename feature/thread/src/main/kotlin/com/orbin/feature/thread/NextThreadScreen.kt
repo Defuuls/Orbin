@@ -134,26 +134,28 @@ fun NextThreadScreen(
                     ReaderErrorState(cause = state.cause.readerCause(), onRetry = viewModel::refresh)
                 }
             is ThreadUiState.Success ->
-                LoadedThread(
-                    state = state,
-                    isRefreshing = isRefreshing,
-                    isWatching = isWatching,
-                    isSaved = isSaved,
-                    firstUnreadPostId = firstUnreadPostId,
-                    initialScrollPosition = initialScrollPosition,
-                    initialScrollLoaded = initialScrollLoaded,
-                    snackbarHostState = snackbarHostState,
-                    mediaScrollIndex = mediaScrollIndex,
-                    onMediaScrollConsumed = onMediaScrollConsumed,
-                    viewModel = viewModel,
-                    onOpenMedia = onOpenMedia,
-                    modifier = modifier,
-                    onBack = onBack,
-                    onOpenMediaFiltered = onOpenMediaFiltered,
-                    initialPostId = initialPostId,
-                    onInitialPostConsumed = onInitialPostConsumed,
-                    threadTabsBar = threadTabsBar,
-                )
+                ThreadReadingHost(state = state, viewModel = viewModel, onOpenMedia = onOpenMedia) {
+                    LoadedThread(
+                        state = state,
+                        isRefreshing = isRefreshing,
+                        isWatching = isWatching,
+                        isSaved = isSaved,
+                        firstUnreadPostId = firstUnreadPostId,
+                        initialScrollPosition = initialScrollPosition,
+                        initialScrollLoaded = initialScrollLoaded,
+                        snackbarHostState = snackbarHostState,
+                        mediaScrollIndex = mediaScrollIndex,
+                        onMediaScrollConsumed = onMediaScrollConsumed,
+                        viewModel = viewModel,
+                        onOpenMedia = onOpenMedia,
+                        modifier = modifier,
+                        onBack = onBack,
+                        onOpenMediaFiltered = onOpenMediaFiltered,
+                        initialPostId = initialPostId,
+                        onInitialPostConsumed = onInitialPostConsumed,
+                        threadTabsBar = threadTabsBar,
+                    )
+                }
         }
     }
 }

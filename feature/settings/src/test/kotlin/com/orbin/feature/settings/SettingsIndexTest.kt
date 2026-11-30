@@ -21,6 +21,7 @@ class SettingsIndexTest {
     }
 
     @Test
+    @Suppress("LongMethod")
     fun `settings groups keep every preference editable in place`() {
         assertThat(buildModel().groups.map { rows -> rows.second.map { it.id } })
             .containsExactlyElementsIn(EXPECTED_GROUP_IDS)
@@ -59,6 +60,7 @@ class SettingsIndexTest {
         assertThat(duplicates).isEmpty()
     }
 
+    @Suppress("LongMethod")
     @Test
     fun `appearance includes brightness AMOLED catalog view and stable accent choices`() {
         val appearance = buildModel().groups.single { it.first == "Appearance" }.second
@@ -84,6 +86,11 @@ class SettingsIndexTest {
                 "Third swipe action",
                 "Vibrate on each action",
                 "Swipe left to hide",
+                "Reply swipe actions",
+                "First reply swipe action",
+                "Second reply swipe action",
+                "Third reply swipe action",
+                "Vibrate on each reply action",
                 "Tinted media background",
                 "Night mode on a timer",
                 "Night starts",
@@ -118,6 +125,11 @@ class SettingsIndexTest {
                 "postSwipeAction3",
                 "postSwipeVibrate",
                 "swipeToHidePosts",
+                "replySwipeEnabled",
+                "replySwipeAction1",
+                "replySwipeAction2",
+                "replySwipeAction3",
+                "replySwipeVibrate",
                 "tintedMediaBackground",
                 "nightTimer",
                 "nightStart",
@@ -285,6 +297,11 @@ class SettingsIndexTest {
                     "postSwipeAction3",
                     "postSwipeVibrate",
                     "swipeToHidePosts",
+                    "replySwipeEnabled",
+                    "replySwipeAction1",
+                    "replySwipeAction2",
+                    "replySwipeAction3",
+                    "replySwipeVibrate",
                     "tintedMediaBackground",
                     "nightTimer",
                     "nightStart",
@@ -373,6 +390,13 @@ class SettingsIndexTest {
                     "threadLayout",
                     "autoScrollToLastSeen",
                     "showStickyThreads",
+                    "highlightNewReplies",
+                    "newReplyBackground",
+                    "markOpReplies",
+                    "colorfulIndents",
+                    "quotePreviews",
+                    "volumeKeyNavigation",
+                    "liveRefresh",
                     "hiddenThreadPatterns",
                     "postFilterRules",
                     "strictDns",

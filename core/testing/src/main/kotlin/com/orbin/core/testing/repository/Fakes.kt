@@ -262,6 +262,10 @@ class FakeSettingsRepository(
         update { copy(dimScreen = enabled) }
     }
 
+    override suspend fun setThreadReadingSettings(settings: com.orbin.core.model.ThreadReadingSettings) {
+        update { copy(threadReading = settings) }
+    }
+
     override suspend fun setTintedMediaBackground(enabled: Boolean) {
         update { copy(tintedMediaBackground = enabled) }
     }

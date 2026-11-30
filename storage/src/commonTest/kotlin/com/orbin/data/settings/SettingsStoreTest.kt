@@ -20,6 +20,7 @@ import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.CatalogSort
 import com.orbin.core.model.DohProvider
 import com.orbin.core.model.EdgeSwipeSet
+import com.orbin.core.model.LiveRefreshInterval
 import com.orbin.core.model.MediaPreload
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.PlaybackSettings
@@ -31,6 +32,7 @@ import com.orbin.core.model.SurfaceSwipeSettings
 import com.orbin.core.model.SwipeAction
 import com.orbin.core.model.SwipeSettings
 import com.orbin.core.model.ThreadLayout
+import com.orbin.core.model.ThreadReadingSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -151,6 +153,24 @@ class SettingsStoreTest {
             assertEquals(custom.posts.sequential, afterLegacySave.posts.sequential)
             assertEquals(custom.replies, afterLegacySave.replies)
             assertEquals(false, afterLegacySave.swipeToHidePosts)
+        }
+
+    @Test
+    fun threadReadingSettingsRoundTrip() =
+        runTest {
+            val dataStore = backgroundScope.dataStore()
+            val store = SettingsStore(dataStore)
+            assertEquals(ThreadReadingSettings.Default, store.settings.first().threadReading)
+            val custom =
+                ThreadReadingSettings(
+                    highlightNewReplies = false,
+                    colorfulIndents = false,
+                    quotePreviews = false,
+                    volumeKeyNavigation = true,
+                    liveRefresh = LiveRefreshInterval.OFF,
+                )
+            store.setThreadReadingSettings(custom)
+            assertEquals(custom, SettingsStore(dataStore).settings.first().threadReading)
         }
 
     @Test

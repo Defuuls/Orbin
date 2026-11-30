@@ -121,6 +121,9 @@ interface SettingsRepository {
 
     suspend fun setDimScreen(enabled: Boolean) {}
 
+    /** Saves the Android thread and reply reading options. */
+    suspend fun setThreadReadingSettings(settings: com.orbin.core.model.ThreadReadingSettings) {}
+
     suspend fun setTintedMediaBackground(enabled: Boolean) {}
 
     suspend fun setMediaPreload(preload: com.orbin.core.model.MediaPreload) {}
