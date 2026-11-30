@@ -91,7 +91,7 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         let window = UIWindow(windowScene: windowScene)
         var currentApolloMode = ApolloLiveController.shared.isApolloEnabled()
         if currentApolloMode {
-            window.rootViewController = UIHostingController(rootView: ApolloRootView())
+            window.rootViewController = UIHostingController(rootView: LockedApolloRoot())
         } else {
             // Compose receives the full window and handles notch/home-indicator safe areas itself.
             window.rootViewController = MainViewControllerKt.MainViewController()
@@ -105,7 +105,7 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
                 guard isEnabled != currentApolloMode, let activeWindow = self.window else { return }
                 currentApolloMode = isEnabled
                 activeWindow.rootViewController = isEnabled
-                    ? UIHostingController(rootView: ApolloRootView())
+                    ? UIHostingController(rootView: LockedApolloRoot())
                     : MainViewControllerKt.MainViewController()
             }
         }
@@ -117,5 +117,99 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         completionHandler: @escaping (Bool) -> Void
     ) {
         completionHandler(QuickActions.shared.perform(type: shortcutItem.type))
+    }
+}
+
+/// The Apollo UI behind the app lock and screen privacy. The Compose root draws its own lock
+/// screen; this root has to cover itself, or a reader with Face ID lock on would see their boards
+/// and threads without unlocking, and the app switcher would show them too.
+private struct LockedApolloRoot: View {
+    @StateObject private var lock = AppLockModel()
+
+    var body: some View {
+        ZStack {
+            ApolloRootView()
+                .accessibilityHidden(lock.covered)
+                .allowsHitTesting(!lock.covered)
+            if lock.covered {
+                AppLockCover(lock: lock)
+            }
+        }
+    }
+}
+
+/// The app lock's state from Kotlin, on the main thread.
+private final class AppLockModel: ObservableObject {
+    // Covered until the lock has read the settings, as the Compose root is.
+    @Published private(set) var locked = false
+    @Published private(set) var obscured = true
+    @Published private(set) var unlocking = false
+    @Published private(set) var message: String?
+
+    var covered: Bool { locked || obscured }
+
+    init() {
+        MainViewControllerKt.observeAppLock { [weak self] state in
+            let locked = state.locked
+            let obscured = state.obscured
+            let unlocking = state.unlocking
+            let message = state.message
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.locked = locked
+                self.obscured = obscured
+                self.unlocking = unlocking
+                self.message = message
+            }
+        }
+    }
+
+    func unlock() {
+        MainViewControllerKt.requestAppUnlock()
+    }
+}
+
+/// What covers the Apollo UI: a blank screen while the app is only hidden, and the lock screen,
+/// with the same words as the Compose one, while it is locked.
+private struct AppLockCover: View {
+    @ObservedObject var lock: AppLockModel
+
+    var body: some View {
+        ZStack {
+            Color(uiColor: .systemBackground).ignoresSafeArea()
+            if lock.locked {
+                VStack(spacing: 12) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 44, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    Text("Orbin is locked")
+                        .font(.title2.weight(.heavy))
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(lock.message ?? "Authenticate to continue.")
+                        .font(.body)
+                        .foregroundStyle(lock.message == nil ? Color.secondary : Color.red)
+                        .multilineTextAlignment(.center)
+                    if lock.unlocking {
+                        Text("Unlocking\u{2026}")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 8)
+                    } else {
+                        Button {
+                            lock.unlock()
+                        } label: {
+                            Text("Unlock").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .padding(.top, 8)
+                    }
+                }
+                .frame(maxWidth: 480)
+                .padding(24)
+            }
+        }
     }
 }

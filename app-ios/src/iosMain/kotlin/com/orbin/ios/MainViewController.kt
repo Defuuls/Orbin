@@ -83,6 +83,32 @@ fun MainViewController(): UIViewController {
 
 private val sharedStartedApp: StartedApp by lazy { startApp() }
 
+private var appLockListener: ((LockState) -> Unit)? = null
+private var appLockCollector: Job? = null
+
+/**
+ * Reports the app lock's state to a root that is not [MainViewController], the SwiftUI Apollo UI,
+ * which has to cover itself the way [OrbinApp] does. It starts the app, which also installs the
+ * lifecycle observers that lock it, hide it in the app switcher and end the private session, so
+ * the lock holds whichever root is on screen. A newer listener replaces the one before it.
+ */
+@Suppress("unused") // Called from Swift as MainViewControllerKt.observeAppLock(listener:).
+fun observeAppLock(listener: (LockState) -> Unit) {
+    val lock = sharedStartedApp.lock
+    appLockListener = listener
+    if (appLockCollector == null) {
+        appLockCollector = AppGraph.scope.launch { lock.state.collect { state -> appLockListener?.invoke(state) } }
+    } else {
+        listener(lock.state.value)
+    }
+}
+
+/** Asks the owner to unlock, for the Apollo UI's lock screen. */
+@Suppress("unused") // Called from Swift as MainViewControllerKt.requestAppUnlock().
+fun requestAppUnlock() {
+    sharedStartedApp.lock.unlock()
+}
+
 /** What the app runs on, made once safe mode is out of the way. */
 private class StartedApp(
     val graph: AppGraph,
