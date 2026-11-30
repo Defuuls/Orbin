@@ -250,6 +250,8 @@ class SettingsStore(
 
     override suspend fun setThreadReadingSettings(settings: ThreadReadingSettings) {
         edit { it[Keys.threadReadingSettings] = playbackJson.encodeToString(settings) }
+    }
+
     override suspend fun setNightSchedule(schedule: NightSchedule) {
         edit { it[Keys.nightSchedule] = playbackJson.encodeToString(schedule) }
     }

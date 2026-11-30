@@ -264,6 +264,8 @@ class FakeSettingsRepository(
 
     override suspend fun setThreadReadingSettings(settings: com.orbin.core.model.ThreadReadingSettings) {
         update { copy(threadReading = settings) }
+    }
+
     override suspend fun setNightSchedule(schedule: com.orbin.core.model.NightSchedule) {
         update { copy(nightSchedule = schedule) }
     }
