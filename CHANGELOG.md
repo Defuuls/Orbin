@@ -23,6 +23,7 @@ All notable changes to Orbin are documented here. The format is based on
 - iOS native UI: feed and thread rows show how long ago they were posted, new-reply marks and the opening post's thumbnail.
 - iOS native UI: post bodies show quote links that jump within the thread, greentext, spoilers and tappable web links.
 - iOS native UI: comment theme, compact posts and hidden threads are kept across launches.
+- iOS: the native interface's Settings tab now shows the shared Orbin settings (theme, AMOLED black, accent, catalog view, sharp previews, hide NSFW, cover violent and NSFW media, app lock, screen privacy, encrypted DNS, history, playback defaults, saved files, thread reading, clear activity and About), written through the same settings store, so they no longer require turning the native interface off. Backup, iCloud sync, filters, feed columns, per-site playback and cache clearing stay in the full settings behind a "More settings" row.
 
 ## [226-Andradite] - 2026-11-29
 

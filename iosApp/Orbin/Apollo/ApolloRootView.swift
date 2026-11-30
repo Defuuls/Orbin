@@ -599,6 +599,8 @@ private struct ApolloSettingsView: View {
                     apolloSettingLabel("Comment Theme", icon: "paintbrush.fill", color: .pink)
                 }
             }
+
+            NativeSharedSettingsSections()
         }
         .navigationTitle("Settings")
     }
