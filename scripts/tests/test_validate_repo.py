@@ -42,7 +42,7 @@ class ValidateRepoTest(unittest.TestCase):
 
     def test_native_networking_refuses_swift_that_fetches_or_browses_by_itself(self) -> None:
         sources = {
-            "iosApp/Orbin/Apollo/New.swift": (
+            "iosApp/Orbin/NativeReader/New.swift": (
                 "import WebKit\n"
                 "let task = URLSession.shared.dataTask(with: u)\n"
                 "AsyncImage(url: u)\n"
@@ -63,7 +63,7 @@ class ValidateRepoTest(unittest.TestCase):
 
     def test_native_networking_ignores_comments_strings_tests_and_lookalike_names(self) -> None:
         sources = {
-            "iosApp/Orbin/Apollo/Doc.swift": (
+            "iosApp/Orbin/NativeReader/Doc.swift": (
                 "/// Never URLSession or AsyncImage here.\n"
                 "/* WKWebView */ let label = \"Open in Safari: SFSafariViewController\"\n"
                 "func application(_ a: UIApplication, handleEventsForBackgroundURLSession id: String) {}\n"
@@ -77,7 +77,7 @@ class ValidateRepoTest(unittest.TestCase):
         self.assertEqual([], validate_repo.failures)
 
     def test_native_networking_allowlist_counts_are_exact_and_stale_entries_fail(self) -> None:
-        viewer = "iosApp/Orbin/Apollo/ApolloMediaViewer.swift"
+        viewer = "iosApp/Orbin/NativeReader/NativeMediaViewer.swift"
         sources = {
             viewer: "let a = AVPlayer(url: ready)\nlet b = AVPlayer(url: other)\n",
             "iosApp/Orbin/MediaConversion.swift": "// no longer reads the output\n",
