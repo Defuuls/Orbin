@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import com.orbin.core.model.SwipeLayout
 import com.orbin.core.model.SwipeSettings
 import com.orbin.core.model.SwipeTarget
 import com.orbin.core.model.SyncFabAction
@@ -286,6 +287,7 @@ fun SwipeSettings.toSyncPostSwipe(): SyncPostSwipe {
         vibrate = sequential.vibrate,
         hideEnabled = swipeToHidePosts,
         stageAt = { sequentialStage(it, thresholds) },
+        menuNames = longPressMenu(SwipeTarget.POST, SwipeLayout.SEQUENTIAL).map { it.name },
     )
 }
 

@@ -7,6 +7,7 @@ All notable changes to Orbin are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- Android: long-press any post on Home or in a board for a menu of actions (Watch, Save, Hide, Share, Open media), led by your swipe actions. Before, long-press only toggled Watch on large cards.
 - Android: tapping Posts while on Home scrolls back to the top, and an option makes Back on Home open your boards instead of leaving the app (Settings → Appearance → Back opens the drawer).
 - Android: an option to hide the toolbar and bottom bar while you scroll down Home or a board, bringing them back as you scroll up (Settings → Appearance → Hide bars while scrolling).
 - Android: swipe a post right to step through up to three actions of your choice (Watch, Save, Hide, Share, Open media), with an optional vibration at each step, on Home and in board catalogs. Swipe left to hide is now its own switch. Set them in Settings → Appearance.

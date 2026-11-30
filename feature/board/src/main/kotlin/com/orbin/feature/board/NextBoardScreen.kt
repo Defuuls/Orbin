@@ -183,6 +183,12 @@ fun NextBoardScreen(
                                             com.orbin.core.model
                                                 .sequentialStage(it, swipes.thresholds)
                                         },
+                                        menuNames =
+                                            swipes
+                                                .longPressMenu(
+                                                    com.orbin.core.model.SwipeTarget.POST,
+                                                    com.orbin.core.model.SwipeLayout.SEQUENTIAL,
+                                                ).map { it.name },
                                     )
                                 },
                             style =

@@ -42,6 +42,9 @@ class SyncPostSwipeSettingsTest {
         assertThat(swipe.actions).containsExactly(SyncSwipeKind.SAVE, SyncSwipeKind.SHARE).inOrder()
         assertThat(swipe.vibrate).isTrue()
         assertThat(swipe.hideEnabled).isFalse()
+        // The menu leads with the swipe's own actions, then the rest the feed can do.
+        assertThat(swipe.menu.take(2)).containsExactly(SyncSwipeKind.SAVE, SyncSwipeKind.SHARE).inOrder()
+        assertThat(swipe.menu).containsExactlyElementsIn(SyncSwipeKind.entries)
         val thresholds = settings.thresholds
         assertThat(swipe.selectedAt(thresholds.short - 1f)).isNull()
         assertThat(swipe.selectedAt(thresholds.short + 1f)).isEqualTo(SyncSwipeKind.SAVE)

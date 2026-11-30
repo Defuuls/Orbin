@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.orbin.uisync.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -48,6 +50,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,6 +101,8 @@ data class SyncFeedCallbacks(
     val onToggleSave: (String) -> Unit,
     val onShare: (String) -> Unit,
     val onHide: (String) -> Unit,
+    /** Opens the post's long-press menu; [SyncFeedCollection] supplies it, hosts leave it. */
+    val onLongPress: (String) -> Unit = {},
 )
 
 /**
@@ -114,6 +122,22 @@ fun SyncFeedCollection(
     thumbnailSlot: @Composable (item: SyncFeedItem, modifier: Modifier) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    val cardCallbacks = callbacks.copy(onLongPress = { menuFor = it })
+    val withMenu: @Composable (SyncFeedItem, @Composable () -> Unit) -> Unit = { item, card ->
+        Box {
+            card()
+            SyncPostMenu(
+                expanded = menuFor == item.id,
+                kinds = swipe.menu,
+                onDismiss = { menuFor = null },
+                onSelect = { kind ->
+                    menuFor = null
+                    callbacks.run(SyncSwipeOutcome.Run(kind), item.id)
+                },
+            )
+        }
+    }
     when (style) {
         SyncFeedStyle.SLIDES -> {
             HorizontalPager(
@@ -124,11 +148,13 @@ fun SyncFeedCollection(
             ) { page ->
                 if (page in items.indices) {
                     val item = items[page]
-                    SyncSlideCard(
-                        item = item,
-                        callbacks = callbacks,
-                        thumbnailSlot = thumbnailSlot,
-                    )
+                    withMenu(item) {
+                        SyncSlideCard(
+                            item = item,
+                            callbacks = cardCallbacks,
+                            thumbnailSlot = thumbnailSlot,
+                        )
+                    }
                 }
             }
         }
@@ -149,11 +175,13 @@ fun SyncFeedCollection(
                 modifier = modifier.fillMaxSize(),
             ) {
                 items(items, key = { it.id }) { item ->
-                    SyncSmallCard(
-                        item = item,
-                        callbacks = callbacks,
-                        thumbnailSlot = thumbnailSlot,
-                    )
+                    withMenu(item) {
+                        SyncSmallCard(
+                            item = item,
+                            callbacks = cardCallbacks,
+                            thumbnailSlot = thumbnailSlot,
+                        )
+                    }
                 }
             }
         }
@@ -174,7 +202,7 @@ fun SyncFeedCollection(
                                 SyncFullCard(
                                     item = item,
                                     fullHeight = false,
-                                    callbacks = callbacks,
+                                    callbacks = cardCallbacks,
                                     thumbnailSlot = thumbnailSlot,
                                 )
 
@@ -182,7 +210,7 @@ fun SyncFeedCollection(
                                 SyncFullCard(
                                     item = item,
                                     fullHeight = true,
-                                    callbacks = callbacks,
+                                    callbacks = cardCallbacks,
                                     thumbnailSlot = thumbnailSlot,
                                 )
 
@@ -190,7 +218,7 @@ fun SyncFeedCollection(
                                 SyncCompactRow(
                                     item = item,
                                     dense = true,
-                                    callbacks = callbacks,
+                                    callbacks = cardCallbacks,
                                     thumbnailSlot = thumbnailSlot,
                                 )
 
@@ -198,7 +226,7 @@ fun SyncFeedCollection(
                                 SyncCompactRow(
                                     item = item,
                                     dense = false,
-                                    callbacks = callbacks,
+                                    callbacks = cardCallbacks,
                                     thumbnailSlot = thumbnailSlot,
                                 )
 
@@ -206,11 +234,13 @@ fun SyncFeedCollection(
                         }
                     }
 
-                    SyncPostSwipeRow(
-                        swipe = swipe,
-                        onOutcome = { outcome -> callbacks.run(outcome, item.id) },
-                        content = rowContent,
-                    )
+                    withMenu(item) {
+                        SyncPostSwipeRow(
+                            swipe = swipe,
+                            onOutcome = { outcome -> callbacks.run(outcome, item.id) },
+                            content = rowContent,
+                        )
+                    }
                 }
             }
         }
@@ -251,7 +281,7 @@ private fun SyncFullCard(
                 .padding(horizontal = 12.dp)
                 .combinedClickable(
                     onClick = { callbacks.onOpenThread(item.id) },
-                    onLongClick = { callbacks.onToggleWatch(item.id) },
+                    onLongClick = { callbacks.onLongPress(item.id) },
                 ),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -309,7 +339,10 @@ private fun SyncSlideCard(
         modifier =
             Modifier
                 .fillMaxSize()
-                .clickable { callbacks.onOpenThread(item.id) },
+                .combinedClickable(
+                    onClick = { callbacks.onOpenThread(item.id) },
+                    onLongClick = { callbacks.onLongPress(item.id) },
+                ),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
@@ -360,7 +393,10 @@ private fun SyncSmallCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable { callbacks.onOpenThread(item.id) },
+                .combinedClickable(
+                    onClick = { callbacks.onOpenThread(item.id) },
+                    onLongClick = { callbacks.onLongPress(item.id) },
+                ),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
@@ -412,7 +448,10 @@ private fun SyncCompactRow(
             Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
-                .clickable { callbacks.onOpenThread(item.id) },
+                .combinedClickable(
+                    onClick = { callbacks.onOpenThread(item.id) },
+                    onLongClick = { callbacks.onLongPress(item.id) },
+                ),
     ) {
         Row(
             modifier =

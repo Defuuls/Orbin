@@ -63,4 +63,22 @@ class SyncPostSwipeTest {
         assertThat(off.actions).isEmpty()
         assertThat(off.outcomeAt(-70f)).isEqualTo(SyncSwipeOutcome.Hide)
     }
+
+    @Test
+    fun theLongPressMenuKeepsTheSettingsOrderAndOffersOnlyWhatTheFeedCanDo() {
+        val fromSettings =
+            SyncPostSwipe.fromSettings(
+                enabled = false,
+                actionNames = emptyList(),
+                vibrate = false,
+                hideEnabled = true,
+                stageAt = stage,
+                menuNames = listOf("SHARE", "COPY_TEXT", "WATCH", "SHARE", "OPEN_BOARD", "HIDE"),
+            )
+        assertThat(
+            fromSettings.menu,
+        ).containsExactly(SyncSwipeKind.SHARE, SyncSwipeKind.WATCH, SyncSwipeKind.HIDE).inOrder()
+        // Before settings load, every action is offered.
+        assertThat(SyncPostSwipe.HideOnly.menu).containsExactlyElementsIn(SyncSwipeKind.entries)
+    }
 }

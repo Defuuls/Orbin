@@ -18,6 +18,8 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -72,6 +74,8 @@ data class SyncPostSwipe(
     val actions: ImmutableList<SyncSwipeKind> = persistentListOf(),
     val hideEnabled: Boolean = true,
     val vibrate: Boolean = false,
+    /** The long-press menu, in order: the swipe's own actions first, then the rest. */
+    val menu: ImmutableList<SyncSwipeKind> = SyncSwipeKind.entries.toImmutableList(),
     /** Which step a drag of this many dp reached: 0 below the first stop, then 1, 2, 3… */
     val stageAt: (offsetDp: Float) -> Int,
 ) {
@@ -86,6 +90,7 @@ data class SyncPostSwipe(
             vibrate: Boolean,
             hideEnabled: Boolean,
             stageAt: (offsetDp: Float) -> Int,
+            menuNames: List<String> = SyncSwipeKind.entries.map { it.name },
         ): SyncPostSwipe =
             SyncPostSwipe(
                 actions =
@@ -100,6 +105,7 @@ data class SyncPostSwipe(
                     },
                 hideEnabled = hideEnabled,
                 vibrate = vibrate,
+                menu = menuNames.mapNotNull(SyncSwipeKind::fromName).distinct().toImmutableList(),
                 stageAt = stageAt,
             )
 
@@ -232,3 +238,22 @@ private val SyncSwipeKind.icon: ImageVector
 
 @Composable
 private fun onSwipe(background: Color): Color = MaterialTheme.colorScheme.contentColorFor(background)
+
+/** The post's long-press menu: each action with its icon, run through the feed's callbacks. */
+@Composable
+internal fun SyncPostMenu(
+    expanded: Boolean,
+    kinds: ImmutableList<SyncSwipeKind>,
+    onDismiss: () -> Unit,
+    onSelect: (SyncSwipeKind) -> Unit,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        kinds.forEach { kind ->
+            DropdownMenuItem(
+                text = { Text(kind.label) },
+                leadingIcon = { Icon(kind.icon, contentDescription = null) },
+                onClick = { onSelect(kind) },
+            )
+        }
+    }
+}
