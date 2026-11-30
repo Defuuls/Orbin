@@ -72,6 +72,7 @@ fun SyncBottomBar(
     savedBadgeCount: Int,
     onSelect: (SyncDestination) -> Unit,
     modifier: Modifier = Modifier,
+    showLabels: Boolean = true,
 ) {
     val primaryTabs =
         listOf(
@@ -85,6 +86,7 @@ fun SyncBottomBar(
             NavigationBarItem(
                 selected = selected == destination,
                 onClick = { onSelect(destination) },
+                alwaysShowLabel = showLabels,
                 icon = {
                     BadgedBox(
                         badge = {

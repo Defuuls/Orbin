@@ -34,7 +34,9 @@ import com.orbin.core.model.ThreadStats
 import com.orbin.core.model.activityMillis
 import com.orbin.core.model.allowsOnNetwork
 import com.orbin.core.model.comparator
+import com.orbin.core.model.effectiveSharpPreviews
 import com.orbin.core.model.isWideWindow
+import com.orbin.core.model.shouldLoadSharpPreview
 import com.orbin.core.reader.boardLabel
 import com.orbin.core.reader.threadRowId
 import com.orbin.core.ui.date.formatRelativeTime
@@ -257,6 +259,7 @@ fun NextFeedScreen(
                                 isRead = row.read,
                                 hasMedia = row.hasPreview,
                                 mediaAspectRatio = if (row.mediaAspectRatio > 0f) row.mediaAspectRatio else 4f / 3f,
+                                mediaLabel = row.mediaLabel,
                                 isSticky = entry?.stats?.isSticky == true,
                                 isClosed = entry?.stats?.isClosed == true,
                                 isArchived = entry?.stats?.isArchived == true,
@@ -282,6 +285,8 @@ fun NextFeedScreen(
                             }
                     list.toImmutableList()
                 }
+            val visibleItems =
+                remember(syncItems, settings) { syncItems.filterAllowed(settings).toImmutableList() }
             val shareScope = rememberCoroutineScope()
             val autoplay = settings.cardAutoplay.allowsOnNetwork(isMetered, isDataSaver)
             val cardOptions =
@@ -338,12 +343,16 @@ fun NextFeedScreen(
                         size = BOARD_ICON_SIZE,
                     )
                 },
-                items = syncItems,
+                items = visibleItems,
                 drawerBoards = drawerBoards,
                 viewMode = settings.syncViewMode,
                 swipe = settings.swipeSettings.toSyncPostSwipe(),
                 hideBarsOnScroll = settings.hideBarsOnScroll,
                 backOpensDrawer = settings.backOpensDrawer,
+                confirmExit = settings.androidReader.confirmExit,
+                toolbarQuickReturn = settings.androidReader.toolbarQuickReturn,
+                showBottomNavLabels = settings.androidReader.showBottomNavLabels,
+                chrome = settings.currentFeedChrome(),
                 onToggleDim = viewModel::toggleDimScreen,
                 navigationStyle = settings.syncNavigationStyle,
                 fabAction = settings.syncFabAction,
@@ -359,6 +368,15 @@ fun NextFeedScreen(
                     byId[item.id]?.attachment?.let { attachment ->
                         MediaThumbnail(
                             attachment,
+                            fullResolution =
+                                shouldLoadSharpPreview(
+                                    modeWantsSharp = true,
+                                    setting = settings.effectiveSharpPreviews,
+                                    isMetered = isMetered,
+                                    isDataSaver = isDataSaver,
+                                    mediaType = attachment.type,
+                                    sizeBytes = attachment.sizeBytes,
+                                ),
                             contentScale = ContentScale.Crop,
                             // Only the card in view plays, muted, and only when autoplay allows it.
                             playing = LocalInlinePlayingPost.current == item.id,

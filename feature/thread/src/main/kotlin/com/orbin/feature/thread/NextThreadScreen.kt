@@ -37,6 +37,7 @@ import com.orbin.core.common.result.DataError
 import com.orbin.core.model.PostFilterKind
 import com.orbin.core.model.PostId
 import com.orbin.core.model.Thread
+import com.orbin.core.model.effectiveSharpPreviews
 import com.orbin.core.model.isWideWindow
 import com.orbin.core.model.shouldLoadSharpPreview
 import com.orbin.core.reader.ReaderPostComment
@@ -422,275 +423,287 @@ private fun LoadedThread(
             presentation.unseenPostIds(memory.seenPostIds).mapTo(mutableSetOf()) { it.toString() }
         }
 
-    NextPullToRefresh(
-        isRefreshing = isRefreshing,
-        onRefresh = viewModel::refresh,
+    SwipeToReturnHost(
+        enabled = preferences.androidReader.swipeToReturn,
+        dim = preferences.androidReader.swipeToReturnDim,
+        sensitivity = preferences.androidReader.swipeToReturnSensitivity,
+        onBack = onBack,
         modifier = modifier.fillMaxSize(),
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            ThreadScreen(
-                subject = thread.subject ?: viewModel.title,
-                board = boardLabel(thread.key.board.value),
-                siteName = thread.key.provider.value,
-                onBack = onBack,
-                posts = rows,
-                allPosts = detailRows,
-                externalPostId = initialPostId?.toString(),
-                onHidePost = { it.id.toLongOrNull()?.let(viewModel::toggleHiddenPost) },
-                onHidePosterId = { it.posterId?.let(viewModel::toggleHiddenPoster) },
-                onRevealPost = { it.id.toLongOrNull()?.let(viewModel::revealPost) },
-                onVisiblePosts = viewModel::markVisible,
-                onMarkAllRead = viewModel::markAllRead,
-                unreadPostIds = unreadPostIds,
-                onMediaFilterChange = { mediaFilter = it },
-                onAddPostFilter = { post, target ->
-                    val pattern =
-                        when (target) {
-                            com.orbin.uinext.screens.PostFilterTarget.TEXT -> post.body.take(80)
-                            com.orbin.uinext.screens.PostFilterTarget.NAME -> post.posterName.orEmpty()
-                            com.orbin.uinext.screens.PostFilterTarget.TRIPCODE -> post.posterTripcode.orEmpty()
-                            com.orbin.uinext.screens.PostFilterTarget.COUNTRY -> post.posterCountry.orEmpty()
+        NextPullToRefresh(
+            isRefreshing = isRefreshing,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                ThreadScreen(
+                    subject = thread.subject ?: viewModel.title,
+                    board = boardLabel(thread.key.board.value),
+                    siteName = thread.key.provider.value,
+                    onBack = onBack,
+                    posts = rows,
+                    allPosts = detailRows,
+                    externalPostId = initialPostId?.toString(),
+                    onHidePost = { it.id.toLongOrNull()?.let(viewModel::toggleHiddenPost) },
+                    onHidePosterId = { it.posterId?.let(viewModel::toggleHiddenPoster) },
+                    onRevealPost = { it.id.toLongOrNull()?.let(viewModel::revealPost) },
+                    onVisiblePosts = viewModel::markVisible,
+                    onMarkAllRead = viewModel::markAllRead,
+                    unreadPostIds = unreadPostIds,
+                    onMediaFilterChange = { mediaFilter = it },
+                    onAddPostFilter = { post, target ->
+                        val pattern =
+                            when (target) {
+                                com.orbin.uinext.screens.PostFilterTarget.TEXT -> post.body.take(80)
+                                com.orbin.uinext.screens.PostFilterTarget.NAME -> post.posterName.orEmpty()
+                                com.orbin.uinext.screens.PostFilterTarget.TRIPCODE -> post.posterTripcode.orEmpty()
+                                com.orbin.uinext.screens.PostFilterTarget.COUNTRY -> post.posterCountry.orEmpty()
+                            }
+                        viewModel.addPostFilter(PostFilterKind.valueOf(target.name), pattern)
+                    },
+                    subtitle = statusText,
+                    statusText = statusText,
+                    reloading = isRefreshing,
+                    watching = isWatching,
+                    saved = isSaved,
+                    onToggleSaved = viewModel::toggleBookmark,
+                    layout = layout,
+                    onLayoutChange = {
+                        if (layout != ThreadLayout.FILES) saveVisiblePost(flush = true)
+                        layout = it
+                    },
+                    files = visibleFiles,
+                    onOpenFile = { cell -> presentation.mediaIndex[cell.id]?.let(::openMedia) },
+                    fileTile = { cell, tileModifier ->
+                        presentation.attachmentsById[cell.id]?.let { attachment ->
+                            MediaThumbnail(
+                                attachment = attachment.copy(isSpoiler = false),
+                                fullResolution = false,
+                                modifier = tileModifier,
+                                // Clover album previews have square corners.
+                                cornerRadius = 0.dp,
+                                onClick = { presentation.mediaIndex[cell.id]?.let(::openMedia) },
+                            )
                         }
-                    viewModel.addPostFilter(PostFilterKind.valueOf(target.name), pattern)
-                },
-                subtitle = statusText,
-                statusText = statusText,
-                reloading = isRefreshing,
-                watching = isWatching,
-                saved = isSaved,
-                onToggleSaved = viewModel::toggleBookmark,
-                layout = layout,
-                onLayoutChange = {
-                    if (layout != ThreadLayout.FILES) saveVisiblePost(flush = true)
-                    layout = it
-                },
-                files = visibleFiles,
-                onOpenFile = { cell -> presentation.mediaIndex[cell.id]?.let(::openMedia) },
-                fileTile = { cell, tileModifier ->
-                    presentation.attachmentsById[cell.id]?.let { attachment ->
-                        MediaThumbnail(
-                            attachment = attachment.copy(isSpoiler = false),
-                            fullResolution = false,
-                            modifier = tileModifier,
-                            // Clover album previews have square corners.
-                            cornerRadius = 0.dp,
-                            onClick = { presentation.mediaIndex[cell.id]?.let(::openMedia) },
+                    },
+                    collapsed = collapsedSet,
+                    onToggleCollapse = { post ->
+                        haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                        viewModel.toggleFold(post.branchPath)
+                    },
+                    listState = listState,
+                    scrollToPostId = scrollTarget,
+                    threadTabsBar = threadTabsBar,
+                    firstUnreadPostId = firstUnreadPostId?.value?.toString(),
+                    onScrollConsumed = { scrollTarget = null },
+                    onWatch = {
+                        haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                        viewModel.toggleWatch()
+                    },
+                    onDownloadAll = {
+                        haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                        downloadSheet = true
+                    },
+                    onSavePage = {
+                        haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                        viewModel.saveThreadPage()
+                    },
+                    onShare = {
+                        val shareUrl = viewModel.threadWebUrl
+                        val shareSubject = thread.subject ?: viewModel.title
+                        val shareText =
+                            if (shareSubject.isNotBlank() && shareUrl != null) {
+                                "$shareSubject\n$shareUrl"
+                            } else {
+                                shareUrl ?: shareSubject
+                            }
+                        val sendIntent =
+                            Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, shareSubject)
+                                putExtra(Intent.EXTRA_TEXT, shareText)
+                            }
+                        context.startActivity(
+                            Intent.createChooser(sendIntent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                         )
-                    }
-                },
-                collapsed = collapsedSet,
-                onToggleCollapse = { post ->
-                    haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                    viewModel.toggleFold(post.branchPath)
-                },
-                listState = listState,
-                scrollToPostId = scrollTarget,
-                threadTabsBar = threadTabsBar,
-                firstUnreadPostId = firstUnreadPostId?.value?.toString(),
-                onScrollConsumed = { scrollTarget = null },
-                onWatch = {
-                    haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                    viewModel.toggleWatch()
-                },
-                onDownloadAll = {
-                    haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                    downloadSheet = true
-                },
-                onSavePage = {
-                    haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                    viewModel.saveThreadPage()
-                },
-                onShare = {
-                    val shareUrl = viewModel.threadWebUrl
-                    val shareSubject = thread.subject ?: viewModel.title
-                    val shareText =
-                        if (shareSubject.isNotBlank() && shareUrl != null) {
-                            "$shareSubject\n$shareUrl"
-                        } else {
-                            shareUrl ?: shareSubject
+                    },
+                    body = { row ->
+                        presentation.rowsById[row.id]?.let { entry ->
+                            ReaderPostComment(
+                                row = entry,
+                                onQuoteClick = { target ->
+                                    val id = target.value.toString()
+                                    id.toLongOrNull()?.let(viewModel::expandToPost)
+                                    scrollTarget = id
+                                },
+                                onLinkClick = { link -> uriHandler.openUri(link) },
+                            )
                         }
-                    val sendIntent =
-                        Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, shareSubject)
-                            putExtra(Intent.EXTRA_TEXT, shareText)
+                    },
+                    media = { row, tileModifier ->
+                        presentation.rowsById[row.id]?.post?.attachments?.firstOrNull()?.let { attachment ->
+                            ThreadInlineMedia(
+                                attachment = attachment.copy(isSpoiler = false),
+                                identity = "${thread.key}/${row.stableKey}",
+                                state = inlineMedia,
+                                playback =
+                                    preferences.playbackPreferences.resolve(
+                                        thread.key.provider,
+                                        thread.key.board,
+                                    ),
+                                onOpenFullscreen = { presentation.firstMediaIndex(row.id)?.let(::openMedia) },
+                                modifier = tileModifier,
+                                fullResolution =
+                                    shouldLoadSharpPreview(
+                                        modeWantsSharp = true,
+                                        setting = preferences.effectiveSharpPreviews,
+                                        isMetered = isMetered,
+                                        isDataSaver = isDataSaver,
+                                        mediaType = attachment.type,
+                                        sizeBytes = attachment.sizeBytes,
+                                    ),
+                            )
                         }
-                    context.startActivity(
-                        Intent.createChooser(sendIntent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    },
+                    onReload = viewModel::refresh,
+                    onOpenBrowser =
+                        viewModel.threadWebUrl?.let { url ->
+                            {
+                                uriHandler.openUri(url)
+                            }
+                        },
+                    onPostReference = { id ->
+                        id.toLongOrNull()?.let(viewModel::expandToPost)
+                        scrollTarget = id
+                    },
+                    wideWindow = wideWindow,
+                )
+                if (layout != ThreadLayout.FILES) {
+                    var threadSearchOpen by rememberSaveable(thread.key) { mutableStateOf(false) }
+                    var threadSearchQuery by rememberSaveable(thread.key) { mutableStateOf("") }
+                    SyncThreadNavOverlay(
+                        unreadCount = unreadPostIds.size,
+                        onPrevPost = {
+                            val currentIdx = listState.firstVisibleItemIndex
+                            val target =
+                                rows
+                                    .take(currentIdx.coerceAtMost(rows.size))
+                                    .lastOrNull { it.depth == 0 }
+                            if (target != null) scrollTarget = target.id
+                        },
+                        onNextPost = {
+                            val currentIdx = listState.firstVisibleItemIndex
+                            val target =
+                                rows
+                                    .drop((currentIdx + 1).coerceAtMost(rows.size))
+                                    .firstOrNull { it.depth == 0 }
+                            if (target != null) scrollTarget = target.id
+                        },
+                        onNextUnread = {
+                            firstUnreadPostId?.let { scrollTarget = it.value.toString() }
+                        },
+                        onCollapseAll = {
+                            rows.filter { it.depth == 0 }.forEach { row ->
+                                viewModel.toggleFold(row.branchPath)
+                            }
+                        },
+                        onSearchThread = { threadSearchOpen = true },
+                        modifier = Modifier.align(Alignment.BottomCenter),
                     )
-                },
-                body = { row ->
-                    presentation.rowsById[row.id]?.let { entry ->
-                        ReaderPostComment(
-                            row = entry,
-                            onQuoteClick = { target ->
-                                val id = target.value.toString()
-                                id.toLongOrNull()?.let(viewModel::expandToPost)
-                                scrollTarget = id
+                    if (threadSearchOpen) {
+                        AlertDialog(
+                            onDismissRequest = { threadSearchOpen = false },
+                            title = { Text("Search in thread") },
+                            text = {
+                                androidx.compose.material3.OutlinedTextField(
+                                    value = threadSearchQuery,
+                                    onValueChange = { threadSearchQuery = it },
+                                    singleLine = true,
+                                    placeholder = { Text("Keyword or post #") },
+                                )
                             },
-                            onLinkClick = { link -> uriHandler.openUri(link) },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        val q = threadSearchQuery.trim()
+                                        if (q.isNotEmpty()) {
+                                            val match =
+                                                rows.firstOrNull { post ->
+                                                    post.body.contains(q, ignoreCase = true) ||
+                                                        post.id.contains(q, ignoreCase = true)
+                                                }
+                                            if (match != null) {
+                                                match.id.toLongOrNull()?.let(viewModel::expandToPost)
+                                                scrollTarget = match.id
+                                            }
+                                        }
+                                        threadSearchOpen = false
+                                    },
+                                ) {
+                                    Text("Jump")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { threadSearchOpen = false }) {
+                                    Text("Cancel")
+                                }
+                            },
                         )
                     }
-                },
-                media = { row, tileModifier ->
-                    presentation.rowsById[row.id]?.post?.attachments?.firstOrNull()?.let { attachment ->
-                        ThreadInlineMedia(
-                            attachment = attachment.copy(isSpoiler = false),
-                            identity = "${thread.key}/${row.stableKey}",
-                            state = inlineMedia,
-                            playback = preferences.playbackPreferences.resolve(thread.key.provider, thread.key.board),
-                            onOpenFullscreen = { presentation.firstMediaIndex(row.id)?.let(::openMedia) },
-                            modifier = tileModifier,
-                            fullResolution =
-                                shouldLoadSharpPreview(
-                                    modeWantsSharp = true,
-                                    setting = preferences.sharpPreviews,
-                                    isMetered = isMetered,
-                                    isDataSaver = isDataSaver,
-                                    mediaType = attachment.type,
-                                    sizeBytes = attachment.sizeBytes,
-                                ),
-                        )
-                    }
-                },
-                onReload = viewModel::refresh,
-                onOpenBrowser =
-                    viewModel.threadWebUrl?.let { url ->
-                        {
-                            uriHandler.openUri(url)
-                        }
-                    },
-                onPostReference = { id ->
-                    id.toLongOrNull()?.let(viewModel::expandToPost)
-                    scrollTarget = id
-                },
-                wideWindow = wideWindow,
-            )
-            if (layout != ThreadLayout.FILES) {
-                var threadSearchOpen by rememberSaveable(thread.key) { mutableStateOf(false) }
-                var threadSearchQuery by rememberSaveable(thread.key) { mutableStateOf("") }
-                SyncThreadNavOverlay(
-                    unreadCount = unreadPostIds.size,
-                    onPrevPost = {
-                        val currentIdx = listState.firstVisibleItemIndex
-                        val target =
-                            rows
-                                .take(currentIdx.coerceAtMost(rows.size))
-                                .lastOrNull { it.depth == 0 }
-                        if (target != null) scrollTarget = target.id
-                    },
-                    onNextPost = {
-                        val currentIdx = listState.firstVisibleItemIndex
-                        val target =
-                            rows
-                                .drop((currentIdx + 1).coerceAtMost(rows.size))
-                                .firstOrNull { it.depth == 0 }
-                        if (target != null) scrollTarget = target.id
-                    },
-                    onNextUnread = {
-                        firstUnreadPostId?.let { scrollTarget = it.value.toString() }
-                    },
-                    onCollapseAll = {
-                        rows.filter { it.depth == 0 }.forEach { row ->
-                            viewModel.toggleFold(row.branchPath)
-                        }
-                    },
-                    onSearchThread = { threadSearchOpen = true },
+                }
+                state.refreshFailure?.let { failure ->
+                    ReaderRefreshFailure(
+                        cause = failure.readerCause(),
+                        onRetry = viewModel::refresh,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
+                if (state.refreshFailure == null && requestedPostUnavailable) {
+                    ReaderRefreshFailure(
+                        cause = ReaderFailureCause.NOT_FOUND,
+                        message = stringResource(R.string.thread_requested_post_unavailable),
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
+                NextSnackbarHost(
+                    hostState = snackbarHostState,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
-                if (threadSearchOpen) {
+                if (downloadSheet) {
                     AlertDialog(
-                        onDismissRequest = { threadSearchOpen = false },
-                        title = { Text("Search in thread") },
-                        text = {
-                            androidx.compose.material3.OutlinedTextField(
-                                value = threadSearchQuery,
-                                onValueChange = { threadSearchQuery = it },
-                                singleLine = true,
-                                placeholder = { Text("Keyword or post #") },
-                            )
-                        },
+                        onDismissRequest = { downloadSheet = false },
+                        title = { Text(stringResource(R.string.thread_download_title)) },
                         confirmButton = {
                             TextButton(
                                 onClick = {
-                                    val q = threadSearchQuery.trim()
-                                    if (q.isNotEmpty()) {
-                                        val match =
-                                            rows.firstOrNull { post ->
-                                                post.body.contains(q, ignoreCase = true) ||
-                                                    post.id.contains(q, ignoreCase = true)
-                                            }
-                                        if (match != null) {
-                                            match.id.toLongOrNull()?.let(viewModel::expandToPost)
-                                            scrollTarget = match.id
-                                        }
-                                    }
-                                    threadSearchOpen = false
+                                    downloadSheet = false
+                                    downloadMedia(videosOnly = true)
                                 },
-                            ) {
-                                Text("Jump")
-                            }
+                            ) { Text(stringResource(R.string.thread_download_videos)) }
                         },
                         dismissButton = {
-                            TextButton(onClick = { threadSearchOpen = false }) {
-                                Text("Cancel")
-                            }
+                            TextButton(
+                                onClick = {
+                                    downloadSheet = false
+                                    downloadMedia(videosOnly = false)
+                                },
+                            ) { Text(stringResource(R.string.thread_download_everything)) }
                         },
                     )
                 }
-            }
-            state.refreshFailure?.let { failure ->
-                ReaderRefreshFailure(
-                    cause = failure.readerCause(),
-                    onRetry = viewModel::refresh,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
-            if (state.refreshFailure == null && requestedPostUnavailable) {
-                ReaderRefreshFailure(
-                    cause = ReaderFailureCause.NOT_FOUND,
-                    message = stringResource(R.string.thread_requested_post_unavailable),
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
-            NextSnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
-            if (downloadSheet) {
-                AlertDialog(
-                    onDismissRequest = { downloadSheet = false },
-                    title = { Text(stringResource(R.string.thread_download_title)) },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                downloadSheet = false
-                                downloadMedia(videosOnly = true)
-                            },
-                        ) { Text(stringResource(R.string.thread_download_videos)) }
-                    },
-                    dismissButton = {
-                        TextButton(
-                            onClick = {
-                                downloadSheet = false
-                                downloadMedia(videosOnly = false)
-                            },
-                        ) { Text(stringResource(R.string.thread_download_everything)) }
-                    },
-                )
-            }
-            pendingPublicDownload?.let { videosOnly ->
-                NextConfirmDialog(
-                    title = stringResource(R.string.thread_public_save_title),
-                    message = stringResource(R.string.thread_public_save_message),
-                    confirmLabel = stringResource(R.string.thread_public_save_confirm),
-                    destructive = false,
-                    onDismiss = { pendingPublicDownload = null },
-                    onConfirm = {
-                        pendingPublicDownload = null
-                        viewModel.downloadAllMedia(videosOnly)
-                    },
-                )
+                pendingPublicDownload?.let { videosOnly ->
+                    NextConfirmDialog(
+                        title = stringResource(R.string.thread_public_save_title),
+                        message = stringResource(R.string.thread_public_save_message),
+                        confirmLabel = stringResource(R.string.thread_public_save_confirm),
+                        destructive = false,
+                        onDismiss = { pendingPublicDownload = null },
+                        onConfirm = {
+                            pendingPublicDownload = null
+                            viewModel.downloadAllMedia(videosOnly)
+                        },
+                    )
+                }
             }
         }
     }

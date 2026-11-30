@@ -1,6 +1,9 @@
 package com.orbin.app
 
 import android.Manifest
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -8,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +22,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbin.app.navigation.Route
 import com.orbin.app.update.UpdateDialog
@@ -156,6 +163,7 @@ internal fun AppContent(
                         pendingRoute = pendingRoute,
                         onPendingRouteHandled = onPendingRouteHandled,
                         onOnboardingCompleted = onOnboardingCompleted,
+                        transparentStatusBar = settings.androidReader.transparentStatusBar,
                     )
                 }
                 // Draws over the reader without taking touches; the lock screen stays undimmed.
@@ -186,14 +194,21 @@ internal fun AppContent(
         platform = NextPlatform.ANDROID,
         showSavedMediaTab = settings.showSavedMediaTab,
     ) {
-        CompositionLocalProvider(LocalReaderReplyFontFamily provides elementFonts.replies) {
+        val density = LocalDensity.current
+        val fontScale = density.fontScale * settings.androidReader.fontSize.scale
+        CompositionLocalProvider(
+            LocalReaderReplyFontFamily provides elementFonts.replies,
+            LocalDensity provides Density(density.density, fontScale),
+        ) {
             com.orbin.uisync.theme.ReaderTheme(
                 darkTheme = nextPalette.dark,
                 config = syncConfig,
                 explicitOverride = true,
                 fonts = elementFonts.feed,
-                content = renderContent,
-            )
+            ) {
+                IncognitoKeyboardEffect(settings.androidReader.incognitoKeyboard)
+                renderContent()
+            }
         }
     }
 }
@@ -221,3 +236,36 @@ private fun DimOverlay() {
 }
 
 private const val DIM_SCREEN_ALPHA = 0.6f
+
+@Composable
+private fun IncognitoKeyboardEffect(enabled: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(enabled, view) {
+        if (!enabled) {
+            view.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_AUTO
+            return@DisposableEffect onDispose { }
+        }
+        view.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        val listener =
+            android.view.ViewTreeObserver.OnGlobalLayoutListener {
+                fun mark(target: View) {
+                    if (target is EditText) {
+                        target.imeOptions = target.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                        target.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+                    }
+                    if (target is android.view.ViewGroup) {
+                        for (i in 0 until target.childCount) mark(target.getChildAt(i))
+                    }
+                }
+                mark(view)
+            }
+        listener.onGlobalLayout()
+        view.viewTreeObserver.addOnGlobalLayoutListener(listener)
+        onDispose {
+            if (view.viewTreeObserver.isAlive) {
+                view.viewTreeObserver.removeOnGlobalLayoutListener(listener)
+            }
+            view.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_AUTO
+        }
+    }
+}

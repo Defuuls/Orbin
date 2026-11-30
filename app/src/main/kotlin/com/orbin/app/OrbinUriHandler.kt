@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.UriHandler
 import com.orbin.core.common.link.InAppBrowser
 import com.orbin.core.common.link.SafeExternalLinks
 import com.orbin.core.model.AppSettings
+import com.orbin.core.model.secureRecentsForNsfw
 import com.orbin.domain.link.LinkPolicy
 import com.orbin.domain.link.LinkRoute
 
@@ -21,7 +22,9 @@ internal class OrbinUriHandler(
     private val settings: () -> AppSettings,
     private val dark: () -> Boolean,
     private val startBrowser: (Intent) -> Unit = { context.startActivity(it) },
-    private val openExternal: (String) -> Boolean = { SafeExternalLinks.open(context, it) },
+    private val openExternal: (
+        String,
+    ) -> Boolean = { url -> SafeExternalLinks.open(context, url, settings().androidReader.incognitoCustomTabs) },
 ) : UriHandler {
     override fun openUri(uri: String) {
         val current = settings()
@@ -56,6 +59,6 @@ internal fun browserAppearance(
         dark = dark,
         amoled = settings.amoled,
         // App lock also keeps the page out of the recents preview, as it does for the reader.
-        secure = settings.screenPrivacyEnabled || settings.biometricLockEnabled,
+        secure = settings.screenPrivacyEnabled || settings.biometricLockEnabled || settings.secureRecentsForNsfw,
         closeWhenHidden = settings.biometricLockEnabled,
     )

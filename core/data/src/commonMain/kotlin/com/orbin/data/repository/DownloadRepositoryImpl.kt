@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -53,6 +54,7 @@ class DownloadRepositoryImpl(
     private val dao: DownloadDao,
     private val queue: DownloadPlatformQueue? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val settings: com.orbin.domain.repository.SettingsRepository? = null,
 ) : DownloadRepository {
     private var lastId = 0L
     private val idMutex = Mutex()
@@ -61,6 +63,13 @@ class DownloadRepositoryImpl(
         val now = Clock.System.now().toEpochMilliseconds()
         lastId = maxOf(now, lastId + 1)
         return lastId
+    }
+
+    private suspend fun downloadOrganization(): DownloadOrganization {
+        val repo = settings ?: return DownloadOrganization.BY_BOARD_THEN_THREAD
+        return repo.settings
+            .first()
+            .androidReader.downloadOrganization
     }
 
     override fun observeDownloads(): Flow<List<DownloadRecord>> =
@@ -85,7 +94,7 @@ class DownloadRepositoryImpl(
             }
             val safeName = sanitizeFileName(fileName)
             val relativeDir =
-                buildRelativeDir(DownloadOrganization.BY_BOARD_THEN_THREAD, boardId, threadId, threadTitle)
+                buildRelativeDir(downloadOrganization(), boardId, threadId, threadTitle)
             enqueueExistingOrNew(url, safeName, relativeDir, mediaContext, privateTarget)
         }
 

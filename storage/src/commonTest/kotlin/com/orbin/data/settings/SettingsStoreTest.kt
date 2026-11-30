@@ -10,12 +10,14 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.orbin.core.model.AccentTheme
+import com.orbin.core.model.AndroidReaderSettings
 import com.orbin.core.model.ApolloSwipeAction
 import com.orbin.core.model.ApolloSwipeConfig
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.CardAutoplayMode
 import com.orbin.core.model.CatalogMode
+import com.orbin.core.model.CatalogSort
 import com.orbin.core.model.DohProvider
 import com.orbin.core.model.EdgeSwipeSet
 import com.orbin.core.model.MediaPreload
@@ -209,6 +211,42 @@ class SettingsStoreTest {
         }
 
     @Test
+    fun androidReaderSettingsDefaultAndRoundTrip() =
+        runTest {
+            val dataStore = backgroundScope.dataStore()
+            val store = SettingsStore(dataStore)
+            val fresh = store.settings.first().androidReader
+            assertEquals(AndroidReaderSettings(), fresh)
+            assertEquals(false, fresh.confirmExit)
+            assertEquals(true, fresh.showBottomNavLabels)
+            val updated =
+                fresh.copy(
+                    confirmExit = true,
+                    showPostAuthor = false,
+                    dataSavingMode = true,
+                    defaultCatalogSort = CatalogSort.REPLY_COUNT,
+                    cards = fresh.cards.copy(imageAboveTitle = true),
+                )
+            store.setAndroidReaderSettings(updated)
+            val restored = SettingsStore(dataStore).settings.first().androidReader
+            assertEquals(updated, restored)
+            assertEquals(true, restored.cards.imageAboveTitle)
+            assertEquals(false, restored.slides.imageAboveTitle)
+        }
+
+    @Test
+    fun malformedAndroidReaderSettingsFallBackWithoutLosingOtherSettings() =
+        runTest {
+            val dataStore = backgroundScope.dataStore()
+            dataStore.edit {
+                it[stringPreferencesKey("android_reader_settings")] = "invalid"
+                it[booleanPreferencesKey("screen_privacy")] = true
+            }
+            val restored = SettingsStore(dataStore).settings.first()
+            assertEquals(AndroidReaderSettings(), restored.androidReader)
+            assertTrue(restored.screenPrivacyEnabled)
+        }
+
     fun theLookIsKeptAcrossLaunches() =
         runTest {
             val dataStore = backgroundScope.dataStore()

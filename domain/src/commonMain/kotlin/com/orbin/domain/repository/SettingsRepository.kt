@@ -1,6 +1,7 @@
 package com.orbin.domain.repository
 
 import com.orbin.core.model.AccentTheme
+import com.orbin.core.model.AndroidReaderSettings
 import com.orbin.core.model.ApolloSwipeConfig
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
@@ -144,6 +145,9 @@ interface SettingsRepository {
 
     /** Saves the shared post and reply swipe sets used by both platform UIs. */
     suspend fun setSwipeSettings(settings: SwipeSettings) {}
+
+    /** Saves the Android reader preferences (general, feed layout, posts, filters and the rest). */
+    suspend fun setAndroidReaderSettings(settings: AndroidReaderSettings) {}
 
     /** iOS native reader: see [com.orbin.core.model.AppSettings.nativeLaunchBoard]. */
     suspend fun setNativeLaunchBoard(value: String) {}

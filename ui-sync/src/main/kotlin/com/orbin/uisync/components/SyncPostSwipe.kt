@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
@@ -159,6 +160,8 @@ internal fun SyncPostSwipeRow(
     val currentSwipe by rememberUpdatedState(swipe)
     val currentOutcome by rememberUpdatedState(onOutcome)
     var lastStage by remember { mutableIntStateOf(0) }
+    var rowWidth by remember { mutableFloatStateOf(0f) }
+    val animateHidePosts = LocalSyncFeedChrome.current.animateHidePosts
     val offsetDp = with(density) { offsetPx.toDp().value }
     val draggable =
         rememberDraggableState { delta ->
@@ -172,7 +175,7 @@ internal fun SyncPostSwipeRow(
                 lastStage = stage
             }
         }
-    Box(Modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxWidth().onSizeChanged { rowWidth = it.width.toFloat() }) {
         SwipeBackground(swipe, offsetDp, Modifier.matchParentSize())
         Box(
             Modifier
@@ -183,8 +186,16 @@ internal fun SyncPostSwipeRow(
                     onDragStopped = {
                         val outcome = currentSwipe.outcomeAt(with(density) { offsetPx.toDp().value })
                         lastStage = 0
-                        animate(offsetPx, 0f) { value, _ -> offsetPx = value }
+                        val animateHide = outcome == SyncSwipeOutcome.Hide && animateHidePosts
+                        val target =
+                            if (animateHide) {
+                                -(rowWidth.takeIf { it > 0f } ?: offsetPx)
+                            } else {
+                                0f
+                            }
+                        animate(offsetPx, target) { value, _ -> offsetPx = value }
                         currentOutcome(outcome)
+                        if (animateHide) offsetPx = 0f
                     },
                 ),
         ) {

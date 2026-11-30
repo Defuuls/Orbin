@@ -23,84 +23,26 @@ class SettingsIndexTest {
     @Test
     fun `settings groups keep every preference editable in place`() {
         assertThat(buildModel().groups.map { rows -> rows.second.map { it.id } })
-            .containsExactly(
-                listOf(
-                    "themeMode",
-                    "amoled",
-                    "catalogMode",
-                    "sharpPreviews",
-                    "accentTheme",
-                    "syncDynamicColor",
-                    "syncViewMode",
-                    "syncNavigationStyle",
-                    "syncFabAction",
-                    "hideBarsOnScroll",
-                    "backOpensDrawer",
-                    "markReadOnScroll",
-                    "peekMediaOnLongPress",
-                    "cardAutoplay",
-                    "postSwipeEnabled",
-                    "postSwipeAction1",
-                    "postSwipeAction2",
-                    "postSwipeAction3",
-                    "postSwipeVibrate",
-                    "swipeToHidePosts",
-                    "tintedMediaBackground",
-                    "nightTimer",
-                    "nightStart",
-                    "nightEnd",
-                    "customColor",
-                    "titleFont",
-                    "bodyFont",
-                    "replyFont",
-                    "saveTheme",
-                    "shareTheme",
-                    "importTheme",
-                ),
-                listOf(
-                    "hideNsfw",
-                    "coverViolent",
-                    "biometric",
-                    "screenPrivacy",
-                    "openLinksInApp",
-                    "dohProvider",
-                    "saveSearchHistory",
-                    "saveBrowsingHistory",
-                    "nsfwEachSession",
-                    "coverNsfwMedia",
-                    "privateSavedFiles",
-                    "askBeforePhotos",
-                    "showSavedMediaTab",
-                    "historySessionOnly",
-                    "fullscreenAutoAdvance",
-                    "threadLayout",
-                    "autoScrollToLastSeen",
-                    "showStickyThreads",
-                    "hiddenThreadPatterns",
-                    "postFilterRules",
-                    "strictDns",
-                ),
-                listOf(
-                    "preloadThumbnails",
-                    "preloadImages",
-                    "preloadClips",
-                    "clearActivity",
-                    "clearMediaCache",
-                    "clearImageCache",
-                    "videoCacheLimit",
-                    "clearVideoCache",
-                    "exportBackup",
-                    "importBackup",
-                ),
-                listOf("updateOnLaunch", "checkUpdates"),
-            ).inOrder()
+            .containsExactlyElementsIn(EXPECTED_GROUP_IDS)
+            .inOrder()
     }
 
     @Test
     fun `settings have named sections for each task`() {
         assertThat(buildModel().groups.map { it.first })
-            .containsExactly("Appearance", "Privacy and safety", "Data and storage", "Updates")
-            .inOrder()
+            .containsExactly(
+                "Appearance",
+                "General",
+                "Feed layout",
+                "Posts",
+                "Filters",
+                "History",
+                "Link handling",
+                "Animations",
+                "Privacy and safety",
+                "Data and storage",
+                "Updates",
+            ).inOrder()
     }
 
     /** No heading may end up empty: a heading with nothing under it is a heading you scroll past. */
@@ -267,6 +209,41 @@ class SettingsIndexTest {
         assertThat(listOf(watch).withSlot(2, save)).containsExactly(watch, save).inOrder()
     }
 
+    @Test
+    fun `android reader rows default the way a fresh install should`() {
+        val rows = allRows().associate { it.id to it }
+        assertThat(rows["confirmExit"]!!.value).isEqualTo("Off")
+        assertThat(rows["showBottomNavLabels"]!!.value).isEqualTo("On")
+        assertThat(rows["readerFontSize"]!!.value).isEqualTo("Normal")
+        assertThat(rows["defaultCatalogSort"]!!.value).isEqualTo("Bump")
+        assertThat(rows["showPostAuthor"]!!.value).isEqualTo("On")
+        assertThat(rows["showImagePosts"]!!.value).isEqualTo("On")
+        assertThat(rows["dataSavingMode"]!!.value).isEqualTo("Off")
+        assertThat(rows["dimViewedImages"]!!.value).isEqualTo("Off")
+        assertThat(rows["downloadOrganization"]!!.kind).isEqualTo(SettingKind.CHOICE)
+        assertThat(rows["layout_imageAboveTitle"]!!.value).isEqualTo("Off")
+        assertThat(rows["tabletFeedColumns"]!!.value).isEqualTo("2")
+        assertThat(rows["toolbarQuickReturn"]!!.value).isEqualTo("On")
+    }
+
+    @Test
+    fun `feed layout rows edit the currently selected view mode`() {
+        val compact =
+            buildSettings(
+                settings =
+                    com.orbin.core.model.AppSettings(
+                        syncViewMode = com.orbin.core.model.SyncViewMode.COMPACT,
+                    ),
+                vm = io.mockk.mockk(relaxed = true),
+                updateState = "Up to date",
+                strings = ResourceFileStrings,
+            )
+        val row = compact.groups.flatMap { it.second }.single { it.id == "layout_singleLineTitles" }
+        // Compact defaults to single-line titles; Cards do not.
+        assertThat(row.value).isEqualTo("On")
+        assertThat(row.hint).contains("Compact")
+    }
+
     private fun allRows() = buildModel().groups.flatMap { it.second }
 
     /**
@@ -283,4 +260,136 @@ class SettingsIndexTest {
             strings = ResourceFileStrings,
             dns = dns,
         )
+
+    private companion object {
+        private val EXPECTED_GROUP_IDS =
+            listOf(
+                listOf(
+                    "themeMode",
+                    "amoled",
+                    "catalogMode",
+                    "sharpPreviews",
+                    "accentTheme",
+                    "syncDynamicColor",
+                    "syncViewMode",
+                    "syncNavigationStyle",
+                    "syncFabAction",
+                    "hideBarsOnScroll",
+                    "backOpensDrawer",
+                    "markReadOnScroll",
+                    "peekMediaOnLongPress",
+                    "cardAutoplay",
+                    "postSwipeEnabled",
+                    "postSwipeAction1",
+                    "postSwipeAction2",
+                    "postSwipeAction3",
+                    "postSwipeVibrate",
+                    "swipeToHidePosts",
+                    "tintedMediaBackground",
+                    "nightTimer",
+                    "nightStart",
+                    "nightEnd",
+                    "customColor",
+                    "titleFont",
+                    "bodyFont",
+                    "replyFont",
+                    "saveTheme",
+                    "shareTheme",
+                    "importTheme",
+                ),
+                listOf(
+                    "expandedToolbar",
+                    "toolbarQuickReturn",
+                    "transparentStatusBar",
+                    "showBottomNavLabels",
+                    "readerFontSize",
+                    "confirmExit",
+                    "swipeToReturn",
+                    "swipeToReturnDim",
+                    "swipeToReturnSensitivity",
+                    "incognitoKeyboard",
+                    "dataSavingMode",
+                    "downloadOrganization",
+                ),
+                listOf(
+                    "layout_imageAboveTitle",
+                    "layout_fullWidth",
+                    "layout_singleLineTitles",
+                    "layout_thumbnailAlignRight",
+                    "layout_typeIndicators",
+                    "layout_showSaveButton",
+                    "layout_showHideButton",
+                    "layout_showShareButton",
+                    "layout_hideAllButtons",
+                    "layout_thickDivider",
+                    "layout_textPreviewBorder",
+                    "layout_columnsPortrait",
+                    "layout_columnsLandscape",
+                    "unfoldedFeedColumns",
+                    "tabletFeedColumns",
+                ),
+                listOf(
+                    "defaultCatalogSort",
+                    "showPostAuthor",
+                    "showFeedScrollbar",
+                    "showNewReplyCount",
+                    "showPageDividers",
+                    "longPressSelectsText",
+                ),
+                listOf(
+                    "showImagePosts",
+                    "showGifPosts",
+                    "showAlbumPosts",
+                    "showVideoPosts",
+                    "showTextPosts",
+                    "hideNsfwInRecents",
+                ),
+                listOf(
+                    "dimViewedImages",
+                ),
+                listOf(
+                    "incognitoCustomTabs",
+                ),
+                listOf(
+                    "animateImageTransitions",
+                    "animateHidePosts",
+                ),
+                listOf(
+                    "hideNsfw",
+                    "coverViolent",
+                    "biometric",
+                    "screenPrivacy",
+                    "openLinksInApp",
+                    "dohProvider",
+                    "saveSearchHistory",
+                    "saveBrowsingHistory",
+                    "nsfwEachSession",
+                    "coverNsfwMedia",
+                    "privateSavedFiles",
+                    "askBeforePhotos",
+                    "showSavedMediaTab",
+                    "historySessionOnly",
+                    "fullscreenAutoAdvance",
+                    "threadLayout",
+                    "autoScrollToLastSeen",
+                    "showStickyThreads",
+                    "hiddenThreadPatterns",
+                    "postFilterRules",
+                    "strictDns",
+                ),
+                listOf(
+                    "preloadThumbnails",
+                    "preloadImages",
+                    "preloadClips",
+                    "clearActivity",
+                    "clearMediaCache",
+                    "clearImageCache",
+                    "videoCacheLimit",
+                    "clearVideoCache",
+                    "exportBackup",
+                    "importBackup",
+                ),
+                listOf("updateOnLaunch", "checkUpdates"),
+            )
+    }
 }

@@ -277,6 +277,16 @@ class SettingsViewModel
 
         fun setBackOpensDrawer(enabled: Boolean) = update { repository.setBackOpensDrawer(enabled) }
 
+        fun setAndroidReaderSettings(settings: com.orbin.core.model.AndroidReaderSettings) =
+            update { repository.setAndroidReaderSettings(settings) }
+
+        fun updateAndroidReader(
+            transform: com.orbin.core.model.AndroidReaderSettings.() -> com.orbin.core.model.AndroidReaderSettings,
+        ) {
+            val current = settings.value.androidReader
+            setAndroidReaderSettings(current.transform())
+        }
+
         fun setTintedMediaBackground(enabled: Boolean) = update { repository.setTintedMediaBackground(enabled) }
 
         fun setMediaPreload(preload: com.orbin.core.model.MediaPreload) = update { repository.setMediaPreload(preload) }

@@ -10,6 +10,7 @@ import com.orbin.data.repository.ImageCacheRepositoryImpl
 import com.orbin.data.settings.FixedNetworkConfigProvider
 import com.orbin.domain.repository.DownloadRepository
 import com.orbin.domain.repository.ImageCacheRepository
+import com.orbin.domain.repository.SettingsRepository
 import com.orbin.network.MediaResponseCache
 import com.orbin.network.NetworkConfigProvider
 import dagger.Module
@@ -39,7 +40,8 @@ object RepositoryModule {
         dao: DownloadDao,
         queue: DownloadPlatformQueue,
         @Dispatcher(OrbinDispatcher.IO) ioDispatcher: CoroutineDispatcher,
-    ): DownloadRepository = DownloadRepositoryImpl(dao, queue, ioDispatcher)
+        settings: SettingsRepository,
+    ): DownloadRepository = DownloadRepositoryImpl(dao, queue, ioDispatcher, settings)
 
     @Provides
     @Singleton

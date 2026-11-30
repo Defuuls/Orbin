@@ -107,6 +107,20 @@ class BoardViewModel
         val catalogSort: StateFlow<CatalogSort> =
             savedStateHandle.getStateFlow(CATALOG_SORT_KEY, CatalogSort.BUMP_ORDER)
 
+        init {
+            if (!savedStateHandle.contains(CATALOG_SORT_KEY)) {
+                viewModelScope.launch {
+                    val defaultSort =
+                        settingsRepository.settings
+                            .first()
+                            .androidReader.defaultCatalogSort
+                    if (!savedStateHandle.contains(CATALOG_SORT_KEY)) {
+                        savedStateHandle[CATALOG_SORT_KEY] = defaultSort
+                    }
+                }
+            }
+        }
+
         fun cycleCatalogSort() {
             savedStateHandle[CATALOG_SORT_KEY] = catalogSort.value.next()
         }

@@ -30,6 +30,7 @@ internal fun FeedMedia(
     active: Boolean,
     modifier: Modifier = Modifier,
     onLike: (() -> Unit)? = null,
+    dataSaving: Boolean = false,
 ) {
     val attachment = entry.attachment ?: return
     val playback = remember(preferences, entry.key) { preferences.resolve(entry.key.provider, entry.key.board) }
@@ -72,7 +73,7 @@ internal fun FeedMedia(
         Box(modifier) {
             MediaThumbnail(
                 attachment = shown,
-                fullResolution = active,
+                fullResolution = active && !dataSaving,
                 contentScale = ContentScale.Fit,
                 playing = active && playback.autoplay && shown.type == MediaType.ANIMATED_IMAGE,
                 showPlayBadge = false,

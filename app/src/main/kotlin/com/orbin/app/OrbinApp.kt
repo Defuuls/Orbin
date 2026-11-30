@@ -87,6 +87,7 @@ fun OrbinApp(
     pendingRoute: Route? = null,
     onPendingRouteHandled: () -> Unit = {},
     onOnboardingCompleted: () -> Unit = {},
+    transparentStatusBar: Boolean = false,
 ) {
     val initialStartDestination = remember { if (startWithOnboarding) Route.Onboarding else Route.NextFeed }
     val currentEntry by navController.currentBackStackEntryAsState()
@@ -118,6 +119,7 @@ fun OrbinApp(
                 isOnline = isOnline,
                 statusBarColor =
                     when {
+                        transparentStatusBar -> Color.Transparent
                         readerBarVisible -> reader.statusBar
                         immersive -> Color.Black
                         else -> next.background
