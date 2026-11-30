@@ -496,12 +496,16 @@ private fun SyncFullCard(
                                 .padding(top = 6.dp)
                                 .aspectRatio(ratio)
                                 .then(if (chrome.dimViewedImages && item.isRead) Modifier.alpha(0.45f) else Modifier)
-                                .clickable { callbacks.onOpenMedia(item.id) },
+                                .mediaGestures(
+                                    onTap = { callbacks.onOpenMedia(item.id) },
+                                    onPeek = onPeek?.let { peek -> { held -> peek(item, held) } },
+                                ),
                     ) {
                         ChromeThumbnail(item, Modifier.fillMaxSize(), thumbnailSlot)
                         SyncTypeBadge(item)
                     }
                 }
+            }
             if (chrome.imageAboveTitle) mediaBlock()
             SyncSelectableTitle(item, maxLines = if (chrome.singleLineTitles) 1 else 3)
             if (!chrome.imageAboveTitle) mediaBlock()
