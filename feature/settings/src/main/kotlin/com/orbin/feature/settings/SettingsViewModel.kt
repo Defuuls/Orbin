@@ -286,6 +286,7 @@ class SettingsViewModel
             val current = settings.value.androidReader
             setAndroidReaderSettings(current.transform())
         }
+
         fun setMarkReadOnScroll(enabled: Boolean) = update { repository.setMarkReadOnScroll(enabled) }
 
         fun setPeekMediaOnLongPress(enabled: Boolean) = update { repository.setPeekMediaOnLongPress(enabled) }

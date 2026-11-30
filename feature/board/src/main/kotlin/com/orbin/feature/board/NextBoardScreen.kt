@@ -27,8 +27,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.orbin.core.model.MediaAttachment
-import com.orbin.core.model.effectiveSharpPreviews
 import com.orbin.core.model.allowsOnNetwork
+import com.orbin.core.model.effectiveSharpPreviews
 import com.orbin.core.model.isWideWindow
 import com.orbin.core.model.shouldLoadSharpPreview
 import com.orbin.core.reader.boardLabel
