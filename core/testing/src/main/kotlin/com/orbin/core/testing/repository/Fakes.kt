@@ -262,6 +262,10 @@ class FakeSettingsRepository(
         update { copy(dimScreen = enabled) }
     }
 
+    override suspend fun setThreadReadingSettings(settings: com.orbin.core.model.ThreadReadingSettings) {
+        update { copy(threadReading = settings) }
+    }
+
     override suspend fun setBackOpensDrawer(enabled: Boolean) {
         update { copy(backOpensDrawer = enabled) }
     }

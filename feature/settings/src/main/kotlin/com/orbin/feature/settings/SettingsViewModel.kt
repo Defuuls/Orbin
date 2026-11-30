@@ -256,6 +256,9 @@ class SettingsViewModel
         fun setSwipeSettings(settings: com.orbin.core.model.SwipeSettings) =
             update { repository.setSwipeSettings(settings) }
 
+        fun setThreadReadingSettings(settings: com.orbin.core.model.ThreadReadingSettings) =
+            update { repository.setThreadReadingSettings(settings) }
+
         fun setSyncNavigationStyle(style: com.orbin.core.model.SyncNavigationStyle) =
             update {
                 repository.setSyncNavigationStyle(style)

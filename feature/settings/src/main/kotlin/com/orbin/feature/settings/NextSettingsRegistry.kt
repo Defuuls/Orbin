@@ -5,8 +5,14 @@ import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.DohProvider
+import com.orbin.core.model.LiveRefreshInterval
+import com.orbin.core.model.SEQUENTIAL_REPLY_SWIPE_ACTIONS
+import com.orbin.core.model.SequentialSwipeSet
 import com.orbin.core.model.SharpPreviewsMode
+import com.orbin.core.model.SwipeAction
+import com.orbin.core.model.SwipeTarget
 import com.orbin.core.model.ThreadLayout
+import com.orbin.core.model.ThreadReadingSettings
 import com.orbin.core.model.VIDEO_CACHE_MEGABYTE_OPTIONS
 import com.orbin.uinext.screens.OFF_LABEL
 import com.orbin.uinext.screens.ON_LABEL
@@ -46,6 +52,11 @@ internal fun buildSettings(
             "amoled",
             "catalogMode",
             "sharpPreviews",
+            REPLY_SWIPE_ENABLED,
+            REPLY_SWIPE_ACTION_1,
+            REPLY_SWIPE_ACTION_2,
+            REPLY_SWIPE_ACTION_3,
+            REPLY_SWIPE_VIBRATE,
             "syncDynamicColor",
             "syncViewMode",
             "syncNavigationStyle",
@@ -143,7 +154,45 @@ private class Rows(
             vm::setBackOpensDrawer,
             "On Home, Back shows your boards instead of leaving the app",
         ),
-    ) + postSwipeRows(settings, vm)
+    ) + postSwipeRows(settings, vm) + replySwipeRows(settings, vm)
+
+    /**
+     * The reply swipe in threads: an on/off switch, the first, second and third action a right
+     * swipe steps through, and a vibrate toggle. The opening post doesn't swipe.
+     */
+    private fun replySwipeRows(
+        settings: AppSettings,
+        vm: SettingsViewModel,
+    ): List<SettingItem> {
+        val swipes = settings.swipeSettings
+        val sequential = swipes.replies.sequential
+        val save = { next: SequentialSwipeSet ->
+            vm.setSwipeSettings(swipes.withSurface(SwipeTarget.REPLY, swipes.replies.copy(sequential = next)))
+        }
+        val slots =
+            REPLY_SWIPE_SLOT_IDS.mapIndexed { slot, id ->
+                choice(
+                    id,
+                    REPLY_SWIPE_SLOT_LABELS[slot],
+                    listOf(SwipeAction.NONE) + SEQUENTIAL_REPLY_SWIPE_ACTIONS,
+                    sequential.actions.getOrNull(slot) ?: SwipeAction.NONE,
+                    { it.label },
+                    { action -> save(sequential.copy(actions = sequential.actions.withSlot(slot, action))) },
+                )
+            }
+        return listOf(
+            toggle(
+                REPLY_SWIPE_ENABLED,
+                "Reply swipe actions",
+                sequential.enabled,
+                { on -> save(sequential.copy(enabled = on)) },
+                "Swipe a reply right to step through up to three actions",
+            ),
+        ) + slots +
+            toggle(REPLY_SWIPE_VIBRATE, "Vibrate on each reply action", sequential.vibrate, { on ->
+                save(sequential.copy(vibrate = on))
+            })
+    }
 
     /**
      * The post swipe, as the Android feed offers it: an on/off switch, the first, second and third
@@ -294,7 +343,68 @@ private class Rows(
             settings.showStickyThreads,
             vm::setShowStickyThreads,
         ),
-    )
+    ) + threadReadingRows(settings.threadReading, vm)
+
+    /** Replies and threads: the new-reply highlight, OP badge, indents, previews, keys and refresh. */
+    private fun threadReadingRows(
+        reading: ThreadReadingSettings,
+        vm: SettingsViewModel,
+    ): List<SettingItem> {
+        val save = { next: ThreadReadingSettings -> vm.setThreadReadingSettings(next) }
+        return listOf(
+            toggle(
+                HIGHLIGHT_NEW_REPLIES,
+                "Highlight new replies",
+                reading.highlightNewReplies,
+                { save(reading.copy(highlightNewReplies = it)) },
+                "Mark replies posted since your last visit with a dot",
+            ),
+            toggle(
+                NEW_REPLY_BACKGROUND,
+                "Tint new replies",
+                reading.newReplyBackground,
+                { save(reading.copy(newReplyBackground = it)) },
+                "Also shade the background of new replies",
+            ),
+            toggle(
+                MARK_OP_REPLIES,
+                "Mark the OP's replies",
+                reading.markOpReplies,
+                { save(reading.copy(markOpReplies = it)) },
+                "Show the OP badge on replies by the original poster, matched by poster ID or tripcode",
+            ),
+            toggle(
+                COLORFUL_INDENTS,
+                "Colored indents",
+                reading.colorfulIndents,
+                { save(reading.copy(colorfulIndents = it)) },
+                "Give each reply depth its own line color",
+            ),
+            toggle(
+                QUOTE_PREVIEWS,
+                "Preview quotes",
+                reading.quotePreviews,
+                { save(reading.copy(quotePreviews = it)) },
+                "Tapping a quote or reply link shows that post first, with Go to post",
+            ),
+            toggle(
+                VOLUME_KEY_NAVIGATION,
+                "Volume keys move between posts",
+                reading.volumeKeyNavigation,
+                { save(reading.copy(volumeKeyNavigation = it)) },
+                "Volume down goes to the next post and volume up to the previous one while a thread is open",
+            ),
+            choice(
+                LIVE_REFRESH,
+                "Live refresh",
+                LiveRefreshInterval.entries,
+                reading.liveRefresh,
+                { it.label },
+                { save(reading.copy(liveRefresh = it)) },
+                "How often an open thread checks for new replies",
+            ),
+        )
+    }
 
     fun filterEditors(settings: AppSettings): List<SettingItem> =
         listOf(
@@ -611,3 +721,19 @@ internal fun List<com.orbin.core.model.SwipeAction>.withSlot(
     padded[slot] = action
     return padded.filter { it != com.orbin.core.model.SwipeAction.NONE }
 }
+
+private const val REPLY_SWIPE_ENABLED = "replySwipeEnabled"
+private const val REPLY_SWIPE_VIBRATE = "replySwipeVibrate"
+private const val REPLY_SWIPE_ACTION_1 = "replySwipeAction1"
+private const val REPLY_SWIPE_ACTION_2 = "replySwipeAction2"
+private const val REPLY_SWIPE_ACTION_3 = "replySwipeAction3"
+private val REPLY_SWIPE_SLOT_IDS = listOf(REPLY_SWIPE_ACTION_1, REPLY_SWIPE_ACTION_2, REPLY_SWIPE_ACTION_3)
+private val REPLY_SWIPE_SLOT_LABELS =
+    listOf("First reply swipe action", "Second reply swipe action", "Third reply swipe action")
+private const val HIGHLIGHT_NEW_REPLIES = "highlightNewReplies"
+private const val NEW_REPLY_BACKGROUND = "newReplyBackground"
+private const val MARK_OP_REPLIES = "markOpReplies"
+private const val COLORFUL_INDENTS = "colorfulIndents"
+private const val QUOTE_PREVIEWS = "quotePreviews"
+private const val VOLUME_KEY_NAVIGATION = "volumeKeyNavigation"
+private const val LIVE_REFRESH = "liveRefresh"

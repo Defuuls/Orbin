@@ -42,6 +42,11 @@ class SettingsIndexTest {
                     "postSwipeAction3",
                     "postSwipeVibrate",
                     "swipeToHidePosts",
+                    "replySwipeEnabled",
+                    "replySwipeAction1",
+                    "replySwipeAction2",
+                    "replySwipeAction3",
+                    "replySwipeVibrate",
                 ),
                 listOf(
                     "hideNsfw",
@@ -62,6 +67,13 @@ class SettingsIndexTest {
                     "threadLayout",
                     "autoScrollToLastSeen",
                     "showStickyThreads",
+                    "highlightNewReplies",
+                    "newReplyBackground",
+                    "markOpReplies",
+                    "colorfulIndents",
+                    "quotePreviews",
+                    "volumeKeyNavigation",
+                    "liveRefresh",
                     "hiddenThreadPatterns",
                     "postFilterRules",
                     "strictDns",
@@ -122,6 +134,11 @@ class SettingsIndexTest {
                 "Third swipe action",
                 "Vibrate on each action",
                 "Swipe left to hide",
+                "Reply swipe actions",
+                "First reply swipe action",
+                "Second reply swipe action",
+                "Third reply swipe action",
+                "Vibrate on each reply action",
             ).inOrder()
         assertThat(appearance.map { it.id })
             .containsExactly(
@@ -142,6 +159,11 @@ class SettingsIndexTest {
                 "postSwipeAction3",
                 "postSwipeVibrate",
                 "swipeToHidePosts",
+                "replySwipeEnabled",
+                "replySwipeAction1",
+                "replySwipeAction2",
+                "replySwipeAction3",
+                "replySwipeVibrate",
             ).inOrder()
         val accent = appearance.single { it.id == "accentTheme" }
         assertThat(accent.kind).isEqualTo(SettingKind.CHOICE)

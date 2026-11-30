@@ -27,6 +27,7 @@ import com.orbin.core.model.SyncFabAction
 import com.orbin.core.model.SyncNavigationStyle
 import com.orbin.core.model.SyncViewMode
 import com.orbin.core.model.ThreadLayout
+import com.orbin.core.model.ThreadReadingSettings
 import com.orbin.core.model.migrateSwipeSettings
 import com.orbin.core.model.toEdgeSwipeSet
 import com.orbin.core.model.toLegacySwipeConfig
@@ -244,6 +245,10 @@ class SettingsStore(
         edit { it[Keys.dimScreen] = enabled }
     }
 
+    override suspend fun setThreadReadingSettings(settings: ThreadReadingSettings) {
+        edit { it[Keys.threadReadingSettings] = playbackJson.encodeToString(settings) }
+    }
+
     override suspend fun setApolloSwipeConfig(config: ApolloSwipeConfig) {
         edit { prefs ->
             // Keep the shared model in step so both formats always describe the same post swipes.
@@ -279,6 +284,7 @@ class SettingsStore(
     @Suppress("ComplexMethod")
     private fun Preferences.toAppSettings(): AppSettings =
         AppSettings(
+            threadReading = threadReadingSettings(),
             accentTheme = storedAccentTheme(this[Keys.accentTheme]),
             threadLayout =
                 ThreadLayout.entries.firstOrNull { it.name == this[Keys.threadLayout] } ?: ThreadLayout.NESTED,
@@ -374,7 +380,13 @@ class SettingsStore(
 
     private val playbackJson = Json { ignoreUnknownKeys = true }
 
+    private fun Preferences.threadReadingSettings(): ThreadReadingSettings =
+        this[Keys.threadReadingSettings]?.let { encoded ->
+            runCatching { playbackJson.decodeFromString<ThreadReadingSettings>(encoded) }.getOrNull()
+        } ?: ThreadReadingSettings.Default
+
     private object Keys {
+        val threadReadingSettings = stringPreferencesKey("thread_reading_settings")
         val accentTheme = stringPreferencesKey("accent_theme")
         val threadLayout = stringPreferencesKey("thread_layout")
         val autoScrollToLastSeen = booleanPreferencesKey("auto_scroll_to_last_seen")

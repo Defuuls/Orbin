@@ -119,6 +119,9 @@ interface SettingsRepository {
 
     suspend fun setDimScreen(enabled: Boolean) {}
 
+    /** Saves the Android thread and reply reading options. */
+    suspend fun setThreadReadingSettings(settings: com.orbin.core.model.ThreadReadingSettings) {}
+
     suspend fun setApolloSwipeConfig(config: ApolloSwipeConfig) {}
 
     /** Saves the shared post and reply swipe sets used by both platform UIs. */

@@ -43,6 +43,10 @@ suspend fun SettingsRepository.restorePortableSettings(
     setHiddenThreadPatterns(restored.hiddenThreadPatterns)
     beforeEach()
     setPostFilterRules(restored.postFilterRules)
+    beforeEach()
+    setSwipeSettings(restored.swipeSettings)
+    beforeEach()
+    setThreadReadingSettings(restored.threadReading)
     if (!preserveLocalPrivacy) {
         beforeEach()
         setHideNsfwBoards(restored.hideNsfwBoards)

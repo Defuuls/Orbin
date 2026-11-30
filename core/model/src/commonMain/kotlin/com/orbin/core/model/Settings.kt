@@ -225,6 +225,8 @@ data class AppSettings(
     val backOpensDrawer: Boolean = false,
     /** Android: a dark layer over the whole reader, for reading in the dark (More Actions → Dim screen). */
     val dimScreen: Boolean = false,
+    /** Android thread and reply reading options; see [ThreadReadingSettings]. */
+    val threadReading: ThreadReadingSettings = ThreadReadingSettings.Default,
     /** iOS Apollo for Reddit 4-slot swipe gesture configuration. */
     val apolloSwipeConfig: ApolloSwipeConfig = ApolloSwipeConfig(),
     /**

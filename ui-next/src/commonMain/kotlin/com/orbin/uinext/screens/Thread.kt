@@ -26,17 +26,22 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -210,6 +215,8 @@ object ThreadTags {
     const val PROGRESS = "thread-progress"
     const val NEW_PILL = "thread-new-pill"
     const val BACK_PILL = "thread-back-pill"
+    const val NEW_DOT = "thread-new-reply-dot"
+    const val QUOTE_PREVIEW = "thread-quote-preview"
 }
 
 /**
@@ -280,6 +287,12 @@ fun ThreadScreen(
     var postMenu by remember { mutableStateOf<Post?>(null) }
     var mediaFilter by rememberSaveable(subject, board, siteName) { mutableStateOf(MediaKindFilter.ALL) }
     LaunchedEffect(externalPostId) { if (externalPostId != null) detailPostId = null }
+    val readingStyle = LocalThreadReadingStyle.current
+    val readingController = LocalThreadReadingController.current
+    val rowDecorator = LocalThreadRowDecorator.current
+    val quoteInterceptor = LocalQuoteClickInterceptor.current
+    val readingFilter = readingController?.filter ?: ThreadPostFilter.ALL
+    val openingPost = allPosts.firstOrNull()
     val displayedPosts =
         detailPost?.let { root ->
             allPosts
@@ -297,7 +310,7 @@ fun ThreadScreen(
                         it.copy(depth = 0)
                     }
                 }
-        } ?: posts
+        } ?: posts.filteredForReading(readingFilter, openingPost)
     val detailState = rememberLazyListState()
     val colors = reader
     val rootState = listState ?: rememberLazyListState()
@@ -358,6 +371,28 @@ fun ThreadScreen(
             scope.launch { state.animateScrollToItem(target + HEADER_ITEMS) }
         }
     }
+    DisposableEffect(readingController, displayedPosts, state, readingFilter) {
+        readingController?.stepper = { direction ->
+            val current = (state.firstVisibleItemIndex - HEADER_ITEMS).coerceAtLeast(0)
+            val target =
+                readingStepTarget(
+                    displayedPosts,
+                    current,
+                    direction,
+                    topLevelOnly = readingFilter == ThreadPostFilter.ALL && detailPost == null,
+                )
+            if (target != null) scope.launch { state.animateScrollToItem(target + HEADER_ITEMS) }
+            target != null
+        }
+        onDispose { readingController?.stepper = null }
+    }
+    // Jumping to a post the filter hides shows every reply again rather than doing nothing.
+    LaunchedEffect(scrollToPostId, readingFilter) {
+        val id = scrollToPostId ?: return@LaunchedEffect
+        if (readingFilter != ThreadPostFilter.ALL && displayedPosts.none { it.id == id } && posts.any { it.id == id }) {
+            readingController?.filter = ThreadPostFilter.ALL
+        }
+    }
     var returnToId by rememberSaveable { mutableStateOf<String?>(null) }
     var returnToNumber by rememberSaveable { mutableStateOf<String?>(null) }
     var returnToPath by rememberSaveable { mutableStateOf<String?>(null) }
@@ -383,6 +418,10 @@ fun ThreadScreen(
                 handledReference = id
                 outer(id)
             }
+        }
+    val openBacklink: ((String) -> Unit)? =
+        openReference?.let { jump ->
+            { id -> if (quoteInterceptor?.invoke(id) != true) jump(id) }
         }
     val resolvedBackLabel =
         backToLabel
@@ -686,34 +725,40 @@ fun ThreadScreen(
                                 val hasPostDetails = post.descendantIds.isNotEmpty() || !post.posterId.isNullOrBlank()
                                 Column(Modifier.fillMaxWidth()) {
                                     if (index > 0 && post.id == firstUnreadPostId) DisableSelection { UnreadMarker() }
-                                    PostCell(
-                                        post = post,
-                                        original = post.id == allPosts.firstOrNull()?.id,
-                                        collapsed = post.branchPath in collapsed || post.id in collapsed,
-                                        wideWindow = wideWindow,
-                                        cardImageHeight = if (cardMode) cardImageHeight else null,
-                                        inlineImageHeight =
-                                            readerPostMediaHeight(
-                                                postImageWidth -
-                                                    ReaderSpace.gap * post.depth.coerceIn(0, MAX_REPLY_DEPTH),
-                                                viewportHeight,
-                                            ),
-                                        onToggleCollapse = onToggleCollapse,
-                                        onClick = onPostClick,
-                                        onMenu =
-                                            if (hasHideActions || hasPostDetails) {
-                                                { postMenu = it }
-                                            } else {
-                                                null
-                                            },
-                                        onReveal = onRevealPost,
-                                        onShowId = { openDetail(it, true) },
-                                        onReplies = { openDetail(it, false) },
-                                        unreadReplies = post.descendantIds.count { it in unreadPostIds },
-                                        onReference = openReference,
-                                        body = body,
-                                        media = media,
-                                    )
+                                    val byOp = readingStyle.markOpReplies && postedByOriginalPoster(openingPost, post)
+                                    val opBadge = post.id == openingPost?.id || byOp
+                                    val cell: @Composable () -> Unit = {
+                                        PostCell(
+                                            post = post,
+                                            original = opBadge,
+                                            collapsed = post.branchPath in collapsed || post.id in collapsed,
+                                            wideWindow = wideWindow,
+                                            cardImageHeight = if (cardMode) cardImageHeight else null,
+                                            inlineImageHeight =
+                                                readerPostMediaHeight(
+                                                    postImageWidth -
+                                                        ReaderSpace.gap * post.depth.coerceIn(0, MAX_REPLY_DEPTH),
+                                                    viewportHeight,
+                                                ),
+                                            onToggleCollapse = onToggleCollapse,
+                                            onClick = onPostClick,
+                                            onMenu =
+                                                if (hasHideActions || hasPostDetails) {
+                                                    { postMenu = it }
+                                                } else {
+                                                    null
+                                                },
+                                            onReveal = onRevealPost,
+                                            onShowId = { openDetail(it, true) },
+                                            onReplies = { openDetail(it, false) },
+                                            unreadReplies = post.descendantIds.count { it in unreadPostIds },
+                                            onReference = openReference,
+                                            onBacklink = openBacklink,
+                                            body = body,
+                                            media = media,
+                                        )
+                                    }
+                                    if (rowDecorator != null) rowDecorator.Decorate(post, cell) else cell()
                                 }
                             }
                             item(key = THREAD_STATUS_KEY, contentType = THREAD_STATUS_KEY) {
@@ -760,6 +805,27 @@ fun ThreadScreen(
                             end = ReaderSize.touchTarget + ReaderSpace.gapSmall,
                             bottom = ReaderSpace.gutter + ReaderSize.pillHeight + ReaderSpace.gapSmall,
                         ),
+            )
+        }
+    }
+    readingController?.previewStack?.lastOrNull()?.let { previewId ->
+        val previewPost = allPosts.firstOrNull { it.id == previewId }
+        if (previewPost == null) {
+            LaunchedEffect(previewId) { readingController.closePreview() }
+        } else {
+            QuotePreviewDialog(
+                post = previewPost,
+                original = previewPost.id == openingPost?.id,
+                depth = readingController.previewStack.size,
+                wideWindow = wideWindow,
+                body = body,
+                onBacklink = { id -> if (quoteInterceptor?.invoke(id) != true) readingController.preview(id) },
+                onGoTo = {
+                    readingController.clearPreviews()
+                    if (openReference != null) openReference(previewPost.id) else reveal(previewPost.id)
+                },
+                onBack = readingController::closePreview,
+                onDismiss = readingController::clearPreviews,
             )
         }
     }
@@ -1055,8 +1121,10 @@ private fun PostCell(
     onReference: ((String) -> Unit)?,
     body: (@Composable (Post) -> Unit)?,
     media: (@Composable (Post, Modifier) -> Unit)?,
+    onBacklink: ((String) -> Unit)? = onReference,
 ) {
     val colors = reader
+    val readingStyle = LocalThreadReadingStyle.current
     val indent = ReaderSpace.gap * post.depth.coerceIn(0, MAX_REPLY_DEPTH)
     val showThumbnail = post.hasMedia && !collapsed
     val bodyStyle = if (wideWindow) OrbinType.postBodyWide.withReaderFont() else OrbinType.postBody.withReaderFont()
@@ -1125,7 +1193,7 @@ private fun PostCell(
                 containerColor =
                     when {
                         post.highlightedReason != null -> colors.accent.copy(alpha = NextMaterials.SELECTED_FILL_LIGHT)
-                        post.unseen -> colors.accent.copy(alpha = 0.08f)
+                        post.unseen && readingStyle.newReplyBackground -> colors.accent.copy(alpha = 0.08f)
                         else -> null
                     },
                 shape = RoundedCornerShape(OrbinRadius.card),
@@ -1154,7 +1222,7 @@ private fun PostCell(
                             if (showThumbnail) {
                                 PostThumbnail(post, media, Modifier.fillMaxWidth().height(cardImageHeight))
                             }
-                            PostReplies(post, onReference)
+                            PostReplies(post, onBacklink)
                             if (post.descendantIds.isNotEmpty() &&
                                 onReplies != null
                             ) {
@@ -1175,7 +1243,7 @@ private fun PostCell(
                                 colors.accent.copy(
                                     alpha = NextMaterials.SELECTED_FILL_LIGHT,
                                 )
-                            post.unseen -> colors.accent.copy(alpha = 0.08f)
+                            post.unseen && readingStyle.newReplyBackground -> colors.accent.copy(alpha = 0.08f)
                             else -> colors.background
                         },
                     ).then(clickModifier)
@@ -1205,7 +1273,7 @@ private fun PostCell(
                                 val leading = (indent + 8.dp).toPx()
                                 val barX = if (layoutDirection == LayoutDirection.Ltr) leading else size.width - leading
                                 drawLine(
-                                    color = colors.quoteLink.copy(alpha = 0.55f),
+                                    color = readingStyle.indentColor(post.depth, colors.quoteLink).copy(alpha = 0.55f),
                                     start = Offset(barX, 11.dp.toPx()),
                                     end = Offset(barX, (size.height - 12.dp.toPx()).coerceAtLeast(11.dp.toPx())),
                                     strokeWidth = 2.dp.toPx(),
@@ -1231,7 +1299,7 @@ private fun PostCell(
                             if (showThumbnail) {
                                 PostThumbnail(post, media, Modifier.fillMaxWidth().height(inlineImageHeight))
                             }
-                            PostReplies(post, onReference)
+                            PostReplies(post, onBacklink)
                             if (post.descendantIds.isNotEmpty() &&
                                 onReplies != null
                             ) {
@@ -1351,6 +1419,15 @@ private fun PostHeader(
                 ),
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(ReaderSpace.line), verticalArrangement = Arrangement.Top) {
+            if (post.unseen && LocalThreadReadingStyle.current.newReplyDot) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterVertically)
+                        .size(NEW_REPLY_DOT)
+                        .background(colors.accent, CircleShape)
+                        .testTag(ThreadTags.NEW_DOT),
+                )
+            }
             if (author.isNotBlank()) {
                 Text(
                     text = author,
@@ -1571,5 +1648,54 @@ private fun FileRow(
 
 // The list's first item is always the header, so post n is list item n + HEADER_ITEMS.
 private const val HEADER_ITEMS = 1
+private val NEW_REPLY_DOT = 8.dp
 private const val THREAD_HEADER_KEY = "thread-header"
 private const val THREAD_STATUS_KEY = "thread-status"
+
+/**
+ * A quoted post shown over the thread. Quotes and backlinks inside it open another preview on
+ * top; Back steps out one level, and Go to post closes every preview and jumps to the post.
+ */
+@Composable
+private fun QuotePreviewDialog(
+    post: Post,
+    original: Boolean,
+    depth: Int,
+    wideWindow: Boolean,
+    body: (@Composable (Post) -> Unit)?,
+    onBacklink: (String) -> Unit,
+    onGoTo: () -> Unit,
+    onBack: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag(ThreadTags.QUOTE_PREVIEW),
+        text = {
+            Column(Modifier.heightIn(max = QUOTE_PREVIEW_MAX_HEIGHT).verticalScroll(rememberScrollState())) {
+                PostCell(
+                    post = post.copy(depth = 0, unseen = false),
+                    original = original,
+                    collapsed = false,
+                    wideWindow = wideWindow,
+                    cardImageHeight = null,
+                    inlineImageHeight = 0.dp,
+                    onToggleCollapse = null,
+                    onClick = null,
+                    onMenu = null,
+                    onReveal = null,
+                    onShowId = null,
+                    onReplies = null,
+                    unreadReplies = 0,
+                    onReference = onBacklink,
+                    body = body,
+                    media = null,
+                )
+            }
+        },
+        confirmButton = { OrbinTextButton("Go to post", onGoTo) },
+        dismissButton = { OrbinTextButton(if (depth > 1) "Back" else "Close", onBack) },
+    )
+}
+
+private val QUOTE_PREVIEW_MAX_HEIGHT = 420.dp

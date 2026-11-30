@@ -13,6 +13,7 @@ import com.orbin.core.model.AppSettings
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.Bookmark
 import com.orbin.core.model.HistoryEntry
+import com.orbin.core.model.LiveRefreshInterval
 import com.orbin.core.model.MediaType
 import com.orbin.core.model.PostFilterKind
 import com.orbin.core.model.PostFilterRule
@@ -24,6 +25,7 @@ import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.ThreadMemory
 import com.orbin.core.model.downloadContext
 import com.orbin.core.model.matchesFilterTokens
+import com.orbin.core.model.nextLiveRefreshDelayMs
 import com.orbin.core.model.withNsfwMediaCovered
 import com.orbin.core.model.withViolentMediaCovered
 import com.orbin.core.reader.ThreadPresentationCache
@@ -603,10 +605,15 @@ class ThreadViewModel
             }
         }
 
-        /** A visible reader backs off idle/error polling and never polls a closed, archived or offline copy. */
+        /**
+         * A visible reader refreshes on the live refresh interval from settings: automatic backs off
+         * while nothing new arrives, a fixed interval never adapts, and Off never polls. It never polls
+         * a closed, archived or offline copy.
+         */
         suspend fun pollWhileVisible() {
-            var interval = POLL_INITIAL_DELAY_MS
-            while (currentCoroutineContext().isActive) {
+            var interval =
+                nextLiveRefreshDelayMs(settingsRepository.liveRefreshInterval(), previousMs = null, foundNew = false)
+            while (interval != null && currentCoroutineContext().isActive) {
                 delay(interval)
                 if (uiState.value == ThreadUiState.Blocked ||
                     (uiState.value as? ThreadUiState.Error)?.cause is DataError.NotFound
@@ -621,14 +628,8 @@ class ThreadViewModel
                 isRefreshing.filter { !it }.first()
                 val after = uiState.value as? ThreadUiState.Success
                 if (after?.refreshFailure is DataError.NotFound) return
-                interval =
-                    if (after != null &&
-                        after.thread.allPosts.size > count
-                    ) {
-                        POLL_INITIAL_DELAY_MS
-                    } else {
-                        (interval * POLL_BACKOFF_FACTOR).coerceAtMost(POLL_MAX_DELAY_MS)
-                    }
+                val foundNew = after != null && after.thread.allPosts.size > count
+                interval = nextLiveRefreshDelayMs(settingsRepository.liveRefreshInterval(), interval, foundNew)
             }
         }
 
@@ -653,9 +654,6 @@ class ThreadViewModel
             const val STOP_TIMEOUT_MS = 5_000L
             const val SCROLL_PERSIST_DEBOUNCE_MS = 650L
             const val ZIP_MIME_TYPE = "application/zip"
-            const val POLL_INITIAL_DELAY_MS = 8_000L
-            const val POLL_MAX_DELAY_MS = 60_000L
-            const val POLL_BACKOFF_FACTOR = 2
         }
     }
 
@@ -665,6 +663,10 @@ data class ThreadScrollPosition(
 )
 
 private val UNSAFE_FILENAME_CHARS = Regex("""[\\/:*?"<>|]""")
+
+/** The live refresh interval chosen in settings, read fresh before each wait. */
+private suspend fun SettingsRepository.liveRefreshInterval(): LiveRefreshInterval =
+    settings.first().threadReading.liveRefresh
 
 private fun com.orbin.core.model.MediaAttachment.downloadFileName(key: ThreadKey): String {
     val cleanName = originalFileName.ifBlank { id }.replace(UNSAFE_FILENAME_CHARS, "_")

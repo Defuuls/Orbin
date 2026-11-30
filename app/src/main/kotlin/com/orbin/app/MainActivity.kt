@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -38,6 +39,7 @@ import com.orbin.domain.repository.WhatsNewRepository
 import com.orbin.uinext.screens.SetupThemeOption
 import com.orbin.uinext.screens.UpdateThemeConfig
 import com.orbin.uinext.screens.WhatsNewOnUpdate
+import com.orbin.uisync.input.VolumeKeyNavigation
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -316,6 +318,10 @@ class MainActivity : FragmentActivity() {
         setIntent(intent)
         handleIncomingIntent(intent)
     }
+
+    /** An open thread can take the volume keys to step between posts (Settings → Volume keys). */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        VolumeKeyNavigation.onKeyEvent(event) || super.dispatchKeyEvent(event)
 
     override fun onStop() {
         cancelActiveAuthentication()
