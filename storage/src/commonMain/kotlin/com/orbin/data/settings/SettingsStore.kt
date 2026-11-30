@@ -302,6 +302,8 @@ class SettingsStore(
 
     override suspend fun setAndroidReaderSettings(settings: AndroidReaderSettings) {
         edit { it[Keys.androidReaderSettings] = playbackJson.encodeToString(settings) }
+    }
+
     override suspend fun setNativeLaunchBoard(value: String) {
         edit { it[Keys.nativeLaunchBoard] = value }
     }
