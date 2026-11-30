@@ -16,6 +16,7 @@ import com.orbin.core.model.BoardId
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.CatalogThread
 import com.orbin.core.model.FeedThreadLimit
+import com.orbin.core.model.HistoryEntry
 import com.orbin.core.model.HomeFeedMode
 import com.orbin.core.model.PlaybackPreferences
 import com.orbin.core.model.PlaybackSettings
@@ -49,6 +50,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -112,7 +114,7 @@ class SubscribedFeedViewModel
         private val boardRepository: BoardRepository,
         private val boardPreferencesRepository: BoardPreferencesRepository,
         private val settingsRepository: SettingsRepository,
-        historyRepository: HistoryRepository,
+        private val historyRepository: HistoryRepository,
         private val appLockController: AppLockController,
         private val imagePreloader: ImagePreloader,
         private val videoPreloader: VideoPreloader? = null,
@@ -139,6 +141,19 @@ class SubscribedFeedViewModel
 
         fun hideThread(key: ThreadKey) {
             _sessionHiddenKeys.update { it + key }
+        }
+
+        /**
+         * Mark read on scroll: records each thread scrolled past as visited. Nothing is written
+         * unless the option is on and browsing history is being saved.
+         */
+        fun markScrolledPastRead(visits: List<HistoryEntry>) {
+            if (visits.isEmpty()) return
+            viewModelScope.launch {
+                val current = settingsRepository.settings.first()
+                if (!current.markReadOnScroll || !current.saveBrowsingHistory) return@launch
+                visits.forEach { historyRepository.record(it) }
+            }
         }
 
         fun hideReadThreads(keys: List<ThreadKey>) {

@@ -293,6 +293,26 @@ class BoardViewModelTest {
             }
         }
 
+    @Test
+    fun `mark read on scroll records scrolled-past threads only while it and history are on`() =
+        runTest {
+            val history = FakeHistoryRepository()
+            val settings = FakeSettingsRepository()
+            val viewModel = createViewModel(historyRepository = history, settingsRepository = settings)
+
+            viewModel.markScrolledPastRead(listOf(catalogThread(BOARD, 1L)))
+            assertThat(history.observeVisitedKeys().first()).isEmpty()
+
+            settings.setMarkReadOnScroll(true)
+            settings.setSaveBrowsingHistory(false)
+            viewModel.markScrolledPastRead(listOf(catalogThread(BOARD, 2L)))
+            assertThat(history.observeVisitedKeys().first()).isEmpty()
+
+            settings.setSaveBrowsingHistory(true)
+            viewModel.markScrolledPastRead(listOf(catalogThread(BOARD, 3L)))
+            assertThat(history.observeVisitedKeys().first().map { it.thread.value }).containsExactly(3L)
+        }
+
     private fun createViewModel(
         bookmarkRepository: FakeBookmarkRepository = FakeBookmarkRepository(),
         historyRepository: FakeHistoryRepository = FakeHistoryRepository(),

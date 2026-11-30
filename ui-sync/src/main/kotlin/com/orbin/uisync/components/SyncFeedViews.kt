@@ -4,7 +4,6 @@ package com.orbin.uisync.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,6 +91,9 @@ data class SyncFeedItem(
     val isRead: Boolean = false,
     val hasMedia: Boolean = false,
     val mediaAspectRatio: Float = DEFAULT_MEDIA_ASPECT_RATIO,
+    val isSticky: Boolean = false,
+    val isClosed: Boolean = false,
+    val isArchived: Boolean = false,
 )
 
 @Immutable
@@ -121,12 +124,33 @@ fun SyncFeedCollection(
     pagerState: PagerState = rememberPagerState(pageCount = { items.size }),
     thumbnailSlot: @Composable (item: SyncFeedItem, modifier: Modifier) -> Unit,
     modifier: Modifier = Modifier,
+    options: FeedCardOptions = FeedCardOptions(),
+    /** The large picture shown while a card's media is held; peeking needs it and [FeedCardOptions.peek]. */
+    peekSlot: (@Composable (item: SyncFeedItem, modifier: Modifier) -> Unit)? = null,
+    /** The board's icon, drawn beside the header on Slides. */
+    boardIconSlot: (@Composable (item: SyncFeedItem, modifier: Modifier) -> Unit)? = null,
 ) {
     var menuFor by remember { mutableStateOf<String?>(null) }
+    var captureFor by remember { mutableStateOf<String?>(null) }
+    var peeking by remember { mutableStateOf<SyncFeedItem?>(null) }
     val cardCallbacks = callbacks.copy(onLongPress = { menuFor = it })
+    val onPeek: ((SyncFeedItem, Boolean) -> Unit)? =
+        if (options.peek && peekSlot != null) {
+            { item, held -> peeking = if (held) item else null }
+        } else {
+            null
+        }
+    val shareImage = options.onShareImage
     val withMenu: @Composable (SyncFeedItem, @Composable () -> Unit) -> Unit = { item, card ->
         Box {
-            card()
+            CardCapture(
+                capturing = captureFor == item.id,
+                onCaptured = { image ->
+                    captureFor = null
+                    if (image != null) shareImage?.invoke(item.id, image)
+                },
+                content = card,
+            )
             SyncPostMenu(
                 expanded = menuFor == item.id,
                 kinds = swipe.menu,
@@ -135,16 +159,65 @@ fun SyncFeedCollection(
                     menuFor = null
                     callbacks.run(SyncSwipeOutcome.Run(kind), item.id)
                 },
+                onShareImage =
+                    shareImage?.let {
+                        {
+                            menuFor = null
+                            captureFor = item.id
+                        }
+                    },
             )
         }
     }
+    FeedScrollEffects(items, style, options, listState, gridState, pagerState)
+    val playing = rememberInlinePlayingPost(items, style, options.autoplay, listState, pagerState)
+    Box(modifier = modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalInlinePlayingPost provides playing) {
+            FeedLayout(
+                items = items,
+                style = style,
+                callbacks = callbacks,
+                cardCallbacks = cardCallbacks,
+                swipe = swipe,
+                contentPadding = contentPadding,
+                listState = listState,
+                gridState = gridState,
+                pagerState = pagerState,
+                thumbnailSlot = thumbnailSlot,
+                onPeek = onPeek,
+                boardIconSlot = boardIconSlot,
+                withMenu = withMenu,
+            )
+        }
+        val held = peeking
+        if (held != null && peekSlot != null) MediaPeekOverlay(held, peekSlot)
+    }
+}
+
+@Composable
+@Suppress("LongParameterList")
+private fun FeedLayout(
+    items: ImmutableList<SyncFeedItem>,
+    style: SyncFeedStyle,
+    callbacks: SyncFeedCallbacks,
+    cardCallbacks: SyncFeedCallbacks,
+    swipe: SyncPostSwipe,
+    contentPadding: PaddingValues,
+    listState: LazyListState,
+    gridState: LazyGridState,
+    pagerState: PagerState,
+    thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    onPeek: ((SyncFeedItem, Boolean) -> Unit)?,
+    boardIconSlot: (@Composable (SyncFeedItem, Modifier) -> Unit)?,
+    withMenu: @Composable (SyncFeedItem, @Composable () -> Unit) -> Unit,
+) {
     when (style) {
         SyncFeedStyle.SLIDES -> {
             HorizontalPager(
                 state = pagerState,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 pageSpacing = 12.dp,
-                modifier = modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize(),
             ) { page ->
                 if (page in items.indices) {
                     val item = items[page]
@@ -153,6 +226,8 @@ fun SyncFeedCollection(
                             item = item,
                             callbacks = cardCallbacks,
                             thumbnailSlot = thumbnailSlot,
+                            onPeek = onPeek,
+                            boardIconSlot = boardIconSlot,
                         )
                     }
                 }
@@ -172,7 +247,7 @@ fun SyncFeedCollection(
                     ),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize(),
             ) {
                 items(items, key = { it.id }) { item ->
                     withMenu(item) {
@@ -180,6 +255,7 @@ fun SyncFeedCollection(
                             item = item,
                             callbacks = cardCallbacks,
                             thumbnailSlot = thumbnailSlot,
+                            onPeek = onPeek,
                         )
                     }
                 }
@@ -193,7 +269,7 @@ fun SyncFeedCollection(
                 state = listState,
                 contentPadding = contentPadding,
                 verticalArrangement = if (isCardMode) Arrangement.spacedBy(10.dp) else Arrangement.Top,
-                modifier = modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize(),
             ) {
                 items(items, key = { it.id }) { item ->
                     val rowContent: @Composable () -> Unit = {
@@ -204,6 +280,7 @@ fun SyncFeedCollection(
                                     fullHeight = false,
                                     callbacks = cardCallbacks,
                                     thumbnailSlot = thumbnailSlot,
+                                    onPeek = onPeek,
                                 )
 
                             SyncFeedStyle.FULL_HEIGHT_CARDS ->
@@ -212,6 +289,7 @@ fun SyncFeedCollection(
                                     fullHeight = true,
                                     callbacks = cardCallbacks,
                                     thumbnailSlot = thumbnailSlot,
+                                    onPeek = onPeek,
                                 )
 
                             SyncFeedStyle.COMPACT ->
@@ -220,6 +298,7 @@ fun SyncFeedCollection(
                                     dense = true,
                                     callbacks = cardCallbacks,
                                     thumbnailSlot = thumbnailSlot,
+                                    onPeek = onPeek,
                                 )
 
                             SyncFeedStyle.LIST ->
@@ -228,6 +307,7 @@ fun SyncFeedCollection(
                                     dense = false,
                                     callbacks = cardCallbacks,
                                     thumbnailSlot = thumbnailSlot,
+                                    onPeek = onPeek,
                                 )
 
                             SyncFeedStyle.SLIDES, SyncFeedStyle.SMALLER_CARDS -> Unit
@@ -273,6 +353,7 @@ private fun SyncFullCard(
     fullHeight: Boolean,
     callbacks: SyncFeedCallbacks,
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    onPeek: ((SyncFeedItem, Boolean) -> Unit)? = null,
 ) {
     Card(
         modifier =
@@ -310,7 +391,10 @@ private fun SyncFullCard(
                             .fillMaxWidth()
                             .padding(top = 6.dp)
                             .aspectRatio(ratio)
-                            .clickable { callbacks.onOpenMedia(item.id) },
+                            .mediaGestures(
+                                onTap = { callbacks.onOpenMedia(item.id) },
+                                onPeek = onPeek?.let { peek -> { held -> peek(item, held) } },
+                            ),
                 ) {
                     thumbnailSlot(item, Modifier.fillMaxSize())
                 }
@@ -334,6 +418,8 @@ private fun SyncSlideCard(
     item: SyncFeedItem,
     callbacks: SyncFeedCallbacks,
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    onPeek: ((SyncFeedItem, Boolean) -> Unit)? = null,
+    boardIconSlot: (@Composable (SyncFeedItem, Modifier) -> Unit)? = null,
 ) {
     Card(
         modifier =
@@ -347,7 +433,7 @@ private fun SyncSlideCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            SyncCardHeader(item)
+            SyncCardHeader(item, leading = boardIconSlot)
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
@@ -363,7 +449,10 @@ private fun SyncSlideCard(
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
                             .clip(MaterialTheme.shapes.medium)
-                            .clickable { callbacks.onOpenMedia(item.id) },
+                            .mediaGestures(
+                                onTap = { callbacks.onOpenMedia(item.id) },
+                                onPeek = onPeek?.let { peek -> { held -> peek(item, held) } },
+                            ),
                 ) {
                     thumbnailSlot(item, Modifier.fillMaxSize())
                 }
@@ -388,6 +477,7 @@ private fun SyncSmallCard(
     item: SyncFeedItem,
     callbacks: SyncFeedCallbacks,
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    onPeek: ((SyncFeedItem, Boolean) -> Unit)? = null,
 ) {
     Card(
         modifier =
@@ -407,17 +497,24 @@ private fun SyncSmallCard(
                         Modifier
                             .fillMaxWidth()
                             .aspectRatio(4f / 3f)
-                            .clickable { callbacks.onOpenMedia(item.id) },
+                            .mediaGestures(
+                                onTap = { callbacks.onOpenMedia(item.id) },
+                                onPeek = onPeek?.let { peek -> { held -> peek(item, held) } },
+                            ),
                 ) {
                     thumbnailSlot(item, Modifier.fillMaxSize())
                 }
             }
             Column(modifier = Modifier.padding(10.dp)) {
-                Text(
-                    text = "/${item.boardCode}/",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "/${item.boardCode}/",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ThreadStatusIcons(item)
+                }
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -441,6 +538,7 @@ private fun SyncCompactRow(
     dense: Boolean,
     callbacks: SyncFeedCallbacks,
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    onPeek: ((SyncFeedItem, Boolean) -> Unit)? = null,
 ) {
     val thumbSize = if (dense) 56.dp else 72.dp
     Column(
@@ -466,18 +564,24 @@ private fun SyncCompactRow(
                         Modifier
                             .size(thumbSize)
                             .clip(RoundedCornerShape(10.dp))
-                            .clickable { callbacks.onOpenMedia(item.id) },
+                            .mediaGestures(
+                                onTap = { callbacks.onOpenMedia(item.id) },
+                                onPeek = onPeek?.let { peek -> { held -> peek(item, held) } },
+                            ),
                 ) {
                     thumbnailSlot(item, Modifier.fillMaxSize())
                 }
                 Spacer(Modifier.width(12.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "/${item.boardCode}/ · ${item.timeLabel}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "/${item.boardCode}/ · ${item.timeLabel}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ThreadStatusIcons(item, Modifier.padding(start = 6.dp))
+                }
                 val rowTitleColor =
                     if (item.isRead) {
                         MaterialTheme.colorScheme.onSurfaceVariant
@@ -516,7 +620,10 @@ private fun SyncCompactRow(
 }
 
 @Composable
-private fun SyncCardHeader(item: SyncFeedItem) {
+private fun SyncCardHeader(
+    item: SyncFeedItem,
+    leading: (@Composable (SyncFeedItem, Modifier) -> Unit)? = null,
+) {
     Row(
         modifier =
             Modifier
@@ -525,6 +632,10 @@ private fun SyncCardHeader(item: SyncFeedItem) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (leading != null) {
+            leading(item, Modifier.size(28.dp))
+            Spacer(Modifier.width(8.dp))
+        }
         Text(
             text = "/${item.boardCode}/ · ${item.siteLabel} · ${item.timeLabel}",
             style = MaterialTheme.typography.labelMedium,
@@ -533,6 +644,7 @@ private fun SyncCardHeader(item: SyncFeedItem) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        ThreadStatusIcons(item, Modifier.padding(horizontal = 6.dp))
         if (item.unreadCount > 0) {
             Surface(
                 shape = RoundedCornerShape(999.dp),
