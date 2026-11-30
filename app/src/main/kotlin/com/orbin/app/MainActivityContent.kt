@@ -118,7 +118,7 @@ internal fun AppContent(
                     if (customAccent) {
                         nextPalette.accent.toArgb().toLong() and 0xFFFFFFFFL
                     } else {
-                        com.orbin.uisync.theme.SyncThemeConfig().seedArgb
+                        DefaultSyncSeedArgb
                     },
             )
         }
@@ -185,3 +185,5 @@ private fun shouldRequestNotificationPermission(
     unlocked: Boolean,
     alreadyRequested: Boolean,
 ): Boolean = ready && (unlocked || !shouldLock) && !alreadyRequested
+
+private val DefaultSyncSeedArgb: Long = com.orbin.uisync.theme.SyncThemeConfig().seedArgb
