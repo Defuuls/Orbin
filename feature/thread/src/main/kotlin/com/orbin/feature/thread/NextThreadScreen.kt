@@ -156,6 +156,8 @@ fun NextThreadScreen(
                         initialPostId = initialPostId,
                         onInitialPostConsumed = onInitialPostConsumed,
                         threadTabsBar = threadTabsBar,
+                        onPrevThread = onPrevThread,
+                        onNextThread = onNextThread,
                     )
                 }
         }

@@ -38,7 +38,9 @@ internal fun SwipeToReturnHost(
     onNextThread: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    if ((!enabled || onBack == null) && onPrevThread == null && onNextThread == null) {
+    val canSwipeBack = enabled && onBack != null
+    val hasThreadNavigation = onPrevThread != null || onNextThread != null
+    if (!canSwipeBack && !hasThreadNavigation) {
         Box(modifier) { content() }
         return
     }
