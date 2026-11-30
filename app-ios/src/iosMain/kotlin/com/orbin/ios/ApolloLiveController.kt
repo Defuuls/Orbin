@@ -108,6 +108,7 @@ object ApolloLiveController {
     @Suppress("TooGenericExceptionCaught")
     fun loadBoards(onResult: (List<ApolloBoardRecord>) -> Unit) {
         AppGraph.scope.launch {
+            val settings = AppGraph.settingsStore.settings.first()
             val result = mutableListOf<ApolloBoardRecord>()
             for (provider in AppGraph.providers) {
                 val favorites = AppGraph.boardPreferences.observeFavoriteBoards(provider.metadata.id).first()
@@ -119,7 +120,7 @@ object ApolloLiveController {
                     } catch (_: Exception) {
                         emptyList()
                     }
-                boards.forEach { board ->
+                boards.filter { apolloShowsBoard(it, settings) }.forEach { board ->
                     result +=
                         ApolloBoardRecord(
                             id = "${provider.metadata.id.value}/${board.id.value}",
@@ -144,6 +145,7 @@ object ApolloLiveController {
         AppGraph.scope.launch {
             val allBookmarks = AppGraph.bookmarks.observeBookmarks().first()
             val bookmarks = allBookmarks.associateBy { it.key }
+            val settings = AppGraph.settingsStore.settings.first()
             val feed = mutableListOf<ApolloFeedRecord>()
             for (provider in AppGraph.providers) {
                 val meta = provider.metadata
@@ -154,7 +156,19 @@ object ApolloLiveController {
                     } else {
                         AppGraph.boardPreferences.observeSubscribedBoards(meta.id).first()
                     }
+                // The board list says which boards are NSFW or filtered; without it, the feed
+                // treats every board as NSFW while NSFW content is hidden, as the thread reader does.
+                val directory =
+                    try {
+                        provider.getBoards().associateBy { it.id }
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        emptyMap()
+                    }
                 for (boardId in followed.take(MAX_BOARDS_PER_REFRESH)) {
+                    val board = directory[boardId]
+                    if (settings.nsfwContentHidden && board?.isNsfw != false) continue
                     val threads =
                         try {
                             provider.getCatalog(CatalogRequest(provider = meta.id, board = boardId))
@@ -163,7 +177,7 @@ object ApolloLiveController {
                         } catch (_: Exception) {
                             emptyList()
                         }
-                    threads.take(MAX_THREADS_PER_BOARD).forEach { thread ->
+                    apolloFeedThreads(board, threads, settings).take(MAX_THREADS_PER_BOARD).forEach { thread ->
                         val key = thread.key
                         val bookmark = bookmarks[key]
                         val opPost = thread.originalPost

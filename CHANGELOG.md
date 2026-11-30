@@ -6,6 +6,9 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- iOS: the Apollo UI now applies content filters, the sticky thread setting and the NSFW hide to its feed and board list, as the Orbin Plus UI already did.
+
 ## [226-Andradite] - 2026-11-29
 
 ### Changed
