@@ -192,7 +192,13 @@ struct NativeRootView: View {
 
     private var ipadLayout: some View {
         NavigationSplitView {
-            List(NativeTab.allCases, selection: $selectedTab) { tab in
+            List(
+                NativeTab.allCases,
+                selection: Binding<NativeTab?>(
+                    get: { selectedTab },
+                    set: { if let tab = $0 { selectedTab = tab } }
+                )
+            ) { tab in
                 Label(tab.title, systemImage: tab.icon)
                     .tag(tab)
             }
