@@ -7,6 +7,9 @@ All notable changes to Orbin are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- iOS native reader: separate post and reply swipes, each with a short and a long swipe on both edges and a coloured background, set in Settings and shared with the other reader's swipe settings. Long-press a post or reply for a preview and its actions (watch, save, hide, share, open media, copy link and more; all read-only).
+- iOS native reader: "Swipe Anywhere to Go Back" in a thread (off by default), and tapping the status bar goes to the top, then back to where you were on a second tap.
+- iOS native reader: the Jump Bar lists Home, All, your favorites and every board, opens any board by typing its code, adds or removes favorites (also from the star inside a board), sets the board to open on launch, and opens with Cmd-L.
 - Android: More Actions has a Dim screen tile that puts a dark layer over the app for reading in the dark; tap it again to turn it off.
 - Android: long-press any post on Home or in a board for a menu of actions (Watch, Save, Hide, Share, Open media), led by your swipe actions. Before, long-press only toggled Watch on large cards.
 - Android: tapping Posts while on Home scrolls back to the top, and an option makes Back on Home open your boards instead of leaving the app (Settings → Appearance → Back opens the drawer).

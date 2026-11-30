@@ -59,6 +59,20 @@ class NativeReaderPresentationTest {
     }
 
     @Test
+    fun feedsLoadOneBoardTheFollowedOnesOrTheSitesFirstBoardsForAll() {
+        val g = Board(BoardId("g"), "Technology")
+        val b = Board(BoardId("b"), "Random", isNsfw = true)
+        val directory = listOf(b, g) + (1..8).map { Board(BoardId("x$it"), "X$it") }
+        val hidden = AppSettings(hideNsfwBoards = true)
+
+        assertEquals(listOf(BoardId("v")), nativeFeedBoards("v", false, setOf(BoardId("g")), directory, hidden))
+        assertEquals(listOf(BoardId("g")), nativeFeedBoards(null, false, setOf(BoardId("g")), directory, hidden))
+        val all = nativeFeedBoards(null, true, emptySet(), directory, hidden)
+        assertEquals(5, all.size)
+        assertEquals(BoardId("g"), all.first())
+    }
+
+    @Test
     fun feedRowsCarryTitleAgeMarksAndShareAddress() {
         val titled = thread(1, subject = "Keyboards", comment = "Post yours")
         val untitled = thread(2, subject = null, comment = "No subject here")

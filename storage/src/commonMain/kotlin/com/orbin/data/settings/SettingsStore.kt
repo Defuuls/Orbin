@@ -261,6 +261,14 @@ class SettingsStore(
         }
     }
 
+    override suspend fun setNativeLaunchBoard(value: String) {
+        edit { it[Keys.nativeLaunchBoard] = value }
+    }
+
+    override suspend fun setSwipeAnywhereToGoBack(enabled: Boolean) {
+        edit { it[Keys.swipeAnywhereToGoBack] = enabled }
+    }
+
     private suspend fun initializePrivacyDefaults() {
         dataStore.edit { prefs ->
             if (PRIVACY_DEFAULTS_MIGRATED !in prefs) {
@@ -355,6 +363,8 @@ class SettingsStore(
                     runCatching { playbackJson.decodeFromString<ApolloSwipeConfig>(encoded) }.getOrNull()
                 } ?: ApolloSwipeConfig(),
             swipeSettings = swipeSettings(),
+            nativeLaunchBoard = this[Keys.nativeLaunchBoard] ?: "",
+            swipeAnywhereToGoBack = this[Keys.swipeAnywhereToGoBack] ?: false,
         )
 
     /** Saved shared swipe settings, or ones migrated from the four-slot format, or the defaults. */
@@ -420,6 +430,8 @@ class SettingsStore(
         val dimScreen = booleanPreferencesKey("dim_screen")
         val apolloSwipeConfig = stringPreferencesKey("apollo_swipe_config")
         val swipeSettings = stringPreferencesKey("swipe_settings")
+        val nativeLaunchBoard = stringPreferencesKey("native_launch_board")
+        val swipeAnywhereToGoBack = booleanPreferencesKey("swipe_anywhere_to_go_back")
     }
 }
 

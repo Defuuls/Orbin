@@ -1,0 +1,220 @@
+import OrbinKit
+import SwiftUI
+import UIKit
+
+/// The colour for a shared swipe colour token (`SwipeColorToken` in Kotlin).
+func nativeSwipeColor(_ token: String) -> Color {
+    switch token {
+    case "INFO": return .blue
+    case "POSITIVE": return .green
+    case "WARNING": return .orange
+    case "DESTRUCTIVE": return .red
+    case "ACCENT": return .accentColor
+    default: return .gray
+    }
+}
+
+/// The SF Symbol for a shared swipe icon key.
+func nativeSwipeSymbol(_ iconKey: String) -> String {
+    switch iconKey {
+    case "watch": return "eye"
+    case "save": return "bookmark"
+    case "hide": return "eye.slash"
+    case "collapse": return "arrow.up.and.down.text.horizontal"
+    case "share": return "square.and.arrow.up"
+    case "media": return "photo"
+    case "link": return "link"
+    case "text": return "doc.on.doc"
+    case "browser": return "globe"
+    case "board": return "number"
+    default: return "circle"
+    }
+}
+
+/// Short and long swipes on both edges of a post or reply, read from the shared swipe settings, with
+/// the coloured background and icon of the action a release would run.
+struct NativeRowSwipe: ViewModifier {
+    let isReply: Bool
+    var inThread: Bool = false
+    let perform: (NativeGestureAction) -> Void
+
+    @State private var offsetX: CGFloat = 0
+    @State private var state: NativeSwipeState?
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: offsetX)
+            .background { swipeBackground }
+            .gesture(
+                DragGesture(minimumDistance: 16)
+                    .onChanged(changed)
+                    .onEnded { _ in
+                        if let action = state?.action { perform(action) }
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { offsetX = 0 }
+                        state = nil
+                    }
+            )
+    }
+
+    private var swipeBackground: some View {
+        let action = state?.action
+        return ZStack(alignment: offsetX >= 0 ? .leading : .trailing) {
+            action.map { nativeSwipeColor($0.colorToken) } ?? Color.secondary.opacity(0.2)
+            if let action {
+                Image(systemName: nativeSwipeSymbol(action.iconKey))
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 20)
+                    .accessibilityLabel(action.label)
+            }
+        }
+        .opacity(offsetX == 0 ? 0 : 1)
+    }
+
+    private func changed(_ value: DragGesture.Value) {
+        let dx = value.translation.width
+        guard abs(dx) > abs(value.translation.height) else { return }
+        let gestures = NativeGestureController.shared
+        guard gestures.edgeHasActions(isReply: isReply, inThread: inThread, leading: dx > 0) else {
+            offsetX = 0
+            state = nil
+            return
+        }
+        let next = gestures.swipeState(isReply: isReply, inThread: inThread, offset: Float(dx))
+        if next.action != nil, next.action?.name != state?.action?.name || next.isLong != state?.isLong {
+            if next.isLong {
+                NativeReaderBridge.shared.triggerLongSwipeHaptic()
+            } else {
+                NativeReaderBridge.shared.triggerShortSwipeHaptic()
+            }
+        }
+        state = next
+        offsetX = dx * 0.65
+    }
+}
+
+/// The context-menu items for a post or reply: its swipe actions first, then the rest.
+struct NativeContextMenuItems: View {
+    let isReply: Bool
+    let hasMedia: Bool
+    let perform: (NativeGestureAction) -> Void
+
+    var body: some View {
+        let actions = NativeGestureController.shared.contextMenu(isReply: isReply, hasMedia: hasMedia)
+        ForEach(actions, id: \.name) { action in
+            Button(role: action.name == "HIDE" ? .destructive : nil) {
+                perform(action)
+            } label: {
+                Label(action.label, systemImage: nativeSwipeSymbol(action.iconKey))
+            }
+        }
+    }
+}
+
+/// The system share sheet for [items], on the topmost presented screen.
+func nativePresentShare(_ items: [Any]) {
+    guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+          let root = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController
+    else { return }
+    var presenter = root
+    while let presented = presenter.presentedViewController {
+        presenter = presented
+    }
+    presenter.present(UIActivityViewController(activityItems: items, applicationActivities: nil), animated: true)
+}
+
+extension View {
+    /// A rightward swipe anywhere goes back when "Swipe anywhere to go back" is on.
+    func nativeSwipeAnywhereBack(_ dismiss: DismissAction) -> some View {
+        simultaneousGesture(
+            DragGesture(minimumDistance: 30).onEnded { value in
+                if NativeGestureController.shared.backSwipeCommits(
+                    translationX: Float(value.translation.width),
+                    translationY: Float(value.translation.height)
+                ) {
+                    dismiss()
+                }
+            }
+        )
+    }
+
+    /// Tap the status bar to go to the top, and tap again to return to where you were.
+    func nativeStatusBarReturn() -> some View {
+        background(NativeStatusBarReturn().frame(width: 1, height: 1))
+    }
+}
+
+/// A tiny scroll view that takes the status-bar tap for the list it sits behind: the list's own
+/// scroll-to-top is turned off, and this one asks the shared `NativeScrollReturn` where to go.
+private struct NativeStatusBarReturn: UIViewRepresentable {
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> UIScrollView {
+        let sentinel = NativeSentinelScrollView()
+        sentinel.coordinator = context.coordinator
+        sentinel.delegate = context.coordinator
+        sentinel.scrollsToTop = true
+        sentinel.showsVerticalScrollIndicator = false
+        sentinel.contentSize = CGSize(width: 1, height: 3)
+        sentinel.contentOffset = CGPoint(x: 0, y: 1)
+        sentinel.backgroundColor = .clear
+        return sentinel
+    }
+
+    func updateUIView(_ uiView: UIScrollView, context: Context) {}
+
+    final class Coordinator: NSObject, UIScrollViewDelegate {
+        let model = NativeScrollReturn()
+        weak var list: UIScrollView?
+        private var tracking: NSKeyValueObservation?
+
+        func attach(to list: UIScrollView) {
+            guard self.list !== list else { return }
+            self.list = list
+            list.scrollsToTop = false
+            tracking = list.observe(\.contentOffset) { [weak self] scroll, _ in
+                if scroll.isTracking { self?.model.onUserScroll() }
+            }
+        }
+
+        func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool {
+            guard let list else { return false }
+            let top = -list.adjustedContentInset.top
+            let target = model.onStatusBarTap(offset: Double(list.contentOffset.y), top: Double(top))
+            list.setContentOffset(CGPoint(x: list.contentOffset.x, y: CGFloat(target)), animated: true)
+            return false
+        }
+    }
+}
+
+private final class NativeSentinelScrollView: UIScrollView {
+    weak var coordinator: NativeStatusBarReturn.Coordinator?
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let list = self.nearestList() else { return }
+            self.coordinator?.attach(to: list)
+        }
+    }
+
+    /// The closest large scroll view around this one: the list it was placed behind.
+    private func nearestList() -> UIScrollView? {
+        var ancestor = superview
+        for _ in 0..<8 {
+            guard let current = ancestor else { return nil }
+            if let found = Self.largeScrollView(in: current, excluding: self) { return found }
+            ancestor = current.superview
+        }
+        return nil
+    }
+
+    private static func largeScrollView(in view: UIView, excluding sentinel: UIView) -> UIScrollView? {
+        for child in view.subviews where child !== sentinel {
+            if let scroll = child as? UIScrollView, scroll.bounds.height > 100 { return scroll }
+            if let found = largeScrollView(in: child, excluding: sentinel) { return found }
+        }
+        return nil
+    }
+}
