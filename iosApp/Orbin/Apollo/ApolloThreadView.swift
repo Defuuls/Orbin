@@ -17,6 +17,18 @@ struct ApolloCommentTheme: Identifiable, Hashable {
         name: "Ocean",
         barColors: [.cyan, .teal, .blue, .indigo]
     )
+
+    static let forest = ApolloCommentTheme(
+        id: "forest",
+        name: "Forest",
+        barColors: [.green, .mint, .teal, .brown]
+    )
+
+    static let monochrome = ApolloCommentTheme(
+        id: "monochrome",
+        name: "Monochrome",
+        barColors: [.secondary, .gray.opacity(0.6), .primary.opacity(0.4)]
+    )
 }
 
 struct ApolloPostNode: Identifiable {
@@ -274,10 +286,41 @@ private struct ApolloPostRow: View {
                         Button {
                             onOpenMedia(url, post.isVideo)
                         } label: {
-                            Label(post.isVideo ? "Play video" : "View image", systemImage: post.isVideo ? "play.rectangle.fill" : "photo")
-                                .font(.caption.weight(.medium))
+                            ZStack(alignment: .bottomTrailing) {
+                                AsyncImage(url: url) { phase in
+                                    switch phase {
+                                    case let .success(image):
+                                        image
+                                            .resizable()
+                                            .scaledToFill()
+                                            .frame(maxWidth: .infinity)
+                                            .frame(height: post.isOP ? 200 : 140)
+                                            .clipped()
+                                    default:
+                                        RoundedRectangle(cornerRadius: 10)
+                                            .fill(Color.secondary.opacity(0.15))
+                                            .frame(height: post.isOP ? 140 : 100)
+                                            .overlay {
+                                                Label(
+                                                    post.isVideo ? "Play video" : "View image",
+                                                    systemImage: post.isVideo ? "play.circle.fill" : "photo"
+                                                )
+                                                .font(.caption.weight(.medium))
+                                                .foregroundStyle(.secondary)
+                                            }
+                                    }
+                                }
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                if post.isVideo {
+                                    Image(systemName: "play.circle.fill")
+                                        .font(.title2)
+                                        .foregroundStyle(.white)
+                                        .shadow(radius: 4)
+                                        .padding(8)
+                                }
+                            }
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.plain)
                     }
                     Text(post.body)
                         .font(.body)

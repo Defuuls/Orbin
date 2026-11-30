@@ -47,9 +47,19 @@ struct ApolloRootView: View {
     @State private var searchQuery: String = ""
     @State private var swipeConfig: ApolloSwipeConfig = ApolloBridge.shared.defaultSwipeConfig()
     @State private var commentTheme: ApolloCommentTheme = .rainbow
+    @State private var compactMode: Bool = false
+    @State private var sortOrder: ApolloSortOrder = .recent
 
     private var visiblePosts: [ApolloFeedPost] {
-        feedPosts.filter { !$0.isHidden }
+        let base = feedPosts.filter { !$0.isHidden }
+        switch sortOrder {
+        case .recent:
+            return base
+        case .mostReplies:
+            return base.sorted { $0.replyCount > $1.replyCount }
+        case .mostMedia:
+            return base.sorted { $0.fileCount > $1.fileCount }
+        }
     }
 
     private var savedPosts: [ApolloFeedPost] {
@@ -64,6 +74,8 @@ struct ApolloRootView: View {
                     posts: visiblePosts,
                     swipeConfig: swipeConfig,
                     commentTheme: commentTheme,
+                    compactMode: $compactMode,
+                    sortOrder: $sortOrder,
                     onTapTitle: { showJumpBar = true },
                     onRefresh: { refreshFeed() },
                     onExecuteAction: { postId, action in
@@ -77,30 +89,26 @@ struct ApolloRootView: View {
             .tag(ApolloTab.posts)
 
             NavigationStack {
-                List(boards) { board in
-                    Button {
-                        selectBoard(board)
-                        selectedTab = .posts
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text("/\(board.code)/ — \(board.title)")
-                                Text(board.siteLabel)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if board.isFavorite {
-                                Image(systemName: "star.fill").foregroundStyle(.yellow)
+                List {
+                    let favoriteBoards = boards.filter { $0.isFavorite }
+                    if !favoriteBoards.isEmpty {
+                        Section("Favorites") {
+                            ForEach(favoriteBoards) { board in
+                                apolloBoardRow(board)
                             }
                         }
                     }
-                    .foregroundStyle(.primary)
+                    Section("All Boards") {
+                        ForEach(boards) { board in
+                            apolloBoardRow(board)
+                        }
+                    }
                 }
+                .listStyle(.insetGrouped)
                 .navigationTitle("Boards")
             }
             .tabItem {
-                Label("Boards", systemImage: "square.grid.2x2")
+                Label("Boards", systemImage: "list.bullet.rectangle")
             }
             .tag(ApolloTab.boards)
 
@@ -158,7 +166,8 @@ struct ApolloRootView: View {
             NavigationStack {
                 ApolloSettingsView(
                     swipeConfig: $swipeConfig,
-                    commentTheme: $commentTheme
+                    commentTheme: $commentTheme,
+                    compactMode: $compactMode
                 )
             }
             .tabItem {
@@ -268,6 +277,39 @@ struct ApolloRootView: View {
         }
         ApolloBridge.shared.triggerActionCommittedHaptic()
     }
+
+    @ViewBuilder
+    private func apolloBoardRow(_ board: ApolloBoardItem) -> some View {
+        Button {
+            selectBoard(board)
+            selectedTab = .posts
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "number.circle.fill")
+                    .font(.title2)
+                    .foregroundStyle(Color.accentColor)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("/\(board.code)/ — \(board.title)")
+                        .font(.body.weight(.medium))
+                    Text(board.siteLabel)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if board.isFavorite {
+                    Image(systemName: "star.fill")
+                        .foregroundStyle(.yellow)
+                }
+            }
+        }
+        .foregroundStyle(.primary)
+    }
+}
+
+enum ApolloSortOrder: String, CaseIterable {
+    case recent = "Recent"
+    case mostReplies = "Most Replies"
+    case mostMedia = "Most Media"
 }
 
 private struct ApolloFeedListView: View {
@@ -275,6 +317,8 @@ private struct ApolloFeedListView: View {
     let posts: [ApolloFeedPost]
     let swipeConfig: ApolloSwipeConfig
     let commentTheme: ApolloCommentTheme
+    @Binding var compactMode: Bool
+    @Binding var sortOrder: ApolloSortOrder
     let onTapTitle: () -> Void
     let onRefresh: () -> Void
     let onExecuteAction: (String, ApolloSwipeAction) -> Void
@@ -290,33 +334,78 @@ private struct ApolloFeedListView: View {
                     commentTheme: commentTheme
                 )
             } label: {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("/\(post.boardCode)/ · \(post.siteLabel)")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        if post.isWatched {
-                            Image(systemName: "eye.fill").font(.caption).foregroundStyle(Color.accentColor)
-                        }
-                        if post.isSaved {
-                            Image(systemName: "bookmark.fill").font(.caption).foregroundStyle(.orange)
-                        }
-                        Text(post.timeLabel)
+                if compactMode {
+                    HStack(alignment: .top, spacing: 10) {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.accentColor.opacity(0.14))
+                            .frame(width: 52, height: 52)
+                            .overlay {
+                                Text("/\(post.boardCode)/")
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(Color.accentColor)
+                            }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(post.title)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(2)
+                            HStack(spacing: 8) {
+                                Text(post.siteLabel)
+                                Label("\(post.replyCount)", systemImage: "bubble.right")
+                                Label("\(post.fileCount)", systemImage: "photo")
+                                Spacer()
+                                Text(post.timeLabel)
+                            }
                             .font(.caption2)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
+                        }
                     }
-                    Text(post.title)
-                        .font(.body.weight(.semibold))
-                        .lineLimit(3)
-                    HStack(spacing: 12) {
-                        Label("\(post.replyCount)", systemImage: "bubble.right")
-                        Label("\(post.fileCount)", systemImage: "photo")
+                    .padding(.vertical, 2)
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 6) {
+                            Text("/\(post.boardCode)/")
+                                .font(.caption.weight(.bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                                .foregroundStyle(Color.accentColor)
+                            Text("· \(post.siteLabel)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            if post.isWatched {
+                                Image(systemName: "eye.fill").font(.caption).foregroundStyle(Color.accentColor)
+                            }
+                            if post.isSaved {
+                                Image(systemName: "bookmark.fill").font(.caption).foregroundStyle(.orange)
+                            }
+                            Text(post.timeLabel)
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
+                        Text(post.title)
+                            .font(.body.weight(.semibold))
+                            .lineLimit(3)
+                        if !post.excerpt.isEmpty {
+                            Text(post.excerpt)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
+                        HStack(spacing: 16) {
+                            Label("\(post.replyCount)", systemImage: "bubble.right")
+                            Label("\(post.fileCount)", systemImage: "photo")
+                            Spacer()
+                            Image(systemName: post.isSaved ? "bookmark.fill" : "bookmark")
+                                .foregroundStyle(post.isSaved ? .orange : .secondary)
+                            Image(systemName: post.isWatched ? "eye.fill" : "eye")
+                                .foregroundStyle(post.isWatched ? Color.accentColor : .secondary)
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 6)
                 }
-                .padding(.vertical, 4)
             }
             .modifier(
                 ApolloSwipeActionsModifier(
@@ -342,6 +431,39 @@ private struct ApolloFeedListView: View {
                     .foregroundStyle(.primary)
                 }
             }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Menu {
+                    ForEach(ApolloSortOrder.allCases, id: \.self) { order in
+                        Button {
+                            sortOrder = order
+                        } label: {
+                            if sortOrder == order {
+                                Label(order.rawValue, systemImage: "checkmark")
+                            } else {
+                                Text(order.rawValue)
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down")
+                }
+
+                Menu {
+                    Button {
+                        compactMode.toggle()
+                    } label: {
+                        Label(
+                            compactMode ? "Large Cards" : "Compact Posts",
+                            systemImage: compactMode ? "rectangle.grid.1x2" : "list.bullet"
+                        )
+                    }
+                    Button(action: onRefresh) {
+                        Label("Refresh", systemImage: "arrow.clockwise")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+            }
         }
     }
 }
@@ -349,13 +471,14 @@ private struct ApolloFeedListView: View {
 private struct ApolloSettingsView: View {
     @Binding var swipeConfig: ApolloSwipeConfig
     @Binding var commentTheme: ApolloCommentTheme
+    @Binding var compactMode: Bool
 
     private let actions = ApolloBridge.shared.allSwipeActions()
 
     var body: some View {
         Form {
             Section("Gestures (4-Slot Swipes)") {
-                swipePicker(title: "Short Right", selection: Binding(
+                swipePicker(title: "Short Right", color: .blue, icon: "arrow.right", selection: Binding(
                     get: { swipeConfig.shortRight },
                     set: {
                         swipeConfig = ApolloLiveController.shared.saveSwipeConfig(
@@ -366,7 +489,7 @@ private struct ApolloSettingsView: View {
                         )
                     }
                 ))
-                swipePicker(title: "Long Right", selection: Binding(
+                swipePicker(title: "Long Right", color: .orange, icon: "arrow.right.to.line", selection: Binding(
                     get: { swipeConfig.longRight },
                     set: {
                         swipeConfig = ApolloLiveController.shared.saveSwipeConfig(
@@ -377,7 +500,7 @@ private struct ApolloSettingsView: View {
                         )
                     }
                 ))
-                swipePicker(title: "Short Left", selection: Binding(
+                swipePicker(title: "Short Left", color: .purple, icon: "arrow.left", selection: Binding(
                     get: { swipeConfig.shortLeft },
                     set: {
                         swipeConfig = ApolloLiveController.shared.saveSwipeConfig(
@@ -388,7 +511,7 @@ private struct ApolloSettingsView: View {
                         )
                     }
                 ))
-                swipePicker(title: "Long Left", selection: Binding(
+                swipePicker(title: "Long Left", color: .green, icon: "arrow.left.to.line", selection: Binding(
                     get: { swipeConfig.longLeft },
                     set: {
                         swipeConfig = ApolloLiveController.shared.saveSwipeConfig(
@@ -402,24 +525,52 @@ private struct ApolloSettingsView: View {
             }
 
             Section("Appearance") {
-                Toggle("Apollo for Reddit UI", isOn: Binding(
+                Toggle(isOn: Binding(
                     get: { ApolloLiveController.shared.isApolloEnabled() },
                     set: { ApolloLiveController.shared.setApolloEnabled(enabled: $0) }
-                ))
-                Picker("Comment Theme", selection: $commentTheme) {
+                )) {
+                    apolloSettingLabel("Apollo for Reddit UI", icon: "sparkles", color: .blue)
+                }
+                Toggle(isOn: $compactMode) {
+                    apolloSettingLabel("Compact Posts", icon: "textformat.size", color: .indigo)
+                }
+                Picker(selection: $commentTheme) {
                     Text("Rainbow").tag(ApolloCommentTheme.rainbow)
                     Text("Ocean").tag(ApolloCommentTheme.ocean)
+                    Text("Forest").tag(ApolloCommentTheme.forest)
+                    Text("Monochrome").tag(ApolloCommentTheme.monochrome)
+                } label: {
+                    apolloSettingLabel("Comment Theme", icon: "paintbrush.fill", color: .pink)
                 }
             }
         }
         .navigationTitle("Settings")
     }
 
-    private func swipePicker(title: String, selection: Binding<ApolloSwipeAction>) -> some View {
-        Picker(title, selection: selection) {
+    private func apolloSettingLabel(_ title: String, icon: String, color: Color) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: icon)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(color))
+        }
+    }
+
+    private func swipePicker(
+        title: String,
+        color: Color,
+        icon: String,
+        selection: Binding<ApolloSwipeAction>
+    ) -> some View {
+        Picker(selection: selection) {
             ForEach(actions, id: \.self) { action in
                 Text(ApolloBridge.shared.swipeActionLabel(action: action)).tag(action)
             }
+        } label: {
+            apolloSettingLabel(title, icon: icon, color: color)
         }
     }
 }
