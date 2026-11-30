@@ -300,24 +300,8 @@ class SettingsStore(
             askBeforePhotos = this[Keys.askBeforePhotos] ?: false,
             showSavedMediaTab = this[Keys.showSavedMediaTab] ?: true,
             fullscreenAutoAdvance = this[Keys.fullscreenAutoAdvance] ?: false,
-            hiddenThreadPatterns =
-                this[Keys.hiddenThreadPatterns]?.let {
-                    runCatching {
-                        playbackJson.decodeFromString<List<String>>(
-                            it,
-                        )
-                    }.getOrNull()
-                }
-                    ?: emptyList(),
-            postFilterRules =
-                this[Keys.postFilterRules]?.let {
-                    runCatching {
-                        playbackJson.decodeFromString<List<PostFilterRule>>(
-                            it,
-                        )
-                    }.getOrNull()
-                }
-                    ?: emptyList(),
+            hiddenThreadPatterns = hiddenThreadPatterns(),
+            postFilterRules = postFilterRules(),
             playbackPreferences = playbackPreferences(),
             hideNsfwBoards = this[Keys.hideNsfwBoards] ?: false,
             coverViolentMedia = this[Keys.coverViolentMedia] ?: true,
@@ -366,6 +350,16 @@ class SettingsStore(
             nativeLaunchBoard = this[Keys.nativeLaunchBoard] ?: "",
             swipeAnywhereToGoBack = this[Keys.swipeAnywhereToGoBack] ?: false,
         )
+
+    private fun Preferences.hiddenThreadPatterns(): List<String> =
+        this[Keys.hiddenThreadPatterns]?.let { encoded ->
+            runCatching { playbackJson.decodeFromString<List<String>>(encoded) }.getOrNull()
+        } ?: emptyList()
+
+    private fun Preferences.postFilterRules(): List<PostFilterRule> =
+        this[Keys.postFilterRules]?.let { encoded ->
+            runCatching { playbackJson.decodeFromString<List<PostFilterRule>>(encoded) }.getOrNull()
+        } ?: emptyList()
 
     /** Saved shared swipe settings, or ones migrated from the four-slot format, or the defaults. */
     private fun Preferences.swipeSettings(): SwipeSettings =
