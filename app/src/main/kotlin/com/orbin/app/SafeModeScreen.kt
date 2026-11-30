@@ -14,7 +14,7 @@ fun SafeModeScreen(
     onContinueAnyway: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    com.orbin.uisync.theme.SyncTheme {
+    com.orbin.uisync.theme.ReaderTheme {
         SharedSafeModeScreen(
             text =
                 SafeModeText(

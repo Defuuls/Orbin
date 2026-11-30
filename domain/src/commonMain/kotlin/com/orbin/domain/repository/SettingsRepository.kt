@@ -119,6 +119,16 @@ interface SettingsRepository {
 
     suspend fun setDimScreen(enabled: Boolean) {}
 
+    suspend fun setNightSchedule(schedule: com.orbin.core.model.NightSchedule) {}
+
+    /** Saves a picked color (0xAARRGGBB), or null to go back to the accent theme. */
+    suspend fun setCustomColor(argb: Long?) {}
+
+    suspend fun setReaderFonts(fonts: com.orbin.core.model.ReaderFonts) {}
+
+    /** Saves the reader's saved themes, each as its shareable JSON text. */
+    suspend fun setSavedThemes(themes: List<String>) {}
+
     suspend fun setApolloSwipeConfig(config: ApolloSwipeConfig) {}
 
     /** Saves the shared post and reply swipe sets used by both platform UIs. */

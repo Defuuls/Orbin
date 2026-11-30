@@ -1,5 +1,7 @@
 package com.orbin.uinext.components
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.orbin.uinext.tokens.ReaderAmoledColors
 import com.orbin.uinext.tokens.ReaderColors
 import com.orbin.uinext.tokens.ReaderDarkColors
@@ -78,3 +80,24 @@ private fun ReaderColors.asNextPalette(
 internal val LightPalette = ReaderLightColors.asNextPalette(dark = false)
 internal val DarkPalette = ReaderDarkColors.asNextPalette(dark = true)
 internal val AmoledPalette = ReaderAmoledColors.asNextPalette(dark = true, amoled = true)
+
+/** Above this luminance a picked accent carries black ink; below it, white. */
+private const val LIGHT_ACCENT_LUMINANCE = 0.45f
+
+/** Readable ink on a solid [accent] fill. */
+internal fun inkOn(accent: Color): Color = if (accent.luminance() > LIGHT_ACCENT_LUMINANCE) Color.Black else Color.White
+
+/**
+ * [this] palette with a reader-picked [accent] in place of its theme's, with readable ink on it.
+ * Null leaves the palette as it is.
+ */
+fun NextPalette.withCustomAccent(accent: Color?): NextPalette =
+    if (accent == null) {
+        this
+    } else {
+        copy(customAccent = accent, accent = accent, onAccent = inkOn(accent))
+    }
+
+/** The reader colors with the palette's picked accent, when there is one. */
+internal fun ReaderColors.withCustomAccent(accent: Color?): ReaderColors =
+    if (accent == null) this else copy(accent = accent, onAccent = inkOn(accent))

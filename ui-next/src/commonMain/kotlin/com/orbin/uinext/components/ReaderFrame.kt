@@ -56,8 +56,9 @@ import org.jetbrains.compose.resources.stringResource
 val reader: ReaderColors
     @Composable get() {
         val palette = next
-        return remember(palette.dark, palette.amoled, palette.accentTheme) {
+        return remember(palette.dark, palette.amoled, palette.accentTheme, palette.customAccent) {
             readerColors(dark = palette.dark, amoled = palette.amoled, accentTheme = palette.accentTheme)
+                .withCustomAccent(palette.customAccent)
         }
     }
 

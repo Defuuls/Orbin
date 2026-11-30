@@ -5,6 +5,9 @@ import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.DohProvider
+import com.orbin.core.model.NightSchedule
+import com.orbin.core.model.ReaderFont
+import com.orbin.core.model.ReaderFonts
 import com.orbin.core.model.SharpPreviewsMode
 import com.orbin.core.model.ThreadLayout
 import com.orbin.core.model.VIDEO_CACHE_MEGABYTE_OPTIONS
@@ -52,7 +55,7 @@ internal fun buildSettings(
             "syncFabAction",
             HIDE_BARS_ON_SCROLL,
             BACK_OPENS_DRAWER,
-        ) + POST_SWIPE_IDS
+        ) + POST_SWIPE_IDS + LOOK_IDS
     val groups =
         listOf(
             strings.get(R.string.settings_section_appearance) to preferences.filter { it.id in appearanceIds },
@@ -143,7 +146,73 @@ private class Rows(
             vm::setBackOpensDrawer,
             "On Home, Back shows your boards instead of leaving the app",
         ),
-    ) + postSwipeRows(settings, vm)
+    ) + postSwipeRows(settings, vm) + lookRows(settings, vm)
+
+    /**
+     * The look: night mode on a timer, a picked color, a font for each part of the reader, and
+     * themes saved, shared as text and imported by pasting that text back.
+     */
+    private fun lookRows(
+        settings: AppSettings,
+        vm: SettingsViewModel,
+    ): List<SettingItem> {
+        val night = settings.nightSchedule
+        val fonts = settings.readerFonts
+        val saved = ThemeSharing.saved(settings.savedThemes)
+        val fontChoice = { id: String, label: String, value: ReaderFont, save: (ReaderFont) -> ReaderFonts ->
+            choice(id, label, ReaderFont.entries, value, ReaderFont::label, { vm.setReaderFonts(save(it)) })
+        }
+        return buildList {
+            add(
+                toggle(
+                    NIGHT_TIMER,
+                    "Night mode on a timer",
+                    night.enabled,
+                    { on -> vm.setNightSchedule(night.copy(enabled = on)) },
+                    "Dark between the times below and light otherwise, whatever Theme says",
+                ),
+            )
+            add(
+                choice(NIGHT_START, "Night starts", NightSchedule.CHOICES, night.startMinute, NightSchedule::label, {
+                    vm.setNightSchedule(night.copy(startMinute = it))
+                }),
+            )
+            add(
+                choice(NIGHT_END, "Night ends", NightSchedule.CHOICES, night.endMinute, NightSchedule::label, {
+                    vm.setNightSchedule(night.copy(endMinute = it))
+                }),
+            )
+            add(
+                action(
+                    CUSTOM_COLOR,
+                    "Custom color",
+                    settings.customColorArgb?.let(::hexColor) ?: OFF_LABEL,
+                    "Pick any color for buttons, highlights and the bars, in place of the accent",
+                ),
+            )
+            add(fontChoice(TITLE_FONT, "Title font", fonts.titles) { fonts.copy(titles = it) })
+            add(fontChoice(BODY_FONT, "Body text font", fonts.body) { fonts.copy(body = it) })
+            add(fontChoice(REPLY_FONT, "Reply font", fonts.replies) { fonts.copy(replies = it) })
+            add(text(SAVE_THEME, "Save this theme", "Name it, then tap Done", vm::saveCurrentTheme))
+            if (saved.isNotEmpty()) {
+                add(choice(APPLY_THEME, "Saved themes", saved, null, { it.name }, vm::applySavedTheme))
+                add(choice(REMOVE_THEME, "Remove a saved theme", saved, null, { it.name }, vm::removeSavedTheme))
+            }
+            add(action(SHARE_THEME, "Share this theme", "Share", "Sends the theme as text you can paste back"))
+            add(text(IMPORT_THEME, "Import a theme", "Paste a shared theme here", vm::importTheme))
+        }
+    }
+
+    /** A row edited in place as text; [onCommit] gets the trimmed text. */
+    fun text(
+        id: String,
+        label: String,
+        placeholder: String,
+        onCommit: (String) -> Unit,
+    ): SettingItem {
+        texts[id] = { value -> if (value.isNotBlank()) onCommit(value) }
+        return SettingItem(id, label, placeholder, SettingKind.TEXT)
+    }
 
     /**
      * The post swipe, as the Android feed offers it: an on/off switch, the first, second and third
@@ -362,7 +431,7 @@ private class Rows(
         id: String,
         label: String,
         values: List<T>,
-        selected: T,
+        selected: T?,
         text: (T) -> String,
         onChange: (T) -> Unit,
         hint: String? = null,
@@ -371,10 +440,11 @@ private class Rows(
         return SettingItem(
             id = id,
             label = label,
-            value = text(selected),
+            // A list to pick from with nothing picked (saved themes) shows how many there are.
+            value = selected?.let(text) ?: values.size.toString(),
             kind = SettingKind.CHOICE,
             options = values.map(text),
-            selected = values.indexOf(selected),
+            selected = selected?.let(values::indexOf) ?: -1,
             hint = hint,
         )
     }
@@ -586,6 +656,43 @@ internal data class DnsRowState(
 )
 
 private const val HIDE_BARS_ON_SCROLL = "hideBarsOnScroll"
+private const val NIGHT_TIMER = "nightTimer"
+private const val NIGHT_START = "nightStart"
+private const val NIGHT_END = "nightEnd"
+internal const val CUSTOM_COLOR = "customColor"
+private const val TITLE_FONT = "titleFont"
+private const val BODY_FONT = "bodyFont"
+private const val REPLY_FONT = "replyFont"
+private const val SAVE_THEME = "saveTheme"
+private const val APPLY_THEME = "applySavedTheme"
+private const val REMOVE_THEME = "removeSavedTheme"
+internal const val SHARE_THEME = "shareTheme"
+private const val IMPORT_THEME = "importTheme"
+
+/** Every look row that is always there, in the order they appear at the end of Appearance. */
+private val LOOK_IDS =
+    listOf(
+        NIGHT_TIMER,
+        NIGHT_START,
+        NIGHT_END,
+        CUSTOM_COLOR,
+        TITLE_FONT,
+        BODY_FONT,
+        REPLY_FONT,
+        SAVE_THEME,
+        APPLY_THEME,
+        REMOVE_THEME,
+        SHARE_THEME,
+        IMPORT_THEME,
+    )
+
+/** 0xFF2E7D32 -> "#2E7D32". */
+internal fun hexColor(argb: Long): String =
+    "#" + (argb and RGB_MASK).toString(HEX_RADIX).uppercase().padStart(RGB_DIGITS, '0')
+
+private const val RGB_MASK = 0xFFFFFFL
+private const val HEX_RADIX = 16
+private const val RGB_DIGITS = 6
 private const val BACK_OPENS_DRAWER = "backOpensDrawer"
 private const val POST_SWIPE_ENABLED = "postSwipeEnabled"
 private const val POST_SWIPE_VIBRATE = "postSwipeVibrate"
