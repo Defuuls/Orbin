@@ -7,9 +7,11 @@ import com.orbin.core.model.MediaType
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
+import com.orbin.core.model.activityMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 data class ApolloBoardRecord(
     val id: String,
@@ -33,6 +35,9 @@ data class ApolloFeedRecord(
     val fileCount: Int,
     val isWatched: Boolean,
     val isSaved: Boolean,
+    val isUnread: Boolean,
+    val thumbnailUrl: String?,
+    val webUrl: String?,
 )
 
 data class ApolloPostRecord(
@@ -41,6 +46,7 @@ data class ApolloPostRecord(
     val isOP: Boolean,
     val timeLabel: String,
     val body: String,
+    val bodySpans: List<ApolloTextSpan>,
     val depth: Int,
     val isUnread: Boolean,
     val mediaUrl: String?,
@@ -145,6 +151,7 @@ object ApolloLiveController {
             val allBookmarks = AppGraph.bookmarks.observeBookmarks().first()
             val bookmarks = allBookmarks.associateBy { it.key }
             val feed = mutableListOf<ApolloFeedRecord>()
+            val now = Clock.System.now().toEpochMilliseconds()
             for (provider in AppGraph.providers) {
                 val meta = provider.metadata
                 if (providerId != null && meta.id.value != providerId) continue
@@ -179,11 +186,14 @@ object ApolloLiveController {
                                 siteLabel = meta.displayName,
                                 title = opPost.subject ?: fallbackTitle,
                                 excerpt = excerpt,
-                                timeLabel = "",
+                                timeLabel = apolloRelativeTime(thread.activityMillis(), now),
                                 replyCount = thread.stats.replyCount,
                                 fileCount = thread.stats.imageCount,
                                 isWatched = bookmark?.isWatched == true,
                                 isSaved = bookmark != null,
+                                isUnread = bookmark?.hasUnread == true,
+                                thumbnailUrl = opPost.attachments.firstOrNull()?.thumbnailUrl,
+                                webUrl = apolloThreadWebUrl(meta, key),
                             )
                     }
                 }
@@ -217,21 +227,33 @@ object ApolloLiveController {
                 onResult(emptyList())
                 return@launch
             }
+            val key = ThreadKey(ProviderId(providerId), BoardId(boardCode), ThreadId(threadId))
+            val memory = AppGraph.threadMemory.get(key)
+            val now = Clock.System.now().toEpochMilliseconds()
+            val opId = thread.allPosts.firstOrNull()?.id
             val mapped =
-                thread.allPosts.mapIndexed { index, post ->
+                apolloThreadRows(thread.allPosts, "$providerId/$boardCode/$threadId").map { row ->
+                    val post = row.post
                     val media = post.attachments.firstOrNull()
+                    val rich = apolloRichText(post.comment)
                     ApolloPostRecord(
                         id = post.id.value,
                         author = post.poster.name ?: "Anonymous",
-                        isOP = index == 0,
-                        timeLabel = "",
-                        body = post.comment.plainText(),
-                        depth = if (index == 0) 0 else 1,
-                        isUnread = false,
+                        isOP = post.id == opId,
+                        timeLabel = apolloRelativeTime(post.createdAtMillis, now),
+                        body = rich.text,
+                        bodySpans = rich.spans,
+                        depth = row.depth,
+                        isUnread = apolloPostIsUnread(post.id.value, memory),
                         mediaUrl = media?.sourceUrl,
                         isVideo = media?.type == MediaType.VIDEO,
                     )
                 }
+            // Opening the thread reads it: the next visit marks only what arrived after this one.
+            val ids = thread.allPosts.map { it.id.value }
+            AppGraph.threadMemory.update(key) {
+                it.copy(knownPostIds = it.knownPostIds + ids, seenPostIds = it.seenPostIds + ids)
+            }
             onResult(mapped)
         }
     }

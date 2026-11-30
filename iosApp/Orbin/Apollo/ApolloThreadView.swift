@@ -37,6 +37,7 @@ struct ApolloPostNode: Identifiable {
     let isOP: Bool
     let timeLabel: String
     let body: String
+    var richBody: AttributedString = AttributedString()
     let depth: Int
     let isUnread: Bool
     let mediaUrl: String?
@@ -64,6 +65,9 @@ struct ApolloThreadView: View {
     @State private var presentedMedia: ApolloPresentedMedia?
     @State private var presentedLink: URL?
     @State private var jumpButtonOffset: CGSize = .zero
+    @State private var jumpButtonRestOffset: CGSize = .zero
+    @State private var jumpCursor: Int64?
+    @State private var onScreenPostIds: Set<Int64> = []
 
     private var visiblePosts: [(post: ApolloPostNode, hiddenChildren: Int)] {
         var result: [(ApolloPostNode, Int)] = []
@@ -114,6 +118,8 @@ struct ApolloThreadView: View {
                             }
                         )
                         .id(entry.post.id)
+                        .onAppear { onScreenPostIds.insert(entry.post.id) }
+                        .onDisappear { onScreenPostIds.remove(entry.post.id) }
                         .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
                         .modifier(
                             ApolloSwipeActionsModifier(
@@ -145,13 +151,27 @@ struct ApolloThreadView: View {
                     }
                 }
                 .listStyle(.plain)
+                .environment(\.openURL, OpenURLAction { url in
+                    if url.scheme == ApolloRichBody.quoteScheme, let target = Int64(url.host ?? "") {
+                        if posts.contains(where: { $0.id == target }) {
+                            withAnimation { proxy.scrollTo(target, anchor: .top) }
+                        }
+                        return .handled
+                    }
+                    if url.scheme == "http" || url.scheme == "https" {
+                        presentedLink = url
+                        return .handled
+                    }
+                    return .systemAction
+                })
 
-                // Draggable Apollo Jump Button (next top-level post)
+                // Draggable jump button: the next top-level reply below the current place.
                 Button {
-                    if let nextTopLevel = visiblePosts.first(where: { $0.post.depth == 0 }) {
+                    if let next = nextTopLevelPostId() {
+                        jumpCursor = next
                         ApolloBridge.shared.triggerShortSwipeHaptic()
                         withAnimation {
-                            proxy.scrollTo(nextTopLevel.post.id, anchor: .top)
+                            proxy.scrollTo(next, anchor: .top)
                         }
                     }
                 } label: {
@@ -167,8 +187,12 @@ struct ApolloThreadView: View {
                 .gesture(
                     DragGesture()
                         .onChanged { value in
-                            jumpButtonOffset = value.translation
+                            jumpButtonOffset = CGSize(
+                                width: jumpButtonRestOffset.width + value.translation.width,
+                                height: jumpButtonRestOffset.height + value.translation.height
+                            )
                         }
+                        .onEnded { _ in jumpButtonRestOffset = jumpButtonOffset }
                 )
             }
         }
@@ -189,6 +213,7 @@ struct ApolloThreadView: View {
                                 isOP: record.isOP,
                                 timeLabel: record.timeLabel,
                                 body: record.body,
+                                richBody: ApolloRichBody.attributed(record.body, spans: record.bodySpans),
                                 depth: Int(record.depth),
                                 isUnread: record.isUnread,
                                 mediaUrl: record.mediaUrl,
@@ -220,6 +245,19 @@ struct ApolloThreadView: View {
                 ApolloSelectModeSheet(text: text)
             }
         }
+    }
+
+    /// The first top-level reply after the top row on screen, or after the last jump if that is further down.
+    private func nextTopLevelPostId() -> Int64? {
+        let ids = visiblePosts.map(\.post.id)
+        let topOnScreen = ids.firstIndex(where: { onScreenPostIds.contains($0) }) ?? -1
+        let lastJump = jumpCursor.flatMap { cursor in
+            onScreenPostIds.contains(cursor) ? ids.firstIndex(of: cursor) : nil
+        } ?? -1
+        let current = max(topOnScreen, lastJump)
+        return visiblePosts.enumerated().first(where: {
+            $0.offset > current && $0.element.post.depth == 0
+        })?.element.post.id
     }
 
     private func toggleCollapse(postId: Int64) {
@@ -322,7 +360,7 @@ private struct ApolloPostRow: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    Text(post.body)
+                    Text(post.richBody.characters.isEmpty ? AttributedString(post.body) : post.richBody)
                         .font(.body)
                         .foregroundStyle(.primary)
                 }
@@ -371,5 +409,43 @@ struct ApolloSelectModeSheet: View {
                 }
             }
         }
+    }
+}
+
+/// Post body styling: greentext, quote links that jump within the thread, spoilers and web links.
+enum ApolloRichBody {
+    static let quoteScheme = "orbin-quote"
+
+    static func attributed(_ text: String, spans: [ApolloTextSpan]) -> AttributedString {
+        var result = AttributedString(text)
+        for span in spans {
+            let nsRange = NSRange(location: Int(span.start), length: Int(span.length))
+            guard let range = Range(nsRange, in: result) else { continue }
+            switch span.kind {
+            case "greentext":
+                result[range].foregroundColor = Color.green
+            case "quote":
+                result[range].foregroundColor = Color.accentColor
+                if let target = span.target, let url = URL(string: "\(quoteScheme)://\(target)") {
+                    result[range].link = url
+                }
+            case "link":
+                if let target = span.target, let url = URL(string: target) {
+                    result[range].link = url
+                }
+            case "spoiler":
+                result[range].foregroundColor = Color.gray
+                result[range].backgroundColor = Color.gray
+            case "bold":
+                result[range].inlinePresentationIntent = .stronglyEmphasized
+            case "italic":
+                result[range].inlinePresentationIntent = .emphasized
+            case "code":
+                result[range].inlinePresentationIntent = .code
+            default:
+                break
+            }
+        }
+        return result
     }
 }

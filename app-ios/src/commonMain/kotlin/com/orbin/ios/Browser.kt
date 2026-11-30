@@ -27,7 +27,6 @@ import com.orbin.domain.repository.BookmarkRepository
 import com.orbin.domain.repository.ClipRepository
 import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.SettingsRepository
-import com.orbin.provider.api.EngineKind
 import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderException
 import com.orbin.provider.api.isVisibleInOrbin
@@ -719,15 +718,7 @@ class Browser(
     }
 
     /** The canonical web URL for a thread, or null if the provider is unknown. */
-    fun threadWebUrl(key: ThreadKey): String? {
-        val meta = byId[key.provider]?.metadata ?: return null
-        val base = meta.baseUrl.trimEnd('/')
-        return when {
-            meta.engine == EngineKind.FOURCHAN || key.provider.value == "fourchan" ->
-                "$base/${key.board.value}/thread/${key.thread.value}"
-            else -> "$base/${key.board.value}/res/${key.thread.value}.html"
-        }
-    }
+    fun threadWebUrl(key: ThreadKey): String? = byId[key.provider]?.metadata?.let { apolloThreadWebUrl(it, key) }
 
     /** The provider's canonical board page, used by the catalog's Open in browser action. */
     fun boardWebUrl(board: SiteBoard): String? =

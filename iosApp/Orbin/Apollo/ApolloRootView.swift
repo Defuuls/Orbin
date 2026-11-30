@@ -32,6 +32,9 @@ struct ApolloFeedPost: Identifiable, Hashable {
     let fileCount: Int
     var isWatched: Bool = false
     var isSaved: Bool = false
+    var isUnread: Bool = false
+    var thumbnailUrl: String?
+    var webUrl: String?
     var isHidden: Bool = false
 }
 
@@ -234,7 +237,10 @@ struct ApolloRootView: View {
                         replyCount: Int($0.replyCount),
                         fileCount: Int($0.fileCount),
                         isWatched: $0.isWatched,
-                        isSaved: $0.isSaved
+                        isSaved: $0.isSaved,
+                        isUnread: $0.isUnread,
+                        thumbnailUrl: $0.thumbnailUrl,
+                        webUrl: $0.webUrl
                     )
                 }
             }
@@ -264,7 +270,7 @@ struct ApolloRootView: View {
         case .hide, .collapse:
             feedPosts[idx].isHidden = true
         case .share:
-            UIPasteboard.general.string = post.title
+            presentShareSheet(for: post)
         case .openBoard:
             activeBoardTitle = "/\(post.boardCode)/"
             activeProviderId = post.providerId
@@ -276,6 +282,22 @@ struct ApolloRootView: View {
             return
         }
         ApolloBridge.shared.triggerActionCommittedHaptic()
+    }
+
+    /// The system share sheet with the thread's title and its address on the site.
+    private func presentShareSheet(for post: ApolloFeedPost) {
+        var items: [Any] = [post.title]
+        if let link = post.webUrl, let url = URL(string: link) {
+            items.append(url)
+        }
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              let root = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController
+        else { return }
+        var presenter = root
+        while let presented = presenter.presentedViewController {
+            presenter = presented
+        }
+        presenter.present(UIActivityViewController(activityItems: items, applicationActivities: nil), animated: true)
     }
 
     @ViewBuilder
@@ -344,6 +366,8 @@ private struct ApolloFeedListView: View {
                                     .font(.caption2.weight(.bold))
                                     .foregroundStyle(Color.accentColor)
                             }
+                            .overlay { ApolloFeedThumbnail(url: post.thumbnailUrl) }
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         VStack(alignment: .leading, spacing: 4) {
                             Text(post.title)
                                 .font(.subheadline.weight(.semibold))
@@ -353,6 +377,7 @@ private struct ApolloFeedListView: View {
                                 Label("\(post.replyCount)", systemImage: "bubble.right")
                                 Label("\(post.fileCount)", systemImage: "photo")
                                 Spacer()
+                                if post.isUnread { ApolloUnreadDot() }
                                 Text(post.timeLabel)
                             }
                             .font(.caption2)
@@ -373,6 +398,7 @@ private struct ApolloFeedListView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Spacer()
+                            if post.isUnread { ApolloUnreadDot() }
                             if post.isWatched {
                                 Image(systemName: "eye.fill").font(.caption).foregroundStyle(Color.accentColor)
                             }
@@ -383,14 +409,24 @@ private struct ApolloFeedListView: View {
                                 .font(.caption2)
                                 .foregroundStyle(.tertiary)
                         }
-                        Text(post.title)
-                            .font(.body.weight(.semibold))
-                            .lineLimit(3)
-                        if !post.excerpt.isEmpty {
-                            Text(post.excerpt)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
+                        HStack(alignment: .top, spacing: 10) {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(post.title)
+                                    .font(.body.weight(.semibold))
+                                    .lineLimit(3)
+                                if !post.excerpt.isEmpty {
+                                    Text(post.excerpt)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                            if post.thumbnailUrl != nil {
+                                ApolloFeedThumbnail(url: post.thumbnailUrl)
+                                    .frame(width: 72, height: 72)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            }
                         }
                         HStack(spacing: 16) {
                             Label("\(post.replyCount)", systemImage: "bubble.right")
@@ -671,5 +707,32 @@ struct ApolloSwipeActionsModifier: ViewModifier {
                         crossedLong = false
                     }
             )
+    }
+}
+
+/// The opening post's thumbnail; draws nothing until it loads, so the row's own tile shows meanwhile.
+private struct ApolloFeedThumbnail: View {
+    let url: String?
+
+    var body: some View {
+        if let url, let address = URL(string: url) {
+            AsyncImage(url: address) { phase in
+                if case let .success(image) = phase {
+                    image.resizable().scaledToFill()
+                } else {
+                    Color.clear
+                }
+            }
+        }
+    }
+}
+
+/// Marks a thread with replies posted since it was last read.
+private struct ApolloUnreadDot: View {
+    var body: some View {
+        Circle()
+            .fill(Color.accentColor)
+            .frame(width: 7, height: 7)
+            .accessibilityLabel("New replies")
     }
 }

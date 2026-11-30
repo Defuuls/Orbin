@@ -6,6 +6,13 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- iOS native UI: thread replies nest under the posts they quote, and tapping a post header folds its whole branch.
+- iOS native UI: the jump button moves to the next top-level reply below the current place, and stays where it is dragged.
+- iOS native UI: Share opens the share sheet with the thread's title and web address.
+- iOS native UI: feed and thread rows show how long ago they were posted, new-reply marks and the opening post's thumbnail.
+- iOS native UI: post bodies show quote links that jump within the thread, greentext, spoilers and tappable web links.
+
 ## [226-Andradite] - 2026-11-29
 
 ### Changed
