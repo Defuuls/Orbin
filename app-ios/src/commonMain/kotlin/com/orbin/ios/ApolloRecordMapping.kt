@@ -85,29 +85,20 @@ fun apolloThreadWebUrl(
 /** The comment as text plus styled runs for quotes, greentext, spoilers and links. */
 fun apolloRichText(comment: PostComment): ApolloRichText {
     if (comment.nodes.isEmpty()) return ApolloRichText(comment.raw.trim(), emptyList())
-    val out = StringBuilder()
-    val spans = mutableListOf<ApolloTextSpan>()
+    val builder = RichTextBuilder()
+    builder.walk(comment.nodes)
+    return builder.finish()
+}
 
-    fun mark(
-        start: Int,
-        kind: String,
-        target: String? = null,
-    ) {
-        if (out.length > start) spans += ApolloTextSpan(start, out.length - start, kind, target)
-    }
+private class RichTextBuilder {
+    private val out = StringBuilder()
+    private val spans = mutableListOf<ApolloTextSpan>()
 
     fun walk(nodes: List<PostNode>) {
         nodes.forEach { node ->
             val start = out.length
             when (node) {
-                is PostNode.Text -> {
-                    out.append(node.text)
-                    bareUrl.findAll(node.text).forEach { match ->
-                        val url = match.value.trimEnd(*trailingPunctuation)
-                        val target = if (url.startsWith("www.", ignoreCase = true)) "https://$url" else url
-                        spans += ApolloTextSpan(start + match.range.first, url.length, "link", target)
-                    }
-                }
+                is PostNode.Text -> text(node.text)
                 PostNode.LineBreak -> out.append('\n')
                 is PostNode.Styled -> {
                     walk(node.children)
@@ -122,21 +113,42 @@ fun apolloRichText(comment: PostComment): ApolloRichText {
                     out.append(">>")
                     node.board?.let { out.append(">/").append(it.value).append('/') }
                     out.append(node.target.value)
-                    mark(start, "quote", node.target.value.toString().takeIf { node.board == null })
+                    val quoted = if (node.board == null) "${node.target.value}" else null
+                    mark(start, "quote", quoted)
                 }
             }
         }
     }
-    walk(comment.nodes)
-    val lead = out.length - out.trimStart().length
-    val text = out.trim().toString()
-    val shifted =
-        spans.mapNotNull { span ->
-            val begin = (span.start - lead).coerceAtLeast(0)
-            val end = (span.start + span.length - lead).coerceAtMost(text.length)
-            if (end > begin) span.copy(start = begin, length = end - begin) else null
+
+    fun finish(): ApolloRichText {
+        val lead = out.length - out.trimStart().length
+        val text = out.trim().toString()
+        val shifted =
+            spans.mapNotNull { span ->
+                val begin = (span.start - lead).coerceAtLeast(0)
+                val end = (span.start + span.length - lead).coerceAtMost(text.length)
+                if (end > begin) span.copy(start = begin, length = end - begin) else null
+            }
+        return ApolloRichText(text, shifted)
+    }
+
+    private fun text(value: String) {
+        val start = out.length
+        out.append(value)
+        bareUrl.findAll(value).forEach { match ->
+            val url = match.value.trimEnd(*trailingPunctuation)
+            val target = if (url.startsWith("www.", ignoreCase = true)) "https://$url" else url
+            spans += ApolloTextSpan(start + match.range.first, url.length, "link", target)
         }
-    return ApolloRichText(text, shifted)
+    }
+
+    private fun mark(
+        start: Int,
+        kind: String,
+        target: String? = null,
+    ) {
+        if (out.length > start) spans += ApolloTextSpan(start, out.length - start, kind, target)
+    }
 }
 
 private fun styleKind(style: InlineStyle): String? =
