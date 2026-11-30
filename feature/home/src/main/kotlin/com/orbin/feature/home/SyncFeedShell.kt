@@ -1,12 +1,16 @@
 package com.orbin.feature.home
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.DrawerValue
@@ -24,7 +28,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import com.orbin.core.model.SyncFabAction
 import com.orbin.core.model.SyncNavigationStyle
 import com.orbin.core.model.SyncViewMode
@@ -134,7 +140,22 @@ fun SyncFeedShell(
                 modifier = Modifier.weight(1f),
                 topBar = {
                     TopAppBar(
-                        title = { Text(title) },
+                        title = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.clickable { scope.launch { drawerState.open() } },
+                            ) {
+                                Text(
+                                    text = title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Icon(
+                                    imageVector = Icons.Outlined.ArrowDropDown,
+                                    contentDescription = "Switch feed",
+                                )
+                            }
+                        },
                         navigationIcon = {
                             IconButton(onClick = { scope.launch { drawerState.open() } }) {
                                 Icon(Icons.Outlined.Menu, contentDescription = "Open drawer")
@@ -143,6 +164,9 @@ fun SyncFeedShell(
                         actions = {
                             IconButton(onClick = onCycleViewMode) {
                                 Icon(Icons.Outlined.ViewAgenda, contentDescription = "Switch view mode")
+                            }
+                            IconButton(onClick = { showMoreSheet = true }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = "More actions")
                             }
                         },
                     )
