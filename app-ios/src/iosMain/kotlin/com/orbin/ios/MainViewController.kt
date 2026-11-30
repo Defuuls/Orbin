@@ -87,7 +87,7 @@ private var appLockListener: ((LockState) -> Unit)? = null
 private var appLockCollector: Job? = null
 
 /**
- * Reports the app lock's state to a root that is not [MainViewController], the SwiftUI Apollo UI,
+ * Reports the app lock's state to a root that is not [MainViewController], the native SwiftUI reader,
  * which has to cover itself the way [OrbinApp] does. It starts the app, which also installs the
  * lifecycle observers that lock it, hide it in the app switcher and end the private session, so
  * the lock holds whichever root is on screen. A newer listener replaces the one before it.
@@ -114,7 +114,7 @@ internal fun ensureNativeUiAppStarted() {
 /** The app's downloads, which the native reader saves through. */
 internal fun nativeUiDownloads(): MediaDownloads = sharedStartedApp.downloads
 
-/** Asks the owner to unlock, for the Apollo UI's lock screen. */
+/** Asks the owner to unlock, for the native reader's lock screen. */
 @Suppress("unused") // Called from Swift as MainViewControllerKt.requestAppUnlock().
 fun requestAppUnlock() {
     sharedStartedApp.lock.unlock()

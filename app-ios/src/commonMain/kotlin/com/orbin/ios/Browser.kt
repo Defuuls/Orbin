@@ -718,7 +718,7 @@ class Browser(
     }
 
     /** The canonical web URL for a thread, or null if the provider is unknown. */
-    fun threadWebUrl(key: ThreadKey): String? = byId[key.provider]?.metadata?.let { apolloThreadWebUrl(it, key) }
+    fun threadWebUrl(key: ThreadKey): String? = byId[key.provider]?.metadata?.let { nativeThreadWebUrl(it, key) }
 
     /** The provider's canonical board page, used by the catalog's Open in browser action. */
     fun boardWebUrl(board: SiteBoard): String? =

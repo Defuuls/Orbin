@@ -93,17 +93,17 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
             _ = QuickActions.shared.perform(type: item.type)
         }
         let window = UIWindow(windowScene: windowScene)
-        var currentApolloMode = ApolloLiveController.shared.isApolloEnabled()
+        var currentNativeMode = NativeReaderController.shared.isNativeReaderEnabled()
         // Compose receives the full window and handles notch/home-indicator safe areas itself.
-        window.rootViewController = currentApolloMode ? nativeRoot(in: windowScene) : composeRoot()
+        window.rootViewController = currentNativeMode ? nativeRoot(in: windowScene) : composeRoot()
         self.window = window
         window.makeKeyAndVisible()
 
-        ApolloLiveController.shared.observeApolloEnabled { enabled in
+        NativeReaderController.shared.observeNativeReaderEnabled { enabled in
             let isEnabled = enabled.boolValue
             DispatchQueue.main.async {
-                guard isEnabled != currentApolloMode, let activeWindow = self.window else { return }
-                currentApolloMode = isEnabled
+                guard isEnabled != currentNativeMode, let activeWindow = self.window else { return }
+                currentNativeMode = isEnabled
                 activeWindow.rootViewController = isEnabled ? self.nativeRoot(in: windowScene) : self.composeRoot()
             }
         }
@@ -113,7 +113,7 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         let lock = lockModel ?? AppLockModel()
         lockModel = lock
         installLockWindow(in: scene, lock: lock)
-        return UIHostingController(rootView: LockedApolloRoot(lock: lock))
+        return UIHostingController(rootView: LockedNativeRoot(lock: lock))
     }
 
     /// The Compose root draws its own lock screen, so the native one's window goes away.
@@ -158,11 +158,11 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
 /// The native reader behind the app lock and screen privacy. The cover itself is drawn in its own
 /// window (see `installLockWindow`); while it is up, the reader also takes no taps and is hidden
 /// from VoiceOver, so nothing underneath can be reached.
-private struct LockedApolloRoot: View {
+private struct LockedNativeRoot: View {
     @ObservedObject var lock: AppLockModel
 
     var body: some View {
-        ApolloRootView()
+        NativeRootView()
             .accessibilityHidden(lock.covered)
             .allowsHitTesting(!lock.covered)
     }
@@ -199,7 +199,7 @@ private final class AppLockModel: ObservableObject {
     }
 }
 
-/// What covers the Apollo UI: a blank screen while the app is only hidden, and the lock screen,
+/// What covers the native reader: a blank screen while the app is only hidden, and the lock screen,
 /// with the same words as the Compose one, while it is locked.
 private struct AppLockCover: View {
     @ObservedObject var lock: AppLockModel

@@ -73,7 +73,7 @@ object NativeSettingsController {
 
     /** "More settings": backup, iCloud sync, filters and caches live in the full Orbin settings. */
     fun openFullSettings() {
-        ApolloLiveController.setApolloEnabled(false)
+        NativeReaderController.setNativeReaderEnabled(false)
     }
 
     private fun publish() {

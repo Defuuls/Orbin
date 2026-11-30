@@ -6,7 +6,6 @@ import SwiftUI
 /// `NativeSettingsController`, the same store the full Orbin settings use.
 struct NativeSharedSettingsSections: View {
     @State private var sections: [NativeSettingSection] = []
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         Group {
@@ -60,8 +59,8 @@ struct NativeSharedSettingsSections: View {
             }
         case "action":
             Button(role: row.destructive ? .destructive : nil) {
-                if let url = row.url.flatMap(URL.init(string:)) {
-                    openURL(url)
+                if let url = row.url {
+                    NativeUiLinks.shared.open(url: url)
                 } else {
                     NativeSettingsController.shared.toggle(id: row.id)
                 }

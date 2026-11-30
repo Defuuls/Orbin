@@ -8,21 +8,21 @@ import com.orbin.core.model.UserContentFilters
 import com.orbin.core.model.isPermanentlyFiltered
 
 /**
- * Whether the Apollo UI may list [board], with the rules the Orbin Plus board list uses: a board
+ * Whether the native reader may list [board], with the rules the Orbin Plus board list uses: a board
  * matching the permanent filter never shows, and an NSFW board hides while NSFW content is hidden.
  */
-internal fun apolloShowsBoard(
+internal fun nativeShowsBoard(
     board: Board,
     settings: AppSettings,
 ): Boolean = !board.isPermanentlyFiltered() && !(settings.nsfwContentHidden && board.isNsfw)
 
 /**
- * The threads of [board] the Apollo feed may show, with the same rules as the Orbin Plus catalog
+ * The threads of [board] the native feed may show, with the same rules as the Orbin Plus catalog
  * and feed: nothing from a filtered board, or from an NSFW or unknown board while NSFW content is
  * hidden, and no thread matching the permanent filter, the user's thread filters, or, when sticky
  * threads are off, a sticky.
  */
-internal fun apolloFeedThreads(
+internal fun nativeFeedThreads(
     board: Board?,
     threads: List<CatalogThread>,
     settings: AppSettings,

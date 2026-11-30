@@ -20,14 +20,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The native reader's thread order, times, unread marks, share address and body styling. */
-class ApolloRecordMappingTest {
+class NativeReaderTextTest {
     private val key = ThreadKey(ProviderId("site"), BoardId("g"), ThreadId(1))
 
     @Test
     fun repliesSitUnderThePostTheyQuoteAndNestByDepth() {
         val posts = listOf(post(1), post(2, 1), post(3, 1), post(4, 2), post(5, 4))
 
-        val rows = apolloThreadRows(posts, "site/g/1")
+        val rows = nativeThreadRows(posts, "site/g/1")
 
         assertEquals(listOf(1L, 2L, 4L, 5L, 3L), rows.map { it.post.id.value })
         assertEquals(listOf(0, 0, 1, 2, 0), rows.map { it.depth })
@@ -37,29 +37,29 @@ class ApolloRecordMappingTest {
     fun relativeTimeCoversEachUnitAndBlanksUnknownTimes() {
         val now = 1_000_000_000_000L
         val minute = 60_000L
-        assertEquals("", apolloRelativeTime(0L, now))
-        assertEquals("now", apolloRelativeTime(now, now))
-        assertEquals("5m", apolloRelativeTime(now - 5 * minute, now))
-        assertEquals("3h", apolloRelativeTime(now - 3 * 60 * minute, now))
-        assertEquals("2d", apolloRelativeTime(now - 2 * 1_440 * minute, now))
-        assertEquals("4w", apolloRelativeTime(now - 28 * 1_440 * minute, now))
-        assertEquals("1y", apolloRelativeTime(now - 400 * 1_440 * minute, now))
+        assertEquals("", nativeRelativeTime(0L, now))
+        assertEquals("now", nativeRelativeTime(now, now))
+        assertEquals("5m", nativeRelativeTime(now - 5 * minute, now))
+        assertEquals("3h", nativeRelativeTime(now - 3 * 60 * minute, now))
+        assertEquals("2d", nativeRelativeTime(now - 2 * 1_440 * minute, now))
+        assertEquals("4w", nativeRelativeTime(now - 28 * 1_440 * minute, now))
+        assertEquals("1y", nativeRelativeTime(now - 400 * 1_440 * minute, now))
     }
 
     @Test
     fun onlyPostsAfterARecordedVisitAreUnread() {
-        assertFalse(apolloPostIsUnread(9, ThreadMemory(key)))
+        assertFalse(nativePostIsUnread(9, ThreadMemory(key)))
         val visited = ThreadMemory(key, knownPostIds = setOf(7, 8))
-        assertFalse(apolloPostIsUnread(8, visited))
-        assertTrue(apolloPostIsUnread(9, visited))
+        assertFalse(nativePostIsUnread(8, visited))
+        assertTrue(nativePostIsUnread(9, visited))
     }
 
     @Test
     fun shareAddressFollowsTheSiteEngine() {
         val fourchan = ProviderMetadata(ProviderId("x"), "X", "https://x.org/", engine = EngineKind.FOURCHAN)
         val vichan = ProviderMetadata(ProviderId("y"), "Y", "https://y.org", engine = EngineKind.VICHAN)
-        assertEquals("https://x.org/g/thread/1", apolloThreadWebUrl(fourchan, key))
-        assertEquals("https://y.org/g/res/1.html", apolloThreadWebUrl(vichan, key))
+        assertEquals("https://x.org/g/thread/1", nativeThreadWebUrl(fourchan, key))
+        assertEquals("https://y.org/g/res/1.html", nativeThreadWebUrl(vichan, key))
     }
 
     @Test
@@ -77,14 +77,14 @@ class ApolloRecordMappingTest {
                     ),
             )
 
-        val rich = apolloRichText(comment)
+        val rich = nativeRichText(comment)
 
         assertEquals(">>12\n>be me\nsee https://example.org.", rich.text)
         assertEquals(
             listOf(
-                ApolloTextSpan(0, 4, "quote", "12"),
-                ApolloTextSpan(5, 6, "greentext", null),
-                ApolloTextSpan(16, 19, "link", "https://example.org"),
+                NativeTextSpan(0, 4, "quote", "12"),
+                NativeTextSpan(5, 6, "greentext", null),
+                NativeTextSpan(16, 19, "link", "https://example.org"),
             ),
             rich.spans,
         )

@@ -1,37 +1,37 @@
 import OrbinKit
 import SwiftUI
 
-struct ApolloCommentTheme: Identifiable, Hashable {
+struct NativeCommentTheme: Identifiable, Hashable {
     let id: String
     let name: String
     let barColors: [Color]
 
-    static let rainbow = ApolloCommentTheme(
+    static let rainbow = NativeCommentTheme(
         id: "rainbow",
         name: "Rainbow",
         barColors: [.red, .orange, .yellow, .green, .blue, .purple]
     )
 
-    static let ocean = ApolloCommentTheme(
+    static let ocean = NativeCommentTheme(
         id: "ocean",
         name: "Ocean",
         barColors: [.cyan, .teal, .blue, .indigo]
     )
 
-    static let forest = ApolloCommentTheme(
+    static let forest = NativeCommentTheme(
         id: "forest",
         name: "Forest",
         barColors: [.green, .mint, .teal, .brown]
     )
 
-    static let monochrome = ApolloCommentTheme(
+    static let monochrome = NativeCommentTheme(
         id: "monochrome",
         name: "Monochrome",
         barColors: [.secondary, .gray.opacity(0.6), .primary.opacity(0.4)]
     )
 }
 
-struct ApolloPostNode: Identifiable {
+struct NativePostNode: Identifiable {
     let id: Int64
     let author: String
     let isOP: Bool
@@ -45,31 +45,31 @@ struct ApolloPostNode: Identifiable {
     var collapsedChildCount: Int = 0
 }
 
-private struct ApolloPresentedMedia: Identifiable {
+private struct NativePresentedMedia: Identifiable {
     let id = UUID()
     let url: URL
     let isVideo: Bool
 }
 
-/// Native SwiftUI Apollo for Reddit thread view with live `OrbinKit` loading,
+/// Native SwiftUI thread view with live `OrbinKit` loading,
 /// themed vertical indent bars, tap/swipe-to-collapse, Jump button, Select Mode, and media viewer.
-struct ApolloThreadView: View {
+struct NativeThreadView: View {
     let providerId: String
     let boardCode: String
     let threadId: Int64
     let threadTitle: String
-    @State var posts: [ApolloPostNode] = []
-    @State var commentTheme: ApolloCommentTheme = .rainbow
+    @State var posts: [NativePostNode] = []
+    @State var commentTheme: NativeCommentTheme = .rainbow
     @State private var collapsedPostIds: Set<Int64> = []
     @State private var selectedTextForCopy: String?
-    @State private var presentedMedia: ApolloPresentedMedia?
+    @State private var presentedMedia: NativePresentedMedia?
     @State private var jumpButtonOffset: CGSize = .zero
     @State private var jumpButtonRestOffset: CGSize = .zero
     @State private var jumpCursor: Int64?
     @State private var onScreenPostIds: Set<Int64> = []
 
-    private var visiblePosts: [(post: ApolloPostNode, hiddenChildren: Int)] {
-        var result: [(ApolloPostNode, Int)] = []
+    private var visiblePosts: [(post: NativePostNode, hiddenChildren: Int)] {
+        var result: [(NativePostNode, Int)] = []
         var skipDepth: Int?
         var hiddenCount = 0
         var lastParentIndex: Int?
@@ -106,14 +106,14 @@ struct ApolloThreadView: View {
             ScrollViewReader { proxy in
                 List {
                     ForEach(visiblePosts, id: \.post.id) { entry in
-                        ApolloPostRow(
+                        NativePostRow(
                             post: entry.post,
                             hiddenChildren: entry.hiddenChildren,
                             theme: commentTheme,
                             onToggleCollapse: { toggleCollapse(postId: entry.post.id) },
                             onSelectText: { selectedTextForCopy = entry.post.body },
                             onOpenMedia: { url, isVideo in
-                                presentedMedia = ApolloPresentedMedia(url: url, isVideo: isVideo)
+                                presentedMedia = NativePresentedMedia(url: url, isVideo: isVideo)
                             }
                         )
                         .id(entry.post.id)
@@ -121,28 +121,28 @@ struct ApolloThreadView: View {
                         .onDisappear { onScreenPostIds.remove(entry.post.id) }
                         .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
                         .modifier(
-                            ApolloSwipeActionsModifier(
+                            NativeSwipeActionsModifier(
                                 shortRight: {
-                                    ApolloLiveController.shared.toggleWatch(
+                                    NativeReaderController.shared.toggleWatch(
                                         providerId: providerId,
                                         boardCode: boardCode,
                                         threadId: threadId,
                                         title: threadTitle
                                     )
-                                    ApolloBridge.shared.triggerActionCommittedHaptic()
+                                    NativeReaderBridge.shared.triggerActionCommittedHaptic()
                                 },
                                 longRight: {
-                                    ApolloLiveController.shared.toggleBookmark(
+                                    NativeReaderController.shared.toggleBookmark(
                                         providerId: providerId,
                                         boardCode: boardCode,
                                         threadId: threadId,
                                         title: threadTitle
                                     )
-                                    ApolloBridge.shared.triggerActionCommittedHaptic()
+                                    NativeReaderBridge.shared.triggerActionCommittedHaptic()
                                 },
                                 shortLeft: {
                                     toggleCollapse(postId: entry.post.id)
-                                    ApolloBridge.shared.triggerActionCommittedHaptic()
+                                    NativeReaderBridge.shared.triggerActionCommittedHaptic()
                                 },
                                 longLeft: { selectedTextForCopy = entry.post.body }
                             )
@@ -151,24 +151,25 @@ struct ApolloThreadView: View {
                 }
                 .listStyle(.plain)
                 .environment(\.openURL, OpenURLAction { url in
-                    if url.scheme == ApolloRichBody.quoteScheme, let target = Int64(url.host ?? "") {
+                    if url.scheme == NativeRichBody.quoteScheme, let target = Int64(url.host ?? "") {
                         if posts.contains(where: { $0.id == target }) {
                             withAnimation { proxy.scrollTo(target, anchor: .top) }
                         }
                         return .handled
                     }
                     if url.scheme == "http" || url.scheme == "https" {
-                        presentedLink = url
+                        // Web links follow the app's link rule in Kotlin; nothing reaches the system here.
+                        NativeUiLinks.shared.open(url: url.absoluteString)
                         return .handled
                     }
-                    return .systemAction
+                    return .discarded
                 })
 
                 // Draggable jump button: the next top-level reply below the current place.
                 Button {
                     if let next = nextTopLevelPostId() {
                         jumpCursor = next
-                        ApolloBridge.shared.triggerShortSwipeHaptic()
+                        NativeReaderBridge.shared.triggerShortSwipeHaptic()
                         withAnimation {
                             proxy.scrollTo(next, anchor: .top)
                         }
@@ -199,20 +200,20 @@ struct ApolloThreadView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             if posts.isEmpty && threadId > 0 {
-                ApolloLiveController.shared.loadThread(
+                NativeReaderController.shared.loadThread(
                     providerId: providerId,
                     boardCode: boardCode,
                     threadId: threadId
                 ) { records in
                     DispatchQueue.main.async {
                         posts = records.map { record in
-                            ApolloPostNode(
+                            NativePostNode(
                                 id: record.id,
                                 author: record.author,
                                 isOP: record.isOP,
                                 timeLabel: record.timeLabel,
                                 body: record.body,
-                                richBody: ApolloRichBody.attributed(record.body, spans: record.bodySpans),
+                                richBody: NativeRichBody.attributed(record.body, spans: record.bodySpans),
                                 depth: Int(record.depth),
                                 isUnread: record.isUnread,
                                 mediaUrl: record.mediaUrl,
@@ -224,7 +225,7 @@ struct ApolloThreadView: View {
             }
         }
         .fullScreenCover(item: $presentedMedia) { media in
-            ApolloMediaViewer(
+            NativeMediaViewer(
                 url: media.url,
                 isVideo: media.isVideo,
                 providerId: providerId,
@@ -239,7 +240,7 @@ struct ApolloThreadView: View {
             set: { if !$0 { selectedTextForCopy = nil } }
         )) {
             if let text = selectedTextForCopy {
-                ApolloSelectModeSheet(text: text)
+                NativeSelectModeSheet(text: text)
             }
         }
     }
@@ -266,10 +267,10 @@ struct ApolloThreadView: View {
     }
 }
 
-private struct ApolloPostRow: View {
-    let post: ApolloPostNode
+private struct NativePostRow: View {
+    let post: NativePostNode
     let hiddenChildren: Int
-    let theme: ApolloCommentTheme
+    let theme: NativeCommentTheme
     let onToggleCollapse: () -> Void
     let onSelectText: () -> Void
     let onOpenMedia: (URL, Bool) -> Void
@@ -384,8 +385,8 @@ private struct ApolloPostRow: View {
     }
 }
 
-/// Apollo's "Select Mode" overlay allowing partial text selection from any post.
-struct ApolloSelectModeSheet: View {
+/// A "Select Mode" overlay allowing partial text selection from any post.
+struct NativeSelectModeSheet: View {
     let text: String
     @Environment(\.dismiss) private var dismiss
 
@@ -410,10 +411,10 @@ struct ApolloSelectModeSheet: View {
 }
 
 /// Post body styling: greentext, quote links that jump within the thread, spoilers and web links.
-enum ApolloRichBody {
+enum NativeRichBody {
     static let quoteScheme = "orbin-quote"
 
-    static func attributed(_ text: String, spans: [ApolloTextSpan]) -> AttributedString {
+    static func attributed(_ text: String, spans: [NativeTextSpan]) -> AttributedString {
         var result = AttributedString(text)
         for span in spans {
             let nsRange = NSRange(location: Int(span.start), length: Int(span.length))

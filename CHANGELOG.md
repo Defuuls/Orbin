@@ -9,6 +9,8 @@ All notable changes to Orbin are documented here. The format is based on
 ### Changed
 - iOS: the native reader is off by default again while it is completed, so everyone gets the reader that honors every privacy setting. If you turned it on yourself, it stays on. Its setting is now called "Native iOS reader".
 - The Android settings for the feed are named for what they do: Feed layout, Navigation style and Floating button long-press.
+- iOS: the native reader's feed, board list and thread rows (reply nesting, times, new-reply marks, rich bodies) are now built by shared Kotlin presentation models with host tests, and SwiftUI only draws them. Its code uses neutral Native names; stored settings are unchanged.
+- iOS: in the native reader, feed thumbnails, web links in posts and the Settings tab's links now go through Orbin's own connection and link rule.
 
 ### Fixed
 - iOS: in the native reader, the lock and privacy screen now also cover the media viewer, sheets and the in-app browser, not just the screen underneath.

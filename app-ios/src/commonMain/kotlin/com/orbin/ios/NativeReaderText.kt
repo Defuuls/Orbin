@@ -10,8 +10,8 @@ import com.orbin.domain.thread.projectReplyRows
 import com.orbin.provider.api.EngineKind
 import com.orbin.provider.api.ProviderMetadata
 
-/** One styled run in an [ApolloRichText] body; offsets are UTF-16, as NSString counts them. */
-data class ApolloTextSpan(
+/** One styled run in an [NativeRichText] body; offsets are UTF-16, as NSString counts them. */
+data class NativeTextSpan(
     val start: Int,
     val length: Int,
     /** One of greentext, quote, spoiler, bold, italic, code or link. */
@@ -20,13 +20,13 @@ data class ApolloTextSpan(
     val target: String?,
 )
 
-data class ApolloRichText(
+data class NativeRichText(
     val text: String,
-    val spans: List<ApolloTextSpan>,
+    val spans: List<NativeTextSpan>,
 )
 
 /** A post in the order the reader shows it, with how far it is nested under the posts it answers. */
-data class ApolloThreadRow(
+data class NativeThreadRow(
     val post: Post,
     val depth: Int,
 )
@@ -36,24 +36,24 @@ data class ApolloThreadRow(
  * depth, so the indent bars and branch collapse have a real tree. A post quoted from several
  * places keeps only its main place; the reader has no preview rows.
  */
-fun apolloThreadRows(
+fun nativeThreadRows(
     posts: List<Post>,
     source: String,
-): List<ApolloThreadRow> {
+): List<NativeThreadRow> {
     val byId = posts.associateBy { it.id }
     return projectReplyRows(posts, source)
         .filterNot { it.preview }
-        .mapNotNull { row -> byId[row.postId]?.let { ApolloThreadRow(it, row.depth) } }
+        .mapNotNull { row -> byId[row.postId]?.let { NativeThreadRow(it, row.depth) } }
 }
 
 /** New since the last visit; nothing is new on a first visit, when no post has been recorded yet. */
-fun apolloPostIsUnread(
+fun nativePostIsUnread(
     postId: Long,
     memory: ThreadMemory,
 ): Boolean = memory.knownPostIds.isNotEmpty() && postId !in memory.knownPostIds
 
 /** A short age such as `now`, `5m`, `3h`, `2d`, `4w` or `1y`; blank when the time is unknown. */
-fun apolloRelativeTime(
+fun nativeRelativeTime(
     millis: Long,
     nowMillis: Long,
 ): String {
@@ -70,7 +70,7 @@ fun apolloRelativeTime(
 }
 
 /** The thread's page on its site, for sharing. */
-fun apolloThreadWebUrl(
+fun nativeThreadWebUrl(
     meta: ProviderMetadata,
     key: ThreadKey,
 ): String {
@@ -83,8 +83,8 @@ fun apolloThreadWebUrl(
 }
 
 /** The comment as text plus styled runs for quotes, greentext, spoilers and links. */
-fun apolloRichText(comment: PostComment): ApolloRichText {
-    if (comment.nodes.isEmpty()) return ApolloRichText(comment.raw.trim(), emptyList())
+fun nativeRichText(comment: PostComment): NativeRichText {
+    if (comment.nodes.isEmpty()) return NativeRichText(comment.raw.trim(), emptyList())
     val builder = RichTextBuilder()
     builder.walk(comment.nodes)
     return builder.finish()
@@ -92,7 +92,7 @@ fun apolloRichText(comment: PostComment): ApolloRichText {
 
 private class RichTextBuilder {
     private val out = StringBuilder()
-    private val spans = mutableListOf<ApolloTextSpan>()
+    private val spans = mutableListOf<NativeTextSpan>()
 
     fun walk(nodes: List<PostNode>) {
         nodes.forEach { node ->
@@ -120,7 +120,7 @@ private class RichTextBuilder {
         }
     }
 
-    fun finish(): ApolloRichText {
+    fun finish(): NativeRichText {
         val lead = out.length - out.trimStart().length
         val text = out.trim().toString()
         val shifted =
@@ -129,7 +129,7 @@ private class RichTextBuilder {
                 val end = (span.start + span.length - lead).coerceAtMost(text.length)
                 if (end > begin) span.copy(start = begin, length = end - begin) else null
             }
-        return ApolloRichText(text, shifted)
+        return NativeRichText(text, shifted)
     }
 
     private fun text(value: String) {
@@ -138,7 +138,7 @@ private class RichTextBuilder {
         bareUrl.findAll(value).forEach { match ->
             val url = match.value.trimEnd { it in TRAILING_PUNCTUATION }
             val target = if (url.startsWith("www.", ignoreCase = true)) "https://$url" else url
-            spans += ApolloTextSpan(start + match.range.first, url.length, "link", target)
+            spans += NativeTextSpan(start + match.range.first, url.length, "link", target)
         }
     }
 
@@ -147,7 +147,7 @@ private class RichTextBuilder {
         kind: String,
         target: String? = null,
     ) {
-        if (out.length > start) spans += ApolloTextSpan(start, out.length - start, kind, target)
+        if (out.length > start) spans += NativeTextSpan(start, out.length - start, kind, target)
     }
 }
 
