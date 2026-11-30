@@ -306,6 +306,7 @@ fun NextFeedScreen(
                     val boardCode = compositeId.substringAfter('/')
                     onOpenBoard?.invoke(provider, boardCode, "/$boardCode/")
                 },
+                onOpenDownloads = onOpenDownloads,
                 callbacks =
                     com.orbin.uisync.components.SyncFeedCallbacks(
                         onOpenThread = { id ->

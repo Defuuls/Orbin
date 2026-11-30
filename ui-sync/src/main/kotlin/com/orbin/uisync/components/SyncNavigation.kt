@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
@@ -141,6 +142,7 @@ fun SyncSlidingDrawer(
     onSelectDestination: (SyncDestination) -> Unit,
     onOpenBoard: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenDownloads: (() -> Unit)? = null,
 ) {
     ModalDrawerSheet(
         modifier = modifier.width(320.dp),
@@ -163,6 +165,15 @@ fun SyncSlidingDrawer(
                     selected = selected == destination,
                     onClick = { onSelectDestination(destination) },
                     icon = { Icon(destination.icon, contentDescription = null) },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+            }
+            if (onOpenDownloads != null) {
+                NavigationDrawerItem(
+                    label = { Text("Downloads") },
+                    selected = false,
+                    onClick = onOpenDownloads,
+                    icon = { Icon(Icons.Outlined.Download, contentDescription = null) },
                     modifier = Modifier.padding(horizontal = 12.dp),
                 )
             }
