@@ -43,6 +43,16 @@ class SettingsIndexTest {
                     "postSwipeVibrate",
                     "swipeToHidePosts",
                     "tintedMediaBackground",
+                    "nightTimer",
+                    "nightStart",
+                    "nightEnd",
+                    "customColor",
+                    "titleFont",
+                    "bodyFont",
+                    "replyFont",
+                    "saveTheme",
+                    "shareTheme",
+                    "importTheme",
                 ),
                 listOf(
                     "hideNsfw",
@@ -127,6 +137,16 @@ class SettingsIndexTest {
                 "Vibrate on each action",
                 "Swipe left to hide",
                 "Tinted media background",
+                "Night mode on a timer",
+                "Night starts",
+                "Night ends",
+                "Custom color",
+                "Title font",
+                "Body text font",
+                "Reply font",
+                "Save this theme",
+                "Share this theme",
+                "Import a theme",
             ).inOrder()
         assertThat(appearance.map { it.id })
             .containsExactly(
@@ -148,6 +168,16 @@ class SettingsIndexTest {
                 "postSwipeVibrate",
                 "swipeToHidePosts",
                 "tintedMediaBackground",
+                "nightTimer",
+                "nightStart",
+                "nightEnd",
+                "customColor",
+                "titleFont",
+                "bodyFont",
+                "replyFont",
+                "saveTheme",
+                "shareTheme",
+                "importTheme",
             ).inOrder()
     }
 

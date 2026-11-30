@@ -38,7 +38,7 @@ internal fun rememberReaderRobotoFontFamily(): FontFamily {
 
 /** The reference's separately bundled condensed face remains available for an explicit font choice. */
 @Composable
-internal fun rememberReaderCondensedFontFamily(): FontFamily {
+fun rememberReaderCondensedFontFamily(): FontFamily {
     val condensed = Font(Res.font.reader_roboto_condensed_regular, FontWeight.Normal)
     return remember(condensed) { FontFamily(condensed) }
 }

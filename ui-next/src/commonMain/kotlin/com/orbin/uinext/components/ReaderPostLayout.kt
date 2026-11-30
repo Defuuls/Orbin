@@ -11,6 +11,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orbin.uinext.tokens.OrbinType
@@ -19,6 +20,12 @@ import com.orbin.uinext.tokens.ReaderSpace
 
 /** Rich host-rendered comments inherit the same post size as plain reader comments. */
 val LocalReaderPostBodyStyle = staticCompositionLocalOf { OrbinType.postBody }
+
+/**
+ * A font the reader picked for reply text in a thread, or null for the reader font. Android sets it
+ * from its per-element font setting; iOS leaves it null.
+ */
+val LocalReaderReplyFontFamily = staticCompositionLocalOf<FontFamily?> { null }
 
 /**
  * True inside a list that already wraps its post bodies in one shared selection container.

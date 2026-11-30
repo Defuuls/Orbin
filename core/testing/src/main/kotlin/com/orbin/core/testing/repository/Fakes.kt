@@ -268,6 +268,20 @@ class FakeSettingsRepository(
 
     override suspend fun setMediaPreload(preload: com.orbin.core.model.MediaPreload) {
         update { copy(mediaPreload = preload) }
+    override suspend fun setNightSchedule(schedule: com.orbin.core.model.NightSchedule) {
+        update { copy(nightSchedule = schedule) }
+    }
+
+    override suspend fun setCustomColor(argb: Long?) {
+        update { copy(customColorArgb = argb) }
+    }
+
+    override suspend fun setReaderFonts(fonts: com.orbin.core.model.ReaderFonts) {
+        update { copy(readerFonts = fonts) }
+    }
+
+    override suspend fun setSavedThemes(themes: List<String>) {
+        update { copy(savedThemes = themes) }
     }
 
     override suspend fun setBackOpensDrawer(enabled: Boolean) {

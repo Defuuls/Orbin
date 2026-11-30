@@ -208,6 +208,31 @@ class SettingsStoreTest {
         }
 
     @Test
+    fun theLookIsKeptAcrossLaunches() =
+        runTest {
+            val dataStore = backgroundScope.dataStore()
+            val schedule =
+                com.orbin.core.model
+                    .NightSchedule(enabled = true, startMinute = 1290, endMinute = 390)
+            val fonts =
+                com.orbin.core.model
+                    .ReaderFonts(body = com.orbin.core.model.ReaderFont.SERIF)
+            SettingsStore(dataStore).run {
+                setNightSchedule(schedule)
+                setCustomColor(0xFF1E88E5)
+                setReaderFonts(fonts)
+                setSavedThemes(listOf("""{"name":"Harbor"}"""))
+            }
+            val restored = SettingsStore(dataStore).settings.first()
+            assertEquals(schedule, restored.nightSchedule)
+            assertEquals(0xFF1E88E5, restored.customColorArgb)
+            assertEquals(fonts, restored.readerFonts)
+            assertEquals(listOf("""{"name":"Harbor"}"""), restored.savedThemes)
+            SettingsStore(dataStore).setCustomColor(null)
+            assertEquals(null, SettingsStore(dataStore).settings.first().customColorArgb)
+        }
+
+    @Test
     fun barsStayPutUntilHidingOnScrollIsTurnedOn() =
         runTest {
             val dataStore = backgroundScope.dataStore()

@@ -15,8 +15,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The Apollo feed honors the same content settings as the Orbin Plus catalog. */
-class ApolloFeedFilteringTest {
+/** The native feed honors the same content settings as the Orbin Plus catalog. */
+class NativeFeedFilteringTest {
     private val safe = Board(BoardId("g"), "Technology")
     private val adult = Board(BoardId("b"), "Random", isNsfw = true)
 
@@ -25,12 +25,12 @@ class ApolloFeedFilteringTest {
         val hidden = AppSettings(hideNsfwBoards = true)
         val threads = listOf(thread(1, "Hello"))
 
-        assertEquals(emptyList(), apolloFeedThreads(adult, threads, hidden))
-        assertEquals(emptyList(), apolloFeedThreads(null, threads, hidden))
-        assertEquals(threads, apolloFeedThreads(safe, threads, hidden))
-        assertEquals(threads, apolloFeedThreads(adult, threads, AppSettings()))
-        assertFalse(apolloShowsBoard(adult, hidden))
-        assertTrue(apolloShowsBoard(safe, hidden))
+        assertEquals(emptyList(), nativeFeedThreads(adult, threads, hidden))
+        assertEquals(emptyList(), nativeFeedThreads(null, threads, hidden))
+        assertEquals(threads, nativeFeedThreads(safe, threads, hidden))
+        assertEquals(threads, nativeFeedThreads(adult, threads, AppSettings()))
+        assertFalse(nativeShowsBoard(adult, hidden))
+        assertTrue(nativeShowsBoard(safe, hidden))
     }
 
     @Test
@@ -40,7 +40,7 @@ class ApolloFeedFilteringTest {
         val drop = thread(4, "Spoilers for the finale")
         val settings = AppSettings(showStickyThreads = false, hiddenThreadPatterns = listOf("spoiler"))
 
-        assertEquals(listOf(keep), apolloFeedThreads(safe, listOf(sticky, keep, drop), settings))
+        assertEquals(listOf(keep), nativeFeedThreads(safe, listOf(sticky, keep, drop), settings))
     }
 
     private fun thread(

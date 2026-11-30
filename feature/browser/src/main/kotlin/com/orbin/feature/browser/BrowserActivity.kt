@@ -46,11 +46,11 @@ class BrowserActivity : ComponentActivity() {
         webView = view
         if (savedInstanceState == null || view.restoreState(savedInstanceState) == null) view.loadUrl(start)
         setContent {
-            com.orbin.uisync.theme.SyncTheme(
+            com.orbin.uisync.theme.ReaderTheme(
                 darkTheme = appearance.dark,
                 config =
                     com.orbin.uisync.theme
-                        .SyncThemeConfig(amoled = appearance.amoled),
+                        .ReaderThemeConfig(amoled = appearance.amoled),
             ) {
                 BackHandler(enabled = page.chrome.canGoBack) { view.goBack() }
                 BrowserScreen(

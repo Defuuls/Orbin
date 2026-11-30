@@ -129,9 +129,9 @@ final class StartupSmokeTests: XCTestCase {
         let getStarted = app.buttons.matching(NSPredicate(format: "label == %@", "Get started")).firstMatch
         let startBrowsing = app.buttons.matching(NSPredicate(format: "label == %@", "Start browsing")).firstMatch
         let feedTab = navigationEntry("FEED")
-        let apolloPosts = app.tabBars.buttons["Posts"]
+        let nativePosts = app.tabBars.buttons["Posts"]
         waitUntilExists(
-            [getStarted, startBrowsing, releaseNotesDoneButton(), feedTab, apolloPosts],
+            [getStarted, startBrowsing, releaseNotesDoneButton(), feedTab, nativePosts],
             description: "Onboarding, this release's notes, or Home with the bundled directory"
         )
         dismissReleaseNotesIfPresent()
@@ -160,13 +160,13 @@ final class StartupSmokeTests: XCTestCase {
     private func openHomeAfterLaunch() {
         let done = releaseNotesDoneButton()
         let feedTab = navigationEntry("FEED")
-        let apolloPosts = app.tabBars.buttons["Posts"]
-        waitUntilExists([done, feedTab, apolloPosts], description: "Home or this release's notes")
+        let nativePosts = app.tabBars.buttons["Posts"]
+        waitUntilExists([done, feedTab, nativePosts], description: "Home or this release's notes")
         // The notes can arrive just after Home appears; give them a moment before using the tabs.
         if becomesHittable([done], timeout: 5) {
             done.tap()
         }
-        waitUntilHittable([feedTab, apolloPosts], description: "The Feed tab with the bundled directory")
+        waitUntilHittable([feedTab, nativePosts], description: "The Feed tab with the bundled directory")
     }
 
     /// Feed, Boards, the /3/ catalog, Library and Settings, each asserted and captured.
@@ -174,9 +174,9 @@ final class StartupSmokeTests: XCTestCase {
         if app.tabBars.buttons["Posts"].exists {
             for tab in ["Posts", "Boards", "Library", "Search", "Settings"] {
                 let button = app.tabBars.buttons[tab]
-                waitUntilHittable([button], description: "Apollo \(tab) tab")
+                waitUntilHittable([button], description: "Native \(tab) tab")
                 button.tap()
-                attachScreenshot(named: "ios-apollo-\(tab.lowercased())-" + textSize)
+                attachScreenshot(named: "ios-native-\(tab.lowercased())-" + textSize)
             }
             app.tabBars.buttons["Posts"].tap()
             return
@@ -271,10 +271,10 @@ final class StartupSmokeTests: XCTestCase {
     private func assertHomeAfterSetup(expectsReleaseNotes: Bool = false) {
         // A fresh install presents this release's notes over Home. Resolve and dismiss that
         // foreground modal before querying the covered navigation/accessibility tree.
-        let apolloPosts = app.tabBars.buttons["Posts"]
-        if becomesHittable([apolloPosts], timeout: 10) {
+        let nativePosts = app.tabBars.buttons["Posts"]
+        if becomesHittable([nativePosts], timeout: 10) {
             for tab in ["Posts", "Boards", "Library", "Search", "Settings"] {
-                XCTAssertTrue(app.tabBars.buttons[tab].exists, "Apollo \(tab) tab must exist")
+                XCTAssertTrue(app.tabBars.buttons[tab].exists, "Native \(tab) tab must exist")
             }
             XCTAssertFalse(labeled("Welcome to Orbin").exists, "Persisted setup must not reopen onboarding")
             return
