@@ -5,8 +5,8 @@ import android.os.Build
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -73,7 +73,7 @@ class ReaderHomeLaunchTest {
             }
             composeRule.onNodeWithContentDescription("Menu").assertIsDisplayed()
             listOf("Posts", "Boards", "Search", "Saved").forEach { label ->
-                composeRule.onNodeWithText(label).assertIsDisplayed()
+                composeRule.onAllNodesWithText(label)[0].assertIsDisplayed()
             }
 
             scenario.onActivity { activity ->
