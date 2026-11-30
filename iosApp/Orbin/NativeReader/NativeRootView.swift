@@ -2,12 +2,25 @@ import OrbinKit
 import SwiftUI
 import UIKit
 
-enum NativeTab: Hashable {
-    case posts
-    case boards
-    case library
-    case search
-    case settings
+enum NativeTab: String, CaseIterable, Identifiable {
+    case posts = "Posts"
+    case boards = "Boards"
+    case library = "Library"
+    case search = "Search"
+    case settings = "Settings"
+
+    var id: String { rawValue }
+    var title: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .posts: return "doc.plaintext"
+        case .boards: return "list.bullet.rectangle"
+        case .library: return "bookmark"
+        case .search: return "magnifyingglass"
+        case .settings: return "gearshape"
+        }
+    }
 }
 
 enum NativeLibrarySection: String, CaseIterable, Identifiable {
@@ -48,6 +61,8 @@ struct NativeFeedPost: Identifiable, Hashable {
 
 /// Native SwiftUI 5-tab reader shell for Orbin on iOS, backed by `NativeReaderController`.
 struct NativeRootView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @SceneStorage("orbin.native.selectedThreadId") private var selectedThreadId: String? = nil
     @State private var selectedTab: NativeTab = .posts
     @State private var showJumpBar: Bool = false
     @State private var activeBoardTitle: String = "Home"
@@ -108,141 +123,14 @@ struct NativeRootView: View {
     }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            NavigationStack {
-                NativeFeedListView(
-                    boardTitle: activeBoardTitle,
-                    posts: visiblePosts,
-                    isFavoriteBoard: activeBoardIsFavorite,
-                    commentTheme: commentTheme,
-                    compactMode: $compactMode,
-                    sortOrder: $sortOrder,
-                    onTapTitle: { showJumpBar = true },
-                    onRefresh: { refreshFeed() },
-                    onToggleFavorite: { toggleActiveFavorite() },
-                    onExecuteAction: { postId, action in
-                        executePostAction(postId: postId, action: action.name)
-                    }
-                )
+        Group {
+            if horizontalSizeClass == .regular {
+                ipadLayout
+            } else {
+                phoneLayout
             }
-            .tabItem {
-                Label("Posts", systemImage: "doc.plaintext")
-            }
-            .tag(NativeTab.posts)
-
-            NavigationStack {
-                List {
-                    let favoriteBoards = boards.filter { $0.isFavorite }
-                    if !favoriteBoards.isEmpty {
-                        Section("Favorites") {
-                            ForEach(favoriteBoards) { board in
-                                nativeBoardRow(board)
-                            }
-                        }
-                    }
-                    Section("All Boards") {
-                        ForEach(boards) { board in
-                            nativeBoardRow(board)
-                        }
-                    }
-                }
-                .listStyle(.insetGrouped)
-                .navigationTitle("Boards")
-            }
-            .tabItem {
-                Label("Boards", systemImage: "list.bullet.rectangle")
-            }
-            .tag(NativeTab.boards)
-
-            NavigationStack {
-                VStack(spacing: 0) {
-                    Picker("Section", selection: $librarySection) {
-                        ForEach(NativeLibrarySection.allCases) { section in
-                            Text(section.rawValue).tag(section)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal)
-                    .padding(.vertical, 8)
-
-                    List(displayedLibraryPosts) { post in
-                        NavigationLink {
-                            NativeThreadView(
-                                providerId: post.providerId,
-                                boardCode: post.boardCode,
-                                threadId: post.threadId,
-                                threadTitle: post.title,
-                                webUrl: post.webUrl,
-                                commentTheme: commentTheme
-                            )
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    Text("/\(post.boardCode)/ · \(post.siteLabel)")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    Spacer()
-                                    if post.isWatched {
-                                        Image(systemName: "eye.fill")
-                                            .font(.caption2)
-                                            .foregroundStyle(.blue)
-                                    }
-                                    if post.isSaved {
-                                        Image(systemName: "bookmark.fill")
-                                            .font(.caption2)
-                                            .foregroundStyle(.orange)
-                                    }
-                                }
-                                Text(post.title)
-                                    .font(.body.weight(.medium))
-                            }
-                        }
-                    }
-                }
-                .navigationTitle("Library")
-            }
-            .tabItem {
-                Label("Library", systemImage: "bookmark")
-            }
-            .tag(NativeTab.library)
-
-            NavigationStack {
-                List(visiblePosts.filter {
-                    searchQuery.isEmpty || $0.title.localizedCaseInsensitiveContains(searchQuery)
-                }) { post in
-                    NavigationLink {
-                        NativeThreadView(
-                            providerId: post.providerId,
-                            boardCode: post.boardCode,
-                            threadId: post.threadId,
-                            threadTitle: post.title,
-                            webUrl: post.webUrl,
-                            commentTheme: commentTheme
-                        )
-                    } label: {
-                        Text(post.title)
-                    }
-                }
-                .searchable(text: $searchQuery, prompt: "Search followed boards…")
-                .navigationTitle("Search")
-            }
-            .tabItem {
-                Label("Search", systemImage: "magnifyingglass")
-            }
-            .tag(NativeTab.search)
-
-            NavigationStack {
-                NativeSettingsView(
-                    revision: gestureRevision,
-                    commentTheme: commentThemeBinding,
-                    compactMode: $compactMode
-                )
-            }
-            .tabItem {
-                Label("Settings", systemImage: "gearshape")
-            }
-            .tag(NativeTab.settings)
         }
+        .background { keyboardShortcuts }
         .onAppear {
             loadInitialData()
         }
@@ -256,6 +144,278 @@ struct NativeRootView: View {
             )
             .presentationDetents([.medium, .large])
         }
+    }
+
+    private var phoneLayout: some View {
+        TabView(selection: $selectedTab) {
+            NavigationStack {
+                postsFeedView(selectedThreadId: nil)
+            }
+            .tabItem {
+                Label(NativeTab.posts.title, systemImage: NativeTab.posts.icon)
+            }
+            .tag(NativeTab.posts)
+
+            NavigationStack {
+                boardsView
+            }
+            .tabItem {
+                Label(NativeTab.boards.title, systemImage: NativeTab.boards.icon)
+            }
+            .tag(NativeTab.boards)
+
+            NavigationStack {
+                libraryView(selectedThreadId: nil)
+            }
+            .tabItem {
+                Label(NativeTab.library.title, systemImage: NativeTab.library.icon)
+            }
+            .tag(NativeTab.library)
+
+            NavigationStack {
+                searchView(selectedThreadId: nil)
+            }
+            .tabItem {
+                Label(NativeTab.search.title, systemImage: NativeTab.search.icon)
+            }
+            .tag(NativeTab.search)
+
+            NavigationStack {
+                settingsView
+            }
+            .tabItem {
+                Label(NativeTab.settings.title, systemImage: NativeTab.settings.icon)
+            }
+            .tag(NativeTab.settings)
+        }
+    }
+
+    private var ipadLayout: some View {
+        NavigationSplitView {
+            List(NativeTab.allCases, selection: $selectedTab) { tab in
+                Label(tab.title, systemImage: tab.icon)
+                    .tag(tab)
+            }
+            .navigationTitle("Orbin")
+            .listStyle(.sidebar)
+        } content: {
+            switch selectedTab {
+            case .posts:
+                postsFeedView(selectedThreadId: $selectedThreadId)
+            case .boards:
+                boardsView
+            case .library:
+                libraryView(selectedThreadId: $selectedThreadId)
+            case .search:
+                searchView(selectedThreadId: $selectedThreadId)
+            case .settings:
+                settingsView
+            }
+        } detail: {
+            if let selectedPost = feedPosts.first(where: { $0.id == selectedThreadId }) {
+                NativeThreadView(
+                    providerId: selectedPost.providerId,
+                    boardCode: selectedPost.boardCode,
+                    threadId: selectedPost.threadId,
+                    threadTitle: selectedPost.title,
+                    webUrl: selectedPost.webUrl,
+                    commentTheme: commentTheme
+                )
+                .id(selectedPost.id)
+            } else {
+                VStack(spacing: 12) {
+                    Image(systemName: "bubble.left.and.bubble.right")
+                        .font(.system(size: 48))
+                        .foregroundStyle(.secondary)
+                    Text("Select a thread to view discussion")
+                        .font(.title3.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func postsFeedView(selectedThreadId: Binding<String?>?) -> some View {
+        NativeFeedListView(
+            boardTitle: activeBoardTitle,
+            posts: visiblePosts,
+            isFavoriteBoard: activeBoardIsFavorite,
+            commentTheme: commentTheme,
+            compactMode: $compactMode,
+            sortOrder: $sortOrder,
+            selectedPostId: selectedThreadId,
+            onTapTitle: { showJumpBar = true },
+            onRefresh: { refreshFeed() },
+            onToggleFavorite: { toggleActiveFavorite() },
+            onExecuteAction: { postId, action in
+                executePostAction(postId: postId, action: action.name)
+            }
+        )
+    }
+
+    private var boardsView: some View {
+        List {
+            let favoriteBoards = boards.filter { $0.isFavorite }
+            if !favoriteBoards.isEmpty {
+                Section("Favorites") {
+                    ForEach(favoriteBoards) { board in
+                        nativeBoardRow(board)
+                    }
+                }
+            }
+            Section("All Boards") {
+                ForEach(boards) { board in
+                    nativeBoardRow(board)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("Boards")
+    }
+
+    private func libraryView(selectedThreadId: Binding<String?>?) -> some View {
+        VStack(spacing: 0) {
+            Picker("Section", selection: $librarySection) {
+                ForEach(NativeLibrarySection.allCases) { section in
+                    Text(section.rawValue).tag(section)
+                }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+
+            List(displayedLibraryPosts) { post in
+                if let selected = selectedThreadId {
+                    Button {
+                        selected.wrappedValue = post.id
+                    } label: {
+                        libraryRowContent(post: post)
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(
+                        selected.wrappedValue == post.id ?
+                            Color.accentColor.opacity(0.12) : Color.clear
+                    )
+                } else {
+                    NavigationLink {
+                        NativeThreadView(
+                            providerId: post.providerId,
+                            boardCode: post.boardCode,
+                            threadId: post.threadId,
+                            threadTitle: post.title,
+                            webUrl: post.webUrl,
+                            commentTheme: commentTheme
+                        )
+                    } label: {
+                        libraryRowContent(post: post)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Library")
+    }
+
+    private func libraryRowContent(post: NativeFeedPost) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("/\(post.boardCode)/ · \(post.siteLabel)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if post.isWatched {
+                    Image(systemName: "eye.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.blue)
+                }
+                if post.isSaved {
+                    Image(systemName: "bookmark.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.orange)
+                }
+            }
+            Text(post.title)
+                .font(.body.weight(.medium))
+        }
+    }
+
+    private func searchView(selectedThreadId: Binding<String?>?) -> some View {
+        List(visiblePosts.filter {
+            searchQuery.isEmpty || $0.title.localizedCaseInsensitiveContains(searchQuery)
+        }) { post in
+            if let selected = selectedThreadId {
+                Button {
+                    selected.wrappedValue = post.id
+                } label: {
+                    Text(post.title)
+                }
+                .buttonStyle(.plain)
+                .listRowBackground(
+                    selected.wrappedValue == post.id ?
+                        Color.accentColor.opacity(0.12) : Color.clear
+                )
+            } else {
+                NavigationLink {
+                    NativeThreadView(
+                        providerId: post.providerId,
+                        boardCode: post.boardCode,
+                        threadId: post.threadId,
+                        threadTitle: post.title,
+                        webUrl: post.webUrl,
+                        commentTheme: commentTheme
+                    )
+                } label: {
+                    Text(post.title)
+                }
+            }
+        }
+        .searchable(text: $searchQuery, prompt: "Search followed boards…")
+        .navigationTitle("Search")
+    }
+
+    private var settingsView: some View {
+        NativeSettingsView(
+            revision: gestureRevision,
+            commentTheme: commentThemeBinding,
+            compactMode: $compactMode
+        )
+    }
+
+    @ViewBuilder private var keyboardShortcuts: some View {
+        Group {
+            Button("Next Thread") { selectNextThread() }
+                .keyboardShortcut("j", modifiers: [])
+            Button("Previous Thread") { selectPreviousThread() }
+                .keyboardShortcut("k", modifiers: [])
+            Button("Refresh Feed") { refreshFeed() }
+                .keyboardShortcut("r", modifiers: .command)
+            Button("Close Thread") { selectedThreadId = nil }
+                .keyboardShortcut(.escape, modifiers: [])
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+    }
+
+    private func selectNextThread() {
+        guard !visiblePosts.isEmpty else { return }
+        if let current = selectedThreadId,
+           let idx = visiblePosts.firstIndex(where: { $0.id == current }) {
+            let nextIdx = min(idx + 1, visiblePosts.count - 1)
+            selectedThreadId = visiblePosts[nextIdx].id
+        } else {
+            selectedThreadId = visiblePosts.first?.id
+        }
+    }
+
+    private func selectPreviousThread() {
+        guard !visiblePosts.isEmpty else { return }
+        if let current = selectedThreadId,
+           let idx = visiblePosts.firstIndex(where: { $0.id == current }) {
+            let prevIdx = max(idx - 1, 0)
+            selectedThreadId = visiblePosts[prevIdx].id
+        } else {
+            selectedThreadId = visiblePosts.last?.id
+        }
+    }
     }
 
     private var activeBoardIsFavorite: Bool? {
@@ -469,118 +629,81 @@ private struct NativeFeedListView: View {
     let commentTheme: NativeCommentTheme
     @Binding var compactMode: Bool
     @Binding var sortOrder: NativeSortOrder
+    var selectedPostId: Binding<String?>? = nil
     let onTapTitle: () -> Void
     let onRefresh: () -> Void
     let onToggleFavorite: () -> Void
     let onExecuteAction: (String, NativeGestureAction) -> Void
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
     var body: some View {
-        List(posts) { post in
-            NavigationLink {
-                NativeThreadView(
-                    providerId: post.providerId,
-                    boardCode: post.boardCode,
-                    threadId: post.threadId,
-                    threadTitle: post.title,
-                    webUrl: post.webUrl,
-                    commentTheme: commentTheme
-                )
-            } label: {
-                if compactMode {
-                    HStack(alignment: .top, spacing: 10) {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color.accentColor.opacity(0.14))
-                            .frame(width: 52, height: 52)
-                            .overlay {
-                                Text("/\(post.boardCode)/")
-                                    .font(.caption2.weight(.bold))
-                                    .foregroundStyle(Color.accentColor)
-                            }
-                            .overlay { NativeFeedThumbnail(url: post.thumbnailUrl) }
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(post.title)
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(2)
-                            HStack(spacing: 8) {
-                                Text(post.siteLabel)
-                                Label("\(post.replyCount)", systemImage: "bubble.right")
-                                Label("\(post.fileCount)", systemImage: "photo")
-                                Spacer()
-                                if post.isUnread { NativeUnreadDot() }
-                                Text(post.timeLabel)
-                            }
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.vertical, 2)
-                } else {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 6) {
-                            Text("/\(post.boardCode)/")
-                                .font(.caption.weight(.bold))
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .background(Capsule().fill(Color.accentColor.opacity(0.14)))
-                                .foregroundStyle(Color.accentColor)
-                            Text("· \(post.siteLabel)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            if post.isUnread { NativeUnreadDot() }
-                            if post.isWatched {
-                                Image(systemName: "eye.fill").font(.caption).foregroundStyle(Color.accentColor)
-                            }
-                            if post.isSaved {
-                                Image(systemName: "bookmark.fill").font(.caption).foregroundStyle(.orange)
-                            }
-                            Text(post.timeLabel)
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
-                        }
-                        HStack(alignment: .top, spacing: 10) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text(post.title)
-                                    .font(.body.weight(.semibold))
-                                    .lineLimit(3)
-                                if !post.excerpt.isEmpty {
-                                    Text(post.excerpt)
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(2)
+        Group {
+            if horizontalSizeClass == .regular {
+                ScrollView {
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: 280), spacing: 12)],
+                        spacing: 12
+                    ) {
+                        ForEach(posts) { post in
+                            feedCard(post)
+                                .padding(12)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(
+                                            selectedPostId?.wrappedValue == post.id ?
+                                                Color.accentColor.opacity(0.12) :
+                                                Color(uiColor: .secondarySystemGroupedBackground)
+                                        )
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .stroke(
+                                            selectedPostId?.wrappedValue == post.id ?
+                                                Color.accentColor : Color.clear,
+                                            lineWidth: 2
+                                        )
+                                )
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    selectedPostId?.wrappedValue = post.id
                                 }
-                            }
-                            Spacer(minLength: 0)
-                            if post.thumbnailUrl != nil {
-                                NativeFeedThumbnail(url: post.thumbnailUrl)
-                                    .frame(width: 72, height: 72)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            }
+                                .modifier(NativeRowSwipe(isReply: false) { onExecuteAction(post.id, $0) })
+                                .contextMenu {
+                                    NativeContextMenuItems(isReply: false, hasMedia: false) {
+                                        onExecuteAction(post.id, $0)
+                                    }
+                                } preview: {
+                                    NativeFeedPreview(post: post)
+                                }
                         }
-                        HStack(spacing: 16) {
-                            Label("\(post.replyCount)", systemImage: "bubble.right")
-                            Label("\(post.fileCount)", systemImage: "photo")
-                            Spacer()
-                            Image(systemName: post.isSaved ? "bookmark.fill" : "bookmark")
-                                .foregroundStyle(post.isSaved ? .orange : .secondary)
-                            Image(systemName: post.isWatched ? "eye.fill" : "eye")
-                                .foregroundStyle(post.isWatched ? Color.accentColor : .secondary)
-                        }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                     }
-                    .padding(.vertical, 6)
+                    .padding(12)
                 }
-            }
-            .modifier(NativeRowSwipe(isReply: false) { onExecuteAction(post.id, $0) })
-            .contextMenu {
-                NativeContextMenuItems(isReply: false, hasMedia: false) { onExecuteAction(post.id, $0) }
-            } preview: {
-                NativeFeedPreview(post: post)
+            } else {
+                List(posts) { post in
+                    NavigationLink {
+                        NativeThreadView(
+                            providerId: post.providerId,
+                            boardCode: post.boardCode,
+                            threadId: post.threadId,
+                            threadTitle: post.title,
+                            webUrl: post.webUrl,
+                            commentTheme: commentTheme
+                        )
+                    } label: {
+                        feedCard(post)
+                    }
+                    .modifier(NativeRowSwipe(isReply: false) { onExecuteAction(post.id, $0) })
+                    .contextMenu {
+                        NativeContextMenuItems(isReply: false, hasMedia: false) { onExecuteAction(post.id, $0) }
+                    } preview: {
+                        NativeFeedPreview(post: post)
+                    }
+                }
+                .listStyle(.plain)
             }
         }
-        .listStyle(.plain)
         .nativeStatusBarReturn()
         .refreshable { onRefresh() }
         .navigationBarTitleDisplayMode(.inline)
@@ -638,6 +761,96 @@ private struct NativeFeedListView: View {
                     Image(systemName: "ellipsis.circle")
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func feedCard(_ post: NativeFeedPost) -> some View {
+        if compactMode {
+            HStack(alignment: .top, spacing: 10) {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.accentColor.opacity(0.14))
+                    .frame(width: 52, height: 52)
+                    .overlay {
+                        Text("/\(post.boardCode)/")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .overlay { NativeFeedThumbnail(url: post.thumbnailUrl) }
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(post.title)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(2)
+                    HStack(spacing: 8) {
+                        Text(post.siteLabel)
+                        Label("\(post.replyCount)", systemImage: "bubble.right")
+                        Label("\(post.fileCount)", systemImage: "photo")
+                        Spacer()
+                        if post.isUnread { NativeUnreadDot() }
+                        Text(post.timeLabel)
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 2)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Text("/\(post.boardCode)/")
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                        .foregroundStyle(Color.accentColor)
+                    Text("· \(post.siteLabel)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    if post.isUnread { NativeUnreadDot() }
+                    if post.isWatched {
+                        Image(systemName: "eye.fill").font(.caption).foregroundStyle(Color.accentColor)
+                    }
+                    if post.isSaved {
+                        Image(systemName: "bookmark.fill").font(.caption).foregroundStyle(.orange)
+                    }
+                    Text(post.timeLabel)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(post.title)
+                            .font(.body.weight(.semibold))
+                            .lineLimit(3)
+                        if !post.excerpt.isEmpty {
+                            Text(post.excerpt)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if post.thumbnailUrl != nil {
+                        NativeFeedThumbnail(url: post.thumbnailUrl)
+                            .frame(width: 72, height: 72)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                }
+                HStack(spacing: 16) {
+                    Label("\(post.replyCount)", systemImage: "bubble.right")
+                    Label("\(post.fileCount)", systemImage: "photo")
+                    Spacer()
+                    Image(systemName: post.isSaved ? "bookmark.fill" : "bookmark")
+                        .foregroundStyle(post.isSaved ? .orange : .secondary)
+                    Image(systemName: post.isWatched ? "eye.fill" : "eye")
+                        .foregroundStyle(post.isWatched ? Color.accentColor : .secondary)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 6)
         }
     }
 }

@@ -322,11 +322,11 @@ data class AppSettings(
      */
     val swipeSettings: SwipeSettings = SwipeSettings.Default,
     /**
-     * iOS only: show the native SwiftUI reader instead of the Compose one. Off by default until the
-     * native reader matches the Compose one on every policy it must keep (lock, filters, DNS, links).
+     * iOS only: show the native SwiftUI reader instead of the Compose one. Enabled by default with
+     * the completion of the native reader redesign (matching every policy: lock, filters, DNS, links).
      * Android has a single UI and does not read this.
      */
-    val usePlatformNativeUi: Boolean = false,
+    val usePlatformNativeUi: Boolean = true,
     /**
      * Android reader preferences from the remaining settings screens (general, feed layout,
      * posts, filters, history, links, data-saving and animations). Persisted as one snapshot.
