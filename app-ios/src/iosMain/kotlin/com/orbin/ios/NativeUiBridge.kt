@@ -15,8 +15,6 @@ import com.orbin.core.model.ThreadKey
 import com.orbin.domain.link.LinkPolicy
 import com.orbin.uinext.components.NextPlatform
 import com.orbin.uinext.components.NextTheme
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,7 +24,6 @@ import kotlinx.coroutines.sync.withPermit
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSData
 import platform.Foundation.NSURL
-import platform.Foundation.create
 import platform.UIKit.UIApplication
 import platform.UIKit.UIColor
 import platform.UIKit.UIModalPresentationFullScreen
@@ -67,7 +64,7 @@ object NativeUiMedia {
         ensureNativeUiAppStarted()
         val job =
             AppGraph.scope.launch(Dispatchers.Main) {
-                if (systemLoadPermitted(url)) {
+                if (SystemMediaPolicy.permits(url)) {
                     onUpdate(NativePlaybackState.ready(url))
                     return@launch
                 }
@@ -93,7 +90,7 @@ object NativeUiMedia {
         playableUrl: String,
         muted: Boolean,
     ): NativeWebMPlayer? {
-        if (!systemLoadPermitted(playableUrl)) return null
+        if (!SystemMediaPolicy.permits(playableUrl)) return null
         return NativeWebMPlayer(playableUrl, muted)
     }
 
@@ -108,7 +105,7 @@ object NativeUiMedia {
                 val data =
                     safe?.let {
                         try {
-                            ktorMediaFetch(AppGraph.client)(it) { _, _ -> }.toNSData()
+                            ktorMediaFetch(AppGraph.client)(it) { _, _ -> }.takeIf(ByteArray::isNotEmpty)?.toNSData()
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (
@@ -286,9 +283,4 @@ internal object NativeUiThreads {
     }
 
     fun get(key: ThreadKey): Thread? = threads.value[key]
-}
-
-private fun ByteArray.toNSData(): NSData? {
-    if (isEmpty()) return null
-    return usePinned { NSData.create(bytes = it.addressOf(0), length = size.toULong()) }
 }
