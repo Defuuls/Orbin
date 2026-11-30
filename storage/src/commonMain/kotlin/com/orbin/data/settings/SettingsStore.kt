@@ -13,6 +13,7 @@ import com.orbin.core.model.AndroidReaderSettings
 import com.orbin.core.model.ApolloSwipeConfig
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
+import com.orbin.core.model.CardAutoplayMode
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.DEFAULT_VIDEO_CACHE_MEGABYTES
 import com.orbin.core.model.DEFAULT_WIDE_FEED_COLUMNS
@@ -248,6 +249,18 @@ class SettingsStore(
         edit { it[Keys.dimScreen] = enabled }
     }
 
+    override suspend fun setMarkReadOnScroll(enabled: Boolean) {
+        edit { it[Keys.markReadOnScroll] = enabled }
+    }
+
+    override suspend fun setPeekMediaOnLongPress(enabled: Boolean) {
+        edit { it[Keys.peekMediaOnLongPress] = enabled }
+    }
+
+    override suspend fun setCardAutoplay(mode: CardAutoplayMode) {
+        edit { it[Keys.cardAutoplay] = mode.name }
+    }
+
     override suspend fun setNightSchedule(schedule: NightSchedule) {
         edit { it[Keys.nightSchedule] = playbackJson.encodeToString(schedule) }
     }
@@ -380,10 +393,11 @@ class SettingsStore(
             hideBarsOnScroll = this[Keys.hideBarsOnScroll] ?: false,
             backOpensDrawer = this[Keys.backOpensDrawer] ?: false,
             dimScreen = this[Keys.dimScreen] ?: false,
-            apolloSwipeConfig =
-                this[Keys.apolloSwipeConfig]?.let { encoded ->
-                    runCatching { playbackJson.decodeFromString<ApolloSwipeConfig>(encoded) }.getOrNull()
-                } ?: ApolloSwipeConfig(),
+            markReadOnScroll = this[Keys.markReadOnScroll] ?: false,
+            peekMediaOnLongPress = this[Keys.peekMediaOnLongPress] ?: true,
+            cardAutoplay =
+                CardAutoplayMode.entries.firstOrNull { it.name == this[Keys.cardAutoplay] } ?: CardAutoplayMode.NEVER,
+            apolloSwipeConfig = storedApolloSwipeConfig() ?: ApolloSwipeConfig(),
             swipeSettings = swipeSettings(),
             androidReader = androidReaderSettings(),
         ).withLook(this)
@@ -397,6 +411,12 @@ class SettingsStore(
             savedThemes = prefs.decoded<List<String>>(Keys.savedThemes) ?: emptyList(),
         )
 
+    /** The saved four-slot swipe configuration, or null when none is saved or it can't be read. */
+    private fun Preferences.storedApolloSwipeConfig(): ApolloSwipeConfig? =
+        this[Keys.apolloSwipeConfig]?.let { encoded ->
+            runCatching { playbackJson.decodeFromString<ApolloSwipeConfig>(encoded) }.getOrNull()
+        }
+
     /** A JSON-encoded value, or null when it is missing or does not read. */
     private inline fun <reified T> Preferences.decoded(key: Preferences.Key<String>): T? =
         this[key]?.let { encoded -> runCatching { playbackJson.decodeFromString<T>(encoded) }.getOrNull() }
@@ -405,11 +425,7 @@ class SettingsStore(
     private fun Preferences.swipeSettings(): SwipeSettings =
         this[Keys.swipeSettings]?.let { encoded ->
             runCatching { playbackJson.decodeFromString<SwipeSettings>(encoded) }.getOrNull()
-        } ?: migrateSwipeSettings(
-            this[Keys.apolloSwipeConfig]?.let { encoded ->
-                runCatching { playbackJson.decodeFromString<ApolloSwipeConfig>(encoded) }.getOrNull()
-            },
-        )
+        } ?: migrateSwipeSettings(storedApolloSwipeConfig())
 
     private fun Preferences.androidReaderSettings(): AndroidReaderSettings =
         this[Keys.androidReaderSettings]?.let { encoded ->
@@ -467,6 +483,9 @@ class SettingsStore(
         val hideBarsOnScroll = booleanPreferencesKey("hide_bars_on_scroll")
         val backOpensDrawer = booleanPreferencesKey("back_opens_drawer")
         val dimScreen = booleanPreferencesKey("dim_screen")
+        val markReadOnScroll = booleanPreferencesKey("mark_read_on_scroll")
+        val peekMediaOnLongPress = booleanPreferencesKey("peek_media_on_long_press")
+        val cardAutoplay = stringPreferencesKey("card_autoplay")
         val nightSchedule = stringPreferencesKey("night_schedule")
         val customColor = longPreferencesKey("custom_color_argb")
         val readerFonts = stringPreferencesKey("reader_fonts")

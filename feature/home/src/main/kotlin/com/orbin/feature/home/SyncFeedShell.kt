@@ -42,6 +42,7 @@ import com.orbin.core.model.SyncFabAction
 import com.orbin.core.model.SyncNavigationStyle
 import com.orbin.core.model.SyncViewMode
 import com.orbin.core.model.sequentialStage
+import com.orbin.uisync.components.FeedCardOptions
 import com.orbin.uisync.components.SyncBottomBar
 import com.orbin.uisync.components.SyncDestination
 import com.orbin.uisync.components.SyncDrawerBoardRow
@@ -103,6 +104,9 @@ fun SyncFeedShell(
     onOpenDownloads: (() -> Unit)? = null,
     onSort: (() -> Unit)? = null,
     onOpenBrowser: (() -> Unit)? = null,
+    cardOptions: FeedCardOptions = FeedCardOptions(),
+    peekSlot: (@Composable (SyncFeedItem, Modifier) -> Unit)? = null,
+    boardIconSlot: (@Composable (SyncFeedItem, Modifier) -> Unit)? = null,
 ) {
     val bars = rememberSyncBarsOnScroll(hideBarsOnScroll, toolbarQuickReturn)
     val scope = rememberCoroutineScope()
@@ -258,6 +262,9 @@ fun SyncFeedShell(
                         pagerState = pagerState,
                         thumbnailSlot = thumbnailSlot,
                         chrome = chrome,
+                        options = cardOptions,
+                        peekSlot = peekSlot,
+                        boardIconSlot = boardIconSlot,
                     )
                 }
             }

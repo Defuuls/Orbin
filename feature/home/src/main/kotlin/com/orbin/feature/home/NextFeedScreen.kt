@@ -9,9 +9,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -23,11 +25,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbin.core.model.CatalogThread
 import com.orbin.core.model.FeedSort
+import com.orbin.core.model.HistoryEntry
 import com.orbin.core.model.HomeFeedMode
 import com.orbin.core.model.MediaAttachment
 import com.orbin.core.model.MediaType
 import com.orbin.core.model.ThreadKey
+import com.orbin.core.model.ThreadStats
 import com.orbin.core.model.activityMillis
+import com.orbin.core.model.allowsOnNetwork
 import com.orbin.core.model.comparator
 import com.orbin.core.model.effectiveSharpPreviews
 import com.orbin.core.model.isWideWindow
@@ -36,16 +41,23 @@ import com.orbin.core.reader.boardLabel
 import com.orbin.core.reader.threadRowId
 import com.orbin.core.ui.date.formatRelativeTime
 import com.orbin.media.image.MediaThumbnail
+import com.orbin.media.share.sharePostImage
+import com.orbin.uinext.components.BoardIcon
 import com.orbin.uinext.components.FeedRow
 import com.orbin.uinext.components.NextPullToRefresh
 import com.orbin.uinext.components.sourceLabel
+import com.orbin.uisync.components.FeedCardOptions
+import com.orbin.uisync.components.LocalInlinePlayingPost
 import com.orbin.uisync.theme.ReaderTheme
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
 
 private const val RELATIVE_TIME_TICK_MS = 60_000L
+private val BOARD_ICON_SIZE = 28.dp
 
 @Composable
 @Suppress("UnusedParameter")
@@ -248,6 +260,9 @@ fun NextFeedScreen(
                                 hasMedia = row.hasPreview,
                                 mediaAspectRatio = if (row.mediaAspectRatio > 0f) row.mediaAspectRatio else 4f / 3f,
                                 mediaLabel = row.mediaLabel,
+                                isSticky = entry?.stats?.isSticky == true,
+                                isClosed = entry?.stats?.isClosed == true,
+                                isArchived = entry?.stats?.isArchived == true,
                             )
                         }
                     list.toImmutableList()
@@ -272,8 +287,62 @@ fun NextFeedScreen(
                 }
             val visibleItems =
                 remember(syncItems, settings) { syncItems.filterAllowed(settings).toImmutableList() }
+            val shareScope = rememberCoroutineScope()
+            val autoplay = settings.cardAutoplay.allowsOnNetwork(isMetered, isDataSaver)
+            val cardOptions =
+                FeedCardOptions(
+                    autoplay = autoplay,
+                    peek = settings.peekMediaOnLongPress,
+                    onScrolledPast =
+                        if (settings.markReadOnScroll) {
+                            { ids ->
+                                val now = System.currentTimeMillis()
+                                viewModel.markScrolledPastRead(
+                                    ids.mapNotNull(byId::get).map { entry ->
+                                        HistoryEntry(
+                                            key = entry.key,
+                                            title = entry.title,
+                                            thumbnailUrl = entry.attachment?.thumbnailUrl,
+                                            lastVisitedMillis = now,
+                                        )
+                                    },
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                    onShareImage = { id, image ->
+                        byId[id]?.let { entry ->
+                            shareScope.launch {
+                                runCatching { sharePostImage(context, image.asAndroidBitmap(), entry.title) }
+                                    .onFailure { if (it is CancellationException) throw it }
+                            }
+                        }
+                    },
+                )
             SyncFeedShell(
                 title = "Home",
+                cardOptions = cardOptions,
+                peekSlot = { item, peekModifier ->
+                    byId[item.id]?.attachment?.let { attachment ->
+                        MediaThumbnail(
+                            attachment,
+                            fullResolution = true,
+                            contentScale = ContentScale.Fit,
+                            showPlayBadge = false,
+                            cornerRadius = 0.dp,
+                            modifier = peekModifier,
+                        )
+                    }
+                },
+                boardIconSlot = { item, iconModifier ->
+                    BoardIcon(
+                        siteId = item.siteLabel,
+                        boardId = item.boardCode,
+                        modifier = iconModifier,
+                        size = BOARD_ICON_SIZE,
+                    )
+                },
                 items = visibleItems,
                 drawerBoards = drawerBoards,
                 viewMode = settings.syncViewMode,
@@ -309,6 +378,8 @@ fun NextFeedScreen(
                                     sizeBytes = attachment.sizeBytes,
                                 ),
                             contentScale = ContentScale.Crop,
+                            // Only the card in view plays, muted, and only when autoplay allows it.
+                            playing = LocalInlinePlayingPost.current == item.id,
                             cornerRadius = 0.dp,
                             modifier = thumbModifier,
                         )
@@ -419,6 +490,7 @@ internal data class FeedEntry(
     val attachment: MediaAttachment?,
     val activityMillis: Long,
     val row: FeedRow,
+    val stats: ThreadStats = ThreadStats(),
 )
 
 internal fun feedEntries(
@@ -473,6 +545,7 @@ private fun CatalogThread.toEntry(
         title = title,
         attachment = preview,
         activityMillis = activityMillis,
+        stats = stats,
         row =
             FeedRow(
                 id = threadRowId(key.provider.value, key.board.value, key.thread.value),

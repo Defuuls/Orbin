@@ -102,6 +102,9 @@ data class SyncFeedItem(
     val hasMedia: Boolean = false,
     val mediaAspectRatio: Float = DEFAULT_MEDIA_ASPECT_RATIO,
     val mediaLabel: String = "",
+    val isSticky: Boolean = false,
+    val isClosed: Boolean = false,
+    val isArchived: Boolean = false,
 )
 
 @Immutable
@@ -133,6 +136,11 @@ fun SyncFeedCollection(
     thumbnailSlot: @Composable (item: SyncFeedItem, modifier: Modifier) -> Unit,
     modifier: Modifier = Modifier,
     chrome: SyncFeedChrome = SyncFeedChrome.Default,
+    options: FeedCardOptions = FeedCardOptions(),
+    /** The large picture shown while a card's media is held; peeking needs it and [FeedCardOptions.peek]. */
+    peekSlot: (@Composable (item: SyncFeedItem, modifier: Modifier) -> Unit)? = null,
+    /** The board's icon, drawn beside the header on Slides. */
+    boardIconSlot: (@Composable (item: SyncFeedItem, modifier: Modifier) -> Unit)? = null,
 ) {
     CompositionLocalProvider(LocalSyncFeedChrome provides chrome) {
         SyncFeedCollectionBody(
@@ -147,6 +155,9 @@ fun SyncFeedCollection(
             thumbnailSlot = thumbnailSlot,
             modifier = modifier,
             chrome = chrome,
+            options = options,
+            peekSlot = peekSlot,
+            boardIconSlot = boardIconSlot,
         )
     }
 }
@@ -164,12 +175,31 @@ private fun SyncFeedCollectionBody(
     thumbnailSlot: @Composable (item: SyncFeedItem, modifier: Modifier) -> Unit,
     modifier: Modifier,
     chrome: SyncFeedChrome,
+    options: FeedCardOptions,
+    peekSlot: (@Composable (item: SyncFeedItem, modifier: Modifier) -> Unit)?,
+    boardIconSlot: (@Composable (item: SyncFeedItem, modifier: Modifier) -> Unit)?,
 ) {
     var menuFor by remember { mutableStateOf<String?>(null) }
+    var captureFor by remember { mutableStateOf<String?>(null) }
+    var peeking by remember { mutableStateOf<SyncFeedItem?>(null) }
     val cardCallbacks = callbacks.copy(onLongPress = { menuFor = it })
+    val onPeek: ((SyncFeedItem, Boolean) -> Unit)? =
+        if (options.peek && peekSlot != null) {
+            { item, held -> peeking = if (held) item else null }
+        } else {
+            null
+        }
+    val shareImage = options.onShareImage
     val withMenu: @Composable (SyncFeedItem, @Composable () -> Unit) -> Unit = { item, card ->
         Box {
-            card()
+            CardCapture(
+                capturing = captureFor == item.id,
+                onCaptured = { image ->
+                    captureFor = null
+                    if (image != null) shareImage?.invoke(item.id, image)
+                },
+                content = card,
+            )
             SyncPostMenu(
                 expanded = menuFor == item.id,
                 kinds = swipe.menu,
@@ -178,9 +208,58 @@ private fun SyncFeedCollectionBody(
                     menuFor = null
                     callbacks.run(SyncSwipeOutcome.Run(kind), item.id)
                 },
+                onShareImage =
+                    shareImage?.let {
+                        {
+                            menuFor = null
+                            captureFor = item.id
+                        }
+                    },
             )
         }
     }
+    FeedScrollEffects(items, style, options, listState, gridState, pagerState)
+    val playing = rememberInlinePlayingPost(items, style, options.autoplay, listState, pagerState)
+    Box(modifier = modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalInlinePlayingPost provides playing) {
+            FeedLayout(
+                items = items,
+                style = style,
+                callbacks = callbacks,
+                cardCallbacks = cardCallbacks,
+                swipe = swipe,
+                contentPadding = contentPadding,
+                listState = listState,
+                gridState = gridState,
+                pagerState = pagerState,
+                thumbnailSlot = thumbnailSlot,
+                onPeek = onPeek,
+                boardIconSlot = boardIconSlot,
+                withMenu = withMenu,
+            )
+        }
+        val held = peeking
+        if (held != null && peekSlot != null) MediaPeekOverlay(held, peekSlot)
+    }
+}
+
+@Composable
+@Suppress("LongParameterList")
+private fun FeedLayout(
+    items: ImmutableList<SyncFeedItem>,
+    style: SyncFeedStyle,
+    callbacks: SyncFeedCallbacks,
+    cardCallbacks: SyncFeedCallbacks,
+    swipe: SyncPostSwipe,
+    contentPadding: PaddingValues,
+    listState: LazyListState,
+    gridState: LazyGridState,
+    pagerState: PagerState,
+    thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    onPeek: ((SyncFeedItem, Boolean) -> Unit)?,
+    boardIconSlot: (@Composable (SyncFeedItem, Modifier) -> Unit)?,
+    withMenu: @Composable (SyncFeedItem, @Composable () -> Unit) -> Unit,
+) {
     when (style) {
         SyncFeedStyle.SLIDES -> {
             HorizontalPager(
@@ -201,6 +280,8 @@ private fun SyncFeedCollectionBody(
                             item = item,
                             callbacks = cardCallbacks,
                             thumbnailSlot = thumbnailSlot,
+                            onPeek = onPeek,
+                            boardIconSlot = boardIconSlot,
                         )
                     }
                 }
@@ -220,7 +301,7 @@ private fun SyncFeedCollectionBody(
                     ),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize(),
             ) {
                 items(items, key = { it.id }) { item ->
                     withMenu(item) {
@@ -228,6 +309,7 @@ private fun SyncFeedCollectionBody(
                             item = item,
                             callbacks = cardCallbacks,
                             thumbnailSlot = thumbnailSlot,
+                            onPeek = onPeek,
                         )
                     }
                 }
@@ -249,7 +331,7 @@ private fun SyncFeedCollectionBody(
                 ) {
                     items(items, key = { it.id }) { item ->
                         val rowContent: @Composable () -> Unit = {
-                            SyncFeedRow(style, item, cardCallbacks, thumbnailSlot)
+                            SyncFeedRow(style, item, cardCallbacks, thumbnailSlot, onPeek)
                         }
                         withMenu(item) {
                             SyncPostSwipeRow(
@@ -341,16 +423,17 @@ private fun SyncFeedRow(
     item: SyncFeedItem,
     callbacks: SyncFeedCallbacks,
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    onPeek: ((SyncFeedItem, Boolean) -> Unit)? = null,
 ) {
     when (style) {
         SyncFeedStyle.CARDS ->
-            SyncFullCard(item, fullHeight = false, callbacks, thumbnailSlot)
+            SyncFullCard(item, fullHeight = false, callbacks, thumbnailSlot, onPeek = onPeek)
         SyncFeedStyle.FULL_HEIGHT_CARDS ->
-            SyncFullCard(item, fullHeight = true, callbacks, thumbnailSlot)
+            SyncFullCard(item, fullHeight = true, callbacks, thumbnailSlot, onPeek = onPeek)
         SyncFeedStyle.COMPACT ->
-            SyncCompactRow(item, dense = true, callbacks, thumbnailSlot)
+            SyncCompactRow(item, dense = true, callbacks, thumbnailSlot, onPeek = onPeek)
         SyncFeedStyle.LIST ->
-            SyncCompactRow(item, dense = false, callbacks, thumbnailSlot)
+            SyncCompactRow(item, dense = false, callbacks, thumbnailSlot, onPeek = onPeek)
         SyncFeedStyle.SLIDES, SyncFeedStyle.SMALLER_CARDS ->
             SyncSmallCard(item, callbacks, thumbnailSlot)
     }
@@ -382,6 +465,7 @@ private fun SyncFullCard(
     fullHeight: Boolean,
     callbacks: SyncFeedCallbacks,
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    onPeek: ((SyncFeedItem, Boolean) -> Unit)? = null,
 ) {
     val chrome = LocalSyncFeedChrome.current
     Card(
@@ -414,7 +498,6 @@ private fun SyncFullCard(
                         SyncTypeBadge(item)
                     }
                 }
-            }
             if (chrome.imageAboveTitle) mediaBlock()
             SyncSelectableTitle(item, maxLines = if (chrome.singleLineTitles) 1 else 3)
             if (!chrome.imageAboveTitle) mediaBlock()
@@ -433,6 +516,8 @@ private fun SyncSlideCard(
     item: SyncFeedItem,
     callbacks: SyncFeedCallbacks,
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    onPeek: ((SyncFeedItem, Boolean) -> Unit)? = null,
+    boardIconSlot: (@Composable (SyncFeedItem, Modifier) -> Unit)? = null,
 ) {
     val chrome = LocalSyncFeedChrome.current
     Card(
@@ -447,7 +532,7 @@ private fun SyncSlideCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            SyncCardHeader(item)
+            SyncCardHeader(item, leading = boardIconSlot)
             if (!chrome.imageAboveTitle) {
                 Text(
                     text = item.title,
@@ -466,7 +551,10 @@ private fun SyncSlideCard(
                             .padding(horizontal = if (chrome.fullWidth) 0.dp else 12.dp)
                             .clip(MaterialTheme.shapes.medium)
                             .then(if (chrome.dimViewedImages && item.isRead) Modifier.alpha(0.45f) else Modifier)
-                            .clickable { callbacks.onOpenMedia(item.id) },
+                            .mediaGestures(
+                                onTap = { callbacks.onOpenMedia(item.id) },
+                                onPeek = onPeek?.let { peek -> { held -> peek(item, held) } },
+                            ),
                 ) {
                     ChromeThumbnail(item, Modifier.fillMaxSize(), thumbnailSlot)
                     SyncTypeBadge(item)
@@ -510,6 +598,7 @@ private fun SyncSmallCard(
     item: SyncFeedItem,
     callbacks: SyncFeedCallbacks,
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    onPeek: ((SyncFeedItem, Boolean) -> Unit)? = null,
 ) {
     val chrome = LocalSyncFeedChrome.current
     Card(
@@ -531,18 +620,25 @@ private fun SyncSmallCard(
                             .fillMaxWidth()
                             .aspectRatio(4f / 3f)
                             .then(if (chrome.dimViewedImages && item.isRead) Modifier.alpha(0.45f) else Modifier)
-                            .clickable { callbacks.onOpenMedia(item.id) },
+                            .mediaGestures(
+                                onTap = { callbacks.onOpenMedia(item.id) },
+                                onPeek = onPeek?.let { peek -> { held -> peek(item, held) } },
+                            ),
                 ) {
                     ChromeThumbnail(item, Modifier.fillMaxSize(), thumbnailSlot)
                     SyncTypeBadge(item)
                 }
             }
             Column(modifier = Modifier.padding(10.dp)) {
-                Text(
-                    text = "/${item.boardCode}/",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "/${item.boardCode}/",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ThreadStatusIcons(item)
+                }
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -566,6 +662,7 @@ private fun SyncCompactRow(
     dense: Boolean,
     callbacks: SyncFeedCallbacks,
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    onPeek: ((SyncFeedItem, Boolean) -> Unit)? = null,
 ) {
     val chrome = LocalSyncFeedChrome.current
     val thumbSize = if (dense) 56.dp else 72.dp
@@ -594,7 +691,10 @@ private fun SyncCompactRow(
                                 .size(thumbSize)
                                 .clip(RoundedCornerShape(10.dp))
                                 .then(if (chrome.dimViewedImages && item.isRead) Modifier.alpha(0.45f) else Modifier)
-                                .clickable { callbacks.onOpenMedia(item.id) },
+                                .mediaGestures(
+                                    onTap = { callbacks.onOpenMedia(item.id) },
+                                    onPeek = onPeek?.let { peek -> { held -> peek(item, held) } },
+                                ),
                     ) {
                         ChromeThumbnail(item, Modifier.fillMaxSize(), thumbnailSlot)
                         SyncTypeBadge(item)
@@ -604,11 +704,14 @@ private fun SyncCompactRow(
             }
             if (!chrome.thumbnailAlignRight) thumb()
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "/${item.boardCode}/ · ${item.timeLabel}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "/${item.boardCode}/ · ${item.timeLabel}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ThreadStatusIcons(item, Modifier.padding(start = 6.dp))
+                }
                 val rowTitleColor =
                     if (item.isRead) {
                         MaterialTheme.colorScheme.onSurfaceVariant
@@ -654,7 +757,10 @@ private fun SyncCompactRow(
 }
 
 @Composable
-private fun SyncCardHeader(item: SyncFeedItem) {
+private fun SyncCardHeader(
+    item: SyncFeedItem,
+    leading: (@Composable (SyncFeedItem, Modifier) -> Unit)? = null,
+) {
     val chrome = LocalSyncFeedChrome.current
     val meta =
         buildString {
@@ -676,6 +782,10 @@ private fun SyncCardHeader(item: SyncFeedItem) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (leading != null) {
+            leading(item, Modifier.size(28.dp))
+            Spacer(Modifier.width(8.dp))
+        }
         Text(
             text = meta,
             style = MaterialTheme.typography.labelMedium,
@@ -684,6 +794,7 @@ private fun SyncCardHeader(item: SyncFeedItem) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        ThreadStatusIcons(item, Modifier.padding(horizontal = 6.dp))
         if (chrome.showNewReplyCount && item.unreadCount > 0) {
             Surface(
                 shape = RoundedCornerShape(999.dp),
