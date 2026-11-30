@@ -83,79 +83,77 @@ fun NextAllMediaContent(
     var actionsFor by remember { mutableStateOf<AllMediaItem?>(null) }
     val byId = remember(uiState.items) { uiState.items.associateBy { it.toCell().id } }
 
-    com.orbin.uisync.theme.SyncTheme {
-        // Nothing swept yet and nothing to show: the sweep itself is the content, so the progress
-        // line has no grid to sit above.
-        if (uiState.isInitialLoad) {
-            MessageScreen(
-                title = wallTitle,
-                subtitle = stringResource(R.string.next_media_sweeping, uiState.boardsTotal),
-                where = wallTitle,
-                modifier = modifier,
-            )
-            return@SyncTheme
-        }
-        if (cells.isEmpty()) {
-            MessageScreen(
-                title = wallTitle,
-                subtitle = stringResource(R.string.next_media_empty),
-                actionLabel = stringResource(R.string.next_media_rescan),
-                onAction = onRefresh,
-                where = wallTitle,
-                modifier = modifier,
-            )
-            return@SyncTheme
-        }
-        NextPullToRefresh(
-            isRefreshing = isRefreshing,
-            onRefresh = onRefresh,
-            modifier = modifier.fillMaxSize(),
-        ) {
-            MediaWallScreen(
-                scanned = uiState.boardsScanned,
-                total = uiState.boardsTotal,
-                failed = uiState.failedBoards,
-                cells = cells,
-                scanning = uiState.isScanning,
-                deepScanning = uiState.isDeepScanning,
-                deepScanned = uiState.threadsScanned,
-                deepTotal = uiState.threadsTotal,
-                showSizeControl = showSizeControl,
-                showHeader = showHeader,
-                hideRailOnScroll = hideRailOnScroll,
-                onChromeVisibleChange = onChromeVisibleChange,
-                title = title,
-                onOpenSaved = onOpenSaved,
-                onLongPress = onSave?.let { { cell -> actionsFor = byId[cell.id] } },
-                onOpen = { cell ->
-                    byId[cell.id]?.let { item ->
-                        onOpenMedia(
-                            item.key.provider.value,
-                            item.key.board.value,
-                            item.key.thread.value,
-                            item.attachment,
-                        )
-                    }
-                },
-                tile = { cell, tileModifier ->
-                    byId[cell.id]?.let { item ->
-                        MediaThumbnail(
-                            attachment = item.attachment.copy(isSpoiler = false),
-                            modifier = tileModifier,
-                            cornerRadius = 0.dp,
-                        )
-                    }
-                },
-            )
-        }
-        val pressed = actionsFor
-        if (pressed != null && onSave != null) {
-            MediaActionsMenu(
-                attachment = pressed.attachment,
-                onSave = { onSave(pressed) },
-                onDismiss = { actionsFor = null },
-            )
-        }
+    // Nothing swept yet and nothing to show: the sweep itself is the content, so the progress
+    // line has no grid to sit above.
+    if (uiState.isInitialLoad) {
+        MessageScreen(
+            title = wallTitle,
+            subtitle = stringResource(R.string.next_media_sweeping, uiState.boardsTotal),
+            where = wallTitle,
+            modifier = modifier,
+        )
+        return
+    }
+    if (cells.isEmpty()) {
+        MessageScreen(
+            title = wallTitle,
+            subtitle = stringResource(R.string.next_media_empty),
+            actionLabel = stringResource(R.string.next_media_rescan),
+            onAction = onRefresh,
+            where = wallTitle,
+            modifier = modifier,
+        )
+        return
+    }
+    NextPullToRefresh(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier.fillMaxSize(),
+    ) {
+        MediaWallScreen(
+            scanned = uiState.boardsScanned,
+            total = uiState.boardsTotal,
+            failed = uiState.failedBoards,
+            cells = cells,
+            scanning = uiState.isScanning,
+            deepScanning = uiState.isDeepScanning,
+            deepScanned = uiState.threadsScanned,
+            deepTotal = uiState.threadsTotal,
+            showSizeControl = showSizeControl,
+            showHeader = showHeader,
+            hideRailOnScroll = hideRailOnScroll,
+            onChromeVisibleChange = onChromeVisibleChange,
+            title = title,
+            onOpenSaved = onOpenSaved,
+            onLongPress = onSave?.let { { cell -> actionsFor = byId[cell.id] } },
+            onOpen = { cell ->
+                byId[cell.id]?.let { item ->
+                    onOpenMedia(
+                        item.key.provider.value,
+                        item.key.board.value,
+                        item.key.thread.value,
+                        item.attachment,
+                    )
+                }
+            },
+            tile = { cell, tileModifier ->
+                byId[cell.id]?.let { item ->
+                    MediaThumbnail(
+                        attachment = item.attachment.copy(isSpoiler = false),
+                        modifier = tileModifier,
+                        cornerRadius = 0.dp,
+                    )
+                }
+            },
+        )
+    }
+    val pressed = actionsFor
+    if (pressed != null && onSave != null) {
+        MediaActionsMenu(
+            attachment = pressed.attachment,
+            onSave = { onSave(pressed) },
+            onDismiss = { actionsFor = null },
+        )
     }
 }
 
