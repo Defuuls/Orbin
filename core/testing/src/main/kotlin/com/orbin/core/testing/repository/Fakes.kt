@@ -286,6 +286,18 @@ class FakeSettingsRepository(
         update { copy(backOpensDrawer = enabled) }
     }
 
+    override suspend fun setMarkReadOnScroll(enabled: Boolean) {
+        update { copy(markReadOnScroll = enabled) }
+    }
+
+    override suspend fun setPeekMediaOnLongPress(enabled: Boolean) {
+        update { copy(peekMediaOnLongPress = enabled) }
+    }
+
+    override suspend fun setCardAutoplay(mode: com.orbin.core.model.CardAutoplayMode) {
+        update { copy(cardAutoplay = mode) }
+    }
+
     override suspend fun setHideBarsOnScroll(enabled: Boolean) {
         update { copy(hideBarsOnScroll = enabled) }
     }

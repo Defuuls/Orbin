@@ -4,6 +4,7 @@ import com.orbin.core.model.AccentTheme
 import com.orbin.core.model.ApolloSwipeConfig
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
+import com.orbin.core.model.CardAutoplayMode
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.DohProvider
 import com.orbin.core.model.FormFactor
@@ -121,6 +122,12 @@ interface SettingsRepository {
 
     /** Saves the Android thread and reply reading options. */
     suspend fun setThreadReadingSettings(settings: com.orbin.core.model.ThreadReadingSettings) {}
+    suspend fun setMarkReadOnScroll(enabled: Boolean) {}
+
+    suspend fun setPeekMediaOnLongPress(enabled: Boolean) {}
+
+    suspend fun setCardAutoplay(mode: CardAutoplayMode) {}
+
     suspend fun setNightSchedule(schedule: com.orbin.core.model.NightSchedule) {}
 
     /** Saves a picked color (0xAARRGGBB), or null to go back to the accent theme. */

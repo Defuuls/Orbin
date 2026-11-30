@@ -9,6 +9,11 @@ All notable changes to Orbin are documented here. The format is based on
 ## [227-Anglesite] - 2026-11-30
 
 ### Added
+- Android: hold a post's picture on Home or in a board to see it large, and let go to close it (Settings → Appearance → Peek media, on by default).
+- Android: cards can play their video or GIF muted while they're the card in view: Always, Wi-Fi only or Never (Settings → Appearance → Autoplay in cards, Never by default). Playback goes through the app's own media pipeline.
+- Android: an option to mark threads read as you scroll past them on Home or in a board, while browsing history is saved (Settings → Appearance → Mark read on scroll).
+- Android: sticky, closed and archived threads show a pin, lock or archive mark on their cards, and Slides show the board's icon.
+- Android: "Share as image" in a post's long-press menu shares the card as a picture through the system share sheet.
 - Android: More Actions has a Dim screen tile that puts a dark layer over the app for reading in the dark; tap it again to turn it off.
 - Android: long-press any post on Home or in a board for a menu of actions (Watch, Save, Hide, Share, Open media), led by your swipe actions. Before, long-press only toggled Watch on large cards.
 - Android: tapping Posts while on Home scrolls back to the top, and an option makes Back on Home open your boards instead of leaving the app (Settings → Appearance → Back opens the drawer).

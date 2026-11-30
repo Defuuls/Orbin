@@ -288,6 +288,12 @@ data class AppSettings(
     val hideBarsOnScroll: Boolean = false,
     /** Android: Back on Home opens the board drawer instead of leaving the app. */
     val backOpensDrawer: Boolean = false,
+    /** Android: threads you scroll past in the feed are marked read (only while history is saved). */
+    val markReadOnScroll: Boolean = false,
+    /** Android: holding a post's picture shows it large until you let go. */
+    val peekMediaOnLongPress: Boolean = true,
+    /** Android: when the card in view plays its video or GIF, muted. */
+    val cardAutoplay: CardAutoplayMode = CardAutoplayMode.NEVER,
     /** Android: a dark layer over the whole reader, for reading in the dark (More Actions → Dim screen). */
     val dimScreen: Boolean = false,
     /** Android thread and reply reading options; see [ThreadReadingSettings]. */
