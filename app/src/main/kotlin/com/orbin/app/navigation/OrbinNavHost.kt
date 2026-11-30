@@ -39,11 +39,6 @@ import com.orbin.feature.thread.NextThreadScreen
 import com.orbin.uinext.components.LibrarySection
 import com.orbin.uinext.components.LocalOrbinNavigationAtSide
 import com.orbin.uinext.components.NextDestination
-import com.orbin.uinext.components.NextScaffold
-import com.orbin.uinext.components.OrbinBottomBar
-import com.orbin.uinext.components.ReaderAction
-import com.orbin.uinext.components.ReaderIcons
-import com.orbin.uinext.components.ReaderScaffold
 import com.orbin.uinext.components.readerKeyboardShortcuts
 
 internal const val THREAD_MEDIA_SCROLL_INDEX_KEY = "threadMediaScrollIndex"
@@ -157,10 +152,11 @@ fun OrbinNavHost(
                 destination = NextDestination.SEARCH,
                 onDestination = onDestination,
             ) { sourceOpenThread ->
-                NextScaffold(
-                    where = stringResource(R.string.nav_search),
-                    destination = NextDestination.SEARCH,
-                    onDestination = onDestination,
+                com.orbin.uisync.components.SyncScaffold(
+                    title = stringResource(R.string.nav_search),
+                    selectedDestination = com.orbin.uisync.components.SyncDestination.SEARCH,
+                    savedBadgeCount = primaryWatchedBadge() + primaryDownloadBadge(),
+                    onSelectDestination = { dest -> onDestination(dest.toNextDestination()) },
                     onBack = { navController.navigateUp() },
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
@@ -180,23 +176,19 @@ fun OrbinNavHost(
         }
 
         composable<Route.BoardMedia> { backStackEntry ->
-            ReaderScaffold(
+            com.orbin.uisync.components.SyncScaffold(
                 title = "/${backStackEntry.toRoute<Route.BoardMedia>().board}/",
                 onBack = { navController.navigateUp() },
-                actions =
-                    listOf(
-                        ReaderAction(ReaderIcons.Saved, stringResource(R.string.nav_saved)) {
-                            navController.navigateToTab(Route.Saved)
+            ) { padding ->
+                Box(Modifier.fillMaxSize().padding(padding)) {
+                    NextAllMediaScreen(
+                        title = "/${backStackEntry.toRoute<Route.BoardMedia>().board}/",
+                        onOpenMedia = { provider, board, thread, attachment ->
+                            navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
                         },
-                    ),
-            ) {
-                NextAllMediaScreen(
-                    title = "/${backStackEntry.toRoute<Route.BoardMedia>().board}/",
-                    onOpenMedia = { provider, board, thread, attachment ->
-                        navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
-                    },
-                    onOpenSaved = null,
-                )
+                        onOpenSaved = null,
+                    )
+                }
             }
         }
 
@@ -478,13 +470,34 @@ private fun PrimaryBottomBar(
     selected: NextDestination,
     onSelect: (NextDestination) -> Unit,
 ) {
-    OrbinBottomBar(
-        selected = selected,
-        onSelect = onSelect,
-        downloadBadge = primaryDownloadBadge(),
-        watchedBadge = primaryWatchedBadge(),
+    com.orbin.uisync.components.SyncBottomBar(
+        selected = selected.toSyncDestination(),
+        savedBadgeCount = primaryWatchedBadge() + primaryDownloadBadge(),
+        onSelect = { onSelect(it.toNextDestination()) },
     )
 }
+
+private fun NextDestination.toSyncDestination(): com.orbin.uisync.components.SyncDestination =
+    when (this) {
+        NextDestination.FEED -> com.orbin.uisync.components.SyncDestination.POSTS
+        NextDestination.BOARDS -> com.orbin.uisync.components.SyncDestination.BOARDS
+        NextDestination.SEARCH -> com.orbin.uisync.components.SyncDestination.SEARCH
+        NextDestination.SAVED,
+        NextDestination.WATCHED,
+        NextDestination.DOWNLOADS,
+        NextDestination.LIBRARY,
+        -> com.orbin.uisync.components.SyncDestination.SAVED
+        NextDestination.SETTINGS -> com.orbin.uisync.components.SyncDestination.SETTINGS
+    }
+
+private fun com.orbin.uisync.components.SyncDestination.toNextDestination(): NextDestination =
+    when (this) {
+        com.orbin.uisync.components.SyncDestination.POSTS -> NextDestination.FEED
+        com.orbin.uisync.components.SyncDestination.BOARDS -> NextDestination.BOARDS
+        com.orbin.uisync.components.SyncDestination.SEARCH -> NextDestination.SEARCH
+        com.orbin.uisync.components.SyncDestination.SAVED -> NextDestination.SAVED
+        com.orbin.uisync.components.SyncDestination.SETTINGS -> NextDestination.SETTINGS
+    }
 
 /** New replies on watched threads, for the Library tab. */
 @Composable

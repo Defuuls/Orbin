@@ -30,28 +30,23 @@ import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.activityMillis
 import com.orbin.core.model.comparator
 import com.orbin.core.model.isWideWindow
-import com.orbin.core.model.shouldLoadSharpPreview
 import com.orbin.core.reader.boardLabel
 import com.orbin.core.reader.threadRowId
 import com.orbin.core.ui.date.formatRelativeTime
 import com.orbin.media.image.MediaThumbnail
 import com.orbin.uinext.components.FeedRow
 import com.orbin.uinext.components.NextPullToRefresh
-import com.orbin.uinext.components.NextTheme
 import com.orbin.uinext.components.sourceLabel
-import com.orbin.uinext.screens.CatalogMode
-import com.orbin.uinext.screens.FeedScreen
-import com.orbin.uinext.screens.FeedScreenActions
-import com.orbin.uinext.screens.FeedScreenState
+import com.orbin.uisync.theme.SyncTheme
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import com.orbin.core.model.CatalogMode as StoredCatalogMode
 
 private const val RELATIVE_TIME_TICK_MS = 60_000L
 
 @Composable
+@Suppress("UnusedParameter")
 fun NextFeedScreen(
     onOpenThread: (provider: String, board: String, thread: Long, title: String) -> Unit,
     onOpenSettings: () -> Unit,
@@ -197,7 +192,6 @@ fun NextFeedScreen(
             ?.entries
             .orEmpty()
             .filter { it.key in eligibleKeys }
-    val mappingCurrent = state != null && mapped?.scope == presentationScope && mapped?.boards === state.boards
     val nowMillis by produceState(initialValue = System.currentTimeMillis()) {
         while (true) {
             delay(RELATIVE_TIME_TICK_MS)
@@ -213,130 +207,128 @@ fun NextFeedScreen(
                 entry.row.copy(bookmarked = bookmark != null, watched = bookmark?.isWatched == true)
             }
         }
-    val failedBoardCount = state?.boards?.count { it.failed } ?: 0
-    val baseSubtitle = feedSubtitle(entries.size, state?.boards?.size ?: 0)
-    val statusSubtitle =
-        when {
-            failedBoardCount > 0 -> "$baseSubtitle · ${pluralStringResource(
-                R.plurals.next_feed_failed_boards,
-                failedBoardCount,
-                failedBoardCount,
-            )}"
-            state?.stale == true -> stringResource(R.string.next_feed_stale_status, baseSubtitle)
-            else -> null
-        }
-    val loading =
-        when {
-            uiState is SubscribedFeedUiState.Error -> false
-            state == null -> true
-            entries.isEmpty() -> !mappingCurrent || state.isLoadingMore
-            else -> false
-        }
-    val emptyError = state?.errorMessage?.takeIf { mappingCurrent && entries.isEmpty() && !state.isLoadingMore }
-    NextTheme {
+    SyncTheme {
         NextPullToRefresh(
             isRefreshing = isRefreshing,
             onRefresh = viewModel::refresh,
             modifier = modifier.fillMaxSize(),
         ) {
-            if (settings.usePlatformNativeUi) {
-                val hiddenKeys by viewModel.sessionHiddenKeys.collectAsStateWithLifecycle()
-                val visibleEntries =
-                    remember(entries, hiddenKeys) {
-                        entries.filter { it.key !in hiddenKeys }
-                    }
-                val syncItems =
-                    remember(rows, byId, hiddenKeys) {
-                        val list =
-                            rows.mapNotNull { row ->
-                                val entry = byId[row.id]
-                                if (entry != null && entry.key in hiddenKeys) return@mapNotNull null
-                                val boardCode = entry?.let { it.key.board.value } ?: ""
-                                val siteLabel = entry?.let { it.key.provider.value } ?: ""
-                                val timeLabel =
-                                    entry?.let { formatRelativeTime(it.activityMillis, nowMillis).orEmpty() }
-                                        ?: row.activity
-                                com.orbin.uisync.components.SyncFeedItem(
-                                    id = row.id,
-                                    boardCode = boardCode,
-                                    siteLabel = siteLabel,
-                                    title = row.subject,
-                                    excerpt = row.excerpt,
-                                    authorLabel = row.poster,
-                                    timeLabel = timeLabel,
-                                    replyCount = row.replies,
-                                    fileCount = row.media,
-                                    unreadCount = row.unread,
-                                    isWatched = row.watched,
-                                    isSaved = row.bookmarked,
-                                    isRead = row.read,
-                                    hasMedia = row.hasPreview,
-                                    mediaAspectRatio = if (row.mediaAspectRatio > 0f) row.mediaAspectRatio else 4f / 3f,
-                                )
-                            }
-                        list.toImmutableList()
-                    }
-                val drawerBoards =
-                    remember(state?.boards) {
-                        val list =
-                            state
-                                ?.boards
-                                .orEmpty()
-                                .map { boardFeed ->
-                                    val b = boardFeed.board
-                                    com.orbin.uisync.components.SyncDrawerBoardRow(
-                                        id = "${boardFeed.providerId}/${b.id.value}",
-                                        code = b.id.value,
-                                        title = b.title,
-                                        siteLabel = boardFeed.providerId,
-                                        favorite = false,
-                                    )
-                                }
-                        list.toImmutableList()
-                    }
-                SyncFeedShell(
-                    title = "Home",
-                    items = syncItems,
-                    drawerBoards = drawerBoards,
-                    viewMode = settings.syncViewMode,
-                    navigationStyle = settings.syncNavigationStyle,
-                    fabAction = settings.syncFabAction,
-                    savedBadgeCount = activeDownloads,
-                    wideWindow = wideWindow,
-                    onCycleViewMode = viewModel::cycleSyncViewMode,
-                    onRefresh = viewModel::refresh,
-                    onHideRead = {
-                        val readKeys = visibleEntries.filter { it.row.read }.map { it.key }
-                        viewModel.hideReadThreads(readKeys)
-                    },
-                    thumbnailSlot = { item, thumbModifier ->
-                        byId[item.id]?.attachment?.let { attachment ->
-                            MediaThumbnail(
-                                attachment.copy(isSpoiler = false),
-                                contentScale = ContentScale.Crop,
-                                cornerRadius = 0.dp,
-                                modifier = thumbModifier,
+            val hiddenKeys by viewModel.sessionHiddenKeys.collectAsStateWithLifecycle()
+            val visibleEntries =
+                remember(entries, hiddenKeys) {
+                    entries.filter { it.key !in hiddenKeys }
+                }
+            val syncItems =
+                remember(rows, byId, hiddenKeys) {
+                    val list =
+                        rows.mapNotNull { row ->
+                            val entry = byId[row.id]
+                            if (entry != null && entry.key in hiddenKeys) return@mapNotNull null
+                            val boardCode = entry?.let { it.key.board.value } ?: ""
+                            val siteLabel = entry?.let { it.key.provider.value } ?: ""
+                            val timeLabel =
+                                entry?.let { formatRelativeTime(it.activityMillis, nowMillis).orEmpty() }
+                                    ?: row.activity
+                            com.orbin.uisync.components.SyncFeedItem(
+                                id = row.id,
+                                boardCode = boardCode,
+                                siteLabel = siteLabel,
+                                title = row.subject,
+                                excerpt = row.excerpt,
+                                authorLabel = row.poster,
+                                timeLabel = timeLabel,
+                                replyCount = row.replies,
+                                fileCount = row.media,
+                                unreadCount = row.unread,
+                                isWatched = row.watched,
+                                isSaved = row.bookmarked,
+                                isRead = row.read,
+                                hasMedia = row.hasPreview,
+                                mediaAspectRatio = if (row.mediaAspectRatio > 0f) row.mediaAspectRatio else 4f / 3f,
                             )
                         }
-                    },
-                    onSelectDestination = { dest ->
-                        when (dest) {
-                            com.orbin.uisync.components.SyncDestination.POSTS -> Unit
-                            com.orbin.uisync.components.SyncDestination.BOARDS -> onOpenBoards?.invoke()
-                            com.orbin.uisync.components.SyncDestination.SEARCH -> onOpenSearch?.invoke()
-                            com.orbin.uisync.components.SyncDestination.SAVED -> onOpenSaved?.invoke()
-                            com.orbin.uisync.components.SyncDestination.SETTINGS -> onOpenSettings()
-                        }
-                    },
-                    onOpenBoard = { compositeId ->
-                        val provider = compositeId.substringBefore('/')
-                        val boardCode = compositeId.substringAfter('/')
-                        onOpenBoard?.invoke(provider, boardCode, "/$boardCode/")
-                    },
-                    callbacks =
-                        com.orbin.uisync.components.SyncFeedCallbacks(
-                            onOpenThread = { id ->
-                                byId[id]?.let { entry ->
+                    list.toImmutableList()
+                }
+            val drawerBoards =
+                remember(state?.boards) {
+                    val list =
+                        state
+                            ?.boards
+                            .orEmpty()
+                            .map { boardFeed ->
+                                val b = boardFeed.board
+                                com.orbin.uisync.components.SyncDrawerBoardRow(
+                                    id = "${boardFeed.providerId}/${b.id.value}",
+                                    code = b.id.value,
+                                    title = b.title,
+                                    siteLabel = boardFeed.providerId,
+                                    favorite = false,
+                                )
+                            }
+                    list.toImmutableList()
+                }
+            SyncFeedShell(
+                title = "Home",
+                items = syncItems,
+                drawerBoards = drawerBoards,
+                viewMode = settings.syncViewMode,
+                navigationStyle = settings.syncNavigationStyle,
+                fabAction = settings.syncFabAction,
+                savedBadgeCount = activeDownloads,
+                wideWindow = wideWindow,
+                onCycleViewMode = viewModel::cycleSyncViewMode,
+                onRefresh = viewModel::refresh,
+                onHideRead = {
+                    val readKeys = visibleEntries.filter { it.row.read }.map { it.key }
+                    viewModel.hideReadThreads(readKeys)
+                },
+                thumbnailSlot = { item, thumbModifier ->
+                    byId[item.id]?.attachment?.let { attachment ->
+                        MediaThumbnail(
+                            attachment.copy(isSpoiler = false),
+                            contentScale = ContentScale.Crop,
+                            cornerRadius = 0.dp,
+                            modifier = thumbModifier,
+                        )
+                    }
+                },
+                onSelectDestination = { dest ->
+                    when (dest) {
+                        com.orbin.uisync.components.SyncDestination.POSTS -> Unit
+                        com.orbin.uisync.components.SyncDestination.BOARDS -> onOpenBoards?.invoke()
+                        com.orbin.uisync.components.SyncDestination.SEARCH -> onOpenSearch?.invoke()
+                        com.orbin.uisync.components.SyncDestination.SAVED -> onOpenSaved?.invoke()
+                        com.orbin.uisync.components.SyncDestination.SETTINGS -> onOpenSettings()
+                    }
+                },
+                onOpenBoard = { compositeId ->
+                    val provider = compositeId.substringBefore('/')
+                    val boardCode = compositeId.substringAfter('/')
+                    onOpenBoard?.invoke(provider, boardCode, "/$boardCode/")
+                },
+                callbacks =
+                    com.orbin.uisync.components.SyncFeedCallbacks(
+                        onOpenThread = { id ->
+                            byId[id]?.let { entry ->
+                                onOpenThread(
+                                    entry.key.provider.value,
+                                    entry.key.board.value,
+                                    entry.key.thread.value,
+                                    entry.title,
+                                )
+                            }
+                        },
+                        onOpenMedia = { id ->
+                            byId[id]?.let { entry ->
+                                val att = entry.attachment
+                                if (att != null && onOpenMedia != null) {
+                                    onOpenMedia(
+                                        entry.key.provider.value,
+                                        entry.key.board.value,
+                                        entry.key.thread.value,
+                                        att,
+                                    )
+                                } else {
                                     onOpenThread(
                                         entry.key.provider.value,
                                         entry.key.board.value,
@@ -344,121 +336,17 @@ fun NextFeedScreen(
                                         entry.title,
                                     )
                                 }
-                            },
-                            onOpenMedia = { id ->
-                                byId[id]?.let { entry ->
-                                    val att = entry.attachment
-                                    if (att != null && onOpenMedia != null) {
-                                        onOpenMedia(
-                                            entry.key.provider.value,
-                                            entry.key.board.value,
-                                            entry.key.thread.value,
-                                            att,
-                                        )
-                                    } else {
-                                        onOpenThread(
-                                            entry.key.provider.value,
-                                            entry.key.board.value,
-                                            entry.key.thread.value,
-                                            entry.title,
-                                        )
-                                    }
-                                }
-                            },
-                            onToggleWatch = { id ->
-                                byId[id]?.let(actionsViewModel::toggleWatch)
-                            },
-                            onToggleSave = { id ->
-                                byId[id]?.let(actionsViewModel::toggleSaved)
-                            },
-                            onShare = { id ->
-                                byId[id]?.let { entry ->
-                                    val send =
-                                        Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_SUBJECT, entry.title)
-                                            putExtra(
-                                                Intent.EXTRA_TEXT,
-                                                listOfNotNull(
-                                                    entry.title,
-                                                    actionsViewModel.shareUrl(entry.key),
-                                                ).joinToString("\n"),
-                                            )
-                                        }
-                                    context.startActivity(
-                                        Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                    )
-                                }
-                            },
-                            onHide = { id ->
-                                byId[id]?.let { viewModel.hideThread(it.key) }
-                            },
-                        ),
-                )
-                return@NextPullToRefresh
-            }
-            val catalogMode =
-                when (settings.catalogMode) {
-                    StoredCatalogMode.LIST -> CatalogMode.LIST
-                    StoredCatalogMode.GRID -> CatalogMode.GRID
-                    StoredCatalogMode.CARD -> CatalogMode.CARD
-                }
-            FeedScreen(
-                state =
-                    FeedScreenState(
-                        rows = rows,
-                        emptyTitle = stringResource(R.string.feed_favorites_empty_title).takeIf { favoritesOnly },
-                        emptyMessage = stringResource(R.string.feed_favorites_empty_message).takeIf { favoritesOnly },
-                        isLoading = loading,
-                        errorMessage = (uiState as? SubscribedFeedUiState.Error)?.message ?: emptyError,
-                        loadMoreKey = state?.discoveryLimit,
-                        subtitle = baseSubtitle,
-                        statusMessage = statusSubtitle,
-                        showRail = showRail,
-                        sourceLabels = sourceLabels,
-                        selectedSource = selectedSource,
-                        query = localQuery,
-                        mode = catalogMode,
-                        downloadBadge = activeDownloads,
-                        wideWindow = wideWindow,
-                        watchedBadge = watchedBadge,
-                        repliesOpenComments = settings.openThreadComments,
-                    ),
-                actions =
-                    FeedScreenActions(
-                        onRetry = viewModel::refresh,
-                        onLoadMore =
-                            (viewModel::loadMoreDiscovery).takeIf {
-                                state?.canLoadMore == true &&
-                                    !state.isLoadingMore &&
-                                    mappingCurrent &&
-                                    (state.errorMessage == null || entries.isNotEmpty())
-                            },
-                        onSelectSource = onSelectSource,
-                        onQueryChange = { localQuery = it },
-                        onModeChange = { selected ->
-                            viewModel.setCatalogMode(
-                                when (selected) {
-                                    CatalogMode.LIST -> StoredCatalogMode.LIST
-                                    CatalogMode.GRID -> StoredCatalogMode.GRID
-                                    CatalogMode.CARD -> StoredCatalogMode.CARD
-                                },
-                            )
+                            }
                         },
-                        onChromeVisibleChange = onChromeVisibleChange,
-                        onCompactTitleVisibleChange = onCompactTitleVisibleChange,
-                        onSettings = onOpenSettings,
-                        onOpenBoards = onOpenBoards,
-                        onOpenDownloads = onOpenDownloads,
-                        onOpenSearch = onOpenSearch,
-                        onOpenSaved = onOpenSaved,
-                        onOpenWatched = onOpenWatched,
-                        onOpenLibrary = onOpenLibrary,
-                        onToggleWatch = { row -> byId[row.id]?.let(actionsViewModel::toggleWatch) },
-                        onToggleSaved = { row -> byId[row.id]?.let(actionsViewModel::toggleSaved) },
-                        onShareRow = { row ->
-                            byId[row.id]?.let { entry ->
-                                val intent =
+                        onToggleWatch = { id ->
+                            byId[id]?.let(actionsViewModel::toggleWatch)
+                        },
+                        onToggleSave = { id ->
+                            byId[id]?.let(actionsViewModel::toggleSaved)
+                        },
+                        onShare = { id ->
+                            byId[id]?.let { entry ->
+                                val send =
                                     Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
                                         putExtra(Intent.EXTRA_SUBJECT, entry.title)
@@ -471,84 +359,14 @@ fun NextFeedScreen(
                                         )
                                     }
                                 context.startActivity(
-                                    Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                                 )
                             }
                         },
-                        onOpenRow = { row ->
-                            byId[row.id]?.let {
-                                onOpenThread(
-                                    it.key.provider.value,
-                                    it.key.board.value,
-                                    it.key.thread.value,
-                                    it.title,
-                                )
-                            }
+                        onHide = { id ->
+                            byId[id]?.let { viewModel.hideThread(it.key) }
                         },
-                        onOpenReplies = { row ->
-                            byId[row.id]?.let {
-                                val open = if (settings.openThreadComments) onOpenThread else onOpenThreadVideos
-                                open(it.key.provider.value, it.key.board.value, it.key.thread.value, it.title)
-                            }
-                        },
-                        onOpenMedia = { row ->
-                            byId[row.id]?.let { entry ->
-                                val attachment = entry.attachment
-                                if (onOpenMedia != null && attachment != null) {
-                                    onOpenMedia(
-                                        entry.key.provider.value,
-                                        entry.key.board.value,
-                                        entry.key.thread.value,
-                                        attachment,
-                                    )
-                                } else {
-                                    onOpenThreadVideos(
-                                        entry.key.provider.value,
-                                        entry.key.board.value,
-                                        entry.key.thread.value,
-                                        entry.title,
-                                    )
-                                }
-                            }
-                        },
-                        onOpenBoard =
-                            onOpenBoard?.let { open ->
-                                { row ->
-                                    byId[row.id]?.let {
-                                        open(
-                                            it.key.provider.value,
-                                            it.key.board.value,
-                                            row.boardTitle,
-                                        )
-                                    }
-                                }
-                            },
                     ),
-                headerContent = headerContent,
-                activityText = { row ->
-                    byId[row.id]?.let { formatRelativeTime(it.activityMillis, nowMillis).orEmpty() }
-                        ?: row.activity
-                },
-                thumbnail = { row, tileModifier ->
-                    byId[row.id]?.attachment?.let { attachment ->
-                        MediaThumbnail(
-                            // The shared reader owns spoiler reveal before composing the image.
-                            attachment.copy(isSpoiler = false),
-                            fullResolution =
-                                shouldLoadSharpPreview(
-                                    modeWantsSharp = catalogMode.sharpensThumbnails,
-                                    setting = settings.sharpPreviews,
-                                    isMetered = isMetered,
-                                    isDataSaver = isDataSaver,
-                                    mediaType = attachment.type,
-                                    sizeBytes = attachment.sizeBytes,
-                                ),
-                            contentScale = ContentScale.Crop,
-                            cornerRadius = 0.dp,
-                            modifier = tileModifier,
-                        )
-                    }
-                },
             )
         }
     }

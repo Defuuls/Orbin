@@ -14,4 +14,5 @@ android {
 
 dependencies {
     implementation(project(":ui-next"))
+    implementation(project(":ui-sync"))
 }

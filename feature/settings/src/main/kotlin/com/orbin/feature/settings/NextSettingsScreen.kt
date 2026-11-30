@@ -19,7 +19,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.UpdateStatus
 import com.orbin.uinext.components.NextSnackbarHostState
-import com.orbin.uinext.components.NextTheme
 import com.orbin.uinext.screens.SettingItem
 import com.orbin.uinext.screens.SettingKind
 import com.orbin.uinext.screens.SettingsScreen
@@ -160,7 +159,7 @@ fun NextSettingsScreen(
             )
         }
 
-    NextTheme {
+    com.orbin.uisync.theme.SyncTheme {
         SettingsScreen(
             subtitle = appVersionName(context),
             bottomBar = bottomBar,

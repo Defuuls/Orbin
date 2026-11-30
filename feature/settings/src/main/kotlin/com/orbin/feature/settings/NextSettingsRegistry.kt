@@ -46,7 +46,6 @@ internal fun buildSettings(
             "amoled",
             "catalogMode",
             "sharpPreviews",
-            "usePlatformNativeUi",
             "syncDynamicColor",
             "syncViewMode",
             "syncNavigationStyle",
@@ -96,13 +95,6 @@ private class Rows(
             settings.accentTheme,
             Enum<*>::titleCase,
             vm::setAccentTheme,
-        ),
-        toggle(
-            "usePlatformNativeUi",
-            "Sync for Reddit UI (Preview)",
-            settings.usePlatformNativeUi,
-            vm::setUsePlatformNativeUi,
-            "Use Material 3 Expressive Sync UI on Android",
         ),
         toggle(
             "syncDynamicColor",

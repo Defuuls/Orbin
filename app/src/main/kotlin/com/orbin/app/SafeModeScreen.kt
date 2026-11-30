@@ -3,7 +3,6 @@ package com.orbin.app
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.orbin.uinext.components.NextTheme
 import com.orbin.uinext.screens.SafeModeText
 import com.orbin.uinext.screens.SafeModeScreen as SharedSafeModeScreen
 
@@ -15,7 +14,7 @@ fun SafeModeScreen(
     onContinueAnyway: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    NextTheme {
+    com.orbin.uisync.theme.SyncTheme {
         SharedSafeModeScreen(
             text =
                 SafeModeText(

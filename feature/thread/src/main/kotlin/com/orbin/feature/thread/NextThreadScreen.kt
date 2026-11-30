@@ -51,7 +51,6 @@ import com.orbin.uinext.components.NextConfirmDialog
 import com.orbin.uinext.components.NextPullToRefresh
 import com.orbin.uinext.components.NextSnackbarHost
 import com.orbin.uinext.components.NextSnackbarHostState
-import com.orbin.uinext.components.NextTheme
 import com.orbin.uinext.components.ReaderAppBar
 import com.orbin.uinext.components.ReaderNavigation
 import com.orbin.uinext.components.rememberThreadInlineMediaState
@@ -114,7 +113,7 @@ fun NextThreadScreen(
         }
     }
 
-    NextTheme {
+    com.orbin.uisync.theme.SyncTheme {
         when (val state = uiState) {
             is ThreadUiState.Loading ->
                 ThreadStateFrame(viewModel.title, onBack, modifier) {
@@ -567,7 +566,7 @@ private fun LoadedThread(
                 },
                 wideWindow = wideWindow,
             )
-            if (preferences.usePlatformNativeUi && layout != ThreadLayout.FILES) {
+            if (layout != ThreadLayout.FILES) {
                 var threadSearchOpen by rememberSaveable(thread.key) { mutableStateOf(false) }
                 var threadSearchQuery by rememberSaveable(thread.key) { mutableStateOf("") }
                 SyncThreadNavOverlay(
