@@ -268,6 +268,8 @@ class FakeSettingsRepository(
 
     override suspend fun setMediaPreload(preload: com.orbin.core.model.MediaPreload) {
         update { copy(mediaPreload = preload) }
+    }
+
     override suspend fun setNightSchedule(schedule: com.orbin.core.model.NightSchedule) {
         update { copy(nightSchedule = schedule) }
     }
