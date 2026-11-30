@@ -4,6 +4,7 @@ import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.PlaybackScope
 import com.orbin.uinext.screens.SettingKind
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -11,6 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class NativeSettingsTest {
     private fun ids(sections: List<NativeSettingSection>) = sections.flatMap { section -> section.rows.map { it.id } }
 
