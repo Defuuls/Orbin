@@ -112,7 +112,7 @@ fun NextBoardScreen(
     val load = boardCatalogLoadState(threads.itemCount, threads.loadState.refresh)
     val failure = (load.failure ?: retainedRefreshFailure)?.catalogFailure()
 
-    com.orbin.uisync.theme.SyncTheme {
+    com.orbin.uisync.theme.ReaderTheme {
         com.orbin.uisync.components.SyncScaffold(
             title = "/$board/ — ${viewModel.title}",
             modifier = modifier,

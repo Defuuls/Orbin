@@ -114,7 +114,7 @@ fun NextThreadScreen(
         }
     }
 
-    com.orbin.uisync.theme.SyncTheme {
+    com.orbin.uisync.theme.ReaderTheme {
         when (val state = uiState) {
             is ThreadUiState.Loading ->
                 ThreadStateFrame(viewModel.title, onBack, modifier) {

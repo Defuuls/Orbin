@@ -90,6 +90,7 @@ fun SyncFeedShell(
     onOpenBoard: (String) -> Unit,
     callbacks: SyncFeedCallbacks,
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
+    modifier: Modifier = Modifier,
     swipe: SyncPostSwipe = SyncPostSwipe.HideOnly,
     hideBarsOnScroll: Boolean = false,
     backOpensDrawer: Boolean = false,
@@ -99,7 +100,6 @@ fun SyncFeedShell(
     chrome: com.orbin.uisync.components.SyncFeedChrome =
         com.orbin.uisync.components.SyncFeedChrome.Default,
     onToggleDim: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
     onOpenDownloads: (() -> Unit)? = null,
     onSort: (() -> Unit)? = null,
     onOpenBrowser: (() -> Unit)? = null,
@@ -265,7 +265,7 @@ fun SyncFeedShell(
     }
 
     if (showExitConfirm) {
-        val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+        val activity = androidx.activity.compose.LocalActivity.current
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showExitConfirm = false },
             title = { androidx.compose.material3.Text("Leave Orbin?") },
