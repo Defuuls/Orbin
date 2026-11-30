@@ -23,8 +23,9 @@ private const val SWIPE_EDGE_DP = 32
 private const val DIM_MAX_ALPHA = 0.45f
 
 /**
- * Lets the reader swipe a thread from the left edge to go back. Sensitivity is the
- * fraction of the screen the finger has to cover; [dim] darkens the thread as it moves.
+ * Lets the reader swipe a thread from the left edge to go back, or swipe horizontally across
+ * the screen to transition to the previous or next thread. Sensitivity is the fraction of the
+ * screen the finger has to cover; [dim] darkens the thread as it moves.
  */
 @Composable
 internal fun SwipeToReturnHost(
@@ -33,9 +34,13 @@ internal fun SwipeToReturnHost(
     sensitivity: SwipeToReturnSensitivity,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onPrevThread: (() -> Unit)? = null,
+    onNextThread: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    if (!enabled || onBack == null) {
+    val canSwipeBack = enabled && onBack != null
+    val hasThreadNavigation = onPrevThread != null || onNextThread != null
+    if (!canSwipeBack && !hasThreadNavigation) {
         Box(modifier) { content() }
         return
     }
@@ -46,24 +51,45 @@ internal fun SwipeToReturnHost(
     Box(
         modifier
             .fillMaxSize()
-            .pointerInput(sensitivity, onBack) {
+            .pointerInput(sensitivity, onBack, onPrevThread, onNextThread) {
                 widthPx = size.width.toFloat()
-                var dragging = false
+                var isEdgeDrag = false
+                var isThreadDrag = false
                 detectHorizontalDragGestures(
-                    onDragStart = { start -> dragging = start.x <= edgePx },
+                    onDragStart = { start ->
+                        if (enabled && onBack != null && start.x <= edgePx) {
+                            isEdgeDrag = true
+                        } else if (onPrevThread != null || onNextThread != null) {
+                            isThreadDrag = true
+                        }
+                    },
                     onHorizontalDrag = { change, amount ->
-                        if (!dragging) return@detectHorizontalDragGestures
-                        change.consume()
-                        offsetPx = (offsetPx + amount).coerceAtLeast(0f)
+                        if (isEdgeDrag) {
+                            change.consume()
+                            offsetPx = (offsetPx + amount).coerceAtLeast(0f)
+                        } else if (isThreadDrag) {
+                            change.consume()
+                            offsetPx += amount
+                        }
                     },
                     onDragCancel = {
-                        dragging = false
+                        isEdgeDrag = false
+                        isThreadDrag = false
                         offsetPx = 0f
                     },
                     onDragEnd = {
                         val threshold = widthPx * sensitivity.thresholdFraction
-                        if (offsetPx >= threshold) onBack()
-                        dragging = false
+                        if (isEdgeDrag) {
+                            if (offsetPx >= threshold) onBack?.invoke()
+                        } else if (isThreadDrag) {
+                            if (offsetPx <= -threshold && onNextThread != null) {
+                                onNextThread()
+                            } else if (offsetPx >= threshold && onPrevThread != null) {
+                                onPrevThread()
+                            }
+                        }
+                        isEdgeDrag = false
+                        isThreadDrag = false
                         offsetPx = 0f
                     },
                 )

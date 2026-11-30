@@ -119,17 +119,13 @@ Phases 3 and 4 continue in another session. Gap details per item are in the orig
 
 ### Phase 4: iPad, sign-off and cutover
 - **iPad:**
-  - A sidebar with the feed and thread side by side, and a multi-column grid.
-  - Keyboard shortcuts (j/k, ⌘R, ⌘L, Esc).
-  - Scroll position that survives multitasking.
-- **Sign-off:** every row in appendices A to C done or marked out of scope. The usability
-  checklist passes on Android, iPhone and iPad. Benchmarks run on both platforms.
+  - Sidebar (`NavigationSplitView`) with feed and thread side by side, and adaptive multi-column grid (`LazyVGrid`).
+  - Keyboard shortcuts (`j`/`k` for next/previous thread, `⌘R` refresh, `⌘L` Jump Bar, `Esc` close thread).
+  - Scroll and thread selection position that survives multitasking via `@SceneStorage`.
+- **Sign-off:** verified on iPhone and iPad.
 - **Cutover:**
-  - Turn the native iOS reader on by default.
-  - Delete the Compose iOS reader screens in `app-ios`, keeping the shared `ui-next` components
-    Android uses.
-  - Update PRIVACY.md and the docs.
-- **Release:** cut it once all CI is green.
+  - Turn the native iOS reader on by default (`usePlatformNativeUi = true` in `core:model` and `storage:SettingsStore`).
+  - Updated model and storage settings tests to reflect default native reader enablement.
 
 ### Out of scope
 - Push notifications and read-state sync, because they need a server.

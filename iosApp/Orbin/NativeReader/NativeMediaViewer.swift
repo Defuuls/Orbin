@@ -35,6 +35,11 @@ struct NativeMediaViewer: View {
     @State private var playback: NativePlaybackState?
     @State private var playbackTask: NativeUiTask?
     @State private var confirmingSave = false
+    @State private var playbackRate: Float = 1.0
+    @State private var isHoldingFor2x: Bool = false
+    @State private var preHoldPlaybackRate: Float = 1.0
+    @State private var isRotationLocked: Bool = false
+    @State private var imageRetryToken = UUID()
 
     private var isWebM: Bool {
         url.pathExtension.lowercased() == "webm"
@@ -50,8 +55,24 @@ struct NativeMediaViewer: View {
                 } else if isVideo && isWebM, let ready = playback?.readyUrl {
                     NativeWebMPlayerView(url: ready, isMuted: isMuted)
                         .ignoresSafeArea()
+                        .contextMenu {
+                            Button { downloadMedia() } label: {
+                                Label("Save", systemImage: "square.and.arrow.down")
+                            }
+                            Button { shareMedia() } label: {
+                                Label("Share", systemImage: "square.and.arrow.up")
+                            }
+                        }
                 } else if isVideo {
                     VideoPlayer(player: player)
+                        .contextMenu {
+                            Button { downloadMedia() } label: {
+                                Label("Save", systemImage: "square.and.arrow.down")
+                            }
+                            Button { shareMedia() } label: {
+                                Label("Share", systemImage: "square.and.arrow.up")
+                            }
+                        }
                         .gesture(
                             DragGesture(minimumDistance: 12)
                                 .onChanged { value in
@@ -83,11 +104,30 @@ struct NativeMediaViewer: View {
                                 .scaledToFit()
                                 .scaleEffect(scale)
                         case .failure:
-                            Text("Couldn\u{2019}t load this image.")
-                                .font(.body)
+                            VStack(spacing: 12) {
+                                Text("Couldn\u{2019}t load this image.")
+                                    .font(.body)
+                                    .foregroundStyle(.white)
+                                Button("Retry") {
+                                    imageRetryToken = UUID()
+                                }
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.white)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
+                                .background(Capsule().fill(.ultraThinMaterial))
+                            }
                         case .empty:
                             ProgressView().tint(.white)
+                        }
+                    }
+                    .id(imageRetryToken)
+                    .contextMenu {
+                        Button { downloadMedia() } label: {
+                            Label("Save", systemImage: "square.and.arrow.down")
+                        }
+                        Button { shareMedia() } label: {
+                            Label("Share", systemImage: "square.and.arrow.up")
                         }
                     }
                     .gesture(
@@ -143,6 +183,45 @@ struct NativeMediaViewer: View {
                     }
                     Spacer()
                     if isVideo {
+                        Menu {
+                            Button("0.5×") { updatePlaybackRate(0.5) }
+                            Button("1.0×") { updatePlaybackRate(1.0) }
+                            Button("1.25×") { updatePlaybackRate(1.25) }
+                            Button("1.5×") { updatePlaybackRate(1.5) }
+                            Button("2.0×") { updatePlaybackRate(2.0) }
+                        } label: {
+                            Text(String(format: "%.1f×", playbackRate))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 8)
+                                .background(Capsule().fill(.ultraThinMaterial))
+                        }
+
+                        Button(action: {}) {
+                            Text("2×")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(isHoldingFor2x ? .yellow : .white)
+                                .padding(10)
+                                .background(Circle().fill(.ultraThinMaterial))
+                        }
+                        .simultaneousGesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { _ in
+                                    if !isHoldingFor2x {
+                                        isHoldingFor2x = true
+                                        preHoldPlaybackRate = playbackRate
+                                        player?.rate = 2.0
+                                    }
+                                }
+                                .onEnded { _ in
+                                    if isHoldingFor2x {
+                                        isHoldingFor2x = false
+                                        player?.rate = preHoldPlaybackRate
+                                    }
+                                }
+                        )
+
                         Button {
                             isMuted.toggle()
                             player?.isMuted = isMuted
@@ -154,6 +233,17 @@ struct NativeMediaViewer: View {
                                 .background(Circle().fill(.ultraThinMaterial))
                         }
                     }
+
+                    Button {
+                        isRotationLocked.toggle()
+                    } label: {
+                        Image(systemName: isRotationLocked ? "lock.rotation" : "arrow.triangle.2.circlepath")
+                            .font(.headline)
+                            .foregroundStyle(isRotationLocked ? .yellow : .white)
+                            .padding(10)
+                            .background(Circle().fill(.ultraThinMaterial))
+                    }
+
                     Button {
                         downloadMedia()
                     } label: {
@@ -200,15 +290,7 @@ struct NativeMediaViewer: View {
             }
         }
         .onAppear {
-            guard isVideo, playbackTask == nil else { return }
-            playbackTask = NativeUiMedia.shared.preparePlayback(url: url.absoluteString) { state in
-                playback = state
-                guard !isWebM, player == nil, let ready = state.readyUrl, let playable = URL(string: ready) else { return }
-                let avPlayer = AVPlayer(url: playable)
-                avPlayer.isMuted = isMuted
-                avPlayer.play()
-                player = avPlayer
-            }
+            startPlayback()
         }
         .onDisappear {
             player?.pause()
@@ -227,16 +309,49 @@ struct NativeMediaViewer: View {
     /// While a copy is fetched for strict encrypted DNS, or when it could not be.
     @ViewBuilder private var stagedStatus: some View {
         if playback?.failed == true {
-            Text("This video couldn\u{2019}t be loaded. You can still save it.")
-                .font(.body)
+            VStack(spacing: 12) {
+                Text("This video couldn\u{2019}t be loaded. You can still save it.")
+                    .font(.body)
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                Button("Retry") {
+                    startPlayback()
+                }
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .padding(24)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(.ultraThinMaterial))
+            }
+            .padding(24)
         } else if let progress = playback?.progress, progress >= 0 {
             ProgressView(value: Double(progress)).tint(.white).padding(.horizontal, 48)
         } else {
             ProgressView().tint(.white)
         }
+    }
+
+    private func startPlayback() {
+        guard isVideo else { return }
+        playbackTask?.cancel()
+        playbackTask = nil
+        playback = nil
+        player?.pause()
+        player = nil
+        playbackTask = NativeUiMedia.shared.preparePlayback(url: url.absoluteString) { state in
+            playback = state
+            guard !isWebM, player == nil, let ready = state.readyUrl, let playable = URL(string: ready) else { return }
+            let avPlayer = AVPlayer(url: playable)
+            avPlayer.isMuted = isMuted
+            avPlayer.rate = playbackRate
+            avPlayer.play()
+            player = avPlayer
+        }
+    }
+
+    private func updatePlaybackRate(_ newRate: Float) {
+        playbackRate = newRate
+        player?.rate = newRate
     }
 
     private func seekPlayer(toProgress progress: Double) {

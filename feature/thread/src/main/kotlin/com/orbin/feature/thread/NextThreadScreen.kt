@@ -78,6 +78,8 @@ fun NextThreadScreen(
     initialPostId: Long? = null,
     onInitialPostConsumed: () -> Unit = {},
     threadTabsBar: (@Composable () -> Unit)? = null,
+    onPrevThread: (() -> Unit)? = null,
+    onNextThread: (() -> Unit)? = null,
 ) {
     val windowSize = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
@@ -154,6 +156,8 @@ fun NextThreadScreen(
                         initialPostId = initialPostId,
                         onInitialPostConsumed = onInitialPostConsumed,
                         threadTabsBar = threadTabsBar,
+                        onPrevThread = onPrevThread,
+                        onNextThread = onNextThread,
                     )
                 }
         }
@@ -180,6 +184,8 @@ private fun LoadedThread(
     initialPostId: Long? = null,
     onInitialPostConsumed: () -> Unit = {},
     threadTabsBar: (@Composable () -> Unit)? = null,
+    onPrevThread: (() -> Unit)? = null,
+    onNextThread: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -431,6 +437,8 @@ private fun LoadedThread(
         sensitivity = preferences.androidReader.swipeToReturnSensitivity,
         onBack = onBack,
         modifier = modifier.fillMaxSize(),
+        onPrevThread = onPrevThread,
+        onNextThread = onNextThread,
     ) {
         NextPullToRefresh(
             isRefreshing = isRefreshing,

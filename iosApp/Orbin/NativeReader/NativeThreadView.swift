@@ -71,6 +71,8 @@ struct NativeThreadView: View {
     @State private var jumpCursor: Int64?
     @State private var onScreenPostIds: Set<Int64> = []
     @State private var hiddenPostIds: Set<Int64> = []
+    @State private var inThreadSearch: String = ""
+    @State private var previewQuotedPost: NativePostNode?
     @Environment(\.dismiss) private var dismiss
 
     private var visiblePosts: [(post: NativePostNode, hiddenChildren: Int)] {
@@ -79,7 +81,12 @@ struct NativeThreadView: View {
         var hiddenCount = 0
         var lastParentIndex: Int?
 
-        for post in posts where !hiddenPostIds.contains(post.id) {
+        let sourcePosts = inThreadSearch.isEmpty ? posts : posts.filter {
+            $0.body.localizedCaseInsensitiveContains(inThreadSearch) ||
+                $0.author.localizedCaseInsensitiveContains(inThreadSearch)
+        }
+
+        for post in sourcePosts where !hiddenPostIds.contains(post.id) {
             if let threshold = skipDepth {
                 if post.depth > threshold {
                     hiddenCount += 1
@@ -110,6 +117,31 @@ struct NativeThreadView: View {
         ZStack(alignment: .bottomTrailing) {
             ScrollViewReader { proxy in
                 List {
+                    let unreadReplies = posts.filter { $0.isUnread && !$0.isOP }
+                    if !unreadReplies.isEmpty && inThreadSearch.isEmpty {
+                        Section {
+                            Button {
+                                if let firstUnread = unreadReplies.first {
+                                    jumpCursor = firstUnread.id
+                                    withAnimation { proxy.scrollTo(firstUnread.id, anchor: .top) }
+                                }
+                            } label: {
+                                HStack {
+                                    Image(systemName: "sparkles")
+                                        .foregroundStyle(.orange)
+                                    Text("\(unreadReplies.count) new \(unreadReplies.count == 1 ? "reply" : "replies")")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                    Spacer()
+                                    Text("Jump to first")
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(Color.accentColor)
+                                }
+                                .padding(.vertical, 4)
+                            }
+                        }
+                    }
+
                     ForEach(visiblePosts, id: \.post.id) { entry in
                         NativePostRow(
                             post: entry.post,
@@ -141,7 +173,9 @@ struct NativeThreadView: View {
                 .nativeStatusBarReturn()
                 .environment(\.openURL, OpenURLAction { url in
                     if url.scheme == NativeRichBody.quoteScheme, let target = Int64(url.host ?? "") {
-                        if posts.contains(where: { $0.id == target }) {
+                        if let found = posts.first(where: { $0.id == target }) {
+                            previewQuotedPost = found
+                        } else if posts.contains(where: { $0.id == target }) {
                             withAnimation { proxy.scrollTo(target, anchor: .top) }
                         }
                         return .handled
@@ -154,7 +188,7 @@ struct NativeThreadView: View {
                     return .discarded
                 })
 
-                // Draggable jump button: the next top-level reply below the current place.
+                // Draggable jump button: tap for next reply, long-press for previous reply
                 Button {
                     if let next = nextTopLevelPostId() {
                         jumpCursor = next
@@ -171,6 +205,18 @@ struct NativeThreadView: View {
                         .background(Circle().fill(Color.accentColor.opacity(0.92)))
                         .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
                 }
+                .simultaneousGesture(
+                    LongPressGesture(minimumDuration: 0.4)
+                        .onEnded { _ in
+                            if let prev = previousTopLevelPostId() {
+                                jumpCursor = prev
+                                NativeReaderBridge.shared.triggerLongSwipeHaptic()
+                                withAnimation {
+                                    proxy.scrollTo(prev, anchor: .top)
+                                }
+                            }
+                        }
+                )
                 .padding(20)
                 .offset(jumpButtonOffset)
                 .gesture(
@@ -233,6 +279,51 @@ struct NativeThreadView: View {
                 NativeSelectModeSheet(text: text)
             }
         }
+        .searchable(text: $inThreadSearch, prompt: "Find in thread...")
+        .sheet(item: $previewQuotedPost) { quoted in
+            NavigationStack {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text(quoted.author)
+                            .font(.headline)
+                            .foregroundStyle(quoted.isOP ? Color.accentColor : Color.primary)
+                        if quoted.isOP {
+                            Text("OP")
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                        Spacer()
+                        Text(quoted.timeLabel)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Divider()
+                    Text(quoted.richBody)
+                        .font(.body)
+                    Spacer()
+                }
+                .padding()
+                .navigationTitle("No. \(quoted.id)")
+                .navigationBarTitleDisplayMode(.inline)
+            }
+            .presentationDetents([.medium, .large])
+        }
+    }
+
+    /// The previous top-level reply before the current row on screen.
+    private func previousTopLevelPostId() -> Int64? {
+        let ids = visiblePosts.map(\.post.id)
+        let topOnScreen = ids.firstIndex(where: { onScreenPostIds.contains($0) }) ?? ids.count
+        let lastJump = jumpCursor.flatMap { cursor in
+            onScreenPostIds.contains(cursor) ? ids.firstIndex(of: cursor) : nil
+        } ?? topOnScreen
+        let current = min(topOnScreen, lastJump)
+        return visiblePosts.enumerated().reversed().first(where: {
+            $0.offset < current && $0.element.post.depth == 0
+        })?.element.post.id
     }
 
     /// The first top-level reply after the top row on screen, or after the last jump if that is further down.
