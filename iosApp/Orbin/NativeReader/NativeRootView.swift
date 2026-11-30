@@ -16,7 +16,7 @@ struct NativeBoardItem: Identifiable, Hashable {
     let code: String
     let title: String
     let siteLabel: String
-    let isFavorite: Bool
+    var isFavorite: Bool
 }
 
 struct NativeFeedPost: Identifiable, Hashable {
@@ -48,7 +48,9 @@ struct NativeRootView: View {
     @State private var boards: [NativeBoardItem] = []
     @State private var feedPosts: [NativeFeedPost] = []
     @State private var searchQuery: String = ""
-    @State private var swipeConfig: NativeSwipeConfig = NativeReaderBridge.shared.defaultSwipeConfig()
+    @State private var showAll: Bool = false
+    // Bumped when the shared swipe, back or launch settings change, so views read them again.
+    @State private var gestureRevision: Int = 0
     // Kept across launches in the app's own defaults; the shared settings store has no rows for these yet.
     @AppStorage("orbin.native.commentTheme") private var commentThemeId: String = NativeCommentTheme.rainbow.id
     @AppStorage("orbin.native.compactMode") private var compactMode: Bool = false
@@ -89,14 +91,15 @@ struct NativeRootView: View {
                 NativeFeedListView(
                     boardTitle: activeBoardTitle,
                     posts: visiblePosts,
-                    swipeConfig: swipeConfig,
+                    isFavoriteBoard: activeBoardIsFavorite,
                     commentTheme: commentTheme,
                     compactMode: $compactMode,
                     sortOrder: $sortOrder,
                     onTapTitle: { showJumpBar = true },
                     onRefresh: { refreshFeed() },
+                    onToggleFavorite: { toggleActiveFavorite() },
                     onExecuteAction: { postId, action in
-                        executePostAction(postId: postId, action: action)
+                        executePostAction(postId: postId, action: action.name)
                     }
                 )
             }
@@ -137,6 +140,7 @@ struct NativeRootView: View {
                             boardCode: post.boardCode,
                             threadId: post.threadId,
                             threadTitle: post.title,
+                            webUrl: post.webUrl,
                             commentTheme: commentTheme
                         )
                     } label: {
@@ -166,6 +170,7 @@ struct NativeRootView: View {
                             boardCode: post.boardCode,
                             threadId: post.threadId,
                             threadTitle: post.title,
+                            webUrl: post.webUrl,
                             commentTheme: commentTheme
                         )
                     } label: {
@@ -182,7 +187,7 @@ struct NativeRootView: View {
 
             NavigationStack {
                 NativeSettingsView(
-                    swipeConfig: $swipeConfig,
+                    revision: gestureRevision,
                     commentTheme: commentThemeBinding,
                     compactMode: $compactMode
                 )
@@ -197,17 +202,64 @@ struct NativeRootView: View {
         }
         .sheet(isPresented: $showJumpBar) {
             NativeJumpBarSheet(
-                boards: boards,
-                onSelect: { board in
-                    selectBoard(board)
+                onSelect: { entry in
+                    selectEntry(entry)
                     showJumpBar = false
-                }
+                },
+                onFavoritesChanged: { syncFavorites() }
             )
             .presentationDetents([.medium, .large])
         }
     }
 
+    private var activeBoardIsFavorite: Bool? {
+        guard let provider = activeProviderId, let code = activeBoardCode else { return nil }
+        return boards.first { $0.providerId == provider && $0.code == code }?.isFavorite ?? false
+    }
+
+    /// Favorites from inside a board: the star in the board's toolbar.
+    private func toggleActiveFavorite() {
+        guard let provider = activeProviderId, let code = activeBoardCode else { return }
+        let favorite = !(activeBoardIsFavorite ?? false)
+        NativeJumpController.shared.setFavorite(providerId: provider, boardCode: code, favorite: favorite)
+        syncFavorites()
+        NativeReaderBridge.shared.triggerActionCommittedHaptic()
+    }
+
+    private func syncFavorites() {
+        for index in boards.indices {
+            boards[index].isFavorite = NativeJumpController.shared.isFavorite(
+                providerId: boards[index].providerId,
+                boardCode: boards[index].code
+            )
+        }
+    }
+
+    /// Opens a Jump Bar row: Home, All, a listed board or a typed board code.
+    private func selectEntry(_ entry: NativeJumpEntry) {
+        switch entry.kind {
+        case "home":
+            showFeed(title: "Home", providerId: nil, code: nil, all: false)
+        case "all":
+            showFeed(title: "All", providerId: nil, code: nil, all: true)
+        default:
+            guard let code = entry.code else { return }
+            showFeed(title: "/\(code)/", providerId: entry.providerId, code: code, all: false)
+        }
+    }
+
+    private func showFeed(title: String, providerId: String?, code: String?, all: Bool) {
+        activeBoardTitle = title
+        activeProviderId = providerId
+        activeBoardCode = code
+        showAll = all
+        refreshFeed()
+    }
+
     private func loadInitialData() {
+        NativeGestureController.shared.observeGestureSettings {
+            DispatchQueue.main.async { gestureRevision += 1 }
+        }
         NativeReaderController.shared.loadBoards { records in
             DispatchQueue.main.async {
                 boards = records.map {
@@ -222,21 +274,27 @@ struct NativeRootView: View {
                 }
             }
         }
-        refreshFeed()
+        // The default board on launch, from the shared settings.
+        NativeJumpController.shared.loadLaunchTarget { target in
+            DispatchQueue.main.async {
+                switch target.kind {
+                case "all":
+                    showFeed(title: "All", providerId: nil, code: nil, all: true)
+                case "board":
+                    showFeed(title: "/\(target.code ?? "")/", providerId: target.providerId, code: target.code, all: false)
+                default:
+                    refreshFeed()
+                }
+            }
+        }
     }
 
     private func selectBoard(_ board: NativeBoardItem) {
-        activeBoardTitle = "/\(board.code)/"
-        activeProviderId = board.providerId
-        activeBoardCode = board.code
-        refreshFeed()
+        showFeed(title: "/\(board.code)/", providerId: board.providerId, code: board.code, all: false)
     }
 
     private func refreshFeed() {
-        NativeReaderController.shared.loadFeed(
-            providerId: activeProviderId,
-            boardCode: activeBoardCode
-        ) { records in
+        let apply: ([NativeFeedRecord]) -> Void = { records in
             DispatchQueue.main.async {
                 let hidden = hiddenThreadSet
                 feedPosts = records.map {
@@ -261,13 +319,19 @@ struct NativeRootView: View {
                 }
             }
         }
+        if showAll {
+            NativeReaderController.shared.loadAllFeed(onResult: apply)
+        } else {
+            NativeReaderController.shared.loadFeed(providerId: activeProviderId, boardCode: activeBoardCode, onResult: apply)
+        }
     }
 
-    private func executePostAction(postId: String, action: NativeSwipeAction) {
+    /// Runs a swipe or context-menu action on a feed post. Every action is read-only.
+    private func executePostAction(postId: String, action: String) {
         guard let idx = feedPosts.firstIndex(where: { $0.id == postId }) else { return }
         let post = feedPosts[idx]
         switch action {
-        case .watch:
+        case "WATCH":
             feedPosts[idx].isWatched.toggle()
             NativeReaderController.shared.toggleWatch(
                 providerId: post.providerId,
@@ -275,7 +339,7 @@ struct NativeRootView: View {
                 threadId: post.threadId,
                 title: post.title
             )
-        case .save:
+        case "SAVE":
             feedPosts[idx].isSaved.toggle()
             NativeReaderController.shared.toggleBookmark(
                 providerId: post.providerId,
@@ -283,41 +347,29 @@ struct NativeRootView: View {
                 threadId: post.threadId,
                 title: post.title
             )
-        case .hide, .collapse:
+        case "HIDE", "COLLAPSE":
             feedPosts[idx].isHidden = true
             // Newest last; the oldest fall off so the stored list stays small.
             hiddenThreadIds = (Array(hiddenThreadIds.split(separator: "\n").map(String.init)) + [post.id])
                 .suffix(500)
                 .joined(separator: "\n")
-        case .share:
-            presentShareSheet(for: post)
-        case .openBoard:
-            activeBoardTitle = "/\(post.boardCode)/"
-            activeProviderId = post.providerId
-            activeBoardCode = post.boardCode
-            refreshFeed()
-        case .none:
-            return
+        case "SHARE":
+            var items: [Any] = [post.title]
+            if let link = post.webUrl, let url = URL(string: link) { items.append(url) }
+            nativePresentShare(items)
+        case "COPY_LINK":
+            UIPasteboard.general.string = post.webUrl
+        case "COPY_TEXT":
+            UIPasteboard.general.string = post.excerpt.isEmpty ? post.title : "\(post.title)\n\n\(post.excerpt)"
+        case "OPEN_IN_BROWSER":
+            guard let link = post.webUrl else { return }
+            NativeUiLinks.shared.open(url: link)
+        case "OPEN_BOARD":
+            showFeed(title: "/\(post.boardCode)/", providerId: post.providerId, code: post.boardCode, all: false)
         default:
             return
         }
         NativeReaderBridge.shared.triggerActionCommittedHaptic()
-    }
-
-    /// The system share sheet with the thread's title and its address on the site.
-    private func presentShareSheet(for post: NativeFeedPost) {
-        var items: [Any] = [post.title]
-        if let link = post.webUrl, let url = URL(string: link) {
-            items.append(url)
-        }
-        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let root = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController
-        else { return }
-        var presenter = root
-        while let presented = presenter.presentedViewController {
-            presenter = presented
-        }
-        presenter.present(UIActivityViewController(activityItems: items, applicationActivities: nil), animated: true)
     }
 
     @ViewBuilder
@@ -357,13 +409,15 @@ enum NativeSortOrder: String, CaseIterable {
 private struct NativeFeedListView: View {
     let boardTitle: String
     let posts: [NativeFeedPost]
-    let swipeConfig: NativeSwipeConfig
+    /// Nil on Home and All; whether the open board is a favorite otherwise.
+    let isFavoriteBoard: Bool?
     let commentTheme: NativeCommentTheme
     @Binding var compactMode: Bool
     @Binding var sortOrder: NativeSortOrder
     let onTapTitle: () -> Void
     let onRefresh: () -> Void
-    let onExecuteAction: (String, NativeSwipeAction) -> Void
+    let onToggleFavorite: () -> Void
+    let onExecuteAction: (String, NativeGestureAction) -> Void
 
     var body: some View {
         List(posts) { post in
@@ -373,6 +427,7 @@ private struct NativeFeedListView: View {
                     boardCode: post.boardCode,
                     threadId: post.threadId,
                     threadTitle: post.title,
+                    webUrl: post.webUrl,
                     commentTheme: commentTheme
                 )
             } label: {
@@ -463,16 +518,15 @@ private struct NativeFeedListView: View {
                     .padding(.vertical, 6)
                 }
             }
-            .modifier(
-                NativeSwipeActionsModifier(
-                    shortRight: { onExecuteAction(post.id, swipeConfig.shortRight) },
-                    longRight: { onExecuteAction(post.id, swipeConfig.longRight) },
-                    shortLeft: { onExecuteAction(post.id, swipeConfig.shortLeft) },
-                    longLeft: { onExecuteAction(post.id, swipeConfig.longLeft) }
-                )
-            )
+            .modifier(NativeRowSwipe(isReply: false) { onExecuteAction(post.id, $0) })
+            .contextMenu {
+                NativeContextMenuItems(isReply: false, hasMedia: false) { onExecuteAction(post.id, $0) }
+            } preview: {
+                NativeFeedPreview(post: post)
+            }
         }
         .listStyle(.plain)
+        .nativeStatusBarReturn()
         .refreshable { onRefresh() }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -486,8 +540,17 @@ private struct NativeFeedListView: View {
                     }
                     .foregroundStyle(.primary)
                 }
+                .keyboardShortcut("l", modifiers: .command)
+                .accessibilityHint("Opens the Jump Bar")
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
+                if let favorite = isFavoriteBoard {
+                    Button(action: onToggleFavorite) {
+                        Image(systemName: favorite ? "star.fill" : "star")
+                            .foregroundStyle(favorite ? .yellow : .primary)
+                    }
+                    .accessibilityLabel(favorite ? "Remove from favorites" : "Add to favorites")
+                }
                 Menu {
                     ForEach(NativeSortOrder.allCases, id: \.self) { order in
                         Button {
@@ -525,59 +588,43 @@ private struct NativeFeedListView: View {
 }
 
 private struct NativeSettingsView: View {
-    @Binding var swipeConfig: NativeSwipeConfig
+    /// Changes whenever the shared gesture settings do, so the rows below read them again.
+    let revision: Int
     @Binding var commentTheme: NativeCommentTheme
     @Binding var compactMode: Bool
 
-    private let actions = NativeReaderBridge.shared.allSwipeActions()
+    private let gestures = NativeGestureController.shared
 
     var body: some View {
         Form {
-            Section("Gestures (4-Slot Swipes)") {
-                swipePicker(title: "Short Right", color: .blue, icon: "arrow.right", selection: Binding(
-                    get: { swipeConfig.shortRight },
-                    set: {
-                        swipeConfig = NativeReaderController.shared.saveSwipeConfig(
-                            shortRight: $0,
-                            longRight: swipeConfig.longRight,
-                            shortLeft: swipeConfig.shortLeft,
-                            longLeft: swipeConfig.longLeft
-                        )
+            swipeSection("Post Swipes", isReply: false)
+            swipeSection("Reply Swipes", isReply: true)
+
+            Section {
+                Toggle(isOn: Binding(
+                    get: { gestures.isSwipeAnywhereToGoBack() },
+                    set: { gestures.setSwipeAnywhereToGoBack(enabled: $0) }
+                )) {
+                    nativeSettingLabel("Swipe Anywhere to Go Back", icon: "arrow.uturn.backward", color: .teal)
+                }
+                Picker(selection: Binding(
+                    get: { NativeJumpController.shared.launchBoardValue() },
+                    set: { value in
+                        if let entry = launchChoices.first(where: { NativeJumpBarKt.nativeLaunchValue(entry: $0) == value }) {
+                            NativeJumpController.shared.setLaunchEntry(entry: entry)
+                        }
                     }
-                ))
-                swipePicker(title: "Long Right", color: .orange, icon: "arrow.right.to.line", selection: Binding(
-                    get: { swipeConfig.longRight },
-                    set: {
-                        swipeConfig = NativeReaderController.shared.saveSwipeConfig(
-                            shortRight: swipeConfig.shortRight,
-                            longRight: $0,
-                            shortLeft: swipeConfig.shortLeft,
-                            longLeft: swipeConfig.longLeft
-                        )
+                )) {
+                    ForEach(launchChoices, id: \.id) { entry in
+                        Text(entry.title).tag(NativeJumpBarKt.nativeLaunchValue(entry: entry))
                     }
-                ))
-                swipePicker(title: "Short Left", color: .purple, icon: "arrow.left", selection: Binding(
-                    get: { swipeConfig.shortLeft },
-                    set: {
-                        swipeConfig = NativeReaderController.shared.saveSwipeConfig(
-                            shortRight: swipeConfig.shortRight,
-                            longRight: swipeConfig.longRight,
-                            shortLeft: $0,
-                            longLeft: swipeConfig.longLeft
-                        )
-                    }
-                ))
-                swipePicker(title: "Long Left", color: .green, icon: "arrow.left.to.line", selection: Binding(
-                    get: { swipeConfig.longLeft },
-                    set: {
-                        swipeConfig = NativeReaderController.shared.saveSwipeConfig(
-                            shortRight: swipeConfig.shortRight,
-                            longRight: swipeConfig.longRight,
-                            shortLeft: swipeConfig.shortLeft,
-                            longLeft: $0
-                        )
-                    }
-                ))
+                } label: {
+                    nativeSettingLabel("Open on Launch", icon: "house", color: .indigo)
+                }
+            } header: {
+                Text("Navigation")
+            } footer: {
+                Text("With swipe anywhere on, a rightward swipe in a thread goes back instead of running a reply swipe.")
             }
 
             Section("Appearance") {
@@ -603,6 +650,40 @@ private struct NativeSettingsView: View {
             NativeSharedSettingsSections()
         }
         .navigationTitle("Settings")
+
+    }
+
+    /// Home, All and the favorite boards, for the launch picker.
+    private var launchChoices: [NativeJumpEntry] {
+        let entries = NativeJumpController.shared.jumpBarEntries(query: "")
+        let current = NativeJumpController.shared.launchBoardValue()
+        return entries.filter {
+            $0.kind == "home" || $0.kind == "all" || $0.isFavorite ||
+                NativeJumpBarKt.nativeLaunchValue(entry: $0) == current
+        }
+    }
+
+    private func swipeSection(_ title: String, isReply: Bool) -> some View {
+        Section(title) {
+            slotPicker("Short Right", isReply: isReply, leading: true, long: false, icon: "arrow.right")
+            slotPicker("Long Right", isReply: isReply, leading: true, long: true, icon: "arrow.right.to.line")
+            slotPicker("Short Left", isReply: isReply, leading: false, long: false, icon: "arrow.left")
+            slotPicker("Long Left", isReply: isReply, leading: false, long: true, icon: "arrow.left.to.line")
+        }
+    }
+
+    private func slotPicker(_ title: String, isReply: Bool, leading: Bool, long: Bool, icon: String) -> some View {
+        let current = gestures.swipeSlot(isReply: isReply, leading: leading, long: long)
+        return Picker(selection: Binding(
+            get: { current.name },
+            set: { gestures.setSwipeSlot(isReply: isReply, leading: leading, long: long, actionName: $0) }
+        )) {
+            ForEach(gestures.swipeChoices(isReply: isReply), id: \.name) { action in
+                Text(action.label).tag(action.name)
+            }
+        } label: {
+            nativeSettingLabel(title, icon: icon, color: nativeSwipeColor(current.colorToken))
+        }
     }
 
     private func nativeSettingLabel(_ title: String, icon: String, color: Color) -> some View {
@@ -616,119 +697,113 @@ private struct NativeSettingsView: View {
                 .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(color))
         }
     }
-
-    private func swipePicker(
-        title: String,
-        color: Color,
-        icon: String,
-        selection: Binding<NativeSwipeAction>
-    ) -> some View {
-        Picker(selection: selection) {
-            ForEach(actions, id: \.self) { action in
-                Text(NativeReaderBridge.shared.swipeActionLabel(action: action)).tag(action)
-            }
-        } label: {
-            nativeSettingLabel(title, icon: icon, color: color)
-        }
-    }
 }
 
-/// The title-tap fuzzy-search board switcher.
+/// The Jump Bar: Home, All, favorites and every board; type any board code and go. Long-press a row
+/// to add or remove a favorite or to open it on launch. Cmd-L opens it from the feed.
 struct NativeJumpBarSheet: View {
-    let boards: [NativeBoardItem]
-    let onSelect: (NativeBoardItem) -> Void
+    let onSelect: (NativeJumpEntry) -> Void
+    let onFavoritesChanged: () -> Void
     @State private var query: String = ""
-
-    private var filtered: [NativeBoardItem] {
-        guard !query.isEmpty else { return boards }
-        return boards.filter {
-            $0.code.localizedCaseInsensitiveContains(query) ||
-                $0.title.localizedCaseInsensitiveContains(query)
-        }
-    }
+    @State private var revision: Int = 0
 
     var body: some View {
+        let entries = NativeJumpController.shared.jumpBarEntries(query: query)
         NavigationStack {
-            List(filtered) { board in
+            List(entries, id: \.id) { entry in
                 Button {
-                    onSelect(board)
+                    onSelect(entry)
                 } label: {
                     HStack {
+                        Image(systemName: symbol(for: entry))
+                            .foregroundStyle(entry.isFavorite ? .yellow : Color.accentColor)
+                            .frame(width: 24)
                         VStack(alignment: .leading) {
-                            Text("/\(board.code)/ — \(board.title)")
+                            Text(entry.title)
                                 .font(.body.weight(.medium))
-                            Text(board.siteLabel)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            if !entry.subtitle.isEmpty {
+                                Text(entry.subtitle)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                         Spacer()
-                        if board.isFavorite {
-                            Image(systemName: "star.fill")
-                                .foregroundStyle(.yellow)
-                        }
                     }
                 }
                 .foregroundStyle(.primary)
+                .contextMenu {
+                    if let provider = entry.providerId, let code = entry.code, entry.kind != "go" {
+                        Button {
+                            NativeJumpController.shared.setFavorite(
+                                providerId: provider,
+                                boardCode: code,
+                                favorite: !entry.isFavorite
+                            )
+                            revision += 1
+                            onFavoritesChanged()
+                        } label: {
+                            Label(
+                                entry.isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                                systemImage: entry.isFavorite ? "star.slash" : "star"
+                            )
+                        }
+                    }
+                    Button {
+                        NativeJumpController.shared.setLaunchEntry(entry: entry)
+                    } label: {
+                        Label("Open on Launch", systemImage: "house")
+                    }
+                }
             }
-            .searchable(text: $query, prompt: "Jump to board…")
-            .navigationTitle("Jump to Board")
+            .id(revision)
+            .searchable(text: $query, prompt: "Board code or name")
+            .onSubmit(of: .search) {
+                if let first = NativeJumpController.shared.jumpBarEntries(query: query).first {
+                    onSelect(first)
+                }
+            }
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .navigationTitle("Jump Bar")
             .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func symbol(for entry: NativeJumpEntry) -> String {
+        switch entry.kind {
+        case "home": return "house"
+        case "all": return "square.stack.3d.up"
+        case "go": return "arrow.right.circle"
+        default: return entry.isFavorite ? "star.fill" : "number"
         }
     }
 }
 
-/// A 4-slot customizable short/long swipe gesture modifier with haptic threshold snaps.
-struct NativeSwipeActionsModifier: ViewModifier {
-    let shortRight: () -> Void
-    let longRight: () -> Void
-    let shortLeft: () -> Void
-    let longLeft: () -> Void
+/// The preview a long-press shows above a feed post's context menu.
+private struct NativeFeedPreview: View {
+    let post: NativeFeedPost
 
-    @State private var offsetX: CGFloat = 0
-    @State private var crossedShort: Bool = false
-    @State private var crossedLong: Bool = false
-
-    private let shortThreshold: CGFloat = 64
-    private let longThreshold: CGFloat = 140
-
-    func body(content: Content) -> some View {
-        content
-            .offset(x: offsetX)
-            .gesture(
-                DragGesture(minimumDistance: 16)
-                    .onChanged { value in
-                        let dx = value.translation.width
-                        offsetX = dx * 0.65
-                        let absDx = abs(dx)
-                        if absDx >= longThreshold && !crossedLong {
-                            crossedLong = true
-                            NativeReaderBridge.shared.triggerLongSwipeHaptic()
-                        } else if absDx >= shortThreshold && !crossedShort {
-                            crossedShort = true
-                            NativeReaderBridge.shared.triggerShortSwipeHaptic()
-                        } else if absDx < shortThreshold {
-                            crossedShort = false
-                            crossedLong = false
-                        }
-                    }
-                    .onEnded { value in
-                        let dx = value.translation.width
-                        if dx >= longThreshold {
-                            longRight()
-                        } else if dx >= shortThreshold {
-                            shortRight()
-                        } else if dx <= -longThreshold {
-                            longLeft()
-                        } else if dx <= -shortThreshold {
-                            shortLeft()
-                        }
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                            offsetX = 0
-                        }
-                        crossedShort = false
-                        crossedLong = false
-                    }
-            )
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("/\(post.boardCode)/ · \(post.siteLabel)")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text(post.title)
+                .font(.headline)
+            if !post.excerpt.isEmpty {
+                Text(post.excerpt)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            HStack(spacing: 16) {
+                Label("\(post.replyCount)", systemImage: "bubble.right")
+                Label("\(post.fileCount)", systemImage: "photo")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .padding()
+        .frame(width: 320, alignment: .leading)
     }
 }
 
