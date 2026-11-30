@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.orbin.uinext.tokens.ThreadIndentTokens
 
 /**
  * How [ThreadScreen] marks posts. The defaults draw the thread exactly as before, so a host that
@@ -26,15 +27,7 @@ data class ThreadReadingStyle(
 ) {
     companion object {
         /** Distinct hues for depth 1, 2, 3… that read on light, dark and black backgrounds. */
-        val ColorfulIndents: List<Color> =
-            listOf(
-                Color(0xFF3B82F6),
-                Color(0xFF22A06B),
-                Color(0xFFE5A50A),
-                Color(0xFFE5484D),
-                Color(0xFF8E4EC6),
-                Color(0xFF12A5B0),
-            )
+        val ColorfulIndents: List<Color> = ThreadIndentTokens.depthColors
     }
 }
 
