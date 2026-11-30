@@ -59,9 +59,11 @@ import com.orbin.core.model.MediaAttachment
 import com.orbin.core.model.MediaType
 import com.orbin.media.image.MediaThumbnail
 import com.orbin.media.image.ZoomableImage
+import com.orbin.media.image.rememberMediaTint
 import com.orbin.media.video.SessionAudio
 import com.orbin.media.video.VideoPlayer
 import com.orbin.media.video.prepareVideoPlaybackHandoff
+import com.orbin.uinext.components.MediaDetailsPanel
 import com.orbin.uinext.components.MediaFileInfo
 import com.orbin.uinext.components.MediaFileInfoDialog
 import com.orbin.uinext.components.MediaFilterDialog
@@ -103,6 +105,8 @@ fun GalleryScreen(
     val mediaFilter by viewModel.mediaFilter.collectAsStateWithLifecycle()
     val downloadState by viewModel.downloadState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val preloadsNeighbourImages by viewModel.preloadsNeighbourImages.collectAsStateWithLifecycle()
+    var detailsOpen by rememberSaveable { mutableStateOf(false) }
     val playback = remember(settings) { viewModel.playbackSettings() }
     var playbackSpeed by rememberSaveable { mutableFloatStateOf(1f) }
     var viewerMuted by remember(playback.startMuted) {
@@ -245,8 +249,12 @@ fun GalleryScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) { item, isActive, isNear, pageKey ->
                     var revealed by remember(item.id, item.isSpoiler) { mutableStateOf(!item.isSpoiler) }
+                    val picture = item.type == MediaType.IMAGE || item.type == MediaType.ANIMATED_IMAGE
+                    // Only an uncovered picture lends its colors; a covered one stays on black.
+                    val backdrop =
+                        rememberMediaTint(item.thumbnailUrl, settings.tintedMediaBackground && picture && revealed)
                     Box(
-                        modifier = Modifier.fillMaxSize().background(Color.Black),
+                        modifier = Modifier.fillMaxSize().background(backdrop),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (!revealed) {
@@ -276,6 +284,7 @@ fun GalleryScreen(
                                     active = true,
                                     playbackSpeed = playbackSpeed,
                                     onDoubleTapSave = { save(item) },
+                                    zoomable = true,
                                     onPlaybackEnded = {
                                         val completedKey = pageKey
                                         scope.launch {
@@ -308,7 +317,7 @@ fun GalleryScreen(
                                 contentDescription = item.originalFileName,
                                 modifier = Modifier.fillMaxSize(),
                                 placeholderUrl = item.thumbnailUrl,
-                                active = isActive || (playback.preloadNextClip && isNear),
+                                active = isActive || (preloadsNeighbourImages && isNear),
                                 onLongPress = { actionsFor = item },
                                 onDoubleTapSave = { save(item) },
                             )
@@ -367,6 +376,27 @@ fun GalleryScreen(
                         )
                     }
                 }
+            }
+
+            if (!waitingForRestoredPage) {
+                val currentItem = media[currentIndex]
+                MediaDetailsPanel(
+                    info =
+                        MediaFileInfo(
+                            currentItem.originalFileName,
+                            currentItem.extension,
+                            currentItem.width,
+                            currentItem.height,
+                            currentItem.sizeBytes,
+                            currentItem.durationMs,
+                        ),
+                    position = "${currentIndex + 1}/${media.size}",
+                    open = detailsOpen,
+                    onOpenChange = { detailsOpen = it },
+                    // Clear of a clip's seek bar and buttons.
+                    bottomInset = if (hasTransport) DETAILS_ABOVE_TRANSPORT else 0.dp,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
 
             actionsFor?.let { attachment ->
@@ -490,3 +520,6 @@ private class PullPastEndToClose(
 }
 
 private val CLOSE_PULL_THRESHOLD = 96.dp
+
+/** How far the details handle sits above the bottom while a clip shows its transport controls. */
+private val DETAILS_ABOVE_TRANSPORT = 160.dp

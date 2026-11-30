@@ -119,6 +119,10 @@ interface SettingsRepository {
 
     suspend fun setDimScreen(enabled: Boolean) {}
 
+    suspend fun setTintedMediaBackground(enabled: Boolean) {}
+
+    suspend fun setMediaPreload(preload: com.orbin.core.model.MediaPreload) {}
+
     suspend fun setApolloSwipeConfig(config: ApolloSwipeConfig) {}
 
     /** Saves the shared post and reply swipe sets used by both platform UIs. */

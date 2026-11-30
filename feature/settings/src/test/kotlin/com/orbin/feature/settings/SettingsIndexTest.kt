@@ -42,6 +42,7 @@ class SettingsIndexTest {
                     "postSwipeAction3",
                     "postSwipeVibrate",
                     "swipeToHidePosts",
+                    "tintedMediaBackground",
                 ),
                 listOf(
                     "hideNsfw",
@@ -67,6 +68,9 @@ class SettingsIndexTest {
                     "strictDns",
                 ),
                 listOf(
+                    "preloadThumbnails",
+                    "preloadImages",
+                    "preloadClips",
                     "clearActivity",
                     "clearMediaCache",
                     "clearImageCache",
@@ -122,6 +126,7 @@ class SettingsIndexTest {
                 "Third swipe action",
                 "Vibrate on each action",
                 "Swipe left to hide",
+                "Tinted media background",
             ).inOrder()
         assertThat(appearance.map { it.id })
             .containsExactly(
@@ -142,7 +147,13 @@ class SettingsIndexTest {
                 "postSwipeAction3",
                 "postSwipeVibrate",
                 "swipeToHidePosts",
+                "tintedMediaBackground",
             ).inOrder()
+    }
+
+    @Test
+    fun `the accent choices are stable and start at Orbin`() {
+        val appearance = buildModel().groups.single { it.first == "Appearance" }.second
         val accent = appearance.single { it.id == "accentTheme" }
         assertThat(accent.kind).isEqualTo(SettingKind.CHOICE)
         assertThat(accent.value).isEqualTo("Orbin")

@@ -262,6 +262,14 @@ class FakeSettingsRepository(
         update { copy(dimScreen = enabled) }
     }
 
+    override suspend fun setTintedMediaBackground(enabled: Boolean) {
+        update { copy(tintedMediaBackground = enabled) }
+    }
+
+    override suspend fun setMediaPreload(preload: com.orbin.core.model.MediaPreload) {
+        update { copy(mediaPreload = preload) }
+    }
+
     override suspend fun setBackOpensDrawer(enabled: Boolean) {
         update { copy(backOpensDrawer = enabled) }
     }

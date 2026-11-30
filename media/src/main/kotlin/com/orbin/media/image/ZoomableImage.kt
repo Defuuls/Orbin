@@ -1,7 +1,6 @@
 package com.orbin.media.image
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.runtime.Composable
@@ -43,7 +42,8 @@ private const val GALLERY_MAX_DECODE_DP = 1600
 /**
  * A pinch-to-zoom, pan-able image for the gallery. Scale is clamped to [MIN_SCALE]..[MAX_SCALE];
  * panning is only meaningful while zoomed in. Double tap zooms to [DOUBLE_TAP_SCALE] around the
- * tapped point and back out again; a long press hands off to [onLongPress]. Pure Compose gestures.
+ * tapped point and back out again; double tap and drag zooms with one finger (down in, up out); a
+ * long press hands off to [onLongPress]. Pure Compose gestures.
  *
  * Decodes are capped to roughly the display's longer edge (and never above [GALLERY_MAX_DECODE_DP])
  * so off-screen pager neighbours do not pin multi-megapixel bitmaps in memory. Pass
@@ -106,16 +106,17 @@ fun ZoomableImage(
         contentDescription = contentDescription,
         contentScale = ContentScale.Fit,
         placeholderUrl = placeholderUrl,
+        // Gestures sit outside the layer so they read screen positions, not zoomed ones: a
+        // one-finger zoom would otherwise chase its own scaling.
         modifier =
             modifier
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    translationX = offset.x
-                    translationY = offset.y
-                }.pointerInput(onTap, onLongPress, onDoubleTapSave) {
-                    detectTapGestures(
-                        onTap = onTap?.let { handler -> { handler() } },
+                .transformable(
+                    state = transformableState,
+                    canPan = { scale > MIN_SCALE },
+                ).pointerInput(onTap, onLongPress, onDoubleTapSave) {
+                    // Inside transformable, so a one-finger zoom drag is claimed before it pans.
+                    detectTapsAndOneFingerZoom(
+                        onTap = onTap,
                         onDoubleTap = { tap ->
                             if (onDoubleTapSave != null) {
                                 onDoubleTapSave()
@@ -127,11 +128,20 @@ fun ZoomableImage(
                                 offset = doubleTapOffset(tap, size.width.toFloat(), size.height.toFloat())
                             }
                         },
-                        onLongPress = onLongPress?.let { handler -> { handler() } },
+                        onLongPress = onLongPress,
+                        onZoom = { zoom, anchor ->
+                            val next = (scale * zoom).coerceIn(MIN_SCALE, MAX_SCALE)
+                            val center = Offset(size.width / 2f, size.height / 2f)
+                            val zoomed = next > MIN_SCALE
+                            offset = if (zoomed) zoomAroundOffset(offset, anchor, center, next / scale) else Offset.Zero
+                            scale = next
+                        },
                     )
-                }.transformable(
-                    state = transformableState,
-                    canPan = { scale > MIN_SCALE },
-                ),
+                }.graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = offset.x
+                    translationY = offset.y
+                },
     )
 }

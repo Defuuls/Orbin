@@ -7,6 +7,7 @@ All notable changes to Orbin are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- Android: the media viewer has a Details handle at the bottom: drag it up or tap it for the file's name, format, size and position. Pictures sit on a dark tint of their own colors (Settings → Appearance → Tinted media background), double-tap and drag up or down zooms with one finger, clips can be pinch-zoomed, and Settings → Data and storage chooses separately when thumbnails, full images and clips load ahead.
 - Android: More Actions has a Dim screen tile that puts a dark layer over the app for reading in the dark; tap it again to turn it off.
 - Android: long-press any post on Home or in a board for a menu of actions (Watch, Save, Hide, Share, Open media), led by your swipe actions. Before, long-press only toggled Watch on large cards.
 - Android: tapping Posts while on Home scrolls back to the top, and an option makes Back on Home open your boards instead of leaving the app (Settings → Appearance → Back opens the drawer).

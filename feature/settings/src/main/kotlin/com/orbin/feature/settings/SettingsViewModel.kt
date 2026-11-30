@@ -272,6 +272,10 @@ class SettingsViewModel
 
         fun setBackOpensDrawer(enabled: Boolean) = update { repository.setBackOpensDrawer(enabled) }
 
+        fun setTintedMediaBackground(enabled: Boolean) = update { repository.setTintedMediaBackground(enabled) }
+
+        fun setMediaPreload(preload: com.orbin.core.model.MediaPreload) = update { repository.setMediaPreload(preload) }
+
         fun setApolloSwipeConfig(config: com.orbin.core.model.ApolloSwipeConfig) =
             update {
                 repository.setApolloSwipeConfig(config)

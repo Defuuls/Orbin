@@ -16,6 +16,7 @@ import com.orbin.core.model.DEFAULT_VIDEO_CACHE_MEGABYTES
 import com.orbin.core.model.DEFAULT_WIDE_FEED_COLUMNS
 import com.orbin.core.model.DohProvider
 import com.orbin.core.model.FormFactor
+import com.orbin.core.model.MediaPreload
 import com.orbin.core.model.PlaybackPreferences
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.PlaybackSettings
@@ -244,6 +245,14 @@ class SettingsStore(
         edit { it[Keys.dimScreen] = enabled }
     }
 
+    override suspend fun setTintedMediaBackground(enabled: Boolean) {
+        edit { it[Keys.tintedMediaBackground] = enabled }
+    }
+
+    override suspend fun setMediaPreload(preload: MediaPreload) {
+        edit { it[Keys.mediaPreload] = playbackJson.encodeToString(preload) }
+    }
+
     override suspend fun setApolloSwipeConfig(config: ApolloSwipeConfig) {
         edit { prefs ->
             // Keep the shared model in step so both formats always describe the same post swipes.
@@ -355,6 +364,16 @@ class SettingsStore(
                     runCatching { playbackJson.decodeFromString<ApolloSwipeConfig>(encoded) }.getOrNull()
                 } ?: ApolloSwipeConfig(),
             swipeSettings = swipeSettings(),
+        ).withMediaViewer(this)
+
+    /** The Android media viewer's tint and its preload choices. */
+    private fun AppSettings.withMediaViewer(prefs: Preferences): AppSettings =
+        copy(
+            tintedMediaBackground = prefs[Keys.tintedMediaBackground] ?: true,
+            mediaPreload =
+                prefs[Keys.mediaPreload]?.let { encoded ->
+                    runCatching { playbackJson.decodeFromString<MediaPreload>(encoded) }.getOrNull()
+                } ?: MediaPreload(),
         )
 
     /** Saved shared swipe settings, or ones migrated from the four-slot format, or the defaults. */
@@ -418,6 +437,8 @@ class SettingsStore(
         val hideBarsOnScroll = booleanPreferencesKey("hide_bars_on_scroll")
         val backOpensDrawer = booleanPreferencesKey("back_opens_drawer")
         val dimScreen = booleanPreferencesKey("dim_screen")
+        val tintedMediaBackground = booleanPreferencesKey("tinted_media_background")
+        val mediaPreload = stringPreferencesKey("media_preload")
         val apolloSwipeConfig = stringPreferencesKey("apollo_swipe_config")
         val swipeSettings = stringPreferencesKey("swipe_settings")
     }

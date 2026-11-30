@@ -3,18 +3,23 @@ package com.orbin.feature.gallery
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.orbin.core.common.network.NetworkMonitor
+import com.orbin.core.common.network.StaticNetworkMonitor
 import com.orbin.core.common.result.OrbinResult
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.MediaAttachment
+import com.orbin.core.model.MediaPreload
 import com.orbin.core.model.MediaType
 import com.orbin.core.model.PlaybackPreferences
 import com.orbin.core.model.PlaybackSettings
 import com.orbin.core.model.ProviderId
+import com.orbin.core.model.SharpPreviewsMode
 import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.ThreadMemory
+import com.orbin.core.model.allowsPreload
 import com.orbin.core.model.downloadContext
 import com.orbin.core.model.isPermanentlyFiltered
 import com.orbin.core.model.withViolentMediaCovered
@@ -112,6 +117,7 @@ class GalleryViewModel
         private val imagePreloader: ImagePreloader,
         private val videoPreloader: VideoPreloader,
         private val threadMemoryRepository: ThreadMemoryRepository = InMemoryThreadMemoryRepository(),
+        networkMonitor: NetworkMonitor = StaticNetworkMonitor(),
     ) : ViewModel() {
         /**
          * Copies the image on screen. Routed through the ViewModel so the fetch uses the app's
@@ -191,6 +197,20 @@ class GalleryViewModel
         private var retainedContent: GalleryContentState.Ready? = initialContent
 
         fun playbackSettings() = settings.value.playbackPreferences.resolve(provider, board)
+
+        /** An unknown connection counts as metered, so Wi-Fi only fails closed. */
+        private val isMetered = networkMonitor.isMetered.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+        private val isDataSaver = networkMonitor.isDataSaver.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+        /** Whether the viewer may fetch what [choice] picks out of the preload settings, on this network now. */
+        private fun preloadAllowed(choice: (MediaPreload) -> SharpPreviewsMode): Boolean =
+            playbackSettings().preloadNextClip &&
+                allowsPreload(choice(settings.value.mediaPreload), isMetered.value, isDataSaver.value)
+
+        /** Whether the full pictures either side of the one on screen may load ahead. */
+        val preloadsNeighbourImages: StateFlow<Boolean> =
+            combine(settings, isMetered, isDataSaver) { _, _, _ -> preloadAllowed(MediaPreload::images) }
+                .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
         fun setAutoAdvance(value: Boolean) {
             viewModelScope.launch { settingsRepository.setFullscreenAutoAdvance(value) }
@@ -361,19 +381,15 @@ class GalleryViewModel
             prefetchJob?.cancel()
             videoPrefetchJob?.cancel()
             if (items.isEmpty()) return
-            val neighbours = if (playbackSettings().preloadNextClip) -1..1 else 0..0
             val urls =
-                neighbours.mapNotNull { delta ->
-                    val item = items.getOrNull(settledPage + delta) ?: return@mapNotNull null
-                    if (item.isSpoiler) return@mapNotNull null
-                    // Coil cannot decode video/audio. Fetching their full source here duplicates
-                    // Media3's stream and can make the active player wait for a speculative request.
-                    val image = item.type == MediaType.IMAGE || item.type == MediaType.ANIMATED_IMAGE
-                    val url = if (delta == 0 && image) item.sourceUrl else item.thumbnailUrl
-                    url.takeIf { it.isNotBlank() }
-                }
+                galleryPrefetchUrls(
+                    items,
+                    settledPage,
+                    thumbnails = preloadAllowed(MediaPreload::thumbnails),
+                    images = preloadAllowed(MediaPreload::images),
+                )
             prefetchJob = imagePreloader.prefetchBatch(urls, viewModelScope)
-            if (playbackSettings().preloadNextClip) {
+            if (preloadAllowed(MediaPreload::clips)) {
                 items.getOrNull(settledPage + 1)?.takeIf { it.isPlayable && !it.isSpoiler }?.let { next ->
                     videoPrefetchJob = videoPreloader.prefetch(next.sourceUrl, viewModelScope, videoPrefetchOwner)
                 }
@@ -482,3 +498,24 @@ internal fun galleryInitialPage(
         }
     return byPreview ?: if (attachmentId == null && thumbnailUrl == null) startIndex else -1
 }
+
+/**
+ * What to fetch around [page]: the file on screen (its full picture when it is one, otherwise its
+ * thumbnail), then for the files either side their thumbnails when [thumbnails] is allowed and their
+ * full pictures when [images] is. Covered files and video sources are never fetched here: Coil cannot
+ * decode video, and fetching its source would duplicate Media3's stream.
+ */
+internal fun galleryPrefetchUrls(
+    items: List<MediaAttachment>,
+    page: Int,
+    thumbnails: Boolean,
+    images: Boolean,
+): List<String> =
+    (-1..1).flatMap { delta ->
+        val item = items.getOrNull(page + delta)?.takeUnless { it.isSpoiler } ?: return@flatMap emptyList()
+        val picture = item.type == MediaType.IMAGE || item.type == MediaType.ANIMATED_IMAGE
+        when {
+            delta == 0 -> listOf(if (picture) item.sourceUrl else item.thumbnailUrl)
+            else -> listOfNotNull(item.thumbnailUrl.takeIf { thumbnails }, item.sourceUrl.takeIf { images && picture })
+        }.filter { it.isNotBlank() }
+    }
