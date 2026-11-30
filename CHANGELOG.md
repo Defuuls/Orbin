@@ -6,27 +6,6 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
-### Added
-- Android: More Actions has a Dim screen tile that puts a dark layer over the app for reading in the dark; tap it again to turn it off.
-- Android: long-press any post on Home or in a board for a menu of actions (Watch, Save, Hide, Share, Open media), led by your swipe actions. Before, long-press only toggled Watch on large cards.
-- Android: tapping Posts while on Home scrolls back to the top, and an option makes Back on Home open your boards instead of leaving the app (Settings → Appearance → Back opens the drawer).
-- Android: an option to hide the toolbar and bottom bar while you scroll down Home or a board, bringing them back as you scroll up (Settings → Appearance → Hide bars while scrolling).
-- Android: swipe a post right to step through up to three actions of your choice (Watch, Save, Hide, Share, Open media), with an optional vibration at each step, on Home and in board catalogs. Swipe left to hide is now its own switch. Set them in Settings → Appearance.
-- Shared swipe and long-press model in `:core:model` (`SwipeActions.kt`): one `SwipeAction` enum (read-only imageboard actions with platform-neutral icon and colour tokens) with two layouts per surface (posts and replies): `EdgeSwipeSet` (leading/trailing short and long slots, used on iOS) and `SequentialSwipeSet` (on/off, first/second/third action, vibrate, used on Android), plus a separate `swipeToHidePosts` switch. Pure resolvers `resolveSwipe`, `resolveSwipeOffset`, `resolveSequentialSwipe`, `resolveSequentialOffset` and `longPressMenuActions` work for both layouts.
-- `AppSettings.swipeSettings` and `SettingsRepository.setSwipeSettings`, persisted under `swipe_settings`. Saved four-slot post swipe settings migrate into the edge layout automatically, and both formats are kept in step while the current iOS settings screen still writes the old one.
-
-### Changed
-- iOS: the native reader is off by default again while it is completed, so everyone gets the reader that honors every privacy setting. If you turned it on yourself, it stays on. Its setting is now called "Native iOS reader".
-- The Android settings for the feed are named for what they do: Feed layout, Navigation style and Floating button long-press.
-
-### Fixed
-- iOS: in the native reader, the lock and privacy screen now also cover the media viewer, sheets and the in-app browser, not just the screen underneath.
-- iOS: with Strict encrypted DNS on, the native reader no longer lets the system's video players look up sites themselves: it plays a copy Orbin fetched over encrypted DNS, as the default reader does.
-- iOS: the native reader's images and saves now go through Orbin's own connection. Saves respect "Private saved files" and "Ask before saving to Photos", and appear in Downloads.
-- iOS: links in the native reader follow "Open links in the app" and open in Orbin's hardened browser, and its WebM player no longer shares site data with that browser.
-- iOS: the native reader now honors the app lock and screen privacy. With Face ID lock on, it opens locked, locks again after the app goes to the background, and is hidden in the app switcher, as the default reader already was.
-- iOS: the native reader now applies content filters, the sticky thread setting and the NSFW hide to its feed and board list, as the default reader already did.
-
 ## [226-Andradite] - 2026-11-29
 
 ### Changed
