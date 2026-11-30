@@ -35,7 +35,6 @@ internal typealias OpenSourceThread = (provider: String, board: String, thread: 
 
 /** Gallery returns target the source entry, since its selected thread lives in the detail graph. */
 @Composable
-@Suppress("UnusedParameter")
 internal fun SourceReaderRouteDestination(
     navController: NavHostController,
     backStackEntry: NavBackStackEntry,
@@ -110,6 +109,7 @@ internal fun SourceReaderRouteDestination(
  * own nested entry and Hilt ViewModel. A narrow window promotes the selection into normal navigation.
  */
 @Composable
+@Suppress("UnusedParameter")
 internal fun SourceReaderDestination(
     twoPane: Boolean,
     title: String,
