@@ -213,6 +213,9 @@ class SettingsStoreTest {
             assertEquals(false, SettingsStore(dataStore).settings.first().hideBarsOnScroll)
             SettingsStore(dataStore).setHideBarsOnScroll(true)
             assertEquals(true, SettingsStore(dataStore).settings.first().hideBarsOnScroll)
+            assertEquals(false, SettingsStore(dataStore).settings.first().backOpensDrawer)
+            SettingsStore(dataStore).setBackOpensDrawer(true)
+            assertEquals(true, SettingsStore(dataStore).settings.first().backOpensDrawer)
         }
 
     @Test

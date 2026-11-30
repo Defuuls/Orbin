@@ -115,6 +115,8 @@ interface SettingsRepository {
 
     suspend fun setHideBarsOnScroll(enabled: Boolean) {}
 
+    suspend fun setBackOpensDrawer(enabled: Boolean) {}
+
     suspend fun setApolloSwipeConfig(config: ApolloSwipeConfig) {}
 
     /** Saves the shared post and reply swipe sets used by both platform UIs. */

@@ -221,6 +221,8 @@ data class AppSettings(
     val syncDynamicColor: Boolean = true,
     /** Android: the toolbar and bottom bar hide while the feed scrolls down, and return on scroll up. */
     val hideBarsOnScroll: Boolean = false,
+    /** Android: Back on Home opens the board drawer instead of leaving the app. */
+    val backOpensDrawer: Boolean = false,
     /** iOS Apollo for Reddit 4-slot swipe gesture configuration. */
     val apolloSwipeConfig: ApolloSwipeConfig = ApolloSwipeConfig(),
     /**

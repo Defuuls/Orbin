@@ -258,6 +258,10 @@ class FakeSettingsRepository(
         update { copy(openLinksInApp = enabled) }
     }
 
+    override suspend fun setBackOpensDrawer(enabled: Boolean) {
+        update { copy(backOpensDrawer = enabled) }
+    }
+
     override suspend fun setHideBarsOnScroll(enabled: Boolean) {
         update { copy(hideBarsOnScroll = enabled) }
     }

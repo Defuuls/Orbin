@@ -1,5 +1,6 @@
 package com.orbin.feature.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -90,14 +91,18 @@ fun SyncFeedShell(
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
     swipe: SyncPostSwipe = SyncPostSwipe.HideOnly,
     hideBarsOnScroll: Boolean = false,
+    backOpensDrawer: Boolean = false,
     modifier: Modifier = Modifier,
     onOpenDownloads: (() -> Unit)? = null,
     onSort: (() -> Unit)? = null,
     onOpenBrowser: (() -> Unit)? = null,
 ) {
     val bars = rememberSyncBarsOnScroll(hideBarsOnScroll)
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    // An open drawer always closes on Back; with the option on, Back on Home opens it first.
+    BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
+    BackHandler(enabled = backOpensDrawer && drawerState.isClosed) { scope.launch { drawerState.open() } }
     var showMoreSheet by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
@@ -111,6 +116,11 @@ fun SyncFeedShell(
                 else -> listState.animateScrollToItem(0)
             }
         }
+    }
+
+    // Home is the Posts tab: picking it again goes back to the top, as Sync's bottom bar does.
+    val selectDestination: (SyncDestination) -> Unit = { destination ->
+        routeFeedTab(destination, scrollToTop, onSelectDestination)
     }
 
     val runFabPrimaryAction: () -> Unit = {
@@ -154,7 +164,7 @@ fun SyncFeedShell(
                 com.orbin.uisync.components.SyncNavigationRail(
                     selected = SyncDestination.POSTS,
                     savedBadgeCount = savedBadgeCount,
-                    onSelect = onSelectDestination,
+                    onSelect = selectDestination,
                 )
             }
             Scaffold(
@@ -203,7 +213,7 @@ fun SyncFeedShell(
                         SyncBottomBar(
                             selected = SyncDestination.POSTS,
                             savedBadgeCount = savedBadgeCount,
-                            onSelect = onSelectDestination,
+                            onSelect = selectDestination,
                         )
                     }
                 },
@@ -277,4 +287,13 @@ fun SwipeSettings.toSyncPostSwipe(): SyncPostSwipe {
         hideEnabled = swipeToHidePosts,
         stageAt = { sequentialStage(it, thresholds) },
     )
+}
+
+/** On Home, the Posts tab is the screen itself, so choosing it scrolls to the top; others navigate. */
+internal fun routeFeedTab(
+    destination: SyncDestination,
+    scrollToTop: () -> Unit,
+    navigate: (SyncDestination) -> Unit,
+) {
+    if (destination == SyncDestination.POSTS) scrollToTop() else navigate(destination)
 }

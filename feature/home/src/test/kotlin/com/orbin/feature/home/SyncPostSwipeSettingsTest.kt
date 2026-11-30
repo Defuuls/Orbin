@@ -49,6 +49,17 @@ class SyncPostSwipeSettingsTest {
     }
 
     @Test
+    fun choosingPostsOnHomeScrollsToTopAndOtherTabsNavigate() {
+        val calls = mutableListOf<String>()
+        com.orbin.uisync.components.SyncDestination.entries.forEach { destination ->
+            routeFeedTab(destination, { calls += "top" }, { calls += it.name })
+        }
+        assertThat(calls.count { it == "top" }).isEqualTo(1)
+        assertThat(calls).doesNotContain("POSTS")
+        assertThat(calls.size).isEqualTo(com.orbin.uisync.components.SyncDestination.entries.size)
+    }
+
+    @Test
     fun byDefaultOnlySwipeToHideIsOn() {
         val swipe = SwipeSettings.Default.toSyncPostSwipe()
         assertThat(swipe.actions).isEmpty()

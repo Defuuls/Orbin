@@ -274,6 +274,7 @@ fun NextFeedScreen(
                 viewMode = settings.syncViewMode,
                 swipe = settings.swipeSettings.toSyncPostSwipe(),
                 hideBarsOnScroll = settings.hideBarsOnScroll,
+                backOpensDrawer = settings.backOpensDrawer,
                 navigationStyle = settings.syncNavigationStyle,
                 fabAction = settings.syncFabAction,
                 savedBadgeCount = activeDownloads,

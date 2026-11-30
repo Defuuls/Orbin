@@ -51,6 +51,7 @@ internal fun buildSettings(
             "syncNavigationStyle",
             "syncFabAction",
             HIDE_BARS_ON_SCROLL,
+            BACK_OPENS_DRAWER,
         ) + POST_SWIPE_IDS
     val groups =
         listOf(
@@ -134,6 +135,13 @@ private class Rows(
             settings.hideBarsOnScroll,
             vm::setHideBarsOnScroll,
             "The toolbar and bottom bar slide away as you scroll down and return as you scroll up",
+        ),
+        toggle(
+            BACK_OPENS_DRAWER,
+            "Back opens the drawer",
+            settings.backOpensDrawer,
+            vm::setBackOpensDrawer,
+            "On Home, Back shows your boards instead of leaving the app",
         ),
     ) + postSwipeRows(settings, vm)
 
@@ -578,6 +586,7 @@ internal data class DnsRowState(
 )
 
 private const val HIDE_BARS_ON_SCROLL = "hideBarsOnScroll"
+private const val BACK_OPENS_DRAWER = "backOpensDrawer"
 private const val POST_SWIPE_ENABLED = "postSwipeEnabled"
 private const val POST_SWIPE_VIBRATE = "postSwipeVibrate"
 private const val SWIPE_TO_HIDE_POSTS = "swipeToHidePosts"
