@@ -174,14 +174,14 @@ private class Rows(
             vm::setCardAutoplay,
             hint = "The card in view plays its video or GIF muted",
         ),
-    ) + postSwipeRows(settings, vm) + lookRows(settings, vm) +
+    ) + postSwipeRows(settings, vm) +
         toggle(
             TINTED_MEDIA_BACKGROUND,
             "Tinted media background",
             settings.tintedMediaBackground,
             vm::setTintedMediaBackground,
             "Full-screen pictures sit on a dark shade of their own colors instead of black",
-        )
+        ) + lookRows(settings, vm)
 
     /** What the media viewer fetches ahead of the file on screen: Always, Wi-Fi only or Never, each. */
     private fun mediaPreloadRows(
