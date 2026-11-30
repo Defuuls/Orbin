@@ -326,6 +326,7 @@ data class AppSettings(
      * posts, filters, history, links, data-saving and animations). Persisted as one snapshot.
      */
     val androidReader: AndroidReaderSettings = AndroidReaderSettings(),
+    /**
      * iOS native reader: the feed it opens on launch. Empty for Home, `all` for All, or
      * `providerId/boardCode` for one board.
      */
