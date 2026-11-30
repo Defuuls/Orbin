@@ -1,3 +1,4 @@
+import Combine
 import Network
 import OrbinKit
 import SwiftUI
@@ -78,6 +79,9 @@ private func applyOrbinEncryptedDns(resolverURL: String, bootstrap: [String], re
 /// launched the app, or one tapped while it was already running.
 private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
+    private var lockModel: AppLockModel?
+    private var lockWindow: UIWindow?
+    private var lockObservation: AnyCancellable?
 
     func scene(
         _ scene: UIScene,
@@ -90,12 +94,8 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         let window = UIWindow(windowScene: windowScene)
         var currentApolloMode = ApolloLiveController.shared.isApolloEnabled()
-        if currentApolloMode {
-            window.rootViewController = UIHostingController(rootView: LockedApolloRoot())
-        } else {
-            // Compose receives the full window and handles notch/home-indicator safe areas itself.
-            window.rootViewController = MainViewControllerKt.MainViewController()
-        }
+        // Compose receives the full window and handles notch/home-indicator safe areas itself.
+        window.rootViewController = currentApolloMode ? nativeRoot(in: windowScene) : composeRoot()
         self.window = window
         window.makeKeyAndVisible()
 
@@ -104,9 +104,44 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
             DispatchQueue.main.async {
                 guard isEnabled != currentApolloMode, let activeWindow = self.window else { return }
                 currentApolloMode = isEnabled
-                activeWindow.rootViewController = isEnabled
-                    ? UIHostingController(rootView: LockedApolloRoot())
-                    : MainViewControllerKt.MainViewController()
+                activeWindow.rootViewController = isEnabled ? self.nativeRoot(in: windowScene) : self.composeRoot()
+            }
+        }
+    }
+
+    private func nativeRoot(in scene: UIWindowScene) -> UIViewController {
+        let lock = lockModel ?? AppLockModel()
+        lockModel = lock
+        installLockWindow(in: scene, lock: lock)
+        return UIHostingController(rootView: LockedApolloRoot(lock: lock))
+    }
+
+    /// The Compose root draws its own lock screen, so the native one's window goes away.
+    private func composeRoot() -> UIViewController {
+        lockObservation = nil
+        lockWindow?.isHidden = true
+        lockWindow = nil
+        return MainViewControllerKt.MainViewController()
+    }
+
+    /// The lock cover lives in its own window above the reader's. Drawn inside the reader's root,
+    /// it would sit under whatever the native reader presents over itself (the media viewer,
+    /// sheets, the in-app browser), leaving those visible while locked and in the app switcher.
+    private func installLockWindow(in scene: UIWindowScene, lock: AppLockModel) {
+        guard lockWindow == nil else { return }
+        let cover = UIWindow(windowScene: scene)
+        cover.windowLevel = .alert + 1
+        let host = UIHostingController(rootView: AppLockCover(lock: lock))
+        host.view.accessibilityViewIsModal = true
+        cover.rootViewController = host
+        // Shown without becoming key, so presentation still finds the reader's window.
+        cover.isHidden = !lock.covered
+        lockWindow = cover
+        lockObservation = lock.objectWillChange.sink { [weak self, weak lock] _ in
+            // objectWillChange fires before the new value is stored.
+            DispatchQueue.main.async {
+                guard let self, let lock else { return }
+                self.lockWindow?.isHidden = !lock.covered
             }
         }
     }
@@ -120,21 +155,16 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-/// The Apollo UI behind the app lock and screen privacy. The Compose root draws its own lock
-/// screen; this root has to cover itself, or a reader with Face ID lock on would see their boards
-/// and threads without unlocking, and the app switcher would show them too.
+/// The native reader behind the app lock and screen privacy. The cover itself is drawn in its own
+/// window (see `installLockWindow`); while it is up, the reader also takes no taps and is hidden
+/// from VoiceOver, so nothing underneath can be reached.
 private struct LockedApolloRoot: View {
-    @StateObject private var lock = AppLockModel()
+    @ObservedObject var lock: AppLockModel
 
     var body: some View {
-        ZStack {
-            ApolloRootView()
-                .accessibilityHidden(lock.covered)
-                .allowsHitTesting(!lock.covered)
-            if lock.covered {
-                AppLockCover(lock: lock)
-            }
-        }
+        ApolloRootView()
+            .accessibilityHidden(lock.covered)
+            .allowsHitTesting(!lock.covered)
     }
 }
 

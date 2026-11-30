@@ -6,7 +6,15 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+- iOS: the native reader is off by default again while it is completed, so everyone gets the reader that honors every privacy setting. If you turned it on yourself, it stays on. Its setting is now called "Native iOS reader".
+- The Android settings for the feed are named for what they do: Feed layout, Navigation style and Floating button long-press.
+
 ### Fixed
+- iOS: in the native reader, the lock and privacy screen now also cover the media viewer, sheets and the in-app browser, not just the screen underneath.
+- iOS: with Strict encrypted DNS on, the native reader no longer lets the system's video players look up sites themselves: it plays a copy Orbin fetched over encrypted DNS, as the default reader does.
+- iOS: the native reader's images and saves now go through Orbin's own connection. Saves respect "Private saved files" and "Ask before saving to Photos", and appear in Downloads.
+- iOS: links in the native reader follow "Open links in the app" and open in Orbin's hardened browser, and its WebM player no longer shares site data with that browser.
 - iOS: the native reader now honors the app lock and screen privacy. With Face ID lock on, it opens locked, locks again after the app goes to the background, and is hidden in the app switcher, as the default reader already was.
 - iOS: the native reader now applies content filters, the sticky thread setting and the NSFW hide to its feed and board list, as the default reader already did.
 

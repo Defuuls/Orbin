@@ -103,6 +103,17 @@ fun observeAppLock(listener: (LockState) -> Unit) {
     }
 }
 
+/**
+ * Starts the shared app for the native reader: the downloads, the staged-playback fetch and the
+ * lock's lifecycle observers all live in it, whichever root is on screen.
+ */
+internal fun ensureNativeUiAppStarted() {
+    sharedStartedApp
+}
+
+/** The app's downloads, which the native reader saves through. */
+internal fun nativeUiDownloads(): MediaDownloads = sharedStartedApp.downloads
+
 /** Asks the owner to unlock, for the Apollo UI's lock screen. */
 @Suppress("unused") // Called from Swift as MainViewControllerKt.requestAppUnlock().
 fun requestAppUnlock() {
