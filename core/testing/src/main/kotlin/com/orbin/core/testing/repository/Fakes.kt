@@ -258,6 +258,10 @@ class FakeSettingsRepository(
         update { copy(openLinksInApp = enabled) }
     }
 
+    override suspend fun setDimScreen(enabled: Boolean) {
+        update { copy(dimScreen = enabled) }
+    }
+
     override suspend fun setBackOpensDrawer(enabled: Boolean) {
         update { copy(backOpensDrawer = enabled) }
     }

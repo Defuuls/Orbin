@@ -216,6 +216,9 @@ class SettingsStoreTest {
             assertEquals(false, SettingsStore(dataStore).settings.first().backOpensDrawer)
             SettingsStore(dataStore).setBackOpensDrawer(true)
             assertEquals(true, SettingsStore(dataStore).settings.first().backOpensDrawer)
+            assertEquals(false, SettingsStore(dataStore).settings.first().dimScreen)
+            SettingsStore(dataStore).setDimScreen(true)
+            assertEquals(true, SettingsStore(dataStore).settings.first().dimScreen)
         }
 
     @Test

@@ -3,6 +3,7 @@ package com.orbin.app
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -145,6 +146,8 @@ internal fun AppContent(
                         onOnboardingCompleted = onOnboardingCompleted,
                     )
                 }
+                // Draws over the reader without taking touches; the lock screen stays undimmed.
+                if (settings.dimScreen) DimOverlay()
             }
 
             if (ready && shouldLock && !unlocked) {
@@ -188,3 +191,18 @@ private fun shouldRequestNotificationPermission(
 ): Boolean = ready && (unlocked || !shouldLock) && !alreadyRequested
 
 private val DefaultSyncSeedArgb: Long = SyncThemeConfig().seedArgb
+
+/** The "Dim screen" layer: a dark veil the reader can still be used through. */
+@Composable
+private fun DimOverlay() {
+    androidx.compose.foundation.layout.Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                androidx.compose.ui.graphics.Color.Black
+                    .copy(alpha = DIM_SCREEN_ALPHA),
+            ),
+    )
+}
+
+private const val DIM_SCREEN_ALPHA = 0.6f

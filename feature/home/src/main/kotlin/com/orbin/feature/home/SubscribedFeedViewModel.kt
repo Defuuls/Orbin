@@ -151,6 +151,11 @@ class SubscribedFeedViewModel
             viewModelScope.launch { settingsRepository.setCatalogMode(mode) }
         }
 
+        fun toggleDimScreen() {
+            val dimmed = settings.value.dimScreen
+            viewModelScope.launch { settingsRepository.setDimScreen(!dimmed) }
+        }
+
         fun cycleSyncViewMode() {
             val entries = com.orbin.core.model.SyncViewMode.entries
             val current = settings.value.syncViewMode

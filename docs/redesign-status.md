@@ -37,13 +37,14 @@ Phases 3 and 4 continue in another session. Gap details per item are in the orig
 - Hide the toolbar and bottom bar while scrolling (an option).
 - Tapping Posts on Home scrolls to the top.
 - Back on Home opens the drawer (an option).
+- Long-press any post for a menu of its actions, led by the swipe actions.
+- A Dim screen tile in More Actions lays a dark layer over the app.
 - Settings rows for all of the above, under Appearance.
 
 ## To do
 
 ### Phase 2, rest (Android, interaction model of Sync)
 - **Posts:**
-  - Long-press menu on posts, in `SwipeSettings.longPressMenu` order.
   - Long-press to peek media.
   - Muted autoplay in cards (Always, Wi-Fi only, Never).
   - Mark read on scroll.
@@ -65,7 +66,7 @@ Phases 3 and 4 continue in another session. Gap details per item are in the orig
   - Reorderable More Actions tiles.
   - Swipe from one thread to the next.
   - A board about panel.
-- **Look:** a timed night mode, a dark overlay, a custom color picker, saving and sharing themes
+- **Look:** a timed night mode, a custom color picker, saving and sharing themes
   (`SyncThemeConfig` JSON already exists), and per-element fonts (open-licence fonts only).
 - **Media viewer:** a swipe-up details panel, a tinted background, one-finger zoom, zoomable
   video, and separate preload choices for thumbnails, images and clips.

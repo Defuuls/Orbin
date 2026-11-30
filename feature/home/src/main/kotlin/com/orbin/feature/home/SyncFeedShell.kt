@@ -93,6 +93,7 @@ fun SyncFeedShell(
     swipe: SyncPostSwipe = SyncPostSwipe.HideOnly,
     hideBarsOnScroll: Boolean = false,
     backOpensDrawer: Boolean = false,
+    onToggleDim: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     onOpenDownloads: (() -> Unit)? = null,
     onSort: (() -> Unit)? = null,
@@ -259,6 +260,7 @@ fun SyncFeedShell(
                     when (action) {
                         SyncMoreAction.SORT -> onSort != null
                         SyncMoreAction.OPEN_BROWSER -> onOpenBrowser != null
+                        SyncMoreAction.DIM -> onToggleDim != null
                         else -> true
                     }
                 },
@@ -271,6 +273,7 @@ fun SyncFeedShell(
                     SyncMoreAction.WATCH -> onSelectDestination(SyncDestination.SAVED)
                     SyncMoreAction.SORT -> onSort?.invoke()
                     SyncMoreAction.OPEN_BROWSER -> onOpenBrowser?.invoke()
+                    SyncMoreAction.DIM -> onToggleDim?.invoke()
                 }
             },
             onDismiss = { showMoreSheet = false },

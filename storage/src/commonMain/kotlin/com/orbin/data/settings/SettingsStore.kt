@@ -240,6 +240,10 @@ class SettingsStore(
         edit { it[Keys.backOpensDrawer] = enabled }
     }
 
+    override suspend fun setDimScreen(enabled: Boolean) {
+        edit { it[Keys.dimScreen] = enabled }
+    }
+
     override suspend fun setApolloSwipeConfig(config: ApolloSwipeConfig) {
         edit { prefs ->
             // Keep the shared model in step so both formats always describe the same post swipes.
@@ -345,6 +349,7 @@ class SettingsStore(
             syncDynamicColor = this[Keys.syncDynamicColor] ?: true,
             hideBarsOnScroll = this[Keys.hideBarsOnScroll] ?: false,
             backOpensDrawer = this[Keys.backOpensDrawer] ?: false,
+            dimScreen = this[Keys.dimScreen] ?: false,
             apolloSwipeConfig =
                 this[Keys.apolloSwipeConfig]?.let { encoded ->
                     runCatching { playbackJson.decodeFromString<ApolloSwipeConfig>(encoded) }.getOrNull()
@@ -412,6 +417,7 @@ class SettingsStore(
         val syncDynamicColor = booleanPreferencesKey("sync_dynamic_color")
         val hideBarsOnScroll = booleanPreferencesKey("hide_bars_on_scroll")
         val backOpensDrawer = booleanPreferencesKey("back_opens_drawer")
+        val dimScreen = booleanPreferencesKey("dim_screen")
         val apolloSwipeConfig = stringPreferencesKey("apollo_swipe_config")
         val swipeSettings = stringPreferencesKey("swipe_settings")
     }
