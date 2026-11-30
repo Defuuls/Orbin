@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -18,6 +21,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -116,24 +121,19 @@ fun SyncOverflowMenuButton(
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val expanded =
-        androidx.compose.runtime.remember {
-            androidx.compose.runtime.mutableStateOf(false)
-        }
+    val expanded = remember { mutableStateOf(false) }
     Box(modifier = modifier) {
         IconButton(onClick = { expanded.value = true }) {
             Icon(
-                imageVector =
-                    androidx.compose.material.icons.Icons.Default
-                        .MoreVert,
+                imageVector = Icons.Filled.MoreVert,
                 contentDescription = "More options",
             )
         }
-        androidx.compose.material3.DropdownMenu(
+        DropdownMenu(
             expanded = expanded.value,
             onDismissRequest = { expanded.value = false },
         ) {
-            androidx.compose.material3.DropdownMenuItem(
+            DropdownMenuItem(
                 text = { Text(actionLabel) },
                 onClick = {
                     expanded.value = false
