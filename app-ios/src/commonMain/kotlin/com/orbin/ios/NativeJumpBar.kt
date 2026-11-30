@@ -44,6 +44,7 @@ fun nativeJumpBarEntries(
 ): List<NativeJumpEntry> {
     val text = query.trim()
     val code = nativeBoardCode(text)
+
     fun matches(board: NativeBoardRecord) =
         text.isEmpty() ||
             board.code.contains(text.trim('/'), ignoreCase = true) ||

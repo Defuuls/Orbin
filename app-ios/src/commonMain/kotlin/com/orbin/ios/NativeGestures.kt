@@ -120,7 +120,8 @@ fun nativeSwipeSlot(
 ): NativeGestureAction {
     val edge = if (leading) SwipeEdge.LEADING else SwipeEdge.TRAILING
     val distance = if (long) SwipeDistance.LONG else SwipeDistance.SHORT
-    return settings.edgeSet(target).slot(edge, distance).supported().toNative()
+    val slot = settings.edgeSet(target).slot(edge, distance)
+    return slot.supported().toNative()
 }
 
 /** A copy of [settings] with one edge slot set to the action named [actionName]; other slots are kept. */

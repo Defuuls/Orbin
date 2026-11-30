@@ -74,7 +74,8 @@ object NativeGestureController {
         actionName: String,
     ) {
         AppGraph.scope.launch {
-            val current = AppGraph.settingsStore.settings.first().swipeSettings
+            val stored = AppGraph.settingsStore.settings.first()
+            val current = stored.swipeSettings
             val target = nativeSwipeTarget(isReply)
             AppGraph.settingsStore.setSwipeSettings(nativeWithSwipeSlot(current, target, leading, long, actionName))
         }
@@ -108,9 +109,9 @@ object NativeJumpController {
 
     /** The Jump Bar rows for [query], over the last loaded board list. */
     fun jumpBarEntries(query: String): List<NativeJumpEntry> {
-        val fallback =
-            NativeGestureController.latest.activeProviderId.ifEmpty { null }
-                ?: AppGraph.providers.firstOrNull()?.metadata?.id?.value
+        val active = NativeGestureController.latest.activeProviderId
+        val first = AppGraph.providers.firstOrNull()
+        val fallback = active.ifEmpty { first?.metadata?.id?.value }
         return nativeJumpBarEntries(query, lastBoards, fallback)
     }
 
@@ -137,7 +138,8 @@ object NativeJumpController {
     /** The feed to open on launch, read from the stored settings once they are loaded. */
     fun loadLaunchTarget(onResult: (NativeLaunchTarget) -> Unit) {
         AppGraph.scope.launch {
-            onResult(nativeLaunchTarget(AppGraph.settingsStore.settings.first().nativeLaunchBoard))
+            val stored = AppGraph.settingsStore.settings.first()
+            onResult(nativeLaunchTarget(stored.nativeLaunchBoard))
         }
     }
 
