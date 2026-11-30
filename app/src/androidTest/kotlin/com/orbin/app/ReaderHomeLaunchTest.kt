@@ -69,9 +69,9 @@ class ReaderHomeLaunchTest {
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             composeRule.waitUntil(HOME_READY_TIMEOUT_MS) {
-                composeRule.onAllNodesWithContentDescription("Menu").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithContentDescription("Open drawer").fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithContentDescription("Menu").assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("Open drawer").assertIsDisplayed()
             listOf("Posts", "Boards", "Search", "Saved").forEach { label ->
                 composeRule.onAllNodesWithText(label)[0].assertIsDisplayed()
             }
