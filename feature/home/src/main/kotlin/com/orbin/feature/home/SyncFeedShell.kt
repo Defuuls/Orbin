@@ -81,6 +81,7 @@ fun SyncFeedShell(
     callbacks: SyncFeedCallbacks,
     thumbnailSlot: @Composable (SyncFeedItem, Modifier) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenDownloads: (() -> Unit)? = null,
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -124,6 +125,13 @@ fun SyncFeedShell(
                     scope.launch { drawerState.close() }
                     onOpenBoard(boardId)
                 },
+                onOpenDownloads =
+                    onOpenDownloads?.let { open ->
+                        {
+                            scope.launch { drawerState.close() }
+                            open()
+                        }
+                    },
             )
         },
         modifier = modifier,
