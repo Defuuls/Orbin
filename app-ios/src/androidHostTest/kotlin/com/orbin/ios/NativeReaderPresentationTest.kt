@@ -44,11 +44,26 @@ class NativeReaderPresentationTest {
         val g = Board(BoardId("g"), "Technology")
         val b = Board(BoardId("b"), "Random", isNsfw = true)
         val directory = listOf(b, g) + (1..8).map { Board(BoardId("x$it"), "X$it") }
-        assertEquals(listOf(BoardId("v")), nativeFeedBoards("v", false, setOf(BoardId("g")), directory))
-        assertEquals(listOf(BoardId("g")), nativeFeedBoards(null, false, setOf(BoardId("g")), directory))
-        val all = nativeFeedBoards(null, true, emptySet(), directory)
+        assertEquals(listOf(BoardId("v")), nativeFeedBoards("v", false, setOf(BoardId("g")), emptySet(), directory))
+        assertEquals(listOf(BoardId("g")), nativeFeedBoards(null, false, setOf(BoardId("g")), emptySet(), directory))
+        val all = nativeFeedBoards(null, true, emptySet(), emptySet(), directory)
         assertEquals(5, all.size)
         assertEquals(listOf(BoardId("b"), BoardId("g")), all.take(2))
+    }
+
+    @Test
+    fun homeLoadsFollowedThenStarredBoardsOnce() {
+        val directory = listOf(Board(BoardId("g"), "Technology"), Board(BoardId("3"), "3DCG"))
+        val g = BoardId("g")
+        val three = BoardId("3")
+
+        // A new reader has no follows: starring a board is what fills Home.
+        assertEquals(listOf(three), nativeFeedBoards(null, false, emptySet(), setOf(three), directory))
+        // Followed boards come first, and a board both followed and starred loads once.
+        assertEquals(listOf(g, three), nativeFeedBoards(null, false, setOf(g), setOf(three, g), directory))
+        assertEquals(emptyList(), nativeFeedBoards(null, false, emptySet(), emptySet(), directory))
+        // A single board and All ignore follows and favorites.
+        assertEquals(listOf(BoardId("v")), nativeFeedBoards("v", false, setOf(g), setOf(three), directory))
     }
 
     @Test
