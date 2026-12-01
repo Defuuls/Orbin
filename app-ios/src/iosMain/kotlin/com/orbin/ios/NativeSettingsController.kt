@@ -71,11 +71,6 @@ object NativeSettingsController {
         }
     }
 
-    /** "More settings": backup, iCloud sync, filters and caches live in the full Orbin settings. */
-    fun openFullSettings() {
-        NativeReaderController.setNativeReaderEnabled(false)
-    }
-
     private fun publish() {
         val settings = latest ?: return
         listener?.invoke(actions.sections(settings, AppVersion(AppGraph.appVersion, AppGraph.appBuild)))

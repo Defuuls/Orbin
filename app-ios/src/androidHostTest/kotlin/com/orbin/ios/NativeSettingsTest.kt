@@ -38,7 +38,6 @@ class NativeSettingsTest {
                 SettingIds.SAVE_BROWSING_HISTORY,
                 SettingIds.CLEAR_ACTIVITY,
             ).forEach { assertTrue(it in shown, "$it should be reachable from the native Settings tab") }
-            assertFalse("usePlatformNativeUi" in shown)
         }
 
     @Test

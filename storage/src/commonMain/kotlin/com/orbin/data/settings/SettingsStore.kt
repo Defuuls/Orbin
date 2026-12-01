@@ -219,10 +219,6 @@ class SettingsStore(
         edit { it[Keys.videoCacheMegabytes] = megabytes.coerceAtLeast(0) }
     }
 
-    override suspend fun setUsePlatformNativeUi(enabled: Boolean) {
-        edit { it[Keys.usePlatformNativeUi] = enabled }
-    }
-
     override suspend fun setSyncViewMode(mode: SyncViewMode) {
         edit { it[Keys.syncViewMode] = mode.name }
     }
@@ -385,7 +381,6 @@ class SettingsStore(
                 SharpPreviewsMode.entries.firstOrNull { it.name == this[Keys.sharpPreviews] }
                     ?: SharpPreviewsMode.WIFI_ONLY,
             videoCacheMegabytes = this[Keys.videoCacheMegabytes] ?: DEFAULT_VIDEO_CACHE_MEGABYTES,
-            usePlatformNativeUi = this[Keys.usePlatformNativeUi] ?: true,
             syncViewMode =
                 SyncViewMode.entries.firstOrNull {
                     it.name == this[Keys.syncViewMode]
@@ -510,7 +505,6 @@ class SettingsStore(
         val catalogMode = stringPreferencesKey("catalog_mode")
         val sharpPreviews = stringPreferencesKey("sharp_previews")
         val videoCacheMegabytes = intPreferencesKey("video_cache_megabytes")
-        val usePlatformNativeUi = booleanPreferencesKey("use_platform_native_ui")
         val syncViewMode = stringPreferencesKey("sync_view_mode")
         val syncNavigationStyle = stringPreferencesKey("sync_navigation_style")
         val syncFabAction = stringPreferencesKey("sync_fab_action")

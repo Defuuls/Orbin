@@ -15,8 +15,6 @@ class PlatformUiSettingsTest {
         assertEquals(SyncFabAction.MORE_ACTIONS, decoded.syncFabAction)
         assertTrue(decoded.syncDynamicColor)
         assertEquals(ApolloSwipeConfig(), decoded.apolloSwipeConfig)
-        // On by default with the native iOS reader cutover.
-        assertTrue(decoded.usePlatformNativeUi)
     }
 
     @Test
@@ -34,7 +32,6 @@ class PlatformUiSettingsTest {
                         shortLeft = ApolloSwipeAction.HIDE,
                         longLeft = ApolloSwipeAction.OPEN_BOARD,
                     ),
-                usePlatformNativeUi = true,
             )
         val encoded = Json.encodeToString(settings)
         assertEquals(settings, Json.decodeFromString<AppSettings>(encoded))
