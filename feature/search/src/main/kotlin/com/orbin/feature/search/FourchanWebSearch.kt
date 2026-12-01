@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -17,6 +18,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.viewinterop.AndroidView
 import com.orbin.core.common.web.WebViewBrowsingData
 import com.orbin.core.model.Board
+import com.orbin.domain.link.LinkPolicy
 import com.orbin.provider.api.FourchanSearchSession
 import com.orbin.provider.api.fourchanSearchInspectionScript
 import com.orbin.provider.api.isFourchanWebSearchUrl
@@ -100,7 +102,7 @@ internal fun FourchanWebSearch(
         error = state.error,
         onOpenBrowser =
             state.requestUrl
-                ?.let { com.orbin.domain.link.LinkPolicy.sanitize(it) }
+                ?.let(LinkPolicy::sanitize)
                 ?.let { url -> { uriHandler.openUri(url) } },
     ) { modifier ->
         AndroidView(modifier = modifier, factory = {
@@ -136,7 +138,7 @@ internal class RetainedSearchBrowser(
             settings.safeBrowsingEnabled = true
             settings.cacheMode = WebSettings.LOAD_NO_CACHE
             settings.javaScriptCanOpenWindowsAutomatically = false
-            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
             webViewClient =
                 object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(

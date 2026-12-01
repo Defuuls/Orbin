@@ -46,6 +46,7 @@ import com.orbin.core.reader.mediaPostId
 import com.orbin.core.reader.readerRows
 import com.orbin.core.reader.readerThreadStatus
 import com.orbin.core.reader.unseenPostIds
+import com.orbin.domain.link.LinkPolicy
 import com.orbin.media.image.MediaThumbnail
 import com.orbin.uinext.components.MessageScreen
 import com.orbin.uinext.components.NextConfirmDialog
@@ -547,7 +548,7 @@ private fun LoadedThread(
                                     scrollTarget = id
                                 },
                                 onLinkClick = { link ->
-                                    com.orbin.domain.link.LinkPolicy.sanitize(link)?.let(uriHandler::openUri)
+                                    LinkPolicy.sanitize(link)?.let(uriHandler::openUri)
                                 },
                             )
                         }
@@ -580,7 +581,7 @@ private fun LoadedThread(
                     onReload = viewModel::refresh,
                     onOpenBrowser =
                         viewModel.threadWebUrl
-                            ?.let { com.orbin.domain.link.LinkPolicy.sanitize(it) }
+                            ?.let(LinkPolicy::sanitize)
                             ?.let { url ->
                                 {
                                     uriHandler.openUri(url)
