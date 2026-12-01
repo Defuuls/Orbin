@@ -910,12 +910,6 @@ private struct NativeSettingsView: View {
             }
 
             Section("Appearance") {
-                Toggle(isOn: Binding(
-                    get: { NativeReaderController.shared.isNativeReaderEnabled() },
-                    set: { NativeReaderController.shared.setNativeReaderEnabled(enabled: $0) }
-                )) {
-                    nativeSettingLabel("Native iOS reader", icon: "sparkles", color: .blue)
-                }
                 Toggle(isOn: $compactMode) {
                     nativeSettingLabel("Compact Posts", icon: "textformat.size", color: .indigo)
                 }

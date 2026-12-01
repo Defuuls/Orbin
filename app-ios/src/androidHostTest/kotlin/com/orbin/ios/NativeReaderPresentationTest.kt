@@ -30,13 +30,6 @@ class NativeReaderPresentationTest {
     private val hour = 3_600_000L
 
     @Test
-    fun readerTurnsOnOnlyAfterOnboarding() {
-        assertFalse(nativeReaderEnabled(AppSettings(usePlatformNativeUi = true, onboardingCompleted = false)))
-        assertFalse(nativeReaderEnabled(AppSettings(usePlatformNativeUi = false, onboardingCompleted = true)))
-        assertTrue(nativeReaderEnabled(AppSettings(usePlatformNativeUi = true, onboardingCompleted = true)))
-    }
-
-    @Test
     fun boardListMarksFavoritesAndHidesNsfwBoardsWhenAsked() {
         val boards = listOf(Board(BoardId("g"), "Technology"), Board(BoardId("b"), "Random", isNsfw = true))
 
