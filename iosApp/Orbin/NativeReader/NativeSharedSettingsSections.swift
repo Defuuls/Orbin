@@ -16,15 +16,6 @@ struct NativeSharedSettingsSections: View {
                     }
                 }
             }
-            Section {
-                Button {
-                    NativeSettingsController.shared.openFullSettings()
-                } label: {
-                    Label("More settings", systemImage: "ellipsis.circle")
-                }
-            } footer: {
-                Text("Backup, iCloud sync, filters, feed columns, per-site playback and cache clearing open in the full Orbin settings. Turn the native iOS interface back on from Appearance there.")
-            }
         }
         .onAppear {
             NativeSettingsController.shared.observe { updated in
