@@ -2,7 +2,7 @@
 
 Privacy-focused, read-only **Android & iOS imageboard browser** built with Kotlin Multiplatform (`4chan` & `BBWChan`).
 
-[Website](https://defuuls.github.io/Orbin/) · [Architecture](docs/architecture/README.md) · [Developer Guide](docs/wiki/Developer-Guide.md) · [Upgrade Summary](docs/UPGRADE_SUMMARY.md) · [iOS Build](docs/ios.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [License](LICENSE)
+[Website](https://defuuls.github.io/Orbin/) · [Architecture](docs/architecture/README.md) · [Developer Guide](docs/wiki/Developer-Guide.md) · [Upgrade Summary](docs/upgrade-summary.md) · [iOS Build](docs/ios.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [License](LICENSE)
 
 **Current release:** [228 — Anhydrite](https://github.com/Defuuls/Orbin/releases/tag/v228-Anhydrite)
 
