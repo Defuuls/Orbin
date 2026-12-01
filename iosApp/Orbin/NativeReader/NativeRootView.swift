@@ -869,21 +869,78 @@ private struct NativeSettingsView: View {
     @AppStorage("orbin.native.textSize") private var textSize: String = "Normal"
     @AppStorage("orbin.native.darkSchedule") private var darkSchedule: String = "System"
     @AppStorage("orbin.native.appIcon") private var appIcon: String = "Default"
+    @State private var sharedSections: [NativeSettingSection] = []
 
     private let gestures = NativeGestureController.shared
 
     var body: some View {
-        Form {
-            swipeSection("Post Swipes", isReply: false)
-            swipeSection("Reply Swipes", isReply: true)
+        List {
+            Section {
+                NavigationLink {
+                    generalSettingsPage
+                } label: {
+                    nativeSettingLabel("General", icon: "gear", color: .gray)
+                }
+                NavigationLink {
+                    appearanceSettingsPage
+                } label: {
+                    nativeSettingLabel("Appearance", icon: "paintbrush.fill", color: .indigo)
+                }
+                NavigationLink {
+                    appIconSettingsPage
+                } label: {
+                    HStack {
+                        nativeSettingLabel("App Icon", icon: "app.badge", color: .orange)
+                        Spacer()
+                        Text(appIcon).foregroundStyle(.secondary)
+                    }
+                }
+            }
 
             Section {
-                Toggle(isOn: Binding(
-                    get: { gestures.isSwipeAnywhereToGoBack() },
-                    set: { gestures.setSwipeAnywhereToGoBack(enabled: $0) }
-                )) {
-                    nativeSettingLabel("Swipe Anywhere to Go Back", icon: "arrow.uturn.backward", color: .teal)
+                NavigationLink {
+                    gesturesSettingsPage
+                } label: {
+                    nativeSettingLabel("Gestures", icon: "hand.draw.fill", color: .blue)
                 }
+            }
+
+            Section {
+                NavigationLink {
+                    privacySettingsPage
+                } label: {
+                    nativeSettingLabel("Privacy & Security", icon: "lock.shield.fill", color: .green)
+                }
+                NavigationLink {
+                    dataStorageSettingsPage
+                } label: {
+                    nativeSettingLabel("Data & Storage", icon: "externaldrive.fill", color: .teal)
+                }
+            }
+
+            Section {
+                NavigationLink {
+                    aboutSettingsPage
+                } label: {
+                    nativeSettingLabel("About", icon: "info.circle.fill", color: .purple)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("Settings")
+        .onAppear {
+            NativeSettingsController.shared.observe { updated in
+                DispatchQueue.main.async { sharedSections = updated }
+            }
+        }
+        .onDisappear {
+            NativeSettingsController.shared.stopObserving()
+        }
+    }
+
+    private var generalSettingsPage: some View {
+        Form {
+            Section("Launch & Navigation") {
                 Picker(selection: Binding(
                     get: { NativeJumpController.shared.launchBoardValue() },
                     set: { value in
@@ -900,16 +957,26 @@ private struct NativeSettingsView: View {
                 } label: {
                     nativeSettingLabel("Open on Launch", icon: "house", color: .indigo)
                 }
-            } header: {
-                Text("Navigation")
-            } footer: {
-                Text(
-                    "With swipe anywhere on, a rightward swipe in a thread goes " +
-                        "back instead of running a reply swipe."
-                )
+                Toggle(isOn: Binding(
+                    get: { gestures.isSwipeAnywhereToGoBack() },
+                    set: { gestures.setSwipeAnywhereToGoBack(enabled: $0) }
+                )) {
+                    nativeSettingLabel("Swipe Anywhere to Go Back", icon: "arrow.uturn.backward", color: .teal)
+                }
             }
+            NativeSharedSettingsRowsView(
+                sections: sharedSections,
+                titles: Set(sharedSections.map(\.title).filter {
+                    $0 != "Appearance" && $0 != "Privacy and safety" && $0 != "Data and storage" && $0 != "About"
+                })
+            )
+        }
+        .navigationTitle("General")
+    }
 
-            Section("Appearance") {
+    private var appearanceSettingsPage: some View {
+        Form {
+            Section("Feed & Threads") {
                 Toggle(isOn: $compactMode) {
                     nativeSettingLabel("Compact Posts", icon: "textformat.size", color: .indigo)
                 }
@@ -921,9 +988,6 @@ private struct NativeSettingsView: View {
                 } label: {
                     nativeSettingLabel("Comment Theme", icon: "paintbrush.fill", color: .pink)
                 }
-            }
-
-            Section("Look & Feel") {
                 Toggle(isOn: Binding(
                     get: { amoledMode },
                     set: { amoledMode = $0 }
@@ -945,25 +1009,81 @@ private struct NativeSettingsView: View {
                 } label: {
                     nativeSettingLabel("Dark Mode", icon: "circle.lefthalf.filled", color: .purple)
                 }
-                Picker(selection: $appIcon) {
-                    Text("Default").tag("Default")
-                    Text("Dark").tag("Dark")
-                    Text("Minimal").tag("Minimal")
-                } label: {
-                    nativeSettingLabel("App Icon", icon: "app.badge", color: .orange)
-                }
-                .onChange(of: appIcon) { icon in
+            }
+            NativeSharedSettingsRowsView(sections: sharedSections, titles: ["Appearance"])
+        }
+        .navigationTitle("Appearance")
+    }
+
+    private var appIconSettingsPage: some View {
+        List {
+            ForEach(["Default", "Dark", "Minimal"], id: \.self) { icon in
+                Button {
+                    appIcon = icon
                     if UIApplication.shared.supportsAlternateIcons {
                         let name = icon == "Default" ? nil : icon
                         UIApplication.shared.setAlternateIconName(name) { _ in }
                     }
+                } label: {
+                    HStack {
+                        nativeSettingLabel(icon, icon: "app.badge", color: icon == "Dark" ? .black : .orange)
+                        Spacer()
+                        if appIcon == icon {
+                            Image(systemName: "checkmark")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                    }
                 }
+                .foregroundStyle(.primary)
             }
-
-            NativeSharedSettingsSections()
         }
-        .navigationTitle("Settings")
+        .listStyle(.insetGrouped)
+        .navigationTitle("App Icon")
+    }
 
+    private var gesturesSettingsPage: some View {
+        Form {
+            swipeSection("Post Swipes", isReply: false)
+            swipeSection("Reply Swipes", isReply: true)
+            Section {
+                Toggle(isOn: Binding(
+                    get: { gestures.isSwipeAnywhereToGoBack() },
+                    set: { gestures.setSwipeAnywhereToGoBack(enabled: $0) }
+                )) {
+                    nativeSettingLabel("Swipe Anywhere to Go Back", icon: "arrow.uturn.backward", color: .teal)
+                }
+            } header: {
+                Text("Back Gesture")
+            } footer: {
+                Text(
+                    "With swipe anywhere on, a rightward swipe in a thread goes " +
+                        "back instead of running a reply swipe."
+                )
+            }
+        }
+        .navigationTitle("Gestures")
+    }
+
+    private var privacySettingsPage: some View {
+        Form {
+            NativeSharedSettingsRowsView(sections: sharedSections, titles: ["Privacy and safety"])
+        }
+        .navigationTitle("Privacy & Security")
+    }
+
+    private var dataStorageSettingsPage: some View {
+        Form {
+            NativeSharedSettingsRowsView(sections: sharedSections, titles: ["Data and storage"])
+        }
+        .navigationTitle("Data & Storage")
+    }
+
+    private var aboutSettingsPage: some View {
+        Form {
+            NativeSharedSettingsRowsView(sections: sharedSections, titles: ["About"])
+        }
+        .navigationTitle("About")
     }
 
     /// Home, All and the favorite boards, for the launch picker.

@@ -1,34 +1,28 @@
 import OrbinKit
 import SwiftUI
 
-/// Every shared Orbin setting (privacy, app lock, playback, history, theme and the rest) drawn as
-/// native sections inside the native interface's Settings tab. Values are read and written through
-/// `NativeSettingsController`, the same store the full Orbin settings use.
-struct NativeSharedSettingsSections: View {
-    @State private var sections: [NativeSettingSection] = []
+/// Renders shared `NativeSettingRow` items inside Apollo-style Settings sub-pages, reading and
+/// writing through `NativeSettingsController` so every setting stays in sync with Kotlin storage.
+struct NativeSharedSettingsRowsView: View {
+    let sections: [NativeSettingSection]
+    let titles: Set<String>
 
     var body: some View {
-        Group {
-            ForEach(sections, id: \.title) { section in
-                Section(section.title) {
-                    ForEach(section.rows, id: \.id) { row in
-                        rowView(row)
-                    }
+        ForEach(sections.filter { titles.contains($0.title) }, id: \.title) { section in
+            Section(section.title) {
+                ForEach(section.rows, id: \.id) { row in
+                    NativeSharedRowView(row: row)
                 }
             }
         }
-        .onAppear {
-            NativeSettingsController.shared.observe { updated in
-                DispatchQueue.main.async { sections = updated }
-            }
-        }
-        .onDisappear {
-            NativeSettingsController.shared.stopObserving()
-        }
     }
+}
 
-    @ViewBuilder
-    private func rowView(_ row: NativeSettingRow) -> some View {
+/// Renders a single `NativeSettingRow` (toggle, picker, action, or info row).
+struct NativeSharedRowView: View {
+    let row: NativeSettingRow
+
+    var body: some View {
         switch row.kind {
         case "toggle":
             Toggle(isOn: Binding(
