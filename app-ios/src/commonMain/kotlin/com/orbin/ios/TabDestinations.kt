@@ -101,7 +101,7 @@ internal fun FeedDestination(
     val visited by remember { browser.visitedKeys() }.collectAsState(emptySet())
     val policyMatches =
         contentPolicy ==
-            HomeFeedContentPolicy(settings.nsfwContentHidden, settings.coverViolentMedia, settings.coverNsfwMedia)
+            HomeFeedContentPolicy(settings.coverViolentMedia, settings.coverNsfwMedia)
     val threads =
         remember(feed, policyMatches, scopeBoards) {
             if (policyMatches) {
@@ -288,9 +288,7 @@ internal fun BoardsDestination(
     val boards = remember(directory, site) { directory.boardsOnSite(site) }
     // The selector remains available while the selected source loads or fails.
     val list =
-        remember(boards, settings.nsfwContentHidden) {
-            (boards as? Load.Ready)?.value.orEmpty().filterNot { settings.nsfwContentHidden && it.board.isNsfw }
-        }
+        remember(boards) { (boards as? Load.Ready)?.value.orEmpty() }
     val byTile = remember(list) { list.associateBy { it.tileId } }
     BoardsScreen(
         onOpenLink = { linkDialog = true },
@@ -527,10 +525,6 @@ internal fun SettingsDestination(
                             cloudDeleteArmed = true
                         }
                     }
-                    SettingIds.HIDE_NSFW -> {
-                        Haptics.light()
-                        browser.settings.setHideNsfwBoards(!settings.hideNsfwBoards)
-                    }
                     SettingIds.COVER_VIOLENT -> {
                         Haptics.light()
                         browser.settings.setCoverViolentMedia(!settings.coverViolentMedia)
@@ -763,8 +757,7 @@ internal fun ThreadCollectionsDestination(
         val board = directory[key.provider to key.board]?.board
         return !com.orbin.core.model.PermanentContentFilter
             .matchesAny(listOf(key.board.value, title)) &&
-            board?.isPermanentlyFiltered() != true &&
-            (!settings.nsfwContentHidden || board?.isNsfw == false)
+            board?.isPermanentlyFiltered() != true
     }
     val memory by browser.threadMemory.observeCurrent().collectAsState(emptyList())
     val refreshing by browser.collections.isRefreshing.collectAsState()

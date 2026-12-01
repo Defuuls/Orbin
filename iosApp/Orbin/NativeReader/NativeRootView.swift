@@ -27,8 +27,16 @@ enum NativeLibrarySection: String, CaseIterable, Identifiable {
     case watched = "Watched"
     case saved = "Saved"
     case history = "History"
-    case downloads = "Downloads"
     var id: String { rawValue }
+
+    /// The shared Library section this tab shows.
+    var kind: NativeLibraryKind {
+        switch self {
+        case .watched: return .watched
+        case .saved: return .saved
+        case .history: return .history
+        }
+    }
 }
 
 struct NativeBoardItem: Identifiable, Hashable {
@@ -70,6 +78,11 @@ struct NativeRootView: View {
     @State private var activeBoardCode: String?
     @State private var boards: [NativeBoardItem] = []
     @State private var feedPosts: [NativeFeedPost] = []
+    @State private var feedLoading: Bool = false
+    @State private var feedFailure: String?
+    @State private var boardsLoading: Bool = false
+    @State private var boardsFailure: String?
+    @State private var libraryPosts: [NativeFeedPost] = []
     @State private var searchQuery: String = ""
     @State private var showAll: Bool = false
     // Bumped when the shared swipe, back or launch settings change, so views read them again.
@@ -106,19 +119,6 @@ struct NativeRootView: View {
             return base.sorted { $0.replyCount > $1.replyCount }
         case .mostMedia:
             return base.sorted { $0.fileCount > $1.fileCount }
-        }
-    }
-
-    private var displayedLibraryPosts: [NativeFeedPost] {
-        switch librarySection {
-        case .watched:
-            return feedPosts.filter { $0.isWatched }
-        case .saved:
-            return feedPosts.filter { $0.isSaved }
-        case .history:
-            return feedPosts.filter { $0.isUnread || $0.isWatched || $0.isSaved }
-        case .downloads:
-            return feedPosts.filter { $0.isSaved && $0.fileCount > 0 }
         }
     }
 
@@ -252,6 +252,8 @@ struct NativeRootView: View {
             selectedPostId: selectedThreadId,
             onTapTitle: { showJumpBar = true },
             onRefresh: { refreshFeed() },
+            loading: feedLoading,
+            failure: feedFailure,
             onToggleFavorite: { toggleActiveFavorite() },
             onExecuteAction: { postId, action in
                 executePostAction(postId: postId, action: action.name)
@@ -276,6 +278,17 @@ struct NativeRootView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .overlay {
+            if boards.isEmpty {
+                NativeLoadStatus(
+                    loading: boardsLoading,
+                    failure: boardsFailure,
+                    empty: "No boards to show.",
+                    retry: loadBoardList
+                )
+            }
+        }
+        .refreshable { loadBoardList() }
         .navigationTitle("Boards")
     }
 
@@ -290,7 +303,7 @@ struct NativeRootView: View {
             .padding(.horizontal)
             .padding(.vertical, 8)
 
-            List(displayedLibraryPosts) { post in
+            List(libraryPosts) { post in
                 if let selected = selectedThreadId {
                     Button {
                         selected.wrappedValue = post.id
@@ -318,7 +331,23 @@ struct NativeRootView: View {
                 }
             }
         }
+        .overlay {
+            if libraryPosts.isEmpty {
+                NativeLoadStatus(loading: false, failure: nil, empty: "Nothing here yet.", retry: loadLibrary)
+            }
+        }
+        .onAppear { loadLibrary() }
+        .onChange(of: librarySection) { _ in loadLibrary() }
         .navigationTitle("Library")
+    }
+
+    /// Library comes from bookmarks and history on the device, so it shows even when sites don't load.
+    private func loadLibrary() {
+        NativeReaderController.shared.loadLibrary(section: librarySection.kind) { records in
+            DispatchQueue.main.async {
+                libraryPosts = records.map { feedPost(from: $0, hidden: []) }
+            }
+        }
     }
 
     private func libraryRowContent(post: NativeFeedPost) -> some View {
@@ -471,20 +500,7 @@ struct NativeRootView: View {
         NativeGestureController.shared.observeGestureSettings {
             DispatchQueue.main.async { gestureRevision += 1 }
         }
-        NativeReaderController.shared.loadBoards { records in
-            DispatchQueue.main.async {
-                boards = records.map {
-                    NativeBoardItem(
-                        id: $0.id,
-                        providerId: $0.providerId,
-                        code: $0.code,
-                        title: $0.title,
-                        siteLabel: $0.siteLabel,
-                        isFavorite: $0.isFavorite
-                    )
-                }
-            }
-        }
+        loadBoardList()
         // The default board on launch, from the shared settings.
         NativeJumpController.shared.loadLaunchTarget { target in
             DispatchQueue.main.async {
@@ -505,43 +521,70 @@ struct NativeRootView: View {
         }
     }
 
+    /// Loads the boards as each site answers; a failure shows its reason instead of an empty list.
+    private func loadBoardList() {
+        boardsLoading = true
+        NativeReaderController.shared.loadBoards { records, loading, failure in
+            DispatchQueue.main.async {
+                boards = records.map {
+                    NativeBoardItem(
+                        id: $0.id,
+                        providerId: $0.providerId,
+                        code: $0.code,
+                        title: $0.title,
+                        siteLabel: $0.siteLabel,
+                        isFavorite: $0.isFavorite
+                    )
+                }
+                boardsLoading = loading.boolValue
+                boardsFailure = failure
+            }
+        }
+    }
+
+    private func feedPost(from record: NativeFeedRecord, hidden: Set<String>) -> NativeFeedPost {
+        NativeFeedPost(
+            id: record.id,
+            providerId: record.providerId,
+            boardCode: record.boardCode,
+            threadId: record.threadId,
+            siteLabel: record.siteLabel,
+            title: record.title,
+            excerpt: record.excerpt,
+            timeLabel: record.timeLabel,
+            replyCount: Int(record.replyCount),
+            fileCount: Int(record.fileCount),
+            isWatched: record.isWatched,
+            isSaved: record.isSaved,
+            isUnread: record.isUnread,
+            thumbnailUrl: record.thumbnailUrl,
+            webUrl: record.webUrl,
+            isHidden: hidden.contains(record.id)
+        )
+    }
+
     private func selectBoard(_ board: NativeBoardItem) {
         showFeed(title: "/\(board.code)/", providerId: board.providerId, code: board.code, all: false)
     }
 
     private func refreshFeed() {
-        let apply: ([NativeFeedRecord]) -> Void = { records in
+        feedLoading = true
+        feedFailure = nil
+        let apply: ([NativeFeedRecord], KotlinBoolean, String?) -> Void = { records, loading, failure in
             DispatchQueue.main.async {
                 let hidden = hiddenThreadSet
-                feedPosts = records.map {
-                    NativeFeedPost(
-                        id: $0.id,
-                        providerId: $0.providerId,
-                        boardCode: $0.boardCode,
-                        threadId: $0.threadId,
-                        siteLabel: $0.siteLabel,
-                        title: $0.title,
-                        excerpt: $0.excerpt,
-                        timeLabel: $0.timeLabel,
-                        replyCount: Int($0.replyCount),
-                        fileCount: Int($0.fileCount),
-                        isWatched: $0.isWatched,
-                        isSaved: $0.isSaved,
-                        isUnread: $0.isUnread,
-                        thumbnailUrl: $0.thumbnailUrl,
-                        webUrl: $0.webUrl,
-                        isHidden: hidden.contains($0.id)
-                    )
-                }
+                feedPosts = records.map { feedPost(from: $0, hidden: hidden) }
+                feedLoading = loading.boolValue
+                feedFailure = failure
             }
         }
         if showAll {
-            NativeReaderController.shared.loadAllFeed(onResult: apply)
+            NativeReaderController.shared.loadAllFeed(onUpdate: apply)
         } else {
             NativeReaderController.shared.loadFeed(
                 providerId: activeProviderId,
                 boardCode: activeBoardCode,
-                onResult: apply
+                onUpdate: apply
             )
         }
     }
@@ -637,6 +680,8 @@ private struct NativeFeedListView: View {
     var selectedPostId: Binding<String?>? = nil
     let onTapTitle: () -> Void
     let onRefresh: () -> Void
+    var loading: Bool = false
+    var failure: String? = nil
     let onToggleFavorite: () -> Void
     let onExecuteAction: (String, NativeGestureAction) -> Void
 
@@ -707,6 +752,11 @@ private struct NativeFeedListView: View {
                     }
                 }
                 .listStyle(.plain)
+            }
+        }
+        .overlay {
+            if posts.isEmpty {
+                NativeLoadStatus(loading: loading, failure: failure, empty: "No threads here yet.", retry: onRefresh)
             }
         }
         .nativeStatusBarReturn()
@@ -1249,5 +1299,36 @@ private struct NativeUnreadDot: View {
             .fill(Color.accentColor)
             .frame(width: 7, height: 7)
             .accessibilityLabel("New replies")
+    }
+}
+
+/// What an empty list shows: a spinner while sites load, the reason and a retry when they failed,
+/// or a short note when there is simply nothing.
+struct NativeLoadStatus: View {
+    let loading: Bool
+    let failure: String?
+    let empty: String
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            if loading {
+                ProgressView()
+                Text("Loading\u{2026}").foregroundStyle(.secondary)
+            } else if let failure {
+                Image(systemName: "wifi.exclamationmark")
+                    .font(.largeTitle)
+                    .foregroundStyle(.secondary)
+                Text(failure)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                Button("Try again", action: retry)
+                    .buttonStyle(.borderedProminent)
+            } else {
+                Text(empty).foregroundStyle(.secondary)
+            }
+        }
+        .padding(32)
+        .frame(maxWidth: 480)
     }
 }

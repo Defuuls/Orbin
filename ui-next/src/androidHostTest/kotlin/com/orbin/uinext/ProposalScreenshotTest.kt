@@ -508,7 +508,7 @@ class ProposalScreenshotTest {
                 ),
             "Privacy and safety" to
                 listOf(
-                    SettingItem("hideNsfw", "Hide NSFW boards", "Off", checked = false),
+                    SettingItem("coverViolent", "Cover violent media", "On", checked = true),
                     SettingItem("biometric", "App lock", "Off", checked = false),
                 ),
             "Data and storage" to

@@ -94,12 +94,11 @@ fun BoardGalleryScreen(
     }
 
     val visibleBoards =
-        remember(uiState, providerId, settings.nsfwContentHidden, filterQuery) {
+        remember(uiState, providerId, filterQuery) {
             val base =
                 (uiState as? HomeUiState.Success)
                     ?.takeIf { it.providerId == providerId }
                     ?.boards
-                    ?.filterNot { board -> settings.nsfwContentHidden && board.isNsfw }
                     ?.filterNot { board -> board.matchesFilterTokens(emptySet()) }
                     .orEmpty()
             val query = filterQuery.trim()

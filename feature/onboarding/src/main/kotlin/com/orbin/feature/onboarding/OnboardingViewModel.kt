@@ -130,10 +130,8 @@ class OnboardingViewModel
                         _boards.value =
                             when (result) {
                                 is OrbinResult.Success -> {
-                                    val hideNsfw = settingsRepository.settings.first().hideNsfwBoards
                                     val visible =
                                         result.data
-                                            .filterNot { board -> hideNsfw && board.isNsfw }
                                             .filterNot { board -> board.matchesFilterTokens(emptySet()) }
                                     eligibleBoards.update { current ->
                                         current + (targetProviderId to visible.mapTo(mutableSetOf()) { it.id })
@@ -194,13 +192,6 @@ class OnboardingViewModel
             viewModelScope.launch {
                 settingsRepository.setThemeMode(mode)
                 settingsRepository.setAmoled(amoled)
-            }
-        }
-
-        fun setHideNsfwBoards(enabled: Boolean) {
-            viewModelScope.launch {
-                settingsRepository.setHideNsfwBoards(enabled)
-                loadBoards()
             }
         }
 

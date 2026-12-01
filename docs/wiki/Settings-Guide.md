@@ -36,7 +36,6 @@ remains reachable even when it has not yet been assigned to a named group.
 
 | Setting | What it does |
 | --- | --- |
-| Hide NSFW boards | Hides NSFW boards from browsing surfaces. |
 | Cover violent media | Uses text and filenames to cover potentially violent media; it cannot identify unlabeled content from pixels. |
 | App lock | Requires device authentication before showing content. Importing a backup does not change the lock policy. |
 | Screen privacy shield | Hides the app preview in the app switcher. |

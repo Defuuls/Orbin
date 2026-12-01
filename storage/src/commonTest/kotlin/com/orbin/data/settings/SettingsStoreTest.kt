@@ -40,6 +40,7 @@ import okio.FileSystem
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The shared app settings over a real DataStore file, on the Android host and on iOS. */
@@ -428,28 +429,20 @@ class SettingsStoreTest {
         }
 
     @Test
-    fun aNewStoreStartsWithSfwBoardsWhileOtherDefaultsAreUnchanged() =
+    fun aNewStoreStartsWithTheDefaults() =
         runTest {
-            assertEquals(
-                AppSettings.Default.copy(hideNsfwBoards = true),
-                SettingsStore(backgroundScope.dataStore()).settings.first(),
-            )
+            assertEquals(AppSettings.Default, SettingsStore(backgroundScope.dataStore()).settings.first())
         }
 
     @Test
-    fun privacyDefaultsPreserveLegacyImplicitAndExplicitChoices() =
+    fun theRemovedNsfwHideKeysAreIgnored() =
         runTest {
-            val legacy = backgroundScope.dataStore()
-            legacy.edit { it[stringPreferencesKey("theme_mode")] = "DARK" }
-            assertEquals(false, SettingsStore(legacy).settings.first().hideNsfwBoards)
-            val explicit = backgroundScope.dataStore()
-            explicit.edit { it[booleanPreferencesKey("hide_nsfw_boards")] = false }
-            assertEquals(false, SettingsStore(explicit).settings.first().hideNsfwBoards)
-            val fresh = backgroundScope.dataStore()
-            val settings = SettingsStore(fresh)
-            assertTrue(settings.settings.first().hideNsfwBoards)
-            settings.setHideNsfwBoards(false)
-            assertEquals(false, SettingsStore(fresh).settings.first().hideNsfwBoards)
+            val dataStore = backgroundScope.dataStore()
+            dataStore.edit {
+                it[booleanPreferencesKey("hide_nsfw_boards")] = true
+                it[booleanPreferencesKey("nsfw_each_session")] = true
+            }
+            assertEquals(AppSettings.Default, SettingsStore(dataStore).settings.first())
         }
 
     @Test
@@ -469,7 +462,7 @@ class SettingsStoreTest {
         runTest {
             val dataStore = backgroundScope.dataStore()
             val store = SettingsStore(dataStore)
-            store.setHideNsfwBoards(true)
+            store.setCoverViolentMedia(false)
             store.setOpenThreadComments(true)
 
             val restored = SettingsStore(dataStore)
@@ -478,7 +471,7 @@ class SettingsStoreTest {
 
             val reset = SettingsStore(dataStore).settings.first()
             assertEquals(false, reset.openThreadComments)
-            assertTrue(reset.hideNsfwBoards)
+            assertFalse(reset.coverViolentMedia)
         }
 
     @Test
@@ -486,12 +479,12 @@ class SettingsStoreTest {
         runTest {
             val store = SettingsStore(backgroundScope.dataStore())
 
-            store.setHideNsfwBoards(true)
+            store.setCoverNsfwMedia(true)
             store.setThemeMode(AppThemeMode.DARK)
             store.setAmoled(true)
 
             val settings = store.settings.first()
-            assertTrue(settings.hideNsfwBoards)
+            assertTrue(settings.coverNsfwMedia)
             assertEquals(AppThemeMode.DARK, settings.themeMode)
             assertTrue(settings.amoled)
         }
@@ -501,12 +494,12 @@ class SettingsStoreTest {
         runTest {
             val dataStore = backgroundScope.dataStore()
             dataStore.edit {
-                it[booleanPreferencesKey("hide_nsfw_boards")] = true
+                it[booleanPreferencesKey("cover_nsfw_media")] = true
                 it[stringPreferencesKey("theme_mode")] = "LIGHT"
             }
 
             val settings = SettingsStore(dataStore).settings.first()
-            assertTrue(settings.hideNsfwBoards)
+            assertTrue(settings.coverNsfwMedia)
             assertEquals(AppThemeMode.LIGHT, settings.themeMode)
             assertEquals(CatalogMode.GRID, settings.catalogMode)
         }

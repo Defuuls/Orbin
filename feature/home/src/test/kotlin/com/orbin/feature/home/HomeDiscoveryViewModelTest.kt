@@ -385,7 +385,7 @@ class HomeDiscoveryViewModelTest {
                 viewModel(
                     emptyList(),
                     preferences = preferences,
-                    settings = FakeSettingsRepository(AppSettings.Default.copy(hideNsfwBoards = true)),
+                    settings = FakeSettingsRepository(AppSettings.Default),
                     provider = first,
                     providers = listOf(first, second),
                     repository = repository,
@@ -569,7 +569,7 @@ class HomeDiscoveryViewModelTest {
         }
 
     @Test
-    fun `persisted content settings arrive before subscribed adult or permanently filtered boards can load`() =
+    fun `persisted content settings arrive before boards load and only the permanent filter skips one`() =
         runTest {
             val settingsFlow = MutableSharedFlow<AppSettings>(replay = 1)
             val settings =
@@ -587,11 +587,10 @@ class HomeDiscoveryViewModelTest {
                 vm.uiState.test {
                     runCurrent()
                     assertThat(requested).isEmpty()
-                    settingsFlow.emit(AppSettings.Default.copy(hideNsfwBoards = true))
+                    settingsFlow.emit(AppSettings.Default)
                     val ready = completePage()
-                    assertThat(ready.boards.map { it.board.id.value }).containsExactly("safe")
-                    assertThat(ready.hideNsfwBoards).isTrue()
-                    assertThat(requested.map { it.value }).containsExactly("safe")
+                    assertThat(ready.boards.map { it.board.id.value }).containsExactly("adult", "safe")
+                    assertThat(requested.map { it.value }).containsExactly("adult", "safe")
                 }
             } finally {
                 vm.viewModelScope.cancel()

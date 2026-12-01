@@ -75,7 +75,7 @@ class HomeFeedCatalogThreadingTest {
                             filterThreads.clear()
                         }
                 }
-            val settings = FeedLoadSettings(hideNsfwBoards = false, coverViolentMedia = true)
+            val settings = FeedLoadSettings(coverViolentMedia = true)
             val inputs =
                 FeedInputs(
                     "fourchan",

@@ -61,13 +61,11 @@ data class BoardSweep(
  * re-fetch every board.
  */
 data class ScanSettings(
-    val hideNsfwBoards: Boolean,
     val hiddenTokens: Set<String>,
     val coverViolentMedia: Boolean = true,
 ) {
-    // Reader tags are gone, so only the permanent filter applies on top of the NSFW choice.
+    // Reader tags are gone, so only the permanent filter applies.
     constructor(settings: AppSettings) : this(
-        hideNsfwBoards = settings.nsfwContentHidden,
         hiddenTokens = emptySet(),
         coverViolentMedia = settings.coverViolentMedia,
     )
@@ -75,9 +73,8 @@ data class ScanSettings(
 
 /** The boards a sweep should visit: the reader's board filters, applied as the feed applies them. */
 fun List<Board>.visibleUnder(scanSettings: ScanSettings): List<Board> =
-    filterNot { board -> scanSettings.hideNsfwBoards && board.isNsfw }
-        // Catches the permanent filter too, so a board it hides is never even fetched.
-        .filterNot { board -> board.matchesFilterTokens(scanSettings.hiddenTokens) }
+    // Catches the permanent filter too, so a board it hides is never even fetched.
+    filterNot { board -> board.matchesFilterTokens(scanSettings.hiddenTokens) }
         .sortedBy { it.id.value }
 
 /**

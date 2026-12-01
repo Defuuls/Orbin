@@ -228,7 +228,6 @@ data class AppSettings(
     val autoScrollToLastSeen: Boolean = true,
     val showStickyThreads: Boolean = true,
     val collectionNewestFirst: Boolean = true,
-    val nsfwEachSession: Boolean = false,
     val coverNsfwMedia: Boolean = false,
     val historySessionOnly: Boolean = false,
     val privateSavedFiles: Boolean = false,
@@ -237,8 +236,6 @@ data class AppSettings(
     val fullscreenAutoAdvance: Boolean = false,
     val hiddenThreadPatterns: List<String> = emptyList(),
     val postFilterRules: List<PostFilterRule> = emptyList(),
-    @kotlinx.serialization.Transient val nsfwSessionRevealed: Boolean = false,
-    val hideNsfwBoards: Boolean = false,
     /** Spoiler-covers the media of posts labelled as violent; see [ViolentMediaCover]. On by default. */
     val coverViolentMedia: Boolean = true,
     /**
@@ -334,9 +331,6 @@ data class AppSettings(
     /** iOS native reader: a rightward swipe anywhere in a thread goes back, instead of the leading reply swipes. */
     val swipeAnywhereToGoBack: Boolean = false,
 ) {
-    val nsfwContentHidden: Boolean
-        get() = hideNsfwBoards || (nsfwEachSession && !nsfwSessionRevealed)
-
     companion object {
         val Default = AppSettings()
     }

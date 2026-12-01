@@ -1,15 +1,10 @@
 package com.orbin.core.model
 
 /** Board metadata must belong to the record's qualified provider/board at the call site. */
-fun MediaLibraryRecord.isVisibleInLibrary(
-    settings: AppSettings,
-    board: Board?,
-): Boolean {
+fun MediaLibraryRecord.isVisibleInLibrary(board: Board?): Boolean {
     val known = board?.takeIf { it.id.value == boardId }
-    if (PermanentContentFilter.matchesAny(listOf(providerId, boardId, fileName))) return false
-    if (known?.isPermanentlyFiltered() == true) return false
-    // Missing cached metadata cannot silently classify an adult board as safe after restart/import.
-    return !settings.nsfwContentHidden || known != null && !known.isNsfw
+    return !PermanentContentFilter.matchesAny(listOf(providerId, boardId, fileName)) &&
+        known?.isPermanentlyFiltered() != true
 }
 
 fun MediaLibraryRecord.isCoveredInLibrary(

@@ -38,12 +38,11 @@ import com.orbin.core.model.migrateSwipeSettings
 import com.orbin.core.model.toEdgeSwipeSet
 import com.orbin.core.model.toLegacySwipeConfig
 import com.orbin.core.model.withPostEdges
-import com.orbin.domain.privacy.PrivacySession
 import com.orbin.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -61,11 +60,7 @@ class SettingsStore(
             // The first emission used by NextTheme must already have the leftover skin key gone.
             initializePrivacyDefaults()
             LegacyThemeMigration.clear(dataStore)
-            emitAll(
-                combine(dataStore.data, PrivacySession.nsfwRevealed) { prefs, revealed ->
-                    prefs.toAppSettings().copy(nsfwSessionRevealed = revealed)
-                },
-            )
+            emitAll(dataStore.data.map { it.toAppSettings() })
         }
 
     override suspend fun setAccentTheme(value: AccentTheme) {
@@ -86,10 +81,6 @@ class SettingsStore(
 
     override suspend fun setShowStickyThreads(value: Boolean) {
         edit { it[Keys.showStickyThreads] = value }
-    }
-
-    override suspend fun setNsfwEachSession(value: Boolean) {
-        edit { it[Keys.nsfwEachSession] = value }
     }
 
     override suspend fun setCoverNsfwMedia(value: Boolean) {
@@ -132,10 +123,6 @@ class SettingsStore(
             val updated = preferences.playbackPreferences().withSettings(scope, settings)
             preferences[Keys.playback] = playbackJson.encodeToString(updated)
         }
-    }
-
-    override suspend fun setHideNsfwBoards(enabled: Boolean) {
-        edit { it[Keys.hideNsfwBoards] = enabled }
     }
 
     override suspend fun setCoverViolentMedia(enabled: Boolean) {
@@ -325,8 +312,6 @@ class SettingsStore(
     private suspend fun initializePrivacyDefaults() {
         dataStore.edit { prefs ->
             if (PRIVACY_DEFAULTS_MIGRATED !in prefs) {
-                // Existing stores keep the former implicit false; a fresh install starts SFW.
-                if (prefs.asMap().isEmpty()) prefs[Keys.hideNsfwBoards] = true
                 prefs[PRIVACY_DEFAULTS_MIGRATED] = true
             }
         }
@@ -347,7 +332,6 @@ class SettingsStore(
             autoScrollToLastSeen = this[Keys.autoScrollToLastSeen] ?: true,
             showStickyThreads = this[Keys.showStickyThreads] ?: true,
             collectionNewestFirst = this[Keys.collectionNewestFirst] ?: true,
-            nsfwEachSession = this[Keys.nsfwEachSession] ?: false,
             coverNsfwMedia = this[Keys.coverNsfwMedia] ?: false,
             historySessionOnly = this[Keys.historySessionOnly] ?: false,
             privateSavedFiles = this[Keys.privateSavedFiles] ?: false,
@@ -357,7 +341,6 @@ class SettingsStore(
             hiddenThreadPatterns = hiddenThreadPatterns(),
             postFilterRules = postFilterRules(),
             playbackPreferences = playbackPreferences(),
-            hideNsfwBoards = this[Keys.hideNsfwBoards] ?: false,
             coverViolentMedia = this[Keys.coverViolentMedia] ?: true,
             deepMediaScan = this[Keys.deepMediaScan] ?: false,
             openThreadComments = this[Keys.openThreadComments] ?: false,
@@ -475,7 +458,6 @@ class SettingsStore(
         val autoScrollToLastSeen = booleanPreferencesKey("auto_scroll_to_last_seen")
         val collectionNewestFirst = booleanPreferencesKey("collection_newest_first")
         val showStickyThreads = booleanPreferencesKey("show_sticky_threads")
-        val nsfwEachSession = booleanPreferencesKey("nsfw_each_session")
         val coverNsfwMedia = booleanPreferencesKey("cover_nsfw_media")
         val historySessionOnly = booleanPreferencesKey("history_session_only")
         val privateSavedFiles = booleanPreferencesKey("private_saved_files")
@@ -485,7 +467,6 @@ class SettingsStore(
         val hiddenThreadPatterns = stringPreferencesKey("hidden_thread_patterns")
         val postFilterRules = stringPreferencesKey("post_filter_rules")
         val playback = stringPreferencesKey("playback_preferences")
-        val hideNsfwBoards = booleanPreferencesKey("hide_nsfw_boards")
         val coverViolentMedia = booleanPreferencesKey("cover_violent_media")
         val deepMediaScan = booleanPreferencesKey("deep_media_scan")
         val openThreadComments = booleanPreferencesKey("open_thread_comments")

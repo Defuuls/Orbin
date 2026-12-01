@@ -46,14 +46,11 @@ class SubscribedFeedLoaderTest {
     }
 
     @Test
-    fun `covers only followed boards, hides nsfw when asked, in id order`() {
+    fun `covers only followed boards, nsfw included, in id order`() {
         val boards = listOf(board("v"), board("a"), board("b", nsfw = true), board("g"))
         val followed = setOf(BoardId("v"), BoardId("a"), BoardId("b"))
 
-        assertThat(loader.feedBoards(boards, followed, hideNsfw = true).map { it.id.value })
-            .containsExactly("a", "v")
-            .inOrder()
-        assertThat(loader.feedBoards(boards, followed, hideNsfw = false).map { it.id.value })
+        assertThat(loader.feedBoards(boards, followed).map { it.id.value })
             .containsExactly("a", "b", "v")
             .inOrder()
     }

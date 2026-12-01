@@ -5,5 +5,4 @@ fun AppSettings.portableExport(): AppSettings =
     copy(
         biometricLockEnabled = false,
         privateSavedFiles = false,
-        nsfwSessionRevealed = false,
     )

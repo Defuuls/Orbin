@@ -12,7 +12,6 @@ import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.ThreadStats
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The native feed honors the same content settings as the Orbin Plus catalog. */
@@ -21,16 +20,14 @@ class NativeFeedFilteringTest {
     private val adult = Board(BoardId("b"), "Random", isNsfw = true)
 
     @Test
-    fun nsfwHideRemovesNsfwAndUnknownBoardsOnly() {
-        val hidden = AppSettings(hideNsfwBoards = true)
+    fun nsfwAndUnknownBoardsShowTheirThreads() {
         val threads = listOf(thread(1, "Hello"))
 
-        assertEquals(emptyList(), nativeFeedThreads(adult, threads, hidden))
-        assertEquals(emptyList(), nativeFeedThreads(null, threads, hidden))
-        assertEquals(threads, nativeFeedThreads(safe, threads, hidden))
         assertEquals(threads, nativeFeedThreads(adult, threads, AppSettings()))
-        assertFalse(nativeShowsBoard(adult, hidden))
-        assertTrue(nativeShowsBoard(safe, hidden))
+        assertEquals(threads, nativeFeedThreads(null, threads, AppSettings()))
+        assertEquals(threads, nativeFeedThreads(safe, threads, AppSettings()))
+        assertTrue(nativeShowsBoard(adult))
+        assertTrue(nativeShowsBoard(safe))
     }
 
     @Test

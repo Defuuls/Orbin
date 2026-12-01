@@ -6,9 +6,13 @@ import com.orbin.core.model.CatalogRequest
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
+import com.orbin.provider.api.ImageBoardProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 
 /**
@@ -24,89 +28,148 @@ object NativeReaderController {
         }
     }
 
+    /**
+     * The boards of every site, delivered as each site answers: [onUpdate] gets the rows so far,
+     * whether sites are still loading, and a message naming any that failed.
+     */
     @Suppress("TooGenericExceptionCaught")
-    fun loadBoards(onResult: (List<NativeBoardRecord>) -> Unit) {
+    fun loadBoards(onUpdate: (List<NativeBoardRecord>, Boolean, String?) -> Unit) {
         AppGraph.scope.launch {
-            val settings = AppGraph.settingsStore.settings.first()
-            val result = mutableListOf<NativeBoardRecord>()
-            for (provider in AppGraph.providers) {
+            loadSites(AppGraph.providers, onUpdate) { provider ->
                 val favorites = AppGraph.boardPreferences.observeFavoriteBoards(provider.metadata.id).first()
-                val boards =
-                    try {
-                        provider.getBoards()
-                    } catch (cancel: CancellationException) {
-                        throw cancel
-                    } catch (_: Exception) {
-                        emptyList()
-                    }
-                result += nativeBoardRecords(provider.metadata, boards, favorites, settings)
-            }
-            NativeJumpController.remember(result.toList())
-            onResult(result)
+                nativeBoardRecords(provider.metadata, provider.getBoards(), favorites)
+            }.also { NativeJumpController.remember(it) }
         }
     }
 
     /** All: new threads from the first boards each site lists, with the same filters as Home. */
-    fun loadAllFeed(onResult: (List<NativeFeedRecord>) -> Unit) {
-        loadFeed(providerId = null, boardCode = null, everyBoard = true, onResult = onResult)
+    fun loadAllFeed(onUpdate: (List<NativeFeedRecord>, Boolean, String?) -> Unit) {
+        loadFeed(providerId = null, boardCode = null, everyBoard = true, onUpdate = onUpdate)
     }
 
     fun loadFeed(
         providerId: String?,
         boardCode: String?,
-        onResult: (List<NativeFeedRecord>) -> Unit,
+        onUpdate: (List<NativeFeedRecord>, Boolean, String?) -> Unit,
     ) {
-        loadFeed(providerId, boardCode, everyBoard = false, onResult = onResult)
+        loadFeed(providerId, boardCode, everyBoard = false, onUpdate = onUpdate)
     }
 
-    @Suppress("TooGenericExceptionCaught")
     private fun loadFeed(
         providerId: String?,
         boardCode: String?,
         everyBoard: Boolean,
-        onResult: (List<NativeFeedRecord>) -> Unit,
+        onUpdate: (List<NativeFeedRecord>, Boolean, String?) -> Unit,
     ) {
         AppGraph.scope.launch {
-            val allBookmarks = AppGraph.bookmarks.observeBookmarks().first()
-            val bookmarks = allBookmarks.associateBy { it.key }
+            val bookmarks =
+                AppGraph.bookmarks
+                    .observeBookmarks()
+                    .first()
+                    .associateBy { it.key }
             val settings = AppGraph.settingsStore.settings.first()
-            val feed = mutableListOf<NativeFeedRecord>()
             val now = Clock.System.now().toEpochMilliseconds()
-            for (provider in AppGraph.providers) {
+            val sites = AppGraph.providers.filter { providerId == null || it.metadata.id.value == providerId }
+            loadSites(sites, onUpdate) { provider ->
                 val meta = provider.metadata
-                if (providerId != null && meta.id.value != providerId) continue
                 // The board list says which boards are NSFW or filtered; without it, the feed
                 // treats every board as NSFW while NSFW content is hidden, as the thread reader does.
-                val directory =
-                    try {
-                        provider.getBoards().associateBy { it.id }
-                    } catch (cancel: CancellationException) {
-                        throw cancel
-                    } catch (_: Exception) {
-                        emptyMap()
-                    }
+                val directory = provider.getBoards().associateBy { it.id }
                 val subscribed =
                     if (boardCode == null && !everyBoard) {
                         AppGraph.boardPreferences.observeSubscribedBoards(meta.id).first()
                     } else {
                         emptySet()
                     }
-                for (boardId in nativeFeedBoards(boardCode, everyBoard, subscribed, directory.values, settings)) {
-                    val board = directory[boardId]
-                    if (nativeFeedSkipsBoard(board, settings)) continue
-                    val threads =
+                val boards =
+                    nativeFeedBoards(boardCode, everyBoard, subscribed, directory.values)
+                val rows = mutableListOf<NativeFeedRecord>()
+                var firstFailure: Exception? = null
+                for (boardId in boards) {
+                    try {
+                        val threads = provider.getCatalog(CatalogRequest(provider = meta.id, board = boardId))
+                        rows += nativeFeedRecords(meta, directory[boardId], threads, bookmarks, settings, now)
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (
+                        @Suppress("TooGenericExceptionCaught") failure: Exception,
+                    ) {
+                        firstFailure = firstFailure ?: failure
+                    }
+                }
+                // One board failing is not the site failing; every board failing is.
+                if (rows.isEmpty()) firstFailure?.let { throw it }
+                rows
+            }
+        }
+    }
+
+    /** A Library section from bookmarks and history on the device; it needs no network. */
+    fun loadLibrary(
+        section: NativeLibraryKind,
+        onResult: (List<NativeFeedRecord>) -> Unit,
+    ) {
+        AppGraph.scope.launch {
+            onResult(
+                nativeLibraryRecords(
+                    section,
+                    AppGraph.bookmarks.observeBookmarks().first(),
+                    AppGraph.history.observeHistory().first(),
+                    AppGraph.providers.associate { it.metadata.id.value to it.metadata },
+                    Clock.System.now().toEpochMilliseconds(),
+                ),
+            )
+        }
+    }
+
+    /**
+     * Loads every site in [sites] at once and reports after each one: the rows so far in site
+     * order, whether any site is still loading, and which failed and why. Returns all rows.
+     */
+    private suspend fun <T> loadSites(
+        sites: List<ImageBoardProvider>,
+        onUpdate: (List<T>, Boolean, String?) -> Unit,
+        load: suspend (ImageBoardProvider) -> List<T>,
+    ): List<T> {
+        if (sites.isEmpty()) {
+            onUpdate(emptyList(), false, null)
+            return emptyList()
+        }
+        val results = MutableList<List<T>?>(sites.size) { null }
+        val failures = mutableListOf<NativeSiteFailure>()
+        val lock = Mutex()
+        coroutineScope {
+            sites.forEachIndexed { index, provider ->
+                launch {
+                    val outcome =
                         try {
-                            provider.getCatalog(CatalogRequest(provider = meta.id, board = boardId))
+                            Result.success(load(provider))
                         } catch (cancel: CancellationException) {
                             throw cancel
-                        } catch (_: Exception) {
-                            emptyList()
+                        } catch (
+                            @Suppress("TooGenericExceptionCaught") failure: Exception,
+                        ) {
+                            Result.failure(failure)
                         }
-                    feed += nativeFeedRecords(meta, board, threads, bookmarks, settings, now)
+                    lock.withLock {
+                        outcome
+                            .onSuccess { results[index] = it }
+                            .onFailure {
+                                failures +=
+                                    NativeSiteFailure(
+                                        provider.metadata.displayName,
+                                        it.readable(),
+                                        it.browserFailureCause() == BrowserFailureCause.NETWORK,
+                                    )
+                            }
+                        val rows = results.filterNotNull().flatten()
+                        val pending = results.count { it != null } + failures.size < sites.size
+                        onUpdate(rows, pending, nativeLoadFailureMessage(failures, rows.isNotEmpty()))
+                    }
                 }
             }
-            onResult(feed)
         }
+        return results.filterNotNull().flatten()
     }
 
     @Suppress("TooGenericExceptionCaught")

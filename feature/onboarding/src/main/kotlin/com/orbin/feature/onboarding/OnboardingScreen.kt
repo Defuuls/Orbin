@@ -69,7 +69,6 @@ fun OnboardingScreen(
                             settings.amoled -> SetupThemeOption.AMOLED
                             else -> SetupThemeOption.DARK
                         },
-                    hideNsfwBoards = settings.hideNsfwBoards,
                     coverViolentMedia = settings.coverViolentMedia,
                     onThemeChange = { option ->
                         when (option) {
@@ -79,7 +78,6 @@ fun OnboardingScreen(
                             SetupThemeOption.AMOLED -> viewModel.setTheme(AppThemeMode.DARK, true)
                         }
                     },
-                    onHideNsfwChange = viewModel::setHideNsfwBoards,
                     onCoverViolentMediaChange = viewModel::setCoverViolentMedia,
                 ),
         )

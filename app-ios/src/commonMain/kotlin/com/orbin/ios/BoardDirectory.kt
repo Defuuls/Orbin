@@ -16,26 +16,21 @@ internal fun HomeFeedDirectory.boardsOnSite(provider: ProviderId): Load<List<Sit
 }
 
 /** The directory already excludes permanently filtered boards before publishing any source. */
-internal fun HomeFeedDirectory.eligibleFollowing(
-    followed: Set<FollowedBoard>,
-    hideNsfw: Boolean,
-): Set<FollowedBoard> =
+internal fun HomeFeedDirectory.eligibleFollowing(followed: Set<FollowedBoard>): Set<FollowedBoard> =
     boards
         .asSequence()
-        .filterNot { hideNsfw && it.board.isNsfw }
         .map { FollowedBoard(it.provider, it.board.id) }
         .filter { it in followed }
         .toSet()
 
-/** Unknown board classifications cannot bypass a hidden-NSFW search policy. */
+/** Followed boards search can reach: all but those the permanent filter catches. */
 internal fun filterSearchableBoards(
     followed: Set<FollowedBoard>,
     knownBoards: List<SiteBoard>,
-    hideNsfw: Boolean,
 ): List<FollowedBoard> {
     val byKey = knownBoards.associateBy { FollowedBoard(it.provider, it.board.id) }
     return followed.filterNot { followedBoard ->
         val board = byKey[followedBoard]?.board
-        board?.isPermanentlyFiltered() == true || (hideNsfw && board?.isNsfw != false)
+        board?.isPermanentlyFiltered() == true
     }
 }

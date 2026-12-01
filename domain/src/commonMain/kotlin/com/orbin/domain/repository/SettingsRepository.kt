@@ -36,8 +36,6 @@ interface SettingsRepository {
 
     suspend fun setShowStickyThreads(value: Boolean)
 
-    suspend fun setNsfwEachSession(value: Boolean)
-
     suspend fun setCoverNsfwMedia(value: Boolean)
 
     suspend fun setHistorySessionOnly(value: Boolean)
@@ -59,8 +57,6 @@ interface SettingsRepository {
         scope: PlaybackScope,
         settings: PlaybackSettings?,
     )
-
-    suspend fun setHideNsfwBoards(enabled: Boolean)
 
     suspend fun setCoverViolentMedia(enabled: Boolean)
 

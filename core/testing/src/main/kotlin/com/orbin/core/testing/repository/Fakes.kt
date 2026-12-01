@@ -192,8 +192,6 @@ class FakeSettingsRepository(
 
     override suspend fun setShowStickyThreads(value: Boolean) = state.update { it.copy(showStickyThreads = value) }
 
-    override suspend fun setNsfwEachSession(value: Boolean) = state.update { it.copy(nsfwEachSession = value) }
-
     override suspend fun setCoverNsfwMedia(value: Boolean) = state.update { it.copy(coverNsfwMedia = value) }
 
     override suspend fun setHistorySessionOnly(value: Boolean) = state.update { it.copy(historySessionOnly = value) }
@@ -220,10 +218,6 @@ class FakeSettingsRepository(
         settings: PlaybackSettings?,
     ) {
         update { copy(playbackPreferences = playbackPreferences.withSettings(scope, settings)) }
-    }
-
-    override suspend fun setHideNsfwBoards(enabled: Boolean) {
-        update { copy(hideNsfwBoards = enabled) }
     }
 
     override suspend fun setCoverViolentMedia(enabled: Boolean) {

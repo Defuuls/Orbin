@@ -29,7 +29,6 @@ internal class BrowserThreadReader(
         val loaded = liveOrCopy(key)
         val options = settings()
         val boardIsNsfw = board(key)?.isNsfw != false
-        if (options.nsfwContentHidden && boardIsNsfw) throw ContentBlocked()
         val visible = withContext(dispatcher) { ContentPolicy.visibleThread(loaded) } ?: throw ContentBlocked()
         currentCoroutineContext().ensureActive()
         recordVisit(visible)

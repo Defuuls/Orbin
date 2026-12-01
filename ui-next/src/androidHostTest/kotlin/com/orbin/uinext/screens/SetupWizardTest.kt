@@ -23,7 +23,6 @@ class SetupWizardTest {
     @Test
     fun multiStepSetupNavigatesFromSplashToBoardsAndPersistsChoices() {
         var selectedTheme = SetupThemeOption.SYSTEM
-        var hideNsfw = true
         var coverViolent = true
         var started = false
 
@@ -41,10 +40,8 @@ class SetupWizardTest {
                     setupWizard =
                         OnboardingSetupConfig(
                             theme = selectedTheme,
-                            hideNsfwBoards = hideNsfw,
                             coverViolentMedia = coverViolent,
                             onThemeChange = { selectedTheme = it },
-                            onHideNsfwChange = { hideNsfw = it },
                             onCoverViolentMediaChange = { coverViolent = it },
                         ),
                 )
@@ -62,8 +59,9 @@ class SetupWizardTest {
 
         // Step 3: Privacy & content
         compose.onNodeWithText("Privacy & content").assertExists()
-        compose.onNodeWithText("Hide adult (NSFW) boards").performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(false, hideNsfw) }
+        compose.onNodeWithText("Hide adult (NSFW) boards").assertDoesNotExist()
+        compose.onNodeWithText("Cover violent media").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(false, coverViolent) }
         compose.onNodeWithText("Continue").performClick()
 
         // Step 4: Follow boards

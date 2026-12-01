@@ -548,8 +548,6 @@ private fun CloudSyncItem.withoutLocalPaths(): CloudSyncItem = copy(assetPath = 
 /** These device privacy choices must not bounce between devices or accidentally opt another in. */
 private fun AppSettings.forCloud(): AppSettings =
     portableExport().copy(
-        nsfwEachSession = false,
-        hideNsfwBoards = false,
         coverNsfwMedia = false,
         coverViolentMedia = AppSettings.Default.coverViolentMedia,
         deepMediaScan = AppSettings.Default.deepMediaScan,

@@ -77,9 +77,7 @@ class FourchanWebSearchTest {
         val safe = Board(BoardId("g"), "Technology")
         assertFalse(hit.isVisibleInOrbin(AppSettings.Default, emptyList()))
         assertTrue(hit.isVisibleInOrbin(AppSettings.Default, listOf(safe)))
-        assertFalse(
-            hit.isVisibleInOrbin(AppSettings.Default.copy(hideNsfwBoards = true), listOf(safe.copy(isNsfw = true))),
-        )
+        assertTrue(hit.isVisibleInOrbin(AppSettings.Default, listOf(safe.copy(isNsfw = true))))
         assertFalse(hit.copy(comment = "gore video").isVisibleInOrbin(AppSettings.Default, listOf(safe)))
         assertFalse(hit.isVisibleInOrbin(AppSettings.Default.copy(hiddenThreadPatterns = listOf("Te.t")), listOf(safe)))
     }

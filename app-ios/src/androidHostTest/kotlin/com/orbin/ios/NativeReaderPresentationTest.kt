@@ -20,7 +20,6 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The records the native SwiftUI reader draws, built in shared Kotlin from the app's models. */
@@ -30,25 +29,14 @@ class NativeReaderPresentationTest {
     private val hour = 3_600_000L
 
     @Test
-    fun boardListMarksFavoritesAndHidesNsfwBoardsWhenAsked() {
+    fun boardListMarksFavoritesAndListsNsfwBoards() {
         val boards = listOf(Board(BoardId("g"), "Technology"), Board(BoardId("b"), "Random", isNsfw = true))
 
-        val all = nativeBoardRecords(meta, boards, setOf(BoardId("g")), AppSettings())
-        val safe = nativeBoardRecords(meta, boards, emptySet(), AppSettings(hideNsfwBoards = true))
+        val all = nativeBoardRecords(meta, boards, setOf(BoardId("g")))
 
         assertEquals(listOf("site/g", "site/b"), all.map { it.id })
         assertEquals(listOf(true, false), all.map { it.isFavorite })
         assertEquals("Site", all.first().siteLabel)
-        assertEquals(listOf("g"), safe.map { it.code })
-    }
-
-    @Test
-    fun feedSkipsNsfwAndUnknownBoardsOnlyWhileNsfwIsHidden() {
-        val hidden = AppSettings(hideNsfwBoards = true)
-        assertTrue(nativeFeedSkipsBoard(null, hidden))
-        assertTrue(nativeFeedSkipsBoard(Board(BoardId("b"), "Random", isNsfw = true), hidden))
-        assertFalse(nativeFeedSkipsBoard(Board(BoardId("g"), "Technology"), hidden))
-        assertFalse(nativeFeedSkipsBoard(null, AppSettings()))
     }
 
     @Test
@@ -56,13 +44,11 @@ class NativeReaderPresentationTest {
         val g = Board(BoardId("g"), "Technology")
         val b = Board(BoardId("b"), "Random", isNsfw = true)
         val directory = listOf(b, g) + (1..8).map { Board(BoardId("x$it"), "X$it") }
-        val hidden = AppSettings(hideNsfwBoards = true)
-
-        assertEquals(listOf(BoardId("v")), nativeFeedBoards("v", false, setOf(BoardId("g")), directory, hidden))
-        assertEquals(listOf(BoardId("g")), nativeFeedBoards(null, false, setOf(BoardId("g")), directory, hidden))
-        val all = nativeFeedBoards(null, true, emptySet(), directory, hidden)
+        assertEquals(listOf(BoardId("v")), nativeFeedBoards("v", false, setOf(BoardId("g")), directory))
+        assertEquals(listOf(BoardId("g")), nativeFeedBoards(null, false, setOf(BoardId("g")), directory))
+        val all = nativeFeedBoards(null, true, emptySet(), directory)
         assertEquals(5, all.size)
-        assertEquals(BoardId("g"), all.first())
+        assertEquals(listOf(BoardId("b"), BoardId("g")), all.take(2))
     }
 
     @Test

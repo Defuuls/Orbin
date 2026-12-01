@@ -372,7 +372,6 @@ class SettingsIndexTest {
                     "animateHidePosts",
                 ),
                 listOf(
-                    "hideNsfw",
                     "coverViolent",
                     "biometric",
                     "screenPrivacy",
@@ -380,7 +379,6 @@ class SettingsIndexTest {
                     "dohProvider",
                     "saveSearchHistory",
                     "saveBrowsingHistory",
-                    "nsfwEachSession",
                     "coverNsfwMedia",
                     "privateSavedFiles",
                     "askBeforePhotos",

@@ -45,7 +45,7 @@ internal fun settingsSectionId(id: String): String =
         "playbackScope", "autoplay", "startMuted", "loopVideos",
         "preloadNextClip", "inheritPlayback", "resetPlayback", "fullscreenAutoAdvance",
         -> "media"
-        "hideNsfw", "coverViolent", "nsfwEachSession", "nsfwReveal", "coverNsfwMedia",
+        "coverViolent", "coverNsfwMedia",
         "hiddenThreadPatterns", "postFilterRules",
         -> "hidden"
         "biometric", "screenPrivacy", "openLinksInApp", "dohProvider", "strictDns", "privateSavedFiles",

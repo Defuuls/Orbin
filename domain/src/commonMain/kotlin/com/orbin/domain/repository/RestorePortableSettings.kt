@@ -49,7 +49,6 @@ suspend fun SettingsRepository.restorePortableSettings(
     setThreadReadingSettings(restored.threadReading)
     if (!preserveLocalPrivacy) {
         beforeEach()
-        setHideNsfwBoards(restored.hideNsfwBoards)
         beforeEach()
         setCoverViolentMedia(restored.coverViolentMedia)
         beforeEach()

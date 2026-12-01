@@ -391,7 +391,6 @@ fun NextBoardScreen(
             BoardAboutSheet(
                 boardCode = viewModel.boardId,
                 title = viewModel.title,
-                isNsfw = !settings.nsfwContentHidden,
                 onDismiss = { showAboutPanel = false },
             )
         }

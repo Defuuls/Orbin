@@ -483,7 +483,7 @@ class Browser(
         scope.launch {
             this@Browser
                 .settings.current
-                .distinctUntilChangedBy { Triple(it.nsfwContentHidden, it.coverViolentMedia, it.coverNsfwMedia) }
+                .distinctUntilChangedBy { it.coverViolentMedia to it.coverNsfwMedia }
                 .drop(1)
                 .collect {
                     catalogShown = null
@@ -529,10 +529,8 @@ class Browser(
         scope.launch {
             val savedFollows = followedBoards.first()
             if (feedDirectory.value
-                    .eligibleFollowing(
-                        savedFollows,
-                        settings.current.value.nsfwContentHidden,
-                    ).isEmpty()
+                    .eligibleFollowing(savedFollows)
+                    .isEmpty()
             ) {
                 return@launch
             }
@@ -894,7 +892,6 @@ class Browser(
         filterSearchableBoards(
             boards,
             (_boards.value as? Load.Ready)?.value.orEmpty(),
-            settings.current.value.nsfwContentHidden,
         )
 
     private val threadReader by lazy {

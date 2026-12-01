@@ -145,7 +145,6 @@ class PortableCloudStoreTest {
     fun cloudPreferencesCannotEnableHistoryOrWeakenLocalPrivacy() =
         runTest {
             val fixture = Fixture(backgroundScope)
-            fixture.settings.setHideNsfwBoards(true)
             fixture.settings.setHistorySessionOnly(true)
             fixture.settings.setSaveBrowsingHistory(false)
             fixture.settings.setCoverViolentMedia(true)
@@ -153,7 +152,6 @@ class PortableCloudStoreTest {
             val first = fixture.store.snapshot().single { it.id.startsWith("preferences/") }
             val remotePrefs =
                 fixture.settings.settings.value.copy(
-                    hideNsfwBoards = false,
                     historySessionOnly = false,
                     saveBrowsingHistory = true,
                     accentTheme = AccentTheme.TEAL,
@@ -163,7 +161,6 @@ class PortableCloudStoreTest {
             fixture.store.apply(
                 listOf(first.copy(revision = first.revision + 10, payload = Json.encodeToString(remotePrefs))),
             )
-            assertTrue(fixture.settings.settings.value.hideNsfwBoards)
             assertTrue(fixture.settings.settings.value.historySessionOnly)
             assertFalse(fixture.settings.settings.value.saveBrowsingHistory)
             assertTrue(fixture.settings.settings.value.coverViolentMedia)
