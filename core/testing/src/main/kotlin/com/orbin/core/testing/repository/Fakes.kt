@@ -320,6 +320,22 @@ class FakeSettingsRepository(
         update { copy(swipeAnywhereToGoBack = enabled) }
     }
 
+    override suspend fun setIosDisplayPreferences(
+        compactPosts: Boolean,
+        largeCards: Boolean,
+        commentTheme: String,
+        textSize: String,
+    ) {
+        update {
+            copy(
+                iosCompactPosts = compactPosts,
+                iosLargeCards = largeCards,
+                iosCommentTheme = commentTheme,
+                iosTextSize = textSize,
+            )
+        }
+    }
+
     override suspend fun setDohProvider(provider: DohProvider) {
         update { copy(dohProvider = provider) }
     }

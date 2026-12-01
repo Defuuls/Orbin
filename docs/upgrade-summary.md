@@ -58,4 +58,5 @@ This document summarizes the complete Android and iOS interface redesign, shared
 - **`v226-Andradite`** (`versionCode 244`): Platform-native UI defaults and reactive iOS switcher.
 - **`v227-Anglesite`** (`versionCode 245`): Android post swipes, look/theme sharing, and Phase 1 iOS privacy bridge.
 - **`v228-Anhydrite`** (`versionCode 246`): Android reply swipes, live refresh, volume keys, full reader settings, media details, and iOS Jump Bar/gestures.
-- **`v229-Ankerite`** (`versionCode 247`, queued in PR `#996`): iPad `NavigationSplitView`, `BoardAboutSheet`, `SwipeToReturn` refinements, iOS media/thread parity, and default native reader cutover.
+- **`v229-Ankerite`** (`versionCode 247`): iPad `NavigationSplitView`, `BoardAboutSheet`, `SwipeToReturn` refinements, iOS media/thread parity, and default native reader cutover.
+- **`v230-Anorthite`** (`versionCode 248`, PRs `#999`–`#1007`): Removed legacy iOS Compose fallback & toggle; added Apollo-style grouped iOS Settings hierarchy, Large Cards feed mode, live Theme/AMOLED/Accent/Text Size application, `Choose Boards` empty-Home prompt, local-only iOS pasteboard, Android Sync M3 fullscreen media viewer with working mute/speed feedback pill & Strict DNS reverse-image-search gating, and `REMAINING_PHASE3.md` cleanup.

@@ -32,8 +32,10 @@ object NativeSettingsController {
     private var latest: AppSettings? = null
     private var listener: ((List<NativeSettingSection>) -> Unit)? = null
     private var appearanceListener: ((String, Boolean, String) -> Unit)? = null
+    private var displayListener: ((Boolean, Boolean, String, String) -> Unit)? = null
     private var job: Job? = null
     private var appearanceJob: Job? = null
+    private var displayJob: Job? = null
 
     /** Calls [onChange] now and after every settings change until [stopObserving]. */
     fun observe(onChange: (List<NativeSettingSection>) -> Unit) {
@@ -62,6 +64,34 @@ object NativeSettingsController {
                     )
                 }
             }
+    }
+
+    /** Calls [onChange] with `(compactPosts, largeCards, commentTheme, textSize)` whenever display prefs change. */
+    fun observeDisplay(onChange: (Boolean, Boolean, String, String) -> Unit) {
+        displayListener = onChange
+        displayJob?.cancel()
+        displayJob =
+            AppGraph.scope.launch {
+                AppGraph.settingsStore.settings.collect { settings ->
+                    displayListener?.invoke(
+                        settings.iosCompactPosts,
+                        settings.iosLargeCards,
+                        settings.iosCommentTheme,
+                        settings.iosTextSize,
+                    )
+                }
+            }
+    }
+
+    fun setIosDisplayPreferences(
+        compactPosts: Boolean,
+        largeCards: Boolean,
+        commentTheme: String,
+        textSize: String,
+    ) {
+        AppGraph.scope.launch {
+            AppGraph.settingsStore.setIosDisplayPreferences(compactPosts, largeCards, commentTheme, textSize)
+        }
     }
 
     fun stopObserving() {

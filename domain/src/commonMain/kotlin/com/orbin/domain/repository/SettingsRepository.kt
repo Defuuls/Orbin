@@ -151,4 +151,12 @@ interface SettingsRepository {
 
     /** iOS native reader: see [com.orbin.core.model.AppSettings.swipeAnywhereToGoBack]. */
     suspend fun setSwipeAnywhereToGoBack(enabled: Boolean) {}
+
+    /** iOS native reader: saves compact posts, large cards, comment theme, and text size. */
+    suspend fun setIosDisplayPreferences(
+        compactPosts: Boolean,
+        largeCards: Boolean,
+        commentTheme: String,
+        textSize: String,
+    ) {}
 }

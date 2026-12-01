@@ -330,6 +330,14 @@ data class AppSettings(
     val nativeLaunchBoard: String = "",
     /** iOS native reader: a rightward swipe anywhere in a thread goes back, instead of the leading reply swipes. */
     val swipeAnywhereToGoBack: Boolean = false,
+    /** iOS native reader: compact feed rows. */
+    val iosCompactPosts: Boolean = false,
+    /** iOS native reader: full-width large media cards. */
+    val iosLargeCards: Boolean = false,
+    /** iOS native reader: thread indent color theme id. */
+    val iosCommentTheme: String = "rainbow",
+    /** iOS native reader: dynamic type size label (`Small`, `Normal`, `Large`, `Extra Large`). */
+    val iosTextSize: String = "Normal",
 ) {
     companion object {
         val Default = AppSettings()
