@@ -24,6 +24,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.FormFactor
+import com.orbin.core.model.allowsSystemNetworkFeatures
 import com.orbin.domain.repository.WhatsNewRepository
 import com.orbin.uinext.components.LibraryNavigation
 import com.orbin.uinext.components.LocalLibraryNavigation
@@ -106,6 +107,7 @@ fun OrbinApp(
                 inAppAvailable = supportsInAppBrowser,
                 openInApp = browser::openWebPage,
                 external = systemLinks,
+                allowsSystemNetworkFeatures = { browser.settings.current.value.allowsSystemNetworkFeatures },
             )
         }
     CompositionLocalProvider(LocalUriHandler provides links) {

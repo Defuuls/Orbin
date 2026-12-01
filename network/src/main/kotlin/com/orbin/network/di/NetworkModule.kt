@@ -69,7 +69,12 @@ object NetworkModule {
             OkHttpClient
                 .Builder()
                 .connectTimeout(config.connectTimeoutSeconds, TimeUnit.SECONDS)
-                .build()
+                .connectionSpecs(
+                    listOf(
+                        okhttp3.ConnectionSpec.RESTRICTED_TLS,
+                        okhttp3.ConnectionSpec.MODERN_TLS,
+                    ),
+                ).build()
 
         // Browsing responses must not duplicate encrypted history in a plaintext disk cache.
         val legacyCache = File(context.cacheDir, "http-cache")
@@ -77,6 +82,7 @@ object NetworkModule {
 
         // Always negotiate modern TLS. Cleartext is intentionally absent from the connection
         // specs so HTTPS-only remains a hard privacy boundary.
+        val httpsOnly = HttpsOnlyInterceptor(configProvider)
         return OkHttpClient
             .Builder()
             .connectTimeout(config.connectTimeoutSeconds, TimeUnit.SECONDS)
@@ -89,7 +95,8 @@ object NetworkModule {
                 ),
             ).cookieJar(cookieJar)
             .cache(null)
-            .addInterceptor(HttpsOnlyInterceptor(configProvider))
+            .addInterceptor(httpsOnly)
+            .addNetworkInterceptor(httpsOnly)
             // Before HeadersInterceptor so that gate-clearance sub-requests still carry the
             // configured User-Agent and Accept headers.
             .addInterceptor(PowBlockInterceptor())

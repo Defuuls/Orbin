@@ -21,8 +21,10 @@ internal class ReaderUriHandler(
     private val inAppAvailable: Boolean,
     private val openInApp: (String) -> Unit,
     private val external: UriHandler,
+    private val allowsSystemNetworkFeatures: () -> Boolean = { true },
 ) : UriHandler {
     override fun openUri(uri: String) {
+        if (!allowsSystemNetworkFeatures()) return
         when (val route = LinkPolicy.route(uri, openLinksInApp(), inAppAvailable)) {
             is LinkRoute.InApp -> openInApp(route.url)
             is LinkRoute.External -> external.openUri(route.url)

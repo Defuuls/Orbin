@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.UriHandler
 import com.orbin.core.common.link.InAppBrowser
 import com.orbin.core.common.link.SafeExternalLinks
 import com.orbin.core.model.AppSettings
+import com.orbin.core.model.allowsSystemNetworkFeatures
 import com.orbin.core.model.secureRecentsForNsfw
 import com.orbin.domain.link.LinkPolicy
 import com.orbin.domain.link.LinkRoute
@@ -28,6 +29,7 @@ internal class OrbinUriHandler(
 ) : UriHandler {
     override fun openUri(uri: String) {
         val current = settings()
+        if (!current.allowsSystemNetworkFeatures) return
         when (val route = LinkPolicy.route(uri, current.openLinksInApp, inAppAvailable = true)) {
             is LinkRoute.InApp -> if (!openInApp(route.url, current)) openExternal(route.url)
             is LinkRoute.External -> openExternal(route.url)

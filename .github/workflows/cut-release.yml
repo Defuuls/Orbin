@@ -79,8 +79,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          # Pushing the prep branch with this token is what makes CI run on the release PR.
-          token: ${{ secrets.RELEASE_BOT_TOKEN || github.token }}
+          persist-credentials: false
 
       - name: Fetch tags
         run: git fetch --tags --force
@@ -154,7 +153,9 @@ jobs:
           git checkout -B "$BRANCH"
           git add gradle.properties CHANGELOG.md README.md docs/wiki/Home.md docs/assets/orbin-hero-screenshot.svg
           git commit -m "chore: Prepare v${VERSION_NAME} release"
-          git push --force-with-lease --set-upstream origin "$BRANCH"
+          auth=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" \
+            push --force-with-lease --set-upstream origin "$BRANCH"
           python3 scripts/prepare_release.py summary > /tmp/pr-body.md
           if gh pr view "$BRANCH" --json number >/dev/null 2>&1; then
             gh pr edit "$BRANCH" --title "chore: Prepare v${VERSION_NAME} release" --body-file /tmp/pr-body.md

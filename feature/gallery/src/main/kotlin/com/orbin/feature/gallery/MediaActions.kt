@@ -150,5 +150,10 @@ internal fun Context.shareLink(url: String) {
 
 internal fun Context.copyLink(url: String) {
     val clipboard = getSystemService(ClipboardManager::class.java) ?: return
-    clipboard.setPrimaryClip(ClipData.newPlainText("Orbin link", url))
+    val clip = ClipData.newPlainText("Orbin link", url)
+    clip.description.extras =
+        android.os.PersistableBundle().apply {
+            putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+    clipboard.setPrimaryClip(clip)
 }

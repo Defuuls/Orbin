@@ -224,6 +224,9 @@ func nativeCopyLocalOnly(_ text: String?) {
     guard let text, !text.isEmpty else { return }
     UIPasteboard.general.setItems(
         [["public.utf8-plain-text": text]],
-        options: [.localOnly: true]
+        options: [
+            .localOnly: true,
+            .expirationDate: Date(timeIntervalSinceNow: 60),
+        ]
     )
 }

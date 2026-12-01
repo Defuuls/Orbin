@@ -408,22 +408,34 @@ class SettingsViewModel
 
         fun clearLocalActivity(onComplete: (Boolean) -> Unit = {}) =
             update {
-                val result =
-                    runCatching {
-                        historyRepository.clear()
-                        threadMemoryRepository.clear()
-                        searchRepository.clearRecentQueries()
-                        downloadRepository.clearHistory()
-                        webSearchDataRepository.clear()
-                        inAppBrowserDataRepository.clear()
-                        imageCacheRepository.clear()
-                        _imageCacheUsageBytes.value = imageCacheRepository.usageBytes()
-                        videoCacheRepository.clear()
-                        _videoCacheUsageBytes.value = videoCacheRepository.usageBytes()
+                var allSucceeded = true
+
+                suspend fun runStep(block: suspend () -> Unit) {
+                    try {
+                        block()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (
+                        @Suppress("TooGenericExceptionCaught") _: Throwable,
+                    ) {
+                        allSucceeded = false
                     }
-                val failure = result.exceptionOrNull()
-                if (failure is CancellationException) throw failure
-                onComplete(result.isSuccess)
+                }
+                runStep { historyRepository.clear() }
+                runStep { threadMemoryRepository.clear() }
+                runStep { searchRepository.clearRecentQueries() }
+                runStep { downloadRepository.clearHistory() }
+                runStep { webSearchDataRepository.clear() }
+                runStep { inAppBrowserDataRepository.clear() }
+                runStep {
+                    imageCacheRepository.clear()
+                    _imageCacheUsageBytes.value = imageCacheRepository.usageBytes()
+                }
+                runStep {
+                    videoCacheRepository.clear()
+                    _videoCacheUsageBytes.value = videoCacheRepository.usageBytes()
+                }
+                onComplete(allSucceeded)
             }
 
         fun exportBackup(

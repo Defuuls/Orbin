@@ -580,6 +580,7 @@ internal fun SettingsDestination(
                             browser.settings.clearActivity {
                                 imageLoader.memoryCache?.clear()
                                 withContext(Dispatchers.IO) { imageLoader.diskCache?.clear() }
+                                clearNativeVideoCache()
                             }
                             Haptics.success()
                         } else {

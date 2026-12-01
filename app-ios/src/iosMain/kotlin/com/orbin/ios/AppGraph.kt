@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package com.orbin.ios
 
 import com.orbin.data.settings.FixedNetworkConfigProvider
@@ -15,7 +17,9 @@ import kotlinx.coroutines.launch
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSBundle
 import platform.Foundation.NSDocumentDirectory
+import platform.Foundation.NSFileManager
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSURL
 import platform.Foundation.NSURLCache
 import platform.Foundation.NSURLRequestReloadIgnoringLocalCacheData
 import platform.Foundation.NSUserDomainMask
@@ -117,11 +121,21 @@ internal object AppGraph {
 
     // Whole threads saved as pages go beside saved files, in Orbin's folder in the Files app.
     val pages =
-        ThreadPages(
-            shared.threadArchive,
-            (NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true).first() as String) +
-                "/Orbin/Threads",
-        )
+        run {
+            val threadsDir =
+                (NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true).first() as String) +
+                    "/Orbin/Threads"
+            val manager = NSFileManager.defaultManager
+            val protection =
+                mapOf<Any?, Any?>(
+                    platform.Foundation.NSFileProtectionKey to
+                        platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication,
+                )
+            val url = NSURL.fileURLWithPath(threadsDir, isDirectory = true)
+            manager.createDirectoryAtURL(url, withIntermediateDirectories = true, attributes = protection, error = null)
+            url.setResourceValue(true, forKey = platform.Foundation.NSURLIsExcludedFromBackupKey, error = null)
+            ThreadPages(shared.threadArchive, threadsDir)
+        }
     val downloadDao = database.downloadDao()
 
     /**

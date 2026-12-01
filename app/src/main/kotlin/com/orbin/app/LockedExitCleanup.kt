@@ -23,13 +23,25 @@ class LockedExitCleanup
     @Inject
     constructor(
         private val videoCache: Lazy<VideoCacheRepository>,
+        @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context?,
         @ApplicationScope private val scope: CoroutineScope,
     ) {
+        constructor(
+            videoCache: Lazy<VideoCacheRepository>,
+            scope: CoroutineScope,
+        ) : this(videoCache, null, scope)
+
         fun onLeavingApp(lockEnabled: Boolean) {
             if (!lockEnabled) return
             scope.launch {
                 try {
                     videoCache.get().clearExceptOpenVideos()
+                    val cacheRoot = context?.cacheDir
+                    if (cacheRoot != null) {
+                        listOf("library-previews", "library-viewer", "shared-media").forEach { dirName ->
+                            java.io.File(cacheRoot, dirName).deleteRecursively()
+                        }
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (

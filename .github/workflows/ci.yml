@@ -50,7 +50,7 @@ jobs:
 
       - name: Spell check prose
         run: |
-          python3 -m pip install --quiet codespell
+          python3 -m pip install --quiet codespell==2.4.1
           git ls-files -z '*.md' '*.html' '*/values/strings.xml' | xargs -0 codespell
 
       - name: Upload analysis reports

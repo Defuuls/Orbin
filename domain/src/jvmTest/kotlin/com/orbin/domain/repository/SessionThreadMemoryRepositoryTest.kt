@@ -70,4 +70,19 @@ class SessionThreadMemoryRepositoryTest {
                     .seenPostIds,
             )
         }
+
+    @Test
+    fun disablingBrowsingHistoryClearsAndSkipsThreadMemoryWrites() =
+        runTest {
+            ThreadMemorySession.forgetSession()
+            val disk = InMemoryThreadMemoryRepository()
+            val key = ThreadKey(ProviderId("fourchan"), BoardId("g"), ThreadId(42))
+            val prefs = MutableStateFlow(AppSettings(saveBrowsingHistory = false))
+            val repository = SessionThreadMemoryRepository(disk, prefs, backgroundScope)
+            repository.update(key) { it.copy(anchorPostId = 77, seenPostIds = setOf(77)) }
+            assertEquals(null, disk.get(key).anchorPostId)
+            assertEquals(null, repository.get(key).anchorPostId)
+            assertTrue(repository.observeAll().first().isEmpty())
+            assertTrue(repository.observeCurrent().first().isEmpty())
+        }
 }
