@@ -31,7 +31,9 @@ object NativeSettingsController {
     }
     private var latest: AppSettings? = null
     private var listener: ((List<NativeSettingSection>) -> Unit)? = null
+    private var appearanceListener: ((String, Boolean, String) -> Unit)? = null
     private var job: Job? = null
+    private var appearanceJob: Job? = null
 
     /** Calls [onChange] now and after every settings change until [stopObserving]. */
     fun observe(onChange: (List<NativeSettingSection>) -> Unit) {
@@ -42,6 +44,22 @@ object NativeSettingsController {
                 AppGraph.settingsStore.settings.collect { settings ->
                     latest = settings
                     publish()
+                }
+            }
+    }
+
+    /** Calls [onChange] with `(themeMode, amoled, accentTheme)` whenever appearance settings change. */
+    fun observeAppearance(onChange: (String, Boolean, String) -> Unit) {
+        appearanceListener = onChange
+        appearanceJob?.cancel()
+        appearanceJob =
+            AppGraph.scope.launch {
+                AppGraph.settingsStore.settings.collect { settings ->
+                    appearanceListener?.invoke(
+                        settings.themeMode.name,
+                        settings.amoled,
+                        settings.accentTheme.name,
+                    )
                 }
             }
     }
