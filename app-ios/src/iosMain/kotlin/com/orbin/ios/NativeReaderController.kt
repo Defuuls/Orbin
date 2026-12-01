@@ -75,14 +75,13 @@ object NativeReaderController {
                 // The board list says which boards are NSFW or filtered; without it, the feed
                 // treats every board as NSFW while NSFW content is hidden, as the thread reader does.
                 val directory = provider.getBoards().associateBy { it.id }
-                val subscribed =
-                    if (boardCode == null && !everyBoard) {
-                        AppGraph.boardPreferences.observeSubscribedBoards(meta.id).first()
-                    } else {
-                        emptySet()
-                    }
+                val home = boardCode == null && !everyBoard
+                val followed =
+                    if (home) AppGraph.boardPreferences.observeSubscribedBoards(meta.id).first() else emptySet()
+                val favorites =
+                    if (home) AppGraph.boardPreferences.observeFavoriteBoards(meta.id).first() else emptySet()
                 val boards =
-                    nativeFeedBoards(boardCode, everyBoard, subscribed, directory.values)
+                    nativeFeedBoards(boardCode, everyBoard, followed, favorites, directory.values)
                 val rows = mutableListOf<NativeFeedRecord>()
                 var firstFailure: Exception? = null
                 for (boardId in boards) {

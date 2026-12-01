@@ -51,7 +51,7 @@ fun nativeJumpBarEntries(
             board.title.contains(text, ignoreCase = true)
     val shortcuts =
         listOf(
-            NativeJumpEntry("home", "home", null, null, "Home", "Boards you follow", false),
+            NativeJumpEntry("home", "home", null, null, "Home", "Boards you follow or star", false),
             NativeJumpEntry("all", "all", null, null, "All", "New threads from across the site", false),
         ).filter { text.isEmpty() || it.title.startsWith(text, ignoreCase = true) }
     val favorites = boards.filter { it.isFavorite && matches(it) }.sortedBy { it.code.lowercase() }

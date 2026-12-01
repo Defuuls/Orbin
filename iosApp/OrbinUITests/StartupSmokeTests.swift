@@ -28,61 +28,46 @@ final class StartupSmokeTests: XCTestCase {
         usesBundledDirectory = false
     }
 
-    func testFirstLaunchRequiresAPersistedBoardBeforeOpeningHome() throws {
+    /// A fresh install opens the native reader on an empty Home: nothing is followed yet, so Home
+    /// offers Choose Boards. Starring a board is what fills Home, and the star survives a cold
+    /// launch. Skips, rather than fails, when the live directory or the board's catalog can't load.
+    func testFirstLaunchFillsHomeOnceABoardIsStarred() throws {
         app.launch()
-        advanceToBoardSelection()
+        let posts = app.tabBars.buttons["Posts"]
+        waitUntilExists([posts, releaseNotesDoneButton()], description: "The native reader on a fresh install")
+        dismissReleaseNotesIfPresent()
+        waitUntilHittable([posts], description: "The Posts tab")
+        XCTAssertFalse(labeled("Welcome to Orbin").exists, "The native reader has no separate onboarding")
 
-        let startBrowsing = app.buttons.matching(NSPredicate(format: "label == %@", "Start browsing")).firstMatch
-        let welcome = labeled("Welcome to Orbin")
-        XCTAssertTrue(welcome.exists, "The native scene must display the shared onboarding UI")
-        XCTAssertGreaterThan(welcome.frame.width, 0)
-        XCTAssertGreaterThan(welcome.frame.height, 0)
-        XCTAssertFalse(startBrowsing.isEnabled, "A fresh installation must not enter Home with zero followed boards")
-        XCTAssertTrue(labeled("Follow at least one board to continue").exists)
-        assertDynamicTypeIsAppliedOnce()
-        attachScreenshot(named: "ios-onboarding-follow-required")
+        let chooseBoards = button("Choose Boards")
+        waitUntilExists([chooseBoards], description: "An empty Home offers Choose Boards")
+        attachScreenshot(named: "ios-first-run-empty-home")
 
+        app.tabBars.buttons["Boards"].tap()
         // /3/ is a SFW board whose metadata appears first in the real 4chan directory.
         // Only board metadata is captured; the live feed is never attached as a screenshot.
-        let board = app.descendants(matching: .any).matching(
+        let board = app.buttons.matching(
             NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "/3/", "3DCG")
         ).firstMatch
-        try waitForBoardDirectory(board)
+        try waitForLiveLoad(board, what: "board directory")
+        attachScreenshot(named: "ios-first-run-boards")
         board.tap()
-        let savedFollow = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in startBrowsing.exists && startBrowsing.isEnabled && startBrowsing.isHittable },
-            object: nil
-        )
-        XCTAssertEqual(XCTWaiter.wait(for: [savedFollow], timeout: 15), .completed, "Start enables after the followed board is saved")
-        XCTAssertTrue(welcome.exists, "Following a board must keep setup open until Start is tapped")
-        XCTAssertTrue(labeled("1 following").exists)
-        attachScreenshot(named: "ios-onboarding-board-saved")
 
+        let star = button("Add to favorites")
+        waitUntilHittable([star], description: "Opening /3/ shows its star")
         hasOpenedFeed = true
-        startBrowsing.tap()
-        assertHomeAfterSetup(expectsReleaseNotes: true)
-        if app.tabBars.buttons["Posts"].exists {
-            app.terminate()
-            app.launch()
-            assertHomeAfterSetup()
-            return
-        }
-        assertLayoutAction("List view")
-        layoutButton().tap()
-        assertLayoutAction("Card view")
-        layoutButton().tap()
-        assertLayoutAction("Grid view")
+        star.tap()
+        waitUntilExists([button("Remove from favorites")], description: "The star saves /3/ as a favorite")
 
-        assertPrimaryDestinations()
+        openHomeFromJumpBar()
+        try assertHomeShowsThreads(chooseBoards)
 
-        // Cold startup repairs a zero-follow install, so reaching Home again also proves that
-        // the selected board survived process termination along with setup completion.
+        // The favorite persists, so a cold launch opens a filled Home.
         app.terminate()
         app.launch()
-        assertHomeAfterSetup()
-        assertLayoutAction("Grid view") // Card remains selected after a cold launch.
-        layoutButton().tap()
-        assertLayoutAction("List view") // The third action completes Card → Grid.
+        dismissReleaseNotesIfPresent()
+        waitUntilHittable([posts], description: "The Posts tab after a cold launch")
+        try assertHomeShowsThreads(chooseBoards)
     }
 
     /// Every main screen against the bundled board directory and its text-only threads, so the
@@ -333,6 +318,56 @@ final class StartupSmokeTests: XCTestCase {
             }
         }
         XCTFail("The board directory remained unavailable")
+    }
+
+    private func button(_ label: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    /// Waits for [element] from a live load. The native reader shows Try again when a load
+    /// fails; one retry is allowed, then the test is skipped as a network outage.
+    private func waitForLiveLoad(_ element: XCUIElement, what: String) throws {
+        let tryAgain = button("Try again")
+        for attempt in 0..<2 {
+            guard becomesHittable([element, tryAgain], timeout: 60) else {
+                throw skipForUnavailableDirectory("The \(what) neither loaded nor failed within 60 seconds.")
+            }
+            if element.exists && element.isHittable { return }
+            if attempt == 0 { tryAgain.tap() }
+        }
+        throw skipForUnavailableDirectory("The \(what) still failed after one retry.")
+    }
+
+    /// The title of a board's feed opens the Jump Bar, which lists Home first.
+    private func openHomeFromJumpBar() {
+        let title = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@ AND NOT label CONTAINS %@", "/3/", "3DCG")
+        ).firstMatch
+        waitUntilHittable([title], description: "The /3/ title opens the Jump Bar")
+        title.tap()
+        let home = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Home")).firstMatch
+        waitUntilHittable([home], description: "The Jump Bar lists Home")
+        home.tap()
+    }
+
+    /// Home has settled on rows: not loading, not empty, and not offering Choose Boards. A
+    /// catalog that fails to load skips the test, as the directory does.
+    private func assertHomeShowsThreads(_ chooseBoards: XCUIElement) throws {
+        let loading = labeled("Loading\u{2026}")
+        let empty = labeled("No threads here yet.")
+        let tryAgain = button("Try again")
+        let settled = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in
+                tryAgain.exists || (!loading.exists && !empty.exists && !chooseBoards.exists)
+            },
+            object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 60), .completed, "Home loads the starred board")
+        if tryAgain.exists {
+            throw skipForUnavailableDirectory("The starred board's catalog did not load.")
+        }
+        XCTAssertFalse(chooseBoards.exists, "Home with a starred board no longer offers Choose Boards")
+        XCTAssertFalse(empty.exists, "Home shows the starred board's threads")
     }
 
     private func skipForUnavailableDirectory(_ detail: String) -> XCTSkip {
