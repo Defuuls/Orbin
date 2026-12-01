@@ -137,6 +137,7 @@ internal fun VideoControls(
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                 )
+                @Suppress("DEPRECATION")
                 Slider(
                     value = displayProgress,
                     onValueChange = { next ->
