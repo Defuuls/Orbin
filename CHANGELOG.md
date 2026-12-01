@@ -6,6 +6,22 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [231-Anthophyllite] - 2026-12-01
+
+### Added
+- iOS: persisted native display preferences (`iosCompactPosts`, `iosLargeCards`, `iosCommentTheme`, `iosTextSize`) in `AppSettings` and `SettingsStore` for JSON backup and iCloud sync continuity, and updated `docs/upgrade-summary.md` (#1009).
+
+### Fixed
+- iOS: unwrapped `KotlinBoolean` callbacks (`amoled`, `compact`, `large`) with `.boolValue` in `NativeRootView.swift` so the Release/TestFlight archive compiles cleanly (#1011, superseding #1010).
+- iOS: included starred boards alongside followed boards in `nativeFeedBoards` so Home populates on fresh installs, updated Jump Bar copy, and updated `StartupSmokeTests` for the native first run (#1013).
+
+### Security
+- iOS & Android Strict DNS: gated `ReaderUriHandler`, `NativeUiLinks.open`, and `OrbinUriHandler.openUri` on `allowsSystemNetworkFeatures` so links do not bypass Strict Encrypted DNS; hardened `FourchanWebSearch` WebView settings (`MIXED_CONTENT_NEVER_ALLOW`, `safeBrowsingEnabled`, third-party cookies disabled, `LinkPolicy.sanitize`) (#1012).
+- Privacy & History: enforced `saveBrowsingHistory = false` in `SessionThreadMemoryRepository` so disabling browsing history clears and skips persistent/session thread memory writes (#1012).
+- Clipboard & Media: enabled `UIPasteboardOptionLocalOnly` with 60s expiration in iOS `copyToClipboard` and `nativeCopyLocalOnly`; marked Android clipboard writes `EXTRA_IS_SENSITIVE` and auto-cleared fallback URL copies; stripped container metadata (`-map_metadata -1`) during iOS WebM-to-MP4 conversion (#1012).
+- Storage, Clearing & CI: used `WKWebsiteDataStore.nonPersistentDataStore()` for iOS in-app browsing, excluded `Documents/Orbin/Threads` from iCloud backups with file protection, completed iOS/Android activity and locked-exit cache clearing, hardened TLS bootstrap/redirect checks and `//` href filtering, silenced release logs in `:browser`, and removed persisted git credentials from CI workflows (#1012).
+
+
 ### Fixed
 - iOS: Home includes starred boards as well as followed ones. A fresh install follows nothing and the native reader has no follow action, so Home stayed empty. Starring a board now fills it.
 
@@ -3485,7 +3501,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v230-Anorthite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v231-Anthophyllite...HEAD
+[231-Anthophyllite]: https://github.com/Defuuls/Orbin/compare/v230-Anorthite...v231-Anthophyllite
 [230-Anorthite]: https://github.com/Defuuls/Orbin/compare/v229-Ankerite...v230-Anorthite
 [229-Ankerite]: https://github.com/Defuuls/Orbin/compare/v228-Anhydrite...v229-Ankerite
 [228-Anhydrite]: https://github.com/Defuuls/Orbin/compare/v227-Anglesite...v228-Anhydrite

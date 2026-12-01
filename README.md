@@ -4,9 +4,9 @@ Privacy-focused, read-only **Android & iOS imageboard browser** built with Kotli
 
 [Website](https://defuuls.github.io/Orbin/) · [Architecture](docs/architecture/README.md) · [Developer Guide](docs/wiki/Developer-Guide.md) · [Upgrade Summary](docs/upgrade-summary.md) · [iOS Build](docs/ios.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [License](LICENSE)
 
-**Current release:** [230 — Anorthite](https://github.com/Defuuls/Orbin/releases/tag/v230-Anorthite)
+**Current release:** [231 — Anthophyllite](https://github.com/Defuuls/Orbin/releases/tag/v231-Anthophyllite)
 
-**What's new in 230:** The iOS reader shows content again, explains failed loads, and NSFW hiding is gone.
+**What's new in 231:** iOS builds cleanly for TestFlight, starred boards fill Home, and security and privacy are hardened across Android and iOS.
 
 ![Orbin on Android and iOS, side by side](docs/assets/orbin-hero-screenshot.svg)
 
