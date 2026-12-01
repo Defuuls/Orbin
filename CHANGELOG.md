@@ -6,6 +6,9 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- iOS: Home includes starred boards as well as followed ones. A fresh install follows nothing and the native reader has no follow action, so Home stayed empty. Starring a board now fills it.
+
 ## [230-Anorthite] - 2026-12-01
 
 ### Fixed

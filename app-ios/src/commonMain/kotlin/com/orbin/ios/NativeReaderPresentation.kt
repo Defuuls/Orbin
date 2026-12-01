@@ -76,12 +76,15 @@ fun nativeBoardRecords(
 
 /**
  * The boards a feed loads, at most [NATIVE_BOARDS_PER_REFRESH]: one board when [boardCode] is set;
- * for All ([everyBoard]) the first boards the site lists that may show; otherwise the followed ones.
+ * for All ([everyBoard]) the first boards the site lists that may show; otherwise Home: the
+ * followed boards, then the starred [favorites]. The native reader has no follow action, so a
+ * new reader fills Home by starring boards.
  */
 fun nativeFeedBoards(
     boardCode: String?,
     everyBoard: Boolean,
-    subscribed: Set<BoardId>,
+    followed: Set<BoardId>,
+    favorites: Set<BoardId>,
     directory: Collection<Board>,
 ): List<BoardId> =
     when {
@@ -90,7 +93,7 @@ fun nativeFeedBoards(
             directory
                 .filter { nativeShowsBoard(it) }
                 .map { it.id }
-        else -> subscribed.toList()
+        else -> (followed + favorites).toList()
     }.take(NATIVE_BOARDS_PER_REFRESH)
 
 /** One board's feed rows: the filtered catalog, capped, with watch, save and unread marks. */
