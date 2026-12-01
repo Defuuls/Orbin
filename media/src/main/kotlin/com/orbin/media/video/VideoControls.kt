@@ -77,6 +77,7 @@ internal fun VideoFullscreenEffect(
  * Sync for Reddit Material 3 Expressive bottom transport bar: full-width bottom scrim,
  * play/pause, elapsed time, seek slider, duration, mute/unmute button, and overflow actions.
  */
+@Suppress("LongMethod", "LongParameterList")
 @Composable
 internal fun VideoControls(
     isPlaying: Boolean,
@@ -221,9 +222,8 @@ internal fun VideoControls(
                             enabled = seekable,
                             onClick = {
                                 menuOpen = false
-                                val target =
-                                    ((clampedPositionMs + STEP_MS).coerceAtMost(durationMs).toFloat() / durationMs.toFloat())
-                                        .coerceIn(0f, 1f)
+                                val nextMs = (clampedPositionMs + STEP_MS).coerceAtMost(durationMs)
+                                val target = (nextMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
                                 onSeek(target)
                             },
                         )
