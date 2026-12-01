@@ -156,6 +156,15 @@ struct NativeRootView: View {
         }
     }
 
+    private func persistDisplayPreferences() {
+        NativeSettingsController.shared.setIosDisplayPreferences(
+            compactPosts: compactMode,
+            largeCards: largeCards,
+            commentTheme: commentThemeId,
+            textSize: textSize
+        )
+    }
+
     var body: some View {
         Group {
             if horizontalSizeClass == .regular {
@@ -176,8 +185,20 @@ struct NativeRootView: View {
                     accentThemeName = accent
                 }
             }
+            NativeSettingsController.shared.observeDisplay { compact, large, commentTheme, size in
+                DispatchQueue.main.async {
+                    if compactMode != compact { compactMode = compact }
+                    if largeCards != large { largeCards = large }
+                    if commentThemeId != commentTheme { commentThemeId = commentTheme }
+                    if textSize != size { textSize = size }
+                }
+            }
             loadInitialData()
         }
+        .onChange(of: compactMode) { _ in persistDisplayPreferences() }
+        .onChange(of: largeCards) { _ in persistDisplayPreferences() }
+        .onChange(of: commentThemeId) { _ in persistDisplayPreferences() }
+        .onChange(of: textSize) { _ in persistDisplayPreferences() }
         .sheet(isPresented: $showJumpBar) {
             NativeJumpBarSheet(
                 onSelect: { entry in

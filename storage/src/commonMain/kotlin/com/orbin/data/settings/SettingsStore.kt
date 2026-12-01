@@ -309,6 +309,20 @@ class SettingsStore(
         edit { it[Keys.swipeAnywhereToGoBack] = enabled }
     }
 
+    override suspend fun setIosDisplayPreferences(
+        compactPosts: Boolean,
+        largeCards: Boolean,
+        commentTheme: String,
+        textSize: String,
+    ) {
+        edit { prefs ->
+            prefs[Keys.iosCompactPosts] = compactPosts
+            prefs[Keys.iosLargeCards] = largeCards
+            prefs[Keys.iosCommentTheme] = commentTheme
+            prefs[Keys.iosTextSize] = textSize
+        }
+    }
+
     private suspend fun initializePrivacyDefaults() {
         dataStore.edit { prefs ->
             if (PRIVACY_DEFAULTS_MIGRATED !in prefs) {
@@ -387,6 +401,10 @@ class SettingsStore(
             androidReader = androidReaderSettings(),
             nativeLaunchBoard = this[Keys.nativeLaunchBoard] ?: "",
             swipeAnywhereToGoBack = this[Keys.swipeAnywhereToGoBack] ?: false,
+            iosCompactPosts = this[Keys.iosCompactPosts] ?: false,
+            iosLargeCards = this[Keys.iosLargeCards] ?: false,
+            iosCommentTheme = this[Keys.iosCommentTheme] ?: "rainbow",
+            iosTextSize = this[Keys.iosTextSize] ?: "Normal",
         ).withMediaViewer(this).withLook(this)
 
     /** The Android media viewer's tint and its preload choices. */
@@ -507,6 +525,10 @@ class SettingsStore(
         val androidReaderSettings = stringPreferencesKey("android_reader_settings")
         val nativeLaunchBoard = stringPreferencesKey("native_launch_board")
         val swipeAnywhereToGoBack = booleanPreferencesKey("swipe_anywhere_to_go_back")
+        val iosCompactPosts = booleanPreferencesKey("ios_compact_posts")
+        val iosLargeCards = booleanPreferencesKey("ios_large_cards")
+        val iosCommentTheme = stringPreferencesKey("ios_comment_theme")
+        val iosTextSize = stringPreferencesKey("ios_text_size")
     }
 }
 
