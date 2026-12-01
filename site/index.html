@@ -233,6 +233,8 @@
       <span>&middot;</span>
       <a href="https://github.com/Defuuls/Orbin/blob/main/docs/wiki/Developer-Guide.md">Developer Guide</a>
       <span>&middot;</span>
+      <a href="https://github.com/Defuuls/Orbin/blob/main/docs/upgrade-summary.md">Upgrade Summary</a>
+      <span>&middot;</span>
       <a href="https://github.com/Defuuls/Orbin/blob/main/docs/ios.md">iOS Build</a>
       <span>&middot;</span>
       <a href="https://github.com/Defuuls/Orbin/blob/main/PRIVACY.md">Privacy</a>
@@ -250,15 +252,15 @@
       <a href="https://github.com/Defuuls/Orbin/releases/tag/{{RELEASE_TAG}}">{{RELEASE_NUMBER}} — {{RELEASE_CODENAME}}</a>{{RELEASE_DATE}}
     </p>
     {{RELEASE_HIGHLIGHT}}
+    <img src="assets/orbin-hero-screenshot.svg" alt="Orbin on Android and iOS, side by side" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--border);margin-top:1.25rem;">
   </section>
 
   <section>
     <h2>Overview</h2>
     <ul class="features">
-      <li><strong>Read-only browsing:</strong> Combined multi-site feed, board directories, List/Grid catalogs, and adaptive two-pane layout (<code>4chan</code> &amp; <code>BBWChan</code>).</li>
-      <li><strong>Thread &amp; media reader:</strong> Posts, Files, and Card views, inline quote expansion, backlinks, Coil 3 images, Media3 / AVPlayer video, and swipe gallery.</li>
-      <li><strong>Privacy &amp; security:</strong> HTTPS-only, DNS-over-HTTPS, SQLCipher/Keystore encryption on Android, Data Protection on iOS, biometric lock, zero telemetry, no cloud backups.</li>
-      <li><strong>Themes:</strong> Midnight Electric palette across Light, Dark, and AMOLED modes.</li>
+      <li><strong>Android (Material 3 Expressive):</strong> Dynamic Color, <code>MotionScheme.expressive()</code>, AMOLED pure-black mode, timed night mode, custom accent color picker, per-element fonts, shareable themes, 6 feed view modes, 3-slot post &amp; reply swipes, <code>BoardAboutSheet</code>, live refresh, volume-key navigation, and a gesture media viewer with details panel and one-finger zoom.</li>
+      <li><strong>iOS (Native SwiftUI Reader):</strong> 5-tab iPhone shell plus iPad <code>NavigationSplitView</code> sidebar, multi-column grid, <code>@SceneStorage</code> restoration, and keyboard shortcuts (<code>j</code>/<code>k</code>, <code>Cmd-R</code>, <code>Cmd-L</code>, <code>Esc</code>); Jump Bar, 4-slot edge swipes, context menus, Swipe Anywhere to Go Back, colored thread indents, and gesture media viewer routed through Orbin's shared Kotlin bridge.</li>
+      <li><strong>Read-only &amp; hardened:</strong> Multi-site browsing (<code>4chan</code> &amp; <code>BBWChan</code>) with HTTPS-only networking, DNS-over-HTTPS / Strict DNS, SQLCipher/Keystore encryption on Android, Data Protection on iOS, biometric app lock with top-level privacy cover, zero telemetry, and no cloud backups.</li>
     </ul>
   </section>
 
