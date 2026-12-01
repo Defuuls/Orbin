@@ -113,6 +113,13 @@ fun GalleryScreen(
     val preloadsNeighbourImages by viewModel.preloadsNeighbourImages.collectAsStateWithLifecycle()
     var detailsOpen by rememberSaveable { mutableStateOf(false) }
     var chromeVisible by rememberSaveable { mutableStateOf(true) }
+    var feedbackMessage by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(feedbackMessage) {
+        if (feedbackMessage != null) {
+            kotlinx.coroutines.delay(1_400L)
+            feedbackMessage = null
+        }
+    }
     val playback = remember(settings) { viewModel.playbackSettings() }
     var playbackSpeed by rememberSaveable { mutableFloatStateOf(1f) }
     var viewerMuted by remember(playback.startMuted) {
@@ -298,6 +305,7 @@ fun GalleryScreen(
                                     onMuteIntentChange = {
                                         viewerMuted = it
                                         SessionAudio.muted = it
+                                        feedbackMessage = if (it) "Muted" else "Unmuted"
                                     },
                                     onDoubleTapSave = { save(item) },
                                     zoomable = true,
@@ -380,6 +388,7 @@ fun GalleryScreen(
                             onClick = {
                                 viewerMuted = !viewerMuted
                                 SessionAudio.muted = viewerMuted
+                                feedbackMessage = if (viewerMuted) "Muted" else "Unmuted"
                             },
                         )
                     }
@@ -469,7 +478,10 @@ fun GalleryScreen(
                             attachment.type == MediaType.VIDEO ||
                                 attachment.type == MediaType.AUDIO
                         },
-                    onPlaybackSpeedChange = { playbackSpeed = it },
+                    onPlaybackSpeedChange = {
+                        playbackSpeed = it
+                        feedbackMessage = "${it}x"
+                    },
                     autoAdvance = settings.fullscreenAutoAdvance,
                     onAutoAdvanceChange = viewModel::setAutoAdvance,
                     onShowMediaFilter = { filterMenu = true },
@@ -518,6 +530,23 @@ fun GalleryScreen(
                         uriHandler.openUri(url)
                     },
                     onDismiss = { imageSearch = null },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = feedbackMessage != null,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.align(Alignment.Center),
+            ) {
+                Text(
+                    text = feedbackMessage.orEmpty(),
+                    color = Color.White,
+                    style = OrbinType.labelMedium,
+                    modifier =
+                        Modifier
+                            .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
 

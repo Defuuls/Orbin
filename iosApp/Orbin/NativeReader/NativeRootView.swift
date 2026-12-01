@@ -96,6 +96,32 @@ struct NativeRootView: View {
     @State private var librarySection: NativeLibrarySection = .watched
     @AppStorage("orbin.native.textSize") private var textSize: String = "Normal"
     @AppStorage("orbin.native.appIcon") private var appIcon: String = "Default"
+    @State private var themeModeName: String = "SYSTEM"
+    @State private var amoledEnabled: Bool = false
+    @State private var accentThemeName: String = "ORBIN"
+
+    private var nativeColorScheme: ColorScheme? {
+        switch themeModeName {
+        case "LIGHT": return .light
+        case "DARK": return .dark
+        default: return nil
+        }
+    }
+
+    private var nativeAccentColor: Color {
+        switch accentThemeName {
+        case "CYAN": return .cyan
+        case "BLUE": return .blue
+        case "INDIGO": return .indigo
+        case "VIOLET", "PURPLE": return .purple
+        case "FUCHSIA", "PINK", "ROSE": return .pink
+        case "RED": return .red
+        case "AMBER": return .orange
+        case "LIME", "GREEN", "EMERALD": return .green
+        case "TEAL": return .teal
+        default: return .accentColor
+        }
+    }
 
     private var nativeDynamicTypeSize: DynamicTypeSize {
         switch textSize {
@@ -138,9 +164,18 @@ struct NativeRootView: View {
                 phoneLayout
             }
         }
+        .preferredColorScheme(nativeColorScheme)
+        .tint(nativeAccentColor)
         .dynamicTypeSize(nativeDynamicTypeSize)
         .background { keyboardShortcuts }
         .onAppear {
+            NativeSettingsController.shared.observeAppearance { theme, amoled, accent in
+                DispatchQueue.main.async {
+                    themeModeName = theme
+                    amoledEnabled = amoled
+                    accentThemeName = accent
+                }
+            }
             loadInitialData()
         }
         .sheet(isPresented: $showJumpBar) {
@@ -766,7 +801,15 @@ private struct NativeFeedListView: View {
         }
         .overlay {
             if posts.isEmpty {
-                NativeLoadStatus(loading: loading, failure: failure, empty: "No threads here yet.", retry: onRefresh)
+                VStack(spacing: 12) {
+                    NativeLoadStatus(loading: loading, failure: failure, empty: "No threads here yet.", retry: onRefresh)
+                    if !loading && failure == nil && boardTitle == "Home" {
+                        Button("Choose Boards") {
+                            onTapTitle()
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
             }
         }
         .nativeStatusBarReturn()
