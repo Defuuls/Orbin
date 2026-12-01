@@ -61,12 +61,10 @@ class ImageClipboard
                 } else {
                     ClipData.newPlainText("Image URL", imageUrl)
                 }
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                clip.description.extras =
-                    android.os.PersistableBundle().apply {
-                        putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
-                    }
-            }
+            clip.description.extras =
+                android.os.PersistableBundle().apply {
+                    putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
+                }
             clipboard.setPrimaryClip(clip)
             // Clear after a short window so the image URI grant or URL doesn't linger indefinitely.
             // Background clipboard reads are blocked by the OS on API 33+, but clearing
