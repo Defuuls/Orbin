@@ -16,9 +16,7 @@ internal fun HomeFeedDirectory.boardsOnSite(provider: ProviderId): Load<List<Sit
 }
 
 /** The directory already excludes permanently filtered boards before publishing any source. */
-internal fun HomeFeedDirectory.eligibleFollowing(
-    followed: Set<FollowedBoard>,
-): Set<FollowedBoard> =
+internal fun HomeFeedDirectory.eligibleFollowing(followed: Set<FollowedBoard>): Set<FollowedBoard> =
     boards
         .asSequence()
         .map { FollowedBoard(it.provider, it.board.id) }

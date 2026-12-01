@@ -12,7 +12,6 @@ import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.ThreadStats
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The native feed honors the same content settings as the Orbin Plus catalog. */

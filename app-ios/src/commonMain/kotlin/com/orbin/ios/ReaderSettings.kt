@@ -101,7 +101,6 @@ class ReaderSettings(
         return true
     }
 
-
     fun setCoverViolentMedia(cover: Boolean): Job = scope.launch { repository.setCoverViolentMedia(cover) }
 
     fun setOpenThreadComments(enabled: Boolean): Job = scope.launch { repository.setOpenThreadComments(enabled) }
