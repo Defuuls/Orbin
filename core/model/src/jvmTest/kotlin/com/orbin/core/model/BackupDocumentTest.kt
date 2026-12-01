@@ -91,7 +91,8 @@ class BackupDocumentTest {
 
         val restored = json.decodeFromString(BackupDocument.serializer(), older)
 
-        assertThat(restored.settings).isEqualTo(AppSettings.Default.copy(hideNsfwBoards = true))
+        // The removed NSFW hide switch in an older backup is ignored.
+        assertThat(restored.settings).isEqualTo(AppSettings.Default)
     }
 
     /** Preferences removed as dead weight must not stop an older backup from restoring. */

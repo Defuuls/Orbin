@@ -204,9 +204,9 @@ val AppSettings.effectiveSharpPreviews: SharpPreviewsMode
             sharpPreviews
         }
 
-/** Hide the recents preview when NSFW boards can appear and the reader asked to hide them there. */
+/** Hide the recents preview when the reader asked to hide NSFW boards there. */
 val AppSettings.secureRecentsForNsfw: Boolean
-    get() = androidReader.hideNsfwInRecents && !nsfwContentHidden
+    get() = androidReader.hideNsfwInRecents
 
 private val GIF_EXTENSIONS = setOf("gif", "gifv", "apng")
 private val VIDEO_EXTENSIONS = setOf("webm", "mp4", "mkv", "mov")

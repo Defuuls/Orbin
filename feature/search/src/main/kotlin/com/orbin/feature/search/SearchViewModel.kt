@@ -137,7 +137,6 @@ class SearchViewModel
                     ) { boards, subscribed, settings ->
                         boards
                             .filter { it.id in subscribed }
-                            .filterNot { settings.nsfwContentHidden && it.isNsfw }
                             .filterNot { it.isPermanentlyFiltered() }
                             .sortedBy { it.id.value }
                             .map { SearchBoard(provider.metadata.id, it) }

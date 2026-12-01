@@ -79,7 +79,6 @@ internal fun SavedMediaLibraryContent(
     val visible =
         records.filter {
             it.isVisibleInLibrary(
-                settings,
                 it.boardId?.let { id ->
                     boards[it.providerId to id]
                 },
@@ -123,7 +122,7 @@ internal fun SavedMediaLibraryContent(
     suspend fun resolveAllowed(id: String): MediaLibraryRecord? {
         val record = repository.get(id) ?: return null
         val board = record.boardId?.let { downloads.resolveSavedBoard(record.providerId, it) }
-        return record.takeIf { it.isVisibleInLibrary(browser.settings.current.value, board) }
+        return record.takeIf { it.isVisibleInLibrary(board) }
     }
 
     fun summary(result: SavedMediaBatchResult): String? =

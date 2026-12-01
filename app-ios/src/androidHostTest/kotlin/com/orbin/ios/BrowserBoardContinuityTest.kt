@@ -187,9 +187,9 @@ class BrowserBoardContinuityTest {
         }
 
     @Test
-    fun restoredHideNsfwRequiresAnEligibleFollowBeforeSetupCanFinish() =
+    fun anAdultBoardFollowAloneFinishesSetup() =
         runTest {
-            val settings = FakeSettings().apply { settings.value = settings.value.copy(hideNsfwBoards = true) }
+            val settings = FakeSettings()
             val preferences = FakeBoardPreferences()
             val browser = browser(backgroundScope, preferences, settings)
             val hidden = browser.board(BBWCHAN)
@@ -201,28 +201,15 @@ class BrowserBoardContinuityTest {
             browser.firstRun.state.first { it.canStart }
             browser.followed.first { it == setOf(FollowedBoard(BBWCHAN, BOARD)) }
 
-            assertTrue(
-                browser.boardDirectory.value
-                    .eligibleFollowing(browser.followed.value, hideNsfw = true)
-                    .isEmpty(),
-            )
-            browser.completeFirstRun().join()
-            assertTrue(browser.firstRun.state.value.needed)
-            assertFalse(settings.settings.value.onboardingCompleted)
-
-            browser.setFollowed(visible, true)
-            browser.firstRun.state.first { it.canStart }
-            browser.followed.first { it.size == 2 }
             assertEquals(
-                setOf(FollowedBoard(FOURCHAN, BOARD)),
-                browser.boardDirectory.value.eligibleFollowing(browser.followed.value, hideNsfw = true),
+                setOf(FollowedBoard(BBWCHAN, BOARD)),
+                browser.boardDirectory.value.eligibleFollowing(browser.followed.value),
             )
             browser.completeFirstRun().join()
 
             assertFalse(browser.firstRun.state.value.needed)
             assertTrue(settings.settings.value.onboardingCompleted)
-            assertEquals(setOf(BOARD), preferences.subscribed.value[BBWCHAN], "A hidden source choice remains durable")
-            assertEquals(setOf(BOARD), preferences.subscribed.value[FOURCHAN])
+            assertEquals(setOf(BOARD), preferences.subscribed.value[BBWCHAN])
         }
 
     @Test

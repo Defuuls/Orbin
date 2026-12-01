@@ -322,9 +322,8 @@ class OnboardingViewModelTest {
         }
 
     @Test
-    fun `restored hidden adult follows cannot unlock setup and visible choices remain available`() =
+    fun `adult boards are offered and a restored adult follow unlocks setup`() =
         runTest {
-            settings.setHideNsfwBoards(true)
             preferences.subscribed.value = mapOf(provider.metadata.id to setOf(BoardId("adult")))
             val viewModel =
                 viewModel(
@@ -338,14 +337,7 @@ class OnboardingViewModelTest {
             advanceUntilIdle()
 
             val loaded = viewModel.boards.value as OnboardingBoardsState.Success
-            assertThat(loaded.boards.map { it.id.value }).containsExactly("g")
-            assertThat(viewModel.totalFollowing.value).isEqualTo(0)
-            viewModel.complete()
-            advanceUntilIdle()
-            assertThat(settings.current.onboardingCompleted).isFalse()
-
-            viewModel.setSubscribed("g", true)
-            advanceUntilIdle()
+            assertThat(loaded.boards.map { it.id.value }).containsExactly("g", "adult")
             assertThat(viewModel.totalFollowing.value).isEqualTo(1)
             viewModel.complete()
             advanceUntilIdle()

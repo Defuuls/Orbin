@@ -31,17 +31,15 @@ class SubscribedFeedLoader(
     private val maxConcurrentBoards: Int = MAX_CONCURRENT_BOARD_LOADS,
 ) {
     /**
-     * The followed boards the feed covers, in board-id order: those in [subscribed], less NSFW
-     * ones when [hideNsfw] is on and any the permanent filter catches by title.
+     * The followed boards the feed covers, in board-id order: those in [subscribed], less any the
+     * permanent filter catches by title.
      */
     fun feedBoards(
         boards: List<Board>,
         subscribed: Set<BoardId>,
-        hideNsfw: Boolean,
     ): List<Board> =
         boards
             .filter { it.id in subscribed }
-            .filterNot { hideNsfw && it.isNsfw }
             .filterNot { it.isPermanentlyFiltered() }
             .sortedBy { it.id.value }
 

@@ -10,27 +10,23 @@ class MediaLibraryPrivacyTest {
     private val adultBoard = safeBoard.copy(isNsfw = true)
 
     @Test
-    fun sessionAndPermanentHidingApplyToSavedFilesAndUnknownBoards() {
-        val hidden = AppSettings.Default.copy(hideNsfwBoards = true)
-        assertTrue(record.isVisibleInLibrary(hidden, safeBoard))
-        assertFalse(record.isVisibleInLibrary(hidden, adultBoard))
-        assertFalse(record.isVisibleInLibrary(hidden, null))
-        assertFalse(record.isVisibleInLibrary(hidden, safeBoard.copy(id = BoardId("x"))))
-        assertFalse(
-            record.copy(fileName = "gore.jpg").isVisibleInLibrary(hidden.copy(hideNsfwBoards = false), safeBoard),
-        )
-        assertFalse(record.isVisibleInLibrary(AppSettings.Default, safeBoard.copy(title = "gore")))
+    fun onlyThePermanentFilterHidesSavedFiles() {
+        assertTrue(record.isVisibleInLibrary(safeBoard))
+        assertTrue(record.isVisibleInLibrary(adultBoard))
+        assertTrue(record.isVisibleInLibrary(null))
+        assertTrue(record.isVisibleInLibrary(safeBoard.copy(id = BoardId("x"))))
+        assertFalse(record.copy(fileName = "gore.jpg").isVisibleInLibrary(safeBoard))
+        assertFalse(record.isVisibleInLibrary(safeBoard.copy(title = "gore")))
     }
 
     @Test
     fun coversTrackCurrentPolicyWithoutConvertingThemIntoPermanentHiding() {
         val covering =
             AppSettings.Default.copy(
-                hideNsfwBoards = false,
                 coverNsfwMedia = true,
                 coverViolentMedia = false,
             )
-        assertTrue(record.isVisibleInLibrary(covering, adultBoard))
+        assertTrue(record.isVisibleInLibrary(adultBoard))
         assertTrue(record.isCoveredInLibrary(covering, adultBoard))
         assertTrue(record.isCoveredInLibrary(covering, null))
         assertFalse(record.isCoveredInLibrary(covering, safeBoard))

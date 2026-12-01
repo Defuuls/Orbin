@@ -137,9 +137,7 @@ fun OnboardingScreen(
                 )
             OnboardingStep.PRIVACY ->
                 PrivacySetupStep(
-                    hideNsfwBoards = setupWizard.hideNsfwBoards,
                     coverViolentMedia = setupWizard.coverViolentMedia,
-                    onHideNsfwChange = setupWizard.onHideNsfwChange,
                     onCoverViolentMediaChange = setupWizard.onCoverViolentMediaChange,
                     onBack = { step = OnboardingStep.APPEARANCE },
                     onContinue = { step = OnboardingStep.BOARDS },

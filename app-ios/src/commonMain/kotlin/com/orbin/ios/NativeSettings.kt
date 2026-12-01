@@ -89,7 +89,6 @@ internal class NativeSettings(
         if (id in NATIVE_SETTINGS_DEFERRED_IDS) return false
         if (reader.activatePlayback(id, settings, PlaybackScope()) || reader.activatePrivacy(id, settings)) return true
         when (id) {
-            SettingIds.HIDE_NSFW -> reader.setHideNsfwBoards(!settings.hideNsfwBoards)
             SettingIds.COVER_VIOLENT -> reader.setCoverViolentMedia(!settings.coverViolentMedia)
             SettingIds.OPEN_THREAD_COMMENTS -> reader.setOpenThreadComments(!settings.openThreadComments)
             SettingIds.AMOLED -> reader.setAmoled(!settings.amoled)

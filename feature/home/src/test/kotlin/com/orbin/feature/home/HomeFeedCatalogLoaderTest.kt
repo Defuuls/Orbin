@@ -30,7 +30,7 @@ import org.junit.Test
 class HomeFeedCatalogLoaderTest {
     private val firstBoard = Board(BoardId("a"), "Animation")
     private val delayedBoard = Board(BoardId("g"), "Technology")
-    private val settings = FeedLoadSettings(hideNsfwBoards = false, coverViolentMedia = true)
+    private val settings = FeedLoadSettings(coverViolentMedia = true)
 
     @Test
     fun `a completed board refresh does not discard another board's cached rows`() =

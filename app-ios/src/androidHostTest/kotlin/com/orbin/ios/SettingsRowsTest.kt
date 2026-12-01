@@ -42,7 +42,6 @@ class SettingsRowsTest {
                 "catalogMode",
                 "sharpPreviews",
                 "accentTheme",
-                "hideNsfw",
                 "coverViolent",
                 "biometric",
                 "screenPrivacy",
@@ -51,7 +50,6 @@ class SettingsRowsTest {
                 "strictDns",
                 "saveSearchHistory",
                 "saveBrowsingHistory",
-                "nsfwEachSession",
                 "coverNsfwMedia",
                 "historySessionOnly",
                 "privateSavedFiles",
@@ -178,12 +176,12 @@ class SettingsRowsTest {
     fun theRowsShowTheCurrentSettings() {
         val rows =
             settingsGroups(
-                AppSettings(hideNsfwBoards = true, themeMode = AppThemeMode.DARK),
+                AppSettings(themeMode = AppThemeMode.DARK),
                 clearArmed = false,
                 imageCacheCleared = false,
             ).flatMap { it.second }.associateBy { it.id }
 
-        assertEquals(ON_LABEL, rows.getValue(SettingIds.HIDE_NSFW).value)
+        assertTrue(rows.keys.none { "nsfw" in it.lowercase() && it != "coverNsfwMedia" })
         // On by default, as on Android.
         assertEquals(ON_LABEL, rows.getValue(SettingIds.COVER_VIOLENT).value)
         val theme = rows.getValue(SettingIds.THEME)

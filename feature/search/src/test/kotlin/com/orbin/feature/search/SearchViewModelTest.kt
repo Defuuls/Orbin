@@ -139,21 +139,13 @@ class SearchViewModelTest {
         }
 
     @Test
-    fun `nsfw boards are skipped when settings hides them`() =
+    fun `nsfw boards are searched like any other`() =
         runTest {
             val boards = listOf(Board(BoardId("g"), "Technology"), Board(BoardId("b"), "Random", isNsfw = true))
             val subscribed = setOf(BoardId("g"), BoardId("b"))
 
-            val hiding =
-                createViewModel(
-                    FakeSearchRepository(),
-                    AppSettings.Default.copy(hideNsfwBoards = true),
-                    boards,
-                    subscribed,
-                )
             val showing = createViewModel(FakeSearchRepository(), AppSettings.Default, boards, subscribed)
 
-            assertThat(hiding.searchableBoards.first { it.isNotEmpty() }.map { it.id.value }).containsExactly("g")
             assertThat(showing.searchableBoards.first { it.size == 2 }.map { it.id.value }).containsExactly("b", "g")
         }
 

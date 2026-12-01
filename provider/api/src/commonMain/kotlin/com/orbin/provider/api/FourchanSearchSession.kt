@@ -14,13 +14,13 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Fail closed until board metadata is available, including each board's NSFW classification. */
+/** Fail closed until board metadata is available, so the permanent filter can check the board. */
 fun WebSearchHit.isVisibleInOrbin(
     settings: AppSettings,
     boards: List<Board>,
 ): Boolean {
     val board = boards.firstOrNull { it.id == link.key.board } ?: return false
-    if (board.isPermanentlyFiltered() || settings.nsfwContentHidden && board.isNsfw) return false
+    if (board.isPermanentlyFiltered()) return false
     val post =
         Post(
             id = link.post ?: PostId(link.key.thread.value),

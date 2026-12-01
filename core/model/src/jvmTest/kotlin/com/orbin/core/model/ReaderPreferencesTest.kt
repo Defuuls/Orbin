@@ -15,11 +15,7 @@ class ReaderPreferencesTest {
         assertEquals(AccentTheme.ORBIN, old.accentTheme)
         assertEquals(ThreadLayout.NESTED, old.threadLayout)
         assertTrue(old.amoled)
-        val revealed = old.copy(nsfwEachSession = true, nsfwSessionRevealed = true)
-        assertFalse(revealed.nsfwContentHidden)
-        val encoded = codec.encodeToString(revealed)
-        assertFalse(encoded.contains("nsfwSessionRevealed"))
-        assertTrue(codec.decodeFromString<AppSettings>(encoded).nsfwContentHidden)
+        assertEquals(old, codec.decodeFromString<AppSettings>(codec.encodeToString(old)))
     }
 
     @Test

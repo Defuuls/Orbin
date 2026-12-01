@@ -176,8 +176,6 @@ class SettingsViewModel
 
         fun setActiveProvider(id: ProviderId) = update { repository.setActiveProviderId(id) }
 
-        fun setHideNsfwBoards(enabled: Boolean) = update { repository.setHideNsfwBoards(enabled) }
-
         fun setDeepMediaScan(enabled: Boolean) = update { repository.setDeepMediaScan(enabled) }
 
         fun setOpenThreadComments(enabled: Boolean) = update { repository.setOpenThreadComments(enabled) }
@@ -237,8 +235,6 @@ class SettingsViewModel
                     )
             }
         }
-
-        fun setNsfwEachSession(enabled: Boolean) = update { repository.setNsfwEachSession(enabled) }
 
         fun setCoverNsfwMedia(enabled: Boolean) = update { repository.setCoverNsfwMedia(enabled) }
 

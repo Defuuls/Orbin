@@ -78,10 +78,8 @@ internal enum class OnboardingStep {
 /** Optional multi-step setup configuration for first-run / new-install flows. */
 data class OnboardingSetupConfig(
     val theme: SetupThemeOption,
-    val hideNsfwBoards: Boolean,
     val coverViolentMedia: Boolean,
     val onThemeChange: (SetupThemeOption) -> Unit,
-    val onHideNsfwChange: (Boolean) -> Unit,
     val onCoverViolentMediaChange: (Boolean) -> Unit,
 )
 
@@ -410,9 +408,7 @@ private fun ThemeOptionCard(
 
 @Composable
 internal fun PrivacySetupStep(
-    hideNsfwBoards: Boolean,
     coverViolentMedia: Boolean,
-    onHideNsfwChange: (Boolean) -> Unit,
     onCoverViolentMediaChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     onContinue: () -> Unit,
@@ -441,12 +437,6 @@ internal fun PrivacySetupStep(
                     .padding(horizontal = NextSpace.gutter, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            SetupToggleCard(
-                title = "Hide adult (NSFW) boards",
-                subtitle = "Keep 18+ boards hidden from directories and onboarding",
-                checked = hideNsfwBoards,
-                onCheckedChange = onHideNsfwChange,
-            )
             SetupToggleCard(
                 title = "Cover violent media",
                 subtitle = "Blur thumbnails in posts flagged for violence until tapped",

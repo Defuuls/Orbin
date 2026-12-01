@@ -311,7 +311,7 @@ class HomeFeedTest {
         }
 
     @Test
-    fun hiddenAndPermanentlyFilteredBoardsNeverFetchAndUnknownFollowIdsAreNotSynthesized() =
+    fun nsfwBoardsFetchButPermanentlyFilteredOnesNeverDoAndUnknownFollowIdsAreNotSynthesized() =
         runTest {
             val fixture = Fixture(backgroundScope, count = 2)
             val safe =
@@ -324,16 +324,15 @@ class HomeFeedTest {
             val blocked = SiteBoard(ProviderId("one"), "one", Board(BoardId("blocked"), "Lolicon"))
             fixture.directory.value =
                 HomeFeedDirectory(listOf(safe, hidden, blocked), completed = setOf(ProviderId("one")))
-            fixture.settings.value = fixture.settings.value.copy(hideNsfwBoards = true)
             fixture.followed.value =
                 setOf(safe.key(), hidden.key(), blocked.key(), FollowedBoard(ProviderId("one"), BoardId("missing")))
             val home = fixture.start()
             runCurrent()
-            assertEquals(listOf(safe.key()), fixture.requested)
+            assertEquals(setOf(safe.key(), hidden.key()), fixture.requested.toSet())
             home.selectMode(HomeFeedMode.FOLLOWING)
             runCurrent()
-            assertEquals(listOf(safe.board.id), home.rows().map { it.thread.key.board })
-            assertEquals(1, fixture.requested.size)
+            assertEquals(setOf(safe.board.id, hidden.board.id), home.rows().map { it.thread.key.board }.toSet())
+            assertEquals(2, fixture.requested.size)
         }
 
     @Test
@@ -505,14 +504,13 @@ class HomeFeedTest {
             runCurrent()
             assertTrue(fixture.requested.isEmpty())
             assertIs<Load.Loading>(home.content.value)
-            raw.emit(AppSettings.Default.copy(hideNsfwBoards = true))
+            raw.emit(AppSettings.Default)
             runCurrent()
-            assertEquals(listOf(safe.key()), fixture.requested)
-            assertEquals(listOf(safe.board.id), home.rows().map { it.thread.key.board })
-            assertEquals(HomeFeedContentPolicy(true, true), home.contentPolicy.value)
-            raw.emit(AppSettings.Default.copy(hideNsfwBoards = true, saveSearchHistory = true))
+            assertEquals(setOf(safe.key(), adult.key()), fixture.requested.toSet())
+            assertEquals(HomeFeedContentPolicy(coverViolent = true), home.contentPolicy.value)
+            raw.emit(AppSettings.Default.copy(saveSearchHistory = true))
             runCurrent()
-            assertEquals(1, fixture.requested.size, "unrelated settings cannot refetch every catalog")
+            assertEquals(2, fixture.requested.size, "unrelated settings cannot refetch every catalog")
         }
 
     @Test

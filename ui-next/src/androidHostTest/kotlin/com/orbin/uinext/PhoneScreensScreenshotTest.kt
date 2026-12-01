@@ -275,7 +275,7 @@ class PhoneScreensScreenshotTest {
             "Browsing" to
                 listOf(
                     SettingItem("saveBrowsingHistory", "Save browsing history", "On", checked = true),
-                    SettingItem("hideNsfw", "Hide NSFW boards", "Off", checked = false),
+                    SettingItem("coverViolent", "Cover violent media", "On", checked = true),
                 ),
             "Playback" to
                 listOf(

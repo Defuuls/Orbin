@@ -15,7 +15,6 @@ import com.orbin.core.model.ProviderId
 import com.orbin.core.model.SharpPreviewsMode
 import com.orbin.core.model.ThreadLayout
 import com.orbin.data.database.dao.DownloadDao
-import com.orbin.domain.privacy.PrivacySession
 import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.SettingsRepository
 import com.orbin.domain.repository.ThreadMemoryRepository
@@ -102,7 +101,6 @@ class ReaderSettings(
         return true
     }
 
-    fun setHideNsfwBoards(hide: Boolean): Job = scope.launch { repository.setHideNsfwBoards(hide) }
 
     fun setCoverViolentMedia(cover: Boolean): Job = scope.launch { repository.setCoverViolentMedia(cover) }
 
@@ -155,9 +153,6 @@ class ReaderSettings(
     ): Boolean {
         val work: suspend () -> Unit =
             when (id) {
-                "nsfwEachSession" -> {
-                    { repository.setNsfwEachSession(!settings.nsfwEachSession) }
-                }
                 "usePlatformNativeUi" -> {
                     { repository.setUsePlatformNativeUi(!settings.usePlatformNativeUi) }
                 }
@@ -184,10 +179,6 @@ class ReaderSettings(
                 }
                 "showStickyThreads" -> {
                     { repository.setShowStickyThreads(!settings.showStickyThreads) }
-                }
-                "nsfwReveal" -> {
-                    PrivacySession.revealNsfw()
-                    return true
                 }
                 else -> return false
             }
@@ -250,7 +241,6 @@ class ReaderSettings(
 
 /** What the settings rows are called; the screen dispatches on these. */
 internal object SettingIds {
-    const val HIDE_NSFW = "hideNsfw"
     const val PRIVACY = "privacy"
     const val CONTACT = "contact"
     const val COVER_VIOLENT = "coverViolent"
@@ -306,7 +296,6 @@ internal fun settingsGroups(
 
 private fun appearanceAndPrivacyRows(settings: AppSettings): List<SettingItem> =
     listOfNotNull(
-        toggle(SettingIds.HIDE_NSFW, "Hide NSFW boards", settings.hideNsfwBoards),
         toggle(SettingIds.COVER_VIOLENT, "Cover violent media", settings.coverViolentMedia),
         SettingItem(
             id = SettingIds.THEME,
@@ -402,17 +391,6 @@ private fun appearanceAndSessionRows(settings: AppSettings): List<SettingItem> =
                 selected = settings.accentTheme.ordinal,
             ),
         )
-        add(
-            toggle(
-                "nsfwEachSession",
-                "Reveal NSFW each session",
-                settings.nsfwEachSession,
-                hint = "Require another reveal after leaving Orbin. Permanent hiding still applies.",
-            ),
-        )
-        if (settings.nsfwEachSession && !settings.hideNsfwBoards && !settings.nsfwSessionRevealed) {
-            add(SettingItem("nsfwReveal", "Show NSFW for this session", "Reveal", SettingKind.ACTION))
-        }
         add(toggle("coverNsfwMedia", "Cover NSFW media until opened", settings.coverNsfwMedia))
         add(
             toggle(
@@ -573,7 +551,6 @@ private fun settingsSections(groups: List<Pair<String, List<SettingItem>>>): Lis
         )
     val privacyIds =
         setOf(
-            SettingIds.HIDE_NSFW,
             SettingIds.COVER_VIOLENT,
             SettingIds.APP_LOCK,
             SettingIds.SCREEN_PRIVACY,

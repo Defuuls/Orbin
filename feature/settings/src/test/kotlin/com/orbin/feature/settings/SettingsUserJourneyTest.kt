@@ -73,7 +73,6 @@ class SettingsUserJourneyTest {
     fun everyToggleFlipsOnAndBackOff() {
         launch()
 
-        toggle("Hide NSFW boards") { hideNsfwBoards }
         toggle("Cover violent media") { coverViolentMedia }
         toggle("AMOLED black") { amoled }
         toggle("App lock") { biometricLockEnabled }
@@ -209,7 +208,6 @@ class SettingsUserJourneyTest {
             composeRule.onNodeWithText(it).assertDoesNotExist()
         }
         listOf(
-            "Hide NSFW boards",
             "Cover violent media",
             "Open comments from chat button",
             "Theme",

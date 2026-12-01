@@ -196,10 +196,7 @@ fun NextSettingsScreen(
                         "inheritPlayback" -> if (preferences.hasOverride(playbackScope)) null else playback
                         else -> null
                     }
-                if (item.id == "nsfwReveal") {
-                    com.orbin.domain.privacy.PrivacySession
-                        .revealNsfw()
-                } else if (item.id == "openThreadComments") {
+                if (item.id == "openThreadComments") {
                     viewModel.setOpenThreadComments(!settings.openThreadComments)
                 } else if (item.id in
                     setOf("startMuted", "loopVideos", "inheritPlayback", "resetPlayback")

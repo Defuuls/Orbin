@@ -22,9 +22,9 @@ class BoardPickerViewModelTest {
     val mainDispatcher = MainDispatcherRule()
 
     @Test
-    fun hiddenNsfwSettingUpdatesChoicesWithoutConflatingSitesWithTheSameBoardPath() =
+    fun nsfwBoardsAreListedWithoutConflatingSitesWithTheSameBoardPath() =
         runTest {
-            val settings = FakeSettingsRepository(AppSettings.Default.copy(hideNsfwBoards = false))
+            val settings = FakeSettingsRepository(AppSettings.Default)
             val viewModel =
                 BoardPickerViewModel(
                     FakeBoardRepository(
@@ -38,12 +38,7 @@ class BoardPickerViewModelTest {
                 assertThat(visible).hasSize(4)
                 assertThat(visible.filter { it.boardId == "g" }.map { it.providerId })
                     .containsExactly("fourchan", "bbwchan")
-
-                settings.setHideNsfwBoards(true)
-
-                val filtered = awaitItem()
-                assertThat(filtered).hasSize(2)
-                assertThat(filtered.map { it.boardId }).containsExactly("g", "g")
+                assertThat(visible.map { it.boardId }).containsExactly("g", "g", "other", "other")
             }
         }
 

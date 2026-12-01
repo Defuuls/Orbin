@@ -110,8 +110,7 @@ the checklist is pending and simulator coverage does not establish physical-devi
 - the system edge swipe to go back, returning to pages as they were rather than reloading them.
 
 - Settings, below a divider in the navigation drawer, on the shared `ui-next` settings screen:
-  hide NSFW boards (from the boards list, the feed and search, as on Android), cover violent
-  media (on by default: a spoilered file, or one whose post is labelled as violent, waits behind a
+  cover violent media (on by default: a spoilered file, or one whose post is labelled as violent, waits behind a
   cover in the feed, the catalog, the thread and the viewer until tapped), the theme
   (System, Light or Dark), AMOLED black and Catalog view (List or Grid), the app lock,
   clearing the reading history (two taps, as on Android) and clearing the image cache;

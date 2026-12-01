@@ -65,9 +65,8 @@ fun nativeBoardRecords(
     meta: ProviderMetadata,
     boards: List<Board>,
     favorites: Set<BoardId>,
-    settings: AppSettings,
 ): List<NativeBoardRecord> =
-    boards.filter { nativeShowsBoard(it, settings) }.map { board ->
+    boards.filter { nativeShowsBoard(it) }.map { board ->
         NativeBoardRecord(
             id = "${meta.id.value}/${board.id.value}",
             providerId = meta.id.value,
@@ -79,15 +78,6 @@ fun nativeBoardRecords(
     }
 
 /**
- * Whether the feed may skip loading a followed board at all: while NSFW content is hidden, an NSFW
- * board, or one the board list does not know, never shows anything.
- */
-fun nativeFeedSkipsBoard(
-    board: Board?,
-    settings: AppSettings,
-): Boolean = settings.nsfwContentHidden && board?.isNsfw != false
-
-/**
  * The boards a feed loads, at most [NATIVE_BOARDS_PER_REFRESH]: one board when [boardCode] is set;
  * for All ([everyBoard]) the first boards the site lists that may show; otherwise the followed ones.
  */
@@ -96,13 +86,12 @@ fun nativeFeedBoards(
     everyBoard: Boolean,
     subscribed: Set<BoardId>,
     directory: Collection<Board>,
-    settings: AppSettings,
 ): List<BoardId> =
     when {
         boardCode != null -> listOf(BoardId(boardCode))
         everyBoard ->
             directory
-                .filter { nativeShowsBoard(it, settings) && !nativeFeedSkipsBoard(it, settings) }
+                .filter { nativeShowsBoard(it) }
                 .map { it.id }
         else -> subscribed.toList()
     }.take(NATIVE_BOARDS_PER_REFRESH)
@@ -176,7 +165,7 @@ fun nativeMemoryAfterVisit(
     return memory.copy(knownPostIds = memory.knownPostIds + ids, seenPostIds = memory.seenPostIds + ids)
 }
 
-private fun nativeThreadId(key: ThreadKey): String = "${key.provider.value}/${key.board.value}/${key.thread.value}"
+internal fun nativeThreadId(key: ThreadKey): String = "${key.provider.value}/${key.board.value}/${key.thread.value}"
 
 /** Followed boards the feed loads per refresh. */
 const val NATIVE_BOARDS_PER_REFRESH = 5

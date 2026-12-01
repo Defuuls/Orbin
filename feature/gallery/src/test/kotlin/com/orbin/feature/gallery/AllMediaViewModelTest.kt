@@ -197,7 +197,7 @@ class AllMediaViewModelTest {
         }
 
     @Test
-    fun `a hidden board is never swept at all`() =
+    fun `an nsfw board is swept like any other`() =
         runTest {
             val viewModel =
                 createViewModel(
@@ -207,14 +207,13 @@ class AllMediaViewModelTest {
                             tech to listOf(catalogThread(tech, 1L, image("g-1"))),
                             anime to listOf(catalogThread(anime, 2L, image("a-1"))),
                         ),
-                    settings = AppSettings.Default.copy(hideNsfwBoards = true),
+                    settings = AppSettings.Default,
                 )
 
             val state = viewModel.awaitCompletedSweep()
 
-            // Not merely absent from the wall: the board is off the sweep, so its total drops too.
-            assertThat(state.boardsTotal).isEqualTo(1)
-            assertThat(state.items.map { it.attachment.id }).containsExactly("g-1")
+            assertThat(state.boardsTotal).isEqualTo(2)
+            assertThat(state.items.map { it.attachment.id }).containsExactly("g-1", "a-1")
         }
 
     @Test

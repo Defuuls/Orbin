@@ -125,8 +125,7 @@ internal class ThreadCollectionsViewModel
                 ): Boolean {
                     val board = directory[key.provider to key.board]
                     return !PermanentContentFilter.matchesAny(listOf(key.board.value, title)) &&
-                        board?.isPermanentlyFiltered() != true &&
-                        (!prefs.nsfwContentHidden || board?.isNsfw == false)
+                        board?.isPermanentlyFiltered() != true
                 }
                 val saved = allSaved.filter { allowed(it.key, it.title) }
                 val visited = allVisited.filter { allowed(it.key, it.title) }

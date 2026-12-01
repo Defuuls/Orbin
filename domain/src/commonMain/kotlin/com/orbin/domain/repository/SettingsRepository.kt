@@ -36,7 +36,6 @@ interface SettingsRepository {
 
     suspend fun setShowStickyThreads(value: Boolean)
 
-    suspend fun setNsfwEachSession(value: Boolean)
 
     suspend fun setCoverNsfwMedia(value: Boolean)
 
@@ -60,7 +59,6 @@ interface SettingsRepository {
         settings: PlaybackSettings?,
     )
 
-    suspend fun setHideNsfwBoards(enabled: Boolean)
 
     suspend fun setCoverViolentMedia(enabled: Boolean)
 

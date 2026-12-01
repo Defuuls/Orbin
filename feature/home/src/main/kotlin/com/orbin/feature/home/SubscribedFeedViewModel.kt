@@ -80,7 +80,6 @@ sealed interface SubscribedFeedUiState {
         val favoritesOnly: Boolean = false,
         /** The published request token coalesces repeated end-of-page callbacks. */
         val discoveryLimit: Int = 0,
-        val hideNsfwBoards: Boolean = false,
         val coverViolentMedia: Boolean = true,
         val coverNsfwMedia: Boolean = false,
         /** Preserves a source outage even when healthy catalogs contain no eligible videos. */
@@ -324,7 +323,6 @@ class SubscribedFeedViewModel
                                 providerFilter = selection.providerFilter,
                                 favoritesOnly = selection.favoritesOnly,
                                 discoveryLimit = selection.discoveryLimit,
-                                hideNsfwBoards = selection.settings.hideNsfwBoards,
                                 coverViolentMedia = selection.settings.coverViolentMedia,
                                 coverNsfwMedia = selection.settings.coverNsfwMedia,
                             ),
@@ -339,7 +337,6 @@ class SubscribedFeedViewModel
                                         providerFilter = selection.providerFilter,
                                         favoritesOnly = selection.favoritesOnly,
                                         discoveryLimit = selection.discoveryLimit,
-                                        hideNsfwBoards = selection.settings.hideNsfwBoards,
                                         coverViolentMedia = selection.settings.coverViolentMedia,
                                         coverNsfwMedia = selection.settings.coverNsfwMedia,
                                     )
@@ -387,7 +384,7 @@ class SubscribedFeedViewModel
                     } else {
                         boards.mapTo(mutableSetOf()) { it.id }
                     }
-                val eligible = feedLoader.feedBoards(boards, ids, settings.hideNsfwBoards)
+                val eligible = feedLoader.feedBoards(boards, ids)
                 val wanted =
                     if (selection.mode == HomeFeedMode.FOR_YOU) discoveryBoards(eligible, followed, quota) else eligible
                 val emptyFollowing = selection.mode == HomeFeedMode.FOLLOWING && followed.isEmpty()
@@ -505,14 +502,12 @@ class SubscribedFeedViewModel
 
 /** The settings that shape the feed; everything else about it is fixed. */
 internal data class FeedLoadSettings(
-    val hideNsfwBoards: Boolean,
     val coverViolentMedia: Boolean,
     val coverNsfwMedia: Boolean = false,
 )
 
 private fun AppSettings.toFeedLoadSettings(): FeedLoadSettings =
     FeedLoadSettings(
-        hideNsfwBoards = nsfwContentHidden,
         coverViolentMedia = coverViolentMedia,
         coverNsfwMedia = coverNsfwMedia,
     )

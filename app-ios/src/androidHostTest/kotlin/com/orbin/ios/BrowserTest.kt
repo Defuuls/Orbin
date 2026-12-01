@@ -829,7 +829,7 @@ class BrowserTest {
         }
 
     @Test
-    fun hidingNsfwBoardsTakesThemOutOfTheFeedAndSearch() =
+    fun nsfwBoardsStayInTheFeedAndSearch() =
         runTest {
             // 4chan's /g/ says it is work-safe and its /b/ that it is not.
             val boardsJson =
@@ -858,19 +858,15 @@ class BrowserTest {
             browser.selectFeedMode(HomeFeedMode.FOLLOWING)
             boards.forEach { browser.setFollowed(it, follow = true) }
             browser.finishSetupIfNeeded()
-            browser.feed.first { it is Load.Ready && it.value.size == 2 }
-
-            browser.settings.setHideNsfwBoards(true).join()
-
-            val feed = browser.feed.first { it is Load.Ready && it.value.size == 1 }
+            val feed = browser.feed.first { it is Load.Ready && it.value.size == 2 }
             assertEquals(
-                listOf("g"),
-                assertIs<Load.Ready<List<FeedThread>>>(feed).value.map { it.thread.key.board.value },
+                setOf("b", "g"),
+                assertIs<Load.Ready<List<FeedThread>>>(feed).value.map { it.thread.key.board.value }.toSet(),
             )
             browser.search.setQuery("hi")
             browser.search.run()?.join()
             val hits = assertIs<Load.Ready<List<FeedThread>>>(browser.search.results.value).value
-            assertEquals(listOf("g"), hits.map { it.thread.key.board.value })
+            assertEquals(setOf("b", "g"), hits.map { it.thread.key.board.value }.toSet())
         }
 
     @Test

@@ -236,13 +236,9 @@ private fun OnboardingDestination(browser: Browser) {
     val site by browser.activeSite.collectAsState()
     val boards = remember(directory, site) { directory.boardsOnSite(site) }
     val onSite =
-        remember(boards, settings.nsfwContentHidden) {
-            (boards as? Load.Ready)?.value.orEmpty().filterNot { settings.nsfwContentHidden && it.board.isNsfw }
-        }
+        remember(boards) { (boards as? Load.Ready)?.value.orEmpty() }
     val eligible =
-        remember(directory, followed, settings.nsfwContentHidden) {
-            directory.eligibleFollowing(followed, settings.nsfwContentHidden)
-        }
+        remember(directory, followed) { directory.eligibleFollowing(followed) }
     val byId = remember(onSite) { onSite.associateBy { it.board.id.value } }
     OnboardingScreen(
         boards =
@@ -280,10 +276,8 @@ private fun OnboardingDestination(browser: Browser) {
         setupWizard =
             OnboardingSetupConfig(
                 theme = settings.toSetupThemeOption(),
-                hideNsfwBoards = settings.hideNsfwBoards,
                 coverViolentMedia = settings.coverViolentMedia,
                 onThemeChange = { option -> browser.settings.applySetupTheme(option) },
-                onHideNsfwChange = browser.settings::setHideNsfwBoards,
                 onCoverViolentMediaChange = browser.settings::setCoverViolentMedia,
             ),
     )

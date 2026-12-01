@@ -392,24 +392,6 @@ internal class Rows(
     ) = buildList {
         add(
             toggle(
-                "nsfwEachSession",
-                strings.get(R.string.settings_nsfw_session),
-                settings.nsfwEachSession,
-                vm::setNsfwEachSession,
-                strings.get(R.string.settings_nsfw_session_hint),
-            ),
-        )
-        if (settings.nsfwEachSession && !settings.hideNsfwBoards && !settings.nsfwSessionRevealed) {
-            add(
-                action(
-                    "nsfwReveal",
-                    strings.get(R.string.settings_reveal_nsfw),
-                    strings.get(R.string.settings_reveal_nsfw_action),
-                ),
-            )
-        }
-        add(
-            toggle(
                 "coverNsfwMedia",
                 strings.get(R.string.settings_cover_nsfw),
                 settings.coverNsfwMedia,
@@ -671,7 +653,6 @@ internal class Rows(
         vm: SettingsViewModel,
         checkUpdatesOnLaunch: Boolean,
     ) = listOfNotNull(
-        toggle("hideNsfw", strings.get(R.string.settings_hide_nsfw), settings.hideNsfwBoards, vm::setHideNsfwBoards),
         toggle(
             "coverViolent",
             strings.get(R.string.settings_cover_violent),

@@ -47,7 +47,6 @@ import org.junit.Test
 class BackupServiceTest {
     private val populatedSettings =
         AppSettings(
-            hideNsfwBoards = true,
             themeMode = AppThemeMode.DARK,
             catalogMode = CatalogMode.CARD,
             amoled = true,

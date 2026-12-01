@@ -40,9 +40,8 @@ class BoardPickerViewModel
 
         val options =
             cachedBoards
-                .combine(settings.settings) { entries, current ->
+                .combine(settings.settings) { entries, _ ->
                     entries
-                        .filterNot { current.nsfwContentHidden && it.board.isNsfw }
                         .filterNot { it.board.matchesFilterTokens(emptySet()) }
                         .map { entry ->
                             ReaderBoardOption(

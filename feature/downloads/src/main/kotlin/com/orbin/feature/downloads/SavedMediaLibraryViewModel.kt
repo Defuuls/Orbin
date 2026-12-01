@@ -93,7 +93,7 @@ class SavedMediaLibraryViewModel
                         val visible =
                             records.filter { record ->
                                 val board = byProvider[record.providerId]?.firstOrNull { it.id.value == record.boardId }
-                                record.isVisibleInLibrary(policy, board)
+                                record.isVisibleInLibrary(board)
                             }
                         visible.map { record ->
                             val board = byProvider[record.providerId]?.firstOrNull { it.id.value == record.boardId }

@@ -145,7 +145,6 @@ fun NextFeedScreen(
             mode,
             providerFilter,
             localQuery,
-            settings.nsfwContentHidden,
             settings.coverViolentMedia,
             settings.coverNsfwMedia,
             favoritesOnly,
@@ -157,7 +156,6 @@ fun NextFeedScreen(
             it.mode == mode &&
                 it.providerFilter == providerFilter &&
                 it.favoritesOnly == favoritesOnly &&
-                it.hideNsfwBoards == settings.nsfwContentHidden &&
                 it.coverViolentMedia == settings.coverViolentMedia &&
                 it.coverNsfwMedia == settings.coverNsfwMedia
         }
@@ -470,7 +468,6 @@ private data class FeedPresentationScope(
     val mode: HomeFeedMode,
     val source: String?,
     val query: String,
-    val hideNsfw: Boolean,
     val coverViolent: Boolean,
     val coverNsfw: Boolean = false,
     val favoritesOnly: Boolean = false,

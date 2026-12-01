@@ -46,7 +46,6 @@ internal data class HomeFeedDirectory(
 )
 
 data class HomeFeedContentPolicy(
-    val hideNsfw: Boolean,
     val coverViolent: Boolean,
     val coverNsfw: Boolean = false,
 )
@@ -89,7 +88,7 @@ internal class HomeFeed(
     val canLoadMore: StateFlow<Boolean> = _canLoadMore.asStateFlow()
     private val _completedDiscoveryCount = MutableStateFlow(0)
     val completedDiscoveryCount: StateFlow<Int> = _completedDiscoveryCount.asStateFlow()
-    private val _contentPolicy = MutableStateFlow(HomeFeedContentPolicy(hideNsfw = true, coverViolent = true))
+    private val _contentPolicy = MutableStateFlow(HomeFeedContentPolicy(coverViolent = true))
     val contentPolicy: StateFlow<HomeFeedContentPolicy> = _contentPolicy.asStateFlow()
     private val loader = SubscribedFeedLoader()
     private val providerById = providers.associateBy { it.metadata.id }
@@ -238,7 +237,7 @@ internal class HomeFeed(
             _completedDiscoveryCount.value = 0
         }
         val currentSettings = actualSettings ?: return null
-        val candidates = candidates(_mode.value, selected, currentSettings.nsfwContentHidden)
+        val candidates = candidates(_mode.value, selected)
         val index = directory.value
         val relevant = relevantSources()
         if (candidates.isEmpty() && relevant.any { it in index.loading || it in index.failures }) {
@@ -303,12 +302,10 @@ internal class HomeFeed(
     private fun candidates(
         mode: HomeFeedMode,
         source: ProviderId?,
-        hideNsfw: Boolean,
     ): List<SiteBoard> {
         val eligible =
             directory.value.boards.filter {
                 (source == null || it.provider == source) &&
-                    !(hideNsfw && it.board.isNsfw) &&
                     !it.board.isPermanentlyFiltered()
             }
         if (mode == HomeFeedMode.FOLLOWING) {
@@ -437,7 +434,7 @@ internal class HomeFeed(
 
 private val SiteBoard.key: FollowedBoard get() = FollowedBoard(provider, board.id)
 
-private fun AppSettings.contentPolicy() = HomeFeedContentPolicy(nsfwContentHidden, coverViolentMedia, coverNsfwMedia)
+private fun AppSettings.contentPolicy() = HomeFeedContentPolicy(coverViolentMedia, coverNsfwMedia)
 
 private data class HomeFeedRequest(
     val mode: HomeFeedMode,

@@ -28,26 +28,19 @@ private const val ROBOLECTRIC_SDK = 35
 @Config(sdk = [ROBOLECTRIC_SDK])
 class SettingsRepositoryImplTest {
     @Test
-    fun `fresh preferences hide NSFW while retaining all other app defaults`() =
+    fun `fresh preferences start with the app defaults`() =
         runTest {
-            val repository = repository()
-
-            assertThat(repository.settings.first()).isEqualTo(AppSettings.Default.copy(hideNsfwBoards = true))
+            assertThat(repository().settings.first()).isEqualTo(AppSettings.Default)
         }
 
     @Test
-    fun `legacy implicit and explicit NSFW preferences stay unchanged`() =
+    fun `a stored NSFW hide choice from an older version is ignored`() =
         runTest {
-            val implicit =
+            val older =
                 repository { dataStore ->
-                    dataStore.edit { it[stringPreferencesKey("theme_mode")] = "DARK" }
+                    dataStore.edit { it[booleanPreferencesKey("hide_nsfw_boards")] = true }
                 }
-            assertThat(implicit.settings.first().hideNsfwBoards).isFalse()
-            val explicit =
-                repository { dataStore ->
-                    dataStore.edit { it[booleanPreferencesKey("hide_nsfw_boards")] = false }
-                }
-            assertThat(explicit.settings.first().hideNsfwBoards).isFalse()
+            assertThat(older.settings.first()).isEqualTo(AppSettings.Default)
         }
 
     @Test
@@ -61,7 +54,6 @@ class SettingsRepositoryImplTest {
         }
 
     private suspend fun applyAllSettings(repository: SettingsRepositoryImpl) {
-        repository.setHideNsfwBoards(true)
         repository.setCoverViolentMedia(false)
         repository.setDeepMediaScan(true)
         repository.setThemeMode(AppThemeMode.DARK)
@@ -76,7 +68,6 @@ class SettingsRepositoryImplTest {
 
     private fun expectedSettings(): AppSettings =
         AppSettings.Default.copy(
-            hideNsfwBoards = true,
             coverViolentMedia = false,
             deepMediaScan = true,
             themeMode = AppThemeMode.DARK,

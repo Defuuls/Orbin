@@ -65,10 +65,9 @@ class AndroidReaderSettingsTest {
     }
 
     @Test
-    fun nsfwRecentsHidingAppliesOnlyWhenNsfwBoardsCanShow() {
+    fun nsfwRecentsHidingFollowsItsOwnSwitch() {
         val hiding = AppSettings(androidReader = AndroidReaderSettings(hideNsfwInRecents = true))
-        assertThat(hiding.copy(hideNsfwBoards = false).secureRecentsForNsfw).isTrue()
-        assertThat(hiding.copy(hideNsfwBoards = true).secureRecentsForNsfw).isFalse()
+        assertThat(hiding.secureRecentsForNsfw).isTrue()
         assertThat(AppSettings().secureRecentsForNsfw).isFalse()
     }
 }
