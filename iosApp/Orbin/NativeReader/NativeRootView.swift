@@ -865,9 +865,7 @@ private struct NativeSettingsView: View {
     let revision: Int
     @Binding var commentTheme: NativeCommentTheme
     @Binding var compactMode: Bool
-    @AppStorage("orbin.native.amoled") private var amoledMode: Bool = false
     @AppStorage("orbin.native.textSize") private var textSize: String = "Normal"
-    @AppStorage("orbin.native.darkSchedule") private var darkSchedule: String = "System"
     @AppStorage("orbin.native.appIcon") private var appIcon: String = "Default"
     @State private var sharedSections: [NativeSettingSection] = []
 
@@ -988,12 +986,6 @@ private struct NativeSettingsView: View {
                 } label: {
                     nativeSettingLabel("Comment Theme", icon: "paintbrush.fill", color: .pink)
                 }
-                Toggle(isOn: Binding(
-                    get: { amoledMode },
-                    set: { amoledMode = $0 }
-                )) {
-                    nativeSettingLabel("Pure Black AMOLED", icon: "moon.fill", color: .black)
-                }
                 Picker(selection: $textSize) {
                     Text("Small").tag("Small")
                     Text("Normal").tag("Normal")
@@ -1001,13 +993,6 @@ private struct NativeSettingsView: View {
                     Text("Extra Large").tag("Extra Large")
                 } label: {
                     nativeSettingLabel("Text Size", icon: "textformat.size", color: .teal)
-                }
-                Picker(selection: $darkSchedule) {
-                    Text("System").tag("System")
-                    Text("Scheduled").tag("Scheduled")
-                    Text("Always Dark").tag("Always Dark")
-                } label: {
-                    nativeSettingLabel("Dark Mode", icon: "circle.lefthalf.filled", color: .purple)
                 }
             }
             NativeSharedSettingsRowsView(sections: sharedSections, titles: ["Appearance"])
