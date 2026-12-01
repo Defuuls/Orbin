@@ -6,6 +6,18 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [230-Anorthite] - 2026-12-01
+
+### Fixed
+- Android: the fullscreen media viewer's mute toggle works again, and the viewer uses the Material 3 layout.
+- iOS native reader: Posts and Boards load every site at once and show each as it arrives, with a spinner while loading. When a site fails, the reason shows with a Try again button instead of a blank screen. A network failure also explains Orbin's encrypted DNS requirement. Boards has pull to refresh.
+- iOS native reader: Library shows Watched, Saved and History from your bookmarks and reading history.
+
+### Removed
+- iOS: the legacy Compose interface and the Native iOS reader setting. The native reader is the only iOS interface.
+- NSFW hiding on both platforms: the Hide NSFW boards and Reveal NSFW each session settings, and the onboarding switch. A fresh install no longer hides NSFW boards. Boards whose details fail to load are no longer hidden as possibly NSFW, which could leave every feed empty. Cover NSFW media and Cover violent media stay, as do the permanent content filter and Hide NSFW in recents.
+
+
 ## [229-Ankerite] - 2026-12-01
 
 ### Added
@@ -3470,7 +3482,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v229-Ankerite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v230-Anorthite...HEAD
+[230-Anorthite]: https://github.com/Defuuls/Orbin/compare/v229-Ankerite...v230-Anorthite
 [229-Ankerite]: https://github.com/Defuuls/Orbin/compare/v228-Anhydrite...v229-Ankerite
 [228-Anhydrite]: https://github.com/Defuuls/Orbin/compare/v227-Anglesite...v228-Anhydrite
 [227-Anglesite]: https://github.com/Defuuls/Orbin/compare/v226-Andradite...v227-Anglesite

@@ -4,9 +4,9 @@ Privacy-focused, read-only **Android & iOS imageboard browser** built with Kotli
 
 [Website](https://defuuls.github.io/Orbin/) · [Architecture](docs/architecture/README.md) · [Developer Guide](docs/wiki/Developer-Guide.md) · [Upgrade Summary](docs/upgrade-summary.md) · [iOS Build](docs/ios.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [License](LICENSE)
 
-**Current release:** [229 — Ankerite](https://github.com/Defuuls/Orbin/releases/tag/v229-Ankerite)
+**Current release:** [230 — Anorthite](https://github.com/Defuuls/Orbin/releases/tag/v230-Anorthite)
 
-**What's new in 229:** iPad split-view navigation, board about sheet, swipe-to-return refinements and iOS native viewer parity.
+**What's new in 230:** The iOS reader shows content again, explains failed loads, and NSFW hiding is gone.
 
 ![Orbin on Android and iOS, side by side](docs/assets/orbin-hero-screenshot.svg)
 
