@@ -1,25 +1,29 @@
-# Orbin 230 - Anorthite
+# Orbin 231 - Anthophyllite
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 230
-codename = "Anorthite"
-version_code = 248
+number = 231
+codename = "Anthophyllite"
+version_code = 249
 
-highlight = "The iOS reader shows content again, explains failed loads, and NSFW hiding is gone."
+highlight = "iOS builds cleanly for TestFlight, starred boards fill Home, and security and privacy are hardened across Android and iOS."
 
 summary = [
-  "bump Orbin to 230-Anorthite / versionCode 248",
-  "iOS native reader loads sites in parallel, explains failures and builds Library from your saves",
-  "remove NSFW hiding on both platforms",
+  "bump Orbin to 231-Anthophyllite / versionCode 249",
+  "fix iOS TestFlight archive build and fill Home from starred boards (#1011, #1013)",
+  "persist iOS display preferences and harden Strict DNS, clipboard, and history privacy (#1009, #1012)",
 ]
 
 [changelog]
-Fixed = [
-  "Android: the fullscreen media viewer's mute toggle works again, and the viewer uses the Material 3 layout.",
-  "iOS native reader: Posts and Boards load every site at once and show each as it arrives, with a spinner while loading. When a site fails, the reason shows with a Try again button instead of a blank screen. A network failure also explains Orbin's encrypted DNS requirement. Boards has pull to refresh.",
-  "iOS native reader: Library shows Watched, Saved and History from your bookmarks and reading history.",
+Added = [
+  "iOS: persisted native display preferences (`iosCompactPosts`, `iosLargeCards`, `iosCommentTheme`, `iosTextSize`) in `AppSettings` and `SettingsStore` for JSON backup and iCloud sync continuity, and updated `docs/upgrade-summary.md` (#1009).",
 ]
-Removed = [
-  "iOS: the legacy Compose interface and the Native iOS reader setting. The native reader is the only iOS interface.",
-  "NSFW hiding on both platforms: the Hide NSFW boards and Reveal NSFW each session settings, and the onboarding switch. A fresh install no longer hides NSFW boards. Boards whose details fail to load are no longer hidden as possibly NSFW, which could leave every feed empty. Cover NSFW media and Cover violent media stay, as do the permanent content filter and Hide NSFW in recents.",
+Fixed = [
+  "iOS: unwrapped `KotlinBoolean` callbacks (`amoled`, `compact`, `large`) with `.boolValue` in `NativeRootView.swift` so the Release/TestFlight archive compiles cleanly (#1011, superseding #1010).",
+  "iOS: included starred boards alongside followed boards in `nativeFeedBoards` so Home populates on fresh installs, updated Jump Bar copy, and updated `StartupSmokeTests` for the native first run (#1013).",
+]
+Security = [
+  "iOS & Android Strict DNS: gated `ReaderUriHandler`, `NativeUiLinks.open`, and `OrbinUriHandler.openUri` on `allowsSystemNetworkFeatures` so links do not bypass Strict Encrypted DNS; hardened `FourchanWebSearch` WebView settings (`MIXED_CONTENT_NEVER_ALLOW`, `safeBrowsingEnabled`, third-party cookies disabled, `LinkPolicy.sanitize`) (#1012).",
+  "Privacy & History: enforced `saveBrowsingHistory = false` in `SessionThreadMemoryRepository` so disabling browsing history clears and skips persistent/session thread memory writes (#1012).",
+  "Clipboard & Media: enabled `UIPasteboardOptionLocalOnly` with 60s expiration in iOS `copyToClipboard` and `nativeCopyLocalOnly`; marked Android clipboard writes `EXTRA_IS_SENSITIVE` and auto-cleared fallback URL copies; stripped container metadata (`-map_metadata -1`) during iOS WebM-to-MP4 conversion (#1012).",
+  "Storage, Clearing & CI: used `WKWebsiteDataStore.nonPersistentDataStore()` for iOS in-app browsing, excluded `Documents/Orbin/Threads` from iCloud backups with file protection, completed iOS/Android activity and locked-exit cache clearing, hardened TLS bootstrap/redirect checks and `//` href filtering, silenced release logs in `:browser`, and removed persisted git credentials from CI workflows (#1012).",
 ]
