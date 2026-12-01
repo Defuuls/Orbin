@@ -225,7 +225,6 @@ ALLOWED_TOP_LEVEL_MARKDOWN = frozenset({
     "CONTRIBUTING.md",
     "PRIVACY.md",
     "README.md",
-    "REMAINING_PHASE3.md",
     "SECURITY.md",
 })
 # All-caps markdown names already used in the tree. A tracked file whose
@@ -237,7 +236,6 @@ ALLOWED_CAPS_MARKDOWN = frozenset({
     "IMPLEMENTATION.md",
     "PRIVACY.md",
     "README.md",
-    "REMAINING_PHASE3.md",
     "SECURITY.md",
 })
 CAPS_MARKDOWN = re.compile(r"^[A-Z0-9_-]+\.md$")

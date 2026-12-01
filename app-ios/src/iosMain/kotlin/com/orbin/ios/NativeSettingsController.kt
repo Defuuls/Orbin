@@ -3,6 +3,7 @@ package com.orbin.ios
 import com.orbin.core.model.AppSettings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import platform.Foundation.NSUserDefaults
 
 /**
  * Swift bridge for the native interface's Settings tab: publishes every shared setting as
@@ -55,6 +56,9 @@ object NativeSettingsController {
     fun toggle(id: String) {
         val settings = latest ?: return
         if (actions.activate(id, settings)) {
+            if (id == SettingIds.CLEAR_ACTIVITY && !actions.clearArmed) {
+                NSUserDefaults.standardUserDefaults.removeObjectForKey("orbin.native.hiddenThreads")
+            }
             Haptics.light()
             publish()
         }

@@ -218,3 +218,12 @@ private final class NativeSentinelScrollView: UIScrollView {
         return nil
     }
 }
+
+/// Copies text to the device pasteboard without syncing to nearby devices via Universal Clipboard.
+func nativeCopyLocalOnly(_ text: String?) {
+    guard let text, !text.isEmpty else { return }
+    UIPasteboard.general.setItems(
+        [["public.utf8-plain-text": text]],
+        options: [.localOnly: true]
+    )
+}

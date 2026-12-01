@@ -475,7 +475,9 @@ fun GalleryScreen(
                     onShowMediaFilter = { filterMenu = true },
                     onFileInfo = { fileInfo = it },
                     onImageSearch =
-                        if (!attachment.isSpoiler || revealedSources[attachment.sourceUrl] == true) {
+                        if (!settings.strictDohEnabled &&
+                            (!attachment.isSpoiler || revealedSources[attachment.sourceUrl] == true)
+                        ) {
                             mediaSearchTarget(
                                 attachment.sourceUrl,
                                 attachment.thumbnailUrl,
