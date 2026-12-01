@@ -6,6 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -14,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,14 +36,14 @@ import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.PlaybackSettings
 import com.orbin.media.image.OrbinAsyncImage
 import com.orbin.media.image.ZoomableImage
+import com.orbin.media.video.SessionAudio
 import com.orbin.media.video.VideoPlayer
 import com.orbin.uinext.components.NextConfirmDialog
-import com.orbin.uinext.components.ReaderMediaClose
-import com.orbin.uinext.components.ReaderMediaTitle
-import com.orbin.uinext.components.ReaderMediaToolbar
 import com.orbin.uinext.screens.SavedMediaItem
 import com.orbin.uinext.screens.SavedMediaKind
 import com.orbin.uinext.screens.SavedMediaLibraryScreen
+import com.orbin.uisync.components.SyncMediaAction
+import com.orbin.uisync.components.SyncMediaTopBar
 import java.io.File
 
 /** Android's owned-file adapter. It never falls back to a saved record's remote source URL. */
@@ -142,6 +146,7 @@ private fun LocalLibraryThumbnail(
     }
 }
 
+@Suppress("LongMethod")
 @Composable
 private fun LocalSavedMediaViewer(
     saved: SavedMediaLocalFile,
@@ -149,6 +154,9 @@ private fun LocalSavedMediaViewer(
     onClose: () -> Unit,
 ) {
     val uri = remember(saved.file) { saved.file.toURI().toString() }
+    var viewerMuted by rememberSaveable(playback.startMuted) {
+        mutableStateOf(playback.startMuted && SessionAudio.muted)
+    }
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -160,8 +168,12 @@ private fun LocalSavedMediaViewer(
                         uri,
                         Modifier.fillMaxSize(),
                         autoPlay = playback.autoplay,
-                        muted = playback.startMuted,
+                        muted = viewerMuted,
                         loop = playback.loopVideos,
+                        onMuteIntentChange = {
+                            viewerMuted = it
+                            SessionAudio.muted = it
+                        },
                     )
                 MediaType.IMAGE, MediaType.ANIMATED_IMAGE ->
                     ZoomableImage(
@@ -176,9 +188,28 @@ private fun LocalSavedMediaViewer(
                         modifier = Modifier.align(Alignment.Center).padding(24.dp),
                     )
             }
-            ReaderMediaToolbar(Modifier.align(Alignment.TopCenter)) {
-                ReaderMediaClose("Close saved media", onClose)
-                ReaderMediaTitle(saved.record.fileName, "Saved on this device", Modifier.weight(1f))
+            SyncMediaTopBar(
+                filename = saved.record.fileName,
+                position = "Saved on this device",
+                closeLabel = "Close saved media",
+                onClose = onClose,
+                modifier = Modifier.align(Alignment.TopCenter),
+            ) {
+                if (saved.record.mediaType == MediaType.VIDEO || saved.record.mediaType == MediaType.AUDIO) {
+                    SyncMediaAction(
+                        imageVector =
+                            if (viewerMuted) {
+                                Icons.AutoMirrored.Filled.VolumeOff
+                            } else {
+                                Icons.AutoMirrored.Filled.VolumeUp
+                            },
+                        label = if (viewerMuted) "Unmute" else "Mute",
+                        onClick = {
+                            viewerMuted = !viewerMuted
+                            SessionAudio.muted = viewerMuted
+                        },
+                    )
+                }
             }
         }
     }
