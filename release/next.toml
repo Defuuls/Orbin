@@ -1,27 +1,25 @@
-# Orbin 229 - Ankerite
+# Orbin 230 - Anorthite
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 229
-codename = "Ankerite"
-version_code = 247
+number = 230
+codename = "Anorthite"
+version_code = 248
 
-highlight = "iPad split-view navigation, board about sheet, swipe-to-return refinements and iOS native viewer parity."
+highlight = "The iOS reader shows content again, explains failed loads, and NSFW hiding is gone."
 
 summary = [
-  "bump Orbin to 229-Ankerite / versionCode 247",
-  "iOS native reader iPad split-view layout, media viewer and thread view parity",
-  "Android board about sheet, Sync navigation and swipe-to-return refinements",
+  "bump Orbin to 230-Anorthite / versionCode 248",
+  "iOS native reader loads sites in parallel, explains failures and builds Library from your saves",
+  "remove NSFW hiding on both platforms",
 ]
 
 [changelog]
-Added = [
-  "Android: board about sheet (`BoardAboutSheet`), plus expanded Sync navigation and floating action sheet controls.",
-  "iOS native reader: iPad `NavigationSplitView` sidebar layout and scene-restored thread selection.",
-]
-Changed = [
-  "Android: refined `SwipeToReturn` gesture handling and thread/board navigation ergonomics.",
-  "iOS native reader: enhanced `NativeMediaViewer` and `NativeThreadView` parity across media and thread interactions.",
-]
 Fixed = [
-  "iOS: fixed `List` sidebar selection binding in `NativeRootView` for Release archive builds.",
+  "Android: the fullscreen media viewer's mute toggle works again, and the viewer uses the Material 3 layout.",
+  "iOS native reader: Posts and Boards load every site at once and show each as it arrives, with a spinner while loading. When a site fails, the reason shows with a Try again button instead of a blank screen. A network failure also explains Orbin's encrypted DNS requirement. Boards has pull to refresh.",
+  "iOS native reader: Library shows Watched, Saved and History from your bookmarks and reading history.",
+]
+Removed = [
+  "iOS: the legacy Compose interface and the Native iOS reader setting. The native reader is the only iOS interface.",
+  "NSFW hiding on both platforms: the Hide NSFW boards and Reveal NSFW each session settings, and the onboarding switch. A fresh install no longer hides NSFW boards. Boards whose details fail to load are no longer hidden as possibly NSFW, which could leave every feed empty. Cover NSFW media and Cover violent media stay, as do the permanent content filter and Hide NSFW in recents.",
 ]

@@ -6,13 +6,6 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
-### Fixed
-- iOS native reader: Posts and Boards load every site at once and show each as it arrives, with a spinner while loading. When a site fails, the reason shows with a Try again button instead of a blank screen. A network failure also explains Orbin's encrypted DNS requirement. Boards has pull to refresh.
-- iOS native reader: Library shows Watched, Saved and History from your bookmarks and reading history.
-
-### Removed
-- NSFW hiding on both platforms: the Hide NSFW boards and Reveal NSFW each session settings, and the onboarding switch. A fresh install no longer hides NSFW boards. Boards whose details fail to load are no longer hidden as possibly NSFW, which could leave every feed empty. Cover NSFW media and Cover violent media stay, as do the permanent content filter and Hide NSFW in recents.
-
 ## [229-Ankerite] - 2026-12-01
 
 ### Added
