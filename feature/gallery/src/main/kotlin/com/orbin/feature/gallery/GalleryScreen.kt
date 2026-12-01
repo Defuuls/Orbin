@@ -1,6 +1,9 @@
 package com.orbin.feature.gallery
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +23,10 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -82,6 +88,7 @@ import com.orbin.uinext.components.readerMediaSwipeToClose
 import com.orbin.uinext.tokens.OrbinType
 import com.orbin.uinext.tokens.ReaderSize
 import com.orbin.uisync.components.SyncMediaAction
+import com.orbin.uisync.components.SyncMediaBottomActions
 import com.orbin.uisync.components.SyncMediaTopBar
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -105,6 +112,7 @@ fun GalleryScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val preloadsNeighbourImages by viewModel.preloadsNeighbourImages.collectAsStateWithLifecycle()
     var detailsOpen by rememberSaveable { mutableStateOf(false) }
+    var chromeVisible by rememberSaveable { mutableStateOf(true) }
     val playback = remember(settings) { viewModel.playbackSettings() }
     var playbackSpeed by rememberSaveable { mutableFloatStateOf(1f) }
     var viewerMuted by remember(playback.startMuted) {
@@ -286,6 +294,7 @@ fun GalleryScreen(
                                     loop = playback.loopVideos && !settings.fullscreenAutoAdvance,
                                     active = true,
                                     playbackSpeed = playbackSpeed,
+                                    onControlsToggle = { chromeVisible = it },
                                     onMuteIntentChange = {
                                         viewerMuted = it
                                         SessionAudio.muted = it
@@ -325,6 +334,7 @@ fun GalleryScreen(
                                 modifier = Modifier.fillMaxSize(),
                                 placeholderUrl = item.thumbnailUrl,
                                 active = isActive || (preloadsNeighbourImages && isNear),
+                                onTap = { chromeVisible = !chromeVisible },
                                 onLongPress = { actionsFor = item },
                                 onDoubleTapSave = { save(item) },
                             )
@@ -333,10 +343,14 @@ fun GalleryScreen(
                 }
             }
 
-            Box(
-                Modifier.align(Alignment.TopCenter).fillMaxWidth().onSizeChanged {
-                    toolbarHeight = with(density) { it.height.toDp() }
-                },
+            AnimatedVisibility(
+                visible = chromeVisible,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier =
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth().onSizeChanged {
+                        toolbarHeight = with(density) { it.height.toDp() }
+                    },
             ) {
                 val currentItem = media[currentIndex]
                 SyncMediaTopBar(
@@ -386,6 +400,40 @@ fun GalleryScreen(
 
             if (!waitingForRestoredPage) {
                 val currentItem = media[currentIndex]
+                AnimatedVisibility(
+                    visible = chromeVisible && !hasTransport && !detailsOpen,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                ) {
+                    SyncMediaBottomActions {
+                        SyncMediaAction(
+                            imageVector = Icons.Filled.FileDownload,
+                            label = downloadLabel,
+                            onClick = { save(currentItem) },
+                        )
+                        SyncMediaAction(
+                            imageVector = Icons.Filled.Share,
+                            label = "Share",
+                            onClick = {
+                                scope.launch {
+                                    viewModel.copyImage(currentItem.sourceUrl)
+                                    haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                                }
+                            },
+                        )
+                        SyncMediaAction(
+                            imageVector = Icons.Filled.OpenInBrowser,
+                            label = "Open in browser",
+                            onClick = { uriHandler.openUri(currentItem.sourceUrl) },
+                        )
+                        SyncMediaAction(
+                            imageVector = Icons.Filled.Info,
+                            label = "Details",
+                            onClick = { fileInfo = currentItem },
+                        )
+                    }
+                }
                 MediaDetailsPanel(
                     info =
                         MediaFileInfo(
@@ -399,8 +447,8 @@ fun GalleryScreen(
                     position = "${currentIndex + 1}/${media.size}",
                     open = detailsOpen,
                     onOpenChange = { detailsOpen = it },
-                    // Clear of a clip's seek bar and buttons.
-                    bottomInset = if (hasTransport) DETAILS_ABOVE_TRANSPORT else 0.dp,
+                    // Clear of a clip's seek bar or the image action bar.
+                    bottomInset = if (chromeVisible) DETAILS_ABOVE_TRANSPORT else 0.dp,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
