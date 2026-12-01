@@ -282,7 +282,7 @@ internal object LynxChanCommentParser {
                 trimmed.any { it.isISOControl() || it.isWhitespace() } ||
                 UNSAFE_LINK_SCHEMES.any { trimmed.lowercase().startsWith(it) }
         if (invalid) return null
-        if (trimmed.startsWith("/")) return trimmed
+        if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed
 
         val scheme = UriParts.parse(trimmed)?.scheme?.lowercase()
         return trimmed.takeIf { scheme in SAFE_LINK_SCHEMES }

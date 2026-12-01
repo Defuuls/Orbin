@@ -33,6 +33,13 @@ final class OrbinImageLoader: ObservableObject {
     private static let cache: NSCache<NSURL, UIImage> = {
         let cache = NSCache<NSURL, UIImage>()
         cache.countLimit = 120
+        NotificationCenter.default.addObserver(
+            forName: NSNotification.Name("OrbinClearNativeCaches"),
+            object: nil,
+            queue: .main
+        ) { _ in
+            cache.removeAllObjects()
+        }
         return cache
     }()
 

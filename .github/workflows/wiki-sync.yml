@@ -10,8 +10,7 @@ on:
       - 'docs/wiki/**'
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: wiki-sync
@@ -21,6 +20,8 @@ jobs:
   sync:
     name: Publish docs/wiki to the GitHub wiki
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,7 +33,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          git clone "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" /tmp/wiki
+          auth=$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 -w0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" \
+            clone "https://github.com/${GITHUB_REPOSITORY}.wiki.git" /tmp/wiki
           rsync -a --delete --exclude '.git' docs/wiki/ /tmp/wiki/
           cd /tmp/wiki
           git config user.name "github-actions[bot]"
@@ -43,4 +46,4 @@ jobs:
             exit 0
           fi
           git commit -m "Sync wiki from docs/wiki @ ${GITHUB_SHA}"
-          git push
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" push

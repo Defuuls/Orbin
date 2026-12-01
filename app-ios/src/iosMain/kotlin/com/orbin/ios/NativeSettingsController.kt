@@ -106,6 +106,13 @@ object NativeSettingsController {
         if (actions.activate(id, settings)) {
             if (id == SettingIds.CLEAR_ACTIVITY && !actions.clearArmed) {
                 NSUserDefaults.standardUserDefaults.removeObjectForKey("orbin.native.hiddenThreads")
+                NSUserDefaults.standardUserDefaults.removeObjectForKey("orbin.native.selectedThreadId")
+                NativeUiThreads.clear()
+                platform.Foundation.NSNotificationCenter.defaultCenter.postNotificationName(
+                    "OrbinClearNativeCaches",
+                    `object` = null,
+                )
+                AppGraph.scope.launch { clearNativeVideoCache() }
             }
             Haptics.light()
             publish()

@@ -546,7 +546,9 @@ private fun LoadedThread(
                                     id.toLongOrNull()?.let(viewModel::expandToPost)
                                     scrollTarget = id
                                 },
-                                onLinkClick = { link -> uriHandler.openUri(link) },
+                                onLinkClick = { link ->
+                                    com.orbin.domain.link.LinkPolicy.sanitize(link)?.let(uriHandler::openUri)
+                                },
                             )
                         }
                     },
@@ -577,11 +579,13 @@ private fun LoadedThread(
                     },
                     onReload = viewModel::refresh,
                     onOpenBrowser =
-                        viewModel.threadWebUrl?.let { url ->
-                            {
-                                uriHandler.openUri(url)
-                            }
-                        },
+                        viewModel.threadWebUrl
+                            ?.let { com.orbin.domain.link.LinkPolicy.sanitize(it) }
+                            ?.let { url ->
+                                {
+                                    uriHandler.openUri(url)
+                                }
+                            },
                     onPostReference = { id ->
                         id.toLongOrNull()?.let(viewModel::expandToPost)
                         scrollTarget = id

@@ -59,6 +59,9 @@ class OrbinApplication :
                 .build()
 
     override fun onCreate() {
+        if (!BuildConfig.DEBUG) {
+            Logger.setLogWriters(emptyList())
+        }
         // The in-app browser's process (see InAppBrowser) gets its own WebView data directory and
         // nothing else: no workers, no download queue, no settings store, and above all not the
         // startup wipe below, which would delete the reader's live search data from under it.
@@ -71,8 +74,6 @@ class OrbinApplication :
         super.onCreate()
         if (BuildConfig.DEBUG) {
             Logger.d(tag = "OrbinApplication") { "Debug build initialized" }
-        } else {
-            Logger.setLogWriters(emptyList())
         }
 
         // Before anything else that could throw: an uncaught exception during startup is exactly

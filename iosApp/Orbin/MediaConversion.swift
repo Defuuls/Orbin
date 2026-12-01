@@ -131,6 +131,7 @@ final class OrbinMediaConverter {
                 "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
                 "-protocol_whitelist", "file,pipe",
                 "-f", Self.inputFormat, "-codec_whitelist", Self.inputCodecs, "-i", stagedInput.path,
+                "-map_metadata", "-1",
                 "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn",
                 "-vf", "crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0",
                 "-c:v", "h264_videotoolbox", "-allow_sw", "1", "-b:v", String(bitrate),

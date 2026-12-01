@@ -224,6 +224,7 @@ object NativeUiLinks {
             inAppAvailable = supportsInAppBrowser,
             openInApp = ::presentBrowser,
             external = system,
+            allowsSystemNetworkFeatures = { NativeUiSettings.current.allowsSystemNetworkFeatures },
         ).openUri(url)
     }
 
@@ -283,4 +284,8 @@ internal object NativeUiThreads {
     }
 
     fun get(key: ThreadKey): Thread? = threads.value[key]
+
+    fun clear() {
+        threads.value = emptyMap()
+    }
 }

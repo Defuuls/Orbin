@@ -265,14 +265,16 @@ object VichanCommentParser {
             when {
                 scheme == null ->
                     trimmed.takeIf {
-                        it.startsWith("#") || it.startsWith("/") || it.startsWith(".") || it.startsWith("?")
+                        !it.startsWith("//") &&
+                            (it.startsWith("#") || it.startsWith("/") || it.startsWith(".") || it.startsWith("?"))
                     }
 
                 scheme in SAFE_LINK_SCHEMES -> trimmed
                 else -> null
             }
         } ?: trimmed.takeIf {
-            it.startsWith("#") || it.startsWith("/") || it.startsWith(".") || it.startsWith("?")
+            !it.startsWith("//") &&
+                (it.startsWith("#") || it.startsWith("/") || it.startsWith(".") || it.startsWith("?"))
         }
     }
 

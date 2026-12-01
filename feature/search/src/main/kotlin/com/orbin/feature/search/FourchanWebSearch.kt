@@ -98,7 +98,10 @@ internal fun FourchanWebSearch(
         canLoadMore = state.nextOffset != null && !state.loading,
         onLoadMore = session::more,
         error = state.error,
-        onOpenBrowser = state.requestUrl?.let { url -> { uriHandler.openUri(url) } },
+        onOpenBrowser =
+            state.requestUrl
+                ?.let { com.orbin.domain.link.LinkPolicy.sanitize(it) }
+                ?.let { url -> { uriHandler.openUri(url) } },
     ) { modifier ->
         AndroidView(modifier = modifier, factory = {
             (browser.view.parent as? ViewGroup)?.removeView(browser.view)
@@ -129,8 +132,11 @@ internal class RetainedSearchBrowser(
             settings.domStorageEnabled = true
             settings.allowFileAccess = false
             settings.allowContentAccess = false
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.safeBrowsingEnabled = true
             settings.cacheMode = WebSettings.LOAD_NO_CACHE
             settings.javaScriptCanOpenWindowsAutomatically = false
+            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
             webViewClient =
                 object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(

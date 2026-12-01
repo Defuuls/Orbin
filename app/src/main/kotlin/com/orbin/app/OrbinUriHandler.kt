@@ -28,6 +28,7 @@ internal class OrbinUriHandler(
 ) : UriHandler {
     override fun openUri(uri: String) {
         val current = settings()
+        if (!current.allowsSystemNetworkFeatures) return
         when (val route = LinkPolicy.route(uri, current.openLinksInApp, inAppAvailable = true)) {
             is LinkRoute.InApp -> if (!openInApp(route.url, current)) openExternal(route.url)
             is LinkRoute.External -> openExternal(route.url)

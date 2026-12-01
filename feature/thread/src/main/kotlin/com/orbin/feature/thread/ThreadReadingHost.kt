@@ -132,7 +132,14 @@ internal fun ThreadReadingSettings.toStyle(): ThreadReadingStyle =
 
 private fun Context.copyToClipboard(text: String) {
     if (text.isBlank()) return
-    getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Orbin post", text))
+    val clip = ClipData.newPlainText("Orbin post", text)
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+        clip.description.extras =
+            android.os.PersistableBundle().apply {
+                putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+    }
+    getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
 }
 
 private fun Context.sharePost(text: String) {

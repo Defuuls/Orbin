@@ -65,7 +65,7 @@ internal actual suspend fun clearInAppBrowserData() =
  */
 private fun browserViewConfiguration(): WKWebViewConfiguration =
     WKWebViewConfiguration().apply {
-        websiteDataStore = browserWebsiteData
+        websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore()
         allowsInlineMediaPlayback = true
         mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeAll
         preferences.javaScriptCanOpenWindowsAutomatically = false

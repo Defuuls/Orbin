@@ -106,6 +106,7 @@ fun OrbinApp(
                 inAppAvailable = supportsInAppBrowser,
                 openInApp = browser::openWebPage,
                 external = systemLinks,
+                allowsSystemNetworkFeatures = { browser.settings.current.value.allowsSystemNetworkFeatures },
             )
         }
     CompositionLocalProvider(LocalUriHandler provides links) {

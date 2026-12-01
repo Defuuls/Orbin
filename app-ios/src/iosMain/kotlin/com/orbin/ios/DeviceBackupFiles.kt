@@ -50,6 +50,16 @@ class DeviceBackupFiles : BackupFiles {
             }
         val file = NSURL.fileURLWithPath(NSTemporaryDirectory() + safeName)
         if (!contents.encodeToByteArray().toNSData().writeToURL(file, atomically = true)) return false
+        file.path?.let { path ->
+            NSFileManager.defaultManager.setAttributes(
+                mapOf<Any?, Any?>(
+                    platform.Foundation.NSFileProtectionKey to
+                        platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication,
+                ),
+                ofItemAtPath = path,
+                error = null,
+            )
+        }
         return shareUrl(file, deleteAfter = true)
     }
 
