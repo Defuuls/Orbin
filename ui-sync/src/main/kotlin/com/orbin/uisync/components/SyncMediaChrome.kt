@@ -116,11 +116,46 @@ fun SyncMediaAction(
     }
 }
 
+/**
+ * Sync for Reddit Material 3 Expressive bottom action bar for still images and GIFs in the
+ * full-screen viewer.
+ */
+@Composable
+fun SyncMediaBottomActions(
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .background(SyncMediaBottomScrim)
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+            ).padding(horizontal = 8.dp, vertical = 8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+    }
+}
+
 private val SyncMediaTopScrim =
     Brush.verticalGradient(
         listOf(
             Color.Black.copy(alpha = 0.74f),
             Color.Black.copy(alpha = 0.36f),
             Color.Transparent,
+        ),
+    )
+
+private val SyncMediaBottomScrim =
+    Brush.verticalGradient(
+        listOf(
+            Color.Transparent,
+            Color.Black.copy(alpha = 0.36f),
+            Color.Black.copy(alpha = 0.74f),
         ),
     )
