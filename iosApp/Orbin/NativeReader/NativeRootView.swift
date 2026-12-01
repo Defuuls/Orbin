@@ -181,14 +181,16 @@ struct NativeRootView: View {
             NativeSettingsController.shared.observeAppearance { theme, amoled, accent in
                 DispatchQueue.main.async {
                     themeModeName = theme
-                    amoledEnabled = amoled
+                    amoledEnabled = amoled.boolValue
                     accentThemeName = accent
                 }
             }
             NativeSettingsController.shared.observeDisplay { compact, large, commentTheme, size in
                 DispatchQueue.main.async {
-                    if compactMode != compact { compactMode = compact }
-                    if largeCards != large { largeCards = large }
+                    let compactBool = compact.boolValue
+                    let largeBool = large.boolValue
+                    if compactMode != compactBool { compactMode = compactBool }
+                    if largeCards != largeBool { largeCards = largeBool }
                     if commentThemeId != commentTheme { commentThemeId = commentTheme }
                     if textSize != size { textSize = size }
                 }
