@@ -1,31 +1,27 @@
-# Orbin 228 - Anhydrite
+# Orbin 229 - Ankerite
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 228
-codename = "Anhydrite"
-version_code = 246
+number = 229
+codename = "Ankerite"
+version_code = 247
 
-highlight = "Android reply swipes, live refresh, volume-key navigation, Sync-style reader settings, media viewer details and iOS Jump Bar."
+highlight = "iPad split-view navigation, board about sheet, swipe-to-return refinements and iOS native viewer parity."
 
 summary = [
-  "bump Orbin to 228-Anhydrite / versionCode 246",
-  "Android reply swipes, new-reply highlights, OP badges, indent colors, quote previews, volume keys and live refresh",
-  "Android Sync-style reader settings, media viewer details panel, tinted background and one-finger zoom",
-  "iOS native reader swipes, context menus, swipe-to-go-back, status-bar scroll-to-top and Jump Bar",
+  "bump Orbin to 229-Ankerite / versionCode 247",
+  "iOS native reader iPad split-view layout, media viewer and thread view parity",
+  "Android board about sheet, Sync navigation and swipe-to-return refinements",
 ]
 
 [changelog]
 Added = [
-  "Android: reply swipes, new-reply highlighting, OP badges, colorful thread indent guides, reply filters, inline quote previews, volume-key navigation and live thread refresh.",
-  "Android: remaining Sync-style reader settings (General, Feed layout, Posts, Filters, History, Link handling and Animations), saved under `android_reader_settings`.",
-  "Android: media viewer Details handle (name, format, size and position), tinted media background, one-finger double-tap zoom, pinch-zoomable clips and separate thumbnail/image/clip preload settings.",
-  "Android: post card peek-on-long-press, muted card autoplay, mark-read-on-scroll, sticky/closed/archived status marks and Share as image.",
-  "iOS native reader: separate post and reply swipes, long-press context menus, Swipe Anywhere to Go Back, status-bar tap to scroll to top/back and the Jump Bar (Cmd-L).",
+  "Android: board about sheet (`BoardAboutSheet`), plus expanded Sync navigation and floating action sheet controls.",
+  "iOS native reader: iPad `NavigationSplitView` sidebar layout and scene-restored thread selection.",
 ]
 Changed = [
-  "Shared swipe and long-press action model in `:core:model` (`SwipeActions.kt`) supporting both iOS edge swipes and Android sequential swipes.",
-  "Android reader theme and font configuration unified under `ReaderTheme` with timer-based night mode, custom accent color picker and shareable themes.",
+  "Android: refined `SwipeToReturn` gesture handling and thread/board navigation ergonomics.",
+  "iOS native reader: enhanced `NativeMediaViewer` and `NativeThreadView` parity across media and thread interactions.",
 ]
 Fixed = [
-  "Android: post swipe animation state, lint checks and settings registry tests across all reader preference groups.",
+  "iOS: fixed `List` sidebar selection binding in `NativeRootView` for Release archive builds.",
 ]

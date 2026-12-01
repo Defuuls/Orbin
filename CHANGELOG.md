@@ -6,6 +6,20 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [229-Ankerite] - 2026-12-01
+
+### Added
+- Android: board about sheet (`BoardAboutSheet`), plus expanded Sync navigation and floating action sheet controls.
+- iOS native reader: iPad `NavigationSplitView` sidebar layout and scene-restored thread selection.
+
+### Changed
+- Android: refined `SwipeToReturn` gesture handling and thread/board navigation ergonomics.
+- iOS native reader: enhanced `NativeMediaViewer` and `NativeThreadView` parity across media and thread interactions.
+
+### Fixed
+- iOS: fixed `List` sidebar selection binding in `NativeRootView` for Release archive builds.
+
+
 ## [228-Anhydrite] - 2026-11-30
 
 ### Added
@@ -3456,7 +3470,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v228-Anhydrite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v229-Ankerite...HEAD
+[229-Ankerite]: https://github.com/Defuuls/Orbin/compare/v228-Anhydrite...v229-Ankerite
 [228-Anhydrite]: https://github.com/Defuuls/Orbin/compare/v227-Anglesite...v228-Anhydrite
 [227-Anglesite]: https://github.com/Defuuls/Orbin/compare/v226-Andradite...v227-Anglesite
 [226-Andradite]: https://github.com/Defuuls/Orbin/compare/v225-Andesine...v226-Andradite
