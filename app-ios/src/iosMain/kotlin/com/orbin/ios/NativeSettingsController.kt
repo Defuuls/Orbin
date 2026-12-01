@@ -55,6 +55,9 @@ object NativeSettingsController {
     fun toggle(id: String) {
         val settings = latest ?: return
         if (actions.activate(id, settings)) {
+            if (id == SettingIds.CLEAR_ACTIVITY && !actions.clearArmed) {
+                platform.Foundation.NSUserDefaults.standardUserDefaults.removeObjectForKey("orbin.native.hiddenThreads")
+            }
             Haptics.light()
             publish()
         }

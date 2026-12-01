@@ -90,13 +90,21 @@ struct NativeRootView: View {
     // Kept across launches in the app's own defaults; the shared settings store has no rows for these yet.
     @AppStorage("orbin.native.commentTheme") private var commentThemeId: String = NativeCommentTheme.rainbow.id
     @AppStorage("orbin.native.compactMode") private var compactMode: Bool = false
+    @AppStorage("orbin.native.largeCards") private var largeCards: Bool = false
     @AppStorage("orbin.native.hiddenThreads") private var hiddenThreadIds: String = ""
     @State private var sortOrder: NativeSortOrder = .recent
     @State private var librarySection: NativeLibrarySection = .watched
-    @AppStorage("orbin.native.amoled") private var amoledMode: Bool = false
     @AppStorage("orbin.native.textSize") private var textSize: String = "Normal"
-    @AppStorage("orbin.native.darkSchedule") private var darkSchedule: String = "System"
     @AppStorage("orbin.native.appIcon") private var appIcon: String = "Default"
+
+    private var nativeDynamicTypeSize: DynamicTypeSize {
+        switch textSize {
+        case "Small": return .small
+        case "Large": return .large
+        case "Extra Large": return .xLarge
+        default: return .medium
+        }
+    }
 
     private var commentTheme: NativeCommentTheme {
         [NativeCommentTheme.rainbow, .ocean, .forest, .monochrome].first { $0.id == commentThemeId } ?? .rainbow
@@ -130,6 +138,7 @@ struct NativeRootView: View {
                 phoneLayout
             }
         }
+        .dynamicTypeSize(nativeDynamicTypeSize)
         .background { keyboardShortcuts }
         .onAppear {
             loadInitialData()
@@ -621,9 +630,9 @@ struct NativeRootView: View {
             if let link = post.webUrl, let url = URL(string: link) { items.append(url) }
             nativePresentShare(items)
         case "COPY_LINK":
-            UIPasteboard.general.string = post.webUrl
+            nativeCopyLocalOnly(post.webUrl)
         case "COPY_TEXT":
-            UIPasteboard.general.string = post.excerpt.isEmpty ? post.title : "\(post.title)\n\n\(post.excerpt)"
+            nativeCopyLocalOnly(post.excerpt.isEmpty ? post.title : "\(post.title)\n\n\(post.excerpt)")
         case "OPEN_IN_BROWSER":
             guard let link = post.webUrl else { return }
             NativeUiLinks.shared.open(url: link)
@@ -686,6 +695,7 @@ private struct NativeFeedListView: View {
     let onExecuteAction: (String, NativeGestureAction) -> Void
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @AppStorage("orbin.native.largeCards") private var largeCards: Bool = false
 
     var body: some View {
         Group {
@@ -874,23 +884,41 @@ private struct NativeFeedListView: View {
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }
-                HStack(alignment: .top, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(post.title)
-                            .font(.body.weight(.semibold))
-                            .lineLimit(3)
-                        if !post.excerpt.isEmpty {
-                            Text(post.excerpt)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
-                        }
-                    }
-                    Spacer(minLength: 0)
+                if largeCards {
+                    Text(post.title)
+                        .font(.body.weight(.semibold))
+                        .lineLimit(3)
                     if post.thumbnailUrl != nil {
                         NativeFeedThumbnail(url: post.thumbnailUrl)
-                            .frame(width: 72, height: 72)
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 196)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    if !post.excerpt.isEmpty {
+                        Text(post.excerpt)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(post.title)
+                                .font(.body.weight(.semibold))
+                                .lineLimit(3)
+                            if !post.excerpt.isEmpty {
+                                Text(post.excerpt)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        if post.thumbnailUrl != nil {
+                            NativeFeedThumbnail(url: post.thumbnailUrl)
+                                .frame(width: 72, height: 72)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
                     }
                 }
                 HStack(spacing: 16) {
@@ -915,6 +943,7 @@ private struct NativeSettingsView: View {
     let revision: Int
     @Binding var commentTheme: NativeCommentTheme
     @Binding var compactMode: Bool
+    @AppStorage("orbin.native.largeCards") private var largeCards: Bool = false
     @AppStorage("orbin.native.textSize") private var textSize: String = "Normal"
     @AppStorage("orbin.native.appIcon") private var appIcon: String = "Default"
     @State private var sharedSections: [NativeSettingSection] = []
@@ -1027,6 +1056,9 @@ private struct NativeSettingsView: View {
             Section("Feed & Threads") {
                 Toggle(isOn: $compactMode) {
                     nativeSettingLabel("Compact Posts", icon: "textformat.size", color: .indigo)
+                }
+                Toggle(isOn: $largeCards) {
+                    nativeSettingLabel("Large Cards", icon: "rectangle.grid.1x2.fill", color: .blue)
                 }
                 Picker(selection: $commentTheme) {
                     Text("Rainbow").tag(NativeCommentTheme.rainbow)

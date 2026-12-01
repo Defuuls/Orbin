@@ -366,7 +366,7 @@ struct NativeThreadView: View {
             if let link = postLink, let url = URL(string: link) { items.append(url) }
             nativePresentShare(items)
         case "COPY_LINK":
-            UIPasteboard.general.string = postLink
+            nativeCopyLocalOnly(postLink)
         case "COPY_TEXT":
             selectedTextForCopy = post.body
         case "OPEN_MEDIA":
@@ -498,7 +498,7 @@ private struct NativePostRow: View {
                     onSelectText()
                 }
                 Button("Copy Post", systemImage: "doc.on.doc") {
-                    UIPasteboard.general.string = post.body
+                    nativeCopyLocalOnly(post.body)
                 }
                 Button(hiddenChildren > 0 ? "Expand Branch" : "Collapse Branch", systemImage: "arrow.up.and.down") {
                     onToggleCollapse()

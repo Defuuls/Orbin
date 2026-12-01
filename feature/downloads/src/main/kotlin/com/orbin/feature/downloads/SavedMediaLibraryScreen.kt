@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -129,7 +130,12 @@ internal fun SavedMediaLibraryContent(viewModel: SavedMediaLibraryViewModel = hi
                     )
                 },
             )
-        LocalSavedMediaViewer(saved, playback, viewModel::close)
+        LocalSavedMediaViewer(
+            saved = saved,
+            playback = playback,
+            onShare = { viewModel.share(listOf(saved.record.id)) },
+            onClose = viewModel::close,
+        )
     }
 }
 
@@ -151,6 +157,7 @@ private fun LocalLibraryThumbnail(
 private fun LocalSavedMediaViewer(
     saved: SavedMediaLocalFile,
     playback: PlaybackSettings,
+    onShare: () -> Unit,
     onClose: () -> Unit,
 ) {
     val uri = remember(saved.file) { saved.file.toURI().toString() }
@@ -210,6 +217,11 @@ private fun LocalSavedMediaViewer(
                         },
                     )
                 }
+                SyncMediaAction(
+                    imageVector = Icons.Filled.Share,
+                    label = "Share",
+                    onClick = onShare,
+                )
             }
         }
     }
