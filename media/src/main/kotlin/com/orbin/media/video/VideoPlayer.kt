@@ -125,6 +125,7 @@ fun VideoPlayer(
             }.getOrNull()
         }
     var isMuted by rememberSaveable(url, muted) { mutableStateOf(muted) }
+    LaunchedEffect(muted) { isMuted = muted }
     var isBuffering by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) }
     var controlsVisible by rememberSaveable(url) { mutableStateOf(!autoPlay) }
@@ -270,7 +271,7 @@ fun VideoPlayer(
         exoPlayer.playWhenReady = playbackSession.shouldPlay(active, hasError = playbackError != null)
     }
 
-    LaunchedEffect(isMuted) {
+    LaunchedEffect(exoPlayer, isMuted) {
         exoPlayer.volume = if (isMuted) 0f else 1f
         exoPlayer.setAudioAttributes(exoPlayer.audioAttributes, !isMuted)
     }
@@ -596,10 +597,12 @@ fun VideoPlayer(
             VideoControls(
                 isPlaying = isPlaying,
                 loading = isBuffering && playRequested,
+                muted = isMuted,
                 positionMs = positionMs,
                 durationMs = durationMs,
                 bufferedProgress = bufferedProgress,
                 onPlayPause = togglePlayback,
+                onMuteToggle = toggleMute,
                 onSeek = { seekProgress ->
                     if (durationMs > 0) {
                         val target = (durationMs * seekProgress).toLong()
