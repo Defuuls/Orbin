@@ -20,38 +20,11 @@ import kotlin.time.Clock
  * and providers without Compose Multiplatform dependencies.
  */
 object NativeReaderController {
-    private var cachedEnabled: Boolean = false
-    private var onEnabledChanged: ((Boolean) -> Unit)? = null
-
     init {
         AppGraph.scope.launch {
             AppGraph.settingsStore.settings.collect { settings ->
-                val enabled = nativeReaderEnabled(settings)
-                val changed = cachedEnabled != enabled
-                cachedEnabled = enabled
-                if (changed) {
-                    onEnabledChanged?.invoke(cachedEnabled)
-                }
                 NativeGestureController.update(settings)
             }
-        }
-    }
-
-    fun isNativeReaderEnabled(): Boolean = cachedEnabled
-
-    fun observeNativeReaderEnabled(listener: (Boolean) -> Unit) {
-        onEnabledChanged = listener
-        listener(cachedEnabled)
-    }
-
-    fun setNativeReaderEnabled(enabled: Boolean) {
-        val changed = cachedEnabled != enabled
-        cachedEnabled = enabled
-        if (changed) {
-            onEnabledChanged?.invoke(enabled)
-        }
-        AppGraph.scope.launch {
-            AppGraph.settingsStore.setUsePlatformNativeUi(enabled)
         }
     }
 
@@ -62,7 +35,6 @@ object NativeReaderController {
     @Suppress("TooGenericExceptionCaught")
     fun loadBoards(onUpdate: (List<NativeBoardRecord>, Boolean, String?) -> Unit) {
         AppGraph.scope.launch {
-            val settings = AppGraph.settingsStore.settings.first()
             loadSites(AppGraph.providers, onUpdate) { provider ->
                 val favorites = AppGraph.boardPreferences.observeFavoriteBoards(provider.metadata.id).first()
                 nativeBoardRecords(provider.metadata, provider.getBoards(), favorites)

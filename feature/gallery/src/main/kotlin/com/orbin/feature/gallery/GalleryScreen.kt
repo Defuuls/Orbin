@@ -72,10 +72,6 @@ import com.orbin.uinext.components.NextEmpty
 import com.orbin.uinext.components.NextError
 import com.orbin.uinext.components.NextLinearProgress
 import com.orbin.uinext.components.NextLoading
-import com.orbin.uinext.components.ReaderMediaAction
-import com.orbin.uinext.components.ReaderMediaClose
-import com.orbin.uinext.components.ReaderMediaTitle
-import com.orbin.uinext.components.ReaderMediaToolbar
 import com.orbin.uinext.components.ReverseImageSearchDialog
 import com.orbin.uinext.components.mediaKindOf
 import com.orbin.uinext.components.mediaSearchTarget
@@ -85,6 +81,8 @@ import com.orbin.uinext.components.nextMediaPageAfterCompletion
 import com.orbin.uinext.components.readerMediaSwipeToClose
 import com.orbin.uinext.tokens.OrbinType
 import com.orbin.uinext.tokens.ReaderSize
+import com.orbin.uisync.components.SyncMediaAction
+import com.orbin.uisync.components.SyncMediaTopBar
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -181,14 +179,19 @@ fun GalleryScreen(
                             Modifier.fillMaxSize(),
                         )
                 }
-                ReaderMediaToolbar(Modifier.align(Alignment.TopCenter)) {
-                    ReaderMediaClose(stringResource(R.string.gallery_close), onClose)
-                    ReaderMediaTitle(stringResource(R.string.next_media_title), "", Modifier.weight(1f))
+                SyncMediaTopBar(
+                    filename = stringResource(R.string.next_media_title),
+                    position = "",
+                    closeLabel = stringResource(R.string.gallery_close),
+                    onClose = onClose,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                ) {
                     if (loaded?.threadMedia?.isNotEmpty() == true) {
-                        ReaderMediaAction(Icons.Filled.FilterList, stringResource(R.string.gallery_media_filter), {
-                            filterMenu =
-                                true
-                        })
+                        SyncMediaAction(
+                            Icons.Filled.FilterList,
+                            stringResource(R.string.gallery_media_filter),
+                            { filterMenu = true },
+                        )
                     }
                 }
             }
@@ -283,6 +286,10 @@ fun GalleryScreen(
                                     loop = playback.loopVideos && !settings.fullscreenAutoAdvance,
                                     active = true,
                                     playbackSpeed = playbackSpeed,
+                                    onMuteIntentChange = {
+                                        viewerMuted = it
+                                        SessionAudio.muted = it
+                                    },
                                     onDoubleTapSave = { save(item) },
                                     zoomable = true,
                                     onPlaybackEnded = {
@@ -332,7 +339,7 @@ fun GalleryScreen(
                 },
             ) {
                 val currentItem = media[currentIndex]
-                ReaderMediaToolbar(
+                SyncMediaTopBar(
                     filename =
                         if (waitingForRestoredPage) {
                             stringResource(
@@ -348,7 +355,7 @@ fun GalleryScreen(
                     if (!waitingForRestoredPage &&
                         (currentItem.type == MediaType.VIDEO || currentItem.type == MediaType.AUDIO)
                     ) {
-                        ReaderMediaAction(
+                        SyncMediaAction(
                             imageVector =
                                 if (viewerMuted) {
                                     Icons.AutoMirrored.Filled.VolumeOff
@@ -363,16 +370,15 @@ fun GalleryScreen(
                         )
                     }
                     if (!waitingForRestoredPage) {
-                        ReaderMediaAction(
+                        SyncMediaAction(
                             imageVector = Icons.Filled.FileDownload,
                             label = downloadLabel,
                             onClick = { save(currentItem) },
                         )
-                        ReaderMediaAction(
+                        SyncMediaAction(
                             imageVector = Icons.Filled.MoreVert,
                             label = stringResource(R.string.gallery_more_options),
                             onClick = { actionsFor = currentItem },
-                            overflow = true,
                         )
                     }
                 }
@@ -522,4 +528,4 @@ private class PullPastEndToClose(
 private val CLOSE_PULL_THRESHOLD = 96.dp
 
 /** How far the details handle sits above the bottom while a clip shows its transport controls. */
-private val DETAILS_ABOVE_TRANSPORT = 160.dp
+private val DETAILS_ABOVE_TRANSPORT = 96.dp

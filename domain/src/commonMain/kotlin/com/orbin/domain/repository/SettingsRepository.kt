@@ -101,8 +101,6 @@ interface SettingsRepository {
     /** Saves the on-disk video cache limit in megabytes. */
     suspend fun setVideoCacheMegabytes(megabytes: Int)
 
-    suspend fun setUsePlatformNativeUi(enabled: Boolean) {}
-
     suspend fun setSyncViewMode(mode: SyncViewMode) {}
 
     suspend fun setSyncNavigationStyle(style: SyncNavigationStyle) {}

@@ -20,7 +20,6 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The records the native SwiftUI reader draws, built in shared Kotlin from the app's models. */
@@ -28,13 +27,6 @@ class NativeReaderPresentationTest {
     private val meta = ProviderMetadata(ProviderId("site"), "Site", "https://site.org", engine = EngineKind.FOURCHAN)
     private val now = 1_000_000_000_000L
     private val hour = 3_600_000L
-
-    @Test
-    fun readerTurnsOnOnlyAfterOnboarding() {
-        assertFalse(nativeReaderEnabled(AppSettings(usePlatformNativeUi = true, onboardingCompleted = false)))
-        assertFalse(nativeReaderEnabled(AppSettings(usePlatformNativeUi = false, onboardingCompleted = true)))
-        assertTrue(nativeReaderEnabled(AppSettings(usePlatformNativeUi = true, onboardingCompleted = true)))
-    }
 
     @Test
     fun boardListMarksFavoritesAndListsNsfwBoards() {

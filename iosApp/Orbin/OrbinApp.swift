@@ -93,20 +93,9 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
             _ = QuickActions.shared.perform(type: item.type)
         }
         let window = UIWindow(windowScene: windowScene)
-        var currentNativeMode = NativeReaderController.shared.isNativeReaderEnabled()
-        // Compose receives the full window and handles notch/home-indicator safe areas itself.
-        window.rootViewController = currentNativeMode ? nativeRoot(in: windowScene) : composeRoot()
+        window.rootViewController = nativeRoot(in: windowScene)
         self.window = window
         window.makeKeyAndVisible()
-
-        NativeReaderController.shared.observeNativeReaderEnabled { enabled in
-            let isEnabled = enabled.boolValue
-            DispatchQueue.main.async {
-                guard isEnabled != currentNativeMode, let activeWindow = self.window else { return }
-                currentNativeMode = isEnabled
-                activeWindow.rootViewController = isEnabled ? self.nativeRoot(in: windowScene) : self.composeRoot()
-            }
-        }
     }
 
     private func nativeRoot(in scene: UIWindowScene) -> UIViewController {
@@ -114,14 +103,6 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         lockModel = lock
         installLockWindow(in: scene, lock: lock)
         return UIHostingController(rootView: LockedNativeRoot(lock: lock))
-    }
-
-    /// The Compose root draws its own lock screen, so the native one's window goes away.
-    private func composeRoot() -> UIViewController {
-        lockObservation = nil
-        lockWindow?.isHidden = true
-        lockWindow = nil
-        return MainViewControllerKt.MainViewController()
     }
 
     /// The lock cover lives in its own window above the reader's. Drawn inside the reader's root,

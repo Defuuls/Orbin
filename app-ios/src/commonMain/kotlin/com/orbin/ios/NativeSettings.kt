@@ -38,7 +38,6 @@ data class NativeSettingSection(
  */
 internal val NATIVE_SETTINGS_DEFERRED_IDS: Set<String> =
     setOf(
-        "usePlatformNativeUi",
         SettingIds.EXPORT_BACKUP,
         SettingIds.IMPORT_BACKUP,
         SettingIds.CLEAR_IMAGE_CACHE,

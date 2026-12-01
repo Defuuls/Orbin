@@ -250,8 +250,6 @@ class SettingsViewModel
 
         fun setAmoled(enabled: Boolean) = update { repository.setAmoled(enabled) }
 
-        fun setUsePlatformNativeUi(enabled: Boolean) = update { repository.setUsePlatformNativeUi(enabled) }
-
         fun setSyncViewMode(mode: com.orbin.core.model.SyncViewMode) = update { repository.setSyncViewMode(mode) }
 
         fun setSwipeSettings(settings: com.orbin.core.model.SwipeSettings) =

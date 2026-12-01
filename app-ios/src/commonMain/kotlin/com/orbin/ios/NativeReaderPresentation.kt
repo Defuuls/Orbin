@@ -57,9 +57,6 @@ data class NativePostRecord(
     val isVideo: Boolean,
 )
 
-/** The native reader is on only after onboarding, so first run always uses the default reader. */
-fun nativeReaderEnabled(settings: AppSettings): Boolean = settings.usePlatformNativeUi && settings.onboardingCompleted
-
 /** The site's boards the native board list shows, with the user's favorites marked. */
 fun nativeBoardRecords(
     meta: ProviderMetadata,
