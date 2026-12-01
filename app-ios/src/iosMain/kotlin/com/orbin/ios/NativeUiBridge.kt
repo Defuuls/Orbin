@@ -12,6 +12,7 @@ import com.orbin.core.model.ProviderId
 import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
+import com.orbin.core.model.allowsSystemNetworkFeatures
 import com.orbin.domain.link.LinkPolicy
 import com.orbin.uinext.components.NextPlatform
 import com.orbin.uinext.components.NextTheme

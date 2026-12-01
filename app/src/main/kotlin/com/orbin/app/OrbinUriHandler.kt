@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.UriHandler
 import com.orbin.core.common.link.InAppBrowser
 import com.orbin.core.common.link.SafeExternalLinks
 import com.orbin.core.model.AppSettings
+import com.orbin.core.model.allowsSystemNetworkFeatures
 import com.orbin.core.model.secureRecentsForNsfw
 import com.orbin.domain.link.LinkPolicy
 import com.orbin.domain.link.LinkRoute
