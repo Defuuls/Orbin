@@ -181,7 +181,7 @@ struct NativeRootView: View {
             NativeSettingsController.shared.observeAppearance { theme, amoled, accent in
                 DispatchQueue.main.async {
                     themeModeName = theme
-                    amoledEnabled = amoled
+                    amoledEnabled = amoled.boolValue
                     accentThemeName = accent
                 }
             }
