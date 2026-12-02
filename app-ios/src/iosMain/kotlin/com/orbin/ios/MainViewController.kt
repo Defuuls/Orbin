@@ -83,21 +83,26 @@ fun MainViewController(): UIViewController {
 
 private val sharedStartedApp: StartedApp by lazy { startApp() }
 
-private var appLockListener: ((LockState) -> Unit)? = null
+private val appLockListeners = mutableListOf<(LockState) -> Unit>()
 private var appLockCollector: Job? = null
 
 /**
  * Reports the app lock's state to a root that is not [MainViewController], the native SwiftUI reader,
  * which has to cover itself the way [OrbinApp] does. It starts the app, which also installs the
  * lifecycle observers that lock it, hide it in the app switcher and end the private session, so
- * the lock holds whichever root is on screen. A newer listener replaces the one before it.
+ * the lock holds whichever root is on screen.
  */
 @Suppress("unused") // Called from Swift as MainViewControllerKt.observeAppLock(listener:).
 fun observeAppLock(listener: (LockState) -> Unit) {
     val lock = sharedStartedApp.lock
-    appLockListener = listener
+    appLockListeners += listener
     if (appLockCollector == null) {
-        appLockCollector = AppGraph.scope.launch { lock.state.collect { state -> appLockListener?.invoke(state) } }
+        appLockCollector =
+            AppGraph.scope.launch {
+                lock.state.collect { state ->
+                    appLockListeners.toList().forEach { it(state) }
+                }
+            }
     } else {
         listener(lock.state.value)
     }

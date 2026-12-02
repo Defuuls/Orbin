@@ -64,7 +64,7 @@ class MainActivity : FragmentActivity() {
     lateinit var versionGuardRepository: VersionGuardRepository
 
     @Inject
-    lateinit var whatsNew: WhatsNewRepository
+    lateinit var whatsNew: dagger.Lazy<WhatsNewRepository>
 
     @Inject
     lateinit var lockedExitCleanup: LockedExitCleanup
@@ -293,9 +293,10 @@ class MainActivity : FragmentActivity() {
             updateDialog = {
                 val visible = settings.onboardingCompleted && (!shouldLock || unlocked)
                 AppUpdateDialog(viewModel, visible)
+                val whatsNewRepo = whatsNew.get()
                 WhatsNewOnUpdate(
-                    lastSeen = whatsNew.lastSeen,
-                    onSeen = whatsNew::markSeen,
+                    lastSeen = whatsNewRepo.lastSeen,
+                    onSeen = whatsNewRepo::markSeen,
                     visible = visible,
                     themeConfig =
                         UpdateThemeConfig(

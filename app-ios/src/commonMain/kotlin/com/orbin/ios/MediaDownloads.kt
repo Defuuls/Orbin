@@ -135,14 +135,20 @@ class MediaDownloads(
         // Reattach to background URLSession tasks, or consume a file that completed while the
         // app was suspended. Only records without a surviving transfer need a manual retry.
         scope.launch {
-            dao.all().filter { it.status in UNFINISHED }.forEach { entry ->
-                if (durableFetch?.hasPendingTransfer(entry.id, entry.url) == true) {
-                    dao.updateStatus(entry.id, DownloadStatus.RUNNING.name)
-                    scope.launch {
-                        transfer(entry.id, entry.url, entry.fileName, entry.relativeDir)
+            val reattach = mutableListOf<DownloadEntity>()
+            enqueueMutex.withLock {
+                dao.all().filter { it.status in UNFINISHED }.forEach { entry ->
+                    if (durableFetch?.hasPendingTransfer(entry.id, entry.url) == true) {
+                        dao.updateStatus(entry.id, DownloadStatus.RUNNING.name)
+                        reattach += entry
+                    } else {
+                        dao.updateStatus(entry.id, DownloadStatus.FAILED.name)
                     }
-                } else {
-                    dao.updateStatus(entry.id, DownloadStatus.FAILED.name)
+                }
+            }
+            reattach.forEach { entry ->
+                scope.launch {
+                    transfer(entry.id, entry.url, entry.fileName, entry.relativeDir)
                 }
             }
         }
@@ -212,15 +218,31 @@ class MediaDownloads(
     /** Tries a failed save again, into the folder it was first meant for. */
     fun retry(id: Long) {
         scope.launch {
-            val entry = dao.getById(id) ?: return@launch
-            dao.updateStatus(id, DownloadStatus.RUNNING.name)
+            val entry =
+                enqueueMutex.withLock {
+                    val found = dao.getById(id) ?: return@withLock null
+                    if (found.status == DownloadStatus.RUNNING.name ||
+                        found.status == DownloadStatus.COMPLETED.name
+                    ) {
+                        return@withLock null
+                    }
+                    val safeUrl = safeExternalLink(found.url)
+                    if (safeUrl == null) {
+                        dao.updateStatus(id, DownloadStatus.FAILED.name)
+                        return@withLock null
+                    }
+                    dao.updateStatus(id, DownloadStatus.RUNNING.name)
+                    found.copy(url = safeUrl)
+                } ?: return@launch
             transfer(id, entry.url, entry.fileName, entry.relativeDir)
         }
     }
 
     /** Forgets the list. The saved files stay where they were saved. */
     fun clear() {
-        scope.launch { dao.clear() }
+        scope.launch {
+            enqueueMutex.withLock { dao.clear() }
+        }
     }
 
     private suspend fun transfer(

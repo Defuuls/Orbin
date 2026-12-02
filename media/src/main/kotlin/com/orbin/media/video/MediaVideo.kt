@@ -190,16 +190,23 @@ class MediaVideo private constructor(
 
     fun release(owner: Any) {
         unwant(owner)
-        refs--
-        if (refs <= 0) {
+        val lastOwner =
+            synchronized(allVideos) {
+                refs--
+                if (refs <= 0) {
+                    if (allVideos[source] === this) {
+                        allVideos.remove(source)
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
+        if (lastOwner) {
+            scope.cancel()
             pauseTimer?.cancel()
             releaseLease()
             lastServer?.unwatch(source)
-            synchronized(allVideos) {
-                if (allVideos[source] === this) {
-                    allVideos.remove(source)
-                }
-            }
         }
     }
 

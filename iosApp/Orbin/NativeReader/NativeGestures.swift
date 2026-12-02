@@ -46,7 +46,7 @@ struct NativeRowSwipe: ViewModifier {
             .offset(x: offsetX)
             .background { swipeBackground }
             .gesture(
-                DragGesture(minimumDistance: 16)
+                DragGesture(minimumDistance: 24)
                     .onChanged(changed)
                     .onEnded { _ in
                         if let action = state?.action { perform(action) }
@@ -73,7 +73,7 @@ struct NativeRowSwipe: ViewModifier {
 
     private func changed(_ value: DragGesture.Value) {
         let dx = value.translation.width
-        guard abs(dx) > abs(value.translation.height) else { return }
+        guard abs(dx) > abs(value.translation.height) * 1.5 else { return }
         let gestures = NativeGestureController.shared
         guard gestures.edgeHasActions(isReply: isReply, inThread: inThread, leading: dx > 0) else {
             offsetX = 0
@@ -113,14 +113,26 @@ struct NativeContextMenuItems: View {
 
 /// The system share sheet for [items], on the topmost presented screen.
 func nativePresentShare(_ items: [Any]) {
-    guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-          let root = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let activeScene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+    guard let root = (activeScene?.windows.first(where: { $0.isKeyWindow }) ?? activeScene?.windows.first)?.rootViewController
     else { return }
     var presenter = root
     while let presented = presenter.presentedViewController {
         presenter = presented
     }
-    presenter.present(UIActivityViewController(activityItems: items, applicationActivities: nil), animated: true)
+    let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+    if let popover = sheet.popoverPresentationController {
+        popover.sourceView = presenter.view
+        popover.sourceRect = CGRect(
+            x: presenter.view.bounds.midX,
+            y: presenter.view.bounds.midY,
+            width: 0,
+            height: 0
+        )
+        popover.permittedArrowDirections = []
+    }
+    presenter.present(sheet, animated: true)
 }
 
 extension View {

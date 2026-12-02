@@ -495,6 +495,7 @@ class VideoServer internal constructor(
 
         @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
         private val dataLock = Object()
+        private val fileLock = Any()
 
         @Volatile
         var started: Boolean = false
@@ -681,16 +682,18 @@ class VideoServer internal constructor(
         }
 
         private fun finalizeFile() {
-            if (partFile.exists()) {
-                if (totalLength > 0L) {
-                    RandomAccessFile(partFile, "rw").use { it.setLength(totalLength) }
+            synchronized(fileLock) {
+                if (partFile.exists()) {
+                    if (totalLength > 0L) {
+                        RandomAccessFile(partFile, "rw").use { it.setLength(totalLength) }
+                    }
+                    if (finalFile.exists()) finalFile.delete()
+                    if (!partFile.renameTo(finalFile)) {
+                        partFile.copyTo(finalFile, overwrite = true)
+                        partFile.delete()
+                    }
+                    touch(finalFile)
                 }
-                if (finalFile.exists()) finalFile.delete()
-                if (!partFile.renameTo(finalFile)) {
-                    partFile.copyTo(finalFile, overwrite = true)
-                    partFile.delete()
-                }
-                touch(finalFile)
             }
             progressFlow(url).value = 1f
             loadedFlow(url).value = ALL_LOADED
@@ -805,16 +808,17 @@ class VideoServer internal constructor(
             end: Long,
             availableEnd: Long,
             buffer: ByteArray,
-        ): Int {
-            val sourceFile = if (finalFile.exists()) finalFile else partFile
-            if (!sourceFile.exists()) return -1
-            val remaining = if (end >= 0L) minOf(availableEnd - pos, end - pos + 1L) else availableEnd - pos
-            val toRead = minOf(buffer.size.toLong(), remaining).toInt()
-            return RandomAccessFile(sourceFile, "r").use { raf ->
-                raf.seek(pos)
-                raf.read(buffer, 0, toRead)
+        ): Int =
+            synchronized(fileLock) {
+                val sourceFile = if (finalFile.exists()) finalFile else partFile
+                if (!sourceFile.exists()) return@synchronized -1
+                val remaining = if (end >= 0L) minOf(availableEnd - pos, end - pos + 1L) else availableEnd - pos
+                val toRead = minOf(buffer.size.toLong(), remaining).toInt()
+                RandomAccessFile(sourceFile, "r").use { raf ->
+                    raf.seek(pos)
+                    raf.read(buffer, 0, toRead)
+                }
             }
-        }
 
         private fun writeChunk(
             output: OutputStream,

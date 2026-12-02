@@ -51,7 +51,8 @@ internal fun SwipeToReturnHost(
     Box(
         modifier
             .fillMaxSize()
-            .pointerInput(sensitivity, onBack, onPrevThread, onNextThread) {
+            .pointerInput(enabled, sensitivity, onBack, onPrevThread, onNextThread) {
+                offsetPx = 0f
                 widthPx = size.width.toFloat()
                 var isEdgeDrag = false
                 var isThreadDrag = false

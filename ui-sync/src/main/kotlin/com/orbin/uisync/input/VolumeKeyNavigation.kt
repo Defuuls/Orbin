@@ -12,6 +12,9 @@ object VolumeKeyNavigation {
     @Volatile
     private var handler: ((Int) -> Boolean)? = null
 
+    @Volatile
+    private var lastDownConsumed: Boolean = false
+
     /** Registers [step]; the returned function unregisters it, unless another handler replaced it. */
     fun register(step: (Int) -> Boolean): () -> Unit {
         handler = step
@@ -28,7 +31,11 @@ object VolumeKeyNavigation {
             }
         val current = handler ?: return false
         // Key-up and repeats of a press we took are swallowed too, so the volume doesn't change.
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) current(direction)
-        return true
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            val handled = current(direction)
+            lastDownConsumed = handled
+            return handled
+        }
+        return lastDownConsumed
     }
 }

@@ -156,21 +156,25 @@ class DownloadRepositoryImpl(
     override suspend fun refreshStatuses() = Unit
 
     override suspend fun clearHistory() {
-        queue?.cancelAll()
-        dao.clear()
+        withContext(ioDispatcher) {
+            idMutex.withLock {
+                queue?.cancelAll()
+                dao.clear()
+            }
+        }
     }
 
     override suspend fun retry(id: Long): Long =
         withContext(ioDispatcher) {
-            val entity = dao.getById(id) ?: return@withContext SKIPPED_ID
-            val uri = runCatching { Url(entity.url) }.getOrNull()
-            if (uri?.protocol?.name?.lowercase() !in ALLOWED_SCHEMES) return@withContext SKIPPED_ID
-
             idMutex.withLock {
+                val entity = dao.getById(id) ?: return@withContext SKIPPED_ID
+                val uri = runCatching { Url(entity.url) }.getOrNull()
+                if (uri?.protocol?.name?.lowercase() !in ALLOWED_SCHEMES) return@withContext SKIPPED_ID
+
                 dao.updateStatus(id, DownloadStatus.QUEUED.name)
                 queue?.enqueue(id)
+                id
             }
-            id
         }
 
     override suspend fun writeTextFile(

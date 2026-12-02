@@ -25,6 +25,12 @@ GRADLE_MIRROR_BASE="https://mirrors.cloud.tencent.com/gradle"
 # Match the SDK level the build compiles against so version bumps need no hook change.
 COMPILE_SDK="$(grep -E '^compileSdk\s*=' "$PROJECT_DIR/gradle/libs.versions.toml" | head -1 | sed -E 's/.*"([0-9]+)".*/\1/')"
 COMPILE_SDK="${COMPILE_SDK:-36}"
+COMPILE_SDK_MINOR="$(grep -E '^compileSdkMinor\s*=' "$PROJECT_DIR/gradle/libs.versions.toml" | head -1 | sed -E 's/.*"([0-9]+)".*/\1/')"
+if [ -n "$COMPILE_SDK_MINOR" ]; then
+  PLATFORM_ID="android-${COMPILE_SDK}.${COMPILE_SDK_MINOR}"
+else
+  PLATFORM_ID="android-${COMPILE_SDK}"
+fi
 BUILD_TOOLS="${COMPILE_SDK}.0.0"
 SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
 
@@ -41,13 +47,14 @@ if [ ! -x "$SDKMANAGER" ]; then
 fi
 
 # The platform package is usually "android-<sdk>", but newer SDK levels use minor-versioned
-# platforms (e.g. android-37.0). Accept either when checking for / installing the platform.
-if ! compgen -G "$SDK_DIR/platforms/android-$COMPILE_SDK*" >/dev/null; then
-  log "accepting licenses and installing platform-tools, android-$COMPILE_SDK, build-tools $BUILD_TOOLS"
+# platforms (e.g. android-37.1). Match the exact platform when compileSdkMinor is set.
+if [ ! -d "$SDK_DIR/platforms/$PLATFORM_ID" ]; then
+  log "accepting licenses and installing platform-tools, $PLATFORM_ID, build-tools $BUILD_TOOLS"
   yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
   "$SDKMANAGER" "platform-tools" "build-tools;$BUILD_TOOLS" >/dev/null
-  "$SDKMANAGER" "platforms;android-$COMPILE_SDK" >/dev/null 2>&1 ||
-    "$SDKMANAGER" "platforms;android-$COMPILE_SDK.0" >/dev/null
+  "$SDKMANAGER" "platforms;$PLATFORM_ID" >/dev/null 2>&1 ||
+    "$SDKMANAGER" "platforms;android-$COMPILE_SDK.0" >/dev/null 2>&1 ||
+    "$SDKMANAGER" "platforms;android-$COMPILE_SDK" >/dev/null
 else
   log "Android SDK already present ($SDK_DIR)"
 fi

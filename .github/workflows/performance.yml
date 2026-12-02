@@ -1,6 +1,16 @@
 name: Performance
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'benchmark/**'
+      - 'app/**'
+      - 'ui-next/**'
+      - 'media/**'
+      - 'core/**'
+      - '.github/workflows/performance.yml'
   pull_request:
     paths:
       - 'benchmark/**'
@@ -96,7 +106,7 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           PACKAGES="system-images;android-35;google_apis;x86_64 platforms;android-35 emulator"
           for attempt in 1 2 3; do
-            if yes | "$SDKMANAGER" --install $PACKAGES > /dev/null; then
+            if (set +o pipefail; yes | "$SDKMANAGER" --install $PACKAGES > /dev/null); then
               exit 0
             fi
             echo "sdkmanager attempt $attempt failed; clearing partial downloads" >&2
