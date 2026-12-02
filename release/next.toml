@@ -1,18 +1,22 @@
-# Orbin 233 - Apophyllite
+# Orbin 234 - Aquamarine
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 233
-codename = "Apophyllite"
-version_code = 251
+number = 234
+codename = "Aquamarine"
+version_code = 252
 
-highlight = "Android fixes an in-app browser crash when opening links in the isolated browser process."
+highlight = "iOS smooths thread scrolling, fixes video/photo media paging memory crashes, and breaks a browser retain cycle; Android ExoPlayer avoids Activity retention."
 
 summary = [
-  "bump Orbin to 233-Apophyllite / versionCode 251",
-  "Android: initialize Compose Multiplatform resource context in :browser process (#1022)",
+  "bump Orbin to 234-Aquamarine / versionCode 252",
+  "iOS: smooth thread scrolling, release video decoders/buffers when paging, and fix browser retain cycle (#1026)",
+  "Android: construct ExoPlayer with applicationContext to avoid Activity retention (#1027)",
 ]
 
 [changelog]
 Fixed = [
-  "Android: initialized Compose Multiplatform's Android resource context in the isolated `:browser` process via `EnsureComposeResourcesContext` so opening links in the in-app browser no longer crashes with `IllegalStateException: Android context is not initialized` (#1022).",
+  "iOS: eliminated per-row SwiftUI `List` re-renders during thread scrolling, matched thumbnail placeholder heights, and moved `UIImage` decoding off the main thread (#1026).",
+  "iOS: prevented `UIPageViewController` from interrupting vertical swipes, removed competing drag gestures on media pages, disabled WebM internal scroll, stopped downloading full video URLs as image thumbnails, and released `AVPlayer` decoders/buffers immediately when leaving a video page (#1026).",
+  "iOS: broke a `ComposeUIViewController` retain cycle in `NativeUiLinks.presentBrowser` using `WeakReference` (#1026).",
+  "Android: constructed `ExoPlayer` with `applicationContext` instead of an `Activity` context so `OffFrameRelease` never retains a closed activity (#1027).",
 ]
