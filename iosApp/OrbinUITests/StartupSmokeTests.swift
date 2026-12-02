@@ -84,6 +84,14 @@ final class StartupSmokeTests: XCTestCase {
         captureMainScreens(named: "largest-text")
     }
 
+    func testLaunchPerformance() {
+        let options = XCTMeasureOptions()
+        options.iterationCount = 3
+        measure(metrics: [XCTApplicationLaunchMetric()], options: options) {
+            app.launch()
+        }
+    }
+
     override func tearDownWithError() throws {
         // Live feeds are never captured; the bundled directory's feed is text-only fixture content.
         if let run = testRun, run.failureCount > 0, app != nil, !hasOpenedFeed || usesBundledDirectory {

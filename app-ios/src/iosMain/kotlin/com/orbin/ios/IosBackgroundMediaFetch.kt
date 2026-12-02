@@ -21,6 +21,7 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication
 import platform.Foundation.NSFileProtectionKey
 import platform.Foundation.NSHTTPURLResponse
+import platform.Foundation.NSLock
 import platform.Foundation.NSMutableURLRequest
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSURL
@@ -48,9 +49,19 @@ private const val BACKGROUND_DOWNLOAD_SESSION = "io.github.defuuls.orbin.media-d
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal object IosBackgroundMediaFetch : DurableMediaFetch {
+    private val stateLock = NSLock()
     private val continuations = mutableMapOf<String, CancellableContinuation<ByteArray>>()
     private val progressCallbacks = mutableMapOf<String, (Long, Long?) -> Unit>()
     private var backgroundEventsCompletion: (() -> Unit)? = null
+
+    private inline fun <T> withStateLock(block: () -> T): T {
+        stateLock.lock()
+        return try {
+            block()
+        } finally {
+            stateLock.unlock()
+        }
+    }
 
     private val session: NSURLSession by lazy {
         val configuration =
@@ -82,13 +93,17 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
         require(url.startsWith("https://", ignoreCase = true)) { "Invalid download URL" }
         val source = NSURL.URLWithString(url) ?: error("Invalid download URL")
         return suspendCancellableCoroutine { continuation ->
-            continuations[key] = continuation
-            progressCallbacks[key] = onProgress
+            withStateLock {
+                continuations[key] = continuation
+                progressCallbacks[key] = onProgress
+            }
             continuation.invokeOnCancellation {
                 // Leave the URLSession task running. It can complete in the background and be
                 // recovered from its durable file when the app opens again.
-                continuations.remove(key)
-                progressCallbacks.remove(key)
+                withStateLock {
+                    continuations.remove(key)
+                    progressCallbacks.remove(key)
+                }
             }
             session.getAllTasksWithCompletionHandler { tasks ->
                 if (!continuation.isActive) return@getAllTasksWithCompletionHandler
@@ -149,7 +164,8 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
             finish(key, Result.failure(IllegalArgumentException("Downloaded media exceeds the size limit")))
             return
         }
-        progressCallbacks[key]?.invoke(totalBytesWritten, totalBytesExpectedToWrite.takeIf { it >= 0L })
+        val callback = withStateLock { progressCallbacks[key] }
+        callback?.invoke(totalBytesWritten, totalBytesExpectedToWrite.takeIf { it >= 0L })
     }
 
     internal fun onDownloaded(
@@ -186,7 +202,7 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
                     error = null,
                 )
             }
-            if (!continuations.containsKey(key)) return
+            if (!withStateLock { continuations.containsKey(key) }) return
             finish(key, runCatching { readBytes(destination) })
         }
     }
@@ -215,8 +231,11 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
         key: String,
         result: Result<ByteArray>,
     ) {
-        val continuation = continuations.remove(key) ?: return
-        progressCallbacks.remove(key)
+        val continuation =
+            withStateLock {
+                progressCallbacks.remove(key)
+                continuations.remove(key)
+            } ?: return
         result.fold({ continuation.resume(it) }, { continuation.resumeWithException(it) })
     }
 

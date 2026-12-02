@@ -45,12 +45,38 @@ jobs:
           persist-credentials: false
       - name: Set up JDK and Gradle
         uses: ./.github/actions/setup-jdk-gradle
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          df -h
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: System image cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: sysimg-cache
+        with:
+          path: |
+            /usr/local/lib/android/sdk/system-images/android-35
+            /usr/local/lib/android/sdk/platforms/android-35
+          key: sysimg-35-google_apis-x86_64
+      - name: Install system image
+        if: steps.sysimg-cache.outputs.cache-hit != 'true'
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          PACKAGES="system-images;android-35;google_apis;x86_64 platforms;android-35 emulator"
+          for attempt in 1 2 3; do
+            if (set +o pipefail; yes | "$SDKMANAGER" --install $PACKAGES > /dev/null); then
+              exit 0
+            fi
+            echo "sdkmanager attempt $attempt failed; clearing partial downloads" >&2
+            rm -rf "$ANDROID_HOME/.temp" "$HOME/.android/cache"
+            sleep $((attempt * 15))
+          done
+          exit 1
       - name: Prepare a fresh isolated case
         run: |
           set -euo pipefail

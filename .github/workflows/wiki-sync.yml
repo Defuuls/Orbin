@@ -34,6 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           auth=$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 -w0)
+          echo "::add-mask::${auth}"
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" \
             clone "https://github.com/${GITHUB_REPOSITORY}.wiki.git" /tmp/wiki
           rsync -a --delete --exclude '.git' docs/wiki/ /tmp/wiki/

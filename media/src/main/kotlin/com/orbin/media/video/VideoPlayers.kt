@@ -1,6 +1,8 @@
 package com.orbin.media.video
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -204,10 +206,18 @@ class VideoLease internal constructor(
     internal fun evict() {
         if (released) return
         released = true
-        runCatching { onEvicted() }
-        runCatching {
-            player.stop()
-            player.release()
+        val retire = {
+            runCatching { onEvicted() }
+            runCatching {
+                player.stop()
+                player.release()
+            }
+            Unit
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            retire()
+        } else {
+            Handler(Looper.getMainLooper()).post(retire)
         }
     }
 }

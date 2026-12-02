@@ -8,11 +8,15 @@ import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.provider.api.ImageBoardProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 
 /**
@@ -82,20 +86,39 @@ object NativeReaderController {
                     if (home) AppGraph.boardPreferences.observeFavoriteBoards(meta.id).first() else emptySet()
                 val boards =
                     nativeFeedBoards(boardCode, everyBoard, followed, favorites, directory.values)
-                val rows = mutableListOf<NativeFeedRecord>()
-                var firstFailure: Exception? = null
-                for (boardId in boards) {
-                    try {
-                        val threads = provider.getCatalog(CatalogRequest(provider = meta.id, board = boardId))
-                        rows += nativeFeedRecords(meta, directory[boardId], threads, bookmarks, settings, now)
-                    } catch (cancel: CancellationException) {
-                        throw cancel
-                    } catch (
-                        @Suppress("TooGenericExceptionCaught") failure: Exception,
-                    ) {
-                        firstFailure = firstFailure ?: failure
+                val results =
+                    coroutineScope {
+                        val deferred =
+                            boards.map { boardId ->
+                                async {
+                                    try {
+                                        val request = CatalogRequest(provider = meta.id, board = boardId)
+                                        val threads = provider.getCatalog(request)
+                                        val mapped =
+                                            withContext(Dispatchers.Default) {
+                                                nativeFeedRecords(
+                                                    meta,
+                                                    directory[boardId],
+                                                    threads,
+                                                    bookmarks,
+                                                    settings,
+                                                    now,
+                                                )
+                                            }
+                                        Result.success(mapped)
+                                    } catch (cancel: CancellationException) {
+                                        throw cancel
+                                    } catch (
+                                        @Suppress("TooGenericExceptionCaught") failure: Exception,
+                                    ) {
+                                        Result.failure(failure)
+                                    }
+                                }
+                            }
+                        deferred.awaitAll()
                     }
-                }
+                val rows = results.flatMap { it.getOrNull().orEmpty() }
+                val firstFailure = results.firstNotNullOfOrNull { it.exceptionOrNull() }
                 // One board failing is not the site failing; every board failing is.
                 if (rows.isEmpty()) firstFailure?.let { throw it }
                 rows
@@ -200,7 +223,7 @@ object NativeReaderController {
             val key = ThreadKey(ProviderId(providerId), BoardId(boardCode), ThreadId(threadId))
             val memory = AppGraph.threadMemory.get(key)
             val now = Clock.System.now().toEpochMilliseconds()
-            val mapped = nativePostRecords(key, thread.allPosts, memory, now)
+            val mapped = withContext(Dispatchers.Default) { nativePostRecords(key, thread.allPosts, memory, now) }
             AppGraph.threadMemory.update(key) { nativeMemoryAfterVisit(it, thread.allPosts) }
             onResult(mapped)
         }

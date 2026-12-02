@@ -12,8 +12,10 @@ name: Screenshots
 # roborazzi-diffs artifact to see what moved.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
+  push:
+    branches:
+      - main
+    paths: &screenshot-paths
       # Keep this list aligned with modules that own Roborazzi coverage, plus
       # shared UI dependencies whose changes can alter those captured screens.
       - '.github/workflows/screenshots.yml'
@@ -22,12 +24,17 @@ on:
       - 'gradle/**'
       - '*.gradle.kts'
       - 'gradle.properties'
+      - 'core/common/**'
       - 'core/designsystem/**'
-      - 'core/ui/**'
+      - 'core/model/**'
       - 'core/reader/**'
+      - 'core/ui/**'
+      - 'domain/**'
       - 'feature/gallery/**'
       - 'media/**'
       - 'ui-next/**'
+  pull_request:
+    paths: *screenshot-paths
 
 permissions:
   contents: read

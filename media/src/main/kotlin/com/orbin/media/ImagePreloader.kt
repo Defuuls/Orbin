@@ -43,8 +43,11 @@ class ImagePreloader(
         val distinct = urls.filter { it.isNotBlank() }.distinct()
         if (distinct.isEmpty()) return null
         return scope.launch {
-            distinct.forEach { url ->
-                imageLoader.execute(buildRequest(url, maxDimensionPx))
+            val disposables = distinct.map { url -> imageLoader.enqueue(buildRequest(url, maxDimensionPx)) }
+            try {
+                disposables.forEach { it.job.await() }
+            } finally {
+                disposables.forEach { it.dispose() }
             }
         }
     }

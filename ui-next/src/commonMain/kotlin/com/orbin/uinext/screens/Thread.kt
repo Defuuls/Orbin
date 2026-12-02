@@ -763,10 +763,15 @@ fun ThreadScreen(
                                 }
                             }
                             item(key = THREAD_STATUS_KEY, contentType = THREAD_STATUS_KEY) {
+                                val (replyCount, totalFiles) =
+                                    remember(displayedPosts) {
+                                        val unique = displayedPosts.distinctBy { it.id }
+                                        maxOf(0, unique.size - 1) to unique.sumOf { it.mediaCount }
+                                    }
                                 DisableSelection {
                                     ThreadStatus(
-                                        replies = maxOf(0, displayedPosts.distinctBy { it.id }.size - 1),
-                                        fileCount = displayedPosts.distinctBy { it.id }.sumOf { it.mediaCount },
+                                        replies = replyCount,
+                                        fileCount = totalFiles,
                                         statusText = statusText,
                                     )
                                 }
@@ -774,7 +779,7 @@ fun ThreadScreen(
                         } else {
                             items(
                                 fileRows,
-                                key = { row -> row.joinToString(separator = "|") { it.id } },
+                                key = { row -> row.first().id },
                                 contentType = { ThreadLayout.FILES },
                             ) { rowOfFiles ->
                                 DisableSelection { FileRow(rowOfFiles, fileColumns, onOpenFile, fileTile) }

@@ -72,8 +72,6 @@ struct NativeThreadView: View {
     @State private var collapsedPostIds: Set<Int64> = []
     @State private var selectedTextForCopy: String?
     @State private var presentedMedia: NativePresentedMedia?
-    @State private var jumpButtonOffset: CGSize = .zero
-    @State private var jumpButtonRestOffset: CGSize = .zero
     @State private var scrollTracker = NativeThreadScrollTracker()
     @State private var hiddenPostIds: Set<Int64> = []
     @State private var inThreadSearch: String = ""
@@ -193,46 +191,25 @@ struct NativeThreadView: View {
                     return .discarded
                 })
 
-                // Draggable jump button: tap for next reply, long-press for previous reply
-                Button {
-                    if let next = nextTopLevelPostId() {
-                        scrollTracker.jumpCursor = next
-                        NativeReaderBridge.shared.triggerShortSwipeHaptic()
-                        withAnimation {
-                            proxy.scrollTo(next, anchor: .top)
-                        }
-                    }
-                } label: {
-                    Image(systemName: "chevron.down")
-                        .font(.headline.weight(.bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .background(Circle().fill(Color.accentColor.opacity(0.92)))
-                        .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
-                }
-                .simultaneousGesture(
-                    LongPressGesture(minimumDuration: 0.4)
-                        .onEnded { _ in
-                            if let prev = previousTopLevelPostId() {
-                                scrollTracker.jumpCursor = prev
-                                NativeReaderBridge.shared.triggerLongSwipeHaptic()
-                                withAnimation {
-                                    proxy.scrollTo(prev, anchor: .top)
-                                }
+                NativeJumpButton(
+                    onNext: {
+                        if let next = nextTopLevelPostId() {
+                            scrollTracker.jumpCursor = next
+                            NativeReaderBridge.shared.triggerShortSwipeHaptic()
+                            withAnimation {
+                                proxy.scrollTo(next, anchor: .top)
                             }
                         }
-                )
-                .padding(20)
-                .offset(jumpButtonOffset)
-                .gesture(
-                    DragGesture()
-                        .onChanged { value in
-                            jumpButtonOffset = CGSize(
-                                width: jumpButtonRestOffset.width + value.translation.width,
-                                height: jumpButtonRestOffset.height + value.translation.height
-                            )
+                    },
+                    onPrevious: {
+                        if let prev = previousTopLevelPostId() {
+                            scrollTracker.jumpCursor = prev
+                            NativeReaderBridge.shared.triggerLongSwipeHaptic()
+                            withAnimation {
+                                proxy.scrollTo(prev, anchor: .top)
+                            }
                         }
-                        .onEnded { _ in jumpButtonRestOffset = jumpButtonOffset }
+                    }
                 )
             }
         }
@@ -246,8 +223,8 @@ struct NativeThreadView: View {
                     boardCode: boardCode,
                     threadId: threadId
                 ) { records in
-                    DispatchQueue.main.async {
-                        posts = records.map { record in
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        let mapped = records.map { record in
                             NativePostNode(
                                 id: record.id,
                                 author: record.author,
@@ -261,6 +238,9 @@ struct NativeThreadView: View {
                                 isVideo: record.isVideo,
                                 thumbnailUrl: record.thumbnailUrl
                             )
+                        }
+                        DispatchQueue.main.async {
+                            posts = mapped
                         }
                     }
                 }
@@ -624,5 +604,40 @@ private struct NativeReplyPreview: View {
         }
         .padding()
         .frame(width: 320, alignment: .leading)
+    }
+}
+
+private struct NativeJumpButton: View {
+    let onNext: () -> Void
+    let onPrevious: () -> Void
+
+    @State private var offset: CGSize = .zero
+    @State private var restOffset: CGSize = .zero
+
+    var body: some View {
+        Button(action: onNext) {
+            Image(systemName: "chevron.down")
+                .font(.headline.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color.accentColor.opacity(0.92)))
+                .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+        }
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.4)
+                .onEnded { _ in onPrevious() }
+        )
+        .padding(20)
+        .offset(offset)
+        .gesture(
+            DragGesture()
+                .onChanged { value in
+                    offset = CGSize(
+                        width: restOffset.width + value.translation.width,
+                        height: restOffset.height + value.translation.height
+                    )
+                }
+                .onEnded { _ in restOffset = offset }
+        )
     }
 }

@@ -269,8 +269,13 @@ private fun trimTrailingUrlPunctuation(url: String): String {
     return url.substring(0, end)
 }
 
+private val EXPLICIT_SCHEME_REGEX = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
+
 private fun normalizePlainTextUrl(url: String): String =
-    if (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)) {
+    if (url.startsWith("http://", ignoreCase = true) ||
+        url.startsWith("https://", ignoreCase = true) ||
+        EXPLICIT_SCHEME_REGEX.containsMatchIn(url)
+    ) {
         url
     } else {
         "https://$url"

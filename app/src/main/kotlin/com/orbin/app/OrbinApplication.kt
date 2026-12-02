@@ -79,14 +79,14 @@ class OrbinApplication :
         // Before anything else that could throw: an uncaught exception during startup is exactly
         // the case this records, and a handler installed later would miss it.
         diagnosticsRepository.get().install()
-        retireLegacyBrowsingCaches(this)
-        removeLeftoverWebViewData(this)
         // Schedule watched thread updates on a background dispatcher to avoid blocking startup.
         CoroutineScope(Dispatchers.Default).launch {
             watchScheduler.get().ensureScheduled()
         }
         // Sync was removed; its saved login and pairing data must not linger on the device.
         CoroutineScope(Dispatchers.IO).launch {
+            retireLegacyBrowsingCaches(this@OrbinApplication)
+            removeLeftoverWebViewData(this@OrbinApplication)
             downloadQueue.get().prepare()
             LegacySyncCleanup.clear(preferences.get())
             LegacyThemeMigration.clear(preferences.get())

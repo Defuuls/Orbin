@@ -295,7 +295,7 @@ private fun LoadedThread(
     var scrollTarget by remember(thread.key) { mutableStateOf<String?>(null) }
     var downloadSheet by rememberSaveable(thread.key) { mutableStateOf(false) }
     var pendingPublicDownload by rememberSaveable(thread.key) { mutableStateOf<Boolean?>(null) }
-    var initialScrollRestored by rememberSaveable(thread.key) { mutableStateOf(false) }
+    var initialScrollRestored by remember(thread.key) { mutableStateOf(false) }
     var requestedPostUnavailable by remember(thread.key) { mutableStateOf(false) }
 
     fun downloadMedia(videosOnly: Boolean) {

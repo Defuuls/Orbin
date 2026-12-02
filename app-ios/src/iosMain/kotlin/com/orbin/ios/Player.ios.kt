@@ -194,7 +194,7 @@ internal actual fun NativePlayer(
         }
     }
     // Audio policy must not change a manually started or paused player's playback state.
-    LaunchedEffect(player, initiallyMuted) {
+    LaunchedEffect(player, initiallyMuted, active) {
         muted =
             if (!appliedInitialAudio && bookmark != null) {
                 bookmark.muted
@@ -205,8 +205,10 @@ internal actual fun NativePlayer(
             }
         appliedInitialAudio = true
         player.muted = muted
-        val category = if (muted) AVAudioSessionCategoryAmbient else AVAudioSessionCategoryPlayback
-        AVAudioSession.sharedInstance().setCategory(category, error = null)
+        if (active) {
+            val category = if (muted) AVAudioSessionCategoryAmbient else AVAudioSessionCategoryPlayback
+            AVAudioSession.sharedInstance().setCategory(category, error = null)
+        }
     }
     LaunchedEffect(player) {
         if (handoff == null && bookmark != null && bookmark.position > 0.0) {
@@ -432,6 +434,19 @@ internal actual fun NativeWebMPlayer(
             val warmed = handoff?.view ?: preloader?.takeWebM(url)
             if (warmed != null) {
                 warmed.applyWebMPolicy(navigation)
+                if (!warmed.loading && live.active && warmed.hasPlaybackSurface()) {
+                    if (handoff == null && restorePosition != null) {
+                        warmed.evaluateJavaScript(
+                            "(function(){var v=document.getElementById('v');if(!v||v.__orbinRestoredPosition)return;" +
+                                "v.__orbinRestoredPosition=true;" +
+                                "function restore(){v.currentTime=$restorePosition;}" +
+                                "if(v.readyState>=1)restore();" +
+                                "else v.addEventListener('loadedmetadata',restore,{once:true});})()",
+                            completionHandler = null,
+                        )
+                    }
+                    warmed.evaluateJavaScript(webMPlaybackScript(request()), completionHandler = null)
+                }
                 return@remember warmed
             }
             // In-memory only: the default store keeps WebKit's cache and cookies on disk,
@@ -710,7 +725,9 @@ internal actual fun NativeInlineLoop(
         }
     }
     // Display only: taps must reach the card or post underneath, which opens the player.
-    UIKitView(factory = { webView }, modifier = modifier, properties = PASS_THROUGH)
+    key(webView) {
+        UIKitView(factory = { webView }, modifier = modifier, properties = PASS_THROUGH)
+    }
 }
 
 private const val SEEK_TIMESCALE = 600

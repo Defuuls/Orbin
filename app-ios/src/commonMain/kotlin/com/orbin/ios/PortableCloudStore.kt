@@ -153,11 +153,17 @@ class PortableCloudStore(
 
     override suspend fun apply(items: List<CloudSyncItem>) {
         mutex.withLock {
-            items.forEach(::validateEnvelope)
             val options = settings.settings.first()
-            val incoming = items.filterNot { options.historySessionOnly && it.isActivity() }
-            val unavailable = incoming.filter(::isUnavailable)
-            val validated = incoming.filterNot(::isUnavailable).map { validate(it) }
+            val incoming =
+                items.filterNot { options.historySessionOnly && it.isActivity() }.filter { item ->
+                    runCatching { validateEnvelope(item) }.isSuccess
+                }
+            val unavailable = incoming.filter { item -> runCatching { isUnavailable(item) }.getOrDefault(false) }
+            val validated =
+                incoming.mapNotNull { item ->
+                    val skip = runCatching { isUnavailable(item) }.getOrDefault(false)
+                    if (skip) null else runCatching { validate(item) }.getOrNull()
+                }
             // A local edit made during fetch must compete as a new revision, rather than being
             // silently overwritten by the response to an older snapshot.
             capture(items.maxOfOrNull { it.revision } ?: 0)
@@ -179,7 +185,13 @@ class PortableCloudStore(
                 val winner = mergeCloudItems(listOfNotNull(local), listOf(item)).single()
                 if (winner.withoutLocalPaths() != item.withoutLocalPaths()) continue
                 authorize()
-                applyValue(item, value)
+                if (!applyValue(item, value)) {
+                    deferredIds += item.id
+                    writeLedger(
+                        previous.copy(clock = clock, items = known.values.toList(), deferredIds = deferredIds.toSet()),
+                    )
+                    continue
+                }
                 deferredIds.remove(item.id)
                 // Each successfully applied entity is durable before acknowledging the next one.
                 known[item.id] = item.withoutLocalPaths()
@@ -194,15 +206,16 @@ class PortableCloudStore(
     private suspend fun applyValue(
         item: CloudSyncItem,
         value: Any,
-    ) {
+    ): Boolean {
         when (value) {
             is AppSettings -> if (!item.deleted) applyPreferences(value)
             is BackupBoardRef -> applyBoard(item, value)
             is BackupBookmark -> applyBookmark(item, value)
             is BackupHistoryEntry -> applyHistory(item, value)
             is ThreadMemory -> if (item.deleted) memory.forget(value.key) else memory.update(value.key) { value }
-            is MediaLibraryRecord -> applyMedia(item, value)
+            is MediaLibraryRecord -> return applyMedia(item, value)
         }
+        return true
     }
 
     private suspend fun applyPreferences(value: AppSettings) {
@@ -267,18 +280,21 @@ class PortableCloudStore(
     private suspend fun applyMedia(
         item: CloudSyncItem,
         value: MediaLibraryRecord,
-    ) {
+    ): Boolean {
         if (item.deleted) {
             val old = library.get(value.id)
             enqueueFileCleanup(listOfNotNull(old?.storageKey, old?.thumbnailStorageKey))
             library.remove(value.id)
             drainFileCleanup()
+            return true
         } else if (item.assetPath != null) {
             importMedia(item, value)
+            return true
         } else {
             val old = library.get(value.id)
-            check(old != null && files.contains(old.storageKey)) { "The cloud media file is missing" }
+            if (old == null || !files.contains(old.storageKey)) return false
             library.put(value.copy(storageKey = old.storageKey, thumbnailStorageKey = old.thumbnailStorageKey))
+            return true
         }
     }
 

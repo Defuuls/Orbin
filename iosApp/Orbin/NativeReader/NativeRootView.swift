@@ -285,7 +285,8 @@ struct NativeRootView: View {
                 settingsView
             }
         } detail: {
-            if let selectedPost = feedPosts.first(where: { $0.id == selectedThreadId }) {
+            if let selectedPost = feedPosts.first(where: { $0.id == selectedThreadId })
+                ?? libraryPosts.first(where: { $0.id == selectedThreadId }) {
                 NativeThreadView(
                     providerId: selectedPost.providerId,
                     boardCode: selectedPost.boardCode,
@@ -1075,9 +1076,6 @@ private struct NativeSettingsView: View {
             NativeSettingsController.shared.observe { updated in
                 DispatchQueue.main.async { sharedSections = updated }
             }
-        }
-        .onDisappear {
-            NativeSettingsController.shared.stopObserving()
         }
     }
 

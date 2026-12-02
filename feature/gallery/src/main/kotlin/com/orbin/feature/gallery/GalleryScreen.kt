@@ -593,12 +593,26 @@ private class PullPastEndToClose(
         available: Offset,
         source: NestedScrollSource,
     ): Offset {
-        if (source == NestedScrollSource.UserInput) pulled += available.y
+        if (source == NestedScrollSource.UserInput) {
+            if (available.y == 0f || (pulled != 0f && (pulled > 0f) != (available.y > 0f))) {
+                pulled = available.y
+            } else {
+                pulled += available.y
+            }
+        }
         return Offset.Zero
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
         if (abs(pulled) >= thresholdPx) onClose()
+        pulled = 0f
+        return Velocity.Zero
+    }
+
+    override suspend fun onPostFling(
+        consumed: Velocity,
+        available: Velocity,
+    ): Velocity {
         pulled = 0f
         return Velocity.Zero
     }
