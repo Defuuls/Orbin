@@ -6,6 +6,19 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [232-Apatite] - 2026-12-02
+
+### Added
+- iOS: exposed **iCloud sync**, **Sync now**, **Delete iCloud data**, **Export backup**, and **Import backup** directly in **Settings -> Data & Storage** (#1017).
+- iOS: added vertical up/down paging (`NativeVerticalMediaPager`) across all photos and videos in a thread (#1018).
+- Android: enabled center-snap fling behavior (`SnapPosition.Center`) in **Full-height cards** mode so swiping up or down automatically centers each card (#1019).
+
+### Fixed
+- iOS: moved the media viewer top bar above the player and compacted its controls into a `...` menu so `AVPlayerViewController`'s maximize and ellipses controls are never cut off on iPhone or iPad (#1018).
+- iOS: added `thumbnailUrl` to `NativePostRecord` and `NativePostNode` so thread photos and videos load proper thumbnails via `OrbinRemoteImage` (#1018).
+- CI: split `Deploy Pages` (`pages.yml`) into separate `build` and `deploy` jobs to eliminate the artifact metadata lookup race (#1016).
+
+
 ## [231-Anthophyllite] - 2026-12-01
 
 ### Added
@@ -3501,7 +3514,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v231-Anthophyllite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v232-Apatite...HEAD
+[232-Apatite]: https://github.com/Defuuls/Orbin/compare/v231-Anthophyllite...v232-Apatite
 [231-Anthophyllite]: https://github.com/Defuuls/Orbin/compare/v230-Anorthite...v231-Anthophyllite
 [230-Anorthite]: https://github.com/Defuuls/Orbin/compare/v229-Ankerite...v230-Anorthite
 [229-Ankerite]: https://github.com/Defuuls/Orbin/compare/v228-Anhydrite...v229-Ankerite
