@@ -1,4 +1,7 @@
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+@file:OptIn(
+    kotlin.experimental.ExperimentalNativeApi::class,
+    kotlinx.cinterop.ExperimentalForeignApi::class,
+)
 
 package com.orbin.ios
 
@@ -32,6 +35,7 @@ import platform.UIKit.UIView
 import platform.UIKit.UIViewController
 import platform.WebKit.WKWebView
 import kotlin.concurrent.AtomicReference
+import kotlin.native.ref.WeakReference
 
 /*
  * What the native SwiftUI reader uses instead of making requests of its own.
@@ -231,8 +235,8 @@ object NativeUiLinks {
 
     private fun presentBrowser(url: String) {
         val presenter = topViewController() ?: return
-        var controller: UIViewController? = null
-        controller =
+        var weakController: WeakReference<UIViewController>? = null
+        val controller =
             ComposeUIViewController {
                 val settings by AppGraph.settingsStore.settings.collectAsState(NativeUiSettings.current)
                 val palette = readerPalette(settings)
@@ -244,11 +248,12 @@ object NativeUiLinks {
                 ) {
                     InAppBrowserScreen(
                         url,
-                        onClose = { controller?.dismissViewControllerAnimated(true, completion = null) },
+                        onClose = { weakController?.get()?.dismissViewControllerAnimated(true, completion = null) },
                         external = system,
                     )
                 }
             }.apply { modalPresentationStyle = UIModalPresentationFullScreen }
+        weakController = WeakReference(controller)
         presenter.presentViewController(controller, animated = true, completion = null)
     }
 }
