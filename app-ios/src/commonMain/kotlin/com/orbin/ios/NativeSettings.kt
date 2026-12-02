@@ -55,12 +55,12 @@ internal val NATIVE_SETTINGS_DEFERRED_IDS: Set<String> =
  */
 internal class NativeSettings(
     private val reader: ReaderSettings,
-    private val setAppLock: (Boolean) -> Unit,
     private val exportBackup: () -> Unit = {},
     private val importBackup: () -> Unit = {},
     private val setCloudSyncEnabled: (Boolean) -> Unit = {},
     private val syncCloudNow: () -> Unit = {},
     private val deleteCloudData: () -> Unit = {},
+    private val setAppLock: (Boolean) -> Unit,
 ) {
     var clearArmed: Boolean = false
         private set
