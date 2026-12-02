@@ -3,285 +3,578 @@ import OrbinKit
 import SwiftUI
 import UIKit
 
+struct NativeMediaItem: Identifiable, Hashable {
+    let id: String
+    let url: URL
+    let isVideo: Bool
+}
+
 /// Native full-screen media viewer with:
+/// - Vertical paging (scroll up/down) across all photos and videos in the thread
+/// - Safe-area-respecting top bar above the video player so native maximize and ellipses controls are never cut off
 /// - Horizontal drag-to-scrub on MP4/MOV videos
 /// - Inline WebKit streaming for WebM videos
 /// - One-handed double-tap + vertical drag zoom on images
-/// - Vertical flick-to-dismiss
-/// - Mute toggle, Save/Download, and Share actions
+/// - Mute toggle, Playback speed, Save/Download, and Share actions
 ///
 /// Every fetch goes through Kotlin (`NativeUiMedia`): video reaches the system players only when
 /// Orbin's media policy allows it and is otherwise played from a copy the app fetched itself,
 /// images come through the app's client, and saves go through the app's downloads.
 struct NativeMediaViewer: View {
-    let url: URL
-    let isVideo: Bool
+    let items: [NativeMediaItem]
+    let initialIndex: Int
     /// The thread the file belongs to, so a save is recorded with it like any other.
     let providerId: String
     let boardCode: String
     let threadId: Int64
     let onDismiss: () -> Void
 
-    @State private var scale: CGFloat = 1.0
-    @State private var lastDoubleTapTime: Date = .distantPast
-    @State private var oneHandedZoomBase: CGFloat?
-    @State private var dismissOffsetY: CGFloat = 0
-    @State private var scrubProgress: Double = 0
-    @State private var isScrubbing: Bool = false
+    @State private var currentIndex: Int
     @State private var isMuted: Bool = true
     @State private var isDownloading: Bool = false
     @State private var saveBannerText: String?
-    @State private var player: AVPlayer?
-    @State private var playback: NativePlaybackState?
-    @State private var playbackTask: NativeUiTask?
     @State private var confirmingSave = false
     @State private var playbackRate: Float = 1.0
-    @State private var isHoldingFor2x: Bool = false
-    @State private var preHoldPlaybackRate: Float = 1.0
     @State private var isRotationLocked: Bool = false
-    @State private var imageRetryToken = UUID()
+    @State private var isZoomed: Bool = false
 
-    private var isWebM: Bool {
-        url.pathExtension.lowercased() == "webm"
+    init(
+        items: [NativeMediaItem],
+        initialIndex: Int = 0,
+        providerId: String,
+        boardCode: String,
+        threadId: Int64,
+        onDismiss: @escaping () -> Void
+    ) {
+        self.items = items
+        let clamped = items.isEmpty ? 0 : max(0, min(initialIndex, items.count - 1))
+        self.initialIndex = clamped
+        self.providerId = providerId
+        self.boardCode = boardCode
+        self.threadId = threadId
+        self.onDismiss = onDismiss
+        _currentIndex = State(initialValue: clamped)
+    }
+
+    init(
+        url: URL,
+        isVideo: Bool,
+        providerId: String,
+        boardCode: String,
+        threadId: Int64,
+        onDismiss: @escaping () -> Void
+    ) {
+        self.init(
+            items: [NativeMediaItem(id: url.absoluteString, url: url, isVideo: isVideo)],
+            initialIndex: 0,
+            providerId: providerId,
+            boardCode: boardCode,
+            threadId: threadId,
+            onDismiss: onDismiss
+        )
+    }
+
+    private var currentItem: NativeMediaItem? {
+        guard currentIndex >= 0 && currentIndex < items.count else { return items.first }
+        return items[currentIndex]
     }
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            Group {
-                if isVideo && playback?.readyUrl == nil {
-                    stagedStatus
-                } else if isVideo && isWebM, let ready = playback?.readyUrl {
-                    NativeWebMPlayerView(url: ready, isMuted: isMuted)
-                        .ignoresSafeArea()
-                        .contextMenu {
-                            Button { downloadMedia() } label: {
-                                Label("Save", systemImage: "square.and.arrow.down")
-                            }
-                            Button { shareMedia() } label: {
-                                Label("Share", systemImage: "square.and.arrow.up")
-                            }
-                        }
-                } else if isVideo {
-                    VideoPlayer(player: player)
-                        .contextMenu {
-                            Button { downloadMedia() } label: {
-                                Label("Save", systemImage: "square.and.arrow.down")
-                            }
-                            Button { shareMedia() } label: {
-                                Label("Share", systemImage: "square.and.arrow.up")
-                            }
-                        }
-                        .gesture(
-                            DragGesture(minimumDistance: 12)
-                                .onChanged { value in
-                                    if abs(value.translation.width) > abs(value.translation.height) {
-                                        isScrubbing = true
-                                        let delta = Double(value.translation.width / 320.0)
-                                        scrubProgress = max(0, min(1, scrubProgress + delta * 0.05))
-                                        seekPlayer(toProgress: scrubProgress)
-                                    } else if !isScrubbing {
-                                        dismissOffsetY = value.translation.height
-                                    }
-                                }
-                                .onEnded { value in
-                                    if isScrubbing {
-                                        isScrubbing = false
-                                    } else if abs(value.translation.height) > 120 {
-                                        onDismiss()
-                                    } else {
-                                        withAnimation(.spring()) { dismissOffsetY = 0 }
-                                    }
-                                }
-                        )
-                } else {
-                    OrbinRemoteImage(url: url) { phase in
-                        switch phase {
-                        case let .success(image):
-                            image
-                                .resizable()
-                                .scaledToFit()
-                                .scaleEffect(scale)
-                        case .failure:
-                            VStack(spacing: 12) {
-                                Text("Couldn\u{2019}t load this image.")
-                                    .font(.body)
-                                    .foregroundStyle(.white)
-                                Button("Retry") {
-                                    imageRetryToken = UUID()
-                                }
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 8)
-                                .background(Capsule().fill(.ultraThinMaterial))
-                            }
-                        case .empty:
-                            ProgressView().tint(.white)
-                        }
-                    }
-                    .id(imageRetryToken)
-                    .contextMenu {
-                        Button { downloadMedia() } label: {
-                            Label("Save", systemImage: "square.and.arrow.down")
-                        }
-                        Button { shareMedia() } label: {
-                            Label("Share", systemImage: "square.and.arrow.up")
-                        }
-                    }
-                    .gesture(
-                        TapGesture(count: 2)
-                            .onEnded {
-                                lastDoubleTapTime = Date()
-                                withAnimation(.spring()) {
-                                    scale = scale > 1.0 ? 1.0 : 2.2
-                                }
-                            }
+            VStack(spacing: 0) {
+                topBar
+                if !items.isEmpty {
+                    NativeVerticalMediaPager(
+                        items: items,
+                        currentIndex: $currentIndex,
+                        isScrollEnabled: !isZoomed,
+                        isMuted: isMuted,
+                        playbackRate: playbackRate,
+                        onZoomChanged: { zoomed in isZoomed = zoomed },
+                        onSave: { downloadMedia() },
+                        onShare: { shareMedia() },
+                        onDismiss: onDismiss
                     )
-                    .simultaneousGesture(
-                        MagnificationGesture()
-                            .onChanged { value in
-                                scale = max(1.0, min(5.0, value))
-                            }
-                    )
-                    .simultaneousGesture(
-                        DragGesture(minimumDistance: 6)
-                            .onChanged { value in
-                                let withinOneHandedWindow = Date().timeIntervalSince(lastDoubleTapTime) < 0.8
-                                if withinOneHandedWindow || oneHandedZoomBase != nil {
-                                    let base = oneHandedZoomBase ?? scale
-                                    if oneHandedZoomBase == nil { oneHandedZoomBase = base }
-                                    let delta = value.translation.height / 140.0
-                                    scale = max(1.0, min(5.0, base + delta))
-                                } else if scale == 1.0 {
-                                    dismissOffsetY = value.translation.height
-                                }
-                            }
-                            .onEnded { value in
-                                if oneHandedZoomBase != nil {
-                                    oneHandedZoomBase = nil
-                                } else if scale == 1.0 && abs(value.translation.height) > 120 {
-                                    onDismiss()
-                                } else {
-                                    withAnimation(.spring()) { dismissOffsetY = 0 }
-                                }
-                            }
-                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .offset(y: dismissOffsetY)
 
-            VStack {
-                HStack(spacing: 10) {
-                    Button(action: onDismiss) {
-                        Image(systemName: "xmark")
-                            .font(.headline)
-                            .foregroundStyle(.white)
-                            .padding(10)
-                            .background(Circle().fill(.ultraThinMaterial))
-                    }
-                    Spacer()
-                    if isVideo {
-                        Menu {
-                            Button("0.5×") { updatePlaybackRate(0.5) }
-                            Button("1.0×") { updatePlaybackRate(1.0) }
-                            Button("1.25×") { updatePlaybackRate(1.25) }
-                            Button("1.5×") { updatePlaybackRate(1.5) }
-                            Button("2.0×") { updatePlaybackRate(2.0) }
-                        } label: {
-                            Text(String(format: "%.1f×", playbackRate))
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 8)
-                                .background(Capsule().fill(.ultraThinMaterial))
-                        }
-
-                        Button(action: {}) {
-                            Text("2×")
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(isHoldingFor2x ? .yellow : .white)
-                                .padding(10)
-                                .background(Circle().fill(.ultraThinMaterial))
-                        }
-                        .simultaneousGesture(
-                            DragGesture(minimumDistance: 0)
-                                .onChanged { _ in
-                                    if !isHoldingFor2x {
-                                        isHoldingFor2x = true
-                                        preHoldPlaybackRate = playbackRate
-                                        player?.rate = 2.0
-                                    }
-                                }
-                                .onEnded { _ in
-                                    if isHoldingFor2x {
-                                        isHoldingFor2x = false
-                                        player?.rate = preHoldPlaybackRate
-                                    }
-                                }
-                        )
-
-                        Button {
-                            isMuted.toggle()
-                            player?.isMuted = isMuted
-                        } label: {
-                            Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                                .font(.headline)
-                                .foregroundStyle(.white)
-                                .padding(10)
-                                .background(Circle().fill(.ultraThinMaterial))
-                        }
-                    }
-
-                    Button {
-                        isRotationLocked.toggle()
-                    } label: {
-                        Image(systemName: isRotationLocked ? "lock.rotation" : "arrow.triangle.2.circlepath")
-                            .font(.headline)
-                            .foregroundStyle(isRotationLocked ? .yellow : .white)
-                            .padding(10)
-                            .background(Circle().fill(.ultraThinMaterial))
-                    }
-
-                    Button {
-                        downloadMedia()
-                    } label: {
-                        Group {
-                            if isDownloading {
-                                ProgressView().tint(.white)
-                            } else {
-                                Image(systemName: "square.and.arrow.down")
-                                    .font(.headline)
-                                    .foregroundStyle(.white)
-                            }
-                        }
-                        .padding(10)
-                        .background(Circle().fill(.ultraThinMaterial))
-                    }
-                    .disabled(isDownloading)
-                    Button {
-                        shareMedia()
-                    } label: {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.headline)
-                            .foregroundStyle(.white)
-                            .padding(10)
-                            .background(Circle().fill(.ultraThinMaterial))
-                    }
-                }
-                .padding()
-                if let banner = saveBannerText {
+            if let banner = saveBannerText {
+                VStack {
                     Text(banner)
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .background(Capsule().fill(.ultraThinMaterial))
-                        .transition(.opacity)
+                        .padding(.top, 64)
+                    Spacer()
                 }
-                Spacer()
-                if isScrubbing {
+                .transition(.opacity)
+                .allowsHitTesting(false)
+            }
+        }
+        .alert("Save to Photos?", isPresented: $confirmingSave) {
+            Button("Save") { requestSave(confirmed: true) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This file will be added to your Photos library.")
+        }
+        .onChange(of: currentIndex) { _ in
+            isZoomed = false
+        }
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 8) {
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .padding(10)
+                    .background(Circle().fill(.ultraThinMaterial))
+            }
+
+            if items.count > 1 {
+                Text("\(currentIndex + 1) / \(items.count)")
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(.ultraThinMaterial))
+            }
+
+            Spacer(minLength: 8)
+
+            if currentItem?.isVideo == true {
+                Button {
+                    isMuted.toggle()
+                } label: {
+                    Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .padding(10)
+                        .background(Circle().fill(.ultraThinMaterial))
+                }
+            }
+
+            Button {
+                downloadMedia()
+            } label: {
+                Group {
+                    if isDownloading {
+                        ProgressView().tint(.white)
+                    } else {
+                        Image(systemName: "square.and.arrow.down")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                    }
+                }
+                .padding(10)
+                .background(Circle().fill(.ultraThinMaterial))
+            }
+            .disabled(isDownloading)
+
+            Button {
+                shareMedia()
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .padding(10)
+                    .background(Circle().fill(.ultraThinMaterial))
+            }
+
+            Menu {
+                if currentItem?.isVideo == true {
+                    Section("Playback Speed") {
+                        ForEach([0.5, 1.0, 1.25, 1.5, 2.0] as [Float], id: \.self) { rate in
+                            Button {
+                                playbackRate = rate
+                            } label: {
+                                if playbackRate == rate {
+                                    Label(String(format: "%.2g×", rate), systemImage: "checkmark")
+                                } else {
+                                    Text(String(format: "%.2g×", rate))
+                                }
+                            }
+                        }
+                    }
+                }
+                Button {
+                    isRotationLocked.toggle()
+                } label: {
+                    Label(
+                        isRotationLocked ? "Unlock Rotation" : "Lock Rotation",
+                        systemImage: isRotationLocked ? "lock.rotation" : "arrow.triangle.2.circlepath"
+                    )
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .padding(10)
+                    .background(Circle().fill(.ultraThinMaterial))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
+    private func downloadMedia() {
+        requestSave(confirmed: false)
+    }
+
+    /// Saves through the app's downloads, which keep private saves out of Photos and list the
+    /// file in Downloads; "Ask before saving to Photos" comes back as a confirmation to show.
+    private func requestSave(confirmed: Bool) {
+        guard let item = currentItem else { return }
+        isDownloading = true
+        NativeUiMedia.shared.save(
+            providerId: providerId,
+            boardCode: boardCode,
+            threadId: threadId,
+            sourceUrl: item.url.absoluteString,
+            confirmed: confirmed
+        ) { result in
+            isDownloading = false
+            if result == NativeSaveResult.needsConfirmation {
+                confirmingSave = true
+            } else if result == NativeSaveResult.saved {
+                showSaveBanner("Saving\u{2026} See Downloads")
+            } else {
+                showSaveBanner("This file can\u{2019}t be saved")
+            }
+        }
+    }
+
+    private func shareMedia() {
+        guard let item = currentItem else { return }
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              let root = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController
+        else { return }
+        var presenter = root
+        while let presented = presenter.presentedViewController {
+            presenter = presented
+        }
+        let sheet = UIActivityViewController(activityItems: [item.url], applicationActivities: nil)
+        if let popover = sheet.popoverPresentationController {
+            popover.sourceView = presenter.view
+            popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: 80, width: 0, height: 0)
+            popover.permittedArrowDirections = .up
+        }
+        presenter.present(sheet, animated: true)
+    }
+
+    private func showSaveBanner(_ text: String) {
+        withAnimation { saveBannerText = text }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+            withAnimation { saveBannerText = nil }
+        }
+    }
+}
+
+/// Vertical `UIPageViewController` pager so users can scroll up or down through all thread media on iOS 16+.
+private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
+    let items: [NativeMediaItem]
+    @Binding var currentIndex: Int
+    let isScrollEnabled: Bool
+    let isMuted: Bool
+    let playbackRate: Float
+    let onZoomChanged: (Bool) -> Void
+    let onSave: () -> Void
+    let onShare: () -> Void
+    let onDismiss: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeUIViewController(context: Context) -> UIPageViewController {
+        let pager = UIPageViewController(
+            transitionStyle: .scroll,
+            navigationOrientation: .vertical,
+            options: [.interPageSpacing: 12]
+        )
+        pager.dataSource = context.coordinator
+        pager.delegate = context.coordinator
+        pager.view.backgroundColor = .black
+        if let initial = context.coordinator.controller(for: currentIndex) {
+            pager.setViewControllers([initial], direction: .forward, animated: false)
+        }
+        return pager
+    }
+
+    func updateUIViewController(_ pager: UIPageViewController, context: Context) {
+        context.coordinator.parent = self
+        for subview in pager.view.subviews {
+            if let scroll = subview as? UIScrollView {
+                scroll.isScrollEnabled = isScrollEnabled && items.count > 1
+            }
+        }
+        if let visible = pager.viewControllers?.first as? NativeMediaPageHostingController {
+            visible.updatePage(isActive: true, isMuted: isMuted, playbackRate: playbackRate)
+            if visible.index != currentIndex, let target = context.coordinator.controller(for: currentIndex) {
+                let direction: UIPageViewController.NavigationDirection =
+                    currentIndex >= visible.index ? .forward : .reverse
+                pager.setViewControllers([target], direction: direction, animated: true)
+            }
+        }
+    }
+
+    final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+        var parent: NativeVerticalMediaPager
+
+        init(_ parent: NativeVerticalMediaPager) {
+            self.parent = parent
+        }
+
+        func controller(for index: Int) -> NativeMediaPageHostingController? {
+            guard index >= 0 && index < parent.items.count else { return nil }
+            let item = parent.items[index]
+            return NativeMediaPageHostingController(
+                index: index,
+                item: item,
+                isActive: index == parent.currentIndex,
+                isMuted: parent.isMuted,
+                playbackRate: parent.playbackRate,
+                onZoomChanged: parent.onZoomChanged,
+                onSave: parent.onSave,
+                onShare: parent.onShare,
+                onDismiss: parent.onDismiss
+            )
+        }
+
+        func pageViewController(
+            _ pageViewController: UIPageViewController,
+            viewControllerBefore viewController: UIViewController
+        ) -> UIViewController? {
+            guard let current = viewController as? NativeMediaPageHostingController else { return nil }
+            return controller(for: current.index - 1)
+        }
+
+        func pageViewController(
+            _ pageViewController: UIPageViewController,
+            viewControllerAfter viewController: UIViewController
+        ) -> UIViewController? {
+            guard let current = viewController as? NativeMediaPageHostingController else { return nil }
+            return controller(for: current.index + 1)
+        }
+
+        func pageViewController(
+            _ pageViewController: UIPageViewController,
+            didFinishAnimating finished: Bool,
+            previousViewControllers: [UIViewController],
+            transitionCompleted completed: Bool
+        ) {
+            guard completed, let current = pageViewController.viewControllers?.first as? NativeMediaPageHostingController else {
+                return
+            }
+            for prev in previousViewControllers {
+                if let prevPage = prev as? NativeMediaPageHostingController, prevPage.index != current.index {
+                    prevPage.updatePage(isActive: false, isMuted: parent.isMuted, playbackRate: parent.playbackRate)
+                }
+            }
+            current.updatePage(isActive: true, isMuted: parent.isMuted, playbackRate: parent.playbackRate)
+            parent.currentIndex = current.index
+        }
+    }
+}
+
+private final class NativeMediaPageState: ObservableObject {
+    @Published var isActive: Bool
+    @Published var isMuted: Bool
+    @Published var playbackRate: Float
+
+    init(isActive: Bool, isMuted: Bool, playbackRate: Float) {
+        self.isActive = isActive
+        self.isMuted = isMuted
+        self.playbackRate = playbackRate
+    }
+}
+
+private final class NativeMediaPageHostingController: UIHostingController<NativeMediaPageView> {
+    let index: Int
+    private let pageState: NativeMediaPageState
+
+    init(
+        index: Int,
+        item: NativeMediaItem,
+        isActive: Bool,
+        isMuted: Bool,
+        playbackRate: Float,
+        onZoomChanged: @escaping (Bool) -> Void,
+        onSave: @escaping () -> Void,
+        onShare: @escaping () -> Void,
+        onDismiss: @escaping () -> Void
+    ) {
+        self.index = index
+        let state = NativeMediaPageState(isActive: isActive, isMuted: isMuted, playbackRate: playbackRate)
+        self.pageState = state
+        super.init(
+            rootView: NativeMediaPageView(
+                item: item,
+                pageState: state,
+                onZoomChanged: onZoomChanged,
+                onSave: onSave,
+                onShare: onShare,
+                onDismiss: onDismiss
+            )
+        )
+        view.backgroundColor = .black
+    }
+
+    @available(*, unavailable)
+    required init?(coder aDecoder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func updatePage(isActive: Bool, isMuted: Bool, playbackRate: Float) {
+        if pageState.isActive != isActive { pageState.isActive = isActive }
+        if pageState.isMuted != isMuted { pageState.isMuted = isMuted }
+        if pageState.playbackRate != playbackRate { pageState.playbackRate = playbackRate }
+    }
+}
+
+private struct NativeMediaPageView: View {
+    let item: NativeMediaItem
+    @ObservedObject var pageState: NativeMediaPageState
+    let onZoomChanged: (Bool) -> Void
+    let onSave: () -> Void
+    let onShare: () -> Void
+    let onDismiss: () -> Void
+
+    @State private var scale: CGFloat = 1.0
+    @State private var lastDoubleTapTime: Date = .distantPast
+    @State private var oneHandedZoomBase: CGFloat?
+    @State private var scrubProgress: Double = 0
+    @State private var isScrubbing: Bool = false
+    @State private var player: AVPlayer?
+    @State private var playback: NativePlaybackState?
+    @State private var playbackTask: NativeUiTask?
+    @State private var imageRetryToken = UUID()
+
+    private var isWebM: Bool {
+        item.url.pathExtension.lowercased() == "webm"
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black
+
+            if item.isVideo && playback?.readyUrl == nil {
+                stagedStatus
+            } else if item.isVideo && isWebM, let ready = playback?.readyUrl {
+                NativeWebMPlayerView(url: ready, isMuted: pageState.isMuted)
+                    .contextMenu {
+                        Button(action: onSave) {
+                            Label("Save", systemImage: "square.and.arrow.down")
+                        }
+                        Button(action: onShare) {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                        }
+                    }
+            } else if item.isVideo {
+                VideoPlayer(player: player)
+                    .contextMenu {
+                        Button(action: onSave) {
+                            Label("Save", systemImage: "square.and.arrow.down")
+                        }
+                        Button(action: onShare) {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 16)
+                            .onChanged { value in
+                                if abs(value.translation.width) > abs(value.translation.height) * 1.5 {
+                                    isScrubbing = true
+                                    let delta = Double(value.translation.width / 320.0)
+                                    scrubProgress = max(0, min(1, scrubProgress + delta * 0.05))
+                                    seekPlayer(toProgress: scrubProgress)
+                                }
+                            }
+                            .onEnded { _ in
+                                if isScrubbing { isScrubbing = false }
+                            }
+                    )
+            } else {
+                OrbinRemoteImage(url: item.url) { phase in
+                    switch phase {
+                    case let .success(image):
+                        image
+                            .resizable()
+                            .scaledToFit()
+                            .scaleEffect(scale)
+                    case .failure:
+                        VStack(spacing: 12) {
+                            Text("Couldn\u{2019}t load this image.")
+                                .font(.body)
+                                .foregroundStyle(.white)
+                            Button("Retry") {
+                                imageRetryToken = UUID()
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(Capsule().fill(.ultraThinMaterial))
+                        }
+                    case .empty:
+                        ProgressView().tint(.white)
+                    }
+                }
+                .id(imageRetryToken)
+                .contextMenu {
+                    Button(action: onSave) {
+                        Label("Save", systemImage: "square.and.arrow.down")
+                    }
+                    Button(action: onShare) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                    }
+                }
+                .gesture(
+                    TapGesture(count: 2)
+                        .onEnded {
+                            lastDoubleTapTime = Date()
+                            withAnimation(.spring()) {
+                                scale = scale > 1.0 ? 1.0 : 2.2
+                                onZoomChanged(scale > 1.01)
+                            }
+                        }
+                )
+                .simultaneousGesture(
+                    MagnificationGesture()
+                        .onChanged { value in
+                            scale = max(1.0, min(5.0, value))
+                            onZoomChanged(scale > 1.01)
+                        }
+                )
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 6)
+                        .onChanged { value in
+                            let withinOneHandedWindow = Date().timeIntervalSince(lastDoubleTapTime) < 0.8
+                            if withinOneHandedWindow || oneHandedZoomBase != nil {
+                                let base = oneHandedZoomBase ?? scale
+                                if oneHandedZoomBase == nil { oneHandedZoomBase = base }
+                                let delta = value.translation.height / 140.0
+                                scale = max(1.0, min(5.0, base + delta))
+                                onZoomChanged(scale > 1.01)
+                            }
+                        }
+                        .onEnded { _ in
+                            if oneHandedZoomBase != nil {
+                                oneHandedZoomBase = nil
+                            }
+                        }
+                )
+            }
+
+            if isScrubbing {
+                VStack {
+                    Spacer()
                     ProgressView(value: scrubProgress)
                         .tint(.white)
                         .padding(.horizontal, 24)
@@ -290,7 +583,26 @@ struct NativeMediaViewer: View {
             }
         }
         .onAppear {
-            startPlayback()
+            if pageState.isActive {
+                startPlayback()
+            }
+        }
+        .onChange(of: pageState.isActive) { active in
+            if active {
+                if player == nil && playback == nil {
+                    startPlayback()
+                } else {
+                    player?.play()
+                }
+            } else {
+                player?.pause()
+            }
+        }
+        .onChange(of: pageState.isMuted) { muted in
+            player?.isMuted = muted
+        }
+        .onChange(of: pageState.playbackRate) { rate in
+            player?.rate = rate
         }
         .onDisappear {
             player?.pause()
@@ -298,15 +610,8 @@ struct NativeMediaViewer: View {
             playbackTask?.cancel()
             playbackTask = nil
         }
-        .alert("Save to Photos?", isPresented: $confirmingSave) {
-            Button("Save") { requestSave(confirmed: true) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This file will be added to your Photos library.")
-        }
     }
 
-    /// While a copy is fetched for strict encrypted DNS, or when it could not be.
     @ViewBuilder private var stagedStatus: some View {
         if playback?.failed == true {
             VStack(spacing: 12) {
@@ -332,26 +637,23 @@ struct NativeMediaViewer: View {
     }
 
     private func startPlayback() {
-        guard isVideo else { return }
+        guard item.isVideo else { return }
         playbackTask?.cancel()
         playbackTask = nil
         playback = nil
         player?.pause()
         player = nil
-        playbackTask = NativeUiMedia.shared.preparePlayback(url: url.absoluteString) { state in
+        playbackTask = NativeUiMedia.shared.preparePlayback(url: item.url.absoluteString) { state in
             playback = state
             guard !isWebM, player == nil, let ready = state.readyUrl, let playable = URL(string: ready) else { return }
             let avPlayer = AVPlayer(url: playable)
-            avPlayer.isMuted = isMuted
-            avPlayer.rate = playbackRate
-            avPlayer.play()
+            avPlayer.isMuted = pageState.isMuted
+            avPlayer.rate = pageState.playbackRate
+            if pageState.isActive {
+                avPlayer.play()
+            }
             player = avPlayer
         }
-    }
-
-    private func updatePlaybackRate(_ newRate: Float) {
-        playbackRate = newRate
-        player?.rate = newRate
     }
 
     private func seekPlayer(toProgress progress: Double) {
@@ -360,51 +662,6 @@ struct NativeMediaViewer: View {
         guard duration.isFinite && duration > 0 else { return }
         let target = CMTime(seconds: duration * progress, preferredTimescale: 600)
         player?.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
-    }
-
-    private func downloadMedia() {
-        requestSave(confirmed: false)
-    }
-
-    /// Saves through the app's downloads, which keep private saves out of Photos and list the
-    /// file in Downloads; "Ask before saving to Photos" comes back as a confirmation to show.
-    private func requestSave(confirmed: Bool) {
-        isDownloading = true
-        NativeUiMedia.shared.save(
-            providerId: providerId,
-            boardCode: boardCode,
-            threadId: threadId,
-            sourceUrl: url.absoluteString,
-            confirmed: confirmed
-        ) { result in
-            isDownloading = false
-            if result == NativeSaveResult.needsConfirmation {
-                confirmingSave = true
-            } else if result == NativeSaveResult.saved {
-                showSaveBanner("Saving\u{2026} See Downloads")
-            } else {
-                showSaveBanner("This file can\u{2019}t be saved")
-            }
-        }
-    }
-
-    private func shareMedia() {
-        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let root = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController
-        else { return }
-        var presenter = root
-        while let presented = presenter.presentedViewController {
-            presenter = presented
-        }
-        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        presenter.present(sheet, animated: true)
-    }
-
-    private func showSaveBanner(_ text: String) {
-        withAnimation { saveBannerText = text }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
-            withAnimation { saveBannerText = nil }
-        }
     }
 }
 
