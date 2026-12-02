@@ -43,13 +43,14 @@ struct NativePostNode: Identifiable {
     let isUnread: Bool
     let mediaUrl: String?
     let isVideo: Bool
+    var thumbnailUrl: String? = nil
     var collapsedChildCount: Int = 0
 }
 
 private struct NativePresentedMedia: Identifiable {
     let id = UUID()
-    let url: URL
-    let isVideo: Bool
+    let items: [NativeMediaItem]
+    let initialIndex: Int
 }
 
 /// Native SwiftUI thread view with live `OrbinKit` loading,
@@ -150,7 +151,7 @@ struct NativeThreadView: View {
                             onToggleCollapse: { toggleCollapse(postId: entry.post.id) },
                             onSelectText: { selectedTextForCopy = entry.post.body },
                             onOpenMedia: { url, isVideo in
-                                presentedMedia = NativePresentedMedia(url: url, isVideo: isVideo)
+                                openMedia(url: url, isVideo: isVideo)
                             }
                         )
                         .id(entry.post.id)
@@ -253,7 +254,8 @@ struct NativeThreadView: View {
                                 depth: Int(record.depth),
                                 isUnread: record.isUnread,
                                 mediaUrl: record.mediaUrl,
-                                isVideo: record.isVideo
+                                isVideo: record.isVideo,
+                                thumbnailUrl: record.thumbnailUrl
                             )
                         }
                     }
@@ -262,8 +264,8 @@ struct NativeThreadView: View {
         }
         .fullScreenCover(item: $presentedMedia) { media in
             NativeMediaViewer(
-                url: media.url,
-                isVideo: media.isVideo,
+                items: media.items,
+                initialIndex: media.initialIndex,
                 providerId: providerId,
                 boardCode: boardCode,
                 threadId: threadId
@@ -371,7 +373,7 @@ struct NativeThreadView: View {
             selectedTextForCopy = post.body
         case "OPEN_MEDIA":
             guard let urlString = post.mediaUrl, let url = URL(string: urlString) else { return }
-            presentedMedia = NativePresentedMedia(url: url, isVideo: post.isVideo)
+            openMedia(url: url, isVideo: post.isVideo)
         case "OPEN_IN_BROWSER":
             guard let link = postLink else { return }
             NativeUiLinks.shared.open(url: link)
@@ -379,6 +381,19 @@ struct NativeThreadView: View {
             return
         }
         NativeReaderBridge.shared.triggerActionCommittedHaptic()
+    }
+
+    private func openMedia(url: URL, isVideo: Bool) {
+        let items: [NativeMediaItem] = posts.compactMap { post in
+            guard let raw = post.mediaUrl, let itemUrl = URL(string: raw) else { return nil }
+            return NativeMediaItem(id: "\(post.id)-\(raw)", url: itemUrl, isVideo: post.isVideo)
+        }
+        if let index = items.firstIndex(where: { $0.url == url }) {
+            presentedMedia = NativePresentedMedia(items: items, initialIndex: index)
+        } else {
+            let fallback = [NativeMediaItem(id: url.absoluteString, url: url, isVideo: isVideo)]
+            presentedMedia = NativePresentedMedia(items: fallback, initialIndex: 0)
+        }
     }
 
     private func toggleCollapse(postId: Int64) {
@@ -441,12 +456,13 @@ private struct NativePostRow: View {
                 .onTapGesture(perform: onToggleCollapse)
 
                 if hiddenChildren == 0 {
-                    if let urlString = post.mediaUrl, let url = URL(string: urlString) {
+                    if let urlString = post.mediaUrl, let url = URL(string: urlString),
+                       let thumbUrl = URL(string: post.thumbnailUrl ?? urlString) {
                         Button {
                             onOpenMedia(url, post.isVideo)
                         } label: {
                             ZStack(alignment: .bottomTrailing) {
-                                OrbinRemoteImage(url: url) { phase in
+                                OrbinRemoteImage(url: thumbUrl) { phase in
                                     switch phase {
                                     case let .success(image):
                                         image
