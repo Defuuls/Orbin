@@ -88,31 +88,34 @@ object NativeReaderController {
                     nativeFeedBoards(boardCode, everyBoard, followed, favorites, directory.values)
                 val results =
                     coroutineScope {
-                        boards.map { boardId ->
-                            async {
-                                try {
-                                    val threads = provider.getCatalog(CatalogRequest(provider = meta.id, board = boardId))
-                                    val mapped =
-                                        withContext(Dispatchers.Default) {
-                                            nativeFeedRecords(
-                                                meta,
-                                                directory[boardId],
-                                                threads,
-                                                bookmarks,
-                                                settings,
-                                                now,
-                                            )
-                                        }
-                                    Result.success(mapped)
-                                } catch (cancel: CancellationException) {
-                                    throw cancel
-                                } catch (
-                                    @Suppress("TooGenericExceptionCaught") failure: Exception,
-                                ) {
-                                    Result.failure(failure)
+                        val deferred =
+                            boards.map { boardId ->
+                                async {
+                                    try {
+                                        val request = CatalogRequest(provider = meta.id, board = boardId)
+                                        val threads = provider.getCatalog(request)
+                                        val mapped =
+                                            withContext(Dispatchers.Default) {
+                                                nativeFeedRecords(
+                                                    meta,
+                                                    directory[boardId],
+                                                    threads,
+                                                    bookmarks,
+                                                    settings,
+                                                    now,
+                                                )
+                                            }
+                                        Result.success(mapped)
+                                    } catch (cancel: CancellationException) {
+                                        throw cancel
+                                    } catch (
+                                        @Suppress("TooGenericExceptionCaught") failure: Exception,
+                                    ) {
+                                        Result.failure(failure)
+                                    }
                                 }
                             }
-                        }.awaitAll()
+                        deferred.awaitAll()
                     }
                 val rows = results.flatMap { it.getOrNull().orEmpty() }
                 val firstFailure = results.firstNotNullOfOrNull { it.exceptionOrNull() }
