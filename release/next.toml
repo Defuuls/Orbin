@@ -1,26 +1,18 @@
-# Orbin 232 - Apatite
+# Orbin 233 - Apophyllite
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 232
-codename = "Apatite"
-version_code = 250
+number = 233
+codename = "Apophyllite"
+version_code = 251
 
-highlight = "iOS adds iCloud Sync in Settings, vertical media scrolling, and thread thumbnails; Android full-size cards snap to center."
+highlight = "Android fixes an in-app browser crash when opening links in the isolated browser process."
 
 summary = [
-  "bump Orbin to 232-Apatite / versionCode 250",
-  "iOS: expose iCloud Sync and JSON Backup in Settings, fix video controls cutoff, add vertical media scrolling, and load thread thumbnails (#1017, #1018)",
-  "Android: center-snap full-height cards on vertical swipe (#1019)",
+  "bump Orbin to 233-Apophyllite / versionCode 251",
+  "Android: initialize Compose Multiplatform resource context in :browser process (#1022)",
 ]
 
 [changelog]
-Added = [
-  "iOS: exposed **iCloud sync**, **Sync now**, **Delete iCloud data**, **Export backup**, and **Import backup** directly in **Settings -> Data & Storage** (#1017).",
-  "iOS: added vertical up/down paging (`NativeVerticalMediaPager`) across all photos and videos in a thread (#1018).",
-  "Android: enabled center-snap fling behavior (`SnapPosition.Center`) in **Full-height cards** mode so swiping up or down automatically centers each card (#1019).",
-]
 Fixed = [
-  "iOS: moved the media viewer top bar above the player and compacted its controls into a `...` menu so `AVPlayerViewController`'s maximize and ellipses controls are never cut off on iPhone or iPad (#1018).",
-  "iOS: added `thumbnailUrl` to `NativePostRecord` and `NativePostNode` so thread photos and videos load proper thumbnails via `OrbinRemoteImage` (#1018).",
-  "CI: split `Deploy Pages` (`pages.yml`) into separate `build` and `deploy` jobs to eliminate the artifact metadata lookup race (#1016).",
+  "Android: initialized Compose Multiplatform's Android resource context in the isolated `:browser` process via `EnsureComposeResourcesContext` so opening links in the in-app browser no longer crashes with `IllegalStateException: Android context is not initialized` (#1022).",
 ]
