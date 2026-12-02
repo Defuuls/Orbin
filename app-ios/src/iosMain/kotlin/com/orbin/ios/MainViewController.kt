@@ -114,6 +114,12 @@ internal fun ensureNativeUiAppStarted() {
 /** The app's downloads, which the native reader saves through. */
 internal fun nativeUiDownloads(): MediaDownloads = sharedStartedApp.downloads
 
+/** The app's JSON backup controller, shared with the native Settings tab. */
+internal fun nativeUiBackup(): IosBackup = sharedStartedApp.backup
+
+/** The app's iCloud sync controller, shared with the native Settings tab. */
+internal fun nativeUiCloudSync(): CloudSyncController = sharedStartedApp.cloudSync
+
 /** Asks the owner to unlock, for the native reader's lock screen. */
 @Suppress("unused") // Called from Swift as MainViewControllerKt.requestAppUnlock().
 fun requestAppUnlock() {
