@@ -56,7 +56,7 @@ class NativeSettingsTest {
             assertTrue(repository.settings.value.screenPrivacyEnabled)
             assertEquals(AppThemeMode.DARK, repository.settings.value.themeMode)
             assertEquals(listOf(true), lock)
-            assertFalse(native.activate(SettingIds.EXPORT_BACKUP, repository.settings.value))
+            assertFalse(native.activate(SettingIds.CLEAR_IMAGE_CACHE, repository.settings.value))
         }
 
     @Test

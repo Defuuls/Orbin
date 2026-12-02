@@ -308,4 +308,46 @@ class SettingsRowsTest {
         assertEquals(OFF_LABEL, rows.getValue(SettingIds.SAVE_BROWSING_HISTORY).value)
         assertEquals(false, rows.getValue(SettingIds.SAVE_BROWSING_HISTORY).checked)
     }
+
+    @Test
+    fun nativeSettingsExposesAndActivatesBackupAndCloudSyncRows() =
+        runTest {
+            val reader =
+                ReaderSettings(
+                    FakeSettings(),
+                    FakeHistory(),
+                    backgroundScope,
+                )
+            val invoked = mutableListOf<String>()
+            val native =
+                NativeSettings(
+                    reader = reader,
+                    setAppLock = {},
+                    exportBackup = { invoked += "export" },
+                    importBackup = { invoked += "import" },
+                    setCloudSyncEnabled = { invoked += "cloud:$it" },
+                    syncCloudNow = { invoked += "syncNow" },
+                    deleteCloudData = { invoked += "deleteCloud" },
+                )
+            val cloud = CloudSyncState(available = true, enabled = false, detail = "Ready")
+            val rowIds =
+                native
+                    .sections(AppSettings.Default, cloudSync = cloud)
+                    .flatMap { it.rows }
+                    .map { it.id }
+                    .toSet()
+            assertTrue(SettingIds.EXPORT_BACKUP in rowIds)
+            assertTrue(SettingIds.IMPORT_BACKUP in rowIds)
+            assertTrue("cloudSyncEnable" in rowIds)
+            assertTrue("cloudSyncNow" in rowIds)
+            assertTrue("cloudSyncDelete" in rowIds)
+
+            assertTrue(native.activate(SettingIds.EXPORT_BACKUP, AppSettings.Default, cloud))
+            assertTrue(native.activate(SettingIds.IMPORT_BACKUP, AppSettings.Default, cloud))
+            assertTrue(native.activate("cloudSyncEnable", AppSettings.Default, cloud))
+            assertTrue(native.activate("cloudSyncNow", AppSettings.Default, cloud))
+            assertTrue(native.activate("cloudSyncDelete", AppSettings.Default, cloud))
+            assertTrue(native.activate("cloudSyncDelete", AppSettings.Default, cloud))
+            assertEquals(listOf("export", "import", "cloud:true", "syncNow", "deleteCloud"), invoked)
+        }
 }

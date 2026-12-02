@@ -38,8 +38,6 @@ data class NativeSettingSection(
  */
 internal val NATIVE_SETTINGS_DEFERRED_IDS: Set<String> =
     setOf(
-        SettingIds.EXPORT_BACKUP,
-        SettingIds.IMPORT_BACKUP,
         SettingIds.CLEAR_IMAGE_CACHE,
         SettingIds.CLEAR_MEDIA_CACHE,
         SettingIds.FEED_COLUMNS,
@@ -48,10 +46,6 @@ internal val NATIVE_SETTINGS_DEFERRED_IDS: Set<String> =
         "playbackScope",
         "inheritPlayback",
         "resetPlayback",
-        "cloudSyncAvailability",
-        "cloudSyncEnable",
-        "cloudSyncNow",
-        "cloudSyncDelete",
     )
 
 /**
@@ -61,17 +55,33 @@ internal val NATIVE_SETTINGS_DEFERRED_IDS: Set<String> =
  */
 internal class NativeSettings(
     private val reader: ReaderSettings,
+    private val exportBackup: () -> Unit = {},
+    private val importBackup: () -> Unit = {},
+    private val setCloudSyncEnabled: (Boolean) -> Unit = {},
+    private val syncCloudNow: () -> Unit = {},
+    private val deleteCloudData: () -> Unit = {},
     private val setAppLock: (Boolean) -> Unit,
 ) {
     var clearArmed: Boolean = false
+        private set
+    var cloudDeleteArmed: Boolean = false
         private set
 
     fun sections(
         settings: AppSettings,
         version: AppVersion = AppVersion(),
+        backup: BackupState = BackupState.Idle,
+        cloudSync: CloudSyncState? = null,
     ): List<NativeSettingSection> {
         val groups =
-            settingsGroups(settings, clearArmed, imageCacheCleared = false, version = version) +
+            settingsGroups(
+                settings = settings,
+                clearArmed = clearArmed,
+                imageCacheCleared = false,
+                backup = backup,
+                version = version,
+                cloudSyncRows = cloudSync?.let { cloudSyncRows(it, cloudDeleteArmed) }.orEmpty(),
+            ) +
                 ("Playback" to playbackRows(settings, listOf(PlaybackScope() to "App defaults"), PlaybackScope()))
         return groups.mapNotNull { (title, items) ->
             val rows = items.mapNotNull(::row)
@@ -84,6 +94,7 @@ internal class NativeSettings(
     fun activate(
         id: String,
         settings: AppSettings,
+        cloudSync: CloudSyncState? = null,
     ): Boolean {
         if (id in NATIVE_SETTINGS_DEFERRED_IDS) return false
         if (reader.activatePlayback(id, settings, PlaybackScope()) || reader.activatePrivacy(id, settings)) return true
@@ -103,6 +114,17 @@ internal class NativeSettings(
                     reader.clearActivity()
                 } else {
                     clearArmed = true
+                }
+            SettingIds.EXPORT_BACKUP -> exportBackup()
+            SettingIds.IMPORT_BACKUP -> importBackup()
+            "cloudSyncEnable" -> setCloudSyncEnabled(cloudSync?.enabled != true)
+            "cloudSyncNow" -> syncCloudNow()
+            "cloudSyncDelete" ->
+                if (cloudDeleteArmed) {
+                    cloudDeleteArmed = false
+                    deleteCloudData()
+                } else {
+                    cloudDeleteArmed = true
                 }
             else -> return false
         }
@@ -132,6 +154,7 @@ internal class NativeSettings(
     /** Disarms a pending two-tap clear, as leaving the screen does in the full settings. */
     fun disarm() {
         clearArmed = false
+        cloudDeleteArmed = false
     }
 
     private fun row(item: SettingItem): NativeSettingRow? {

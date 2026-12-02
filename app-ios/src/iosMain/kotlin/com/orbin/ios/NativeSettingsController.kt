@@ -2,6 +2,7 @@ package com.orbin.ios
 
 import com.orbin.core.model.AppSettings
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import platform.Foundation.NSUserDefaults
 
@@ -19,17 +20,35 @@ object NativeSettingsController {
             threadMemory = AppGraph.threadMemory,
         )
     }
+    private val backup by lazy {
+        ensureNativeUiAppStarted()
+        nativeUiBackup()
+    }
+    private val cloudSync by lazy {
+        ensureNativeUiAppStarted()
+        nativeUiCloudSync()
+    }
     private val actions by lazy {
-        NativeSettings(reader) { on ->
-            AppGraph.scope.launch {
-                // Turning the lock on needs the owner, exactly as the full settings ask.
-                if (!on || DeviceOwnerAuthenticator().authenticate() == AuthResult.Success) {
-                    AppGraph.settingsStore.setBiometricLockEnabled(on)
+        NativeSettings(
+            reader = reader,
+            setAppLock = { on ->
+                AppGraph.scope.launch {
+                    // Turning the lock on needs the owner, exactly as the full settings ask.
+                    if (!on || DeviceOwnerAuthenticator().authenticate() == AuthResult.Success) {
+                        AppGraph.settingsStore.setBiometricLockEnabled(on)
+                    }
                 }
-            }
-        }
+            },
+            exportBackup = { backup.export() },
+            importBackup = { backup.import() },
+            setCloudSyncEnabled = { enabled -> cloudSync.setEnabled(enabled) },
+            syncCloudNow = { cloudSync.syncNow() },
+            deleteCloudData = { cloudSync.deleteCloudData() },
+        )
     }
     private var latest: AppSettings? = null
+    private var latestBackup: BackupState = BackupState.Idle
+    private var latestCloudSync: CloudSyncState? = null
     private var listener: ((List<NativeSettingSection>) -> Unit)? = null
     private var appearanceListener: ((String, Boolean, String) -> Unit)? = null
     private var displayListener: ((Boolean, Boolean, String, String) -> Unit)? = null
@@ -41,10 +60,19 @@ object NativeSettingsController {
     fun observe(onChange: (List<NativeSettingSection>) -> Unit) {
         listener = onChange
         job?.cancel()
+        cloudSync.onForeground()
         job =
             AppGraph.scope.launch {
-                AppGraph.settingsStore.settings.collect { settings ->
+                combine(
+                    AppGraph.settingsStore.settings,
+                    backup.state,
+                    cloudSync.state,
+                ) { settings, backupState, cloudState ->
+                    Triple(settings, backupState, cloudState)
+                }.collect { (settings, backupState, cloudState) ->
                     latest = settings
+                    latestBackup = backupState
+                    latestCloudSync = cloudState
                     publish()
                 }
             }
@@ -103,7 +131,7 @@ object NativeSettingsController {
 
     fun toggle(id: String) {
         val settings = latest ?: return
-        if (actions.activate(id, settings)) {
+        if (actions.activate(id, settings, latestCloudSync)) {
             if (id == SettingIds.CLEAR_ACTIVITY && !actions.clearArmed) {
                 NSUserDefaults.standardUserDefaults.removeObjectForKey("orbin.native.hiddenThreads")
                 NSUserDefaults.standardUserDefaults.removeObjectForKey("orbin.native.selectedThreadId")
@@ -132,6 +160,13 @@ object NativeSettingsController {
 
     private fun publish() {
         val settings = latest ?: return
-        listener?.invoke(actions.sections(settings, AppVersion(AppGraph.appVersion, AppGraph.appBuild)))
+        listener?.invoke(
+            actions.sections(
+                settings = settings,
+                version = AppVersion(AppGraph.appVersion, AppGraph.appBuild),
+                backup = latestBackup,
+                cloudSync = latestCloudSync,
+            ),
+        )
     }
 }
