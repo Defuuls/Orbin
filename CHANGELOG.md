@@ -6,6 +6,15 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [234-Aquamarine] - 2026-12-02
+
+### Fixed
+- iOS: eliminated per-row SwiftUI `List` re-renders during thread scrolling, matched thumbnail placeholder heights, and moved `UIImage` decoding off the main thread (#1026).
+- iOS: prevented `UIPageViewController` from interrupting vertical swipes, removed competing drag gestures on media pages, disabled WebM internal scroll, stopped downloading full video URLs as image thumbnails, and released `AVPlayer` decoders/buffers immediately when leaving a video page (#1026).
+- iOS: broke a `ComposeUIViewController` retain cycle in `NativeUiLinks.presentBrowser` using `WeakReference` (#1026).
+- Android: constructed `ExoPlayer` with `applicationContext` instead of an `Activity` context so `OffFrameRelease` never retains a closed activity (#1027).
+
+
 ## [233-Apophyllite] - 2026-12-02
 
 ### Fixed
@@ -3520,7 +3529,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v233-Apophyllite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v234-Aquamarine...HEAD
+[234-Aquamarine]: https://github.com/Defuuls/Orbin/compare/v233-Apophyllite...v234-Aquamarine
 [233-Apophyllite]: https://github.com/Defuuls/Orbin/compare/v232-Apatite...v233-Apophyllite
 [232-Apatite]: https://github.com/Defuuls/Orbin/compare/v231-Anthophyllite...v232-Apatite
 [231-Anthophyllite]: https://github.com/Defuuls/Orbin/compare/v230-Anorthite...v231-Anthophyllite

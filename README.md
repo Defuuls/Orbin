@@ -4,9 +4,9 @@ Privacy-focused, read-only **Android & iOS imageboard browser** built with Kotli
 
 [Website](https://defuuls.github.io/Orbin/) · [Architecture](docs/architecture/README.md) · [Developer Guide](docs/wiki/Developer-Guide.md) · [Upgrade Summary](docs/upgrade-summary.md) · [iOS Build](docs/ios.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [License](LICENSE)
 
-**Current release:** [233 — Apophyllite](https://github.com/Defuuls/Orbin/releases/tag/v233-Apophyllite)
+**Current release:** [234 — Aquamarine](https://github.com/Defuuls/Orbin/releases/tag/v234-Aquamarine)
 
-**What's new in 233:** Android fixes an in-app browser crash when opening links in the isolated browser process.
+**What's new in 234:** iOS smooths thread scrolling, fixes video/photo media paging memory crashes, and breaks a browser retain cycle; Android ExoPlayer avoids Activity retention.
 
 ![Orbin on Android and iOS, side by side](docs/assets/orbin-hero-screenshot.svg)
 
