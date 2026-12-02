@@ -4,9 +4,9 @@ Privacy-focused, read-only **Android & iOS imageboard browser** built with Kotli
 
 [Website](https://defuuls.github.io/Orbin/) · [Architecture](docs/architecture/README.md) · [Developer Guide](docs/wiki/Developer-Guide.md) · [Upgrade Summary](docs/upgrade-summary.md) · [iOS Build](docs/ios.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [License](LICENSE)
 
-**Current release:** [232 — Apatite](https://github.com/Defuuls/Orbin/releases/tag/v232-Apatite)
+**Current release:** [233 — Apophyllite](https://github.com/Defuuls/Orbin/releases/tag/v233-Apophyllite)
 
-**What's new in 232:** iOS adds iCloud Sync in Settings, vertical media scrolling, and thread thumbnails; Android full-size cards snap to center.
+**What's new in 233:** Android fixes an in-app browser crash when opening links in the isolated browser process.
 
 ![Orbin on Android and iOS, side by side](docs/assets/orbin-hero-screenshot.svg)
 
