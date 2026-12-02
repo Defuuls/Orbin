@@ -1,29 +1,26 @@
-# Orbin 231 - Anthophyllite
+# Orbin 232 - Apatite
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 231
-codename = "Anthophyllite"
-version_code = 249
+number = 232
+codename = "Apatite"
+version_code = 250
 
-highlight = "iOS builds cleanly for TestFlight, starred boards fill Home, and security and privacy are hardened across Android and iOS."
+highlight = "iOS adds iCloud Sync in Settings, vertical media scrolling, and thread thumbnails; Android full-size cards snap to center."
 
 summary = [
-  "bump Orbin to 231-Anthophyllite / versionCode 249",
-  "fix iOS TestFlight archive build and fill Home from starred boards (#1011, #1013)",
-  "persist iOS display preferences and harden Strict DNS, clipboard, and history privacy (#1009, #1012)",
+  "bump Orbin to 232-Apatite / versionCode 250",
+  "iOS: expose iCloud Sync and JSON Backup in Settings, fix video controls cutoff, add vertical media scrolling, and load thread thumbnails (#1017, #1018)",
+  "Android: center-snap full-height cards on vertical swipe (#1019)",
 ]
 
 [changelog]
 Added = [
-  "iOS: persisted native display preferences (`iosCompactPosts`, `iosLargeCards`, `iosCommentTheme`, `iosTextSize`) in `AppSettings` and `SettingsStore` for JSON backup and iCloud sync continuity, and updated `docs/upgrade-summary.md` (#1009).",
+  "iOS: exposed **iCloud sync**, **Sync now**, **Delete iCloud data**, **Export backup**, and **Import backup** directly in **Settings -> Data & Storage** (#1017).",
+  "iOS: added vertical up/down paging (`NativeVerticalMediaPager`) across all photos and videos in a thread (#1018).",
+  "Android: enabled center-snap fling behavior (`SnapPosition.Center`) in **Full-height cards** mode so swiping up or down automatically centers each card (#1019).",
 ]
 Fixed = [
-  "iOS: unwrapped `KotlinBoolean` callbacks (`amoled`, `compact`, `large`) with `.boolValue` in `NativeRootView.swift` so the Release/TestFlight archive compiles cleanly (#1011, superseding #1010).",
-  "iOS: included starred boards alongside followed boards in `nativeFeedBoards` so Home populates on fresh installs, updated Jump Bar copy, and updated `StartupSmokeTests` for the native first run (#1013).",
-]
-Security = [
-  "iOS & Android Strict DNS: gated `ReaderUriHandler`, `NativeUiLinks.open`, and `OrbinUriHandler.openUri` on `allowsSystemNetworkFeatures` so links do not bypass Strict Encrypted DNS; hardened `FourchanWebSearch` WebView settings (`MIXED_CONTENT_NEVER_ALLOW`, `safeBrowsingEnabled`, third-party cookies disabled, `LinkPolicy.sanitize`) (#1012).",
-  "Privacy & History: enforced `saveBrowsingHistory = false` in `SessionThreadMemoryRepository` so disabling browsing history clears and skips persistent/session thread memory writes (#1012).",
-  "Clipboard & Media: enabled `UIPasteboardOptionLocalOnly` with 60s expiration in iOS `copyToClipboard` and `nativeCopyLocalOnly`; marked Android clipboard writes `EXTRA_IS_SENSITIVE` and auto-cleared fallback URL copies; stripped container metadata (`-map_metadata -1`) during iOS WebM-to-MP4 conversion (#1012).",
-  "Storage, Clearing & CI: used `WKWebsiteDataStore.nonPersistentDataStore()` for iOS in-app browsing, excluded `Documents/Orbin/Threads` from iCloud backups with file protection, completed iOS/Android activity and locked-exit cache clearing, hardened TLS bootstrap/redirect checks and `//` href filtering, silenced release logs in `:browser`, and removed persisted git credentials from CI workflows (#1012).",
+  "iOS: moved the media viewer top bar above the player and compacted its controls into a `...` menu so `AVPlayerViewController`'s maximize and ellipses controls are never cut off on iPhone or iPad (#1018).",
+  "iOS: added `thumbnailUrl` to `NativePostRecord` and `NativePostNode` so thread photos and videos load proper thumbnails via `OrbinRemoteImage` (#1018).",
+  "CI: split `Deploy Pages` (`pages.yml`) into separate `build` and `deploy` jobs to eliminate the artifact metadata lookup race (#1016).",
 ]
