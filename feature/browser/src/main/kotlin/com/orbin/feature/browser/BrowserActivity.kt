@@ -46,6 +46,7 @@ class BrowserActivity : ComponentActivity() {
         webView = view
         if (savedInstanceState == null || view.restoreState(savedInstanceState) == null) view.loadUrl(start)
         setContent {
+            com.orbin.uinext.EnsureComposeResourcesContext()
             com.orbin.uisync.theme.ReaderTheme(
                 darkTheme = appearance.dark,
                 config =
