@@ -152,9 +152,9 @@ fun VideoPlayer(
         }
 
     val exoPlayer =
-        remember(url, context, mediaSourceFactory) {
+        remember(url, appContext, mediaSourceFactory) {
             ExoPlayer
-                .Builder(context)
+                .Builder(appContext)
                 .setMediaSourceFactory(mediaSourceFactory)
                 .setAudioAttributes(
                     AudioAttributes
