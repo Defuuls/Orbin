@@ -1,22 +1,20 @@
-# Orbin 234 - Aquamarine
+# Orbin 235 - Aragonite
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 234
-codename = "Aquamarine"
-version_code = 252
+number = 235
+codename = "Aragonite"
+version_code = 253
 
-highlight = "iOS smooths thread scrolling, fixes video/photo media paging memory crashes, and breaks a browser retain cycle; Android ExoPlayer avoids Activity retention."
+highlight = "Consolidated bug, memory-leak, concurrency, and speed optimizations across iOS, Android, shared KMP, and CI."
 
 summary = [
-  "bump Orbin to 234-Aquamarine / versionCode 252",
-  "iOS: smooth thread scrolling, release video decoders/buffers when paging, and fix browser retain cycle (#1026)",
-  "Android: construct ExoPlayer with applicationContext to avoid Activity retention (#1027)",
+  "bump Orbin to 235-Aragonite / versionCode 253",
+  "iOS, Android, shared KMP & CI: resolve remaining audit findings and speed bottlenecks (#1031)",
 ]
 
 [changelog]
 Fixed = [
-  "iOS: eliminated per-row SwiftUI `List` re-renders during thread scrolling, matched thumbnail placeholder heights, and moved `UIImage` decoding off the main thread (#1026).",
-  "iOS: prevented `UIPageViewController` from interrupting vertical swipes, removed competing drag gestures on media pages, disabled WebM internal scroll, stopped downloading full video URLs as image thumbnails, and released `AVPlayer` decoders/buffers immediately when leaving a video page (#1026).",
-  "iOS: broke a `ComposeUIViewController` retain cycle in `NativeUiLinks.presentBrowser` using `WeakReference` (#1026).",
-  "Android: constructed `ExoPlayer` with `applicationContext` instead of an `Activity` context so `OffFrameRelease` never retains a closed activity (#1027).",
+  "iOS: added ImageIO downsampling and in-flight URL coalescing in `OrbinRemoteImage`, offloaded rich-body parsing and feed/post record mapping off the main thread, parallelized board fetches, guarded `AVAudioSession` activation, and fixed iPad share popover, multi-window app lock, and `NSLock` synchronization (#1031).",
+  "Android: deferred `WhatsNewRepository` initialization and legacy WebView cleanup off startup/main thread, dispatched `VideoPlayers.evict()` releases to the main looper, synchronized `VideoServer` and `MediaVideo` release scopes, enabled concurrent batch image prefetching, and fixed gesture/scroll-key bugs (#1031).",
+  "Shared KMP & CI: synchronized download and cloud-store mutations, preserved explicit URL schemes in comment markup, and hardened CI system-image installs and token masking (#1031).",
 ]
