@@ -35,7 +35,7 @@ struct NativeMediaViewer: View {
     @State private var saveBannerText: String?
     @State private var confirmingSave = false
     @State private var playbackRate: Float = 1.0
-    @State private var isRotationLocked: Bool = false
+    @State private var showChrome: Bool = true
     @State private var isZoomed: Bool = false
 
     init(
@@ -80,25 +80,33 @@ struct NativeMediaViewer: View {
     }
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                topBar
-                if !items.isEmpty {
-                    NativeVerticalMediaPager(
-                        items: items,
-                        currentIndex: $currentIndex,
-                        isScrollEnabled: !isZoomed,
-                        isMuted: isMuted,
-                        playbackRate: playbackRate,
-                        onZoomChanged: { zoomed in isZoomed = zoomed },
-                        onSave: { downloadMedia() },
-                        onShare: { shareMedia() },
-                        onDismiss: onDismiss
-                    )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if !items.isEmpty {
+                NativeVerticalMediaPager(
+                    items: items,
+                    currentIndex: $currentIndex,
+                    isScrollEnabled: !isZoomed,
+                    isMuted: isMuted,
+                    playbackRate: playbackRate,
+                    onZoomChanged: { zoomed in isZoomed = zoomed },
+                    onSave: { downloadMedia() },
+                    onShare: { shareMedia() },
+                    onDismiss: onDismiss
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        showChrome.toggle()
+                    }
                 }
+            }
+
+            if showChrome {
+                topBar
+                    .transition(.opacity)
             }
 
             if let banner = saveBannerText {
@@ -161,23 +169,6 @@ struct NativeMediaViewer: View {
             }
 
             Button {
-                downloadMedia()
-            } label: {
-                Group {
-                    if isDownloading {
-                        ProgressView().tint(.white)
-                    } else {
-                        Image(systemName: "square.and.arrow.down")
-                            .font(.headline)
-                            .foregroundStyle(.white)
-                    }
-                }
-                .padding(10)
-                .background(Circle().fill(.ultraThinMaterial))
-            }
-            .disabled(isDownloading)
-
-            Button {
                 shareMedia()
             } label: {
                 Image(systemName: "square.and.arrow.up")
@@ -188,6 +179,25 @@ struct NativeMediaViewer: View {
             }
 
             Menu {
+                Button {
+                    downloadMedia()
+                } label: {
+                    Label(isDownloading ? "Saving\u{2026}" : "Save Media", systemImage: "square.and.arrow.down")
+                }
+                .disabled(isDownloading)
+
+                if let url = currentItem?.url {
+                    Button {
+                        UIPasteboard.general.string = url.absoluteString
+                        saveBannerText = "Link copied"
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                            saveBannerText = nil
+                        }
+                    } label: {
+                        Label("Copy Link", systemImage: "link")
+                    }
+                }
+
                 if currentItem?.isVideo == true {
                     Section("Playback Speed") {
                         ForEach([0.5, 1.0, 1.25, 1.5, 2.0] as [Float], id: \.self) { rate in
@@ -203,24 +213,31 @@ struct NativeMediaViewer: View {
                         }
                     }
                 }
-                Button {
-                    isRotationLocked.toggle()
-                } label: {
-                    Label(
-                        isRotationLocked ? "Unlock Rotation" : "Lock Rotation",
-                        systemImage: isRotationLocked ? "lock.rotation" : "arrow.triangle.2.circlepath"
-                    )
-                }
             } label: {
-                Image(systemName: "ellipsis")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .padding(10)
-                    .background(Circle().fill(.ultraThinMaterial))
+                Group {
+                    if isDownloading {
+                        ProgressView().tint(.white)
+                    } else {
+                        Image(systemName: "ellipsis")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                    }
+                }
+                .padding(10)
+                .background(Circle().fill(.ultraThinMaterial))
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+        .background(
+            LinearGradient(
+                colors: [Color.black.opacity(0.45), Color.clear],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .top)
+        )
     }
 
     private func downloadMedia() {
@@ -458,6 +475,8 @@ private struct NativeMediaPageView: View {
     let onDismiss: () -> Void
 
     @State private var scale: CGFloat = 1.0
+    @State private var panOffset: CGSize = .zero
+    @State private var lastPanOffset: CGSize = .zero
     @State private var oneHandedZoomArmed: Bool = false
     @State private var oneHandedZoomBase: CGFloat?
     @State private var player: AVPlayer?
@@ -507,6 +526,7 @@ private struct NativeMediaPageView: View {
                             .resizable()
                             .scaledToFit()
                             .scaleEffect(scale)
+                            .offset(panOffset)
                     case .failure:
                         VStack(spacing: 12) {
                             Text("Couldn\u{2019}t load this image.")
@@ -545,6 +565,10 @@ private struct NativeMediaPageView: View {
                             }
                             withAnimation(.spring()) {
                                 scale = scale > 1.0 ? 1.0 : 2.2
+                                if scale <= 1.01 {
+                                    panOffset = .zero
+                                    lastPanOffset = .zero
+                                }
                                 onZoomChanged(scale > 1.01)
                             }
                         }
@@ -553,23 +577,42 @@ private struct NativeMediaPageView: View {
                     MagnificationGesture()
                         .onChanged { value in
                             scale = max(1.0, min(5.0, value))
+                            if scale <= 1.01 {
+                                panOffset = .zero
+                                lastPanOffset = .zero
+                            }
                             onZoomChanged(scale > 1.01)
                         }
                 )
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 6)
                         .onChanged { value in
-                            let base = oneHandedZoomBase ?? scale
-                            if oneHandedZoomBase == nil { oneHandedZoomBase = base }
-                            let delta = value.translation.height / 140.0
-                            scale = max(1.0, min(5.0, base + delta))
-                            onZoomChanged(scale > 1.01)
+                            if oneHandedZoomArmed {
+                                let base = oneHandedZoomBase ?? scale
+                                if oneHandedZoomBase == nil { oneHandedZoomBase = base }
+                                let delta = value.translation.height / 140.0
+                                scale = max(1.0, min(5.0, base + delta))
+                                if scale <= 1.01 {
+                                    panOffset = .zero
+                                    lastPanOffset = .zero
+                                }
+                                onZoomChanged(scale > 1.01)
+                            } else if scale > 1.01 {
+                                panOffset = CGSize(
+                                    width: lastPanOffset.width + value.translation.width,
+                                    height: lastPanOffset.height + value.translation.height
+                                )
+                            }
                         }
                         .onEnded { _ in
-                            oneHandedZoomBase = nil
-                            oneHandedZoomArmed = false
+                            if oneHandedZoomArmed {
+                                oneHandedZoomBase = nil
+                                oneHandedZoomArmed = false
+                            } else {
+                                lastPanOffset = panOffset
+                            }
                         },
-                    including: oneHandedZoomArmed ? .all : .none
+                    including: (oneHandedZoomArmed || scale > 1.01) ? .all : .none
                 )
             }
         }

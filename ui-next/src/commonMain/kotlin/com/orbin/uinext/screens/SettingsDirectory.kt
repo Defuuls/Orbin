@@ -16,7 +16,10 @@ import com.orbin.uinext.resources.reader_settings_other
 import com.orbin.uinext.resources.reader_settings_other_summary
 import com.orbin.uinext.resources.reader_settings_section_backup
 import com.orbin.uinext.resources.reader_settings_section_boards
+import com.orbin.uinext.resources.reader_settings_section_feed_layout
+import com.orbin.uinext.resources.reader_settings_section_gestures
 import com.orbin.uinext.resources.reader_settings_section_media
+import com.orbin.uinext.resources.reader_settings_section_navigation
 import com.orbin.uinext.resources.reader_settings_section_privacy
 import com.orbin.uinext.resources.reader_settings_section_storage
 import com.orbin.uinext.resources.reader_settings_section_theme
@@ -27,7 +30,22 @@ import com.orbin.uinext.resources.reader_settings_view_history
 import org.jetbrains.compose.resources.stringResource
 
 internal val SETTINGS_SECTION_ORDER =
-    listOf("theme", "boards", "threads", "media", "hidden", "privacy", "history", "storage", "backup", "about", "other")
+    listOf(
+        "theme",
+        "navigation",
+        "boards",
+        "feedLayout",
+        "threads",
+        "gestures",
+        "media",
+        "hidden",
+        "privacy",
+        "history",
+        "storage",
+        "backup",
+        "about",
+        "other",
+    )
 
 /** Presentation alone groups controls; their platform IDs, values and callbacks stay intact. */
 internal fun settingsSections(groups: List<Pair<String, List<SettingItem>>>): Map<String, List<SettingItem>> {
@@ -38,21 +56,55 @@ internal fun settingsSections(groups: List<Pair<String, List<SettingItem>>>): Ma
 /** Unknown platform controls remain visible rather than disappearing during a redesign. */
 internal fun settingsSectionId(id: String): String =
     when (id) {
-        "themeMode", "accentTheme", "amoled" -> "theme"
-        "catalogMode", "feedColumns" -> "boards"
-        "openThreadComments", "threadLayout", "autoScrollToLastSeen" -> "threads"
-        "showStickyThreads" -> "boards"
+        "themeMode", "accentTheme", "syncDynamicColor", "amoled", "customColor",
+        "tintedMediaBackground", "nightTimer", "nightStart", "nightEnd",
+        "readerFontSize", "titleFont", "bodyFont", "replyFont",
+        "saveTheme", "applySavedTheme", "removeSavedTheme", "shareTheme", "importTheme",
+        "animateImageTransitions", "animateHidePosts",
+        -> "theme"
+        "syncNavigationStyle", "syncFabAction", "expandedToolbar", "hideBarsOnScroll",
+        "toolbarQuickReturn", "transparentStatusBar", "showBottomNavLabels",
+        "backOpensDrawer", "confirmExit",
+        -> "navigation"
+        "syncViewMode", "catalogMode", "defaultCatalogSort", "feedColumns",
+        "showStickyThreads", "showPostAuthor", "showFeedScrollbar",
+        "showNewReplyCount", "showPageDividers", "longPressSelectsText",
+        -> "boards"
+        "layout_columnsPortrait", "layout_columnsLandscape", "unfoldedFeedColumns",
+        "tabletFeedColumns", "layout_imageAboveTitle", "layout_fullWidth",
+        "layout_singleLineTitles", "layout_thumbnailAlignRight", "layout_typeIndicators",
+        "layout_showSaveButton", "layout_showHideButton", "layout_showShareButton",
+        "layout_hideAllButtons", "layout_thickDivider", "layout_textPreviewBorder",
+        -> "feedLayout"
+        "openThreadComments", "threadLayout", "autoScrollToLastSeen",
+        "highlightNewReplies", "newReplyBackground", "markOpReplies",
+        "colorfulIndents", "quotePreviews", "volumeKeyNavigation", "liveRefresh",
+        -> "threads"
+        "swipeToReturn", "swipeToReturnDim", "swipeToReturnSensitivity",
+        "postSwipeEnabled", "postSwipeAction1", "postSwipeAction2", "postSwipeAction3",
+        "postSwipeVibrate", "swipeToHidePosts",
+        "replySwipeEnabled", "replySwipeAction1", "replySwipeAction2", "replySwipeAction3",
+        "replySwipeVibrate",
+        -> "gestures"
         "playbackScope", "autoplay", "startMuted", "loopVideos",
         "preloadNextClip", "inheritPlayback", "resetPlayback", "fullscreenAutoAdvance",
+        "cardAutoplay", "peekMediaOnLongPress", "sharpPreviews",
+        "preloadThumbnails", "preloadImages", "preloadClips", "dataSavingMode",
         -> "media"
         "coverViolent", "coverNsfwMedia",
         "hiddenThreadPatterns", "postFilterRules",
+        "showImagePosts", "showGifPosts", "showAlbumPosts", "showVideoPosts", "showTextPosts",
         -> "hidden"
-        "biometric", "screenPrivacy", "openLinksInApp", "dohProvider", "strictDns", "privateSavedFiles",
-        "askBeforePhotos", "showSavedMediaTab",
+        "biometric", "screenPrivacy", "hideNsfwInRecents", "incognitoKeyboard",
+        "openLinksInApp", "incognitoCustomTabs", "dohProvider", "strictDns",
+        "privateSavedFiles", "askBeforePhotos", "showSavedMediaTab",
         -> "privacy"
-        "saveSearchHistory", "saveBrowsingHistory", "historySessionOnly" -> "history"
-        "clearActivity", "clearImageCache", "videoCacheLimit", "clearVideoCache", "clearMediaCache" -> "storage"
+        "saveSearchHistory", "saveBrowsingHistory", "historySessionOnly",
+        "markReadOnScroll", "dimViewedImages",
+        -> "history"
+        "downloadOrganization", "clearActivity", "clearImageCache",
+        "videoCacheLimit", "clearVideoCache", "clearMediaCache",
+        -> "storage"
         "exportBackup", "importBackup", "cloudSyncEnable", "cloudSyncNow", "cloudSyncDelete", "cloudSyncStatus",
         "cloudSyncAvailability",
         -> "backup"
@@ -73,8 +125,11 @@ internal fun settingsSectionDestinations(id: String): List<String> =
 internal fun settingsSectionLabels(): Map<String, String> =
     mapOf(
         "theme" to stringResource(Res.string.reader_settings_section_theme),
+        "navigation" to stringResource(Res.string.reader_settings_section_navigation),
         "boards" to stringResource(Res.string.reader_settings_section_boards),
+        "feedLayout" to stringResource(Res.string.reader_settings_section_feed_layout),
         "threads" to stringResource(Res.string.reader_settings_section_threads),
+        "gestures" to stringResource(Res.string.reader_settings_section_gestures),
         "media" to stringResource(Res.string.reader_settings_section_media),
         "hidden" to stringResource(Res.string.reader_settings_hidden),
         "privacy" to stringResource(Res.string.reader_settings_section_privacy),

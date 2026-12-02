@@ -282,7 +282,9 @@ struct NativeRootView: View {
             case .search:
                 searchView(selectedThreadId: $selectedThreadId)
             case .settings:
-                settingsView
+                NavigationStack {
+                    settingsView
+                }
             }
         } detail: {
             if let selectedPost = feedPosts.first(where: { $0.id == selectedThreadId })
@@ -336,12 +338,41 @@ struct NativeRootView: View {
                 Section("Favorites") {
                     ForEach(favoriteBoards) { board in
                         nativeBoardRow(board)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button {
+                                    NativeJumpController.shared.setFavorite(
+                                        providerId: board.providerId,
+                                        boardCode: board.code,
+                                        favorite: false
+                                    )
+                                    loadBoardList()
+                                } label: {
+                                    Label("Unfavorite", systemImage: "star.slash")
+                                }
+                                .tint(.orange)
+                            }
                     }
                 }
             }
             Section("All Boards") {
                 ForEach(boards) { board in
                     nativeBoardRow(board)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                            Button {
+                                NativeJumpController.shared.setFavorite(
+                                    providerId: board.providerId,
+                                    boardCode: board.code,
+                                    favorite: !board.isFavorite
+                                )
+                                loadBoardList()
+                            } label: {
+                                Label(
+                                    board.isFavorite ? "Unfavorite" : "Favorite",
+                                    systemImage: board.isFavorite ? "star.slash" : "star"
+                                )
+                            }
+                            .tint(board.isFavorite ? .orange : .yellow)
+                        }
                 }
             }
         }
@@ -372,29 +403,58 @@ struct NativeRootView: View {
             .padding(.vertical, 8)
 
             List(libraryPosts) { post in
-                if let selected = selectedThreadId {
-                    Button {
-                        selected.wrappedValue = post.id
-                    } label: {
-                        libraryRowContent(post: post)
-                    }
-                    .buttonStyle(.plain)
-                    .listRowBackground(
-                        selected.wrappedValue == post.id ?
-                            Color.accentColor.opacity(0.12) : Color.clear
-                    )
-                } else {
-                    NavigationLink {
-                        NativeThreadView(
-                            providerId: post.providerId,
-                            boardCode: post.boardCode,
-                            threadId: post.threadId,
-                            threadTitle: post.title,
-                            webUrl: post.webUrl,
-                            commentTheme: commentTheme
+                Group {
+                    if let selected = selectedThreadId {
+                        Button {
+                            selected.wrappedValue = post.id
+                        } label: {
+                            libraryRowContent(post: post)
+                        }
+                        .buttonStyle(.plain)
+                        .listRowBackground(
+                            selected.wrappedValue == post.id ?
+                                Color.accentColor.opacity(0.12) : Color.clear
                         )
-                    } label: {
-                        libraryRowContent(post: post)
+                    } else {
+                        NavigationLink {
+                            NativeThreadView(
+                                providerId: post.providerId,
+                                boardCode: post.boardCode,
+                                threadId: post.threadId,
+                                threadTitle: post.title,
+                                webUrl: post.webUrl,
+                                commentTheme: commentTheme
+                            )
+                        } label: {
+                            libraryRowContent(post: post)
+                        }
+                    }
+                }
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    if librarySection == .watched {
+                        Button(role: .destructive) {
+                            NativeReaderController.shared.toggleWatch(
+                                providerId: post.providerId,
+                                boardCode: post.boardCode,
+                                threadId: post.threadId,
+                                title: post.title
+                            )
+                            loadLibrary()
+                        } label: {
+                            Label("Unwatch", systemImage: "eye.slash")
+                        }
+                    } else if librarySection == .saved {
+                        Button(role: .destructive) {
+                            NativeReaderController.shared.toggleBookmark(
+                                providerId: post.providerId,
+                                boardCode: post.boardCode,
+                                threadId: post.threadId,
+                                title: post.title
+                            )
+                            loadLibrary()
+                        } label: {
+                            Label("Remove", systemImage: "bookmark.slash")
+                        }
                     }
                 }
             }
@@ -442,14 +502,18 @@ struct NativeRootView: View {
     }
 
     private func searchView(selectedThreadId: Binding<String?>?) -> some View {
-        List(visiblePosts.filter {
-            searchQuery.isEmpty || $0.title.localizedCaseInsensitiveContains(searchQuery)
-        }) { post in
+        let matches = visiblePosts.filter {
+            searchQuery.isEmpty ||
+                $0.title.localizedCaseInsensitiveContains(searchQuery) ||
+                $0.boardCode.localizedCaseInsensitiveContains(searchQuery) ||
+                $0.excerpt.localizedCaseInsensitiveContains(searchQuery)
+        }
+        return List(matches) { post in
             if let selected = selectedThreadId {
                 Button {
                     selected.wrappedValue = post.id
                 } label: {
-                    Text(post.title)
+                    libraryRowContent(post: post)
                 }
                 .buttonStyle(.plain)
                 .listRowBackground(
@@ -467,11 +531,21 @@ struct NativeRootView: View {
                         commentTheme: commentTheme
                     )
                 } label: {
-                    Text(post.title)
+                    libraryRowContent(post: post)
                 }
             }
         }
-        .searchable(text: $searchQuery, prompt: "Search followed boards…")
+        .overlay {
+            if matches.isEmpty {
+                NativeLoadStatus(
+                    loading: false,
+                    failure: nil,
+                    empty: searchQuery.isEmpty ? "No threads loaded yet." : "No matching threads.",
+                    retry: {}
+                )
+            }
+        }
+        .searchable(text: $searchQuery, prompt: "Search loaded threads…")
         .navigationTitle("Search")
     }
 
@@ -854,13 +928,6 @@ private struct NativeFeedListView: View {
                 .accessibilityHint("Opens the Jump Bar")
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
-                if let favorite = isFavoriteBoard {
-                    Button(action: onToggleFavorite) {
-                        Image(systemName: favorite ? "star.fill" : "star")
-                            .foregroundStyle(favorite ? .yellow : .primary)
-                    }
-                    .accessibilityLabel(favorite ? "Remove from favorites" : "Add to favorites")
-                }
                 Menu {
                     ForEach(NativeSortOrder.allCases, id: \.self) { order in
                         Button {
@@ -878,6 +945,14 @@ private struct NativeFeedListView: View {
                 }
 
                 Menu {
+                    if let favorite = isFavoriteBoard {
+                        Button(action: onToggleFavorite) {
+                            Label(
+                                favorite ? "Remove from Favorites" : "Add to Favorites",
+                                systemImage: favorite ? "star.slash" : "star.fill"
+                            )
+                        }
+                    }
                     Button {
                         compactMode.toggle()
                     } label: {
@@ -938,17 +1013,13 @@ private struct NativeFeedListView: View {
                         .foregroundStyle(Color.accentColor)
                     Text("· \(post.siteLabel)")
                         .font(.caption)
+                        .lineLimit(1)
                         .foregroundStyle(.secondary)
                     Spacer()
                     if post.isUnread { NativeUnreadDot() }
-                    if post.isWatched {
-                        Image(systemName: "eye.fill").font(.caption).foregroundStyle(Color.accentColor)
-                    }
-                    if post.isSaved {
-                        Image(systemName: "bookmark.fill").font(.caption).foregroundStyle(.orange)
-                    }
                     Text(post.timeLabel)
                         .font(.caption2)
+                        .lineLimit(1)
                         .foregroundStyle(.tertiary)
                 }
                 if largeCards {
@@ -1270,6 +1341,7 @@ struct NativeJumpBarSheet: View {
     let onFavoritesChanged: () -> Void
     @State private var query: String = ""
     @State private var revision: Int = 0
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let entries = NativeJumpController.shared.jumpBarEntries(query: query)
@@ -1330,6 +1402,13 @@ struct NativeJumpBarSheet: View {
             .autocorrectionDisabled()
             .navigationTitle("Jump Bar")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        dismiss()
+                    }
+                }
+            }
         }
     }
 

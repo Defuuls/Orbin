@@ -836,11 +836,11 @@ internal fun settingsRowIcon(id: String): ImageVector =
 private fun settingsRowTint(id: String): Color =
     when (if (id in setOf("boards", "favorites", "history", "downloads", "help")) id else settingsSectionId(id)) {
         "theme", "threads" -> settingsStyle.accent
-        "boards", "favorites", "backup" -> if (next.dark) Color(0xFF60A5FA) else Color(0xFF2563EB)
+        "boards", "feedLayout", "favorites", "backup" -> if (next.dark) Color(0xFF60A5FA) else Color(0xFF2563EB)
         "media" -> if (next.dark) Color(0xFFF472B6) else Color(0xFFDB2777)
         "hidden" -> if (next.dark) Color(0xFFFB923C) else Color(0xFFEA580C)
         "privacy" -> if (next.dark) Color(0xFF34D399) else Color(0xFF059669)
-        "history" -> if (next.dark) Color(0xFF818CF8) else Color(0xFF4F46E5)
+        "navigation", "gestures", "history" -> if (next.dark) Color(0xFF818CF8) else Color(0xFF4F46E5)
         "storage", "downloads" -> if (next.dark) Color(0xFF2DD4BF) else Color(0xFF0D9488)
         else -> settingsStyle.secondary
     }
