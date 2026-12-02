@@ -6,6 +6,12 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [233-Apophyllite] - 2026-12-02
+
+### Fixed
+- Android: initialized Compose Multiplatform's Android resource context in the isolated `:browser` process via `EnsureComposeResourcesContext` so opening links in the in-app browser no longer crashes with `IllegalStateException: Android context is not initialized` (#1022).
+
+
 ## [232-Apatite] - 2026-12-02
 
 ### Added
@@ -3514,7 +3520,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v232-Apatite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v233-Apophyllite...HEAD
+[233-Apophyllite]: https://github.com/Defuuls/Orbin/compare/v232-Apatite...v233-Apophyllite
 [232-Apatite]: https://github.com/Defuuls/Orbin/compare/v231-Anthophyllite...v232-Apatite
 [231-Anthophyllite]: https://github.com/Defuuls/Orbin/compare/v230-Anorthite...v231-Anthophyllite
 [230-Anorthite]: https://github.com/Defuuls/Orbin/compare/v229-Ankerite...v230-Anorthite
