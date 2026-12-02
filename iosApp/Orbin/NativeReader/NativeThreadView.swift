@@ -460,38 +460,50 @@ private struct NativePostRow: View {
                 .onTapGesture(perform: onToggleCollapse)
 
                 if hiddenChildren == 0 {
-                    if let urlString = post.mediaUrl, let url = URL(string: urlString),
-                       let thumbUrl = URL(string: post.thumbnailUrl ?? urlString) {
+                    if let urlString = post.mediaUrl, let url = URL(string: urlString) {
+                        let thumbUrl = post.thumbnailUrl.flatMap(URL.init(string:)) ?? (post.isVideo ? nil : url)
                         Button {
                             onOpenMedia(url, post.isVideo)
                         } label: {
                             ZStack(alignment: .bottomTrailing) {
-                                OrbinRemoteImage(url: thumbUrl) { phase in
-                                    switch phase {
-                                    case let .success(image):
-                                        image
-                                            .resizable()
-                                            .scaledToFill()
-                                            .frame(maxWidth: .infinity)
-                                            .frame(height: post.isOP ? 200 : 140)
-                                            .clipped()
-                                    default:
-                                        RoundedRectangle(cornerRadius: 10)
-                                            .fill(Color.secondary.opacity(0.15))
-                                            .frame(maxWidth: .infinity)
-                                            .frame(height: post.isOP ? 200 : 140)
-                                            .overlay {
-                                                Label(
-                                                    post.isVideo ? "Play video" : "View image",
-                                                    systemImage: post.isVideo ? "play.circle.fill" : "photo"
-                                                )
+                                if let thumbUrl {
+                                    OrbinRemoteImage(url: thumbUrl) { phase in
+                                        switch phase {
+                                        case let .success(image):
+                                            image
+                                                .resizable()
+                                                .scaledToFill()
+                                                .frame(maxWidth: .infinity)
+                                                .frame(height: post.isOP ? 200 : 140)
+                                                .clipped()
+                                        default:
+                                            RoundedRectangle(cornerRadius: 10)
+                                                .fill(Color.secondary.opacity(0.15))
+                                                .frame(maxWidth: .infinity)
+                                                .frame(height: post.isOP ? 200 : 140)
+                                                .overlay {
+                                                    Label(
+                                                        post.isVideo ? "Play video" : "View image",
+                                                        systemImage: post.isVideo ? "play.circle.fill" : "photo"
+                                                    )
+                                                    .font(.caption.weight(.medium))
+                                                    .foregroundStyle(.secondary)
+                                                }
+                                        }
+                                    }
+                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                } else {
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(Color.secondary.opacity(0.15))
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: post.isOP ? 200 : 140)
+                                        .overlay {
+                                            Label("Play video", systemImage: "play.circle.fill")
                                                 .font(.caption.weight(.medium))
                                                 .foregroundStyle(.secondary)
-                                            }
-                                    }
+                                        }
                                 }
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                if post.isVideo {
+                                if post.isVideo && thumbUrl != nil {
                                     Image(systemName: "play.circle.fill")
                                         .font(.title2)
                                         .foregroundStyle(.white)

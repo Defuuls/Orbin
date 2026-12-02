@@ -592,7 +592,7 @@ private struct NativeMediaPageView: View {
                     startPlayback()
                 }
             } else {
-                player?.pause()
+                stopPlayback()
             }
         }
         .onChange(of: pageState.isMuted) { muted in
@@ -602,11 +602,7 @@ private struct NativeMediaPageView: View {
             player?.rate = rate
         }
         .onDisappear {
-            player?.pause()
-            player = nil
-            playback = nil
-            playbackTask?.cancel()
-            playbackTask = nil
+            stopPlayback()
         }
     }
 
@@ -634,13 +630,18 @@ private struct NativeMediaPageView: View {
         }
     }
 
-    private func startPlayback() {
-        guard item.isVideo else { return }
+    private func stopPlayback() {
+        player?.pause()
+        player?.replaceCurrentItem(with: nil)
+        player = nil
+        playback = nil
         playbackTask?.cancel()
         playbackTask = nil
-        playback = nil
-        player?.pause()
-        player = nil
+    }
+
+    private func startPlayback() {
+        guard item.isVideo else { return }
+        stopPlayback()
         playbackTask = NativeUiMedia.shared.preparePlayback(url: item.url.absoluteString) { state in
             playback = state
             guard !isWebM, player == nil, let ready = state.readyUrl, let playable = URL(string: ready) else { return }
