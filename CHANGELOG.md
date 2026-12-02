@@ -6,6 +6,14 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [235-Aragonite] - 2026-12-02
+
+### Fixed
+- iOS: added ImageIO downsampling and in-flight URL coalescing in `OrbinRemoteImage`, offloaded rich-body parsing and feed/post record mapping off the main thread, parallelized board fetches, guarded `AVAudioSession` activation, and fixed iPad share popover, multi-window app lock, and `NSLock` synchronization (#1031).
+- Android: deferred `WhatsNewRepository` initialization and legacy WebView cleanup off startup/main thread, dispatched `VideoPlayers.evict()` releases to the main looper, synchronized `VideoServer` and `MediaVideo` release scopes, enabled concurrent batch image prefetching, and fixed gesture/scroll-key bugs (#1031).
+- Shared KMP & CI: synchronized download and cloud-store mutations, preserved explicit URL schemes in comment markup, and hardened CI system-image installs and token masking (#1031).
+
+
 ## [234-Aquamarine] - 2026-12-02
 
 ### Fixed
@@ -3529,7 +3537,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v234-Aquamarine...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v235-Aragonite...HEAD
+[235-Aragonite]: https://github.com/Defuuls/Orbin/compare/v234-Aquamarine...v235-Aragonite
 [234-Aquamarine]: https://github.com/Defuuls/Orbin/compare/v233-Apophyllite...v234-Aquamarine
 [233-Apophyllite]: https://github.com/Defuuls/Orbin/compare/v232-Apatite...v233-Apophyllite
 [232-Apatite]: https://github.com/Defuuls/Orbin/compare/v231-Anthophyllite...v232-Apatite
