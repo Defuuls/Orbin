@@ -557,20 +557,19 @@ private struct NativeMediaPageView: View {
                         }
                 )
                 .simultaneousGesture(
-                    oneHandedZoomArmed
-                        ? DragGesture(minimumDistance: 6)
-                            .onChanged { value in
-                                let base = oneHandedZoomBase ?? scale
-                                if oneHandedZoomBase == nil { oneHandedZoomBase = base }
-                                let delta = value.translation.height / 140.0
-                                scale = max(1.0, min(5.0, base + delta))
-                                onZoomChanged(scale > 1.01)
-                            }
-                            .onEnded { _ in
-                                oneHandedZoomBase = nil
-                                oneHandedZoomArmed = false
-                            }
-                        : nil
+                    DragGesture(minimumDistance: 6)
+                        .onChanged { value in
+                            let base = oneHandedZoomBase ?? scale
+                            if oneHandedZoomBase == nil { oneHandedZoomBase = base }
+                            let delta = value.translation.height / 140.0
+                            scale = max(1.0, min(5.0, base + delta))
+                            onZoomChanged(scale > 1.01)
+                        }
+                        .onEnded { _ in
+                            oneHandedZoomBase = nil
+                            oneHandedZoomArmed = false
+                        },
+                    including: oneHandedZoomArmed ? .all : .none
                 )
             }
         }
