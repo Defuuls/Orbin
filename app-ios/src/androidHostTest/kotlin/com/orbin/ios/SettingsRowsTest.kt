@@ -314,8 +314,8 @@ class SettingsRowsTest {
         runTest {
             val reader =
                 ReaderSettings(
-                    FakeSettingsRepository(),
-                    FakeHistoryRepository(),
+                    FakeSettings(),
+                    FakeHistory(),
                     backgroundScope,
                 )
             val invoked = mutableListOf<String>()
