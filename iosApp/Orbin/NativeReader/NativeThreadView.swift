@@ -53,6 +53,11 @@ private struct NativePresentedMedia: Identifiable {
     let initialIndex: Int
 }
 
+private final class NativeThreadScrollTracker {
+    var onScreenPostIds: Set<Int64> = []
+    var jumpCursor: Int64?
+}
+
 /// Native SwiftUI thread view with live `OrbinKit` loading,
 /// themed vertical indent bars, tap/swipe-to-collapse, Jump button, Select Mode, and media viewer.
 struct NativeThreadView: View {
@@ -69,8 +74,7 @@ struct NativeThreadView: View {
     @State private var presentedMedia: NativePresentedMedia?
     @State private var jumpButtonOffset: CGSize = .zero
     @State private var jumpButtonRestOffset: CGSize = .zero
-    @State private var jumpCursor: Int64?
-    @State private var onScreenPostIds: Set<Int64> = []
+    @State private var scrollTracker = NativeThreadScrollTracker()
     @State private var hiddenPostIds: Set<Int64> = []
     @State private var inThreadSearch: String = ""
     @State private var previewQuotedPost: NativePostNode?
@@ -123,7 +127,7 @@ struct NativeThreadView: View {
                         Section {
                             Button {
                                 if let firstUnread = unreadReplies.first {
-                                    jumpCursor = firstUnread.id
+                                    scrollTracker.jumpCursor = firstUnread.id
                                     withAnimation { proxy.scrollTo(firstUnread.id, anchor: .top) }
                                 }
                             } label: {
@@ -155,8 +159,8 @@ struct NativeThreadView: View {
                             }
                         )
                         .id(entry.post.id)
-                        .onAppear { onScreenPostIds.insert(entry.post.id) }
-                        .onDisappear { onScreenPostIds.remove(entry.post.id) }
+                        .onAppear { scrollTracker.onScreenPostIds.insert(entry.post.id) }
+                        .onDisappear { scrollTracker.onScreenPostIds.remove(entry.post.id) }
                         .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
                         .modifier(NativeRowSwipe(isReply: !entry.post.isOP, inThread: true) {
                             perform($0.name, on: entry.post)
@@ -192,7 +196,7 @@ struct NativeThreadView: View {
                 // Draggable jump button: tap for next reply, long-press for previous reply
                 Button {
                     if let next = nextTopLevelPostId() {
-                        jumpCursor = next
+                        scrollTracker.jumpCursor = next
                         NativeReaderBridge.shared.triggerShortSwipeHaptic()
                         withAnimation {
                             proxy.scrollTo(next, anchor: .top)
@@ -210,7 +214,7 @@ struct NativeThreadView: View {
                     LongPressGesture(minimumDuration: 0.4)
                         .onEnded { _ in
                             if let prev = previousTopLevelPostId() {
-                                jumpCursor = prev
+                                scrollTracker.jumpCursor = prev
                                 NativeReaderBridge.shared.triggerLongSwipeHaptic()
                                 withAnimation {
                                     proxy.scrollTo(prev, anchor: .top)
@@ -318,9 +322,9 @@ struct NativeThreadView: View {
     /// The previous top-level reply before the current row on screen.
     private func previousTopLevelPostId() -> Int64? {
         let ids = visiblePosts.map(\.post.id)
-        let topOnScreen = ids.firstIndex(where: { onScreenPostIds.contains($0) }) ?? ids.count
-        let lastJump = jumpCursor.flatMap { cursor in
-            onScreenPostIds.contains(cursor) ? ids.firstIndex(of: cursor) : nil
+        let topOnScreen = ids.firstIndex(where: { scrollTracker.onScreenPostIds.contains($0) }) ?? ids.count
+        let lastJump = scrollTracker.jumpCursor.flatMap { cursor in
+            scrollTracker.onScreenPostIds.contains(cursor) ? ids.firstIndex(of: cursor) : nil
         } ?? topOnScreen
         let current = min(topOnScreen, lastJump)
         return visiblePosts.enumerated().reversed().first(where: {
@@ -331,9 +335,9 @@ struct NativeThreadView: View {
     /// The first top-level reply after the top row on screen, or after the last jump if that is further down.
     private func nextTopLevelPostId() -> Int64? {
         let ids = visiblePosts.map(\.post.id)
-        let topOnScreen = ids.firstIndex(where: { onScreenPostIds.contains($0) }) ?? -1
-        let lastJump = jumpCursor.flatMap { cursor in
-            onScreenPostIds.contains(cursor) ? ids.firstIndex(of: cursor) : nil
+        let topOnScreen = ids.firstIndex(where: { scrollTracker.onScreenPostIds.contains($0) }) ?? -1
+        let lastJump = scrollTracker.jumpCursor.flatMap { cursor in
+            scrollTracker.onScreenPostIds.contains(cursor) ? ids.firstIndex(of: cursor) : nil
         } ?? -1
         let current = max(topOnScreen, lastJump)
         return visiblePosts.enumerated().first(where: {
@@ -474,7 +478,8 @@ private struct NativePostRow: View {
                                     default:
                                         RoundedRectangle(cornerRadius: 10)
                                             .fill(Color.secondary.opacity(0.15))
-                                            .frame(height: post.isOP ? 140 : 100)
+                                            .frame(maxWidth: .infinity)
+                                            .frame(height: post.isOP ? 200 : 140)
                                             .overlay {
                                                 Label(
                                                     post.isVideo ? "Play video" : "View image",

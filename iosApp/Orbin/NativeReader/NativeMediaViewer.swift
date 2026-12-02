@@ -316,7 +316,9 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
         }
         if let visible = pager.viewControllers?.first as? NativeMediaPageHostingController {
             visible.updatePage(isActive: true, isMuted: isMuted, playbackRate: playbackRate)
-            if visible.index != currentIndex, let target = context.coordinator.controller(for: currentIndex) {
+            if !context.coordinator.isInteractiveTransition,
+               visible.index != currentIndex,
+               let target = context.coordinator.controller(for: currentIndex) {
                 let direction: UIPageViewController.NavigationDirection =
                     currentIndex >= visible.index ? .forward : .reverse
                 pager.setViewControllers([target], direction: direction, animated: true)
@@ -326,6 +328,7 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
 
     final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
         var parent: NativeVerticalMediaPager
+        var isInteractiveTransition = false
 
         init(_ parent: NativeVerticalMediaPager) {
             self.parent = parent
@@ -345,6 +348,13 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
                 onShare: parent.onShare,
                 onDismiss: parent.onDismiss
             )
+        }
+
+        func pageViewController(
+            _ pageViewController: UIPageViewController,
+            willTransitionTo pendingViewControllers: [UIViewController]
+        ) {
+            isInteractiveTransition = true
         }
 
         func pageViewController(
@@ -369,6 +379,7 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
             previousViewControllers: [UIViewController],
             transitionCompleted completed: Bool
         ) {
+            isInteractiveTransition = false
             guard completed, let current = pageViewController.viewControllers?.first as? NativeMediaPageHostingController else {
                 return
             }
@@ -447,10 +458,8 @@ private struct NativeMediaPageView: View {
     let onDismiss: () -> Void
 
     @State private var scale: CGFloat = 1.0
-    @State private var lastDoubleTapTime: Date = .distantPast
+    @State private var oneHandedZoomArmed: Bool = false
     @State private var oneHandedZoomBase: CGFloat?
-    @State private var scrubProgress: Double = 0
-    @State private var isScrubbing: Bool = false
     @State private var player: AVPlayer?
     @State private var playback: NativePlaybackState?
     @State private var playbackTask: NativeUiTask?
@@ -467,15 +476,19 @@ private struct NativeMediaPageView: View {
             if item.isVideo && playback?.readyUrl == nil {
                 stagedStatus
             } else if item.isVideo && isWebM, let ready = playback?.readyUrl {
-                NativeWebMPlayerView(url: ready, isMuted: pageState.isMuted)
-                    .contextMenu {
-                        Button(action: onSave) {
-                            Label("Save", systemImage: "square.and.arrow.down")
+                if pageState.isActive {
+                    NativeWebMPlayerView(url: ready, isMuted: pageState.isMuted)
+                        .contextMenu {
+                            Button(action: onSave) {
+                                Label("Save", systemImage: "square.and.arrow.down")
+                            }
+                            Button(action: onShare) {
+                                Label("Share", systemImage: "square.and.arrow.up")
+                            }
                         }
-                        Button(action: onShare) {
-                            Label("Share", systemImage: "square.and.arrow.up")
-                        }
-                    }
+                } else {
+                    Color.black
+                }
             } else if item.isVideo {
                 VideoPlayer(player: player)
                     .contextMenu {
@@ -486,20 +499,6 @@ private struct NativeMediaPageView: View {
                             Label("Share", systemImage: "square.and.arrow.up")
                         }
                     }
-                    .simultaneousGesture(
-                        DragGesture(minimumDistance: 16)
-                            .onChanged { value in
-                                if abs(value.translation.width) > abs(value.translation.height) * 1.5 {
-                                    isScrubbing = true
-                                    let delta = Double(value.translation.width / 320.0)
-                                    scrubProgress = max(0, min(1, scrubProgress + delta * 0.05))
-                                    seekPlayer(toProgress: scrubProgress)
-                                }
-                            }
-                            .onEnded { _ in
-                                if isScrubbing { isScrubbing = false }
-                            }
-                    )
             } else {
                 OrbinRemoteImage(url: item.url) { phase in
                     switch phase {
@@ -538,7 +537,12 @@ private struct NativeMediaPageView: View {
                 .gesture(
                     TapGesture(count: 2)
                         .onEnded {
-                            lastDoubleTapTime = Date()
+                            oneHandedZoomArmed = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                                if oneHandedZoomBase == nil {
+                                    oneHandedZoomArmed = false
+                                }
+                            }
                             withAnimation(.spring()) {
                                 scale = scale > 1.0 ? 1.0 : 2.2
                                 onZoomChanged(scale > 1.01)
@@ -553,33 +557,21 @@ private struct NativeMediaPageView: View {
                         }
                 )
                 .simultaneousGesture(
-                    DragGesture(minimumDistance: 6)
-                        .onChanged { value in
-                            let withinOneHandedWindow = Date().timeIntervalSince(lastDoubleTapTime) < 0.8
-                            if withinOneHandedWindow || oneHandedZoomBase != nil {
+                    oneHandedZoomArmed
+                        ? DragGesture(minimumDistance: 6)
+                            .onChanged { value in
                                 let base = oneHandedZoomBase ?? scale
                                 if oneHandedZoomBase == nil { oneHandedZoomBase = base }
                                 let delta = value.translation.height / 140.0
                                 scale = max(1.0, min(5.0, base + delta))
                                 onZoomChanged(scale > 1.01)
                             }
-                        }
-                        .onEnded { _ in
-                            if oneHandedZoomBase != nil {
+                            .onEnded { _ in
                                 oneHandedZoomBase = nil
+                                oneHandedZoomArmed = false
                             }
-                        }
+                        : nil
                 )
-            }
-
-            if isScrubbing {
-                VStack {
-                    Spacer()
-                    ProgressView(value: scrubProgress)
-                        .tint(.white)
-                        .padding(.horizontal, 24)
-                        .padding(.bottom, 28)
-                }
             }
         }
         .onAppear {
@@ -589,10 +581,16 @@ private struct NativeMediaPageView: View {
         }
         .onChange(of: pageState.isActive) { active in
             if active {
-                if player == nil && playback == nil {
+                if isWebM {
+                    if playback == nil && playbackTask == nil {
+                        startPlayback()
+                    }
+                } else if let player {
+                    player.isMuted = pageState.isMuted
+                    player.rate = pageState.playbackRate
+                    player.play()
+                } else if playbackTask == nil {
                     startPlayback()
-                } else {
-                    player?.play()
                 }
             } else {
                 player?.pause()
@@ -607,6 +605,7 @@ private struct NativeMediaPageView: View {
         .onDisappear {
             player?.pause()
             player = nil
+            playback = nil
             playbackTask?.cancel()
             playbackTask = nil
         }
@@ -682,7 +681,18 @@ private struct NativeWebMPlayerView: UIViewRepresentable {
             return UIView()
         }
         context.coordinator.player = player
+        Self.disableScrolling(in: player.view)
         return player.view
+    }
+
+    private static func disableScrolling(in view: UIView) {
+        if let scroll = view as? UIScrollView {
+            scroll.isScrollEnabled = false
+            scroll.bounces = false
+        }
+        for subview in view.subviews {
+            disableScrolling(in: subview)
+        }
     }
 
     func updateUIView(_ view: UIView, context: Context) {

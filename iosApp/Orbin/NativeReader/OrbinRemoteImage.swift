@@ -33,6 +33,7 @@ final class OrbinImageLoader: ObservableObject {
     private static let cache: NSCache<NSURL, UIImage> = {
         let cache = NSCache<NSURL, UIImage>()
         cache.countLimit = 120
+        cache.totalCostLimit = 64 * 1024 * 1024
         NotificationCenter.default.addObserver(
             forName: NSNotification.Name("OrbinClearNativeCaches"),
             object: nil,
@@ -42,6 +43,12 @@ final class OrbinImageLoader: ObservableObject {
         }
         return cache
     }()
+
+    private static let decodeQueue = DispatchQueue(
+        label: "com.orbin.image.decode",
+        qos: .userInitiated,
+        attributes: .concurrent
+    )
 
     private var task: NativeUiTask?
     private var current: URL?
@@ -57,11 +64,25 @@ final class OrbinImageLoader: ObservableObject {
         phase = .empty
         task = NativeUiMedia.shared.loadImage(url: url.absoluteString) { [weak self] data in
             guard let self, self.current == url else { return }
-            if let data, let image = UIImage(data: data) {
-                Self.cache.setObject(image, forKey: url as NSURL)
-                self.phase = .success(Image(uiImage: image))
-            } else {
+            guard let data else {
                 self.phase = .failure
+                return
+            }
+            Self.decodeQueue.async { [weak self] in
+                guard let decoded = UIImage(data: data) else {
+                    DispatchQueue.main.async {
+                        guard let self, self.current == url else { return }
+                        self.phase = .failure
+                    }
+                    return
+                }
+                let ready = decoded.preparingForDisplay() ?? decoded
+                let cost = Int(ready.size.width * ready.size.height * ready.scale * ready.scale * 4)
+                DispatchQueue.main.async {
+                    guard let self, self.current == url else { return }
+                    Self.cache.setObject(ready, forKey: url as NSURL, cost: max(cost, 1))
+                    self.phase = .success(Image(uiImage: ready))
+                }
             }
         }
     }
