@@ -7,6 +7,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -346,9 +349,21 @@ private fun FeedLayout(
                     }
                 }
             } else {
+                val snapFling =
+                    rememberSnapFlingBehavior(
+                        lazyListState = listState,
+                        snapPosition = SnapPosition.Center,
+                    )
+                val flingBehavior =
+                    if (style == SyncFeedStyle.FULL_HEIGHT_CARDS) {
+                        snapFling
+                    } else {
+                        ScrollableDefaults.flingBehavior()
+                    }
                 LazyColumn(
                     state = listState,
                     contentPadding = contentPadding,
+                    flingBehavior = flingBehavior,
                     verticalArrangement = if (isCardMode) Arrangement.spacedBy(10.dp) else Arrangement.Top,
                     modifier = modifier.fillMaxSize().feedScrollbar(listState, chrome.showScrollbar),
                 ) {
