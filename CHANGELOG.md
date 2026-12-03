@@ -6,6 +6,17 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [236-Arfvedsonite] - 2026-12-03
+
+### Changed
+- Android: grouped ~72 settings out of More settings into Navigation & bars, Feed layout, Gestures & swipes, and existing sections (#1034).
+- iOS/iPad: streamlined NativeMediaViewer overlay controls, added native swipe actions and sheet Done buttons, and switched Settings to NavigationStack on iPad (#1034).
+
+### Fixed
+- iOS/iPad: moved image fetching and board/library/feed mapping off the main thread, added 128 MB maxPixelSize image caching with synchronous hits, throttled scroll-offset bridge updates, and cached visible posts across thread views and keyboard navigation (#1034, #1036).
+- Android: deferred legacy cache deletion off DI startup, moved backup I/O and collection mapping to background dispatchers, bounded image preloading, throttled VideoServer/MediaVideo polling, memoized Compose screens, and replaced ElevatedCard with flat Card in BoardGalleryScreen (#1035).
+
+
 ## [235-Aragonite] - 2026-12-02
 
 ### Fixed
@@ -3537,7 +3548,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v235-Aragonite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v236-Arfvedsonite...HEAD
+[236-Arfvedsonite]: https://github.com/Defuuls/Orbin/compare/v235-Aragonite...v236-Arfvedsonite
 [235-Aragonite]: https://github.com/Defuuls/Orbin/compare/v234-Aquamarine...v235-Aragonite
 [234-Aquamarine]: https://github.com/Defuuls/Orbin/compare/v233-Apophyllite...v234-Aquamarine
 [233-Apophyllite]: https://github.com/Defuuls/Orbin/compare/v232-Apatite...v233-Apophyllite
