@@ -188,6 +188,43 @@ class FeedDestinationContinuityTest {
             assertEquals(Route.ThreadPage(THREAD), browser.backStack.value.last())
         }
 
+    @Test
+    fun minimumClickCountToOpenThreadViewVideoAndSwitchDisplayMode() =
+        runTest {
+            val repository =
+                FakeSettings().apply {
+                    settings.value = settings.value.copy(onboardingCompleted = true, catalogMode = CatalogMode.GRID)
+                }
+            val browser = loadedBrowser(repository, backgroundScope)
+            val entry = (browser.feed.value as Load.Ready).value.single()
+            showHome(browser)
+
+            // 1 click to switch display mode.
+            var modeClicks = 0
+            composeRule.onNodeWithTag(ReaderFeedTags.MODE).performClick()
+            modeClicks++
+            runCurrent()
+            assertEquals(1, modeClicks)
+            assertEquals(CatalogMode.LIST, repository.settings.value.catalogMode)
+
+            // 1 click on the feed thumbnail to view the video directly without opening the thread first.
+            var viewVideoClicks = 0
+            composeRule.onNodeWithTag(ReaderFeedTags.thumbnail(entry.feedRowId), useUnmergedTree = true).performClick()
+            viewVideoClicks++
+            assertEquals(1, viewVideoClicks)
+            assertTrue(browser.backStack.value.last() is Route.Media)
+
+            // Back to feed, then 1 click on the thread subject to open the thread.
+            assertTrue(browser.back())
+            var openThreadClicks = 0
+            composeRule
+                .onNodeWithText(checkNotNull(entry.thread.originalPost.subject), useUnmergedTree = true)
+                .performClick()
+            openThreadClicks++
+            assertEquals(1, openThreadClicks)
+            assertEquals(Route.ThreadPage(THREAD), browser.backStack.value.last())
+        }
+
     private fun showHome(browser: Browser) {
         composeRule.setContent {
             NextTheme(platform = NextPlatform.IOS) { FeedDestination(browser) }

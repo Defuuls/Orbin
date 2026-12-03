@@ -123,18 +123,24 @@ struct NativeContextMenuItems: View {
 func nativePresentShare(_ items: [Any]) {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     let activeScene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
-    guard let root = (activeScene?.windows.first(where: { $0.isKeyWindow }) ?? activeScene?.windows.first)?.rootViewController
+    let normalWindows = activeScene?.windows.filter { $0.windowLevel == .normal } ?? []
+    guard let root = (normalWindows.first(where: { $0.isKeyWindow }) ?? normalWindows.first)?.rootViewController
     else { return }
     var presenter = root
     while let presented = presenter.presentedViewController {
         presenter = presented
     }
+    guard !presenter.isBeingDismissed,
+          presenter.presentedViewController == nil,
+          let sourceView = presenter.view,
+          sourceView.window != nil
+    else { return }
     let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
     if let popover = sheet.popoverPresentationController {
-        popover.sourceView = presenter.view
+        popover.sourceView = sourceView
         popover.sourceRect = CGRect(
-            x: presenter.view.bounds.midX,
-            y: presenter.view.bounds.midY,
+            x: sourceView.bounds.midX,
+            y: sourceView.bounds.midY,
             width: 0,
             height: 0
         )

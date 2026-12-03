@@ -136,16 +136,20 @@ class AndroidDownloadQueue
                     put(MediaStore.Downloads.IS_PENDING, 1)
                 }
             val resolver = context.contentResolver
-            val target = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
+            var target: android.net.Uri? = null
             return runCatching {
-                resolver.openOutputStream(target)?.use { output ->
+                val inserted =
+                    resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: error("Unable to create MediaStore download entry")
+                target = inserted
+                resolver.openOutputStream(inserted)?.use { output ->
                     output.write(content.toByteArray())
                 } ?: error("Unable to open default downloads folder")
                 ContentValues()
                     .apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-                    .also { resolver.update(target, it, null, null) }
+                    .also { resolver.update(inserted, it, null, null) }
             }.onFailure {
-                resolver.delete(target, null, null)
+                target?.let { uri -> runCatching { resolver.delete(uri, null, null) } }
             }.isSuccess
         }
 
@@ -162,16 +166,20 @@ class AndroidDownloadQueue
                     put(MediaStore.Downloads.IS_PENDING, 1)
                 }
             val resolver = context.contentResolver
-            val target = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
+            var target: android.net.Uri? = null
             return runCatching {
-                resolver.openOutputStream(target)?.use { output ->
+                val inserted =
+                    resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: error("Unable to create MediaStore download entry")
+                target = inserted
+                resolver.openOutputStream(inserted)?.use { output ->
                     File(path).inputStream().use { it.copyTo(output) }
                 } ?: error("Unable to open default downloads folder")
                 ContentValues()
                     .apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-                    .also { resolver.update(target, it, null, null) }
+                    .also { resolver.update(inserted, it, null, null) }
             }.onFailure {
-                resolver.delete(target, null, null)
+                target?.let { uri -> runCatching { resolver.delete(uri, null, null) } }
             }.isSuccess
         }
 

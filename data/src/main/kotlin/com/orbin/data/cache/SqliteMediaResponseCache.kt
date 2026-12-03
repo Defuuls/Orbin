@@ -173,7 +173,12 @@ internal class SqliteMediaResponseCache(
                         abort()
                         throw IOException("Media exceeds the cache entry budget")
                     }
-                    makeRoom(bytes.size.toLong(), token)
+                    try {
+                        makeRoom(bytes.size.toLong(), token)
+                    } catch (e: IOException) {
+                        abort()
+                        throw e
+                    }
                     db.beginTransaction()
                     try {
                         db.execSQL(

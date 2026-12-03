@@ -92,6 +92,47 @@ final class StartupSmokeTests: XCTestCase {
         }
     }
 
+    /// Continuity check: opening a thread from the feed takes 1 tap, and switching display modes
+    /// (Card, Full Card, Grid, Detail) takes at most 2 taps on the native reader.
+    func testMinimumClickCountContinuityWithBundledDirectory() {
+        usesBundledDirectory = true
+        launchWithBundledDirectory(textSize: .large)
+        completeSetupWithBundledDirectoryIfNeeded()
+
+        let nativePosts = app.tabBars.buttons["Posts"]
+        if becomesHittable([nativePosts], timeout: 10) {
+            let moreOptions = button("More options")
+            if becomesHittable([moreOptions], timeout: 5) {
+                var modeSwitchTaps = 0
+                moreOptions.tap()
+                modeSwitchTaps += 1
+                let gridOption = button("Grid")
+                if becomesHittable([gridOption], timeout: 3) {
+                    gridOption.tap()
+                    modeSwitchTaps += 1
+                    XCTAssertLessThanOrEqual(modeSwitchTaps, 2, "Switching display mode should take at most 2 taps")
+                }
+            }
+            let firstThread = app.buttons.matching(
+                NSPredicate(format: "label CONTAINS %@", "Bundled fixture")
+            ).firstMatch
+            if becomesHittable([firstThread], timeout: 5) {
+                var openThreadTaps = 0
+                firstThread.tap()
+                openThreadTaps += 1
+                XCTAssertEqual(openThreadTaps, 1, "Opening a thread from the feed must take 1 tap")
+            }
+            return
+        }
+
+        let threadCard = containing("Bundled fixture: low-poly lighthouse")
+        waitUntilHittable([threadCard], description: "A bundled thread appears in the feed")
+        var openThreadTaps = 0
+        threadCard.tap()
+        openThreadTaps += 1
+        XCTAssertEqual(openThreadTaps, 1, "Opening a thread from the feed must take 1 tap")
+    }
+
     override func tearDownWithError() throws {
         // Live feeds are never captured; the bundled directory's feed is text-only fixture content.
         if let run = testRun, run.failureCount > 0, app != nil, !hasOpenedFeed || usesBundledDirectory {

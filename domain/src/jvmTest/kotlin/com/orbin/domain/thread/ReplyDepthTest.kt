@@ -104,6 +104,27 @@ class ReplyDepthTest {
         assertThat(replyCounts(posts)[PostId(1)]).isEqualTo(1)
     }
 
+    @Test
+    fun `projectReplyRows handles deep multi-quote chains without quadratic allocation`() {
+        val count = 5_000
+        val posts =
+            (1..count).map { index ->
+                val depthInBranch = (index - 1) % 50
+                val quotes =
+                    when {
+                        index == 1 || depthInBranch == 0 -> emptyList()
+                        depthInBranch >= 2 && index % 10 == 0 -> listOf((index - 1).toLong(), (index - 2).toLong())
+                        else -> listOf((index - 1).toLong())
+                    }
+                post(index.toLong(), quotes = quotes)
+            }
+
+        val rows = projectReplyRows(posts, source = "thread")
+        assertThat(rows).hasSize(count)
+        assertThat(rows.first().depth).isEqualTo(0)
+        assertThat(rows.maxOf { it.depth }).isGreaterThan(10)
+    }
+
     private fun post(
         id: Long,
         quotes: List<Long> = emptyList(),

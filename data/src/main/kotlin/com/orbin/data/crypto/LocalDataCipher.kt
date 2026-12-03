@@ -47,6 +47,20 @@ internal object LocalDataCipher {
 
     @Synchronized
     private fun getOrCreateKey(): SecretKey {
+        var lastError: Throwable? = null
+        repeat(2) {
+            try {
+                return loadOrGenerateKey()
+            } catch (e: java.security.KeyStoreException) {
+                lastError = e
+            } catch (e: java.security.ProviderException) {
+                lastError = e
+            }
+        }
+        throw checkNotNull(lastError)
+    }
+
+    private fun loadOrGenerateKey(): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
         (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
 

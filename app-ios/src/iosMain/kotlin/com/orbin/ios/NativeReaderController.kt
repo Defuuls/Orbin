@@ -215,30 +215,40 @@ object NativeReaderController {
         onResult: (List<NativePostRecord>) -> Unit,
     ) {
         AppGraph.scope.launch {
-            val provider = AppGraph.providers.firstOrNull { it.metadata.id.value == providerId }
-            if (provider == null) {
-                onResult(emptyList())
-                return@launch
-            }
-            val thread =
-                try {
-                    provider.getThread(BoardId(boardCode), ThreadId(threadId))
-                } catch (cancel: CancellationException) {
-                    throw cancel
-                } catch (_: Exception) {
-                    null
+            var delivered = false
+            try {
+                val provider = AppGraph.providers.firstOrNull { it.metadata.id.value == providerId }
+                if (provider == null) {
+                    delivered = true
+                    onResult(emptyList())
+                    return@launch
                 }
-            if (thread == null) {
-                onResult(emptyList())
-                return@launch
+                val thread =
+                    try {
+                        provider.getThread(BoardId(boardCode), ThreadId(threadId))
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        null
+                    }
+                if (thread == null) {
+                    delivered = true
+                    onResult(emptyList())
+                    return@launch
+                }
+                NativeUiThreads.remember(thread)
+                val key = ThreadKey(ProviderId(providerId), BoardId(boardCode), ThreadId(threadId))
+                val memory = AppGraph.threadMemory.get(key)
+                val now = Clock.System.now().toEpochMilliseconds()
+                val mapped = withContext(Dispatchers.Default) { nativePostRecords(key, thread.allPosts, memory, now) }
+                AppGraph.threadMemory.update(key) { nativeMemoryAfterVisit(it, thread.allPosts) }
+                delivered = true
+                onResult(mapped)
+            } finally {
+                if (!delivered) {
+                    onResult(emptyList())
+                }
             }
-            NativeUiThreads.remember(thread)
-            val key = ThreadKey(ProviderId(providerId), BoardId(boardCode), ThreadId(threadId))
-            val memory = AppGraph.threadMemory.get(key)
-            val now = Clock.System.now().toEpochMilliseconds()
-            val mapped = withContext(Dispatchers.Default) { nativePostRecords(key, thread.allPosts, memory, now) }
-            AppGraph.threadMemory.update(key) { nativeMemoryAfterVisit(it, thread.allPosts) }
-            onResult(mapped)
         }
     }
 

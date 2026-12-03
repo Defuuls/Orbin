@@ -118,17 +118,28 @@ class DownloadWorker
                     Logger.e(tag = TAG) { "Download failed for id=$id (${e::class.simpleName})" }
                     retryOrFail(id, retryAfterSeconds = null)
                 } catch (e: IllegalArgumentException) {
-                    Logger.e(tag = TAG) { "Invalid download request for id=$id (${e::class.simpleName})" }
-                    downloadPartialFile(context.filesDir, id).delete()
-                    dao.updateStatus(id, DownloadStatus.FAILED.name)
-                    Result.failure()
+                    failDownload(id, "Invalid download request", e)
                 } catch (e: SecurityException) {
-                    Logger.e(tag = TAG) { "Missing storage permission for download id=$id (${e::class.simpleName})" }
-                    downloadPartialFile(context.filesDir, id).delete()
-                    dao.updateStatus(id, DownloadStatus.FAILED.name)
-                    Result.failure()
+                    failDownload(id, "Missing storage permission", e)
+                } catch (e: java.security.GeneralSecurityException) {
+                    failDownload(id, "Crypto failure", e)
+                } catch (e: IllegalStateException) {
+                    failDownload(id, "Illegal state", e)
+                } catch (e: android.database.sqlite.SQLiteException) {
+                    failDownload(id, "Database failure", e)
                 }
             }
+
+        private suspend fun failDownload(
+            id: Long,
+            reason: String,
+            error: Throwable,
+        ): Result {
+            Logger.e(tag = TAG) { "$reason for download id=$id (${error::class.simpleName})" }
+            downloadPartialFile(context.filesDir, id).delete()
+            runCatching { dao.updateStatus(id, DownloadStatus.FAILED.name) }
+            return Result.failure()
+        }
 
         private suspend fun retryOrFail(
             id: Long,
@@ -232,14 +243,14 @@ class DownloadWorker
                     ContentValues().apply {
                         put(MediaStore.Downloads.IS_PENDING, 0)
                     }
-                resolver.update(target, updateValues, null, null)
+                runCatching { resolver.update(target, updateValues, null, null) }
                 partial.delete()
-                dao.updateStatus(id, DownloadStatus.COMPLETED.name)
+                runCatching { dao.updateStatus(id, DownloadStatus.COMPLETED.name) }
             } else {
-                resolver.delete(target, null, null)
+                runCatching { resolver.delete(target, null, null) }
                 // Keep [partial] so a retry can publish it, or resume if the copy never finished.
                 if (!cancelled && !DownloadAttempt.canRetry(runAttemptCount)) {
-                    dao.updateStatus(id, DownloadStatus.FAILED.name)
+                    runCatching { dao.updateStatus(id, DownloadStatus.FAILED.name) }
                 }
             }
         }

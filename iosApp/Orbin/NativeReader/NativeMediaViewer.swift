@@ -286,10 +286,15 @@ struct NativeMediaViewer: View {
         while let presented = presenter.presentedViewController {
             presenter = presented
         }
+        guard !presenter.isBeingDismissed,
+              presenter.presentedViewController == nil,
+              let sourceView = presenter.view,
+              sourceView.window != nil
+        else { return }
         let sheet = UIActivityViewController(activityItems: [item.url], applicationActivities: nil)
         if let popover = sheet.popoverPresentationController {
-            popover.sourceView = presenter.view
-            popover.sourceRect = CGRect(x: presenter.view.bounds.maxX - 88, y: 64, width: 44, height: 44)
+            popover.sourceView = sourceView
+            popover.sourceRect = CGRect(x: sourceView.bounds.maxX - 88, y: 64, width: 44, height: 44)
             popover.permittedArrowDirections = .up
         }
         presenter.present(sheet, animated: true)
@@ -332,6 +337,12 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
         pager.delegate = context.coordinator
         pager.view.backgroundColor = .black
         context.coordinator.scrollView = pager.view.subviews.first(where: { $0 is UIScrollView }) as? UIScrollView
+        let horizontalDismiss = UIPanGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(Coordinator.handleHorizontalDismiss(_:))
+        )
+        horizontalDismiss.delegate = context.coordinator
+        pager.view.addGestureRecognizer(horizontalDismiss)
         if let initial = context.coordinator.controller(for: currentIndex) {
             pager.setViewControllers([initial], direction: .forward, animated: false)
         }
@@ -359,13 +370,69 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
         }
     }
 
-    final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+    final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate {
         var parent: NativeVerticalMediaPager
         var isInteractiveTransition = false
         weak var scrollView: UIScrollView?
 
         init(_ parent: NativeVerticalMediaPager) {
             self.parent = parent
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard parent.isScrollEnabled,
+                  let pan = gestureRecognizer as? UIPanGestureRecognizer,
+                  let view = pan.view
+            else {
+                return false
+            }
+            let velocity = pan.velocity(in: view)
+            return abs(velocity.x) > abs(velocity.y) * 1.25 && abs(velocity.x) > 30
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            false
+        }
+
+        @objc func handleHorizontalDismiss(_ pan: UIPanGestureRecognizer) {
+            guard let view = pan.view else { return }
+            let dx = pan.translation(in: view).x
+            switch pan.state {
+            case .changed:
+                view.transform = CGAffineTransform(translationX: dx, y: 0)
+                view.alpha = max(0.35, 1.0 - abs(dx) / 360.0)
+            case .ended, .cancelled:
+                let vx = pan.velocity(in: view).x
+                let shouldDismiss = abs(dx) > 90 || abs(vx) > 450
+                if shouldDismiss {
+                    let targetX = (dx >= 0 ? 1.0 : -1.0) * max(view.bounds.width, 320.0)
+                    UIView.animate(
+                        withDuration: 0.18,
+                        delay: 0,
+                        options: [.curveEaseOut]
+                    ) {
+                        view.transform = CGAffineTransform(translationX: targetX, y: 0)
+                        view.alpha = 0
+                    } completion: { _ in
+                        self.parent.onDismiss()
+                    }
+                } else {
+                    UIView.animate(
+                        withDuration: 0.25,
+                        delay: 0,
+                        usingSpringWithDamping: 0.85,
+                        initialSpringVelocity: 0.4
+                    ) {
+                        view.transform = .identity
+                        view.alpha = 1
+                    }
+                }
+            default:
+                break
+            }
         }
 
         func controller(for index: Int) -> NativeMediaPageHostingController? {
@@ -501,6 +568,7 @@ private struct NativeMediaPageView: View {
     @State private var player: AVPlayer?
     @State private var playback: NativePlaybackState?
     @State private var playbackTask: NativeUiTask?
+    @State private var playbackGeneration = UUID()
     @State private var imageRetryToken = UUID()
 
     private var isWebM: Bool {
@@ -724,6 +792,7 @@ private struct NativeMediaPageView: View {
     }
 
     private func stopPlayback() {
+        playbackGeneration = UUID()
         player?.pause()
         player?.replaceCurrentItem(with: nil)
         player = nil
@@ -735,14 +804,14 @@ private struct NativeMediaPageView: View {
     private func startPlayback() {
         guard item.isVideo else { return }
         stopPlayback()
+        let generation = playbackGeneration
         playbackTask = NativeUiMedia.shared.preparePlayback(url: item.url.absoluteString) { state in
+            guard generation == playbackGeneration, pageState.isActive else { return }
             playback = state
             guard !isWebM, player == nil, let ready = state.readyUrl, let playable = URL(string: ready) else { return }
             let avPlayer = AVPlayer(url: playable)
             avPlayer.isMuted = pageState.isMuted
-            if pageState.isActive {
-                avPlayer.playImmediately(atRate: pageState.playbackRate)
-            }
+            avPlayer.playImmediately(atRate: pageState.playbackRate)
             player = avPlayer
         }
     }

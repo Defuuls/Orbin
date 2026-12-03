@@ -296,4 +296,25 @@ class LynxChanMapperTest {
         assertThat(thread.stats.imageCount).isEqualTo(1)
         assertThat(thread.stats.isSticky).isTrue()
     }
+
+    @Test
+    fun `blank or unsafe board uris are skipped when mapping boards`() {
+        val boards =
+            mapper.mapBoards(
+                LynxChanBoardsResponse(
+                    data =
+                        LynxChanBoardsData(
+                            boards =
+                                listOf(
+                                    LynxChanBoard(boardUri = "", boardName = "Empty"),
+                                    LynxChanBoard(boardUri = "../evil", boardName = "Traversal"),
+                                    LynxChanBoard(boardUri = "a/b", boardName = "Slash"),
+                                    LynxChanBoard(boardUri = "tech", boardName = "Tech"),
+                                ),
+                        ),
+                ),
+            )
+
+        assertThat(boards.map { it.id.value }).containsExactly("tech")
+    }
 }

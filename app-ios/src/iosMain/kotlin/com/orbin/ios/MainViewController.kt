@@ -83,6 +83,7 @@ fun MainViewController(): UIViewController {
 
 private val sharedStartedApp: StartedApp by lazy { startApp() }
 
+private val appLockListenersLock = platform.Foundation.NSLock()
 private val appLockListeners = mutableListOf<(LockState) -> Unit>()
 private var appLockCollector: Job? = null
 
@@ -95,18 +96,39 @@ private var appLockCollector: Job? = null
 @Suppress("unused") // Called from Swift as MainViewControllerKt.observeAppLock(listener:).
 fun observeAppLock(listener: (LockState) -> Unit): () -> Unit {
     val lock = sharedStartedApp.lock
-    appLockListeners += listener
+    appLockListenersLock.lock()
+    try {
+        appLockListeners += listener
+    } finally {
+        appLockListenersLock.unlock()
+    }
     if (appLockCollector == null) {
         appLockCollector =
             AppGraph.scope.launch {
                 lock.state.collect { state ->
-                    appLockListeners.toList().forEach { it(state) }
+                    val snapshot =
+                        appLockListenersLock.let { l ->
+                            l.lock()
+                            try {
+                                appLockListeners.toList()
+                            } finally {
+                                l.unlock()
+                            }
+                        }
+                    snapshot.forEach { it(state) }
                 }
             }
     } else {
         listener(lock.state.value)
     }
-    return { appLockListeners.remove(listener) }
+    return {
+        appLockListenersLock.lock()
+        try {
+            appLockListeners.remove(listener)
+        } finally {
+            appLockListenersLock.unlock()
+        }
+    }
 }
 
 /**

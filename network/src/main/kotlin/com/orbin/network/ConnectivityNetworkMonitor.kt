@@ -41,7 +41,9 @@ class ConnectivityNetworkMonitor
                 }
 
                 // Track validated networks; online == at least one network has INTERNET + VALIDATED.
-                val networks = mutableSetOf<Network>()
+                val networks: MutableSet<Network> =
+                    java.util.concurrent.ConcurrentHashMap
+                        .newKeySet()
 
                 fun emitPolicy() {
                     channel.trySend(currentPolicy(connectivityManager, networks))

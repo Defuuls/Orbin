@@ -18,8 +18,12 @@ import androidx.media3.common.Player
  * Main thread only, like the players themselves.
  */
 internal class OffFrameRelease(
+    private val dispatchStop: (() -> Unit) -> Unit = { it() },
+    private val maxPending: Int = MAX_PENDING_RELEASES,
     private val schedule: (() -> Unit) -> Unit,
 ) {
+    private val pending = ArrayDeque<() -> Unit>()
+
     /** Stops [player] now and releases it once [schedule] runs, never synchronously. */
     fun retire(player: Player) {
         retire(stop = player::stop, release = player::release)
@@ -30,13 +34,28 @@ internal class OffFrameRelease(
         stop: () -> Unit,
         release: () -> Unit,
     ) {
-        runCatching(stop)
-        schedule { runCatching(release) }
+        dispatchStop { runCatching(stop) }
+        val overflowed =
+            synchronized(pending) {
+                val extra = if (pending.size >= maxPending) pending.removeFirst() else null
+                pending.addLast(release)
+                extra
+            }
+        if (overflowed != null) {
+            dispatchStop { runCatching(overflowed) }
+        }
+        schedule {
+            val next = synchronized(pending) { if (pending.remove(release)) release else null }
+            if (next != null) {
+                runCatching(next)
+            }
+        }
     }
 
     companion object {
         /** How long a stopped player waits before its release is queued for an idle main thread. */
         const val RELEASE_DELAY_MS = 500L
+        const val MAX_PENDING_RELEASES = 16
 
         /**
          * Releases on the main looper after [RELEASE_DELAY_MS], once its queue is idle, so the
@@ -44,17 +63,26 @@ internal class OffFrameRelease(
          */
         val Main: OffFrameRelease by lazy {
             val main = Handler(Looper.getMainLooper())
-            OffFrameRelease { release ->
-                main.postDelayed(
-                    {
-                        Looper.myQueue().addIdleHandler {
-                            release()
-                            false
-                        }
-                    },
-                    RELEASE_DELAY_MS,
-                )
-            }
+            OffFrameRelease(
+                schedule = { release ->
+                    main.postDelayed(
+                        {
+                            Looper.myQueue().addIdleHandler {
+                                release()
+                                false
+                            }
+                        },
+                        RELEASE_DELAY_MS,
+                    )
+                },
+                dispatchStop = { block ->
+                    if (Looper.myLooper() == Looper.getMainLooper()) {
+                        block()
+                    } else {
+                        main.post(block)
+                    }
+                },
+            )
         }
     }
 }

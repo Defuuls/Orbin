@@ -93,7 +93,7 @@ fun CommentNavBar(
             IconButton(onClick = onNextPost) {
                 Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Next post")
             }
-            val filtering = canFilter && selectedFilter > 0
+            val filtering = canFilter && selectedFilter > 0 && selectedFilter in filterOptions.indices
             val highlighted = unreadCount > 0 || filtering
             val chipBg =
                 if (highlighted) {

@@ -473,6 +473,21 @@ class GalleryViewModelTest {
         sourceUrl = "https://example.org/$id",
         thumbnailUrl = "https://example.org/$id/thumb",
     )
+
+    @Test
+    fun `pageKey falls back safely when page index is out of bounds`() {
+        val ready =
+            GalleryContentState.Ready(
+                media = persistentListOf(),
+                threadMedia = persistentListOf(),
+                threadMediaIndices = persistentListOf(),
+                pageKeys = persistentListOf("k0", "k1"),
+            )
+
+        assertThat(ready.pageKey(0)).isEqualTo("k0")
+        assertThat(ready.pageKey(5)).isEqualTo("page:5")
+        assertThat(ready.pageKey(-1)).isEqualTo("page:-1")
+    }
 }
 
 private class FakeThreadRepository(

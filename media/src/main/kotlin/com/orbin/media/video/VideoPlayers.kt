@@ -47,26 +47,40 @@ object VideoPlayers {
         }
     }
 
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+    private inline fun onMain(crossinline block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            block()
+        } else {
+            mainHandler.post { block() }
+        }
+    }
+
     fun pauseWhileInactive() {
         if (!pausesWhileInactive) return
-        synchronized(lock) {
-            for (lease in leases) {
-                if (lease.player.isPlaying) {
-                    pausedWhileInactive.add(lease)
-                    lease.player.pause()
+        onMain {
+            val toPause =
+                synchronized(lock) {
+                    leases.filter { lease ->
+                        lease.player.isPlaying.also { playing ->
+                            if (playing) pausedWhileInactive.add(lease)
+                        }
+                    }
                 }
-            }
+            toPause.forEach { it.player.pause() }
         }
     }
 
     fun playAfterInactive() {
-        synchronized(lock) {
-            for (lease in pausedWhileInactive) {
-                if (lease in leases) {
-                    lease.player.play()
+        onMain {
+            val toPlay =
+                synchronized(lock) {
+                    val active = pausedWhileInactive.filter { it in leases }
+                    pausedWhileInactive.clear()
+                    active
                 }
-            }
-            pausedWhileInactive.clear()
+            toPlay.forEach { it.player.play() }
         }
     }
 

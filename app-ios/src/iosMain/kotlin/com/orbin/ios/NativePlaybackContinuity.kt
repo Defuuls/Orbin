@@ -36,7 +36,12 @@ internal data class WebMPlaybackHandoff(
 
 /** Main-thread, session-only handoff. Live owners never share a player or WebKit surface. */
 internal object NativePlaybackContinuity {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope =
+        CoroutineScope(
+            SupervisorJob() +
+                Dispatchers.Main.immediate +
+                kotlinx.coroutines.CoroutineExceptionHandler { _, _ -> },
+        )
     private val bookmarks = linkedMapOf<String, PlaybackBookmark>()
     private val requested = linkedSetOf<String>()
     private var native: Pair<String, NativePlaybackHandoff>? = null

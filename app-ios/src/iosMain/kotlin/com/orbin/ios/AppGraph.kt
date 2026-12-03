@@ -11,7 +11,6 @@ import com.orbin.provider.api.NsfwMediaCoverProvider
 import com.orbin.provider.api.ViolentMediaCoverProvider
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import platform.Foundation.NSApplicationSupportDirectory
@@ -30,7 +29,18 @@ import platform.Foundation.NSUserDomainMask
  * however the system launched the app. The background task can run with no screen made at all.
  */
 internal object AppGraph {
-    val scope = MainScope()
+    private val exceptionHandler =
+        kotlinx.coroutines.CoroutineExceptionHandler { _, error ->
+            platform.Foundation.NSLog(
+                "AppGraph: Unhandled coroutine failure (%@)",
+                error::class.simpleName ?: "Throwable",
+            )
+        }
+
+    val scope =
+        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate + exceptionHandler,
+        )
 
     /**
      * Live HTTPS and DNS-over-HTTPS settings. The HTTP client is built from this before the

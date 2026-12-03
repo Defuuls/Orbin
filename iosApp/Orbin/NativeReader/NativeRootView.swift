@@ -828,6 +828,22 @@ enum NativeSortOrder: String, CaseIterable {
     case mostMedia = "Most Media"
 }
 
+enum NativeFeedDisplayMode: String, CaseIterable {
+    case card = "Card"
+    case fullCard = "Full Card"
+    case grid = "Grid"
+    case detail = "Detail"
+
+    var iconName: String {
+        switch self {
+        case .card: return "rectangle.grid.1x2"
+        case .fullCard: return "rectangle.portrait"
+        case .grid: return "square.grid.2x2"
+        case .detail: return "list.bullet.rectangle"
+        }
+    }
+}
+
 private struct NativeFeedListView: View {
     let boardTitle: String
     let posts: [NativeFeedPost]
@@ -846,15 +862,40 @@ private struct NativeFeedListView: View {
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @AppStorage("orbin.native.largeCards") private var largeCards: Bool = false
+    @AppStorage("orbin.native.feedDisplayMode") private var displayModeRaw: String = ""
+
+    private var displayMode: NativeFeedDisplayMode {
+        if let mode = NativeFeedDisplayMode(rawValue: displayModeRaw) {
+            return mode
+        }
+        if compactMode { return .detail }
+        if largeCards { return .fullCard }
+        return horizontalSizeClass == .regular ? .grid : .card
+    }
+
+    private func setDisplayMode(_ mode: NativeFeedDisplayMode) {
+        displayModeRaw = mode.rawValue
+        compactMode = (mode == .detail)
+        largeCards = (mode == .fullCard)
+    }
 
     var body: some View {
         Group {
-            if horizontalSizeClass == .regular {
+            if displayMode == .grid {
                 ScrollView {
                     LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 280), spacing: 12)],
+                        columns: [GridItem(.adaptive(minimum: horizontalSizeClass == .regular ? 240 : 160), spacing: 12)],
                         spacing: 12
                     ) {
+                        ForEach(posts) { post in
+                            gridTile(post)
+                        }
+                    }
+                    .padding(12)
+                }
+            } else if horizontalSizeClass == .regular && selectedPostId != nil {
+                ScrollView {
+                    LazyVStack(spacing: 12) {
                         ForEach(posts) { post in
                             Button {
                                 selectedPostId?.wrappedValue = post.id
@@ -970,13 +1011,18 @@ private struct NativeFeedListView: View {
                 .accessibilityLabel("Sort")
 
                 Menu {
-                    Button {
-                        compactMode.toggle()
-                    } label: {
-                        Label(
-                            compactMode ? "Large Cards" : "Compact Posts",
-                            systemImage: compactMode ? "rectangle.grid.1x2" : "list.bullet"
-                        )
+                    Section("View Mode") {
+                        ForEach(NativeFeedDisplayMode.allCases, id: \.self) { mode in
+                            Button {
+                                setDisplayMode(mode)
+                            } label: {
+                                if displayMode == mode {
+                                    Label(mode.rawValue, systemImage: "checkmark")
+                                } else {
+                                    Label(mode.rawValue, systemImage: mode.iconName)
+                                }
+                            }
+                        }
                     }
                     Button(action: onRefresh) {
                         Label("Refresh", systemImage: "arrow.clockwise")
@@ -990,12 +1036,101 @@ private struct NativeFeedListView: View {
     }
 
     @ViewBuilder
+    private func gridTile(_ post: NativeFeedPost) -> some View {
+        let tile = VStack(alignment: .leading, spacing: 6) {
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.accentColor.opacity(0.12))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 124)
+                    .overlay {
+                        if post.thumbnailUrl != nil {
+                            NativeFeedThumbnail(url: post.thumbnailUrl)
+                        } else {
+                            Text("/\(post.boardCode)/")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Text("/\(post.boardCode)/")
+                    .font(.caption2.weight(.bold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding(6)
+            }
+            Text(post.title)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            HStack(spacing: 8) {
+                Label("\(post.replyCount)", systemImage: "bubble.right")
+                Label("\(post.fileCount)", systemImage: "photo")
+                Spacer()
+                if post.isUnread { NativeUnreadDot() }
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(
+                    selectedPostId?.wrappedValue == post.id ?
+                        Color.accentColor.opacity(0.12) :
+                        Color(uiColor: .secondarySystemGroupedBackground)
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(
+                    selectedPostId?.wrappedValue == post.id ? Color.accentColor : Color.clear,
+                    lineWidth: 2
+                )
+        )
+
+        Group {
+            if let selectedPostId {
+                Button {
+                    selectedPostId.wrappedValue = post.id
+                } label: {
+                    tile
+                }
+                .buttonStyle(.plain)
+            } else {
+                NavigationLink {
+                    NativeThreadView(
+                        providerId: post.providerId,
+                        boardCode: post.boardCode,
+                        threadId: post.threadId,
+                        threadTitle: post.title,
+                        webUrl: post.webUrl,
+                        commentTheme: commentTheme
+                    )
+                } label: {
+                    tile
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .contextMenu {
+            NativeContextMenuItems(isReply: false, hasMedia: false) {
+                onExecuteAction(post.id, $0)
+            }
+        } preview: {
+            NativeFeedPreview(post: post)
+        }
+    }
+
+    @ViewBuilder
     private func feedCard(_ post: NativeFeedPost) -> some View {
-        if compactMode {
+        switch displayMode {
+        case .detail:
             HStack(alignment: .top, spacing: 10) {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(Color.accentColor.opacity(0.14))
-                    .frame(width: 52, height: 52)
+                    .frame(width: 56, height: 56)
                     .overlay {
                         Text("/\(post.boardCode)/")
                             .font(.caption2.weight(.bold))
@@ -1007,6 +1142,12 @@ private struct NativeFeedListView: View {
                     Text(post.title)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(2)
+                    if !post.excerpt.isEmpty {
+                        Text(post.excerpt)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
                     HStack(spacing: 8) {
                         Text(post.siteLabel)
                         Label("\(post.replyCount)", systemImage: "bubble.right")
@@ -1020,7 +1161,8 @@ private struct NativeFeedListView: View {
                 }
             }
             .padding(.vertical, 2)
-        } else {
+        case .card, .fullCard, .grid:
+            let isFullCard = (displayMode == .fullCard)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     Text("/\(post.boardCode)/")
@@ -1040,42 +1182,20 @@ private struct NativeFeedListView: View {
                         .lineLimit(1)
                         .foregroundStyle(.tertiary)
                 }
-                if largeCards {
-                    Text(post.title)
-                        .font(.body.weight(.semibold))
-                        .lineLimit(3)
-                    if post.thumbnailUrl != nil {
-                        NativeFeedThumbnail(url: post.thumbnailUrl)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 196)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }
-                    if !post.excerpt.isEmpty {
-                        Text(post.excerpt)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    }
-                } else {
-                    HStack(alignment: .top, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(post.title)
-                                .font(.body.weight(.semibold))
-                                .lineLimit(3)
-                            if !post.excerpt.isEmpty {
-                                Text(post.excerpt)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(2)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                        if post.thumbnailUrl != nil {
-                            NativeFeedThumbnail(url: post.thumbnailUrl)
-                                .frame(width: 72, height: 72)
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        }
-                    }
+                Text(post.title)
+                    .font(.body.weight(.semibold))
+                    .lineLimit(isFullCard ? 5 : 3)
+                if post.thumbnailUrl != nil {
+                    NativeFeedThumbnail(url: post.thumbnailUrl)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: isFullCard ? 280 : 180)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                if !post.excerpt.isEmpty {
+                    Text(post.excerpt)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(isFullCard ? 5 : 2)
                 }
                 HStack(spacing: 16) {
                     Label("\(post.replyCount)", systemImage: "bubble.right")
@@ -1208,14 +1328,31 @@ private struct NativeSettingsView: View {
         .navigationTitle("General")
     }
 
+    @AppStorage("orbin.native.feedDisplayMode") private var displayModeRaw: String = ""
+
     private var appearanceSettingsPage: some View {
         Form {
             Section("Feed & Threads") {
-                Toggle(isOn: $compactMode) {
-                    nativeSettingLabel("Compact Posts", icon: "textformat.size", color: .indigo)
-                }
-                Toggle(isOn: $largeCards) {
-                    nativeSettingLabel("Large Cards", icon: "rectangle.grid.1x2.fill", color: .blue)
+                Picker(selection: Binding<NativeFeedDisplayMode>(
+                    get: {
+                        if let mode = NativeFeedDisplayMode(rawValue: displayModeRaw) {
+                            return mode
+                        }
+                        if compactMode { return .detail }
+                        if largeCards { return .fullCard }
+                        return .card
+                    },
+                    set: { mode in
+                        displayModeRaw = mode.rawValue
+                        compactMode = (mode == .detail)
+                        largeCards = (mode == .fullCard)
+                    }
+                )) {
+                    ForEach(NativeFeedDisplayMode.allCases, id: \.self) { mode in
+                        Label(mode.rawValue, systemImage: mode.iconName).tag(mode)
+                    }
+                } label: {
+                    nativeSettingLabel("Thread Display", icon: "rectangle.grid.1x2.fill", color: .blue)
                 }
                 Picker(selection: $commentTheme) {
                     Text("Rainbow").tag(NativeCommentTheme.rainbow)

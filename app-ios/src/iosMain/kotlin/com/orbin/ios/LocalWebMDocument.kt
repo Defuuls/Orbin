@@ -28,12 +28,14 @@ internal fun WKWebView.loadWebMDocument(
         return
     }
     val manager = NSFileManager.defaultManager
-    val support = manager.URLForDirectory(NSApplicationSupportDirectory, NSUserDomainMask, null, true, null)
-    val root = checkNotNull(support?.path) + "/Orbin/MediaExport/"
-    val path = checkNotNull(media.path)
-    val parts = path.removePrefix(root).split('/')
-    require(
-        path.startsWith(root) &&
+    val supportPath = manager.URLForDirectory(NSApplicationSupportDirectory, NSUserDomainMask, null, true, null)?.path
+    val path = media.path
+    val root = supportPath?.let { "$it/Orbin/MediaExport/" }
+    val parts = if (root != null && path != null) path.removePrefix(root).split('/') else emptyList()
+    val validStaged =
+        root != null &&
+            path != null &&
+            path.startsWith(root) &&
             media.host.isNullOrEmpty() &&
             parts.size == 2 &&
             parts[0].length == UUID_TEXT_LENGTH &&
@@ -41,15 +43,20 @@ internal fun WKWebView.loadWebMDocument(
             parts[1].isNotBlank() &&
             parts[1] != "." &&
             parts[1] != ".." &&
-            '\\' !in path,
-    ) {
-        "Local playback requires an app-owned staged original"
-    }
-    val directory = path.substringBeforeLast('/')
+            '\\' !in path
+    require(validStaged) { "Unowned local media cannot be loaded in the WebM player" }
+    val directory = path.orEmpty().substringBeforeLast('/')
     val documentPath = "$directory/orbin-player-${NSUUID().UUIDString}.html"
     val bytes = html.encodeToByteArray()
+    if (bytes.isEmpty()) {
+        loadHTMLString("", baseURL = null)
+        return
+    }
     val data = bytes.usePinned { NSData.create(bytes = it.addressOf(0), length = bytes.size.toULong()) }
-    check(data.writeToFile(documentPath, atomically = true)) { "Could not prepare offline playback" }
+    if (!data.writeToFile(documentPath, atomically = true)) {
+        loadHTMLString("", baseURL = null)
+        return
+    }
     manager.setAttributes(
         mapOf<Any?, Any?>(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication),
         documentPath,

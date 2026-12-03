@@ -462,14 +462,22 @@ class VideoServer internal constructor(
     private fun pruneCache() {
         val limit = maxCacheBytes
         val dir = cacheDirProvider()
+        val keptNames =
+            synchronized(lock) {
+                (watched + awaited.keys + downloads.keys)
+                    .mapTo(mutableSetOf()) { fileFor(it).name }
+            }
         val rawFiles = dir.listFiles()
         val files =
             rawFiles
-                ?.filter { it.isFile && !it.name.endsWith(PART_SUFFIX) }
+                ?.filter { it.isFile && !it.name.endsWith(PART_SUFFIX) && it.name !in keptNames }
                 ?.sortedBy { it.lastModified() }
                 ?.toMutableList()
                 ?: return
-        var total = files.sumOf { it.length() }
+        var total =
+            rawFiles
+                .filter { it.isFile && !it.name.endsWith(PART_SUFFIX) }
+                .sumOf { it.length() }
         while (total > limit && files.isNotEmpty()) {
             val oldest = files.removeAt(0)
             val len = oldest.length()
@@ -601,9 +609,32 @@ class VideoServer internal constructor(
                 }
                 else -> {
                     consumeResponse(response, offset)
-                    AttemptOutcome(currentAttempt, 0L)
+                    handleIncompleteResponse(offset, currentAttempt)
                 }
             }
+
+        private fun handleIncompleteResponse(
+            offset: Long,
+            currentAttempt: Int,
+        ): AttemptOutcome {
+            val active = !cancelled && !paused
+            val incomplete = totalLength > 0L && sequentialEnd < totalLength
+            if (!active || !incomplete) {
+                return AttemptOutcome(currentAttempt, 0L)
+            }
+            if (sequentialEnd > offset) {
+                return AttemptOutcome(0, RETRY_BASE_DELAY_MS)
+            }
+            val nextAttempt = currentAttempt + 1
+            if (nextAttempt > MAX_RETRIES) {
+                throw IOException(
+                    "Upstream closed stream before totalLength ($sequentialEnd/$totalLength)",
+                )
+            }
+            val backoff =
+                minOf(RETRY_BASE_DELAY_MS * (1 shl (nextAttempt - 1)), RETRY_MAX_DELAY_MS)
+            return AttemptOutcome(nextAttempt, backoff)
+        }
 
         private fun cleanupDownload() {
             synchronized(dataLock) { dataLock.notifyAll() }
@@ -742,7 +773,7 @@ class VideoServer internal constructor(
             if (headOnly) return
 
             if (start > sequentialEnd + AHEAD_FETCH_THRESHOLD_BYTES && !hasRange(start, end)) {
-                fetchAheadRange(start, end)
+                scope.launch { fetchAheadRange(start, end) }
             }
             streamBody(output, start, end)
         }
@@ -763,7 +794,7 @@ class VideoServer internal constructor(
             total: Long,
         ): Long =
             when {
-                range != null -> range.last
+                range != null && range.last != Long.MAX_VALUE -> range.last
                 total > 0L -> total - 1L
                 else -> -1L
             }
@@ -993,7 +1024,7 @@ private fun parseSuffixRange(
     totalLength: Long,
 ): LongRange? {
     val suffix = endPart.toLongOrNull()
-    return if (suffix == null || totalLength <= 0L) {
+    return if (suffix == null || suffix <= 0L || totalLength <= 0L) {
         null
     } else {
         val start = (totalLength - suffix).coerceAtLeast(0L)
@@ -1017,7 +1048,7 @@ private fun parseExplicitRange(
                 parsedEnd != null && totalLength > 0L -> minOf(parsedEnd, totalLength - 1L)
                 parsedEnd != null -> parsedEnd
                 totalLength > 0L -> totalLength - 1L
-                else -> Long.MAX_VALUE - 1L
+                else -> Long.MAX_VALUE
             }
         if (end < start) null else start..end
     }
