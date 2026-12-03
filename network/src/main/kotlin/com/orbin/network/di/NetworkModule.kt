@@ -1,6 +1,5 @@
 package com.orbin.network.di
 
-import android.content.Context
 import com.orbin.network.DohFallbackTracker
 import com.orbin.network.MediaResponseCache
 import com.orbin.network.NetworkConfigProvider
@@ -15,7 +14,6 @@ import com.orbin.network.ktor.orbinHttpClient
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -51,7 +49,6 @@ object NetworkModule {
     @Singleton
     @BaseOkHttp
     fun providesOkHttpClient(
-        @ApplicationContext context: Context,
         configProvider: NetworkConfigProvider,
         dohFallbackTracker: DohFallbackTracker,
         mediaCache: MediaResponseCache,

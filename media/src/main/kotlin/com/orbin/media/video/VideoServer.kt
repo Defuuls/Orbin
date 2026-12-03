@@ -665,23 +665,22 @@ class VideoServer internal constructor(
                 while (!cancelled && !paused) {
                     val count = stream.read(buffer)
                     if (count < 0) break
-                    if (count > 0) {
-                        raf.write(buffer, 0, count)
-                        writePos += count
-                        synchronized(dataLock) {
-                            if (writePos > sequentialEnd) {
-                                sequentialEnd = writePos
-                            }
-                            dataLock.notifyAll()
+                    if (count == 0) continue
+                    raf.write(buffer, 0, count)
+                    writePos += count
+                    synchronized(dataLock) {
+                        if (writePos > sequentialEnd) {
+                            sequentialEnd = writePos
                         }
-                        val now = System.currentTimeMillis()
-                        if (writePos - lastProgressBytes >= PROGRESS_BYTE_STEP ||
-                            now - lastProgressAtMs >= PROGRESS_TIME_STEP_MS
-                        ) {
-                            lastProgressBytes = writePos
-                            lastProgressAtMs = now
-                            publishProgress()
-                        }
+                        dataLock.notifyAll()
+                    }
+                    val now = System.currentTimeMillis()
+                    if (writePos - lastProgressBytes >= PROGRESS_BYTE_STEP ||
+                        now - lastProgressAtMs >= PROGRESS_TIME_STEP_MS
+                    ) {
+                        lastProgressBytes = writePos
+                        lastProgressAtMs = now
+                        publishProgress()
                     }
                 }
                 publishProgress()
