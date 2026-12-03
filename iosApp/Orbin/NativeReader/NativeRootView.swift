@@ -928,6 +928,13 @@ private struct NativeFeedListView: View {
                 .accessibilityHint("Opens the Jump Bar")
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
+                if let favorite = isFavoriteBoard {
+                    Button(action: onToggleFavorite) {
+                        Image(systemName: favorite ? "star.fill" : "star")
+                            .foregroundStyle(favorite ? .yellow : .primary)
+                    }
+                    .accessibilityLabel(favorite ? "Remove from favorites" : "Add to favorites")
+                }
                 Menu {
                     ForEach(NativeSortOrder.allCases, id: \.self) { order in
                         Button {
@@ -945,14 +952,6 @@ private struct NativeFeedListView: View {
                 }
 
                 Menu {
-                    if let favorite = isFavoriteBoard {
-                        Button(action: onToggleFavorite) {
-                            Label(
-                                favorite ? "Remove from Favorites" : "Add to Favorites",
-                                systemImage: favorite ? "star.slash" : "star.fill"
-                            )
-                        }
-                    }
                     Button {
                         compactMode.toggle()
                     } label: {
