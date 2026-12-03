@@ -535,14 +535,8 @@ private fun settingsSections(groups: List<Pair<String, List<SettingItem>>>): Lis
         setOf(
             SettingIds.THEME,
             SettingIds.AMOLED,
-            "accentTheme",
             SettingIds.CATALOG_MODE,
             SettingIds.SHARP_PREVIEWS,
-            "threadLayout",
-            "showStickyThreads",
-            "autoScrollToLastSeen",
-            "fullscreenAutoAdvance",
-            "showSavedMediaTab",
         )
     val privacyIds =
         setOf(
@@ -604,5 +598,5 @@ internal const val STRICT_DNS_HINT =
         "Pages in the in-app browser still use the device's DNS."
 
 internal const val OPEN_LINKS_IN_APP_HINT =
-    "Pages open in Orbin's own non-persistent browser. It does not save cookies or logins, though it still " +
-        "uses the device's DNS rather than encrypted DNS."
+    "Pages open in Orbin's own browser. It uses the device's DNS, not encrypted DNS, and keeps sites' logins " +
+        "until you clear local activity."
