@@ -44,10 +44,7 @@ internal fun WKWebView.loadWebMDocument(
             parts[1] != "." &&
             parts[1] != ".." &&
             '\\' !in path
-    if (!validStaged) {
-        loadHTMLString("", baseURL = null)
-        return
-    }
+    require(validStaged) { "Unowned local media cannot be loaded in the WebM player" }
     val directory = path.orEmpty().substringBeforeLast('/')
     val documentPath = "$directory/orbin-player-${NSUUID().UUIDString}.html"
     val bytes = html.encodeToByteArray()
