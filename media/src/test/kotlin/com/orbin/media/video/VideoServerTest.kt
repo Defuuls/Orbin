@@ -363,6 +363,75 @@ class VideoServerTest {
         assertThat(overLimit).isEqualTo(LocalRequest.TooLarge)
     }
 
+    @Test
+    fun rejectsZeroSuffixRangeWith416InsteadOfInverted206() =
+        runBlocking {
+            upstream.enqueue(MockResponse().setBody("0123456789"))
+            upstream.start()
+            val local = URL(server.source(upstream.url("/suffix.webm").toString()))
+
+            assertThat(statusOf(local, local.path)).isEqualTo(200)
+            val conn = local.openConnection(Proxy.NO_PROXY) as HttpURLConnection
+            try {
+                conn.setRequestProperty("Range", "bytes=-0")
+                assertThat(conn.responseCode).isEqualTo(416)
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+    @Test
+    fun openEndedRangeWithUnknownTotalLengthDoesNotEmitMaxLongContentLength() =
+        runBlocking {
+            upstream.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "video/webm")
+                    .setChunkedBody("hello world", 5)
+                    .throttleBody(5, 50, java.util.concurrent.TimeUnit.MILLISECONDS),
+            )
+            upstream.start()
+            val local = URL(server.source(upstream.url("/chunked.webm").toString()))
+
+            val conn = local.openConnection(Proxy.NO_PROXY) as HttpURLConnection
+            try {
+                conn.setRequestProperty("Range", "bytes=0-")
+                assertThat(conn.responseCode).isAnyOf(200, 206)
+                val cl = conn.getHeaderField("Content-Length")?.toLongOrNull()
+                if (cl != null) {
+                    assertThat(cl).isLessThan(1_000_000L)
+                }
+                assertThat(conn.inputStream.readBytes().decodeToString()).isEqualTo("hello world")
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+    @Test
+    fun truncatedUpstreamStopsAfterRetryBudgetInsteadOfSpinningInfinitely() =
+        runBlocking {
+            repeat(6) {
+                upstream.enqueue(
+                    MockResponse()
+                        .setHeader("Content-Type", "video/webm")
+                        .setHeader("Content-Length", "1000")
+                        .setBody(""),
+                )
+            }
+            upstream.start()
+            val local = URL(server.source(upstream.url("/truncated.webm").toString()))
+
+            val conn = local.openConnection(Proxy.NO_PROXY) as HttpURLConnection
+            try {
+                conn.connectTimeout = 5_000
+                conn.readTimeout = 10_000
+                // Server should either return 200 with 0 bytes once done completes or 502, never hang forever.
+                val code = conn.responseCode
+                assertThat(code).isAnyOf(200, 502)
+            } finally {
+                conn.disconnect()
+            }
+        }
+
     private fun statusOf(
         local: URL,
         path: String,

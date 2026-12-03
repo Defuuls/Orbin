@@ -46,7 +46,11 @@ class IosThreadNotifier : ThreadNotifier {
                 withCompletionHandler: () -> Unit,
             ) {
                 val identifier = didReceiveNotificationResponse.notification.request.identifier
-                parseNotificationKey(identifier)?.let { onOpenThread?.invoke(it) }
+                parseNotificationKey(identifier)?.let { key ->
+                    platform.Foundation.NSOperationQueue.mainQueue.addOperationWithBlock {
+                        onOpenThread?.invoke(key)
+                    }
+                }
                 withCompletionHandler()
             }
         }

@@ -8,6 +8,7 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 
 /**
@@ -48,7 +49,12 @@ internal fun writePostImage(
     val file = File(directory, "post.png")
     // A hardware bitmap can't be read back directly; copy it into ordinary memory first.
     val readable =
-        if (image.config == Bitmap.Config.HARDWARE) image.copy(Bitmap.Config.ARGB_8888, false) else image
+        if (image.config == Bitmap.Config.HARDWARE) {
+            image.copy(Bitmap.Config.ARGB_8888, false)
+                ?: throw IOException("Unable to copy hardware bitmap for sharing")
+        } else {
+            image
+        }
     file.outputStream().use { readable.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }
     return file
 }

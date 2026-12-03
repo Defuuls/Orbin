@@ -59,7 +59,12 @@ class VideoRequestPacer(
                     }
                 }
             if (isCanceled()) throw IOException("Canceled")
-            sleep(waitMs)
+            try {
+                sleep(waitMs)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw IOException("Canceled", e)
+            }
         }
     }
 

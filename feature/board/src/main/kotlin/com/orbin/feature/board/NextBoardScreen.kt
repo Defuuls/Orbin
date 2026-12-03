@@ -197,7 +197,7 @@ fun NextBoardScreen(
                                     }
                                 kotlinx.collections.immutable
                                     .persistentListOf<com.orbin.uisync.components.SyncFeedItem>()
-                                    .addingAll(list.filterAllowed(settings))
+                                    .addingAll(list.filterAllowed(settings).distinctBy { it.id })
                             }
                         val attachmentFor: (com.orbin.uisync.components.SyncFeedItem) -> MediaAttachment? = { item ->
                             catalogThread(item.id)?.originalPost?.attachments?.firstOrNull()

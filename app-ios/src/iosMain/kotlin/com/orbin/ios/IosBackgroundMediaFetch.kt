@@ -52,7 +52,7 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
     private val stateLock = NSLock()
     private val continuations = mutableMapOf<String, CancellableContinuation<ByteArray>>()
     private val progressCallbacks = mutableMapOf<String, (Long, Long?) -> Unit>()
-    private var backgroundEventsCompletion: (() -> Unit)? = null
+    private val backgroundEventsCompletions = mutableListOf<() -> Unit>()
 
     private inline fun <T> withStateLock(block: () -> T): T {
         stateLock.lock()
@@ -227,18 +227,20 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
     }
 
     internal fun onSessionEventsFinished() {
-        val completion =
+        val completions =
             withStateLock {
-                backgroundEventsCompletion.also { backgroundEventsCompletion = null }
+                backgroundEventsCompletions.toList().also { backgroundEventsCompletions.clear() }
             }
-        if (completion != null) {
-            NSOperationQueue.mainQueue.addOperationWithBlock { completion() }
+        if (completions.isNotEmpty()) {
+            NSOperationQueue.mainQueue.addOperationWithBlock {
+                completions.forEach { it() }
+            }
         }
     }
 
     fun handleBackgroundEvents(completionHandler: () -> Unit) {
         withStateLock {
-            backgroundEventsCompletion = completionHandler
+            backgroundEventsCompletions += completionHandler
         }
         session
     }

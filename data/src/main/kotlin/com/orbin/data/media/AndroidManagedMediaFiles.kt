@@ -39,10 +39,12 @@ class AndroidManagedMediaFiles internal constructor(
         withContext(Dispatchers.IO) {
             val source = file(storageKey)
             if (!source.isFile) return@withContext null
-            DataInputStream(source.inputStream().buffered()).use { input ->
-                check(input.readInt() == MAGIC) { "Invalid saved media" }
-                input.readLong().takeIf { it >= 0 }
-            }
+            runCatching {
+                DataInputStream(source.inputStream().buffered()).use { input ->
+                    check(input.readInt() == MAGIC) { "Invalid saved media" }
+                    input.readLong().takeIf { it >= 0 }
+                }
+            }.getOrNull()
         }
 
     override suspend fun importFile(
@@ -91,8 +93,11 @@ class AndroidManagedMediaFiles internal constructor(
             if (!source.isFile) return@withContext false
             val target = File(destinationPath)
             require(target.canonicalPath != source.canonicalPath) { "An export cannot replace its encrypted original" }
-            target.parentFile?.mkdirs()
-            val pending = File(checkNotNull(target.parentFile), ".${UUID.randomUUID()}.part")
+            val parent =
+                target.parentFile
+                    ?: throw IllegalArgumentException("Export destination has no parent directory")
+            parent.mkdirs()
+            val pending = File(parent, ".${UUID.randomUUID()}.part")
             try {
                 DataInputStream(source.inputStream().buffered()).use { input ->
                     check(input.readInt() == MAGIC) { "Invalid saved media" }

@@ -88,14 +88,22 @@ fun projectReplyRows(
     val unique = posts.distinctBy { it.id }
     val op = unique.first().id
     val order = unique.mapIndexed { index, post -> post.id to index }.toMap()
-    val ancestors = mutableMapOf<PostId, Set<PostId>>()
+    val quotedBy = mutableMapOf<PostId, Set<PostId>>()
     val children = mutableMapOf<PostId, MutableList<PostId>>()
     val roots = mutableListOf(op)
+
     unique.forEachIndexed { index, post ->
         val quoted = post.repliesTo.filter { (order[it] ?: Int.MAX_VALUE) < index }.toSet()
-        ancestors[post.id] = quoted + quoted.flatMap { ancestors[it].orEmpty() }
+        quotedBy[post.id] = quoted
         // A quote of both a parent and its ancestor belongs below the parent just once.
-        val parents = quoted.filter { parent -> quoted.none { other -> parent in ancestors[other].orEmpty() } }
+        val parents =
+            if (quoted.size <= 1) {
+                quoted
+            } else {
+                quoted.filter { parent ->
+                    quoted.none { other -> other != parent && isQuoteAncestor(parent, other, order, quotedBy) }
+                }
+            }
         parents.forEach { parent -> children.getOrPut(parent) { mutableListOf() }.add(post.id) }
         if (post.id != op && (op in quoted || parents.none { it != op })) roots.add(post.id)
     }
@@ -169,4 +177,26 @@ fun projectReplyRows(
         if (!preview && hidden == null && !folded) addChildren(stack, visit)
     }
     return rows
+}
+
+private fun isQuoteAncestor(
+    candidate: PostId,
+    target: PostId,
+    order: Map<PostId, Int>,
+    quotedBy: Map<PostId, Set<PostId>>,
+): Boolean {
+    val candidateOrder = order[candidate] ?: return false
+    val visited = HashSet<PostId>()
+    val stack = ArrayDeque<PostId>()
+    stack.addLast(target)
+    while (stack.isNotEmpty()) {
+        val current = stack.removeLast()
+        for (q in quotedBy[current].orEmpty()) {
+            if (q == candidate) return true
+            if ((order[q] ?: -1) > candidateOrder && visited.add(q)) {
+                stack.addLast(q)
+            }
+        }
+    }
+    return false
 }

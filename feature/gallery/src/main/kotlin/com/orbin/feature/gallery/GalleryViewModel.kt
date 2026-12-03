@@ -82,7 +82,7 @@ sealed interface GalleryContentState {
         val downloadableThreadMediaIndices: Set<Int>? = null,
     ) : GalleryContentState {
         /** Engines can reuse an attachment id/URL on different posts in the same thread. */
-        fun pageKey(page: Int): String = pageKeys[page]
+        fun pageKey(page: Int): String = pageKeys.getOrElse(page) { "page:$page" }
 
         /** A seeded original has no canonical thread position until the thread supplies it. */
         fun threadMediaIndexAt(page: Int): Int? =

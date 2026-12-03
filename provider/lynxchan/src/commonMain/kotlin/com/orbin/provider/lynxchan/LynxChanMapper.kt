@@ -28,21 +28,25 @@ import kotlin.time.Instant
  * Maps LynxChan wire DTOs to Orbin domain models for a specific [site]. All URL construction and
  * engine-specific quirks live here, so the rest of the app stays engine-agnostic.
  */
+private val SAFE_BOARD_CODE = Regex("^[A-Za-z0-9_-]+$")
+
 class LynxChanMapper(
     private val site: LynxChanSite,
 ) {
     fun mapBoards(response: LynxChanBoardsResponse): List<Board> =
         response.data.boards
             .filterNot { it.inactive }
-            .map(::mapBoard)
+            .mapNotNull(::mapBoard)
 
-    private fun mapBoard(dto: LynxChanBoard): Board =
-        Board(
+    private fun mapBoard(dto: LynxChanBoard): Board? {
+        if (!SAFE_BOARD_CODE.matches(dto.boardUri)) return null
+        return Board(
             id = BoardId(dto.boardUri),
             title = LynxChanCommentParser.decodeEntities(dto.boardName),
             description = LynxChanCommentParser.decodeEntities(dto.boardDescription),
             isNsfw = site.nsfwByDefault,
         )
+    }
 
     fun mapCatalog(
         board: BoardId,

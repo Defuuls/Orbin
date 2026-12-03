@@ -81,6 +81,9 @@ final class OrbinMediaConverter {
         if let job = jobs[identity] {
             job.cancel()
         } else {
+            if cancelledBeforeRegistration.count >= 128, let oldest = cancelledBeforeRegistration.first {
+                cancelledBeforeRegistration.remove(oldest)
+            }
             cancelledBeforeRegistration.insert(identity)
         }
         lock.unlock()
@@ -142,7 +145,9 @@ final class OrbinMediaConverter {
             let asset = AVURLAsset(url: output)
             guard let video = asset.tracks(withMediaType: .video).first,
                   let format = video.formatDescriptions.first,
-                  CMFormatDescriptionGetMediaSubType(format as! CMFormatDescription) == kCMVideoCodecType_H264 else { throw ConversionError.failed }
+                  CFGetTypeID(format as CFTypeRef) == CMFormatDescriptionGetTypeID() else { throw ConversionError.failed }
+            let cmFormat = unsafeBitCast(format as CFTypeRef, to: CMFormatDescription.self)
+            guard CMFormatDescriptionGetMediaSubType(cmFormat) == kCMVideoCodecType_H264 else { throw ConversionError.failed }
             try manager.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: output.path)
             return output
         } catch {

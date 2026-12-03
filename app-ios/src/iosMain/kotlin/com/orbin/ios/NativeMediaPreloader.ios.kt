@@ -78,7 +78,12 @@ internal fun NativeMediaPreloader.isPrerolled(url: String): Boolean =
     (this as? IosMediaPreloader)?.isPrerolled(url) == true
 
 private class IosMediaPreloader : NativeMediaPreloader {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope =
+        CoroutineScope(
+            SupervisorJob() +
+                Dispatchers.Main.immediate +
+                kotlinx.coroutines.CoroutineExceptionHandler { _, _ -> },
+        )
     private val upcoming = SingleUpcomingMedia<PreparedClip>(create = ::create, release = PreparedClip::close)
     private var warmHost: MediaPreloadHostView? = null
     private var closed = false

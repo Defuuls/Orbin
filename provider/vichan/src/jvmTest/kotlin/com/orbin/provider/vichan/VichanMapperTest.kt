@@ -130,4 +130,26 @@ class VichanMapperTest {
         assertThat(boards.first { it.id.value == "g" }.isNsfw).isFalse()
         assertThat(boards.first { it.id.value == "b" }.isNsfw).isTrue()
     }
+
+    @Test
+    fun `blank or unsafe board ids are skipped when mapping boards`() {
+        val boards =
+            mapper.mapBoards(
+                com.orbin.provider.vichan.api.VichanBoardsResponse(
+                    boards =
+                        listOf(
+                            com.orbin.provider.vichan.api
+                                .VichanBoard(board = "", title = "Empty"),
+                            com.orbin.provider.vichan.api
+                                .VichanBoard(board = "../evil", title = "Traversal"),
+                            com.orbin.provider.vichan.api
+                                .VichanBoard(board = "g/../../x", title = "Slash"),
+                            com.orbin.provider.vichan.api
+                                .VichanBoard(board = "g", title = "Technology"),
+                        ),
+                ),
+            )
+        ProviderContract.requireValidBoards(boards)
+        assertThat(boards.map { it.id.value }).containsExactly("g")
+    }
 }

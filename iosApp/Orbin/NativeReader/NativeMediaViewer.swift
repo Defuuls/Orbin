@@ -286,10 +286,15 @@ struct NativeMediaViewer: View {
         while let presented = presenter.presentedViewController {
             presenter = presented
         }
+        guard !presenter.isBeingDismissed,
+              presenter.presentedViewController == nil,
+              let sourceView = presenter.view,
+              sourceView.window != nil
+        else { return }
         let sheet = UIActivityViewController(activityItems: [item.url], applicationActivities: nil)
         if let popover = sheet.popoverPresentationController {
-            popover.sourceView = presenter.view
-            popover.sourceRect = CGRect(x: presenter.view.bounds.maxX - 88, y: 64, width: 44, height: 44)
+            popover.sourceView = sourceView
+            popover.sourceRect = CGRect(x: sourceView.bounds.maxX - 88, y: 64, width: 44, height: 44)
             popover.permittedArrowDirections = .up
         }
         presenter.present(sheet, animated: true)
@@ -501,6 +506,7 @@ private struct NativeMediaPageView: View {
     @State private var player: AVPlayer?
     @State private var playback: NativePlaybackState?
     @State private var playbackTask: NativeUiTask?
+    @State private var playbackGeneration = UUID()
     @State private var imageRetryToken = UUID()
 
     private var isWebM: Bool {
@@ -724,6 +730,7 @@ private struct NativeMediaPageView: View {
     }
 
     private func stopPlayback() {
+        playbackGeneration = UUID()
         player?.pause()
         player?.replaceCurrentItem(with: nil)
         player = nil
@@ -735,14 +742,14 @@ private struct NativeMediaPageView: View {
     private func startPlayback() {
         guard item.isVideo else { return }
         stopPlayback()
+        let generation = playbackGeneration
         playbackTask = NativeUiMedia.shared.preparePlayback(url: item.url.absoluteString) { state in
+            guard generation == playbackGeneration, pageState.isActive else { return }
             playback = state
             guard !isWebM, player == nil, let ready = state.readyUrl, let playable = URL(string: ready) else { return }
             let avPlayer = AVPlayer(url: playable)
             avPlayer.isMuted = pageState.isMuted
-            if pageState.isActive {
-                avPlayer.playImmediately(atRate: pageState.playbackRate)
-            }
+            avPlayer.playImmediately(atRate: pageState.playbackRate)
             player = avPlayer
         }
     }

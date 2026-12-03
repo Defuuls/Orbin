@@ -71,11 +71,29 @@ internal class EncryptedPreferencesSerializer(
         t: Preferences,
         output: OutputStream,
     ) {
-        val bytes = Json.encodeToString(JsonObject.serializer(), encode(t)).encodeToByteArray()
-        // Record initialization before writing so deleting or truncating the file cannot make
-        // the next launch look like a new install. This marker contains no settings or secrets.
-        markInitialized()
-        output.write(encrypt(bytes))
+        val encrypted =
+            try {
+                val bytes = Json.encodeToString(JsonObject.serializer(), encode(t)).encodeToByteArray()
+                // Record initialization before writing so deleting or truncating the file cannot make
+                // the next launch look like a new install. This marker contains no settings or secrets.
+                markInitialized()
+                encrypt(bytes)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: java.io.IOException) {
+                throw e
+            } catch (e: java.security.GeneralSecurityException) {
+                throw java.io.IOException("Unable to encrypt settings", e)
+            } catch (e: java.security.ProviderException) {
+                throw java.io.IOException("Unable to encrypt settings", e)
+            } catch (e: kotlinx.serialization.SerializationException) {
+                throw java.io.IOException("Unable to encode settings", e)
+            } catch (e: IllegalStateException) {
+                throw java.io.IOException("Unable to encrypt settings", e)
+            } catch (e: IllegalArgumentException) {
+                throw java.io.IOException("Unable to encrypt settings", e)
+            }
+        output.write(encrypted)
     }
 
     private fun MutablePreferences.putEntry(

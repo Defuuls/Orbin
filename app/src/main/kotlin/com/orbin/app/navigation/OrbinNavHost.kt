@@ -262,7 +262,7 @@ fun OrbinNavHost(
                 rememberSaveable(stateSaver = threadRouteSaver) { mutableStateOf<Route.Thread?>(null) }
 
             LaunchedEffect(twoPaneBoardDetail) {
-                if (!twoPaneBoardDetail) {
+                if (!twoPaneBoardDetail && navController.currentBackStackEntry == backStackEntry) {
                     paneThread?.let { thread ->
                         paneThread = null
                         navController.navigate(thread)

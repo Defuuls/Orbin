@@ -25,13 +25,16 @@ import kotlinx.collections.immutable.toImmutableList
  * Maps vichan/4chan wire DTOs to Orbin domain models for a specific [site]. All URL construction
  * and engine-specific quirks live here, so the rest of the app stays engine-agnostic.
  */
+private val SAFE_BOARD_CODE = Regex("^[A-Za-z0-9_-]+$")
+
 class VichanMapper(
     private val site: VichanSite,
 ) {
-    fun mapBoards(response: VichanBoardsResponse): List<Board> = response.boards.map(::mapBoard)
+    fun mapBoards(response: VichanBoardsResponse): List<Board> = response.boards.mapNotNull(::mapBoard)
 
-    private fun mapBoard(dto: VichanBoard): Board =
-        Board(
+    private fun mapBoard(dto: VichanBoard): Board? {
+        if (!SAFE_BOARD_CODE.matches(dto.board)) return null
+        return Board(
             id = BoardId(dto.board),
             title = VichanCommentParser.decodeEntities(dto.title),
             description = VichanCommentParser.decodeEntities(dto.metaDescription),
@@ -41,6 +44,7 @@ class VichanMapper(
             imageLimit = dto.imageLimit,
             maxCommentChars = dto.maxCommentChars,
         )
+    }
 
     fun mapCatalog(
         board: BoardId,
