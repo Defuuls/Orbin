@@ -581,24 +581,24 @@ struct NativeRootView: View {
     }
 
     private func selectNextThread() {
-        guard !visiblePosts.isEmpty else { return }
+        guard !cachedVisiblePosts.isEmpty else { return }
         if let current = selectedThreadId,
-           let idx = visiblePosts.firstIndex(where: { $0.id == current }) {
-            let nextIdx = min(idx + 1, visiblePosts.count - 1)
-            selectedThreadId = visiblePosts[nextIdx].id
+           let idx = cachedVisiblePosts.firstIndex(where: { $0.id == current }) {
+            let nextIdx = min(idx + 1, cachedVisiblePosts.count - 1)
+            selectedThreadId = cachedVisiblePosts[nextIdx].id
         } else {
-            selectedThreadId = visiblePosts.first?.id
+            selectedThreadId = cachedVisiblePosts.first?.id
         }
     }
 
     private func selectPreviousThread() {
-        guard !visiblePosts.isEmpty else { return }
+        guard !cachedVisiblePosts.isEmpty else { return }
         if let current = selectedThreadId,
-           let idx = visiblePosts.firstIndex(where: { $0.id == current }) {
+           let idx = cachedVisiblePosts.firstIndex(where: { $0.id == current }) {
             let prevIdx = max(idx - 1, 0)
-            selectedThreadId = visiblePosts[prevIdx].id
+            selectedThreadId = cachedVisiblePosts[prevIdx].id
         } else {
-            selectedThreadId = visiblePosts.last?.id
+            selectedThreadId = cachedVisiblePosts.last?.id
         }
     }
 
