@@ -82,7 +82,7 @@ internal val DarkPalette = ReaderDarkColors.asNextPalette(dark = true)
 internal val AmoledPalette = ReaderAmoledColors.asNextPalette(dark = true, amoled = true)
 
 /** Above this luminance a picked accent carries black ink; below it, white. */
-private const val LIGHT_ACCENT_LUMINANCE = 0.45f
+private const val LIGHT_ACCENT_LUMINANCE = 0.179f
 
 /** Readable ink on a solid [accent] fill. */
 internal fun inkOn(accent: Color): Color = if (accent.luminance() > LIGHT_ACCENT_LUMINANCE) Color.Black else Color.White

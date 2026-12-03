@@ -93,9 +93,19 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
         require(url.startsWith("https://", ignoreCase = true)) { "Invalid download URL" }
         val source = NSURL.URLWithString(url) ?: error("Invalid download URL")
         return suspendCancellableCoroutine { continuation ->
-            withStateLock {
-                continuations[key] = continuation
-                progressCallbacks[key] = onProgress
+            val duplicate =
+                withStateLock {
+                    if (continuations.containsKey(key)) {
+                        true
+                    } else {
+                        continuations[key] = continuation
+                        progressCallbacks[key] = onProgress
+                        false
+                    }
+                }
+            if (duplicate) {
+                continuation.resumeWith(Result.failure(IllegalStateException("Download already in flight")))
+                return@suspendCancellableCoroutine
             }
             continuation.invokeOnCancellation {
                 // Leave the URLSession task running. It can complete in the background and be
@@ -217,13 +227,19 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
     }
 
     internal fun onSessionEventsFinished() {
-        val completion = backgroundEventsCompletion
-        backgroundEventsCompletion = null
-        completion?.invoke()
+        val completion =
+            withStateLock {
+                backgroundEventsCompletion.also { backgroundEventsCompletion = null }
+            }
+        if (completion != null) {
+            NSOperationQueue.mainQueue.addOperationWithBlock { completion() }
+        }
     }
 
     fun handleBackgroundEvents(completionHandler: () -> Unit) {
-        backgroundEventsCompletion = completionHandler
+        withStateLock {
+            backgroundEventsCompletion = completionHandler
+        }
         session
     }
 

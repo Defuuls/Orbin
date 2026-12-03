@@ -76,10 +76,10 @@ internal fun ColorPickerDialog(
         NextSlider(saturation, { saturation = it }, 0f..1f, contentDescription = "Saturation")
         Text("Brightness", style = OrbinType.meta, color = reader.inkMuted)
         NextSlider(brightness, { brightness = it }, 0f..1f, contentDescription = "Brightness")
-        Row(
+        androidx.compose.foundation.layout.FlowRow(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (initialArgb != null) OrbinTextButton("No custom color", { onPick(null) })
             OrbinTextButton("Cancel", onDismiss)

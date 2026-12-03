@@ -653,11 +653,12 @@ class VideoServer internal constructor(
 
             partFile.parentFile?.mkdirs()
             RandomAccessFile(partFile, "rw").use { raf ->
-                if (totalLength > 0L && raf.length() < totalLength) {
-                    raf.setLength(totalLength)
+                synchronized(fileLock) {
+                    if (totalLength > 0L && raf.length() < totalLength) {
+                        raf.setLength(totalLength)
+                    }
                 }
                 var writePos = if (response.code == HTTP_OK && requestedOffset > 0L) 0L else requestedOffset
-                raf.seek(writePos)
                 val buffer = ByteArray(STREAM_BUFFER_BYTES)
                 val stream = body.byteStream()
                 var lastProgressBytes = writePos
@@ -666,7 +667,10 @@ class VideoServer internal constructor(
                     val count = stream.read(buffer)
                     if (count < 0) break
                     if (count == 0) continue
-                    raf.write(buffer, 0, count)
+                    synchronized(fileLock) {
+                        raf.seek(writePos)
+                        raf.write(buffer, 0, count)
+                    }
                     writePos += count
                     synchronized(dataLock) {
                         if (writePos > sequentialEnd) {
@@ -874,16 +878,26 @@ class VideoServer internal constructor(
             runCatching {
                 client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful && response.code != HTTP_PARTIAL_CONTENT) return@use
-                    val bytes = response.body.bytes()
-                    if (bytes.isEmpty()) return@use
                     partFile.parentFile?.mkdirs()
+                    val buffer = ByteArray(STREAM_BUFFER_BYTES)
+                    val stream = response.body.byteStream()
+                    var writePos = start
                     RandomAccessFile(partFile, "rw").use { raf ->
-                        raf.seek(start)
-                        raf.write(bytes)
-                    }
-                    synchronized(dataLock) {
-                        extraRanges.add(start until (start + bytes.size))
-                        dataLock.notifyAll()
+                        while (!cancelled && !paused) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            if (count == 0) continue
+                            synchronized(fileLock) {
+                                if (finalFile.exists()) return@use
+                                raf.seek(writePos)
+                                raf.write(buffer, 0, count)
+                            }
+                            synchronized(dataLock) {
+                                extraRanges.add(writePos until (writePos + count))
+                                dataLock.notifyAll()
+                            }
+                            writePos += count
+                        }
                     }
                     publishProgress()
                 }

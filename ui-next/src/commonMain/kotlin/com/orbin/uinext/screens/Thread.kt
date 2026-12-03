@@ -833,7 +833,12 @@ fun ThreadScreen(
                     if (openReference != null) openReference(previewPost.id) else reveal(previewPost.id)
                 },
                 onBack = readingController::closePreview,
-                onDismiss = readingController::clearPreviews,
+                onDismiss =
+                    if (readingController.previewStack.size > 1) {
+                        readingController::closePreview
+                    } else {
+                        readingController::clearPreviews
+                    },
             )
         }
     }

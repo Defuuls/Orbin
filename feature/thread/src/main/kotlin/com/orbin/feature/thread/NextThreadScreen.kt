@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -599,28 +600,34 @@ private fun LoadedThread(
                     SyncThreadNavOverlay(
                         unreadCount = unreadPostIds.size,
                         onPrevPost = {
-                            val currentIdx = listState.firstVisibleItemIndex
+                            val postIdx = (listState.firstVisibleItemIndex - 1).coerceAtLeast(0)
                             val target =
                                 rows
-                                    .take(currentIdx.coerceAtMost(rows.size))
+                                    .take(postIdx.coerceAtMost(rows.size))
                                     .lastOrNull { it.depth == 0 }
                             if (target != null) scrollTarget = target.id
                         },
                         onNextPost = {
-                            val currentIdx = listState.firstVisibleItemIndex
+                            val postIdx = (listState.firstVisibleItemIndex - 1).coerceAtLeast(0)
                             val target =
                                 rows
-                                    .drop((currentIdx + 1).coerceAtMost(rows.size))
+                                    .drop((postIdx + 1).coerceAtMost(rows.size))
                                     .firstOrNull { it.depth == 0 }
                             if (target != null) scrollTarget = target.id
                         },
                         onNextUnread = {
-                            firstUnreadPostId?.let { scrollTarget = it.value.toString() }
+                            val postIdx = (listState.firstVisibleItemIndex - 1).coerceAtLeast(0)
+                            val nextUnread =
+                                rows
+                                    .drop((postIdx + 1).coerceAtMost(rows.size))
+                                    .firstOrNull { row -> row.id in unreadPostIds }
+                            val targetId = nextUnread?.id ?: firstUnreadPostId?.value?.toString()
+                            if (targetId != null) scrollTarget = targetId
                         },
                         onCollapseAll = {
-                            rows.filter { it.depth == 0 }.forEach { row ->
-                                viewModel.toggleFold(row.branchPath)
-                            }
+                            rows
+                                .filter { it.depth == 0 && it.branchPath !in memory.foldedPaths }
+                                .forEach { row -> viewModel.toggleFold(row.branchPath) }
                         },
                         onSearchThread = { threadSearchOpen = true },
                         modifier = Modifier.align(Alignment.BottomCenter),
@@ -666,23 +673,24 @@ private fun LoadedThread(
                         )
                     }
                 }
+                val overlayBottomOffset = if (layout != ThreadLayout.FILES) 72.dp else 0.dp
                 state.refreshFailure?.let { failure ->
                     ReaderRefreshFailure(
                         cause = failure.readerCause(),
                         onRetry = viewModel::refresh,
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = overlayBottomOffset),
                     )
                 }
                 if (state.refreshFailure == null && requestedPostUnavailable) {
                     ReaderRefreshFailure(
                         cause = ReaderFailureCause.NOT_FOUND,
                         message = stringResource(R.string.thread_requested_post_unavailable),
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = overlayBottomOffset),
                     )
                 }
                 NextSnackbarHost(
                     hostState = snackbarHostState,
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = overlayBottomOffset),
                 )
                 if (downloadSheet) {
                     AlertDialog(

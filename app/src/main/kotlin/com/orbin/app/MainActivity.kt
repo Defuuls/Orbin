@@ -77,20 +77,40 @@ class MainActivity : FragmentActivity() {
         registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
             uri ?: return@registerForActivityResult
             lifecycleScope.launch {
-                val report = diagnosticsRepository.exportReport() ?: return@launch
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        contentResolver.openOutputStream(uri)?.use { it.write(report.toByteArray()) }
+                val report = diagnosticsRepository.exportReport()
+                if (report == null) {
+                    withContext(Dispatchers.IO) { runCatching { contentResolver.delete(uri, null, null) } }
+                    android.widget.Toast
+                        .makeText(
+                            this@MainActivity,
+                            "No diagnostic reports to export",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    return@launch
+                }
+                val wrote =
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            contentResolver.openOutputStream(uri)?.use { it.write(report.toByteArray()) }
+                            true
+                        }.getOrDefault(false)
                     }
+                if (!wrote) {
+                    withContext(Dispatchers.IO) { runCatching { contentResolver.delete(uri, null, null) } }
+                    android.widget.Toast
+                        .makeText(this@MainActivity, "Failed to export diagnostics", android.widget.Toast.LENGTH_SHORT)
+                        .show()
                 }
             }
         }
 
     private var safeMode by mutableStateOf(false)
+    private var safeModeDismissed by mutableStateOf(false)
 
     private var downgradeBlocked by mutableStateOf(false)
 
     private var pendingRoute by mutableStateOf<Route?>(null)
+    private var pendingRouteConsumed = false
 
     private var relockOnResume by mutableStateOf(false)
     private var unlocked by mutableStateOf(false)
@@ -112,10 +132,14 @@ class MainActivity : FragmentActivity() {
             onResetLocalData = {
                 lifecycleScope.launch {
                     diagnosticsRepository.resetLocalData()
+                    safeModeDismissed = true
                     safeMode = false
                 }
             },
-            onContinueAnyway = { safeMode = false },
+            onContinueAnyway = {
+                safeModeDismissed = true
+                safeMode = false
+            },
         )
     }
 
@@ -156,21 +180,35 @@ class MainActivity : FragmentActivity() {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) {
+            safeModeDismissed = savedInstanceState.getBoolean(KEY_SAFE_MODE_DISMISSED, false)
+            unlocked = savedInstanceState.getBoolean(KEY_UNLOCKED, false)
+            relockOnResume = savedInstanceState.getBoolean(KEY_RELOCK_ON_RESUME, false)
+            pendingRouteConsumed = savedInstanceState.getBoolean(KEY_PENDING_ROUTE_CONSUMED, false)
+        }
         // After super.onCreate: Hilt field injection for an @AndroidEntryPoint activity happens
         // there, so reading an injected dependency any earlier throws. Still before setContent,
         // which is all safe mode needs.
-        safeMode = diagnosticsRepository.isCrashLooping()
+        safeMode = !safeModeDismissed && diagnosticsRepository.isCrashLooping()
         downgradeBlocked = versionGuardRepository.isDowngrade()
         if (safeMode) {
             setSecureContent(enabled = true)
         }
-        if (savedInstanceState == null) {
+        if (!pendingRouteConsumed) {
             handleIncomingIntent(intent)
         }
 
         setContent {
             ActivityRoot()
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_SAFE_MODE_DISMISSED, safeModeDismissed)
+        outState.putBoolean(KEY_UNLOCKED, unlocked)
+        outState.putBoolean(KEY_RELOCK_ON_RESUME, relockOnResume)
+        outState.putBoolean(KEY_PENDING_ROUTE_CONSUMED, pendingRouteConsumed)
     }
 
     @Composable
@@ -287,7 +325,10 @@ class MainActivity : FragmentActivity() {
             authenticationInProgress = authenticationInProgress,
             onRetryUnlock = { requestUnlock() },
             pendingRoute = pendingRoute,
-            onPendingRouteHandled = { pendingRoute = null },
+            onPendingRouteHandled = {
+                pendingRoute = null
+                pendingRouteConsumed = true
+            },
             onOnboardingCompleted = viewModel::onOnboardingCompleted,
             // Offered once the reader can see the app: never over onboarding or the lock screen.
             updateDialog = {
@@ -508,5 +549,10 @@ class MainActivity : FragmentActivity() {
 
         /** How long a launch must stay up before it counts as working. */
         private const val LAUNCH_SUCCESS_DELAY_MILLIS = 15_000L
+
+        private const val KEY_SAFE_MODE_DISMISSED = "safe_mode_dismissed"
+        private const val KEY_UNLOCKED = "unlocked"
+        private const val KEY_RELOCK_ON_RESUME = "relock_on_resume"
+        private const val KEY_PENDING_ROUTE_CONSUMED = "pending_route_consumed"
     }
 }

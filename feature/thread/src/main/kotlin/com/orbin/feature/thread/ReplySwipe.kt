@@ -2,9 +2,10 @@ package com.orbin.feature.thread
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
@@ -109,31 +112,56 @@ internal fun ReplySwipeRow(
     val currentAction by rememberUpdatedState(onAction)
     var lastStage by remember { mutableIntStateOf(0) }
     val offsetDp = with(density) { offset.value.toDp().value }
-    val draggable =
-        rememberDraggableState { delta ->
-            val next = (offset.value + delta).coerceAtLeast(0f)
-            scope.launch { offset.snapTo(next) }
-            val stage = sequentialStage(with(density) { next.toDp().value }, currentSwipe.thresholds)
-            if (stage != lastStage) {
-                if (currentSwipe.vibrate && stage > 0) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                lastStage = stage
-            }
-        }
     Box(Modifier.fillMaxWidth()) {
         ReplySwipeBackground(swipe.actionAt(offsetDp), Modifier.matchParentSize())
         Box(
             Modifier
                 .offset { IntOffset(offset.value.roundToInt(), 0) }
-                .draggable(
-                    state = draggable,
-                    orientation = Orientation.Horizontal,
-                    onDragStopped = {
-                        val action = currentSwipe.actionAt(with(density) { offset.value.toDp().value })
-                        lastStage = 0
-                        offset.animateTo(0f)
-                        action?.let(currentAction)
-                    },
-                ),
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var overSlop = 0f
+                        val drag =
+                            awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+                                if (over > 0f) {
+                                    change.consume()
+                                    overSlop = over
+                                }
+                            }
+                        if (drag != null && overSlop > 0f) {
+                            val onDelta: (Float) -> Unit = { delta ->
+                                val next = (offset.value + delta).coerceAtLeast(0f)
+                                scope.launch { offset.snapTo(next) }
+                                val stage =
+                                    sequentialStage(
+                                        with(density) { next.toDp().value },
+                                        currentSwipe.thresholds,
+                                    )
+                                if (stage != lastStage) {
+                                    if (currentSwipe.vibrate && stage > 0) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    lastStage = stage
+                                }
+                            }
+                            onDelta(overSlop)
+                            horizontalDrag(drag.id) { change ->
+                                val delta = change.positionChange().x
+                                if (delta != 0f) {
+                                    onDelta(delta)
+                                    change.consume()
+                                }
+                            }
+                            val action =
+                                currentSwipe.actionAt(
+                                    with(density) { offset.value.toDp().value },
+                                )
+                            lastStage = 0
+                            scope.launch { offset.animateTo(0f) }
+                            action?.let(currentAction)
+                        }
+                    }
+                },
         ) {
             content()
         }

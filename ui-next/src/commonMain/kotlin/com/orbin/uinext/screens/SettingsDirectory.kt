@@ -64,13 +64,13 @@ internal fun settingsSectionId(id: String): String =
         -> "theme"
         "syncNavigationStyle", "syncFabAction", "expandedToolbar", "hideBarsOnScroll",
         "toolbarQuickReturn", "transparentStatusBar", "showBottomNavLabels",
-        "backOpensDrawer", "confirmExit",
+        "backOpensDrawer", "confirmExit", "showSavedMediaTab",
         -> "navigation"
-        "syncViewMode", "catalogMode", "defaultCatalogSort", "feedColumns",
+        "catalogMode", "defaultCatalogSort", "feedColumns",
         "showStickyThreads", "showPostAuthor", "showFeedScrollbar",
         "showNewReplyCount", "showPageDividers", "longPressSelectsText",
         -> "boards"
-        "layout_columnsPortrait", "layout_columnsLandscape", "unfoldedFeedColumns",
+        "syncViewMode", "layout_columnsPortrait", "layout_columnsLandscape", "unfoldedFeedColumns",
         "tabletFeedColumns", "layout_imageAboveTitle", "layout_fullWidth",
         "layout_singleLineTitles", "layout_thumbnailAlignRight", "layout_typeIndicators",
         "layout_showSaveButton", "layout_showHideButton", "layout_showShareButton",
@@ -97,7 +97,7 @@ internal fun settingsSectionId(id: String): String =
         -> "hidden"
         "biometric", "screenPrivacy", "hideNsfwInRecents", "incognitoKeyboard",
         "openLinksInApp", "incognitoCustomTabs", "dohProvider", "strictDns",
-        "privateSavedFiles", "askBeforePhotos", "showSavedMediaTab",
+        "privateSavedFiles", "askBeforePhotos",
         -> "privacy"
         "saveSearchHistory", "saveBrowsingHistory", "historySessionOnly",
         "markReadOnScroll", "dimViewedImages",

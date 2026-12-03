@@ -231,7 +231,7 @@ fun NextFeedScreen(
                     entries.filter { it.key !in hiddenKeys }
                 }
             val syncItems =
-                remember(rows, byId, hiddenKeys) {
+                remember(rows, byId, hiddenKeys, nowMillis) {
                     val list =
                         rows.mapNotNull { row ->
                             val entry = byId[row.id]

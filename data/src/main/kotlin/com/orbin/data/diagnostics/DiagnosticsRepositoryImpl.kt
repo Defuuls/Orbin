@@ -121,6 +121,10 @@ class DiagnosticsRepositoryImpl
                 File(mediaCacheDb.path + "-shm").delete()
                 context.deleteDatabase(SqliteMediaResponseCache.NAME)
                 File(context.filesDir, "datastore").deleteRecursively()
+                File(context.filesDir, "managed-media").deleteRecursively()
+                File(context.filesDir, "download-partials").deleteRecursively()
+                com.orbin.data.crypto.SettingsInitializationMarker
+                    .clear()
                 File(context.cacheDir, "clipboard_images").deleteRecursively()
                 File(context.cacheDir, "updates").deleteRecursively()
                 store.clear()

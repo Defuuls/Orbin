@@ -40,6 +40,7 @@ struct NativeRowSwipe: ViewModifier {
 
     @State private var offsetX: CGFloat = 0
     @State private var state: NativeSwipeState?
+    @GestureState private var isDragging = false
 
     func body(content: Content) -> some View {
         content
@@ -47,6 +48,7 @@ struct NativeRowSwipe: ViewModifier {
             .background { swipeBackground }
             .gesture(
                 DragGesture(minimumDistance: 24)
+                    .updating($isDragging) { _, active, _ in active = true }
                     .onChanged(changed)
                     .onEnded { _ in
                         if let action = state?.action { perform(action) }
@@ -54,6 +56,12 @@ struct NativeRowSwipe: ViewModifier {
                         state = nil
                     }
             )
+            .onChange(of: isDragging) { dragging in
+                if !dragging && (offsetX != 0 || state != nil) {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { offsetX = 0 }
+                    state = nil
+                }
+            }
     }
 
     private var swipeBackground: some View {
@@ -137,9 +145,10 @@ func nativePresentShare(_ items: [Any]) {
 
 extension View {
     /// A rightward swipe anywhere goes back when "Swipe anywhere to go back" is on.
-    func nativeSwipeAnywhereBack(_ dismiss: DismissAction) -> some View {
+    func nativeSwipeAnywhereBack(_ dismiss: DismissAction, enabled: Bool = true) -> some View {
         simultaneousGesture(
             DragGesture(minimumDistance: 30).onEnded { value in
+                guard enabled, value.startLocation.x > 44 else { return }
                 if NativeGestureController.shared.backSwipeCommits(
                     translationX: Float(value.translation.width),
                     translationY: Float(value.translation.height)
@@ -151,21 +160,23 @@ extension View {
     }
 
     /// Tap the status bar to go to the top, and tap again to return to where you were.
-    func nativeStatusBarReturn() -> some View {
-        background(NativeStatusBarReturn().frame(width: 1, height: 1))
+    func nativeStatusBarReturn(enabled: Bool = true) -> some View {
+        background(NativeStatusBarReturn(enabled: enabled).frame(width: 1, height: 1))
     }
 }
 
 /// A tiny scroll view that takes the status-bar tap for the list it sits behind: the list's own
 /// scroll-to-top is turned off, and this one asks the shared `NativeScrollReturn` where to go.
 private struct NativeStatusBarReturn: UIViewRepresentable {
+    let enabled: Bool
+
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> UIScrollView {
         let sentinel = NativeSentinelScrollView()
         sentinel.coordinator = context.coordinator
         sentinel.delegate = context.coordinator
-        sentinel.scrollsToTop = true
+        sentinel.scrollsToTop = enabled
         sentinel.showsVerticalScrollIndicator = false
         sentinel.contentSize = CGSize(width: 1, height: 3)
         sentinel.contentOffset = CGPoint(x: 0, y: 1)
@@ -173,7 +184,11 @@ private struct NativeStatusBarReturn: UIViewRepresentable {
         return sentinel
     }
 
-    func updateUIView(_ uiView: UIScrollView, context: Context) {}
+    func updateUIView(_ uiView: UIScrollView, context: Context) {
+        if uiView.scrollsToTop != enabled {
+            uiView.scrollsToTop = enabled
+        }
+    }
 
     final class Coordinator: NSObject, UIScrollViewDelegate {
         let model = NativeScrollReturn()
@@ -212,16 +227,26 @@ private final class NativeSentinelScrollView: UIScrollView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         guard window != nil else { return }
+        attachIfReady(retriesRemaining: 3)
+    }
+
+    private func attachIfReady(retriesRemaining: Int) {
         DispatchQueue.main.async { [weak self] in
-            guard let self, let list = self.nearestList() else { return }
-            self.coordinator?.attach(to: list)
+            guard let self, self.window != nil else { return }
+            if let list = self.nearestList() {
+                self.coordinator?.attach(to: list)
+            } else if retriesRemaining > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                    self?.attachIfReady(retriesRemaining: retriesRemaining - 1)
+                }
+            }
         }
     }
 
     /// The closest large scroll view around this one: the list it was placed behind.
     private func nearestList() -> UIScrollView? {
         var ancestor = superview
-        for _ in 0..<4 {
+        for _ in 0..<6 {
             guard let current = ancestor else { return nil }
             if let found = Self.largeScrollView(in: current, excluding: self) { return found }
             ancestor = current.superview
