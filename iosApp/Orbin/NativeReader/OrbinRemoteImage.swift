@@ -127,10 +127,12 @@ final class OrbinImageLoader: ObservableObject {
         guard shouldStart else { return }
         let task = NativeUiMedia.shared.loadImage(url: url.absoluteString) { data in
             guard let data else {
-                Self.inFlightLock.lock()
-                let waiters = Self.inFlight.removeValue(forKey: key)?.waiters.values
-                Self.inFlightLock.unlock()
-                waiters?.forEach { $0(nil) }
+                DispatchQueue.main.async {
+                    Self.inFlightLock.lock()
+                    let waiters = Self.inFlight.removeValue(forKey: key)?.waiters.values
+                    Self.inFlightLock.unlock()
+                    waiters?.forEach { $0(nil) }
+                }
                 return
             }
             Self.decodeQueue.async {

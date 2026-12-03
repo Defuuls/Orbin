@@ -98,6 +98,11 @@ class DeviceBackupFiles : BackupFiles {
                     presenter.view.bounds.useContents { CGRectMake(size.width / 2, size.height / 2, 0.0, 0.0) }
                 popover.permittedArrowDirections = 0uL
             }
+            if (presenter.beingDismissed || presenter.presentedViewController != null) {
+                if (deleteAfter) NSFileManager.defaultManager.removeItemAtURL(file, error = null)
+                if (continuation.isActive) continuation.resume(false)
+                return@suspendCancellableCoroutine
+            }
             if (continuation.isActive) presenter.presentViewController(sheet, animated = true, completion = null)
         }
     }
@@ -141,6 +146,12 @@ class DeviceBackupFiles : BackupFiles {
                     presenter.dismissViewControllerAnimated(false, completion = null)
                 }
             }
+            if (presenter.beingDismissed || presenter.presentedViewController != null) {
+                picker.delegate = null
+                if (pickerDelegate === delegate) pickerDelegate = null
+                if (continuation.isActive) continuation.resume(null)
+                return@suspendCancellableCoroutine
+            }
             if (continuation.isActive) presenter.presentViewController(picker, animated = true, completion = null)
         }
     }
@@ -164,11 +175,14 @@ private class PickerDelegate(
 
 /** The controller on top of the app's window, which is where a sheet has to be presented from. */
 internal fun topViewController(): UIViewController? {
-    val window =
-        UIApplication.sharedApplication.connectedScenes
-            .filterIsInstance<UIWindowScene>()
+    val scenes = UIApplication.sharedApplication.connectedScenes.filterIsInstance<UIWindowScene>()
+    val orderedScenes =
+        scenes.sortedByDescending { it.activationState == platform.UIKit.UISceneActivationStateForegroundActive }
+    val windows =
+        orderedScenes
             .flatMap { scene -> scene.windows.filterIsInstance<UIWindow>() }
-            .let { windows -> windows.firstOrNull { it.keyWindow } ?: windows.firstOrNull() }
+            .filter { it.windowLevel == platform.UIKit.UIWindowLevelNormal }
+    val window = windows.firstOrNull { it.keyWindow } ?: windows.firstOrNull()
     var top = window?.rootViewController
     while (top?.presentedViewController != null) top = top.presentedViewController
     return top

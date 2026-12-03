@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Casino
@@ -43,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -202,6 +206,7 @@ fun BoardGalleryScreen(
                     Spacer(Modifier.height(8.dp))
                 }
 
+                val boardListState = rememberLazyListState()
                 if (visibleBoards.isEmpty()) {
                     Box(
                         modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -236,7 +241,17 @@ fun BoardGalleryScreen(
                     }
                 } else {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        state = boardListState,
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .then(
+                                    if (wideWindow) {
+                                        Modifier.widthIn(max = 720.dp)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                         contentPadding = PaddingValues(vertical = 6.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -301,6 +316,10 @@ fun BoardGalleryScreen(
                                         onCheckedChange = { checked ->
                                             viewModel.setFollowed(board.id.value, checked, providerId)
                                         },
+                                        modifier =
+                                            Modifier.semantics {
+                                                contentDescription = "Follow /${board.id.value}/"
+                                            },
                                     )
                                 }
                             }

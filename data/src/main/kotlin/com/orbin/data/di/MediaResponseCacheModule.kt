@@ -6,6 +6,7 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import com.orbin.data.cache.SqliteMediaResponseCache
 import com.orbin.data.crypto.DatabasePassphrase
 import com.orbin.data.crypto.prepareDatabase
+import com.orbin.data.database.SelfHealingOpenHelperFactory
 import com.orbin.network.MediaResponseCache
 import dagger.Module
 import dagger.Provides
@@ -51,7 +52,10 @@ object MediaResponseCacheModule {
                             }
                         },
                     ).build()
-            SupportOpenHelperFactory(resolved.passphrase).create(configuration)
+            SelfHealingOpenHelperFactory(
+                delegate = SupportOpenHelperFactory(resolved.passphrase),
+                repair = { context.deleteDatabase(SqliteMediaResponseCache.NAME) },
+            ).create(configuration)
         }
         return SqliteMediaResponseCache({ helper.writableDatabase })
     }

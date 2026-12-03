@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -58,7 +57,68 @@ fun OrbinNavHost(
     onOnboardingCompleted: () -> Unit = {},
 ) {
     val openTabs =
-        remember {
+        androidx.compose.runtime.saveable.rememberSaveable(
+            saver =
+                androidx.compose.runtime.saveable.listSaver(
+                    save = { state ->
+                        val active =
+                            state.activeKey.value
+                                ?.let { "${it.provider.value}\t${it.board.value}\t${it.thread.value}" }
+                                .orEmpty()
+                        listOf(active) +
+                            state.tabs.value.map { tab ->
+                                "${tab.key.provider.value}\t${tab.key.board.value}\t${tab.key.thread.value}\t${tab.unreadCount}\t${tab.title}"
+                            }
+                    },
+                    restore = { saved ->
+                        com.orbin.core.reader.OpenThreadTabs().apply {
+                            val activeRaw = saved.firstOrNull().orEmpty()
+                            saved.drop(1).forEach { entry ->
+                                val parts = entry.split('\t', limit = 5)
+                                if (parts.size == 5) {
+                                    val threadId = parts[2].toLongOrNull() ?: return@forEach
+                                    val unread = parts[3].toIntOrNull() ?: 0
+                                    open(
+                                        key =
+                                            com.orbin.core.model.ThreadKey(
+                                                provider =
+                                                    com.orbin.core.model
+                                                        .ProviderId(parts[0]),
+                                                board =
+                                                    com.orbin.core.model
+                                                        .BoardId(parts[1]),
+                                                thread =
+                                                    com.orbin.core.model
+                                                        .ThreadId(threadId),
+                                            ),
+                                        title = parts[4],
+                                        unreadCount = unread,
+                                    )
+                                }
+                            }
+                            if (activeRaw.isNotEmpty()) {
+                                val parts = activeRaw.split('\t', limit = 3)
+                                val threadId = parts.getOrNull(2)?.toLongOrNull()
+                                if (parts.size == 3 && threadId != null) {
+                                    select(
+                                        com.orbin.core.model.ThreadKey(
+                                            provider =
+                                                com.orbin.core.model
+                                                    .ProviderId(parts[0]),
+                                            board =
+                                                com.orbin.core.model
+                                                    .BoardId(parts[1]),
+                                            thread =
+                                                com.orbin.core.model
+                                                    .ThreadId(threadId),
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    },
+                ),
+        ) {
             com.orbin.core.reader
                 .OpenThreadTabs()
         }

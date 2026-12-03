@@ -541,10 +541,13 @@ private fun settingsSections(groups: List<Pair<String, List<SettingItem>>>): Lis
     val privacyIds =
         setOf(
             SettingIds.COVER_VIOLENT,
+            "coverNsfwMedia",
             SettingIds.APP_LOCK,
             SettingIds.SCREEN_PRIVACY,
             SettingIds.DOH_PROVIDER,
             SettingIds.STRICT_DOH,
+            "openLinksInApp",
+            "historySessionOnly",
             SettingIds.SAVE_SEARCH_HISTORY,
             SettingIds.SAVE_BROWSING_HISTORY,
         )

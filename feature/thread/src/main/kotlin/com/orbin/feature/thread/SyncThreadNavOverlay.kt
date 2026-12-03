@@ -1,5 +1,10 @@
 package com.orbin.feature.thread
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.orbin.uinext.screens.LocalThreadReadingController
@@ -31,7 +36,12 @@ fun SyncThreadNavOverlay(
         onNextUnread = onNextUnread,
         onCollapseAll = onCollapseAll,
         onSearchThread = onSearchThread,
-        modifier = modifier,
+        modifier =
+            modifier.windowInsetsPadding(
+                WindowInsets.safeDrawing.only(
+                    WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
+                ),
+            ),
         filterOptions = if (controller != null) ThreadPostFilter.entries.map { it.label } else emptyList(),
         selectedFilter = filter.ordinal,
         onSelectFilter = { index -> controller?.filter = ThreadPostFilter.entries[index] },

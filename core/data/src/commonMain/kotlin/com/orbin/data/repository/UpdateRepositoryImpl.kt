@@ -52,6 +52,14 @@ class UpdateRepositoryImpl(
         when (this) {
             is HttpStatusException -> DataError.Server(code, this)
             is SerializationException -> DataError.Parse(this)
+            is io.ktor.client.plugins.HttpRequestTimeoutException,
+            is io.ktor.client.network.sockets.ConnectTimeoutException,
+            is io.ktor.client.network.sockets.SocketTimeoutException,
+            -> DataError.Timeout(this)
+            is kotlinx.io.IOException -> {
+                val msg = message.orEmpty().lowercase()
+                if ("timeout" in msg) DataError.Timeout(this) else DataError.Offline(this)
+            }
             else -> {
                 val msg = message.orEmpty().lowercase()
                 if ("timeout" in msg) {

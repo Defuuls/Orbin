@@ -72,14 +72,20 @@ fun ZoomableImage(
         }
     }
 
+    val density = LocalDensity.current
+    val windowSize = LocalWindowInfo.current.containerSize
     val transformableState =
         rememberTransformableState { _, zoomChange, panChange, _ ->
             scale = (scale * zoomChange).coerceIn(MIN_SCALE, MAX_SCALE)
-            offset = if (scale > MIN_SCALE) offset + panChange else Offset.Zero
+            if (scale > MIN_SCALE) {
+                val maxX = ((windowSize.width * (scale - 1f)) / 2f).coerceAtLeast(0f)
+                val maxY = ((windowSize.height * (scale - 1f)) / 2f).coerceAtLeast(0f)
+                val next = offset + panChange
+                offset = Offset(next.x.coerceIn(-maxX, maxX), next.y.coerceIn(-maxY, maxY))
+            } else {
+                offset = Offset.Zero
+            }
         }
-
-    val density = LocalDensity.current
-    val windowSize = LocalWindowInfo.current.containerSize
     val maxEdgePx =
         remember(windowSize, density) {
             val longerPx = maxOf(windowSize.width, windowSize.height)

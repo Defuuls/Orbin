@@ -96,16 +96,20 @@ fun ThreadTabsBar(
                         )
                     }
                 }
-                Icon(
-                    imageVector = ReaderIcons.Close,
-                    contentDescription = "Close ${tab.label}",
-                    tint = colors.inkMuted,
+                androidx.compose.foundation.layout.Box(
                     modifier =
                         Modifier
-                            .clickable(role = Role.Button, onClick = { onClose(tab.id) })
-                            .size(22.dp)
-                            .padding(2.dp),
-                )
+                            .size(48.dp)
+                            .clickable(role = Role.Button, onClick = { onClose(tab.id) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = ReaderIcons.Close,
+                        contentDescription = "Close ${tab.label}",
+                        tint = colors.inkMuted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
     }

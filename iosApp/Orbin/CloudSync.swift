@@ -318,6 +318,9 @@ final class OrbinCloudSync {
 
     private func closeSession(_ id: String?, excluding requestID: String) {
         guard let id else { return }
+        if closedSessions.count >= 64, let oldest = closedSessions.first {
+            closedSessions.remove(oldest)
+        }
         closedSessions.insert(id)
         for (key, entry) in requests where key != requestID && entry.sessionID == id { entry.task.cancel() }
         guard let session = sessions.removeValue(forKey: id) else { return }

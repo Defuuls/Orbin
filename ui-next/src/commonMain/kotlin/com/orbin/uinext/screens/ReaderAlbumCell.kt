@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -107,7 +106,7 @@ internal fun ReaderAlbumCell(
                 Modifier
                     .fillMaxWidth()
                     .then(
-                        if (coral) Modifier.heightIn(min = 40.dp) else Modifier.height(ReaderSize.albumDetails),
+                        if (coral) Modifier.heightIn(min = 40.dp) else Modifier.heightIn(min = ReaderSize.albumDetails),
                     ).background(if (coral) reader.surfaceVariant else Color(0x8A000000))
                     .padding(horizontal = ReaderSpace.postInset, vertical = if (coral) 8.dp else 0.dp)
                     .testTag(detailsTag),

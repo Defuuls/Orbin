@@ -33,6 +33,7 @@ struct NativeMediaViewer: View {
     @State private var isMuted: Bool = true
     @State private var isDownloading: Bool = false
     @State private var saveBannerText: String?
+    @State private var saveBannerTask: Task<Void, Never>?
     @State private var confirmingSave = false
     @State private var playbackRate: Float = 1.0
     @State private var showChrome: Bool = true
@@ -141,9 +142,11 @@ struct NativeMediaViewer: View {
                 Image(systemName: "xmark")
                     .font(.headline)
                     .foregroundStyle(.white)
-                    .padding(10)
+                    .frame(minWidth: 44, minHeight: 44)
                     .background(Circle().fill(.ultraThinMaterial))
+                    .contentShape(Rectangle())
             }
+            .accessibilityLabel("Close")
 
             if items.count > 1 {
                 Text("\(currentIndex + 1) / \(items.count)")
@@ -152,6 +155,7 @@ struct NativeMediaViewer: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(Capsule().fill(.ultraThinMaterial))
+                    .accessibilityLabel("Item \(currentIndex + 1) of \(items.count)")
             }
 
             Spacer(minLength: 8)
@@ -163,9 +167,11 @@ struct NativeMediaViewer: View {
                     Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                         .font(.headline)
                         .foregroundStyle(.white)
-                        .padding(10)
+                        .frame(minWidth: 44, minHeight: 44)
                         .background(Circle().fill(.ultraThinMaterial))
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel(isMuted ? "Unmute" : "Mute")
             }
 
             Button {
@@ -174,9 +180,11 @@ struct NativeMediaViewer: View {
                 Image(systemName: "square.and.arrow.up")
                     .font(.headline)
                     .foregroundStyle(.white)
-                    .padding(10)
+                    .frame(minWidth: 44, minHeight: 44)
                     .background(Circle().fill(.ultraThinMaterial))
+                    .contentShape(Rectangle())
             }
+            .accessibilityLabel("Share")
 
             Menu {
                 Button {
@@ -189,16 +197,13 @@ struct NativeMediaViewer: View {
                 if let url = currentItem?.url {
                     Button {
                         UIPasteboard.general.string = url.absoluteString
-                        saveBannerText = "Link copied"
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                            saveBannerText = nil
-                        }
+                        showSaveBanner("Link copied", duration: 1.5)
                     } label: {
                         Label("Copy Link", systemImage: "link")
                     }
                 }
 
-                if currentItem?.isVideo == true {
+                if currentItem?.isVideo == true && currentItem?.url.pathExtension.lowercased() != "webm" {
                     Section("Playback Speed") {
                         ForEach([0.5, 1.0, 1.25, 1.5, 2.0] as [Float], id: \.self) { rate in
                             Button {
@@ -223,9 +228,11 @@ struct NativeMediaViewer: View {
                             .foregroundStyle(.white)
                     }
                 }
-                .padding(10)
+                .frame(minWidth: 44, minHeight: 44)
                 .background(Circle().fill(.ultraThinMaterial))
+                .contentShape(Rectangle())
             }
+            .accessibilityLabel("More options")
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
@@ -269,8 +276,11 @@ struct NativeMediaViewer: View {
 
     private func shareMedia() {
         guard let item = currentItem else { return }
-        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let root = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+        guard let scene,
+              let root = (scene.windows.first(where: { $0.isKeyWindow && $0.windowLevel == .normal })
+                  ?? scene.windows.first(where: { $0.windowLevel == .normal }))?.rootViewController
         else { return }
         var presenter = root
         while let presented = presenter.presentedViewController {
@@ -279,15 +289,18 @@ struct NativeMediaViewer: View {
         let sheet = UIActivityViewController(activityItems: [item.url], applicationActivities: nil)
         if let popover = sheet.popoverPresentationController {
             popover.sourceView = presenter.view
-            popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: 80, width: 0, height: 0)
+            popover.sourceRect = CGRect(x: presenter.view.bounds.maxX - 88, y: 64, width: 44, height: 44)
             popover.permittedArrowDirections = .up
         }
         presenter.present(sheet, animated: true)
     }
 
-    private func showSaveBanner(_ text: String) {
+    private func showSaveBanner(_ text: String, duration: TimeInterval = 2.2) {
+        saveBannerTask?.cancel()
         withAnimation { saveBannerText = text }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+        saveBannerTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
+            guard !Task.isCancelled else { return }
             withAnimation { saveBannerText = nil }
         }
     }
@@ -479,8 +492,10 @@ private struct NativeMediaPageView: View {
     let onDismiss: () -> Void
 
     @State private var scale: CGFloat = 1.0
+    @State private var lastScale: CGFloat = 1.0
     @State private var panOffset: CGSize = .zero
     @State private var lastPanOffset: CGSize = .zero
+    @State private var containerSize: CGSize = .zero
     @State private var oneHandedZoomArmed: Bool = false
     @State private var oneHandedZoomBase: CGFloat?
     @State private var player: AVPlayer?
@@ -569,6 +584,7 @@ private struct NativeMediaPageView: View {
                             }
                             withAnimation(.spring()) {
                                 scale = scale > 1.0 ? 1.0 : 2.2
+                                lastScale = scale
                                 if scale <= 1.01 {
                                     panOffset = .zero
                                     lastPanOffset = .zero
@@ -580,12 +596,18 @@ private struct NativeMediaPageView: View {
                 .simultaneousGesture(
                     MagnificationGesture()
                         .onChanged { value in
-                            scale = max(1.0, min(5.0, value))
+                            scale = max(1.0, min(5.0, lastScale * value))
                             if scale <= 1.01 {
                                 panOffset = .zero
                                 lastPanOffset = .zero
+                            } else {
+                                panOffset = clampedPan(panOffset, scale: scale)
                             }
                             onZoomChanged(scale > 1.01)
+                        }
+                        .onEnded { _ in
+                            lastScale = scale
+                            lastPanOffset = panOffset
                         }
                 )
                 .simultaneousGesture(
@@ -596,15 +618,21 @@ private struct NativeMediaPageView: View {
                                 if oneHandedZoomBase == nil { oneHandedZoomBase = base }
                                 let delta = value.translation.height / 140.0
                                 scale = max(1.0, min(5.0, base + delta))
+                                lastScale = scale
                                 if scale <= 1.01 {
                                     panOffset = .zero
                                     lastPanOffset = .zero
+                                } else {
+                                    panOffset = clampedPan(panOffset, scale: scale)
                                 }
                                 onZoomChanged(scale > 1.01)
                             } else if scale > 1.01 {
-                                panOffset = CGSize(
-                                    width: lastPanOffset.width + value.translation.width,
-                                    height: lastPanOffset.height + value.translation.height
+                                panOffset = clampedPan(
+                                    CGSize(
+                                        width: lastPanOffset.width + value.translation.width,
+                                        height: lastPanOffset.height + value.translation.height
+                                    ),
+                                    scale: scale
                                 )
                             }
                         }
@@ -620,6 +648,13 @@ private struct NativeMediaPageView: View {
                 )
             }
         }
+        .background(
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { containerSize = geo.size }
+                    .onChange(of: geo.size) { containerSize = $0 }
+            }
+        )
         .onAppear {
             if pageState.isActive {
                 startPlayback()
@@ -633,8 +668,7 @@ private struct NativeMediaPageView: View {
                     }
                 } else if let player {
                     player.isMuted = pageState.isMuted
-                    player.rate = pageState.playbackRate
-                    player.play()
+                    player.playImmediately(atRate: pageState.playbackRate)
                 } else if playbackTask == nil {
                     startPlayback()
                 }
@@ -646,11 +680,23 @@ private struct NativeMediaPageView: View {
             player?.isMuted = muted
         }
         .onChange(of: pageState.playbackRate) { rate in
-            player?.rate = rate
+            if let player, player.timeControlStatus != .paused {
+                player.rate = rate
+            }
         }
         .onDisappear {
             stopPlayback()
         }
+    }
+
+    private func clampedPan(_ offset: CGSize, scale: CGFloat) -> CGSize {
+        guard scale > 1.01, containerSize.width > 0, containerSize.height > 0 else { return .zero }
+        let maxX = (containerSize.width * (scale - 1.0)) / 2.0
+        let maxY = (containerSize.height * (scale - 1.0)) / 2.0
+        return CGSize(
+            width: max(-maxX, min(maxX, offset.width)),
+            height: max(-maxY, min(maxY, offset.height))
+        )
     }
 
     @ViewBuilder private var stagedStatus: some View {
@@ -694,9 +740,8 @@ private struct NativeMediaPageView: View {
             guard !isWebM, player == nil, let ready = state.readyUrl, let playable = URL(string: ready) else { return }
             let avPlayer = AVPlayer(url: playable)
             avPlayer.isMuted = pageState.isMuted
-            avPlayer.rate = pageState.playbackRate
             if pageState.isActive {
-                avPlayer.play()
+                avPlayer.playImmediately(atRate: pageState.playbackRate)
             }
             player = avPlayer
         }

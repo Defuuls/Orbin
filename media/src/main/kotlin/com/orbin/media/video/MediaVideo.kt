@@ -266,6 +266,11 @@ class MediaVideo private constructor(
                     _hasFirstFrame.value = true
                     _failed.value = false
                 }
+
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    _isBuffering.value = false
+                    _failed.value = true
+                }
             },
         )
         progressJob?.cancel()
@@ -313,6 +318,7 @@ class MediaVideo private constructor(
         val player = lease?.player ?: return
         val shouldMute = muted && !anyAudible()
         player.volume = if (shouldMute) 0f else 1f
+        player.setAudioAttributes(player.audioAttributes, !shouldMute)
     }
 
     private fun serverFor(context: Context): VideoServer =

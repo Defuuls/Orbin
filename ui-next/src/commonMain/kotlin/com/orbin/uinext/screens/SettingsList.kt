@@ -179,7 +179,7 @@ fun SettingsScreen(
                 sections
             } else {
                 val matches =
-                    (filterSettings(groups, query) + filterSettings(localizedGroups, query))
+                    filterSettings(localizedGroups, query)
                         .flatMap { it.second }
                         .toSet()
                 sections
@@ -817,24 +817,26 @@ private fun SettingsRowDivider() {
 
 internal fun settingsRowIcon(id: String): ImageVector =
     when (id) {
-        "themeMode" -> ReaderIcons.Palette
+        "themeMode", "accentTheme", "customColor", "nightTimer" -> ReaderIcons.Palette
         "amoled" -> ReaderIcons.TrueBlack
-        "boards", "catalogMode", "feedColumns" -> ReaderIcons.Boards
+        "boards", "catalogMode", "feedColumns", "syncViewMode" -> ReaderIcons.Boards
         "favorites" -> ReaderIcons.Heart
         "openThreadComments" -> ReaderIcons.Chat
         "playbackScope" -> ReaderIcons.Globe
         "autoplay", "startMuted", "loopVideos",
         "preloadNextClip", "inheritPlayback", "resetPlayback",
         -> ReaderIcons.Play
-        "hideNsfw", "coverViolent" -> ReaderIcons.Hide
+        "coverNsfwMedia", "coverViolent", "hiddenThreadPatterns", "postFilterRules" -> ReaderIcons.Hide
         "biometric" -> ReaderIcons.Lock
         "screenPrivacy", "privacy", "strictDns" -> ReaderIcons.Shield
-        "openLinksInApp", "dohProvider", "contact" -> ReaderIcons.Globe
+        "openLinksInApp", "dohProvider", "contact", "showSavedMediaTab" -> ReaderIcons.Globe
         "history", "saveSearchHistory", "saveBrowsingHistory" -> ReaderIcons.Clock
         "downloads" -> ReaderIcons.Download
-        "clearActivity", "clearImageCache", "videoCacheLimit", "clearVideoCache" -> ReaderIcons.Storage
-        "exportBackup" -> ReaderIcons.Share
-        "importBackup" -> ReaderIcons.Download
+        "clearActivity", "clearImageCache", "videoCacheLimit", "clearVideoCache",
+        "clearMediaCache",
+        -> ReaderIcons.Storage
+        "exportBackup", "cloudSyncNow" -> ReaderIcons.Share
+        "importBackup", "cloudSyncEnable" -> ReaderIcons.Download
         "checkUpdates", "updateOnLaunch" -> ReaderIcons.Refresh
         "help" -> ReaderIcons.Help
         "version" -> ReaderIcons.Info

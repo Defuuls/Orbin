@@ -93,7 +93,7 @@ private var appLockCollector: Job? = null
  * the lock holds whichever root is on screen.
  */
 @Suppress("unused") // Called from Swift as MainViewControllerKt.observeAppLock(listener:).
-fun observeAppLock(listener: (LockState) -> Unit) {
+fun observeAppLock(listener: (LockState) -> Unit): () -> Unit {
     val lock = sharedStartedApp.lock
     appLockListeners += listener
     if (appLockCollector == null) {
@@ -106,6 +106,7 @@ fun observeAppLock(listener: (LockState) -> Unit) {
     } else {
         listener(lock.state.value)
     }
+    return { appLockListeners.remove(listener) }
 }
 
 /**
@@ -207,6 +208,9 @@ private fun startApp(): StartedApp {
     // The app lives as long as this controller, so the observers are never removed.
     observe(UIApplicationDidBecomeActiveNotification) {
         lock.onForeground()
+        if (!lock.state.value.locked && !lock.state.value.obscured) {
+            cloudSync.onForeground()
+        }
         browser.watched.refresh()
         UNUserNotificationCenter.currentNotificationCenter().setBadgeCount(0, withCompletionHandler = null)
     }

@@ -77,12 +77,14 @@ struct NativeThreadView: View {
     @State private var inThreadSearch: String = ""
     @State private var previewQuotedPost: NativePostNode?
     @State private var isLoading: Bool = false
+    @State private var loadError: Bool = false
     @State private var pendingJumpPostId: Int64?
     @State private var cachedVisiblePosts: [(post: NativePostNode, hiddenChildren: Int)] = []
     @State private var unreadCount: Int = 0
     @State private var firstUnreadId: Int64?
     @State private var firstMedia: (url: URL, isVideo: Bool)?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     private func recomputeDerived() {
         var result: [(NativePostNode, Int)] = []
@@ -90,13 +92,14 @@ struct NativeThreadView: View {
         var hiddenCount = 0
         var lastParentIndex: Int?
 
-        let sourcePosts = inThreadSearch.isEmpty ? posts : posts.filter {
+        let searching = !inThreadSearch.isEmpty
+        let sourcePosts = searching ? posts.filter {
             $0.body.localizedCaseInsensitiveContains(inThreadSearch) ||
                 $0.author.localizedCaseInsensitiveContains(inThreadSearch)
-        }
+        } : posts
 
         for post in sourcePosts where !hiddenPostIds.contains(post.id) {
-            if let threshold = skipDepth {
+            if !searching, let threshold = skipDepth {
                 if post.depth > threshold {
                     hiddenCount += 1
                     continue
@@ -110,7 +113,7 @@ struct NativeThreadView: View {
             }
 
             result.append((post, 0))
-            if collapsedPostIds.contains(post.id) {
+            if !searching && collapsedPostIds.contains(post.id) {
                 skipDepth = post.depth
                 hiddenCount = 0
                 lastParentIndex = result.count - 1
@@ -150,6 +153,33 @@ struct NativeThreadView: View {
                             Spacer()
                         }
                         .listRowSeparator(.hidden)
+                    } else if !isLoading && posts.isEmpty {
+                        VStack(spacing: 12) {
+                            Image(systemName: loadError ? "exclamationmark.triangle" : "bubble.left.and.bubble.right")
+                                .font(.largeTitle)
+                                .foregroundStyle(.secondary)
+                            Text(loadError ? "Couldn\u{2019}t load thread" : "No posts found")
+                                .font(.headline)
+                            Button("Retry") {
+                                loadThread(force: true)
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 48)
+                        .listRowSeparator(.hidden)
+                    } else if !inThreadSearch.isEmpty && cachedVisiblePosts.isEmpty {
+                        VStack(spacing: 8) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.title2)
+                                .foregroundStyle(.secondary)
+                            Text("No posts matching \u{201C}\(inThreadSearch)\u{201D}")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 32)
+                        .listRowSeparator(.hidden)
                     }
 
                     if unreadCount > 0, let firstUnread = firstUnreadId, inThreadSearch.isEmpty {
@@ -181,7 +211,7 @@ struct NativeThreadView: View {
                             theme: commentTheme,
                             onToggleCollapse: { toggleCollapse(postId: entry.post.id) },
                             onOpenMedia: { url, isVideo in
-                                openMedia(url: url, isVideo: isVideo)
+                                openMedia(url: url, isVideo: isVideo, postId: entry.post.id)
                             }
                         )
                         .onAppear { scrollTracker.onScreenPostIds.insert(entry.post.id) }
@@ -235,10 +265,19 @@ struct NativeThreadView: View {
                     }
                 }
                 .listStyle(.plain)
-                .nativeStatusBarReturn()
+                .refreshable {
+                    await reloadThread()
+                }
+                .nativeStatusBarReturn(enabled: horizontalSizeClass != .regular)
                 .onChange(of: pendingJumpPostId) { target in
                     guard let target else { return }
-                    withAnimation { proxy.scrollTo(target, anchor: .top) }
+                    if !cachedVisiblePosts.contains(where: { $0.post.id == target }) {
+                        collapsedPostIds.removeAll()
+                        recomputeDerived()
+                    }
+                    DispatchQueue.main.async {
+                        withAnimation { proxy.scrollTo(target, anchor: .top) }
+                    }
                     pendingJumpPostId = nil
                 }
                 .environment(\.openURL, OpenURLAction { url in
@@ -280,7 +319,7 @@ struct NativeThreadView: View {
                 }
             }
         }
-        .nativeSwipeAnywhereBack(dismiss)
+        .nativeSwipeAnywhereBack(dismiss, enabled: horizontalSizeClass != .regular)
         .navigationTitle(threadTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -331,6 +370,7 @@ struct NativeThreadView: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
+                .accessibilityLabel("Thread options")
             }
         }
         .onAppear {
@@ -338,35 +378,7 @@ struct NativeThreadView: View {
                 recomputeDerived()
             }
             if posts.isEmpty && threadId > 0 && !isLoading {
-                isLoading = true
-                NativeReaderController.shared.loadThread(
-                    providerId: providerId,
-                    boardCode: boardCode,
-                    threadId: threadId
-                ) { records in
-                    DispatchQueue.global(qos: .userInitiated).async {
-                        let mapped = records.map { record in
-                            NativePostNode(
-                                id: record.id,
-                                author: record.author,
-                                isOP: record.isOP,
-                                timeLabel: record.timeLabel,
-                                body: record.body,
-                                richBody: NativeRichBody.attributed(record.body, spans: record.bodySpans),
-                                depth: Int(record.depth),
-                                isUnread: record.isUnread,
-                                mediaUrl: record.mediaUrl,
-                                isVideo: record.isVideo,
-                                thumbnailUrl: record.thumbnailUrl
-                            )
-                        }
-                        DispatchQueue.main.async {
-                            posts = mapped
-                            isLoading = false
-                            recomputeDerived()
-                        }
-                    }
-                }
+                loadThread(force: false)
             }
         }
         .onChange(of: collapsedPostIds) { _ in recomputeDerived() }
@@ -510,16 +522,96 @@ struct NativeThreadView: View {
         NativeReaderBridge.shared.triggerActionCommittedHaptic()
     }
 
-    private func openMedia(url: URL, isVideo: Bool) {
+    private func openMedia(url: URL, isVideo: Bool, postId: Int64? = nil) {
         let items: [NativeMediaItem] = posts.compactMap { post in
             guard let raw = post.mediaUrl, let itemUrl = URL(string: raw) else { return nil }
             return NativeMediaItem(id: "\(post.id)-\(raw)", url: itemUrl, isVideo: post.isVideo)
         }
-        if let index = items.firstIndex(where: { $0.url == url }) {
+        let targetId = postId.map { "\($0)-\(url.absoluteString)" }
+        if let index = items.firstIndex(where: { item in
+            if let targetId { return item.id == targetId }
+            return item.url == url
+        }) ?? items.firstIndex(where: { $0.url == url }) {
             presentedMedia = NativePresentedMedia(items: items, initialIndex: index)
         } else {
             let fallback = [NativeMediaItem(id: url.absoluteString, url: url, isVideo: isVideo)]
             presentedMedia = NativePresentedMedia(items: fallback, initialIndex: 0)
+        }
+    }
+
+    private func loadThread(force: Bool) {
+        guard threadId > 0 else { return }
+        if !force && isLoading { return }
+        isLoading = true
+        loadError = false
+        NativeReaderController.shared.loadThread(
+            providerId: providerId,
+            boardCode: boardCode,
+            threadId: threadId
+        ) { records in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let mapped = records.map { record in
+                    NativePostNode(
+                        id: record.id,
+                        author: record.author,
+                        isOP: record.isOP,
+                        timeLabel: record.timeLabel,
+                        body: record.body,
+                        richBody: NativeRichBody.attributed(record.body, spans: record.bodySpans),
+                        depth: Int(record.depth),
+                        isUnread: record.isUnread,
+                        mediaUrl: record.mediaUrl,
+                        isVideo: record.isVideo,
+                        thumbnailUrl: record.thumbnailUrl
+                    )
+                }
+                DispatchQueue.main.async {
+                    if !mapped.isEmpty || posts.isEmpty {
+                        posts = mapped
+                        loadError = mapped.isEmpty
+                    }
+                    isLoading = false
+                    recomputeDerived()
+                }
+            }
+        }
+    }
+
+    @MainActor
+    private func reloadThread() async {
+        guard threadId > 0 else { return }
+        await withCheckedContinuation { continuation in
+            NativeReaderController.shared.loadThread(
+                providerId: providerId,
+                boardCode: boardCode,
+                threadId: threadId
+            ) { records in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let mapped = records.map { record in
+                        NativePostNode(
+                            id: record.id,
+                            author: record.author,
+                            isOP: record.isOP,
+                            timeLabel: record.timeLabel,
+                            body: record.body,
+                            richBody: NativeRichBody.attributed(record.body, spans: record.bodySpans),
+                            depth: Int(record.depth),
+                            isUnread: record.isUnread,
+                            mediaUrl: record.mediaUrl,
+                            isVideo: record.isVideo,
+                            thumbnailUrl: record.thumbnailUrl
+                        )
+                    }
+                    DispatchQueue.main.async {
+                        if !mapped.isEmpty {
+                            posts = mapped
+                            loadError = false
+                            recomputeDerived()
+                        }
+                        continuation.resume()
+                    }
+                }
+            }
         }
     }
 
@@ -780,7 +872,11 @@ private struct NativeJumpButton: View {
             LongPressGesture(minimumDuration: 0.4)
                 .onEnded { _ in onPrevious() }
         )
+        .accessibilityLabel("Jump to next reply")
         .accessibilityHint("Tap for next reply, hold for previous")
+        .accessibilityAction(named: "Jump to previous reply") {
+            onPrevious()
+        }
         .padding(20)
         .offset(offset)
         .gesture(

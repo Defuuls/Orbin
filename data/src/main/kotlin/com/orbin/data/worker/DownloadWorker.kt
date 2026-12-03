@@ -105,7 +105,7 @@ class DownloadWorker
                             }
                         }
                         is DownloadFetchResult.Retry ->
-                            retryOrFail(id, fetched.retryAfterSeconds)
+                            retryOrFail(id, fetched.retryAfterSeconds, partial)
                         is DownloadFetchResult.Fail -> {
                             partial.delete()
                             dao.updateStatus(id, DownloadStatus.FAILED.name)
@@ -119,10 +119,12 @@ class DownloadWorker
                     retryOrFail(id, retryAfterSeconds = null)
                 } catch (e: IllegalArgumentException) {
                     Logger.e(tag = TAG) { "Invalid download request for id=$id (${e::class.simpleName})" }
+                    downloadPartialFile(context.filesDir, id).delete()
                     dao.updateStatus(id, DownloadStatus.FAILED.name)
                     Result.failure()
                 } catch (e: SecurityException) {
                     Logger.e(tag = TAG) { "Missing storage permission for download id=$id (${e::class.simpleName})" }
+                    downloadPartialFile(context.filesDir, id).delete()
                     dao.updateStatus(id, DownloadStatus.FAILED.name)
                     Result.failure()
                 }
@@ -131,13 +133,15 @@ class DownloadWorker
         private suspend fun retryOrFail(
             id: Long,
             retryAfterSeconds: Long?,
+            partial: File = downloadPartialFile(context.filesDir, id),
         ): Result {
             if (!DownloadAttempt.canRetry(runAttemptCount)) {
+                partial.delete()
                 dao.updateStatus(id, DownloadStatus.FAILED.name)
                 return Result.failure()
             }
             if (retryAfterSeconds != null && retryAfterSeconds > 0L) {
-                delay(retryAfterSeconds * MILLIS_PER_SECOND)
+                delay(retryAfterSeconds.coerceAtMost(MAX_RETRY_AFTER_SECONDS) * MILLIS_PER_SECOND)
             }
             return Result.retry()
         }
@@ -245,5 +249,6 @@ class DownloadWorker
             const val KEY_ID = "id"
             private const val MIME_OCTET_STREAM = "application/octet-stream"
             private const val MILLIS_PER_SECOND = 1_000L
+            private const val MAX_RETRY_AFTER_SECONDS = 30L
         }
     }

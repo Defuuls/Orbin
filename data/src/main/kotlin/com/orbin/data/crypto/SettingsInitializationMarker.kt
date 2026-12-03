@@ -33,5 +33,12 @@ internal object SettingsInitializationMarker {
             }.generateKey()
     }
 
+    @Synchronized
+    fun clear() {
+        val ks = keyStore()
+        if (ks.containsAlias(ALIAS)) ks.deleteEntry(ALIAS)
+        if (ks.containsAlias(LEGACY_LOCK_ALIAS)) ks.deleteEntry(LEGACY_LOCK_ALIAS)
+    }
+
     private fun keyStore(): KeyStore = KeyStore.getInstance(PROVIDER).apply { load(null) }
 }

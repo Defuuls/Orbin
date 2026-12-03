@@ -125,12 +125,12 @@ struct NativeRootView: View {
         }
     }
 
-    private var nativeDynamicTypeSize: DynamicTypeSize {
+    private var nativeDynamicTypeSize: DynamicTypeSize? {
         switch textSize {
         case "Small": return .small
         case "Large": return .large
         case "Extra Large": return .xLarge
-        default: return .medium
+        default: return nil
         }
     }
 
@@ -177,7 +177,7 @@ struct NativeRootView: View {
         }
         .preferredColorScheme(nativeColorScheme)
         .tint(nativeAccentColor)
-        .dynamicTypeSize(nativeDynamicTypeSize)
+        .modifier(OptionalDynamicTypeSize(size: nativeDynamicTypeSize))
         .background { keyboardShortcuts }
         .onAppear {
             guard !didStartInitialLoad else { return }
@@ -856,35 +856,36 @@ private struct NativeFeedListView: View {
                         spacing: 12
                     ) {
                         ForEach(posts) { post in
-                            feedCard(post)
-                                .padding(12)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(
-                                            selectedPostId?.wrappedValue == post.id ?
-                                                Color.accentColor.opacity(0.12) :
-                                                Color(uiColor: .secondarySystemGroupedBackground)
-                                        )
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .stroke(
-                                            selectedPostId?.wrappedValue == post.id ?
-                                                Color.accentColor : Color.clear,
-                                            lineWidth: 2
-                                        )
-                                )
-                                .contentShape(Rectangle())
-                                .onTapGesture {
-                                    selectedPostId?.wrappedValue = post.id
+                            Button {
+                                selectedPostId?.wrappedValue = post.id
+                            } label: {
+                                feedCard(post)
+                                    .padding(12)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                            .fill(
+                                                selectedPostId?.wrappedValue == post.id ?
+                                                    Color.accentColor.opacity(0.12) :
+                                                    Color(uiColor: .secondarySystemGroupedBackground)
+                                            )
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                            .stroke(
+                                                selectedPostId?.wrappedValue == post.id ?
+                                                    Color.accentColor : Color.clear,
+                                                lineWidth: 2
+                                            )
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                NativeContextMenuItems(isReply: false, hasMedia: false) {
+                                    onExecuteAction(post.id, $0)
                                 }
-                                .contextMenu {
-                                    NativeContextMenuItems(isReply: false, hasMedia: false) {
-                                        onExecuteAction(post.id, $0)
-                                    }
-                                } preview: {
-                                    NativeFeedPreview(post: post)
-                                }
+                            } preview: {
+                                NativeFeedPreview(post: post)
+                            }
                         }
                     }
                     .padding(12)
@@ -966,6 +967,7 @@ private struct NativeFeedListView: View {
                 } label: {
                     Image(systemName: "arrow.up.arrow.down")
                 }
+                .accessibilityLabel("Sort")
 
                 Menu {
                     Button {
@@ -982,6 +984,7 @@ private struct NativeFeedListView: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
+                .accessibilityLabel("More options")
             }
         }
     }
@@ -1080,8 +1083,12 @@ private struct NativeFeedListView: View {
                     Spacer()
                     Image(systemName: post.isSaved ? "bookmark.fill" : "bookmark")
                         .foregroundStyle(post.isSaved ? .orange : .secondary)
+                        .accessibilityLabel(post.isSaved ? "Saved" : "")
+                        .accessibilityHidden(!post.isSaved)
                     Image(systemName: post.isWatched ? "eye.fill" : "eye")
                         .foregroundStyle(post.isWatched ? Color.accentColor : .secondary)
+                        .accessibilityLabel(post.isWatched ? "Watched" : "")
+                        .accessibilityHidden(!post.isWatched)
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -1129,7 +1136,7 @@ private struct NativeSettingsView: View {
 
             Section {
                 NavigationLink {
-                    gesturesSettingsPage
+                    gesturesSettingsPage.id(revision)
                 } label: {
                     nativeSettingLabel("Gestures", icon: "hand.draw.fill", color: .blue)
                 }
@@ -1236,10 +1243,17 @@ private struct NativeSettingsView: View {
         List {
             ForEach(["Default", "Dark", "Minimal"], id: \.self) { icon in
                 Button {
-                    appIcon = icon
                     if UIApplication.shared.supportsAlternateIcons {
                         let name = icon == "Default" ? nil : icon
-                        UIApplication.shared.setAlternateIconName(name) { _ in }
+                        UIApplication.shared.setAlternateIconName(name) { error in
+                            if error == nil {
+                                DispatchQueue.main.async {
+                                    appIcon = icon
+                                }
+                            }
+                        }
+                    } else {
+                        appIcon = icon
                     }
                 } label: {
                     HStack {
@@ -1359,6 +1373,7 @@ struct NativeJumpBarSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let _ = revision
         let entries = NativeJumpController.shared.jumpBarEntries(query: query)
         NavigationStack {
             List(entries, id: \.id) { entry in
@@ -1519,5 +1534,18 @@ struct NativeLoadStatus: View {
         }
         .padding(32)
         .frame(maxWidth: 480)
+    }
+}
+
+private struct OptionalDynamicTypeSize: ViewModifier {
+    let size: DynamicTypeSize?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let size {
+            content.dynamicTypeSize(size)
+        } else {
+            content
+        }
     }
 }

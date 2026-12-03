@@ -12,6 +12,8 @@ import platform.Foundation.NSUserDefaults
  * Swift bridge for the native interface's Settings tab: publishes every shared setting as
  * [NativeSettingSection]s and writes changes through the same store the full Orbin settings use.
  */
+private const val DISARM_TIMEOUT_MS = 4_000L
+
 object NativeSettingsController {
     private val reader by lazy {
         ReaderSettings(
@@ -57,6 +59,7 @@ object NativeSettingsController {
     private var job: Job? = null
     private var appearanceJob: Job? = null
     private var displayJob: Job? = null
+    private var disarmJob: Job? = null
 
     /** Calls [onChange] now and after every settings change until [stopObserving]. */
     fun observe(onChange: (List<NativeSettingSection>) -> Unit) {
@@ -130,24 +133,41 @@ object NativeSettingsController {
     fun stopObserving() {
         job?.cancel()
         job = null
+        disarmJob?.cancel()
+        disarmJob = null
         listener = null
         actions.disarm()
     }
 
     fun toggle(id: String) {
         val settings = latest ?: return
+        val wasArmed = actions.clearArmed || actions.cloudDeleteArmed
         if (actions.activate(id, settings, latestCloudSync)) {
-            if (id == SettingIds.CLEAR_ACTIVITY && !actions.clearArmed) {
-                NSUserDefaults.standardUserDefaults.removeObjectForKey("orbin.native.hiddenThreads")
-                NSUserDefaults.standardUserDefaults.removeObjectForKey("orbin.native.selectedThreadId")
-                NativeUiThreads.clear()
-                platform.Foundation.NSNotificationCenter.defaultCenter.postNotificationName(
-                    "OrbinClearNativeCaches",
-                    `object` = null,
-                )
-                AppGraph.scope.launch { clearNativeVideoCache() }
+            val isNowArmed = actions.clearArmed || actions.cloudDeleteArmed
+            if (isNowArmed) {
+                disarmJob?.cancel()
+                disarmJob =
+                    AppGraph.scope.launch {
+                        kotlinx.coroutines.delay(DISARM_TIMEOUT_MS)
+                        actions.disarm()
+                        publish()
+                    }
+                Haptics.light()
+            } else {
+                disarmJob?.cancel()
+                disarmJob = null
+                if (id == SettingIds.CLEAR_ACTIVITY) {
+                    NSUserDefaults.standardUserDefaults.removeObjectForKey("orbin.native.hiddenThreads")
+                    NSUserDefaults.standardUserDefaults.removeObjectForKey("orbin.native.selectedThreadId")
+                    NativeUiThreads.clear()
+                    platform.Foundation.NSNotificationCenter.defaultCenter.postNotificationName(
+                        "OrbinClearNativeCaches",
+                        `object` = null,
+                    )
+                    AppGraph.scope.launch { clearNativeVideoCache() }
+                }
+                if (wasArmed) Haptics.success() else Haptics.light()
             }
-            Haptics.light()
             publish()
         }
     }

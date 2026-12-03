@@ -159,8 +159,10 @@ private final class AppLockModel: ObservableObject {
 
     var covered: Bool { locked || obscured }
 
+    private var cancelObserver: (() -> Void)?
+
     init() {
-        MainViewControllerKt.observeAppLock { [weak self] state in
+        cancelObserver = MainViewControllerKt.observeAppLock { [weak self] state in
             let locked = state.locked
             let obscured = state.obscured
             let unlocking = state.unlocking
@@ -173,6 +175,10 @@ private final class AppLockModel: ObservableObject {
                 self.message = message
             }
         }
+    }
+
+    deinit {
+        cancelObserver?()
     }
 
     func unlock() {

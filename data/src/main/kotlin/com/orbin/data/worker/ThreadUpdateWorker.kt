@@ -40,6 +40,9 @@ class ThreadUpdateWorker
             if (watched.isEmpty()) return Result.success()
 
             val permits = Semaphore(MAX_PARALLEL_REFRESHES)
+            val transientFailure =
+                java.util.concurrent.atomic
+                    .AtomicBoolean(false)
             coroutineScope {
                 watched
                     .map { bookmark ->
@@ -76,13 +79,19 @@ class ThreadUpdateWorker
                                                 bookmark.latestReplyCount,
                                                 isThreadDead = true,
                                             )
+                                        } else if (
+                                            error is DataError.Offline ||
+                                            error is DataError.Timeout ||
+                                            error is DataError.Server
+                                        ) {
+                                            transientFailure.set(true)
                                         }
                                     }
                             }
                         }
                     }.awaitAll()
             }
-            return Result.success()
+            return if (transientFailure.get()) Result.retry() else Result.success()
         }
 
         private companion object {

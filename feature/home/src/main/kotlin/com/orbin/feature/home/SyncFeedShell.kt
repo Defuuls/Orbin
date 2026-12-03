@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -113,15 +114,37 @@ fun SyncFeedShell(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     // An open drawer always closes on Back; with the option on, Back on Home opens it first.
     var showExitConfirm by remember { mutableStateOf(false) }
+    var drawerOpenedByBack by remember { mutableStateOf(false) }
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
-    BackHandler(enabled = backOpensDrawer && drawerState.isClosed) { scope.launch { drawerState.open() } }
-    BackHandler(enabled = confirmExit && drawerState.isClosed && !backOpensDrawer) {
+    BackHandler(enabled = backOpensDrawer && drawerState.isClosed && !drawerOpenedByBack) {
+        drawerOpenedByBack = true
+        scope.launch { drawerState.open() }
+    }
+    BackHandler(enabled = confirmExit && drawerState.isClosed && (!backOpensDrawer || drawerOpenedByBack)) {
         showExitConfirm = true
     }
     var showMoreSheet by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
     val pagerState = rememberPagerState(pageCount = { items.size })
+    var lastViewMode by remember { mutableStateOf(viewMode) }
+    LaunchedEffect(viewMode) {
+        val prev = lastViewMode
+        if (prev != viewMode && items.isNotEmpty()) {
+            val idx =
+                when (prev) {
+                    SyncViewMode.SLIDES -> pagerState.currentPage
+                    SyncViewMode.SMALLER_CARDS -> gridState.firstVisibleItemIndex
+                    else -> listState.firstVisibleItemIndex
+                }.coerceIn(0, items.lastIndex)
+            when (viewMode) {
+                SyncViewMode.SLIDES -> pagerState.scrollToPage(idx)
+                SyncViewMode.SMALLER_CARDS -> gridState.scrollToItem(idx)
+                else -> listState.scrollToItem(idx)
+            }
+            lastViewMode = viewMode
+        }
+    }
 
     val scrollToTop: () -> Unit = {
         scope.launch {
