@@ -1011,7 +1011,7 @@ private struct NativeFeedListView: View {
                 .accessibilityLabel("Sort")
 
                 Menu {
-                    Menu("View Mode") {
+                    Section("View Mode") {
                         ForEach(NativeFeedDisplayMode.allCases, id: \.self) { mode in
                             Button {
                                 setDisplayMode(mode)
