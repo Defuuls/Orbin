@@ -31,9 +31,10 @@ import platform.Foundation.NSUserDomainMask
 internal object AppGraph {
     private val exceptionHandler =
         kotlinx.coroutines.CoroutineExceptionHandler { _, error ->
-            co.touchlab.kermit.Logger.e(tag = "AppGraph") {
-                "Unhandled coroutine failure (${error::class.simpleName})"
-            }
+            platform.Foundation.NSLog(
+                "AppGraph: Unhandled coroutine failure (%@)",
+                error::class.simpleName ?: "Throwable",
+            )
         }
 
     val scope =
