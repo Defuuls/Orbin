@@ -295,23 +295,25 @@ fun ThreadScreen(
     val readingFilter = readingController?.filter ?: ThreadPostFilter.ALL
     val openingPost = allPosts.firstOrNull()
     val displayedPosts =
-        detailPost?.let { root ->
-            allPosts
-                .distinctBy { it.id }
-                .filter { post ->
-                    if (detailById) post.posterId == root.posterId else post.id in root.descendantIds
-                }.map {
-                    if (detailById) {
-                        it.copy(
-                            depth = 0,
-                            hiddenReason = null,
-                            preview = false,
-                        )
-                    } else {
-                        it.copy(depth = 0)
+        remember(detailPost, detailById, allPosts, posts, readingFilter, openingPost) {
+            detailPost?.let { root ->
+                allPosts
+                    .distinctBy { it.id }
+                    .filter { post ->
+                        if (detailById) post.posterId == root.posterId else post.id in root.descendantIds
+                    }.map {
+                        if (detailById) {
+                            it.copy(
+                                depth = 0,
+                                hiddenReason = null,
+                                preview = false,
+                            )
+                        } else {
+                            it.copy(depth = 0)
+                        }
                     }
-                }
-        } ?: posts.filteredForReading(readingFilter, openingPost)
+            } ?: posts.filteredForReading(readingFilter, openingPost)
+        }
     val detailState = rememberLazyListState()
     val colors = reader
     val rootState = listState ?: rememberLazyListState()
@@ -1390,21 +1392,23 @@ private fun PostHeader(
 ) {
     val colors = reader
     val author =
-        if (listOf(
-                post.posterName,
-                post.posterTripcode,
-                post.posterCountry,
-                post.posterCapcode,
-            ).any { !it.isNullOrBlank() }
-        ) {
-            listOfNotNull(
-                post.posterName,
-                post.posterTripcode,
-                post.posterCapcode,
-                post.posterCountry,
-            ).filter(String::isNotBlank).joinToString(" · ")
-        } else {
-            post.author
+        remember(post.posterName, post.posterTripcode, post.posterCountry, post.posterCapcode, post.author) {
+            if (listOf(
+                    post.posterName,
+                    post.posterTripcode,
+                    post.posterCountry,
+                    post.posterCapcode,
+                ).any { !it.isNullOrBlank() }
+            ) {
+                listOfNotNull(
+                    post.posterName,
+                    post.posterTripcode,
+                    post.posterCapcode,
+                    post.posterCountry,
+                ).filter(String::isNotBlank).joinToString(" · ")
+            } else {
+                post.author
+            }
         }
     val expandLabel = stringResource(Res.string.next_post_expand)
     val collapseLabel = stringResource(Res.string.next_post_collapse)

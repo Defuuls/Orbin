@@ -58,11 +58,13 @@ import com.orbin.uinext.screens.ThreadCollectionStatus
 import com.orbin.uisync.components.SyncDestination
 import com.orbin.uisync.components.SyncScaffold
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -168,7 +170,8 @@ internal class ThreadCollectionsViewModel
                                 )
                             },
                 )
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+            }.flowOn(Dispatchers.Default)
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
         fun refresh(force: Boolean = false) {
             viewModelScope.launch { statuses.refreshAll(force) }

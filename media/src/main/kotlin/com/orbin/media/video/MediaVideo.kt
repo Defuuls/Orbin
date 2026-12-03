@@ -272,7 +272,7 @@ class MediaVideo private constructor(
         progressJob =
             scope.launch {
                 while (true) {
-                    if (!scrubbing) {
+                    if (!scrubbing && _isPlaying.value) {
                         _positionMs.value = player.currentPosition.coerceAtLeast(0L)
                     }
                     delay(PROGRESS_POLL_INTERVAL_MS)
@@ -280,8 +280,12 @@ class MediaVideo private constructor(
             }
 
         scope.launch {
-            val resolvedUri = if (source.startsWith("http")) server.source(source) else source
-            if (lease !== newLease) return@launch
+            val isHttp = source.startsWith("http")
+            val resolvedUri = if (isHttp) server.source(source) else source
+            if (lease !== newLease) {
+                if (isHttp) server.unwatch(source)
+                return@launch
+            }
             player.setMediaItem(MediaItem.fromUri(resolvedUri))
             if (resumeAtMs > 0L) {
                 player.seekTo(resumeAtMs)

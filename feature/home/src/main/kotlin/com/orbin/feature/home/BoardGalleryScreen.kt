@@ -25,7 +25,6 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -191,7 +190,7 @@ fun BoardGalleryScreen(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(viewModel.sites, key = { it.id }) { site ->
+                        items(viewModel.sites, key = { it.id }, contentType = { "site-chip" }) { site ->
                             FilterChip(
                                 selected = site.id == providerId,
                                 onClick = { viewModel.selectSite(site.id) },
@@ -241,15 +240,23 @@ fun BoardGalleryScreen(
                         contentPadding = PaddingValues(vertical = 6.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(visibleBoards, key = { "$providerId:${it.id.value}" }) { board ->
+                        items(
+                            visibleBoards,
+                            key = { "$providerId:${it.id.value}" },
+                            contentType = { "board-card" },
+                        ) { board ->
                             val isFollowed = followed.contains(providerId, board.id.value)
                             val isFavorite = favorites.contains(providerId, board.id.value)
-                            ElevatedCard(
+                            androidx.compose.material3.Card(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
                                         .clickable { openBoard(board) },
                                 shape = RoundedCornerShape(16.dp),
+                                colors =
+                                    androidx.compose.material3.CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    ),
                             ) {
                                 Row(
                                     modifier =

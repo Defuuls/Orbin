@@ -41,9 +41,6 @@ object ImageLoaderModule {
         val memoryCachePercent =
             if (activityManager.isLowRamDevice) LOW_RAM_MEMORY_CACHE_PERCENT else MEMORY_CACHE_PERCENT
 
-        val legacyCache = context.cacheDir.resolve("image_cache")
-        check(!legacyCache.exists() || legacyCache.deleteRecursively()) { "Could not retire legacy image cache" }
-
         return ImageLoader
             .Builder(context)
             .components {

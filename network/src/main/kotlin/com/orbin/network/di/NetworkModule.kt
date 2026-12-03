@@ -1,6 +1,5 @@
 package com.orbin.network.di
 
-import android.content.Context
 import com.orbin.network.DohFallbackTracker
 import com.orbin.network.MediaResponseCache
 import com.orbin.network.NetworkConfigProvider
@@ -15,13 +14,11 @@ import com.orbin.network.ktor.orbinHttpClient
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
-import java.io.File
 import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
 import javax.inject.Singleton
@@ -52,7 +49,6 @@ object NetworkModule {
     @Singleton
     @BaseOkHttp
     fun providesOkHttpClient(
-        @ApplicationContext context: Context,
         configProvider: NetworkConfigProvider,
         dohFallbackTracker: DohFallbackTracker,
         mediaCache: MediaResponseCache,
@@ -75,10 +71,6 @@ object NetworkModule {
                         okhttp3.ConnectionSpec.MODERN_TLS,
                     ),
                 ).build()
-
-        // Browsing responses must not duplicate encrypted history in a plaintext disk cache.
-        val legacyCache = File(context.cacheDir, "http-cache")
-        check(!legacyCache.exists() || legacyCache.deleteRecursively()) { "Could not retire legacy HTTP cache" }
 
         // Always negotiate modern TLS. Cleartext is intentionally absent from the connection
         // specs so HTTPS-only remains a hard privacy boundary.

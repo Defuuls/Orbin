@@ -137,8 +137,7 @@ object VideoPlayers {
             }
         if (removed) {
             runCatching {
-                lease.player.stop()
-                lease.player.release()
+                OffFrameRelease.Main.retire(lease.player)
             }
             notifyAvailability()
         }
@@ -209,8 +208,7 @@ class VideoLease internal constructor(
         val retire = {
             runCatching { onEvicted() }
             runCatching {
-                player.stop()
-                player.release()
+                OffFrameRelease.Main.retire(player)
             }
             Unit
         }

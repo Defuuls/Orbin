@@ -41,6 +41,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -167,7 +168,10 @@ fun SettingsScreen(
     var initialTarget by rememberSaveable { mutableStateOf(expandedId) }
     val choice = allRows.firstOrNull { it.id == choiceId }
     val fullPageChoice = choice?.takeIf { it.id == "playbackScope" || it.options.size > 8 }
-    val localizedGroups = sections.map { (id, rows) -> labels.getValue(id) to rows }
+    val localizedGroups =
+        remember(sections, labels) {
+            sections.map { (id, rows) -> labels.getValue(id) to rows }
+        }
     // Keep the platform's original headings searchable as well as the visible section names.
     val visibleSections =
         remember(groups, localizedGroups, query) {
@@ -185,9 +189,11 @@ fun SettingsScreen(
             }
         }
     val visibleIds =
-        SETTINGS_SECTION_ORDER.filter { id ->
-            id in visibleSections ||
-                (query.isBlank() && onNavigate != null && settingsSectionDestinations(id).isNotEmpty())
+        remember(visibleSections, query, onNavigate) {
+            SETTINGS_SECTION_ORDER.filter { id ->
+                id in visibleSections ||
+                    (query.isBlank() && onNavigate != null && settingsSectionDestinations(id).isNotEmpty())
+            }
         }
     LaunchedEffect(initialTarget, sections) {
         val target = initialTarget ?: return@LaunchedEffect
@@ -218,6 +224,9 @@ fun SettingsScreen(
     val contact = allRows.firstOrNull { it.id == "contact" && it.kind == SettingKind.ACTION }
     val colors = settingsStyle
     val currentState = if (searchVisible) searchState else rootState
+    val scrolled by remember(currentState) {
+        derivedStateOf { currentState.firstVisibleItemIndex > 0 || currentState.firstVisibleItemScrollOffset > 6 }
+    }
     val searchFocus = remember { FocusRequester() }
     val title = fullPageChoice?.label ?: stringResource(Res.string.reader_settings_title)
     Column(
@@ -252,7 +261,7 @@ fun SettingsScreen(
                 } else {
                     null
                 },
-            scrolled = currentState.firstVisibleItemIndex > 0 || currentState.firstVisibleItemScrollOffset > 6,
+            scrolled = scrolled,
         )
         Box(
             Modifier

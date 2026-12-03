@@ -9,6 +9,7 @@ import coil3.request.CachePolicy
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.size.Precision
+import coil3.size.Size
 import com.orbin.core.common.dispatchers.Dispatcher
 import com.orbin.core.common.dispatchers.OrbinDispatcher
 import com.orbin.core.model.MediaAttachment
@@ -138,9 +139,9 @@ class MediaPreloader
                 ImageRequest
                     .Builder(context)
                     .data(url)
+                    .size(Size(MAX_PRELOAD_PX, MAX_PRELOAD_PX))
                     .precision(Precision.INEXACT)
                     .memoryCachePolicy(CachePolicy.ENABLED)
-                    .diskCachePolicy(CachePolicy.ENABLED)
                     .build()
             runCatching { imageLoader.execute(request) }
                 .onSuccess { result ->
@@ -188,6 +189,7 @@ class MediaPreloader
         private companion object {
             const val TAG = "OrbinMediaPreloader"
             const val MAX_TRACKED_URLS = 512
+            const val MAX_PRELOAD_PX = 1080
         }
     }
 
