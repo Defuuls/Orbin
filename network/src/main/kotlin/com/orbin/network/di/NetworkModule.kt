@@ -21,7 +21,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
-import java.io.File
 import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
 import javax.inject.Singleton
@@ -75,10 +74,6 @@ object NetworkModule {
                         okhttp3.ConnectionSpec.MODERN_TLS,
                     ),
                 ).build()
-
-        // Browsing responses must not duplicate encrypted history in a plaintext disk cache.
-        val legacyCache = File(context.cacheDir, "http-cache")
-        check(!legacyCache.exists() || legacyCache.deleteRecursively()) { "Could not retire legacy HTTP cache" }
 
         // Always negotiate modern TLS. Cleartext is intentionally absent from the connection
         // specs so HTTPS-only remains a hard privacy boundary.

@@ -8,7 +8,11 @@ import coil3.size.Precision
 import coil3.size.Size
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * Prefetches images into Coil caches.
@@ -43,12 +47,15 @@ class ImagePreloader(
         val distinct = urls.filter { it.isNotBlank() }.distinct()
         if (distinct.isEmpty()) return null
         return scope.launch {
-            val disposables = distinct.map { url -> imageLoader.enqueue(buildRequest(url, maxDimensionPx)) }
-            try {
-                disposables.forEach { it.job.await() }
-            } finally {
-                disposables.forEach { it.dispose() }
-            }
+            val semaphore = Semaphore(MAX_PREFETCH_CONCURRENCY)
+            distinct
+                .map { url ->
+                    async {
+                        semaphore.withPermit {
+                            imageLoader.execute(buildRequest(url, maxDimensionPx))
+                        }
+                    }
+                }.awaitAll()
         }
     }
 
@@ -62,7 +69,6 @@ class ImagePreloader(
                 .data(url)
                 .precision(Precision.INEXACT)
                 .memoryCachePolicy(CachePolicy.ENABLED)
-                .diskCachePolicy(CachePolicy.ENABLED)
         if (maxDimensionPx != null && maxDimensionPx > 0) {
             builder.size(Size(maxDimensionPx, maxDimensionPx))
         }
@@ -71,5 +77,6 @@ class ImagePreloader(
 
     private companion object {
         const val DEFAULT_PREFETCH_MAX_PX = 720
+        const val MAX_PREFETCH_CONCURRENCY = 3
     }
 }

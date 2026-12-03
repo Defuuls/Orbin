@@ -30,7 +30,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -285,7 +284,7 @@ internal fun SystemBarAppearance(
 ) {
     val activity = LocalView.current.context.findActivity() as? ComponentActivity ?: return
     val darkIcons = !next.dark && (readerBarVisible || !immersive)
-    SideEffect {
+    LaunchedEffect(activity, darkIcons) {
         val style =
             if (darkIcons) {
                 SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)

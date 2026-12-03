@@ -104,17 +104,17 @@ fun NextSettingsScreen(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri ?: return@rememberLauncherForActivityResult
             viewModel.importBackupArchive {
-                val staged = java.io.File.createTempFile("orbin-import-", ".archive", context.cacheDir)
-                var completed = false
-                try {
-                    withContext(Dispatchers.IO) {
+                withContext(Dispatchers.IO) {
+                    val staged = java.io.File.createTempFile("orbin-import-", ".archive", context.cacheDir)
+                    var completed = false
+                    try {
                         context.contentResolver.openInputStream(uri)?.use { input ->
                             staged.outputStream().use { output -> input.copyBackupArchiveTo(output) }
                         } ?: error("Could not open the selected file for reading")
+                        staged.absolutePath.also { completed = true }
+                    } finally {
+                        if (!completed) staged.delete()
                     }
-                    staged.absolutePath.also { completed = true }
-                } finally {
-                    if (!completed) staged.delete()
                 }
             }
         }
@@ -176,11 +176,23 @@ fun NextSettingsScreen(
             )
         }
 
+    val versionName = remember(context) { appVersionName(context) }
+    val allGroups =
+        remember(
+            model.groups,
+            settings.playbackPreferences,
+            settings.openThreadComments,
+            playbackScopes,
+            playbackScope,
+        ) {
+            model.groups + ("Playback" to playbackRows(settings, playbackScopes, playbackScope))
+        }
+
     com.orbin.uisync.theme.ReaderTheme {
         SettingsScreen(
-            subtitle = appVersionName(context),
+            subtitle = versionName,
             bottomBar = bottomBar,
-            groups = model.groups + ("Playback" to playbackRows(settings, playbackScopes, playbackScope)),
+            groups = allGroups,
             onBack = onBack,
             onNavigate = onNavigate,
             enabledSiteCount = viewModel.providers.size,

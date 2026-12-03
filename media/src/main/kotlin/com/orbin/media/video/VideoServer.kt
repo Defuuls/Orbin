@@ -660,6 +660,8 @@ class VideoServer internal constructor(
                 raf.seek(writePos)
                 val buffer = ByteArray(STREAM_BUFFER_BYTES)
                 val stream = body.byteStream()
+                var lastProgressBytes = writePos
+                var lastProgressAtMs = System.currentTimeMillis()
                 while (!cancelled && !paused) {
                     val count = stream.read(buffer)
                     if (count < 0) break
@@ -672,12 +674,21 @@ class VideoServer internal constructor(
                             }
                             dataLock.notifyAll()
                         }
-                        publishProgress()
+                        val now = System.currentTimeMillis()
+                        if (writePos - lastProgressBytes >= PROGRESS_BYTE_STEP ||
+                            now - lastProgressAtMs >= PROGRESS_TIME_STEP_MS
+                        ) {
+                            lastProgressBytes = writePos
+                            lastProgressAtMs = now
+                            publishProgress()
+                        }
                     }
                 }
+                publishProgress()
             }
             if (totalLength < 0L && !paused && !cancelled) {
                 totalLength = sequentialEnd
+                publishProgress()
             }
         }
 
@@ -1090,6 +1101,8 @@ private fun readHttpLine(input: InputStream): HttpLine {
 internal const val MAX_REQUEST_LINE_BYTES = 8 * 1024
 internal const val MAX_REQUEST_HEADERS = 64
 private const val ACCESS_TOKEN_BYTES = 16
+private const val PROGRESS_BYTE_STEP = 256 * 1024L
+private const val PROGRESS_TIME_STEP_MS = 100L
 
 private fun randomAccessToken(): String =
     ByteArray(ACCESS_TOKEN_BYTES)
