@@ -21,10 +21,12 @@ import com.orbin.uinext.components.NextPlatform
 import com.orbin.uinext.components.NextTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSData
 import platform.Foundation.NSURL
@@ -106,7 +108,7 @@ object NativeUiMedia {
     ): NativeUiTask {
         val safe = LinkPolicy.sanitize(url)
         val job =
-            AppGraph.scope.launch {
+            AppGraph.scope.launch(Dispatchers.IO) {
                 val data =
                     safe?.let {
                         try {
@@ -119,7 +121,7 @@ object NativeUiMedia {
                             null
                         }
                     }
-                launch(Dispatchers.Main) { onResult(data) }
+                withContext(Dispatchers.Main) { onResult(data) }
             }
         return NativeUiTask(job)
     }

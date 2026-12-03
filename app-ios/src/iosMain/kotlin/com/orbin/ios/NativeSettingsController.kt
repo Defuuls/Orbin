@@ -3,6 +3,8 @@ package com.orbin.ios
 import com.orbin.core.model.AppSettings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import platform.Foundation.NSUserDefaults
 
@@ -84,13 +86,12 @@ object NativeSettingsController {
         appearanceJob?.cancel()
         appearanceJob =
             AppGraph.scope.launch {
-                AppGraph.settingsStore.settings.collect { settings ->
-                    appearanceListener?.invoke(
-                        settings.themeMode.name,
-                        settings.amoled,
-                        settings.accentTheme.name,
-                    )
-                }
+                AppGraph.settingsStore.settings
+                    .map { Triple(it.themeMode.name, it.amoled, it.accentTheme.name) }
+                    .distinctUntilChanged()
+                    .collect { (themeMode, amoled, accentTheme) ->
+                        appearanceListener?.invoke(themeMode, amoled, accentTheme)
+                    }
             }
     }
 
@@ -100,14 +101,18 @@ object NativeSettingsController {
         displayJob?.cancel()
         displayJob =
             AppGraph.scope.launch {
-                AppGraph.settingsStore.settings.collect { settings ->
-                    displayListener?.invoke(
-                        settings.iosCompactPosts,
-                        settings.iosLargeCards,
-                        settings.iosCommentTheme,
-                        settings.iosTextSize,
-                    )
-                }
+                AppGraph.settingsStore.settings
+                    .map {
+                        (it.iosCompactPosts to it.iosLargeCards) to (it.iosCommentTheme to it.iosTextSize)
+                    }.distinctUntilChanged()
+                    .collect { (flags, strings) ->
+                        displayListener?.invoke(
+                            flags.first,
+                            flags.second,
+                            strings.first,
+                            strings.second,
+                        )
+                    }
             }
     }
 

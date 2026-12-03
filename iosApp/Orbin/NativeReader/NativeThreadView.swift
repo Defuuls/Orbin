@@ -76,9 +76,15 @@ struct NativeThreadView: View {
     @State private var hiddenPostIds: Set<Int64> = []
     @State private var inThreadSearch: String = ""
     @State private var previewQuotedPost: NativePostNode?
+    @State private var isLoading: Bool = false
+    @State private var pendingJumpPostId: Int64?
+    @State private var cachedVisiblePosts: [(post: NativePostNode, hiddenChildren: Int)] = []
+    @State private var unreadCount: Int = 0
+    @State private var firstUnreadId: Int64?
+    @State private var firstMedia: (url: URL, isVideo: Bool)?
     @Environment(\.dismiss) private var dismiss
 
-    private var visiblePosts: [(post: NativePostNode, hiddenChildren: Int)] {
+    private func recomputeDerived() {
         var result: [(NativePostNode, Int)] = []
         var skipDepth: Int?
         var hiddenCount = 0
@@ -113,26 +119,49 @@ struct NativeThreadView: View {
         if skipDepth != nil, let parentIdx = lastParentIndex {
             result[parentIdx].1 = hiddenCount
         }
-        return result
+        cachedVisiblePosts = result
+
+        var unread = 0
+        var firstUnread: Int64?
+        var media: (url: URL, isVideo: Bool)?
+        for post in posts {
+            if post.isUnread && !post.isOP {
+                unread += 1
+                if firstUnread == nil { firstUnread = post.id }
+            }
+            if media == nil, let raw = post.mediaUrl, let url = URL(string: raw) {
+                media = (url, post.isVideo)
+            }
+        }
+        unreadCount = unread
+        firstUnreadId = firstUnread
+        firstMedia = media
     }
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             ScrollViewReader { proxy in
                 List {
-                    let unreadReplies = posts.filter { $0.isUnread && !$0.isOP }
-                    if !unreadReplies.isEmpty && inThreadSearch.isEmpty {
+                    if isLoading && posts.isEmpty {
+                        HStack {
+                            Spacer()
+                            ProgressView("Loading thread\u{2026}")
+                                .padding(.vertical, 32)
+                            Spacer()
+                        }
+                        .listRowSeparator(.hidden)
+                    }
+
+                    if unreadCount > 0, let firstUnread = firstUnreadId, inThreadSearch.isEmpty {
                         Section {
                             Button {
-                                if let firstUnread = unreadReplies.first {
-                                    scrollTracker.jumpCursor = firstUnread.id
-                                    withAnimation { proxy.scrollTo(firstUnread.id, anchor: .top) }
-                                }
+                                scrollTracker.jumpCursor = firstUnread
+                                withAnimation { proxy.scrollTo(firstUnread, anchor: .top) }
                             } label: {
                                 HStack {
                                     Image(systemName: "sparkles")
                                         .foregroundStyle(.orange)
-                                    Text("\(unreadReplies.count) new \(unreadReplies.count == 1 ? "reply" : "replies")")
+                                    Text("\(unreadCount) new \(unreadCount == 1 ? "reply" : "replies")")
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(.primary)
                                     Spacer()
@@ -145,27 +174,60 @@ struct NativeThreadView: View {
                         }
                     }
 
-                    ForEach(visiblePosts, id: \.post.id) { entry in
+                    ForEach(cachedVisiblePosts, id: \.post.id) { entry in
                         NativePostRow(
                             post: entry.post,
                             hiddenChildren: entry.hiddenChildren,
                             theme: commentTheme,
                             onToggleCollapse: { toggleCollapse(postId: entry.post.id) },
-                            onSelectText: { selectedTextForCopy = entry.post.body },
                             onOpenMedia: { url, isVideo in
                                 openMedia(url: url, isVideo: isVideo)
                             }
                         )
-                        .id(entry.post.id)
                         .onAppear { scrollTracker.onScreenPostIds.insert(entry.post.id) }
                         .onDisappear { scrollTracker.onScreenPostIds.remove(entry.post.id) }
                         .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
-                        .modifier(NativeRowSwipe(isReply: !entry.post.isOP, inThread: true) {
-                            perform($0.name, on: entry.post)
-                        })
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            if !entry.post.isOP {
+                                Button {
+                                    perform("COLLAPSE", on: entry.post)
+                                } label: {
+                                    Label(entry.hiddenChildren > 0 ? "Expand" : "Collapse", systemImage: "arrow.up.and.down")
+                                }
+                                .tint(.indigo)
+
+                                Button(role: .destructive) {
+                                    perform("HIDE", on: entry.post)
+                                } label: {
+                                    Label("Hide", systemImage: "eye.slash")
+                                }
+                            }
+                        }
+                        .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                            Button {
+                                perform("SAVE", on: entry.post)
+                            } label: {
+                                Label("Bookmark", systemImage: "bookmark")
+                            }
+                            .tint(.orange)
+
+                            Button {
+                                perform("WATCH", on: entry.post)
+                            } label: {
+                                Label("Watch", systemImage: "eye")
+                            }
+                            .tint(.blue)
+                        }
                         .contextMenu {
                             NativeContextMenuItems(isReply: !entry.post.isOP, hasMedia: entry.post.mediaUrl != nil) {
                                 perform($0.name, on: entry.post)
+                            }
+                            Divider()
+                            Button(entry.hiddenChildren > 0 ? "Expand Branch" : "Collapse Branch", systemImage: "arrow.up.and.down") {
+                                toggleCollapse(postId: entry.post.id)
+                            }
+                            Button("Copy Full Post", systemImage: "doc.on.doc") {
+                                nativeCopyLocalOnly(entry.post.body)
                             }
                         } preview: {
                             NativeReplyPreview(post: entry.post)
@@ -174,12 +236,15 @@ struct NativeThreadView: View {
                 }
                 .listStyle(.plain)
                 .nativeStatusBarReturn()
+                .onChange(of: pendingJumpPostId) { target in
+                    guard let target else { return }
+                    withAnimation { proxy.scrollTo(target, anchor: .top) }
+                    pendingJumpPostId = nil
+                }
                 .environment(\.openURL, OpenURLAction { url in
                     if url.scheme == NativeRichBody.quoteScheme, let target = Int64(url.host ?? "") {
                         if let found = posts.first(where: { $0.id == target }) {
                             previewQuotedPost = found
-                        } else if posts.contains(where: { $0.id == target }) {
-                            withAnimation { proxy.scrollTo(target, anchor: .top) }
                         }
                         return .handled
                     }
@@ -191,33 +256,89 @@ struct NativeThreadView: View {
                     return .discarded
                 })
 
-                NativeJumpButton(
-                    onNext: {
-                        if let next = nextTopLevelPostId() {
-                            scrollTracker.jumpCursor = next
-                            NativeReaderBridge.shared.triggerShortSwipeHaptic()
-                            withAnimation {
-                                proxy.scrollTo(next, anchor: .top)
+                if !posts.isEmpty {
+                    NativeJumpButton(
+                        onNext: {
+                            if let next = nextTopLevelPostId() {
+                                scrollTracker.jumpCursor = next
+                                NativeReaderBridge.shared.triggerShortSwipeHaptic()
+                                withAnimation {
+                                    proxy.scrollTo(next, anchor: .top)
+                                }
+                            }
+                        },
+                        onPrevious: {
+                            if let prev = previousTopLevelPostId() {
+                                scrollTracker.jumpCursor = prev
+                                NativeReaderBridge.shared.triggerLongSwipeHaptic()
+                                withAnimation {
+                                    proxy.scrollTo(prev, anchor: .top)
+                                }
                             }
                         }
-                    },
-                    onPrevious: {
-                        if let prev = previousTopLevelPostId() {
-                            scrollTracker.jumpCursor = prev
-                            NativeReaderBridge.shared.triggerLongSwipeHaptic()
-                            withAnimation {
-                                proxy.scrollTo(prev, anchor: .top)
-                            }
-                        }
-                    }
-                )
+                    )
+                }
             }
         }
         .nativeSwipeAnywhereBack(dismiss)
         .navigationTitle(threadTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button {
+                        NativeReaderController.shared.toggleWatch(
+                            providerId: providerId,
+                            boardCode: boardCode,
+                            threadId: threadId,
+                            title: threadTitle
+                        )
+                        NativeReaderBridge.shared.triggerActionCommittedHaptic()
+                    } label: {
+                        Label("Watch Thread", systemImage: "eye")
+                    }
+                    Button {
+                        NativeReaderController.shared.toggleBookmark(
+                            providerId: providerId,
+                            boardCode: boardCode,
+                            threadId: threadId,
+                            title: threadTitle
+                        )
+                        NativeReaderBridge.shared.triggerActionCommittedHaptic()
+                    } label: {
+                        Label("Bookmark Thread", systemImage: "bookmark")
+                    }
+                    if let firstMedia {
+                        Button {
+                            openMedia(url: firstMedia.url, isVideo: firstMedia.isVideo)
+                        } label: {
+                            Label("View Media", systemImage: "photo.on.rectangle")
+                        }
+                    }
+                    if let link = webUrl, let url = URL(string: link) {
+                        Divider()
+                        Button {
+                            nativePresentShare([threadTitle, url])
+                        } label: {
+                            Label("Share Thread", systemImage: "square.and.arrow.up")
+                        }
+                        Button {
+                            NativeUiLinks.shared.open(url: link)
+                        } label: {
+                            Label("Open in Browser", systemImage: "safari")
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+            }
+        }
         .onAppear {
-            if posts.isEmpty && threadId > 0 {
+            if !posts.isEmpty && cachedVisiblePosts.isEmpty {
+                recomputeDerived()
+            }
+            if posts.isEmpty && threadId > 0 && !isLoading {
+                isLoading = true
                 NativeReaderController.shared.loadThread(
                     providerId: providerId,
                     boardCode: boardCode,
@@ -241,11 +362,16 @@ struct NativeThreadView: View {
                         }
                         DispatchQueue.main.async {
                             posts = mapped
+                            isLoading = false
+                            recomputeDerived()
                         }
                     }
                 }
             }
         }
+        .onChange(of: collapsedPostIds) { _ in recomputeDerived() }
+        .onChange(of: hiddenPostIds) { _ in recomputeDerived() }
+        .onChange(of: inThreadSearch) { _ in recomputeDerived() }
         .fullScreenCover(item: $presentedMedia) { media in
             NativeMediaViewer(
                 items: media.items,
@@ -268,32 +394,49 @@ struct NativeThreadView: View {
         .searchable(text: $inThreadSearch, prompt: "Find in thread...")
         .sheet(item: $previewQuotedPost) { quoted in
             NavigationStack {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text(quoted.author)
-                            .font(.headline)
-                            .foregroundStyle(quoted.isOP ? Color.accentColor : Color.primary)
-                        if quoted.isOP {
-                            Text("OP")
-                                .font(.caption2.weight(.bold))
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
-                                .foregroundStyle(Color.accentColor)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 6) {
+                            Text(quoted.author)
+                                .font(.headline)
+                                .lineLimit(1)
+                                .foregroundStyle(quoted.isOP ? Color.accentColor : Color.primary)
+                            if quoted.isOP {
+                                Text("OP")
+                                    .font(.caption2.weight(.bold))
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(Capsule().fill(Color.accentColor.opacity(0.18)))
+                                    .foregroundStyle(Color.accentColor)
+                            }
+                            Spacer()
+                            Text(quoted.timeLabel)
+                                .font(.caption)
+                                .lineLimit(1)
+                                .foregroundStyle(.secondary)
                         }
-                        Spacer()
-                        Text(quoted.timeLabel)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Divider()
+                        Text(quoted.richBody.characters.isEmpty ? AttributedString(quoted.body) : quoted.richBody)
+                            .font(.body)
                     }
-                    Divider()
-                    Text(quoted.richBody)
-                        .font(.body)
-                    Spacer()
+                    .padding()
                 }
-                .padding()
                 .navigationTitle("No. \(quoted.id)")
                 .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Jump to Post") {
+                            let targetId = quoted.id
+                            previewQuotedPost = nil
+                            pendingJumpPostId = targetId
+                        }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") {
+                            previewQuotedPost = nil
+                        }
+                    }
+                }
             }
             .presentationDetents([.medium, .large])
         }
@@ -301,26 +444,26 @@ struct NativeThreadView: View {
 
     /// The previous top-level reply before the current row on screen.
     private func previousTopLevelPostId() -> Int64? {
-        let ids = visiblePosts.map(\.post.id)
+        let ids = cachedVisiblePosts.map(\.post.id)
         let topOnScreen = ids.firstIndex(where: { scrollTracker.onScreenPostIds.contains($0) }) ?? ids.count
         let lastJump = scrollTracker.jumpCursor.flatMap { cursor in
             scrollTracker.onScreenPostIds.contains(cursor) ? ids.firstIndex(of: cursor) : nil
         } ?? topOnScreen
         let current = min(topOnScreen, lastJump)
-        return visiblePosts.enumerated().reversed().first(where: {
+        return cachedVisiblePosts.enumerated().reversed().first(where: {
             $0.offset < current && $0.element.post.depth == 0
         })?.element.post.id
     }
 
     /// The first top-level reply after the top row on screen, or after the last jump if that is further down.
     private func nextTopLevelPostId() -> Int64? {
-        let ids = visiblePosts.map(\.post.id)
+        let ids = cachedVisiblePosts.map(\.post.id)
         let topOnScreen = ids.firstIndex(where: { scrollTracker.onScreenPostIds.contains($0) }) ?? -1
         let lastJump = scrollTracker.jumpCursor.flatMap { cursor in
             scrollTracker.onScreenPostIds.contains(cursor) ? ids.firstIndex(of: cursor) : nil
         } ?? -1
         let current = max(topOnScreen, lastJump)
-        return visiblePosts.enumerated().first(where: {
+        return cachedVisiblePosts.enumerated().first(where: {
             $0.offset > current && $0.element.post.depth == 0
         })?.element.post.id
     }
@@ -394,7 +537,6 @@ private struct NativePostRow: View {
     let hiddenChildren: Int
     let theme: NativeCommentTheme
     let onToggleCollapse: () -> Void
-    let onSelectText: () -> Void
     let onOpenMedia: (URL, Bool) -> Void
 
     var body: some View {
@@ -414,6 +556,7 @@ private struct NativePostRow: View {
                 HStack(spacing: 6) {
                     Text(post.author)
                         .font(.caption.weight(.semibold))
+                        .lineLimit(1)
                         .foregroundStyle(post.isOP ? Color.accentColor : .secondary)
                     if post.isOP {
                         Text("OP")
@@ -425,15 +568,18 @@ private struct NativePostRow: View {
                     }
                     Text("No.\(post.id)")
                         .font(.caption2)
+                        .lineLimit(1)
                         .foregroundStyle(.tertiary)
                     if hiddenChildren > 0 {
                         Text("+\(hiddenChildren) collapsed")
                             .font(.caption2.weight(.medium))
+                            .lineLimit(1)
                             .foregroundStyle(Color.accentColor)
                     }
-                    Spacer()
+                    Spacer(minLength: 4)
                     Text(post.timeLabel)
                         .font(.caption2)
+                        .lineLimit(1)
                         .foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
@@ -447,7 +593,7 @@ private struct NativePostRow: View {
                         } label: {
                             ZStack(alignment: .bottomTrailing) {
                                 if let thumbUrl {
-                                    OrbinRemoteImage(url: thumbUrl) { phase in
+                                    OrbinRemoteImage(url: thumbUrl, maxPixelSize: 600) { phase in
                                         switch phase {
                                         case let .success(image):
                                             image
@@ -487,7 +633,8 @@ private struct NativePostRow: View {
                                     Image(systemName: "play.circle.fill")
                                         .font(.title2)
                                         .foregroundStyle(.white)
-                                        .shadow(radius: 4)
+                                        .padding(6)
+                                        .background(Circle().fill(Color.black.opacity(0.45)))
                                         .padding(8)
                                 }
                             }
@@ -506,17 +653,6 @@ private struct NativePostRow: View {
                     ? RoundedRectangle(cornerRadius: 8).fill(Color.accentColor.opacity(0.10))
                     : nil
             )
-            .contextMenu {
-                Button("Select Text", systemImage: "text.cursor") {
-                    onSelectText()
-                }
-                Button("Copy Post", systemImage: "doc.on.doc") {
-                    nativeCopyLocalOnly(post.body)
-                }
-                Button(hiddenChildren > 0 ? "Expand Branch" : "Collapse Branch", systemImage: "arrow.up.and.down") {
-                    onToggleCollapse()
-                }
-            }
         }
     }
 }
@@ -568,8 +704,8 @@ enum NativeRichBody {
                     result[range].link = url
                 }
             case "spoiler":
-                result[range].foregroundColor = Color.gray
-                result[range].backgroundColor = Color.gray
+                result[range].foregroundColor = Color.secondary.opacity(0.65)
+                result[range].backgroundColor = Color.secondary.opacity(0.22)
             case "bold":
                 result[range].inlinePresentationIntent = .stronglyEmphasized
             case "italic":
@@ -590,15 +726,25 @@ private struct NativeReplyPreview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(post.author).font(.subheadline.weight(.semibold))
+            HStack(spacing: 6) {
+                Text(post.author)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
                 if post.isOP {
-                    Text("OP").font(.caption2.weight(.bold)).foregroundStyle(Color.accentColor)
+                    Text("OP")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.18)))
+                        .foregroundStyle(Color.accentColor)
                 }
                 Spacer()
-                Text(post.timeLabel).font(.caption2).foregroundStyle(.secondary)
+                Text(post.timeLabel)
+                    .font(.caption2)
+                    .lineLimit(1)
+                    .foregroundStyle(.secondary)
             }
-            Text(post.richBody)
+            Text(post.richBody.characters.isEmpty ? AttributedString(post.body) : post.richBody)
                 .font(.subheadline)
                 .lineLimit(12)
         }
@@ -614,6 +760,13 @@ private struct NativeJumpButton: View {
     @State private var offset: CGSize = .zero
     @State private var restOffset: CGSize = .zero
 
+    private func clamped(_ size: CGSize) -> CGSize {
+        CGSize(
+            width: min(0, max(-240, size.width)),
+            height: min(0, max(-360, size.height))
+        )
+    }
+
     var body: some View {
         Button(action: onNext) {
             Image(systemName: "chevron.down")
@@ -627,15 +780,16 @@ private struct NativeJumpButton: View {
             LongPressGesture(minimumDuration: 0.4)
                 .onEnded { _ in onPrevious() }
         )
+        .accessibilityHint("Tap for next reply, hold for previous")
         .padding(20)
         .offset(offset)
         .gesture(
             DragGesture()
                 .onChanged { value in
-                    offset = CGSize(
+                    offset = clamped(CGSize(
                         width: restOffset.width + value.translation.width,
                         height: restOffset.height + value.translation.height
-                    )
+                    ))
                 }
                 .onEnded { _ in restOffset = offset }
         )

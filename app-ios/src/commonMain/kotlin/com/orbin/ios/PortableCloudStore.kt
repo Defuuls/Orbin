@@ -179,26 +179,31 @@ class PortableCloudStore(
             }
             authorize()
             writeLedger(previous.copy(clock = clock, items = known.values.toList(), deferredIds = deferredIds.toSet()))
-            for ((item, value) in validated) {
-                if (item.isActivity() && settings.settings.first().historySessionOnly) continue
-                val local = known[item.id]
-                val winner = mergeCloudItems(listOfNotNull(local), listOf(item)).single()
-                if (winner.withoutLocalPaths() != item.withoutLocalPaths()) continue
-                authorize()
-                if (!applyValue(item, value)) {
-                    deferredIds += item.id
+            var dirty = false
+            val historySessionOnly = settings.settings.first().historySessionOnly
+            try {
+                for ((item, value) in validated) {
+                    if (item.isActivity() && historySessionOnly) continue
+                    val local = known[item.id]
+                    val winner = mergeCloudItems(listOfNotNull(local), listOf(item)).single()
+                    if (winner.withoutLocalPaths() != item.withoutLocalPaths()) continue
+                    authorize()
+                    if (!applyValue(item, value)) {
+                        deferredIds += item.id
+                        dirty = true
+                        continue
+                    }
+                    deferredIds.remove(item.id)
+                    known[item.id] = item.withoutLocalPaths()
+                    clock = maxOf(clock, item.revision)
+                    dirty = true
+                }
+            } finally {
+                if (dirty) {
                     writeLedger(
                         previous.copy(clock = clock, items = known.values.toList(), deferredIds = deferredIds.toSet()),
                     )
-                    continue
                 }
-                deferredIds.remove(item.id)
-                // Each successfully applied entity is durable before acknowledging the next one.
-                known[item.id] = item.withoutLocalPaths()
-                clock = maxOf(clock, item.revision)
-                writeLedger(
-                    previous.copy(clock = clock, items = known.values.toList(), deferredIds = deferredIds.toSet()),
-                )
             }
         }
     }

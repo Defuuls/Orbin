@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -26,9 +27,11 @@ import kotlin.time.Clock
 object NativeReaderController {
     init {
         AppGraph.scope.launch {
-            AppGraph.settingsStore.settings.collect { settings ->
-                NativeGestureController.update(settings)
-            }
+            AppGraph.settingsStore.settings
+                .distinctUntilChangedBy { Triple(it.swipeSettings, it.swipeAnywhereToGoBack, it.nativeLaunchBoard) }
+                .collect { settings ->
+                    NativeGestureController.update(settings)
+                }
         }
     }
 
@@ -41,7 +44,10 @@ object NativeReaderController {
         AppGraph.scope.launch {
             loadSites(AppGraph.providers, onUpdate) { provider ->
                 val favorites = AppGraph.boardPreferences.observeFavoriteBoards(provider.metadata.id).first()
-                nativeBoardRecords(provider.metadata, provider.getBoards(), favorites)
+                val boards = provider.getBoards()
+                withContext(Dispatchers.Default) {
+                    nativeBoardRecords(provider.metadata, boards, favorites)
+                }
             }.also { NativeJumpController.remember(it) }
         }
     }
@@ -132,15 +138,15 @@ object NativeReaderController {
         onResult: (List<NativeFeedRecord>) -> Unit,
     ) {
         AppGraph.scope.launch {
-            onResult(
-                nativeLibraryRecords(
-                    section,
-                    AppGraph.bookmarks.observeBookmarks().first(),
-                    AppGraph.history.observeHistory().first(),
-                    AppGraph.providers.associate { it.metadata.id.value to it.metadata },
-                    Clock.System.now().toEpochMilliseconds(),
-                ),
-            )
+            val bookmarks = AppGraph.bookmarks.observeBookmarks().first()
+            val history = AppGraph.history.observeHistory().first()
+            val providers = AppGraph.providers.associate { it.metadata.id.value to it.metadata }
+            val now = Clock.System.now().toEpochMilliseconds()
+            val records =
+                withContext(Dispatchers.Default) {
+                    nativeLibraryRecords(section, bookmarks, history, providers, now)
+                }
+            onResult(records)
         }
     }
 
@@ -173,25 +179,32 @@ object NativeReaderController {
                         ) {
                             Result.failure(failure)
                         }
-                    lock.withLock {
-                        outcome
-                            .onSuccess { results[index] = it }
-                            .onFailure {
-                                failures +=
-                                    NativeSiteFailure(
-                                        provider.metadata.displayName,
-                                        it.readable(),
-                                        it.browserFailureCause() == BrowserFailureCause.NETWORK,
-                                    )
+                    val (rows, pending, message) =
+                        lock.withLock {
+                            outcome
+                                .onSuccess { results[index] = it }
+                                .onFailure {
+                                    failures +=
+                                        NativeSiteFailure(
+                                            provider.metadata.displayName,
+                                            it.readable(),
+                                            it.browserFailureCause() == BrowserFailureCause.NETWORK,
+                                        )
+                                }
+                            val snapshot = results.toList()
+                            val failureSnapshot = failures.toList()
+                            withContext(Dispatchers.Default) {
+                                val flattened = snapshot.filterNotNull().flatten()
+                                val stillPending = snapshot.count { it != null } + failureSnapshot.size < sites.size
+                                val message = nativeLoadFailureMessage(failureSnapshot, flattened.isNotEmpty())
+                                Triple(flattened, stillPending, message)
                             }
-                        val rows = results.filterNotNull().flatten()
-                        val pending = results.count { it != null } + failures.size < sites.size
-                        onUpdate(rows, pending, nativeLoadFailureMessage(failures, rows.isNotEmpty()))
-                    }
+                        }
+                    onUpdate(rows, pending, message)
                 }
             }
         }
-        return results.filterNotNull().flatten()
+        return withContext(Dispatchers.Default) { results.filterNotNull().flatten() }
     }
 
     @Suppress("TooGenericExceptionCaught")

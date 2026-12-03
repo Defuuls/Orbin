@@ -99,6 +99,8 @@ struct NativeRootView: View {
     @State private var themeModeName: String = "SYSTEM"
     @State private var amoledEnabled: Bool = false
     @State private var accentThemeName: String = "ORBIN"
+    @State private var didStartInitialLoad: Bool = false
+    @State private var cachedVisiblePosts: [NativeFeedPost] = []
 
     private var nativeColorScheme: ColorScheme? {
         switch themeModeName {
@@ -144,15 +146,15 @@ struct NativeRootView: View {
         Set(hiddenThreadIds.split(separator: "\n").map(String.init))
     }
 
-    private var visiblePosts: [NativeFeedPost] {
+    private func recomputeVisiblePosts() {
         let base = feedPosts.filter { !$0.isHidden }
         switch sortOrder {
         case .recent:
-            return base
+            cachedVisiblePosts = base
         case .mostReplies:
-            return base.sorted { $0.replyCount > $1.replyCount }
+            cachedVisiblePosts = base.sorted { $0.replyCount > $1.replyCount }
         case .mostMedia:
-            return base.sorted { $0.fileCount > $1.fileCount }
+            cachedVisiblePosts = base.sorted { $0.fileCount > $1.fileCount }
         }
     }
 
@@ -178,6 +180,8 @@ struct NativeRootView: View {
         .dynamicTypeSize(nativeDynamicTypeSize)
         .background { keyboardShortcuts }
         .onAppear {
+            guard !didStartInitialLoad else { return }
+            didStartInitialLoad = true
             NativeSettingsController.shared.observeAppearance { theme, amoled, accent in
                 DispatchQueue.main.async {
                     themeModeName = theme
@@ -197,6 +201,9 @@ struct NativeRootView: View {
             }
             loadInitialData()
         }
+        .onChange(of: sortOrder) { _ in recomputeVisiblePosts() }
+        .onChange(of: feedPosts) { _ in recomputeVisiblePosts() }
+        .onChange(of: hiddenThreadIds) { _ in recomputeVisiblePosts() }
         .onChange(of: compactMode) { _ in persistDisplayPreferences() }
         .onChange(of: largeCards) { _ in persistDisplayPreferences() }
         .onChange(of: commentThemeId) { _ in persistDisplayPreferences() }
@@ -282,7 +289,9 @@ struct NativeRootView: View {
             case .search:
                 searchView(selectedThreadId: $selectedThreadId)
             case .settings:
-                settingsView
+                NavigationStack {
+                    settingsView
+                }
             }
         } detail: {
             if let selectedPost = feedPosts.first(where: { $0.id == selectedThreadId })
@@ -312,7 +321,7 @@ struct NativeRootView: View {
     private func postsFeedView(selectedThreadId: Binding<String?>?) -> some View {
         NativeFeedListView(
             boardTitle: activeBoardTitle,
-            posts: visiblePosts,
+            posts: cachedVisiblePosts,
             isFavoriteBoard: activeBoardIsFavorite,
             commentTheme: commentTheme,
             compactMode: $compactMode,
@@ -329,6 +338,17 @@ struct NativeRootView: View {
         )
     }
 
+    private func setBoardFavorite(_ board: NativeBoardItem, favorite: Bool) {
+        NativeJumpController.shared.setFavorite(
+            providerId: board.providerId,
+            boardCode: board.code,
+            favorite: favorite
+        )
+        if let index = boards.firstIndex(where: { $0.id == board.id }) {
+            boards[index].isFavorite = favorite
+        }
+    }
+
     private var boardsView: some View {
         List {
             let favoriteBoards = boards.filter { $0.isFavorite }
@@ -336,12 +356,31 @@ struct NativeRootView: View {
                 Section("Favorites") {
                     ForEach(favoriteBoards) { board in
                         nativeBoardRow(board)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button {
+                                    setBoardFavorite(board, favorite: false)
+                                } label: {
+                                    Label("Unfavorite", systemImage: "star.slash")
+                                }
+                                .tint(.orange)
+                            }
                     }
                 }
             }
             Section("All Boards") {
                 ForEach(boards) { board in
                     nativeBoardRow(board)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                            Button {
+                                setBoardFavorite(board, favorite: !board.isFavorite)
+                            } label: {
+                                Label(
+                                    board.isFavorite ? "Unfavorite" : "Favorite",
+                                    systemImage: board.isFavorite ? "star.slash" : "star"
+                                )
+                            }
+                            .tint(board.isFavorite ? .orange : .yellow)
+                        }
                 }
             }
         }
@@ -372,29 +411,58 @@ struct NativeRootView: View {
             .padding(.vertical, 8)
 
             List(libraryPosts) { post in
-                if let selected = selectedThreadId {
-                    Button {
-                        selected.wrappedValue = post.id
-                    } label: {
-                        libraryRowContent(post: post)
-                    }
-                    .buttonStyle(.plain)
-                    .listRowBackground(
-                        selected.wrappedValue == post.id ?
-                            Color.accentColor.opacity(0.12) : Color.clear
-                    )
-                } else {
-                    NavigationLink {
-                        NativeThreadView(
-                            providerId: post.providerId,
-                            boardCode: post.boardCode,
-                            threadId: post.threadId,
-                            threadTitle: post.title,
-                            webUrl: post.webUrl,
-                            commentTheme: commentTheme
+                Group {
+                    if let selected = selectedThreadId {
+                        Button {
+                            selected.wrappedValue = post.id
+                        } label: {
+                            libraryRowContent(post: post)
+                        }
+                        .buttonStyle(.plain)
+                        .listRowBackground(
+                            selected.wrappedValue == post.id ?
+                                Color.accentColor.opacity(0.12) : Color.clear
                         )
-                    } label: {
-                        libraryRowContent(post: post)
+                    } else {
+                        NavigationLink {
+                            NativeThreadView(
+                                providerId: post.providerId,
+                                boardCode: post.boardCode,
+                                threadId: post.threadId,
+                                threadTitle: post.title,
+                                webUrl: post.webUrl,
+                                commentTheme: commentTheme
+                            )
+                        } label: {
+                            libraryRowContent(post: post)
+                        }
+                    }
+                }
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    if librarySection == .watched {
+                        Button(role: .destructive) {
+                            NativeReaderController.shared.toggleWatch(
+                                providerId: post.providerId,
+                                boardCode: post.boardCode,
+                                threadId: post.threadId,
+                                title: post.title
+                            )
+                            loadLibrary()
+                        } label: {
+                            Label("Unwatch", systemImage: "eye.slash")
+                        }
+                    } else if librarySection == .saved {
+                        Button(role: .destructive) {
+                            NativeReaderController.shared.toggleBookmark(
+                                providerId: post.providerId,
+                                boardCode: post.boardCode,
+                                threadId: post.threadId,
+                                title: post.title
+                            )
+                            loadLibrary()
+                        } label: {
+                            Label("Remove", systemImage: "bookmark.slash")
+                        }
                     }
                 }
             }
@@ -442,14 +510,18 @@ struct NativeRootView: View {
     }
 
     private func searchView(selectedThreadId: Binding<String?>?) -> some View {
-        List(visiblePosts.filter {
-            searchQuery.isEmpty || $0.title.localizedCaseInsensitiveContains(searchQuery)
-        }) { post in
+        let matches = cachedVisiblePosts.filter {
+            searchQuery.isEmpty ||
+                $0.title.localizedCaseInsensitiveContains(searchQuery) ||
+                $0.boardCode.localizedCaseInsensitiveContains(searchQuery) ||
+                $0.excerpt.localizedCaseInsensitiveContains(searchQuery)
+        }
+        return List(matches) { post in
             if let selected = selectedThreadId {
                 Button {
                     selected.wrappedValue = post.id
                 } label: {
-                    Text(post.title)
+                    libraryRowContent(post: post)
                 }
                 .buttonStyle(.plain)
                 .listRowBackground(
@@ -467,11 +539,21 @@ struct NativeRootView: View {
                         commentTheme: commentTheme
                     )
                 } label: {
-                    Text(post.title)
+                    libraryRowContent(post: post)
                 }
             }
         }
-        .searchable(text: $searchQuery, prompt: "Search followed boards…")
+        .overlay {
+            if matches.isEmpty {
+                NativeLoadStatus(
+                    loading: false,
+                    failure: nil,
+                    empty: searchQuery.isEmpty ? "No threads loaded yet." : "No matching threads.",
+                    retry: {}
+                )
+            }
+        }
+        .searchable(text: $searchQuery, prompt: "Search loaded threads…")
         .navigationTitle("Search")
     }
 
@@ -535,11 +617,20 @@ struct NativeRootView: View {
     }
 
     private func syncFavorites() {
+        let favoriteKeys = Set(
+            NativeJumpController.shared.jumpBarEntries(query: "")
+                .filter(\.isFavorite)
+                .compactMap { entry -> String? in
+                    guard let provider = entry.providerId, let code = entry.code else { return nil }
+                    return "\(provider)#\(code)"
+                }
+        )
         for index in boards.indices {
-            boards[index].isFavorite = NativeJumpController.shared.isFavorite(
-                providerId: boards[index].providerId,
-                boardCode: boards[index].code
-            )
+            let key = "\(boards[index].providerId)#\(boards[index].code)"
+            let fav = favoriteKeys.contains(key)
+            if boards[index].isFavorite != fav {
+                boards[index].isFavorite = fav
+            }
         }
     }
 
@@ -787,7 +878,6 @@ private struct NativeFeedListView: View {
                                 .onTapGesture {
                                     selectedPostId?.wrappedValue = post.id
                                 }
-                                .modifier(NativeRowSwipe(isReply: false) { onExecuteAction(post.id, $0) })
                                 .contextMenu {
                                     NativeContextMenuItems(isReply: false, hasMedia: false) {
                                         onExecuteAction(post.id, $0)
@@ -938,17 +1028,13 @@ private struct NativeFeedListView: View {
                         .foregroundStyle(Color.accentColor)
                     Text("· \(post.siteLabel)")
                         .font(.caption)
+                        .lineLimit(1)
                         .foregroundStyle(.secondary)
                     Spacer()
                     if post.isUnread { NativeUnreadDot() }
-                    if post.isWatched {
-                        Image(systemName: "eye.fill").font(.caption).foregroundStyle(Color.accentColor)
-                    }
-                    if post.isSaved {
-                        Image(systemName: "bookmark.fill").font(.caption).foregroundStyle(.orange)
-                    }
                     Text(post.timeLabel)
                         .font(.caption2)
+                        .lineLimit(1)
                         .foregroundStyle(.tertiary)
                 }
                 if largeCards {
@@ -1270,6 +1356,7 @@ struct NativeJumpBarSheet: View {
     let onFavoritesChanged: () -> Void
     @State private var query: String = ""
     @State private var revision: Int = 0
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let entries = NativeJumpController.shared.jumpBarEntries(query: query)
@@ -1319,7 +1406,6 @@ struct NativeJumpBarSheet: View {
                     }
                 }
             }
-            .id(revision)
             .searchable(text: $query, prompt: "Board code or name")
             .onSubmit(of: .search) {
                 if let first = NativeJumpController.shared.jumpBarEntries(query: query).first {
@@ -1330,6 +1416,13 @@ struct NativeJumpBarSheet: View {
             .autocorrectionDisabled()
             .navigationTitle("Jump Bar")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        dismiss()
+                    }
+                }
+            }
         }
     }
 
@@ -1377,7 +1470,7 @@ private struct NativeFeedThumbnail: View {
 
     var body: some View {
         if let url, let address = URL(string: url) {
-            OrbinRemoteImage(url: address) { phase in
+            OrbinRemoteImage(url: address, maxPixelSize: 480) { phase in
                 if case let .success(image) = phase {
                     image.resizable().scaledToFill()
                 } else {
