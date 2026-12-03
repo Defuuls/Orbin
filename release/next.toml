@@ -1,20 +1,25 @@
-# Orbin 235 - Aragonite
+# Orbin 236 - Arfvedsonite
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 235
-codename = "Aragonite"
-version_code = 253
+number = 236
+codename = "Arfvedsonite"
+version_code = 254
 
-highlight = "Consolidated bug, memory-leak, concurrency, and speed optimizations across iOS, Android, shared KMP, and CI."
+highlight = "Grouped Android settings, smoother iOS/iPad navigation and responsiveness, and faster Android startup, media, and Compose scrolling."
 
 summary = [
-  "bump Orbin to 235-Aragonite / versionCode 253",
-  "iOS, Android, shared KMP & CI: resolve remaining audit findings and speed bottlenecks (#1031)",
+  "bump Orbin to 236-Arfvedsonite / versionCode 254",
+  "Android: group ~72 blanket settings into Navigation & bars, Feed layout, and Gestures & swipes (#1034)",
+  "iOS/iPad: polish native sheets/media viewer and eliminate main-thread bridge & image decoding lag (#1034, #1036)",
+  "Android: optimize startup DI, video/image pipelines, and Compose scrolling (#1035)",
 ]
 
 [changelog]
+Changed = [
+  "Android: grouped ~72 settings out of More settings into Navigation & bars, Feed layout, Gestures & swipes, and existing sections (#1034).",
+  "iOS/iPad: streamlined NativeMediaViewer overlay controls, added native swipe actions and sheet Done buttons, and switched Settings to NavigationStack on iPad (#1034).",
+]
 Fixed = [
-  "iOS: added ImageIO downsampling and in-flight URL coalescing in `OrbinRemoteImage`, offloaded rich-body parsing and feed/post record mapping off the main thread, parallelized board fetches, guarded `AVAudioSession` activation, and fixed iPad share popover, multi-window app lock, and `NSLock` synchronization (#1031).",
-  "Android: deferred `WhatsNewRepository` initialization and legacy WebView cleanup off startup/main thread, dispatched `VideoPlayers.evict()` releases to the main looper, synchronized `VideoServer` and `MediaVideo` release scopes, enabled concurrent batch image prefetching, and fixed gesture/scroll-key bugs (#1031).",
-  "Shared KMP & CI: synchronized download and cloud-store mutations, preserved explicit URL schemes in comment markup, and hardened CI system-image installs and token masking (#1031).",
+  "iOS/iPad: moved image fetching and board/library/feed mapping off the main thread, added 128 MB maxPixelSize image caching with synchronous hits, throttled scroll-offset bridge updates, and cached visible posts across thread views and keyboard navigation (#1034, #1036).",
+  "Android: deferred legacy cache deletion off DI startup, moved backup I/O and collection mapping to background dispatchers, bounded image preloading, throttled VideoServer/MediaVideo polling, memoized Compose screens, and replaced ElevatedCard with flat Card in BoardGalleryScreen (#1035).",
 ]
