@@ -179,18 +179,25 @@ private struct NativeStatusBarReturn: UIViewRepresentable {
         let model = NativeScrollReturn()
         weak var list: UIScrollView?
         private var tracking: NSKeyValueObservation?
+        private var wasTracking = false
 
         func attach(to list: UIScrollView) {
             guard self.list !== list else { return }
             self.list = list
             list.scrollsToTop = false
             tracking = list.observe(\.contentOffset) { [weak self] scroll, _ in
-                if scroll.isTracking { self?.model.onUserScroll() }
+                guard let self else { return }
+                let isTracking = scroll.isTracking
+                if isTracking && !self.wasTracking {
+                    self.model.onUserScroll()
+                }
+                self.wasTracking = isTracking
             }
         }
 
         func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool {
             guard let list else { return false }
+            wasTracking = false
             let top = -list.adjustedContentInset.top
             let target = model.onStatusBarTap(offset: Double(list.contentOffset.y), top: Double(top))
             list.setContentOffset(CGPoint(x: list.contentOffset.x, y: CGFloat(target)), animated: true)
@@ -214,7 +221,7 @@ private final class NativeSentinelScrollView: UIScrollView {
     /// The closest large scroll view around this one: the list it was placed behind.
     private func nearestList() -> UIScrollView? {
         var ancestor = superview
-        for _ in 0..<8 {
+        for _ in 0..<4 {
             guard let current = ancestor else { return nil }
             if let found = Self.largeScrollView(in: current, excluding: self) { return found }
             ancestor = current.superview

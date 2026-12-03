@@ -318,6 +318,7 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
         pager.dataSource = context.coordinator
         pager.delegate = context.coordinator
         pager.view.backgroundColor = .black
+        context.coordinator.scrollView = pager.view.subviews.first(where: { $0 is UIScrollView }) as? UIScrollView
         if let initial = context.coordinator.controller(for: currentIndex) {
             pager.setViewControllers([initial], direction: .forward, animated: false)
         }
@@ -326,10 +327,12 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
 
     func updateUIViewController(_ pager: UIPageViewController, context: Context) {
         context.coordinator.parent = self
-        for subview in pager.view.subviews {
-            if let scroll = subview as? UIScrollView {
-                scroll.isScrollEnabled = isScrollEnabled && items.count > 1
-            }
+        let shouldScroll = isScrollEnabled && items.count > 1
+        if context.coordinator.scrollView == nil {
+            context.coordinator.scrollView = pager.view.subviews.first(where: { $0 is UIScrollView }) as? UIScrollView
+        }
+        if let scroll = context.coordinator.scrollView, scroll.isScrollEnabled != shouldScroll {
+            scroll.isScrollEnabled = shouldScroll
         }
         if let visible = pager.viewControllers?.first as? NativeMediaPageHostingController {
             visible.updatePage(isActive: true, isMuted: isMuted, playbackRate: playbackRate)
@@ -346,6 +349,7 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
     final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
         var parent: NativeVerticalMediaPager
         var isInteractiveTransition = false
+        weak var scrollView: UIScrollView?
 
         init(_ parent: NativeVerticalMediaPager) {
             self.parent = parent
@@ -715,6 +719,7 @@ private struct NativeWebMPlayerView: UIViewRepresentable {
 
     final class Coordinator {
         var player: NativeWebMPlayer?
+        var lastMuted: Bool?
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -724,6 +729,7 @@ private struct NativeWebMPlayerView: UIViewRepresentable {
             return UIView()
         }
         context.coordinator.player = player
+        context.coordinator.lastMuted = isMuted
         Self.disableScrolling(in: player.view)
         return player.view
     }
@@ -739,11 +745,14 @@ private struct NativeWebMPlayerView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: UIView, context: Context) {
+        guard context.coordinator.lastMuted != isMuted else { return }
+        context.coordinator.lastMuted = isMuted
         context.coordinator.player?.setMuted(muted: isMuted)
     }
 
     static func dismantleUIView(_ view: UIView, coordinator: Coordinator) {
         coordinator.player?.close()
         coordinator.player = nil
+        coordinator.lastMuted = nil
     }
 }

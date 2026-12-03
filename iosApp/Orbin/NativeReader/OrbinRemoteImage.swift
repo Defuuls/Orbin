@@ -15,14 +15,24 @@ enum OrbinImagePhase {
 /// request rules. `scripts/validate_repo.py` refuses those APIs in the Swift sources.
 struct OrbinRemoteImage<Content: View>: View {
     let url: URL
+    var maxPixelSize: Int = 1600
     @ViewBuilder let content: (OrbinImagePhase) -> Content
 
     @StateObject private var loader = OrbinImageLoader()
 
     var body: some View {
-        content(loader.phase)
-            .onAppear { loader.load(url) }
-            .onChange(of: url) { newValue in loader.load(newValue) }
+        let phase: OrbinImagePhase = {
+            if case .success = loader.phase, loader.loadedURL == url {
+                return loader.phase
+            }
+            if let cached = OrbinImageLoader.cachedImage(for: url, maxPixelSize: maxPixelSize) {
+                return .success(Image(uiImage: cached))
+            }
+            return loader.phase
+        }()
+        content(phase)
+            .onAppear { loader.load(url, maxPixelSize: maxPixelSize) }
+            .onChange(of: url) { newValue in loader.load(newValue, maxPixelSize: maxPixelSize) }
             .onDisappear { loader.cancel() }
     }
 }
@@ -31,11 +41,12 @@ struct OrbinRemoteImage<Content: View>: View {
 /// thread, and keeps recent images in a bounded memory cache.
 final class OrbinImageLoader: ObservableObject {
     @Published private(set) var phase: OrbinImagePhase = .empty
+    private(set) var loadedURL: URL?
 
-    private static let cache: NSCache<NSURL, UIImage> = {
-        let cache = NSCache<NSURL, UIImage>()
-        cache.countLimit = 120
-        cache.totalCostLimit = 64 * 1024 * 1024
+    private static let cache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 250
+        cache.totalCostLimit = 128 * 1024 * 1024
         NotificationCenter.default.addObserver(
             forName: NSNotification.Name("OrbinClearNativeCaches"),
             object: nil,
@@ -52,79 +63,111 @@ final class OrbinImageLoader: ObservableObject {
         attributes: .concurrent
     )
 
+    private struct RequestKey: Hashable {
+        let url: URL
+        let maxPixelSize: Int
+    }
+
     private final class InFlight {
         var task: NativeUiTask?
         var waiters: [UUID: (UIImage?) -> Void] = [:]
     }
 
-    private static var inFlight: [URL: InFlight] = [:]
-    private static let maxDecodedPixels = 1600
+    private static let inFlightLock = NSLock()
+    private static var inFlight: [RequestKey: InFlight] = [:]
 
     private var waiterId: UUID?
-    private var current: URL?
+    private var currentKey: RequestKey?
 
-    func load(_ url: URL) {
-        guard url != current else { return }
+    static func cachedImage(for url: URL, maxPixelSize: Int) -> UIImage? {
+        cache.object(forKey: cacheKey(for: url, maxPixelSize: maxPixelSize))
+    }
+
+    private static func cacheKey(for url: URL, maxPixelSize: Int) -> NSString {
+        "\(url.absoluteString)#\(maxPixelSize)" as NSString
+    }
+
+    func load(_ url: URL, maxPixelSize: Int = 1600) {
+        let key = RequestKey(url: url, maxPixelSize: maxPixelSize)
+        guard key != currentKey else { return }
         cancel()
-        current = url
-        if let cached = Self.cache.object(forKey: url as NSURL) {
+        currentKey = key
+        if let cached = Self.cachedImage(for: url, maxPixelSize: maxPixelSize) {
+            loadedURL = url
             phase = .success(Image(uiImage: cached))
             return
         }
+        loadedURL = nil
         phase = .empty
         let id = UUID()
         waiterId = id
+
+        Self.inFlightLock.lock()
         let entry: InFlight
         let shouldStart: Bool
-        if let existing = Self.inFlight[url] {
+        if let existing = Self.inFlight[key] {
             entry = existing
             shouldStart = false
         } else {
             entry = InFlight()
-            Self.inFlight[url] = entry
+            Self.inFlight[key] = entry
             shouldStart = true
         }
         entry.waiters[id] = { [weak self] image in
-            guard let self, self.current == url else { return }
+            guard let self, self.currentKey == key else { return }
             if let image {
+                self.loadedURL = url
                 self.phase = .success(Image(uiImage: image))
             } else {
                 self.phase = .failure
             }
         }
+        Self.inFlightLock.unlock()
+
         guard shouldStart else { return }
-        entry.task = NativeUiMedia.shared.loadImage(url: url.absoluteString) { data in
+        let task = NativeUiMedia.shared.loadImage(url: url.absoluteString) { data in
             guard let data else {
-                let waiters = Self.inFlight.removeValue(forKey: url)?.waiters.values
+                Self.inFlightLock.lock()
+                let waiters = Self.inFlight.removeValue(forKey: key)?.waiters.values
+                Self.inFlightLock.unlock()
                 waiters?.forEach { $0(nil) }
                 return
             }
             Self.decodeQueue.async {
-                let ready = Self.decodeAndDownsample(data: data)
+                let ready = Self.decodeAndDownsample(data: data, maxPixelSize: maxPixelSize)
                 let cost = ready.map { Int($0.size.width * $0.size.height * $0.scale * $0.scale * 4) } ?? 0
                 DispatchQueue.main.async {
                     if let ready {
-                        Self.cache.setObject(ready, forKey: url as NSURL, cost: max(cost, 1))
+                        Self.cache.setObject(
+                            ready,
+                            forKey: Self.cacheKey(for: url, maxPixelSize: maxPixelSize),
+                            cost: max(cost, 1)
+                        )
                     }
-                    let waiters = Self.inFlight.removeValue(forKey: url)?.waiters.values
+                    Self.inFlightLock.lock()
+                    let waiters = Self.inFlight.removeValue(forKey: key)?.waiters.values
+                    Self.inFlightLock.unlock()
                     waiters?.forEach { $0(ready) }
                 }
             }
         }
+        Self.inFlightLock.lock()
+        entry.task = task
+        Self.inFlightLock.unlock()
     }
 
-    private static func decodeAndDownsample(data: Data) -> UIImage? {
+    private static func decodeAndDownsample(data: Data, maxPixelSize: Int) -> UIImage? {
         let options: [CFString: Any] = [kCGImageSourceShouldCache: false]
         if let source = CGImageSourceCreateWithData(data as CFData, options as CFDictionary),
            let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
            let width = props[kCGImagePropertyPixelWidth] as? Int,
            let height = props[kCGImagePropertyPixelHeight] as? Int,
-           max(width, height) > maxDecodedPixels {
+           max(width, height) > maxPixelSize {
             let thumbOptions: [CFString: Any] = [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceShouldCacheImmediately: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: maxDecodedPixels,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
             ]
             if let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions as CFDictionary) {
                 return UIImage(cgImage: cgImage)
@@ -135,15 +178,22 @@ final class OrbinImageLoader: ObservableObject {
     }
 
     func cancel() {
-        if let url = current, let id = waiterId, let entry = Self.inFlight[url] {
+        Self.inFlightLock.lock()
+        if let key = currentKey, let id = waiterId, let entry = Self.inFlight[key] {
             entry.waiters.removeValue(forKey: id)
             if entry.waiters.isEmpty {
-                entry.task?.cancel()
-                Self.inFlight.removeValue(forKey: url)
+                let task = entry.task
+                Self.inFlight.removeValue(forKey: key)
+                Self.inFlightLock.unlock()
+                task?.cancel()
+                waiterId = nil
+                currentKey = nil
+                return
             }
         }
+        Self.inFlightLock.unlock()
         waiterId = nil
-        current = nil
+        currentKey = nil
     }
 
     deinit {

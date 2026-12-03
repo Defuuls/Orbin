@@ -78,9 +78,13 @@ struct NativeThreadView: View {
     @State private var previewQuotedPost: NativePostNode?
     @State private var isLoading: Bool = false
     @State private var pendingJumpPostId: Int64?
+    @State private var cachedVisiblePosts: [(post: NativePostNode, hiddenChildren: Int)] = []
+    @State private var unreadCount: Int = 0
+    @State private var firstUnreadId: Int64?
+    @State private var firstMedia: (url: URL, isVideo: Bool)?
     @Environment(\.dismiss) private var dismiss
 
-    private var visiblePosts: [(post: NativePostNode, hiddenChildren: Int)] {
+    private func recomputeDerived() {
         var result: [(NativePostNode, Int)] = []
         var skipDepth: Int?
         var hiddenCount = 0
@@ -115,7 +119,23 @@ struct NativeThreadView: View {
         if skipDepth != nil, let parentIdx = lastParentIndex {
             result[parentIdx].1 = hiddenCount
         }
-        return result
+        cachedVisiblePosts = result
+
+        var unread = 0
+        var firstUnread: Int64?
+        var media: (url: URL, isVideo: Bool)?
+        for post in posts {
+            if post.isUnread && !post.isOP {
+                unread += 1
+                if firstUnread == nil { firstUnread = post.id }
+            }
+            if media == nil, let raw = post.mediaUrl, let url = URL(string: raw) {
+                media = (url, post.isVideo)
+            }
+        }
+        unreadCount = unread
+        firstUnreadId = firstUnread
+        firstMedia = media
     }
 
     var body: some View {
@@ -132,19 +152,16 @@ struct NativeThreadView: View {
                         .listRowSeparator(.hidden)
                     }
 
-                    let unreadReplies = posts.filter { $0.isUnread && !$0.isOP }
-                    if !unreadReplies.isEmpty && inThreadSearch.isEmpty {
+                    if unreadCount > 0, let firstUnread = firstUnreadId, inThreadSearch.isEmpty {
                         Section {
                             Button {
-                                if let firstUnread = unreadReplies.first {
-                                    scrollTracker.jumpCursor = firstUnread.id
-                                    withAnimation { proxy.scrollTo(firstUnread.id, anchor: .top) }
-                                }
+                                scrollTracker.jumpCursor = firstUnread
+                                withAnimation { proxy.scrollTo(firstUnread, anchor: .top) }
                             } label: {
                                 HStack {
                                     Image(systemName: "sparkles")
                                         .foregroundStyle(.orange)
-                                    Text("\(unreadReplies.count) new \(unreadReplies.count == 1 ? "reply" : "replies")")
+                                    Text("\(unreadCount) new \(unreadCount == 1 ? "reply" : "replies")")
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(.primary)
                                     Spacer()
@@ -157,7 +174,7 @@ struct NativeThreadView: View {
                         }
                     }
 
-                    ForEach(visiblePosts, id: \.post.id) { entry in
+                    ForEach(cachedVisiblePosts, id: \.post.id) { entry in
                         NativePostRow(
                             post: entry.post,
                             hiddenChildren: entry.hiddenChildren,
@@ -167,7 +184,6 @@ struct NativeThreadView: View {
                                 openMedia(url: url, isVideo: isVideo)
                             }
                         )
-                        .id(entry.post.id)
                         .onAppear { scrollTracker.onScreenPostIds.insert(entry.post.id) }
                         .onDisappear { scrollTracker.onScreenPostIds.remove(entry.post.id) }
                         .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
@@ -292,11 +308,9 @@ struct NativeThreadView: View {
                     } label: {
                         Label("Bookmark Thread", systemImage: "bookmark")
                     }
-                    if let firstMedia = posts.first(where: { $0.mediaUrl != nil }),
-                       let raw = firstMedia.mediaUrl,
-                       let mediaUrl = URL(string: raw) {
+                    if let firstMedia {
                         Button {
-                            openMedia(url: mediaUrl, isVideo: firstMedia.isVideo)
+                            openMedia(url: firstMedia.url, isVideo: firstMedia.isVideo)
                         } label: {
                             Label("View Media", systemImage: "photo.on.rectangle")
                         }
@@ -320,6 +334,9 @@ struct NativeThreadView: View {
             }
         }
         .onAppear {
+            if !posts.isEmpty && cachedVisiblePosts.isEmpty {
+                recomputeDerived()
+            }
             if posts.isEmpty && threadId > 0 && !isLoading {
                 isLoading = true
                 NativeReaderController.shared.loadThread(
@@ -346,11 +363,15 @@ struct NativeThreadView: View {
                         DispatchQueue.main.async {
                             posts = mapped
                             isLoading = false
+                            recomputeDerived()
                         }
                     }
                 }
             }
         }
+        .onChange(of: collapsedPostIds) { _ in recomputeDerived() }
+        .onChange(of: hiddenPostIds) { _ in recomputeDerived() }
+        .onChange(of: inThreadSearch) { _ in recomputeDerived() }
         .fullScreenCover(item: $presentedMedia) { media in
             NativeMediaViewer(
                 items: media.items,
@@ -423,26 +444,26 @@ struct NativeThreadView: View {
 
     /// The previous top-level reply before the current row on screen.
     private func previousTopLevelPostId() -> Int64? {
-        let ids = visiblePosts.map(\.post.id)
+        let ids = cachedVisiblePosts.map(\.post.id)
         let topOnScreen = ids.firstIndex(where: { scrollTracker.onScreenPostIds.contains($0) }) ?? ids.count
         let lastJump = scrollTracker.jumpCursor.flatMap { cursor in
             scrollTracker.onScreenPostIds.contains(cursor) ? ids.firstIndex(of: cursor) : nil
         } ?? topOnScreen
         let current = min(topOnScreen, lastJump)
-        return visiblePosts.enumerated().reversed().first(where: {
+        return cachedVisiblePosts.enumerated().reversed().first(where: {
             $0.offset < current && $0.element.post.depth == 0
         })?.element.post.id
     }
 
     /// The first top-level reply after the top row on screen, or after the last jump if that is further down.
     private func nextTopLevelPostId() -> Int64? {
-        let ids = visiblePosts.map(\.post.id)
+        let ids = cachedVisiblePosts.map(\.post.id)
         let topOnScreen = ids.firstIndex(where: { scrollTracker.onScreenPostIds.contains($0) }) ?? -1
         let lastJump = scrollTracker.jumpCursor.flatMap { cursor in
             scrollTracker.onScreenPostIds.contains(cursor) ? ids.firstIndex(of: cursor) : nil
         } ?? -1
         let current = max(topOnScreen, lastJump)
-        return visiblePosts.enumerated().first(where: {
+        return cachedVisiblePosts.enumerated().first(where: {
             $0.offset > current && $0.element.post.depth == 0
         })?.element.post.id
     }
@@ -572,7 +593,7 @@ private struct NativePostRow: View {
                         } label: {
                             ZStack(alignment: .bottomTrailing) {
                                 if let thumbUrl {
-                                    OrbinRemoteImage(url: thumbUrl) { phase in
+                                    OrbinRemoteImage(url: thumbUrl, maxPixelSize: 600) { phase in
                                         switch phase {
                                         case let .success(image):
                                             image
@@ -612,7 +633,8 @@ private struct NativePostRow: View {
                                     Image(systemName: "play.circle.fill")
                                         .font(.title2)
                                         .foregroundStyle(.white)
-                                        .shadow(radius: 4)
+                                        .padding(6)
+                                        .background(Circle().fill(Color.black.opacity(0.45)))
                                         .padding(8)
                                 }
                             }

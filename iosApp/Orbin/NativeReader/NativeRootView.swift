@@ -99,6 +99,8 @@ struct NativeRootView: View {
     @State private var themeModeName: String = "SYSTEM"
     @State private var amoledEnabled: Bool = false
     @State private var accentThemeName: String = "ORBIN"
+    @State private var didStartInitialLoad: Bool = false
+    @State private var cachedVisiblePosts: [NativeFeedPost] = []
 
     private var nativeColorScheme: ColorScheme? {
         switch themeModeName {
@@ -144,15 +146,15 @@ struct NativeRootView: View {
         Set(hiddenThreadIds.split(separator: "\n").map(String.init))
     }
 
-    private var visiblePosts: [NativeFeedPost] {
+    private func recomputeVisiblePosts() {
         let base = feedPosts.filter { !$0.isHidden }
         switch sortOrder {
         case .recent:
-            return base
+            cachedVisiblePosts = base
         case .mostReplies:
-            return base.sorted { $0.replyCount > $1.replyCount }
+            cachedVisiblePosts = base.sorted { $0.replyCount > $1.replyCount }
         case .mostMedia:
-            return base.sorted { $0.fileCount > $1.fileCount }
+            cachedVisiblePosts = base.sorted { $0.fileCount > $1.fileCount }
         }
     }
 
@@ -178,6 +180,8 @@ struct NativeRootView: View {
         .dynamicTypeSize(nativeDynamicTypeSize)
         .background { keyboardShortcuts }
         .onAppear {
+            guard !didStartInitialLoad else { return }
+            didStartInitialLoad = true
             NativeSettingsController.shared.observeAppearance { theme, amoled, accent in
                 DispatchQueue.main.async {
                     themeModeName = theme
@@ -197,6 +201,9 @@ struct NativeRootView: View {
             }
             loadInitialData()
         }
+        .onChange(of: sortOrder) { _ in recomputeVisiblePosts() }
+        .onChange(of: feedPosts) { _ in recomputeVisiblePosts() }
+        .onChange(of: hiddenThreadIds) { _ in recomputeVisiblePosts() }
         .onChange(of: compactMode) { _ in persistDisplayPreferences() }
         .onChange(of: largeCards) { _ in persistDisplayPreferences() }
         .onChange(of: commentThemeId) { _ in persistDisplayPreferences() }
@@ -314,7 +321,7 @@ struct NativeRootView: View {
     private func postsFeedView(selectedThreadId: Binding<String?>?) -> some View {
         NativeFeedListView(
             boardTitle: activeBoardTitle,
-            posts: visiblePosts,
+            posts: cachedVisiblePosts,
             isFavoriteBoard: activeBoardIsFavorite,
             commentTheme: commentTheme,
             compactMode: $compactMode,
@@ -331,6 +338,17 @@ struct NativeRootView: View {
         )
     }
 
+    private func setBoardFavorite(_ board: NativeBoardItem, favorite: Bool) {
+        NativeJumpController.shared.setFavorite(
+            providerId: board.providerId,
+            boardCode: board.code,
+            favorite: favorite
+        )
+        if let index = boards.firstIndex(where: { $0.id == board.id }) {
+            boards[index].isFavorite = favorite
+        }
+    }
+
     private var boardsView: some View {
         List {
             let favoriteBoards = boards.filter { $0.isFavorite }
@@ -340,12 +358,7 @@ struct NativeRootView: View {
                         nativeBoardRow(board)
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                 Button {
-                                    NativeJumpController.shared.setFavorite(
-                                        providerId: board.providerId,
-                                        boardCode: board.code,
-                                        favorite: false
-                                    )
-                                    loadBoardList()
+                                    setBoardFavorite(board, favorite: false)
                                 } label: {
                                     Label("Unfavorite", systemImage: "star.slash")
                                 }
@@ -359,12 +372,7 @@ struct NativeRootView: View {
                     nativeBoardRow(board)
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                             Button {
-                                NativeJumpController.shared.setFavorite(
-                                    providerId: board.providerId,
-                                    boardCode: board.code,
-                                    favorite: !board.isFavorite
-                                )
-                                loadBoardList()
+                                setBoardFavorite(board, favorite: !board.isFavorite)
                             } label: {
                                 Label(
                                     board.isFavorite ? "Unfavorite" : "Favorite",
@@ -502,7 +510,7 @@ struct NativeRootView: View {
     }
 
     private func searchView(selectedThreadId: Binding<String?>?) -> some View {
-        let matches = visiblePosts.filter {
+        let matches = cachedVisiblePosts.filter {
             searchQuery.isEmpty ||
                 $0.title.localizedCaseInsensitiveContains(searchQuery) ||
                 $0.boardCode.localizedCaseInsensitiveContains(searchQuery) ||
@@ -609,11 +617,20 @@ struct NativeRootView: View {
     }
 
     private func syncFavorites() {
+        let favoriteKeys = Set(
+            NativeJumpController.shared.jumpBarEntries(query: "")
+                .filter(\.isFavorite)
+                .compactMap { entry -> String? in
+                    guard let provider = entry.providerId, let code = entry.code else { return nil }
+                    return "\(provider)#\(code)"
+                }
+        )
         for index in boards.indices {
-            boards[index].isFavorite = NativeJumpController.shared.isFavorite(
-                providerId: boards[index].providerId,
-                boardCode: boards[index].code
-            )
+            let key = "\(boards[index].providerId)#\(boards[index].code)"
+            let fav = favoriteKeys.contains(key)
+            if boards[index].isFavorite != fav {
+                boards[index].isFavorite = fav
+            }
         }
     }
 
@@ -861,7 +878,6 @@ private struct NativeFeedListView: View {
                                 .onTapGesture {
                                     selectedPostId?.wrappedValue = post.id
                                 }
-                                .modifier(NativeRowSwipe(isReply: false) { onExecuteAction(post.id, $0) })
                                 .contextMenu {
                                     NativeContextMenuItems(isReply: false, hasMedia: false) {
                                         onExecuteAction(post.id, $0)
@@ -1390,7 +1406,6 @@ struct NativeJumpBarSheet: View {
                     }
                 }
             }
-            .id(revision)
             .searchable(text: $query, prompt: "Board code or name")
             .onSubmit(of: .search) {
                 if let first = NativeJumpController.shared.jumpBarEntries(query: query).first {
@@ -1455,7 +1470,7 @@ private struct NativeFeedThumbnail: View {
 
     var body: some View {
         if let url, let address = URL(string: url) {
-            OrbinRemoteImage(url: address) { phase in
+            OrbinRemoteImage(url: address, maxPixelSize: 480) { phase in
                 if case let .success(image) = phase {
                     image.resizable().scaledToFill()
                 } else {

@@ -76,7 +76,7 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
         NSURLSession.sessionWithConfiguration(
             configuration = configuration,
             delegate = SessionDelegate(),
-            delegateQueue = NSOperationQueue.mainQueue,
+            delegateQueue = NSOperationQueue().apply { maxConcurrentOperationCount = 1 },
         )
     }
 
