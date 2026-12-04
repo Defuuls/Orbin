@@ -32,7 +32,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,7 +78,6 @@ internal fun MediaActionsMenu(
     val uriHandler = LocalUriHandler.current
     val darkTheme = isSystemInDarkTheme()
     val accentPalette = OrbinDesignTokens.colors(dark = darkTheme)
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val surface = Color(OrbinDesignTokens.Dark.raised)
     val card = Color(OrbinDesignTokens.Dark.card)
     val divider = Color(OrbinDesignTokens.Dark.divider)
@@ -105,7 +103,7 @@ internal fun MediaActionsMenu(
                 qualityLabel
                     ?: buildString {
                         append(attachment.extension.ifBlank { "Source" }.uppercase())
-                        if (width != null && height != null) {
+                        if (width > 0 && height > 0) {
                             append(" · $width×$height")
                         }
                     }
@@ -162,7 +160,6 @@ internal fun MediaActionsMenu(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = surface,
         contentColor = ink,
         tonalElevation = 0.dp,

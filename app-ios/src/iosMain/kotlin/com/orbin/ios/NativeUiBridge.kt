@@ -38,13 +38,14 @@ import platform.AVFoundation.AVPlayerActionAtItemEndNone
 import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
 import platform.AVFoundation.actionAtItemEnd
+import platform.AVFoundation.muted
 import platform.AVFoundation.pause
 import platform.AVFoundation.playImmediatelyAtRate
 import platform.AVFoundation.rate
 import platform.AVFoundation.replaceCurrentItemWithPlayerItem
 import platform.AVFoundation.seekToTime
 import platform.CoreGraphics.CGRectMake
-import platform.CoreMedia.kCMTimeZero
+import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.Foundation.NSData
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
@@ -404,7 +405,7 @@ class NativeMediaViewerPool {
                 queue = NSOperationQueue.mainQueue,
             ) { _ ->
                 if (!released && currentLoop) {
-                    entry.player.seekToTime(kCMTimeZero)
+                    entry.player.seekToTime(CMTimeMakeWithSeconds(seconds = 0.0, preferredTimescale = 600))
                     if (entries[currentIndex]?.player === entry.player) {
                         entry.player.playImmediatelyAtRate(currentRate)
                     }
