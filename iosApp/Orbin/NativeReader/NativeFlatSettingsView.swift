@@ -219,7 +219,7 @@ struct NativeFlatSettingsView: View {
                 Slider(
                     value: Binding(
                         get: { Double(flatSettings.cardImageSharePercent) },
-                        set: { NativeSettingsController.shared.setCardImageSharePercent(percent: Int($0)) }
+                        set: { NativeSettingsController.shared.setCardImageSharePercent(percent: Int32($0)) }
                     ),
                     in: 30...80,
                     step: 5

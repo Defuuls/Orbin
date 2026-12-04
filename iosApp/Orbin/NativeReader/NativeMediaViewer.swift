@@ -323,7 +323,7 @@ struct NativeMediaViewer: View {
                     if isPausedByUser {
                         player.pause()
                     } else {
-                        player.playImmediatelyAtRate(playbackRate)
+                        player.playImmediately(atRate: playbackRate)
                     }
                 }
             } label: {
@@ -399,7 +399,7 @@ struct NativeMediaViewer: View {
             Button("Play or Pause") {
                 isPausedByUser.toggle()
                 if let player = poolHolder.pool.playerFor(index: Int32(currentIndex)) {
-                    if isPausedByUser { player.pause() } else { player.playImmediatelyAtRate(playbackRate) }
+                    if isPausedByUser { player.pause() } else { player.playImmediately(atRate: playbackRate) }
                 }
             }
             .keyboardShortcut(.space, modifiers: [])
