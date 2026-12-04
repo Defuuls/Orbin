@@ -77,7 +77,7 @@ class ValidateRepoTest(unittest.TestCase):
         self.assertEqual([], validate_repo.failures)
 
     def test_native_networking_allowlist_counts_are_exact_and_stale_entries_fail(self) -> None:
-        viewer = "iosApp/Orbin/NativeReader/NativeMediaViewer.swift"
+        viewer = "iosApp/Orbin/NativeReader/NativeViewerControls.swift"
         sources = {
             viewer: "let a = AVPlayer(url: ready)\nlet b = AVPlayer(url: other)\n",
             "iosApp/Orbin/MediaConversion.swift": "// no longer reads the output\n",

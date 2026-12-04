@@ -523,6 +523,22 @@ struct NativeThreadView: View {
     }
 
     private func openMedia(url: URL, isVideo: Bool, postId: Int64? = nil) {
+        // Kotlin lists every file of the thread, all attachments of each post and the spoiler
+        // flags, and picks the page to open. The posts on screen are the fallback.
+        let files = NativeUiPlayback.shared.threadFiles(
+            providerId: providerId, boardCode: boardCode, threadId: threadId
+        )
+        if !files.isEmpty {
+            let items = files.map(NativeMediaItem.init)
+            let records = files
+            let index = Int(
+                NativeViewerPlaybackKt.nativeViewerStartIndex(
+                    items: records, postId: postId ?? -1, url: url.absoluteString
+                )
+            )
+            presentedMedia = NativePresentedMedia(items: items, initialIndex: index)
+            return
+        }
         let items: [NativeMediaItem] = posts.compactMap { post in
             guard let raw = post.mediaUrl, let itemUrl = URL(string: raw) else { return nil }
             return NativeMediaItem(id: "\(post.id)-\(raw)", url: itemUrl, isVideo: post.isVideo)

@@ -16,16 +16,20 @@ import platform.Foundation.create
 import platform.Foundation.writeToFile
 import platform.WebKit.WKWebView
 
-/** WebKit needs a file-backed document to read an owned WebM; access is one staged UUID folder. */
+/**
+ * WebKit needs a file-backed document to read an owned WebM; access is one staged UUID folder.
+ * Returns false, loading nothing, for a `file:` address outside that folder: the caller shows its
+ * error and Retry instead of the app going down on an unowned local file.
+ */
 internal fun WKWebView.loadWebMDocument(
     html: String,
     mediaUrl: String,
     delegate: WebMPageDelegate,
-) {
+): Boolean {
     val media = NSURL.URLWithString(mediaUrl)
     if (media?.scheme != "file") {
         loadHTMLString(html, baseURL = null)
-        return
+        return true
     }
     val manager = NSFileManager.defaultManager
     val supportPath = manager.URLForDirectory(NSApplicationSupportDirectory, NSUserDomainMask, null, true, null)?.path
@@ -44,18 +48,14 @@ internal fun WKWebView.loadWebMDocument(
             parts[1] != "." &&
             parts[1] != ".." &&
             '\\' !in path
-    require(validStaged) { "Unowned local media cannot be loaded in the WebM player" }
+    if (!validStaged) return false
     val directory = path.orEmpty().substringBeforeLast('/')
     val documentPath = "$directory/orbin-player-${NSUUID().UUIDString}.html"
     val bytes = html.encodeToByteArray()
-    if (bytes.isEmpty()) {
-        loadHTMLString("", baseURL = null)
-        return
-    }
     val data = bytes.usePinned { NSData.create(bytes = it.addressOf(0), length = bytes.size.toULong()) }
-    if (!data.writeToFile(documentPath, atomically = true)) {
+    if (bytes.isEmpty() || !data.writeToFile(documentPath, atomically = true)) {
         loadHTMLString("", baseURL = null)
-        return
+        return false
     }
     manager.setAttributes(
         mapOf<Any?, Any?>(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication),
@@ -65,6 +65,7 @@ internal fun WKWebView.loadWebMDocument(
     val document = NSURL.fileURLWithPath(documentPath)
     delegate.localDocumentUrl = document.absoluteString
     loadFileURL(document, allowingReadAccessToURL = NSURL.fileURLWithPath(directory, true))
+    return true
 }
 
 internal fun WebMPageDelegate.releaseLocalDocument() {

@@ -1,5 +1,7 @@
 package com.orbin.ios
 
+import kotlinx.cinterop.ObjCSignatureOverride
+import platform.Foundation.NSError
 import platform.WebKit.WKNavigation
 import platform.WebKit.WKNavigationAction
 import platform.WebKit.WKNavigationActionPolicy
@@ -34,6 +36,7 @@ internal fun WKWebView.applyWebMPolicy(delegate: WebMPageDelegate) {
 }
 
 internal class WebMPageDelegate(
+    private val onFailed: (() -> Unit)? = null,
     private val onFinished: ((WKWebView) -> Unit)? = null,
 ) : NSObject(),
     WKNavigationDelegateProtocol,
@@ -60,6 +63,24 @@ internal class WebMPageDelegate(
         didFinishNavigation: WKNavigation?,
     ) {
         onFinished?.invoke(webView)
+    }
+
+    @ObjCSignatureOverride
+    override fun webView(
+        webView: WKWebView,
+        didFailNavigation: WKNavigation?,
+        withError: NSError,
+    ) {
+        onFailed?.invoke()
+    }
+
+    @ObjCSignatureOverride
+    override fun webView(
+        webView: WKWebView,
+        didFailProvisionalNavigation: WKNavigation?,
+        withError: NSError,
+    ) {
+        onFailed?.invoke()
     }
 
     override fun webView(

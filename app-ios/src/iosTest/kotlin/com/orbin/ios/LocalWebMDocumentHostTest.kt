@@ -23,7 +23,7 @@ import platform.WebKit.WKWebView
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -78,9 +78,10 @@ class LocalWebMDocumentHostTest {
                 web.URL?.absoluteString,
                 "The staged folder permission must not permit another file navigation",
             )
-            assertFailsWith<IllegalArgumentException> {
-                web.loadWebMDocument("<video></video>", "file:///etc/passwd", delegate)
-            }
+            assertFalse(
+                web.loadWebMDocument("<video></video>", "file:///etc/passwd", delegate),
+                "An unowned local file is refused without loading it, and without throwing",
+            )
         } finally {
             delegate.releaseLocalDocument()
             web.navigationDelegate = null
