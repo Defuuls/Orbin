@@ -36,26 +36,26 @@ App-bar titles and icons use `color.onAppBar` over `color.appBar`; the status-ba
 
 | Token | Light | Dark | AMOLED | Use |
 | --- | --- | --- | --- | --- |
-| `color.appBar` | `#F4F5F7` | `#0B0D11` | `#000000` | App bar ground |
-| `color.statusBar` | `#F4F5F7` | `#0B0D11` | `#000000` | Status bar ground |
-| `color.onAppBar` | `#14161F` | `#E8EAF0` | `#ECECEF` | App bar labels and icons |
-| `color.background` | `#F4F5F7` | `#0B0D11` | `#000000` | Page ground behind cards and content |
-| `color.surfaceVariant` | `#FFFFFF` | `#141520` | `#0E0E10` | Card surfaces, placeholders and skeletons |
-| `color.selected` | `#FFF4ED` | `#2A1A10` | `#1F130B` | Open row in two panes |
-| `color.ink` | `#14161F` | `#E8EAF0` | `#ECECEF` | Primary body text |
-| `color.inkSecondary` | `#696F83` | `#8A8FA8` | `#8C8C93` | Generic secondary UI text |
-| `color.inkMuted` | `#696F83` | `#8A8FA8` | `#8C8C93` | Post numbers, dates and attachment details |
-| `color.hairline` | `#0F000000` | `#12FFFFFF` | `#14FFFFFF` | Decorative row and post dividers |
-| `color.accent` | `#C2410C` | `#FB923C` | `#FB923C` | Orbin progress and actions |
-| `color.onAccent` | `#FFFFFF` | `#431407` | `#431407` | Text on an accent-filled control |
-| `color.quote` | `#2E7D32` | `#34D399` | `#34D399` | Quoted lines |
-| `color.author` | `#14161F` | `#FDBA74` | `#FDBA74` | Post author name |
-| `color.subject` | `#14161F` | `#E8EAF0` | `#ECECEF` | Post and catalog subjects |
-| `color.quoteLink` | `#0369A1` | `#7DD3FC` | `#7DD3FC` | Post references and backlinks |
+| `color.appBar` | `#F3EBDD` | `#0A1628` | `#000000` | App bar ground |
+| `color.statusBar` | `#F3EBDD` | `#0A1628` | `#000000` | Status bar ground |
+| `color.onAppBar` | `#0B1F3F` | `#F5F7FA` | `#F5F7FA` | App bar labels and icons |
+| `color.background` | `#F3EBDD` | `#0A1628` | `#000000` | Page ground behind cards and content |
+| `color.surfaceVariant` | `#FBF6EC` | `#122440` | `#0A1628` | Card surfaces, placeholders and skeletons |
+| `color.selected` | `#EDE4D4` | `#1A3558` | `#122440` | Open row in two panes |
+| `color.ink` | `#0B1F3F` | `#F5F7FA` | `#F5F7FA` | Primary body text |
+| `color.inkSecondary` | `#3A4F6C` | `#A8B8CC` | `#A8B8CC` | Generic secondary UI text |
+| `color.inkMuted` | `#3A4F6C` | `#A8B8CC` | `#A8B8CC` | Post numbers, dates and attachment details |
+| `color.hairline` | `#C8BBA4` | `#2E5A86` | `#1A3558` | Decorative row and post dividers |
+| `color.accent` | `#B13A08` | `#FF7A1A` | `#FF7A1A` | Orbin progress and actions |
+| `color.onAccent` | `#FFFFFF` | `#0A1628` | `#0A1628` | Text on an accent-filled control |
+| `color.quote` | `#166534` | `#34D399` | `#34D399` | Quoted lines |
+| `color.author` | `#0B1F3F` | `#FF7A1A` | `#FF7A1A` | Post author name |
+| `color.subject` | `#0B1F3F` | `#F5F7FA` | `#F5F7FA` | Post and catalog subjects |
+| `color.quoteLink` | `#0B4F8A` | `#7DD3FC` | `#7DD3FC` | Post references and backlinks |
 | `color.error` | `#BE185D` | `#F472B6` | `#F472B6` | Error titles, text and icon; always paired with the error icon |
 | `color.onError` | `#FFFFFF` | `#500724` | `#500724` | Text on an error-filled control |
 
-The page and toolbar share NekoSurf-inspired neutral grounds: Light `#F4F5F7`, Dark `#0B0D11`, and AMOLED black. Cards use color.surfaceVariant: white, `#141520`, or `#0E0E10`. Light keeps Orbin burnt orange `#C2410C`; Dark and AMOLED use its lighter orange `#FB923C`. Text, selection, subjects, quotes, links and errors use the semantic roles above. Light muted ink is slightly darker than the reference to retain contrast on selected rows. color.inkSecondary and color.inkMuted remain separate roles even where their values agree. The historical Clover palette is documented under Source record.
+The flat redesign uses a navy dark theme and a beige light theme with no shadows, blur, gradients or translucency. Light: page and toolbar `#F3EBDD`, cards `#FBF6EC`, ink `#0B1F3F`, burnt orange `#B13A08` with white text on orange fills. Dark: navy `#0A1628`, cards `#122440`, orange `#FF7A1A` with navy text on orange fills. AMOLED keeps black grounds with navy cards. Separation is solid tone steps plus solid 1dp hairlines. Text, selection, subjects, quotes, links and errors use the semantic roles above; errors are always paired with the error icon. color.inkSecondary and color.inkMuted remain separate roles even where their values agree. The historical Clover palette is documented under Source record.
 
 ### Contrast
 

@@ -14,8 +14,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import com.orbin.core.designsystem.theme.OrbinDesignTokens
 import com.orbin.core.designsystem.theme.OrbinShapes
 import com.orbin.uinext.tokens.LocalNextFontFamily
 import com.orbin.uinext.tokens.OrbinType
@@ -258,32 +260,15 @@ private val PinnedBoardHues =
 internal fun boardHueIndex(board: String): Int = PinnedBoardHues[board] ?: board.hashCode().mod(BoardHues.size)
 
 /**
- * Placeholder artwork for unloaded thumbnails.
+ * Placeholder fill for unloaded thumbnails.
  *
- * Industrial anodized slate and brushed titanium gradients varied by position.
+ * Flat: one solid raised tone per theme, no gradient.
  */
 @Composable
-fun placeholderArt(seed: Int): Brush {
-    // Built once: every placeholder tile in a scrolled list used to allocate its colour table
-    // and gradient on each composition.
-    val brushes = if (next.dark) DarkPlaceholderArt else LightPlaceholderArt
-    return brushes[((seed % brushes.size) + brushes.size) % brushes.size]
-}
+fun placeholderArt(
+    @Suppress("UNUSED_PARAMETER") seed: Int,
+): Brush = if (next.dark) DarkPlaceholderArt else LightPlaceholderArt
 
-private val DarkPlaceholderArt: List<Brush> =
-    listOf(
-        Color(0xFF1C2029) to Color(0xFF12151C),
-        Color(0xFF231C1A) to Color(0xFF161211),
-        Color(0xFF1A2226) to Color(0xFF11171A),
-        Color(0xFF20221C) to Color(0xFF141612),
-        Color(0xFF221E26) to Color(0xFF151318),
-    ).map { (start, end) -> Brush.linearGradient(listOf(start, end)) }
+private val DarkPlaceholderArt: Brush = SolidColor(Color(OrbinDesignTokens.Dark.raised))
 
-private val LightPlaceholderArt: List<Brush> =
-    listOf(
-        Color(0xFFE4E1D8) to Color(0xFFD5D1C7),
-        Color(0xFFE8DDD5) to Color(0xFFD8C8BD),
-        Color(0xFFDCE2E4) to Color(0xFFC8D1D4),
-        Color(0xFFE0E2D8) to Color(0xFFCFD2C4),
-        Color(0xFFE5DFD5) to Color(0xFFD4CCC0),
-    ).map { (start, end) -> Brush.linearGradient(listOf(start, end)) }
+private val LightPlaceholderArt: Brush = SolidColor(Color(OrbinDesignTokens.Light.raised))

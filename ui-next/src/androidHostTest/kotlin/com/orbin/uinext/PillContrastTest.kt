@@ -23,19 +23,19 @@ class PillContrastTest {
 
     @Test
     fun oneOrangeAccentInLightAndItsLighterToneInDarkThemes() {
-        assertEquals(Color(0xFFC2410C), ReaderLightColors.accent)
+        assertEquals(Color(0xFFB13A08), ReaderLightColors.accent)
         assertEquals(Color(0xFFFFFFFF), ReaderLightColors.onAccent)
         for (colors in listOf(ReaderDarkColors, ReaderAmoledColors)) {
-            assertEquals(Color(0xFFFB923C), colors.accent)
-            assertEquals(Color(0xFF431407), colors.onAccent)
+            assertEquals(Color(0xFFFF7A1A), colors.accent)
+            assertEquals(Color(0xFF0A1628), colors.onAccent)
         }
     }
 
     @Test
     fun whiteOnTheDarkThemeTintWouldFailSoItsTextIsDark() {
-        assertTrue(contrast(Color.White, Color(0xFFFB923C)) < MIN_TEXT_CONTRAST)
-        assertTrue(contrast(Color(0xFF431407), Color(0xFFFB923C)) >= MIN_TEXT_CONTRAST)
-        assertTrue(contrast(Color.White, Color(0xFFC2410C)) >= MIN_TEXT_CONTRAST)
+        assertTrue(contrast(Color.White, Color(0xFFFF7A1A)) < MIN_TEXT_CONTRAST)
+        assertTrue(contrast(Color(0xFF0A1628), Color(0xFFFF7A1A)) >= MIN_TEXT_CONTRAST)
+        assertTrue(contrast(Color.White, Color(0xFFB13A08)) >= MIN_TEXT_CONTRAST)
     }
 
     @Test

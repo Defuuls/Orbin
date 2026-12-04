@@ -141,11 +141,11 @@ class SettingsChoiceAccessibilityTest {
             }
         assertTrue(
             "Selected choices keep the readable settings text color",
-            Color(0xFF14161F).toArgb() in colors,
+            Color(0xFF0B1F3F).toArgb() in colors,
         )
         assertTrue(
             "Selected choices show the orange highlight on their white settings card",
-            Color(0xFFC2410C).copy(alpha = 0.12f).compositeOver(Color.White).toArgb() in colors,
+            Color(0xFFB13A08).copy(alpha = 0.12f).compositeOver(Color(0xFFFBF6EC)).toArgb() in colors,
         )
         assertFalse("The removed palette must not color the choice", Color(0xFFFE2C55).toArgb() in colors)
     }

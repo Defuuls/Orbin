@@ -12,17 +12,18 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.orbin.core.designsystem.theme.OrbinDesignTokens
+import com.orbin.core.designsystem.theme.OrbinFlatColors
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -30,9 +31,9 @@ import kotlinx.serialization.json.Json
 /**
  * The Android reader's theme, aligned with Android 16+ Material 3 Expressive, and the shape a theme
  * is saved, shared and imported in (see [toJson] and [fromJson]):
- * - Wallpaper-driven [dynamicDarkColorScheme] / [dynamicLightColorScheme] (API 35+ baseline)
- * - System contrast level awareness ([UiModeManager.getContrast]) for custom seed fallbacks
- * - Full tonal surfaceContainer hierarchy & AMOLED pure-black preservation
+ * - The flat navy (dark) and beige (light) palettes from [OrbinDesignTokens]; no wallpaper colour
+ * - System contrast level awareness ([UiModeManager.getContrast]) lifts text to pure black or white
+ * - Solid surfaces only, with AMOLED pure-black grounds
  * - Expressive motion physics ([MotionScheme.expressive]) and shape scale
  */
 @Immutable
@@ -115,40 +116,18 @@ fun ReaderTheme(
     val context = LocalContext.current
     val systemContrast = readSystemContrast(context)
 
-    val baseScheme: ColorScheme =
-        when {
-            config.dynamicColor -> {
-                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            }
-
-            darkTheme -> fallbackDarkColorScheme(Color(config.seedArgb), systemContrast)
-
-            else -> fallbackLightColorScheme(Color(config.seedArgb), systemContrast)
-        }
-
-    val colorScheme =
-        if (darkTheme && config.amoled) {
-            baseScheme.copy(
-                background = Color.Black,
-                surface = Color.Black,
-                surfaceDim = Color.Black,
-                surfaceBright = Color(0xFF1C1C22),
-                surfaceContainerLowest = Color.Black,
-                surfaceContainerLow = Color(0xFF0A0A0C),
-                surfaceContainer = Color(0xFF0E0E10),
-                surfaceContainerHigh = Color(0xFF151519),
-                surfaceContainerHighest = Color(0xFF1C1C22),
-            )
-        } else {
-            baseScheme
-        }
+    // The flat design fixes its palette: wallpaper colours would repaint the approved navy and beige,
+    // so the stored dynamic-colour choice is kept but no longer applied.
+    val flat = OrbinDesignTokens.colors(darkTheme, config.amoled)
+    val accent = if (config.customColor) Color(config.seedArgb) else Color(flat.accentFill)
+    val colorScheme: ColorScheme = flatColorScheme(flat, accent, systemContrast)
 
     val extended =
         ReaderExtendedColors(
-            quote = if (config.dynamicColor) colorScheme.tertiary else Color(config.quoteColorArgb),
-            opBadge = if (config.dynamicColor) colorScheme.secondary else Color(config.opBadgeArgb),
-            unreadHighlight = colorScheme.primaryContainer.copy(alpha = if (darkTheme) 0.28f else 0.40f),
-            cardBorder = colorScheme.outlineVariant.copy(alpha = if (systemContrast >= 0.5f) 0.70f else 0.35f),
+            quote = Color(flat.quote),
+            opBadge = Color(flat.opBadge),
+            unreadHighlight = Color(flat.raised),
+            cardBorder = Color(flat.divider),
         )
 
     val motionScheme =
@@ -209,57 +188,60 @@ private fun readSystemContrast(context: Context): Float {
 }
 
 private const val HIGH_CONTRAST_THRESHOLD = 0.5f
-private const val LIGHT_BG_HEX = 0xFFF4F5F7
-private const val LIGHT_INK_HEX = 0xFF14161F
-private const val LIGHT_SURFACE_LOW_HEX = 0xFFF8F9FA
-private const val LIGHT_SURFACE_HEX = 0xFFF1F3F5
-private const val LIGHT_SURFACE_HIGH_HEX = 0xFFEBEDF0
-private const val LIGHT_SURFACE_HIGHEST_HEX = 0xFFE3E6EA
-private const val DARK_ON_PRIMARY_HEX = 0xFF2B0D00
-private const val DARK_BG_HEX = 0xFF0B0D11
-private const val DARK_INK_HEX = 0xFFE8EAF0
-private const val DARK_SURFACE_LOWEST_HEX = 0xFF07080B
-private const val DARK_SURFACE_LOW_HEX = 0xFF101218
-private const val DARK_SURFACE_HEX = 0xFF141520
-private const val DARK_SURFACE_HIGH_HEX = 0xFF1B1D2B
-private const val DARK_SURFACE_HIGHEST_HEX = 0xFF232638
 
-private fun fallbackLightColorScheme(
-    seed: Color,
+/** Every Material role taken from one flat token set: solid surfaces, no tonal elevation. */
+private fun flatColorScheme(
+    flat: OrbinFlatColors,
+    accent: Color,
     contrast: Float,
 ): ColorScheme {
     val highContrast = contrast >= HIGH_CONTRAST_THRESHOLD
-    return lightColorScheme(
-        primary = seed,
-        onPrimary = Color.White,
-        background = if (highContrast) Color.White else Color(LIGHT_BG_HEX),
-        onBackground = if (highContrast) Color.Black else Color(LIGHT_INK_HEX),
-        surface = if (highContrast) Color.White else Color(LIGHT_BG_HEX),
-        onSurface = if (highContrast) Color.Black else Color(LIGHT_INK_HEX),
-        surfaceContainerLowest = Color.White,
-        surfaceContainerLow = Color(LIGHT_SURFACE_LOW_HEX),
-        surfaceContainer = Color(LIGHT_SURFACE_HEX),
-        surfaceContainerHigh = Color(LIGHT_SURFACE_HIGH_HEX),
-        surfaceContainerHighest = Color(LIGHT_SURFACE_HIGHEST_HEX),
+    val text = if (highContrast) (if (flat.dark) Color.White else Color.Black) else Color(flat.text)
+    val background = Color(flat.background)
+    val card = Color(flat.card)
+    val raised = Color(flat.raised)
+    val onAccent = if (accent == Color(flat.accentFill)) Color(flat.onAccent) else readableOn(accent)
+    val base = if (flat.dark) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = accent,
+        onPrimary = onAccent,
+        primaryContainer = raised,
+        onPrimaryContainer = text,
+        inversePrimary = accent,
+        secondary = accent,
+        onSecondary = onAccent,
+        secondaryContainer = raised,
+        onSecondaryContainer = text,
+        tertiary = Color(flat.quote),
+        onTertiary = background,
+        tertiaryContainer = raised,
+        onTertiaryContainer = text,
+        error = Color(flat.error),
+        onError = Color(flat.onError),
+        errorContainer = background,
+        onErrorContainer = Color(flat.error),
+        background = background,
+        onBackground = text,
+        surface = background,
+        onSurface = text,
+        surfaceVariant = card,
+        onSurfaceVariant = Color(flat.textSecondary),
+        surfaceTint = Color.Transparent,
+        surfaceBright = raised,
+        surfaceDim = background,
+        surfaceContainerLowest = background,
+        surfaceContainerLow = card,
+        surfaceContainer = card,
+        surfaceContainerHigh = raised,
+        surfaceContainerHighest = raised,
+        outline = Color(flat.textSecondary),
+        outlineVariant = Color(flat.divider),
+        inverseSurface = text,
+        inverseOnSurface = background,
+        scrim = Color(flat.mediaBackdrop),
     )
 }
 
-private fun fallbackDarkColorScheme(
-    seed: Color,
-    contrast: Float,
-): ColorScheme {
-    val highContrast = contrast >= HIGH_CONTRAST_THRESHOLD
-    return darkColorScheme(
-        primary = seed,
-        onPrimary = Color(DARK_ON_PRIMARY_HEX),
-        background = if (highContrast) Color.Black else Color(DARK_BG_HEX),
-        onBackground = if (highContrast) Color.White else Color(DARK_INK_HEX),
-        surface = if (highContrast) Color.Black else Color(DARK_BG_HEX),
-        onSurface = if (highContrast) Color.White else Color(DARK_INK_HEX),
-        surfaceContainerLowest = Color(DARK_SURFACE_LOWEST_HEX),
-        surfaceContainerLow = Color(DARK_SURFACE_LOW_HEX),
-        surfaceContainer = Color(DARK_SURFACE_HEX),
-        surfaceContainerHigh = Color(DARK_SURFACE_HIGH_HEX),
-        surfaceContainerHighest = Color(DARK_SURFACE_HIGHEST_HEX),
-    )
-}
+private const val LIGHT_ACCENT_LUMINANCE = 0.179f
+
+private fun readableOn(fill: Color): Color = if (fill.luminance() > LIGHT_ACCENT_LUMINANCE) Color.Black else Color.White

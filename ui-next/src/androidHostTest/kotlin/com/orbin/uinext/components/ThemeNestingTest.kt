@@ -75,7 +75,7 @@ class ThemeNestingTest {
         assertEquals(ReaderDarkColors.ink, plain.ink)
         assertEquals(ReaderAmoledColors.ink, amoled.ink)
         assertEquals(ReaderAmoledColors.accent, amoled.accent)
-        assertEquals(Color(0xFF0E0E10), amoled.raised)
+        assertEquals(Color(0xFF0A1628), amoled.raised)
         assertEquals(amoled.surfaceVariant, amoled.elevated)
         assertNotEquals(plain.raised, amoled.raised)
     }

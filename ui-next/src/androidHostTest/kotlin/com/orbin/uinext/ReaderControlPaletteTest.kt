@@ -83,12 +83,12 @@ class ReaderControlPaletteTest(
         compose.onNodeWithContentDescription("Search settings").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("lock")
         val painted = compose.onNodeWithText("App lock").assertIsOn().paintedColors()
-        val settingsAccent = if (mode == "light") Color(0xFFC2410C) else Color(0xFFFB923C)
+        val settingsAccent = if (mode == "light") Color(0xFFB13A08) else Color(0xFFFF7A1A)
         val settingsCard =
             when (mode) {
-                "dark" -> Color(0xFF141520)
-                "amoled" -> Color(0xFF0E0E10)
-                else -> Color.White
+                "dark" -> Color(0xFF122440)
+                "amoled" -> Color(0xFF0A1628)
+                else -> Color(0xFFFBF6EC)
             }
         assertTrue("$mode switch track uses the solid settings accent", settingsAccent.toArgb() in painted)
         assertTrue("$mode settings rows use their grouped-card surface", settingsCard.toArgb() in painted)

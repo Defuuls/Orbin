@@ -96,7 +96,7 @@ class TrueBlackThemeTest {
                 material.surfaceContainer,
                 material.surfaceContainerHigh,
                 material.surfaceContainerHighest,
-            ).forEach { ground -> assertEquals(Color(0xFF0E0E10), ground) }
+            ).forEach { ground -> assertEquals(Color(0xFF0A1628), ground) }
         }
     }
 
@@ -112,7 +112,7 @@ class TrueBlackThemeTest {
                 assertEquals("$key ground", Color.Black, ground)
             }
             listOf(palette.raised, palette.elevated, palette.surfaceVariant).forEach { ground ->
-                assertEquals("$key lifted card ground", Color(0xFF0E0E10), ground)
+                assertEquals("$key lifted card ground", Color(0xFF0A1628), ground)
             }
             assertNotEquals("$key selection fill", Color.Black, palette.accentContainer)
         } else {
@@ -129,8 +129,8 @@ class TrueBlackThemeTest {
                     NextTheme {
                         assertEquals(canonicalNextPalette(true, true), next)
                         assertEquals(Color.Black, next.background)
-                        assertEquals(Color(0xFF0E0E10), next.raised)
-                        assertEquals(Color(0xFF0E0E10), next.elevated)
+                        assertEquals(Color(0xFF0A1628), next.raised)
+                        assertEquals(Color(0xFF0A1628), next.elevated)
                         assertEquals(Color.Black, next.appBar)
                         assertEquals(MaterialTheme.colorScheme.background, next.background)
                         assertMaterialPalette(next, MaterialTheme.colorScheme)
