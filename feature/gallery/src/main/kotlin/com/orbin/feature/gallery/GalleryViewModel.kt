@@ -32,6 +32,8 @@ import com.orbin.domain.usecase.ObserveThreadUseCase
 import com.orbin.media.ImagePreloader
 import com.orbin.media.image.ImageClipboard
 import com.orbin.media.image.ImageCopyResult
+import com.orbin.media.share.MediaFileShare
+import com.orbin.media.share.MediaShareContent
 import com.orbin.media.video.VideoPreloader
 import com.orbin.uinext.components.MediaKindFilter
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -114,6 +116,7 @@ class GalleryViewModel
         private val settingsRepository: SettingsRepository,
         private val savedThreadRepository: SavedThreadRepository,
         private val imageClipboard: ImageClipboard,
+        private val mediaFileShare: MediaFileShare,
         private val imagePreloader: ImagePreloader,
         private val videoPreloader: VideoPreloader,
         private val threadMemoryRepository: ThreadMemoryRepository = InMemoryThreadMemoryRepository(),
@@ -125,6 +128,15 @@ class GalleryViewModel
          * connection the UI opens for itself.
          */
         suspend fun copyImage(imageUrl: String): ImageCopyResult = imageClipboard.copy(imageUrl)
+
+        /**
+         * Opens the system share sheet with the media file itself (staged through the FileProvider),
+         * falling back to its link only when no file can be had.
+         */
+        suspend fun shareMedia(
+            sourceUrl: String,
+            fileName: String,
+        ): MediaShareContent = mediaFileShare.share(sourceUrl, fileName)
 
         private val startIndex: Int = savedStateHandle.get<Int>("startIndex") ?: 0
         val videosOnly: Boolean = savedStateHandle.get<Boolean>("videosOnly") ?: false

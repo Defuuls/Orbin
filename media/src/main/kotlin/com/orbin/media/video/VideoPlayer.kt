@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -162,8 +163,7 @@ fun VideoPlayer(
                         .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                         .setUsage(C.USAGE_MEDIA)
                         .build(),
-                    // handleAudioFocus =
-                    !muted,
+                    handlesAudioFocus(muted),
                 ).build()
                 .apply {
                     repeatMode = repeatModeFor(loop ?: shouldLoop(0L))
@@ -273,7 +273,7 @@ fun VideoPlayer(
 
     LaunchedEffect(exoPlayer, isMuted) {
         exoPlayer.volume = if (isMuted) 0f else 1f
-        exoPlayer.setAudioAttributes(exoPlayer.audioAttributes, !isMuted)
+        exoPlayer.setAudioAttributes(exoPlayer.audioAttributes, handlesAudioFocus(isMuted))
     }
 
     var holdSpeedActive by remember { mutableStateOf(false) }
@@ -284,9 +284,14 @@ fun VideoPlayer(
         exoPlayer.setPlaybackSpeed(mediaPlaybackSpeed(effectiveSpeed))
     }
 
+    // The viewer's own Loop option overrides the playback setting for this clip only; nothing is
+    // stored. It resets when the clip changes.
+    var loopOverride by remember(url) { mutableStateOf<Boolean?>(null) }
+    val loopEnabled = loopOverride ?: loop ?: shouldLoop(durationMs)
+
     // Explicit playback preferences override the legacy duration-based default.
-    LaunchedEffect(durationMs, loop) {
-        exoPlayer.repeatMode = repeatModeFor(loop ?: shouldLoop(durationMs))
+    LaunchedEffect(durationMs, loopEnabled) {
+        exoPlayer.repeatMode = repeatModeFor(loopEnabled)
     }
 
     // Turning the phone sideways is the fullscreen button.
@@ -475,10 +480,22 @@ fun VideoPlayer(
         }
     var videoScale by remember(url) { mutableFloatStateOf(1f) }
     var videoOffset by remember(url) { mutableStateOf(Offset.Zero) }
+    val videoWindowSize = LocalWindowInfo.current.containerSize
     val videoZoom =
         rememberTransformableState { _, zoomChange, panChange, _ ->
             videoScale = (videoScale * zoomChange).coerceIn(1f, MAX_VIDEO_ZOOM)
-            videoOffset = if (videoScale > 1f) videoOffset + panChange else Offset.Zero
+            videoOffset =
+                if (videoScale > 1f) {
+                    // Keep the zoomed picture covering the screen, as the image viewer does.
+                    clampVideoPan(
+                        videoOffset + panChange,
+                        videoScale,
+                        videoWindowSize.width.toFloat(),
+                        videoWindowSize.height.toFloat(),
+                    )
+                } else {
+                    Offset.Zero
+                }
         }
     val zoomModifier =
         if (zoomable && !feedMode) {
@@ -565,12 +582,14 @@ fun VideoPlayer(
                         style = OrbinType.body,
                         textAlign = TextAlign.Center,
                     )
-                    if (isRateLimited && !autoRetryPending) {
+                    // Every failure offers Retry, not only rate limits. While a rate-limit cooldown
+                    // is counting down to an automatic reload, the countdown itself is the answer.
+                    if (showsManualRetry(isRateLimited, autoRetryPending)) {
                         InlineAction(
                             label = stringResource(R.string.media_retry),
                             accent = true,
                             onClick = {
-                                RetryAfterTracker.clear()
+                                if (isRateLimited) RetryAfterTracker.clear()
                                 autoRetries = 0
                                 loadAttempt++
                             },
@@ -611,6 +630,8 @@ fun VideoPlayer(
                     }
                 },
                 onScrubbingChange = { scrubbing = it },
+                looping = loopEnabled,
+                onLoopToggle = { loopOverride = !loopEnabled },
                 modifier = Modifier.fillMaxSize(),
             )
         }

@@ -278,6 +278,7 @@ class GallerySeededPlaybackTest {
         settingsRepository = FakeSettingsRepository(),
         savedThreadRepository = FakeSavedThreadRepository(),
         imageClipboard = mockk(relaxed = true),
+        mediaFileShare = mockk(relaxed = true),
         imagePreloader = mockk(relaxed = true),
         videoPreloader = mockk(relaxed = true),
     ).also { model ->
