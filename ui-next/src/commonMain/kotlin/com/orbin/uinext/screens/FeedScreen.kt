@@ -221,7 +221,7 @@ internal fun feedDestinationHandler(actions: FeedScreenActions): ((NextDestinati
             NextDestination.BOARDS -> actions.onOpenBoards?.invoke()
             NextDestination.DOWNLOADS -> actions.onOpenDownloads?.invoke()
             NextDestination.SEARCH -> actions.onOpenSearch?.invoke()
-            NextDestination.SAVED -> actions.onOpenSaved?.invoke()
+            NextDestination.SAVED -> (actions.onOpenLibrary ?: actions.onOpenSaved)?.invoke()
             NextDestination.WATCHED -> actions.onOpenWatched?.invoke()
             NextDestination.SETTINGS -> actions.onSettings?.invoke()
             NextDestination.LIBRARY -> actions.onOpenLibrary?.invoke()
@@ -229,12 +229,11 @@ internal fun feedDestinationHandler(actions: FeedScreenActions): ((NextDestinati
     }
 }
 
-/** The bottom bar shows Home plus each top-level destination the host can open, in spec order. */
+/** The bottom bar shows Home, Saved, and Settings in spec order. */
 internal fun feedBottomDestinations(actions: FeedScreenActions): List<NextDestination> =
     buildList {
-        if (actions.onOpenBoards != null) add(NextDestination.BOARDS)
         add(NextDestination.FEED)
-        if (actions.onOpenLibrary != null) add(NextDestination.LIBRARY)
+        if (actions.onOpenLibrary != null || actions.onOpenSaved != null) add(NextDestination.SAVED)
         if (actions.onSettings != null) add(NextDestination.SETTINGS)
     }
 

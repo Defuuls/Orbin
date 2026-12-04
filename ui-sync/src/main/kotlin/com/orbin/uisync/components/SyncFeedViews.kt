@@ -2,14 +2,21 @@
 
 package com.orbin.uisync.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
 import androidx.compose.foundation.gestures.snapping.SnapPosition
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.gestures.snapping.snapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -59,6 +66,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +80,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.orbin.core.designsystem.theme.OrbinDesignTokens
 import kotlinx.collections.immutable.ImmutableList
 
 /** Presentation-only mirror of SyncViewMode (keeps :ui-sync decoupled from :core:model). */
@@ -349,77 +358,171 @@ private fun FeedLayout(
                     }
                 }
             } else {
+                val baseSnapProvider =
+                    remember(listState) {
+                        SnapLayoutInfoProvider(
+                            lazyListState = listState,
+                            snapPosition = SnapPosition.Start,
+                        )
+                    }
+                val snapProvider =
+                    remember(baseSnapProvider, listState, chrome.flingSkipsCards) {
+                        object : SnapLayoutInfoProvider {
+                            override fun calculateApproachOffset(
+                                velocity: Float,
+                                decayOffset: Float,
+                            ): Float =
+                                if (chrome.flingSkipsCards) {
+                                    baseSnapProvider.calculateApproachOffset(velocity, decayOffset)
+                                } else {
+                                    0f
+                                }
+
+                            override fun calculateSnapOffset(velocity: Float): Float {
+                                val layoutInfo = listState.layoutInfo
+                                val viewportHeight = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
+                                val firstItem = layoutInfo.visibleItemsInfo.firstOrNull()
+                                if (firstItem != null && firstItem.size > viewportHeight) {
+                                    val remainingBelow = firstItem.offset + firstItem.size - viewportHeight
+                                    if (firstItem.offset < 0 && remainingBelow > 0) {
+                                        return 0f
+                                    }
+                                }
+                                return baseSnapProvider.calculateSnapOffset(velocity)
+                            }
+                        }
+                    }
+                val decaySpec = rememberSplineBasedDecay<Float>()
                 val snapFling =
-                    rememberSnapFlingBehavior(
-                        lazyListState = listState,
-                        snapPosition = SnapPosition.Center,
-                    )
+                    remember(snapProvider, decaySpec, chrome.reduceMotion) {
+                        snapFlingBehavior(
+                            snapLayoutInfoProvider = snapProvider,
+                            decayAnimationSpec = decaySpec,
+                            snapAnimationSpec =
+                                if (chrome.reduceMotion) {
+                                    tween(
+                                        durationMillis = OrbinDesignTokens.REDUCED_MOTION_MS,
+                                        easing = LinearEasing,
+                                    )
+                                } else {
+                                    spring(stiffness = Spring.StiffnessMediumLow)
+                                },
+                        )
+                    }
                 val flingBehavior =
-                    if (style == SyncFeedStyle.FULL_HEIGHT_CARDS) {
+                    if (chrome.snapToCards && isCardMode) {
                         snapFling
                     } else {
                         ScrollableDefaults.flingBehavior()
                     }
-                LazyColumn(
-                    state = listState,
-                    contentPadding = contentPadding,
-                    flingBehavior = flingBehavior,
-                    verticalArrangement = if (isCardMode) Arrangement.spacedBy(10.dp) else Arrangement.Top,
-                    modifier = modifier.fillMaxSize().feedScrollbar(listState, chrome.showScrollbar),
-                ) {
-                    itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
-                        if (chrome.showPageDividers && index % PAGE_DIVIDER_SIZE == 0) {
-                            SyncPageDivider(page = index / PAGE_DIVIDER_SIZE + 1)
-                        }
-                        val rowContent: @Composable () -> Unit = {
-                            when (style) {
-                                SyncFeedStyle.CARDS ->
-                                    SyncFullCard(
-                                        item = item,
-                                        fullHeight = false,
-                                        callbacks = cardCallbacks,
-                                        thumbnailSlot = thumbnailSlot,
-                                    )
+                Box(modifier = modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        contentPadding = contentPadding,
+                        flingBehavior = flingBehavior,
+                        verticalArrangement = if (isCardMode) Arrangement.spacedBy(10.dp) else Arrangement.Top,
+                        modifier = Modifier.fillMaxSize().feedScrollbar(listState, chrome.showScrollbar),
+                    ) {
+                        itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+                            if (chrome.showPageDividers && index % PAGE_DIVIDER_SIZE == 0) {
+                                SyncPageDivider(page = index / PAGE_DIVIDER_SIZE + 1)
+                            }
+                            val rowContent: @Composable () -> Unit = {
+                                when (style) {
+                                    SyncFeedStyle.CARDS ->
+                                        SyncFullCard(
+                                            item = item,
+                                            fullHeight = false,
+                                            callbacks = cardCallbacks,
+                                            thumbnailSlot = thumbnailSlot,
+                                        )
 
-                                SyncFeedStyle.FULL_HEIGHT_CARDS ->
-                                    SyncFullCard(
-                                        item = item,
-                                        fullHeight = true,
-                                        callbacks = cardCallbacks,
-                                        thumbnailSlot = thumbnailSlot,
-                                    )
+                                    SyncFeedStyle.FULL_HEIGHT_CARDS ->
+                                        SyncFullCard(
+                                            item = item,
+                                            fullHeight = true,
+                                            callbacks = cardCallbacks,
+                                            thumbnailSlot = thumbnailSlot,
+                                        )
 
-                                SyncFeedStyle.COMPACT ->
-                                    SyncCompactRow(
-                                        item = item,
-                                        dense = true,
-                                        callbacks = cardCallbacks,
-                                        thumbnailSlot = thumbnailSlot,
-                                    )
+                                    SyncFeedStyle.COMPACT ->
+                                        SyncCompactRow(
+                                            item = item,
+                                            dense = true,
+                                            callbacks = cardCallbacks,
+                                            thumbnailSlot = thumbnailSlot,
+                                        )
 
-                                SyncFeedStyle.LIST ->
-                                    SyncCompactRow(
-                                        item = item,
-                                        dense = false,
-                                        callbacks = cardCallbacks,
-                                        thumbnailSlot = thumbnailSlot,
-                                    )
+                                    SyncFeedStyle.LIST ->
+                                        SyncCompactRow(
+                                            item = item,
+                                            dense = false,
+                                            callbacks = cardCallbacks,
+                                            thumbnailSlot = thumbnailSlot,
+                                        )
 
-                                SyncFeedStyle.SLIDES, SyncFeedStyle.SMALLER_CARDS -> Unit
+                                    SyncFeedStyle.SLIDES, SyncFeedStyle.SMALLER_CARDS -> Unit
+                                }
+                            }
+
+                            withMenu(item) {
+                                SyncPostSwipeRow(
+                                    swipe = swipe,
+                                    onOutcome = { outcome -> callbacks.run(outcome, item.id) },
+                                    content = rowContent,
+                                )
                             }
                         }
-
-                        withMenu(item) {
-                            SyncPostSwipeRow(
-                                swipe = swipe,
-                                onOutcome = { outcome -> callbacks.run(outcome, item.id) },
-                                content = rowContent,
-                            )
+                    }
+                    if (isCardMode && items.isNotEmpty()) {
+                        val currentIndex by remember(items.size) {
+                            derivedStateOf {
+                                listState.firstVisibleItemIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+                            }
                         }
+                        PositionIndicatorRail(
+                            current = currentIndex + 1,
+                            total = items.size,
+                            modifier =
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 12.dp, end = 12.dp),
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PositionIndicatorRail(
+    current: Int,
+    total: Int,
+    modifier: Modifier = Modifier,
+) {
+    val pillShape = RoundedCornerShape(OrbinDesignTokens.PILL_CORNER.dp)
+    Row(
+        modifier =
+            modifier
+                .clip(pillShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, pillShape)
+                .border(OrbinDesignTokens.HAIRLINE.dp, MaterialTheme.colorScheme.primary, pillShape)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(width = 3.dp, height = 12.dp)
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)),
+        )
+        Text(
+            text = "$current / $total",
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
 }
 
@@ -495,8 +598,10 @@ private fun SyncFullCard(
                     onClick = { callbacks.onOpenThread(item.id) },
                     onLongClick = { callbacks.onLongPress(item.id) },
                 ),
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(OrbinDesignTokens.CARD_CORNER.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = OrbinDesignTokens.ELEVATION.dp),
+        border = BorderStroke(OrbinDesignTokens.HAIRLINE.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             SyncCardHeader(item)
@@ -550,8 +655,10 @@ private fun SyncSlideCard(
                     onClick = { callbacks.onOpenThread(item.id) },
                     onLongClick = { callbacks.onLongPress(item.id) },
                 ),
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(OrbinDesignTokens.CARD_CORNER.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = OrbinDesignTokens.ELEVATION.dp),
+        border = BorderStroke(OrbinDesignTokens.HAIRLINE.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             SyncCardHeader(item, leading = boardIconSlot)
@@ -631,8 +738,10 @@ private fun SyncSmallCard(
                     onClick = { callbacks.onOpenThread(item.id) },
                     onLongClick = { callbacks.onLongPress(item.id) },
                 ),
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(OrbinDesignTokens.CARD_CORNER.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = OrbinDesignTokens.ELEVATION.dp),
+        border = BorderStroke(OrbinDesignTokens.HAIRLINE.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column {
             if (item.hasMedia) {

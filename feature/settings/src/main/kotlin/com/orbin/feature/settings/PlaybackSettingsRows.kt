@@ -72,6 +72,7 @@ internal fun playbackRows(
                 "preloadNextClip",
                 "Preload next clip",
                 playback.preloadNextClip,
+                "Buffer the next video while watching.",
             ),
         )
         if (!scope.isApp && preferences.hasOverride(scope)) {
@@ -79,8 +80,9 @@ internal fun playbackRows(
                 SettingItem(
                     id = "resetPlayback",
                     label = if (scope.isBoard) "Reset to site settings" else "Reset to app defaults",
-                    value = "",
+                    value = "Reset",
                     kind = SettingKind.ACTION,
+                    hint = "Remove custom playback settings for this scope.",
                 ),
             )
         }

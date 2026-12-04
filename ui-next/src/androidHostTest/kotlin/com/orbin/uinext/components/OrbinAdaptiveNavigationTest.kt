@@ -71,13 +71,13 @@ class OrbinAdaptiveNavigationTest {
 
         compose.onNodeWithTag(OrbinNavigationTags.RAIL).assertDoesNotExist()
         compose.onNodeWithTag(OrbinNavigationTags.BODY).assertWidthIsEqualTo(839.dp)
-        tabsInside(OrbinNavigationTags.BODY).assertCountEquals(4)
+        tabsInside(OrbinNavigationTags.BODY).assertCountEquals(3)
 
         compose.runOnIdle { width = 840.dp }
 
         compose.onNodeWithTag(OrbinNavigationTags.RAIL).assertWidthIsEqualTo(112.dp)
         compose.onNodeWithTag(OrbinNavigationTags.BODY).assertWidthIsEqualTo(728.dp)
-        tabsInside(OrbinNavigationTags.RAIL).assertCountEquals(4)
+        tabsInside(OrbinNavigationTags.RAIL).assertCountEquals(3)
         tabsInside(OrbinNavigationTags.BODY).assertCountEquals(0)
         assertRailPrecedesBody()
 
@@ -86,7 +86,7 @@ class OrbinAdaptiveNavigationTest {
 
         compose.onNodeWithTag(OrbinNavigationTags.RAIL).assertDoesNotExist()
         compose.onNodeWithTag(OrbinNavigationTags.BODY).assertWidthIsEqualTo(840.dp)
-        tabsInside(OrbinNavigationTags.BODY).assertCountEquals(4)
+        tabsInside(OrbinNavigationTags.BODY).assertCountEquals(3)
     }
 
     @Test
@@ -109,9 +109,9 @@ class OrbinAdaptiveNavigationTest {
         }
 
         assertRailPrecedesBody()
-        tabsInside(OrbinNavigationTags.RAIL).assertCountEquals(4)
+        tabsInside(OrbinNavigationTags.RAIL).assertCountEquals(3)
         tabsInside(OrbinNavigationTags.BODY).assertCountEquals(0)
-        for (label in listOf("Boards", "Feed", "Library", "Settings")) {
+        for (label in listOf("Feed", "Saved", "Settings")) {
             val target = compose.onNode(isTab and hasContentDescription(label))
             target.assertIsDisplayed().assertContentDescriptionEquals(label)
             val bounds = target.getUnclippedBoundsInRoot()
@@ -119,14 +119,14 @@ class OrbinAdaptiveNavigationTest {
             assertTrue("$label has an accessible target height", (bounds.bottom - bounds.top) >= 48.dp)
         }
         compose
-            .onNode(isTab and hasContentDescription("Library"))
+            .onNode(isTab and hasContentDescription("Saved"))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "3 downloads in progress"))
 
         compose.onNode(isTab and hasContentDescription("Settings")).performClick().assertIsSelected()
         compose.onNode(isTab and hasContentDescription("Settings")).performClick()
-        compose.onNode(isTab and hasContentDescription("Library")).performClick().assertIsSelected()
+        compose.onNode(isTab and hasContentDescription("Saved")).performClick().assertIsSelected()
         compose.runOnIdle {
-            assertEquals(listOf(NextDestination.SETTINGS, NextDestination.LIBRARY), selections)
+            assertEquals(listOf(NextDestination.SETTINGS, NextDestination.SAVED), selections)
         }
     }
 
@@ -220,7 +220,7 @@ class OrbinAdaptiveNavigationTest {
                 actions =
                     FeedScreenActions(
                         onOpenBoards = { onSelect(NextDestination.BOARDS) },
-                        onOpenDownloads = { onSelect(NextDestination.DOWNLOADS) },
+                        onOpenSaved = { onSelect(NextDestination.SAVED) },
                         onSettings = { onSelect(NextDestination.SETTINGS) },
                     ),
             )

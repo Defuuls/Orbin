@@ -378,11 +378,31 @@ class BackupServiceTest {
             assertThat(result.isFailure).isTrue()
         }
 
+    @Test
+    fun boardOverridesSurviveExportAndImport() =
+        runTest {
+            val sourceBoards = PowerUserFakeBoardPreferencesRepository()
+            val override =
+                com.orbin.core.model.BoardOverrideSettings(
+                    cardLayout = com.orbin.core.model.SyncViewMode.LIST,
+                    nsfwMode = com.orbin.core.model.NsfwMode.SHOW,
+                    autoCollapseDepth = 3,
+                )
+            sourceBoards.setBoardOverride(ProviderId("fake"), BoardId("g"), override)
+
+            val exported = service(FakeSettingsRepository(), boards = sourceBoards).exportToJson("test")
+            val destBoards = PowerUserFakeBoardPreferencesRepository()
+            service(FakeSettingsRepository(), boards = destBoards).importFromJson(exported).getOrThrow()
+
+            assertThat(destBoards.observeBoardOverride(ProviderId("fake"), BoardId("g")).first())
+                .isEqualTo(override)
+        }
+
     private fun service(
         settings: FakeSettingsRepository,
         bookmarks: BookmarkRepository = FakeBookmarkRepository(),
         searches: FakeSearchRepository = FakeSearchRepository(),
-        boards: FakeBoardPreferencesRepository = FakeBoardPreferencesRepository(),
+        boards: com.orbin.domain.repository.BoardPreferencesRepository = FakeBoardPreferencesRepository(),
     ) = BackupService(
         settings,
         boards,

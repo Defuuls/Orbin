@@ -36,4 +36,9 @@ class ReaderPreferencesTest {
         assertEquals(memory, Json.decodeFromString<ThreadMemory>(Json.encodeToString(memory)))
         assertFalse(memory.key == key.copy(provider = ProviderId("other-site")))
     }
+
+    @Test
+    fun accentThemeDoesNotExposeCyan() {
+        assertTrue(AccentTheme.entries.none { it.name == "CYAN" })
+    }
 }

@@ -1,6 +1,8 @@
 package com.orbin.feature.home
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,18 +54,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.orbin.core.designsystem.theme.OrbinDesignTokens
 import com.orbin.core.model.Board
 import com.orbin.core.model.isWideWindow
 import com.orbin.core.model.matchesFilterTokens
 import com.orbin.provider.api.parseThreadLink
 import com.orbin.uinext.components.OpenThreadLinkDialog
-import com.orbin.uisync.components.SyncDestination
 import com.orbin.uisync.components.SyncScaffold
 import com.orbin.uisync.theme.ReaderTheme
 
 /**
- * Sync for Reddit Material 3 Expressive Boards directory on Android.
+ * Orbin Boards directory and board picker on Android.
  */
+@OptIn(ExperimentalFoundationApi::class)
+@Suppress("UnusedParameter")
 @Composable
 fun BoardGalleryScreen(
     onOpenBoard: (provider: String, board: String, title: String) -> Unit,
@@ -135,18 +139,10 @@ fun BoardGalleryScreen(
         SyncScaffold(
             title = "Boards",
             modifier = modifier,
-            selectedDestination = SyncDestination.BOARDS,
+            selectedDestination = null,
             savedBadgeCount = watchedBadge + downloadBadge,
             wideWindow = wideWindow,
-            onSelectDestination = { destination ->
-                when (destination) {
-                    SyncDestination.POSTS -> onOpenFeed?.invoke()
-                    SyncDestination.BOARDS -> Unit
-                    SyncDestination.SEARCH -> onOpenSearch?.invoke()
-                    SyncDestination.SAVED -> (onOpenSaved ?: onOpenLibrary)?.invoke()
-                    SyncDestination.SETTINGS -> onOpenSettings?.invoke()
-                }
-            },
+            onBack = onOpenFeed,
             actions = {
                 if (visibleBoards.isNotEmpty()) {
                     IconButton(onClick = { visibleBoards.randomOrNull()?.let(openBoard) }) {
@@ -266,8 +262,22 @@ fun BoardGalleryScreen(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .clickable { openBoard(board) },
-                                shape = RoundedCornerShape(16.dp),
+                                        .combinedClickable(
+                                            onClick = { openBoard(board) },
+                                            onLongClick = {
+                                                viewModel.setFavorite(board.id.value, !isFavorite, providerId)
+                                            },
+                                        ),
+                                shape = RoundedCornerShape(OrbinDesignTokens.CARD_CORNER.dp),
+                                elevation =
+                                    androidx.compose.material3.CardDefaults.cardElevation(
+                                        defaultElevation = OrbinDesignTokens.ELEVATION.dp,
+                                    ),
+                                border =
+                                    BorderStroke(
+                                        OrbinDesignTokens.HAIRLINE.dp,
+                                        MaterialTheme.colorScheme.outlineVariant,
+                                    ),
                                 colors =
                                     androidx.compose.material3.CardDefaults.cardColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,

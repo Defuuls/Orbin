@@ -52,7 +52,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -516,23 +515,14 @@ private fun SettingsBrandHero(
                 }
             }
         }
-        val dark = next.dark
-        val heroFill =
-            remember(colors.accent, colors.secondary, dark) {
-                Brush.linearGradient(
-                    listOf(
-                        colors.accent.copy(alpha = if (dark) 0.22f else 0.35f),
-                        colors.secondary.copy(alpha = if (dark) 0.18f else 0.28f),
-                    ),
-                )
-            }
+        val heroFill = colors.card
         val heroModifier =
             Modifier
                 .fillMaxWidth()
                 .testTag("settings-brand-hero")
                 .clip(shape)
                 .background(heroFill)
-                .border(1.dp, colors.accent.copy(alpha = 0.2f), shape)
+                .border(1.dp, colors.border, shape)
                 .padding(18.dp)
         if (stacked) {
             Column(heroModifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -846,13 +836,13 @@ internal fun settingsRowIcon(id: String): ImageVector =
 @Composable
 private fun settingsRowTint(id: String): Color =
     when (if (id in setOf("boards", "favorites", "history", "downloads", "help")) id else settingsSectionId(id)) {
-        "theme", "threads" -> settingsStyle.accent
-        "boards", "feedLayout", "favorites", "backup" -> if (next.dark) Color(0xFF60A5FA) else Color(0xFF2563EB)
+        "appearance", "threads" -> settingsStyle.accent
+        "boards", "feed", "favorites", "backup" -> if (next.dark) Color(0xFF60A5FA) else Color(0xFF2563EB)
         "media" -> if (next.dark) Color(0xFFF472B6) else Color(0xFFDB2777)
-        "hidden" -> if (next.dark) Color(0xFFFB923C) else Color(0xFFEA580C)
+        "filters" -> if (next.dark) Color(0xFFFB923C) else Color(0xFFEA580C)
         "privacy" -> if (next.dark) Color(0xFF34D399) else Color(0xFF059669)
-        "navigation", "gestures", "history" -> if (next.dark) Color(0xFF818CF8) else Color(0xFF4F46E5)
-        "storage", "downloads" -> if (next.dark) Color(0xFF2DD4BF) else Color(0xFF0D9488)
+        "navigation", "gestures", "history", "watched" -> if (next.dark) Color(0xFF818CF8) else Color(0xFF4F46E5)
+        "data", "downloads" -> if (next.dark) Color(0xFF2DD4BF) else Color(0xFF0D9488)
         else -> settingsStyle.secondary
     }
 

@@ -186,6 +186,6 @@ class ThreadCollectionInteractionTest {
         composeRule.onNodeWithText("Discussion").performClick()
         assertEquals("bbwchan/gen/7", opened)
         composeRule.onNodeWithTag(LibraryTags.SECTION + LibrarySection.WATCHED.name).assertIsSelected()
-        composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.LIBRARY.name).assertIsSelected()
+        composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.SAVED.name).assertIsSelected()
     }
 }

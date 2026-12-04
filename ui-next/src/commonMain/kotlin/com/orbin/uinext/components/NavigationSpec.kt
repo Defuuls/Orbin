@@ -5,10 +5,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orbin.uinext.resources.Res
-import com.orbin.uinext.resources.reader_nav_boards
 import com.orbin.uinext.resources.reader_nav_downloads
 import com.orbin.uinext.resources.reader_nav_feed
-import com.orbin.uinext.resources.reader_nav_library
 import com.orbin.uinext.resources.reader_nav_saved
 import com.orbin.uinext.resources.reader_nav_settings
 import com.orbin.uinext.resources.reader_nav_watched
@@ -66,19 +64,20 @@ enum class LibrarySection(
     }
 }
 
-/** The primary tab that owns [this]: a Library section highlights Library; Search highlights nothing. */
+/** The primary tab that owns [this]: a Saved hub section highlights Saved; Search and Boards highlight nothing. */
 val NextDestination.primary: NextDestination?
     get() =
         when (this) {
-            NextDestination.WATCHED, NextDestination.SAVED, NextDestination.DOWNLOADS -> NextDestination.LIBRARY
-            NextDestination.SEARCH -> null
+            NextDestination.WATCHED, NextDestination.SAVED, NextDestination.DOWNLOADS, NextDestination.LIBRARY ->
+                NextDestination.SAVED
+            NextDestination.SEARCH, NextDestination.BOARDS -> null
             else -> this
         }
 
 /**
  * The single, ordered definition of Orbin's primary navigation, shared by Android and iOS:
- * Boards, Feed, Library, Settings, in a bottom bar on phones and a rail on wide windows.
- * Search lives in the top app bar. Each app only maps a [NextDestination] to its own route.
+ * Home (FEED), Saved, Settings, in a bottom bar on phones and a rail on wide windows.
+ * Search and + Boards live in the top app bar. Each app only maps a [NextDestination] to its own route.
  */
 object ReaderNavigationSpec {
     /** From this width the primary destinations move from the bottom bar into a side rail. */
@@ -86,16 +85,10 @@ object ReaderNavigationSpec {
 
     val entries: List<NavEntry> by lazy {
         listOf(
-            NavEntry(
-                NextDestination.BOARDS,
-                Res.string.reader_nav_boards,
-                ReaderIcons.Boards,
-                ReaderIcons.BoardsFilled,
-            ),
             NavEntry(NextDestination.FEED, Res.string.reader_nav_feed, ReaderIcons.Home, ReaderIcons.HomeFilled),
             NavEntry(
-                NextDestination.LIBRARY,
-                Res.string.reader_nav_library,
+                NextDestination.SAVED,
+                Res.string.reader_nav_saved,
                 ReaderIcons.Saved,
                 ReaderIcons.SavedFilled,
             ),
@@ -108,8 +101,10 @@ object ReaderNavigationSpec {
         )
     }
 
-    fun entry(destination: NextDestination): NavEntry =
-        entries.first { it.destination == (destination.primary ?: destination) }
+    fun entry(destination: NextDestination): NavEntry {
+        val target = destination.primary ?: destination
+        return entries.firstOrNull { it.destination == target } ?: entries.first()
+    }
 
     fun entries(
         surface: NavSurface,
@@ -121,7 +116,7 @@ object ReaderNavigationSpec {
         window: NavWindow,
     ): List<NextDestination> = entries(surface, window).map { it.destination }
 
-    /** The page title of a primary destination; Library sections are titled Library. */
+    /** The page title of a primary destination; Saved hub sections are titled Saved. */
     fun titleOf(destination: NextDestination): StringResource? =
         entries.firstOrNull { it.destination == destination.primary }?.label
 }

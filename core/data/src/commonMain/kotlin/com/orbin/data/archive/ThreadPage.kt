@@ -258,7 +258,7 @@ private const val SPOILER_OPEN_TAG =
 internal const val ARCHIVE_CSS = """:root {
   --bg: #f4f5f7; --raised: #ffffff; --placeholder: #fff4ed;
   --ink: #14161f; --muted: #696f83; --line: rgba(0, 0, 0, 0.06);
-  --accent: #c2410c; --link: #0369a1; --author: #14161f; --subject: #14161f;
+  --accent: #B13A08; --link: #0369a1; --author: #14161f; --subject: #14161f;
   --green: #2e7d32; --error: #be185d; --spoiler: #14161f; --on-spoiler: #ffffff;
   --hero-start: rgba(194, 65, 12, 0.24); --hero-end: rgba(244, 114, 182, 0.14);
   --shadow: 0 2px 8px rgba(0, 0, 0, 0.04);

@@ -261,9 +261,7 @@ internal fun ThreadCollectionsDestination(
                 { dest ->
                     val nextDest =
                         when (dest) {
-                            SyncDestination.POSTS -> NextDestination.FEED
-                            SyncDestination.BOARDS -> NextDestination.BOARDS
-                            SyncDestination.SEARCH -> NextDestination.SEARCH
+                            SyncDestination.HOME -> NextDestination.FEED
                             SyncDestination.SAVED -> NextDestination.SAVED
                             SyncDestination.SETTINGS -> NextDestination.SETTINGS
                         }

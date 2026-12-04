@@ -6,25 +6,38 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.orbin.core.designsystem.theme.OrbinDesignTokens
 import com.orbin.core.model.SwipeLayout
 import com.orbin.core.model.SwipeSettings
 import com.orbin.core.model.SwipeTarget
@@ -51,7 +66,6 @@ import com.orbin.uisync.components.SyncFeedCallbacks
 import com.orbin.uisync.components.SyncFeedCollection
 import com.orbin.uisync.components.SyncFeedItem
 import com.orbin.uisync.components.SyncFeedStyle
-import com.orbin.uisync.components.SyncFloatingActionButton
 import com.orbin.uisync.components.SyncMoreAction
 import com.orbin.uisync.components.SyncMoreActionsSheet
 import com.orbin.uisync.components.SyncPostSwipe
@@ -71,10 +85,11 @@ fun SyncViewMode.toSyncFeedStyle(): SyncFeedStyle =
     }
 
 /**
- * Sync for Reddit v22 feed shell for Android, hosting the Discord-style sliding drawer,
- * optional bottom navigation bar, rounded-square FAB + More Actions sheet, and 6 view modes.
+ * Orbin flat feed shell for Android, hosting the sliding drawer,
+ * bottom navigation bar (or side rail), Home top bar actions, More Actions sheet, and view modes.
  */
 @OptIn(ExperimentalMaterial3Api::class)
+@Suppress("UnusedParameter")
 @Composable
 fun SyncFeedShell(
     title: String,
@@ -82,7 +97,7 @@ fun SyncFeedShell(
     drawerBoards: ImmutableList<SyncDrawerBoardRow>,
     viewMode: SyncViewMode,
     navigationStyle: SyncNavigationStyle,
-    fabAction: SyncFabAction,
+    fabAction: SyncFabAction = SyncFabAction.MORE_ACTIONS,
     savedBadgeCount: Int,
     wideWindow: Boolean = false,
     onCycleViewMode: () -> Unit,
@@ -101,6 +116,10 @@ fun SyncFeedShell(
     showBottomNavLabels: Boolean = true,
     chrome: com.orbin.uisync.components.SyncFeedChrome =
         com.orbin.uisync.components.SyncFeedChrome.Default,
+    mediaOnly: Boolean = false,
+    onToggleMediaOnly: (() -> Unit)? = null,
+    onOpenBoards: (() -> Unit)? = null,
+    onOpenSearch: (() -> Unit)? = null,
     onToggleDim: (() -> Unit)? = null,
     onOpenDownloads: (() -> Unit)? = null,
     onSort: (() -> Unit)? = null,
@@ -156,27 +175,16 @@ fun SyncFeedShell(
         }
     }
 
-    // Home is the Posts tab: picking it again goes back to the top, as Sync's bottom bar does.
+    // Home is the primary tab: picking it again goes back to the top.
     val selectDestination: (SyncDestination) -> Unit = { destination ->
         routeFeedTab(destination, scrollToTop, onSelectDestination)
-    }
-
-    val runFabPrimaryAction: () -> Unit = {
-        when (fabAction) {
-            SyncFabAction.MORE_ACTIONS -> showMoreSheet = true
-            SyncFabAction.REFRESH -> onRefresh()
-            SyncFabAction.CHANGE_VIEW -> onCycleViewMode()
-            SyncFabAction.SCROLL_TO_TOP -> scrollToTop()
-            SyncFabAction.WATCH -> onSelectDestination(SyncDestination.SAVED)
-            SyncFabAction.SEARCH -> onSelectDestination(SyncDestination.SEARCH)
-        }
     }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
             SyncSlidingDrawer(
-                selected = SyncDestination.POSTS,
+                selected = SyncDestination.HOME,
                 boards = drawerBoards,
                 onSelectDestination = { dest ->
                     scope.launch { drawerState.close() }
@@ -200,7 +208,7 @@ fun SyncFeedShell(
         androidx.compose.foundation.layout.Row(modifier = Modifier.fillMaxSize()) {
             if (wideWindow) {
                 com.orbin.uisync.components.SyncNavigationRail(
-                    selected = SyncDestination.POSTS,
+                    selected = SyncDestination.HOME,
                     savedBadgeCount = savedBadgeCount,
                     onSelect = selectDestination,
                 )
@@ -208,38 +216,87 @@ fun SyncFeedShell(
             Scaffold(
                 modifier = Modifier.weight(1f).then(bars.modifier),
                 topBar = {
-                    TopAppBar(
-                        scrollBehavior = bars.topBar,
-                        title = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.clickable { scope.launch { drawerState.open() } },
-                            ) {
-                                Text(
-                                    text = title,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Icon(
-                                    imageVector = Icons.Outlined.ArrowDropDown,
-                                    contentDescription = "Switch feed",
-                                )
-                            }
-                        },
-                        navigationIcon = {
-                            IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                                Icon(Icons.Outlined.Menu, contentDescription = "Open drawer")
-                            }
-                        },
-                        actions = {
-                            IconButton(onClick = onCycleViewMode) {
-                                Icon(Icons.Outlined.ViewAgenda, contentDescription = "Switch view mode")
-                            }
-                            IconButton(onClick = { showMoreSheet = true }) {
-                                Icon(Icons.Filled.MoreVert, contentDescription = "More actions")
-                            }
-                        },
-                    )
+                    Column {
+                        TopAppBar(
+                            scrollBehavior = bars.topBar,
+                            colors =
+                                TopAppBarDefaults.topAppBarColors(
+                                    containerColor = MaterialTheme.colorScheme.background,
+                                    scrolledContainerColor = MaterialTheme.colorScheme.background,
+                                    titleContentColor = MaterialTheme.colorScheme.onBackground,
+                                ),
+                            title = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.clickable { scope.launch { drawerState.open() } },
+                                ) {
+                                    Text(
+                                        text = title,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Outlined.ArrowDropDown,
+                                        contentDescription = "Switch feed",
+                                    )
+                                }
+                            },
+                            navigationIcon = {
+                                IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                    Icon(Icons.Outlined.Menu, contentDescription = "Open drawer")
+                                }
+                            },
+                            actions = {
+                                if (onToggleMediaOnly != null) {
+                                    FilterChip(
+                                        selected = mediaOnly,
+                                        onClick = onToggleMediaOnly,
+                                        label = { Text("Media") },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Image,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        },
+                                        colors =
+                                            FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                                            ),
+                                        modifier = Modifier.padding(end = 4.dp),
+                                    )
+                                }
+                                if (onOpenBoards != null) {
+                                    TextButton(
+                                        onClick = onOpenBoards,
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Add,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(Modifier.width(2.dp))
+                                        Text("Boards", maxLines = 1)
+                                    }
+                                }
+                                if (onOpenSearch != null) {
+                                    IconButton(onClick = onOpenSearch) {
+                                        Icon(Icons.Outlined.Search, contentDescription = "Search")
+                                    }
+                                }
+                                IconButton(onClick = { showMoreSheet = true }) {
+                                    Icon(Icons.Filled.MoreVert, contentDescription = "More actions")
+                                }
+                            },
+                        )
+                        HorizontalDivider(
+                            thickness = OrbinDesignTokens.HAIRLINE.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                    }
                 },
                 bottomBar = {
                     AnimatedVisibility(
@@ -249,24 +306,12 @@ fun SyncFeedShell(
                         exit = slideOutVertically { it },
                     ) {
                         SyncBottomBar(
-                            selected = SyncDestination.POSTS,
+                            selected = SyncDestination.HOME,
                             savedBadgeCount = savedBadgeCount,
                             onSelect = selectDestination,
                             showLabels = showBottomNavLabels,
                         )
                     }
-                },
-                floatingActionButton = {
-                    SyncFloatingActionButton(
-                        onTap = runFabPrimaryAction,
-                        onLongPress = {
-                            if (fabAction == SyncFabAction.MORE_ACTIONS) {
-                                onCycleViewMode()
-                            } else {
-                                showMoreSheet = true
-                            }
-                        },
-                    )
                 },
             ) { innerPadding ->
                 Box(
@@ -357,11 +402,11 @@ fun SwipeSettings.toSyncPostSwipe(): SyncPostSwipe {
     )
 }
 
-/** On Home, the Posts tab is the screen itself, so choosing it scrolls to the top; others navigate. */
+/** On Home, the Home tab is the screen itself, so choosing it scrolls to the top; others navigate. */
 internal fun routeFeedTab(
     destination: SyncDestination,
     scrollToTop: () -> Unit,
     navigate: (SyncDestination) -> Unit,
 ) {
-    if (destination == SyncDestination.POSTS) scrollToTop() else navigate(destination)
+    if (destination == SyncDestination.HOME) scrollToTop() else navigate(destination)
 }

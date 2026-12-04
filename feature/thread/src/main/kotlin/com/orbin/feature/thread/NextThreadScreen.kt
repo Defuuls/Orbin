@@ -1,6 +1,7 @@
 package com.orbin.feature.thread
 
 import android.content.Intent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -35,6 +37,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.orbin.core.common.result.DataError
+import com.orbin.core.designsystem.theme.OrbinDesignTokens
+import com.orbin.core.model.NsfwMode
 import com.orbin.core.model.PostFilterKind
 import com.orbin.core.model.PostId
 import com.orbin.core.model.Thread
@@ -217,11 +221,28 @@ private fun LoadedThread(
     val isDataSaver by viewModel.isDataSaver.collectAsStateWithLifecycle()
     val revealed by viewModel.revealedPosts.collectAsStateWithLifecycle()
     val statusText = readerThreadStatus(presentation)
+    var userExpandedAutoPaths by rememberSaveable(thread.key) { mutableStateOf(emptySet<String>()) }
+    val autoCollapsedPaths =
+        remember(presentation, preferences.threadLayout, preferences.autoCollapseDepth) {
+            val depth = preferences.autoCollapseDepth
+            if (depth > 0 && preferences.threadLayout == com.orbin.core.model.ThreadLayout.NESTED) {
+                presentation
+                    .readerRows(nested = true)
+                    .filter { it.depth == depth && it.descendantIds.size > 1 }
+                    .mapTo(mutableSetOf()) { it.branchPath }
+            } else {
+                emptySet()
+            }
+        }
+    val effectiveFoldedPaths =
+        remember(autoCollapsedPaths, userExpandedAutoPaths, memory.foldedPaths) {
+            (autoCollapsedPaths - userExpandedAutoPaths) + memory.foldedPaths
+        }
     val rows by produceState<List<com.orbin.uinext.screens.Post>>(
         emptyList(),
         initialScrollLoaded,
         presentation,
-        memory.foldedPaths,
+        effectiveFoldedPaths,
         memory.hiddenPostIds,
         memory.hiddenPosterIds,
         memory.seenPostIds,
@@ -234,7 +255,7 @@ private fun LoadedThread(
             withContext(Dispatchers.Default) {
                 presentation.readerRows(
                     nested = preferences.threadLayout == com.orbin.core.model.ThreadLayout.NESTED,
-                    foldedPaths = memory.foldedPaths,
+                    foldedPaths = effectiveFoldedPaths,
                     hiddenPostIds = memory.hiddenPostIds,
                     hiddenPosterIds = memory.hiddenPosterIds,
                     postFilters = preferences.postFilterRules,
@@ -424,7 +445,7 @@ private fun LoadedThread(
         onDispose { saveVisiblePost(flush = true) }
     }
 
-    val collapsedSet = memory.foldedPaths
+    val collapsedSet = effectiveFoldedPaths
     // The memory re-emits whenever posts are marked read, and this screen also recomposes each time
     // the reading position is saved, both of which happen as the reader scrolls. Recomputing the
     // unread set at every one of those passes walked every post on the main thread.
@@ -501,7 +522,11 @@ private fun LoadedThread(
                     collapsed = collapsedSet,
                     onToggleCollapse = { post ->
                         haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                        viewModel.toggleFold(post.branchPath)
+                        if (post.branchPath in autoCollapsedPaths && post.branchPath !in userExpandedAutoPaths) {
+                            userExpandedAutoPaths = userExpandedAutoPaths + post.branchPath
+                        } else {
+                            viewModel.toggleFold(post.branchPath)
+                        }
                     },
                     listState = listState,
                     scrollToPostId = scrollTarget,
@@ -556,27 +581,35 @@ private fun LoadedThread(
                     },
                     media = { row, tileModifier ->
                         presentation.rowsById[row.id]?.post?.attachments?.firstOrNull()?.let { attachment ->
-                            ThreadInlineMedia(
-                                attachment = attachment.copy(isSpoiler = false),
-                                identity = "${thread.key}/${row.stableKey}",
-                                state = inlineMedia,
-                                playback =
-                                    preferences.playbackPreferences.resolve(
-                                        thread.key.provider,
-                                        thread.key.board,
-                                    ),
-                                onOpenFullscreen = { presentation.firstMediaIndex(row.id)?.let(::openMedia) },
-                                modifier = tileModifier,
-                                fullResolution =
-                                    shouldLoadSharpPreview(
-                                        modeWantsSharp = true,
-                                        setting = preferences.effectiveSharpPreviews,
-                                        isMetered = isMetered,
-                                        isDataSaver = isDataSaver,
-                                        mediaType = attachment.type,
-                                        sizeBytes = attachment.sizeBytes,
-                                    ),
-                            )
+                            val shouldHideNsfw = preferences.nsfwMode == NsfwMode.HIDE && attachment.isSpoiler
+                            if (!shouldHideNsfw) {
+                                val resolvedAttachment =
+                                    when (preferences.nsfwMode) {
+                                        NsfwMode.SHOW -> attachment.copy(isSpoiler = false)
+                                        NsfwMode.BLUR, NsfwMode.HIDE -> attachment
+                                    }
+                                ThreadInlineMedia(
+                                    attachment = resolvedAttachment,
+                                    identity = "${thread.key}/${row.stableKey}",
+                                    state = inlineMedia,
+                                    playback =
+                                        preferences.playbackPreferences.resolve(
+                                            thread.key.provider,
+                                            thread.key.board,
+                                        ),
+                                    onOpenFullscreen = { presentation.firstMediaIndex(row.id)?.let(::openMedia) },
+                                    modifier = tileModifier,
+                                    fullResolution =
+                                        shouldLoadSharpPreview(
+                                            modeWantsSharp = true,
+                                            setting = preferences.effectiveSharpPreviews,
+                                            isMetered = isMetered,
+                                            isDataSaver = isDataSaver,
+                                            mediaType = resolvedAttachment.type,
+                                            sizeBytes = resolvedAttachment.sizeBytes,
+                                        ),
+                                )
+                            }
                         }
                     },
                     onReload = viewModel::refresh,
@@ -633,8 +666,11 @@ private fun LoadedThread(
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
                     if (threadSearchOpen) {
+                        val dialogPalette = OrbinDesignTokens.colors(dark = isSystemInDarkTheme())
                         AlertDialog(
                             onDismissRequest = { threadSearchOpen = false },
+                            containerColor = Color(dialogPalette.raised),
+                            tonalElevation = 0.dp,
                             title = { Text("Search in thread") },
                             text = {
                                 androidx.compose.material3.OutlinedTextField(
@@ -693,8 +729,11 @@ private fun LoadedThread(
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = overlayBottomOffset),
                 )
                 if (downloadSheet) {
+                    val dialogPalette = OrbinDesignTokens.colors(dark = isSystemInDarkTheme())
                     AlertDialog(
                         onDismissRequest = { downloadSheet = false },
+                        containerColor = Color(dialogPalette.raised),
+                        tonalElevation = 0.dp,
                         title = { Text(stringResource(R.string.thread_download_title)) },
                         confirmButton = {
                             TextButton(

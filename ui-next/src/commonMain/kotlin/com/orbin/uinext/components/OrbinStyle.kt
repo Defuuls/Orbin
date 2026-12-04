@@ -42,7 +42,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -71,10 +70,8 @@ import androidx.compose.ui.window.PopupPositionProvider
 import com.orbin.uinext.resources.Res
 import com.orbin.uinext.resources.reader_downloads_active
 import com.orbin.uinext.resources.reader_library_new_replies
-import com.orbin.uinext.tokens.OrbinElevation
 import com.orbin.uinext.tokens.OrbinRadius
 import com.orbin.uinext.tokens.OrbinType
-import com.orbin.uinext.tokens.accentSecondary
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -154,12 +151,9 @@ fun OrbinCard(
     shape: Shape = RoundedCornerShape(OrbinRadius.card),
     containerColor: Color? = null,
     border: BorderStroke? = null,
-    elevated: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") elevated: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // Shadows and tonal elevation go through graphicsLayer; callers that scroll many
-    // cards (catalog grid) pass elevated = false and use a flat fill or border instead.
-    val shadow = if (elevated && !next.dark) OrbinElevation.card else 0.dp
     val color = containerColor ?: reader.surfaceVariant
     val cardBorder = border ?: BorderStroke(1.dp, reader.hairline)
     Surface(
@@ -172,7 +166,7 @@ fun OrbinCard(
         shape = shape,
         color = color,
         border = cardBorder,
-        shadowElevation = shadow,
+        shadowElevation = 0.dp,
         tonalElevation = 0.dp,
         content = { Column(content = content) },
     )
@@ -221,7 +215,7 @@ fun OrbinBottomBar(
         Surface(
             modifier = Modifier.width(barWidth),
             shape = RoundedCornerShape(28.dp),
-            color = colors.surfaceVariant.copy(alpha = 0.82f),
+            color = colors.surfaceVariant,
             border = BorderStroke(1.dp, colors.hairline),
             shadowElevation = 0.dp,
             tonalElevation = 0.dp,
@@ -243,8 +237,8 @@ fun OrbinBottomBar(
                         onSelect = onSelect,
                         modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                         iconOnly = iconOnly,
-                        badge = if (destination == NextDestination.LIBRARY) watchedBadge else 0,
-                        status = if (destination == NextDestination.LIBRARY) status else null,
+                        badge = if (destination == NextDestination.SAVED) watchedBadge else 0,
+                        status = if (destination == NextDestination.SAVED) status else null,
                     )
                 }
             }
@@ -308,7 +302,7 @@ fun OrbinSideBar(
     ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = colors.surfaceVariant.copy(alpha = 0.82f),
+            color = colors.surfaceVariant,
             border = BorderStroke(1.dp, colors.hairline),
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
@@ -321,8 +315,8 @@ fun OrbinSideBar(
                         onSelect = onSelect,
                         modifier = Modifier.width(TAB_WIDTH).heightIn(min = 60.dp),
                         iconOnly = iconOnly,
-                        badge = if (destination == NextDestination.LIBRARY) watchedBadge else 0,
-                        status = if (destination == NextDestination.LIBRARY) status else null,
+                        badge = if (destination == NextDestination.SAVED) watchedBadge else 0,
+                        status = if (destination == NextDestination.SAVED) status else null,
                     )
                 }
             }
@@ -344,23 +338,13 @@ private fun OrbinNavigationTab(
     val label = orbinBottomLabel(destination)
     var tooltip by remember { mutableStateOf(false) }
     if (!iconOnly) tooltip = false
-    val secondary = accentSecondary(next.accentTheme)
-    val gradient =
-        remember(selected, colors.accent, secondary) {
-            Brush.linearGradient(
-                if (selected) {
-                    listOf(colors.accent.copy(alpha = 0.24f), secondary.copy(alpha = 0.20f))
-                } else {
-                    listOf(Color.Transparent, Color.Transparent)
-                },
-            )
-        }
+    val tabBackground = if (selected) colors.accent.copy(alpha = 0.16f) else Color.Transparent
     Column(
         modifier =
             modifier
                 .testTag(OrbinNavigationTags.ENTRY + destination.name)
                 .clip(RoundedCornerShape(22.dp))
-                .background(gradient)
+                .background(tabBackground)
                 .combinedClickable(
                     role = Role.Tab,
                     onClick = { if (!selected) onSelect(destination) },

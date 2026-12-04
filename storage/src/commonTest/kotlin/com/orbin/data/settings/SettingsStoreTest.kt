@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.orbin.core.model.AccentStrength
 import com.orbin.core.model.AccentTheme
 import com.orbin.core.model.AndroidReaderSettings
 import com.orbin.core.model.ApolloSwipeAction
@@ -22,12 +23,17 @@ import com.orbin.core.model.DohProvider
 import com.orbin.core.model.EdgeSwipeSet
 import com.orbin.core.model.LiveRefreshInterval
 import com.orbin.core.model.MediaPreload
+import com.orbin.core.model.NightSchedule
+import com.orbin.core.model.NsfwMode
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.PlaybackSettings
 import com.orbin.core.model.PostFilterKind
 import com.orbin.core.model.PostFilterRule
+import com.orbin.core.model.ReaderFont
+import com.orbin.core.model.ReaderFonts
 import com.orbin.core.model.SequentialSwipeSet
 import com.orbin.core.model.SharpPreviewsMode
+import com.orbin.core.model.StickyThreadsMode
 import com.orbin.core.model.SurfaceSwipeSettings
 import com.orbin.core.model.SwipeAction
 import com.orbin.core.model.SwipeSettings
@@ -41,6 +47,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The shared app settings over a real DataStore file, on the Android host and on iOS. */
@@ -540,5 +547,67 @@ class SettingsStoreTest {
             val settings = store.settings.first()
             assertEquals(false, settings.tintedMediaBackground)
             assertEquals(preload, settings.mediaPreload)
+        }
+
+    @Test
+    fun snapToCardsDefaultsTrueAndPowerUserSettingsPersistWithClamping() =
+        runTest {
+            val dataStore = backgroundScope.dataStore()
+            val store = SettingsStore(dataStore)
+            val initial = store.settings.first()
+            assertTrue(initial.snapToCards)
+            assertTrue(initial.flingSkipsCards)
+            assertEquals(1.0f, initial.snapAnimationSpeed)
+            assertFalse(initial.sunsetSunriseTheme)
+            assertEquals(AccentStrength.STANDARD, initial.accentStrength)
+            assertEquals(55, initial.cardImageSharePercent)
+            assertTrue(initial.roundedCorners)
+            assertNull(initial.reduceMotionOverride)
+            assertEquals(0f, initial.dimOverlayLevel)
+            assertEquals(StickyThreadsMode.SHOW, initial.stickyThreadsMode)
+            assertEquals(NsfwMode.BLUR, initial.nsfwMode)
+            assertEquals(0, initial.autoCollapseDepth)
+            assertEquals(7, initial.watchedArchiveDays)
+            assertEquals(30, initial.historyRetentionDays)
+            assertFalse(initial.developerOverlay)
+
+            store.setSnapToCards(false)
+            store.setFlingSkipsCards(false)
+            store.setSnapAnimationSpeed(1.5f)
+            store.setSunsetSunriseTheme(true)
+            store.setAccentStrength(AccentStrength.STRONG)
+            store.setCardImageSharePercent(99) // clamped to 80
+            store.setRoundedCorners(false)
+            store.setReduceMotionOverride(true)
+            store.setDimOverlayLevel(0.9f) // clamped to 0.6f
+            store.setStickyThreadsMode(StickyThreadsMode.COLLAPSE)
+            store.setNsfwMode(NsfwMode.HIDE)
+            store.setAutoCollapseDepth(4)
+            store.setWatchedArchiveDays(14)
+            store.setHistoryRetentionDays(90)
+            store.setDeveloperOverlay(true)
+
+            val updated = SettingsStore(dataStore).settings.first()
+            assertFalse(updated.snapToCards)
+            assertFalse(updated.flingSkipsCards)
+            assertEquals(1.5f, updated.snapAnimationSpeed)
+            assertTrue(updated.sunsetSunriseTheme)
+            assertEquals(AccentStrength.STRONG, updated.accentStrength)
+            assertEquals(80, updated.cardImageSharePercent)
+            assertFalse(updated.roundedCorners)
+            assertEquals(true, updated.reduceMotionOverride)
+            assertEquals(0.6f, updated.dimOverlayLevel)
+            assertEquals(StickyThreadsMode.COLLAPSE, updated.stickyThreadsMode)
+            assertEquals(NsfwMode.HIDE, updated.nsfwMode)
+            assertEquals(4, updated.autoCollapseDepth)
+            assertEquals(14, updated.watchedArchiveDays)
+            assertEquals(90, updated.historyRetentionDays)
+            assertTrue(updated.developerOverlay)
+
+            store.setCardImageSharePercent(10) // clamped to 30
+            store.setReduceMotionOverride(null)
+            val clamped = SettingsStore(dataStore).settings.first()
+            assertEquals(30, clamped.cardImageSharePercent)
+            assertNull(clamped.reduceMotionOverride)
         }
 }

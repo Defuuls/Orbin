@@ -72,4 +72,74 @@ class PostFilterMatchingTest {
         assertFalse(thread.matchesUserThreadPatterns(listOf("Alice")))
         assertFalse(thread.matchesUserThreadPatterns(listOf("")))
     }
+
+    @Test
+    fun posterIdAndFileTypeFiltersMatchExpectedPosts() {
+        assertTrue(post.matchesUserPostFilter(PostFilterRule(PostFilterKind.POSTER_ID, "LOCAL-ID")))
+        assertFalse(post.matchesUserPostFilter(PostFilterRule(PostFilterKind.POSTER_ID, "other-id")))
+
+        // Post with no attachments matches "text" only
+        assertTrue(post.matchesUserPostFilter(PostFilterRule(PostFilterKind.FILE_TYPE, "text")))
+        assertFalse(post.matchesUserPostFilter(PostFilterRule(PostFilterKind.FILE_TYPE, "image")))
+
+        fun withAttachment(
+            ext: String,
+            type: MediaType,
+        ) = post.copy(
+            attachments =
+                persistentListOf(
+                    MediaAttachment(
+                        id = "1",
+                        originalFileName = "file.$ext",
+                        extension = ".$ext",
+                        type = type,
+                        sourceUrl = "https://example.invalid/$ext",
+                        thumbnailUrl = "https://example.invalid/t_$ext",
+                    ),
+                ),
+        )
+
+        val imagePost = withAttachment("jpg", MediaType.IMAGE)
+        val gifPost = withAttachment("gif", MediaType.ANIMATED_IMAGE)
+        val webmPost = withAttachment("webm", MediaType.VIDEO)
+        val mp4Post = withAttachment("mp4", MediaType.VIDEO)
+
+        assertTrue(imagePost.matchesUserPostFilter(PostFilterRule(PostFilterKind.FILE_TYPE, "image")))
+        assertFalse(imagePost.matchesUserPostFilter(PostFilterRule(PostFilterKind.FILE_TYPE, "text")))
+        assertTrue(gifPost.matchesUserPostFilter(PostFilterRule(PostFilterKind.FILE_TYPE, "gif")))
+        assertTrue(webmPost.matchesUserPostFilter(PostFilterRule(PostFilterKind.FILE_TYPE, "webm")))
+        assertTrue(webmPost.matchesUserPostFilter(PostFilterRule(PostFilterKind.FILE_TYPE, "video")))
+        assertTrue(mp4Post.matchesUserPostFilter(PostFilterRule(PostFilterKind.FILE_TYPE, "video")))
+        assertFalse(mp4Post.matchesUserPostFilter(PostFilterRule(PostFilterKind.FILE_TYPE, "webm")))
+    }
+
+    @Test
+    fun expiredFilterRulesAreSkippedAndHiddenCountsTrackPerRule() {
+        val expired = PostFilterRule(PostFilterKind.POSTER_ID, "local-id", expiresAtEpochMillis = 1_000L)
+        val active = PostFilterRule(PostFilterKind.POSTER_ID, "local-id", expiresAtEpochMillis = 5_000L)
+        val textRule = PostFilterRule(PostFilterKind.TEXT, "other-body")
+
+        assertFalse(post.matchesUserPostFilter(expired, nowEpochMillis = 1_000L))
+        assertTrue(post.matchesUserPostFilter(active, nowEpochMillis = 4_999L))
+
+        val post2 =
+            post.copy(
+                id = PostId(3),
+                poster = PosterInfo(posterId = "someone-else"),
+                comment = PostComment("", persistentListOf(PostNode.Text("other-body"))),
+            )
+        val post3 =
+            post.copy(
+                id = PostId(4),
+                poster = PosterInfo(posterId = "clean"),
+                comment = PostComment("", persistentListOf(PostNode.Text("clean"))),
+            )
+
+        val filters = UserContentFilters(listOf(expired, active, textRule), nowEpochMillis = 2_000L)
+        val counts = filters.hiddenCountsByRule(listOf(post, post2, post3))
+
+        assertEquals(null, counts[expired])
+        assertEquals(1, counts[active])
+        assertEquals(1, counts[textRule])
+    }
 }

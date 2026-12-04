@@ -48,9 +48,9 @@ class NavigationLabelFitTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val labels = listOf("Boards", "Feed", "Library", "Settings")
+    private val labels = listOf("Feed", "Saved", "Settings")
     private val destinations =
-        listOf(NextDestination.BOARDS, NextDestination.FEED, NextDestination.LIBRARY, NextDestination.SETTINGS)
+        listOf(NextDestination.FEED, NextDestination.SAVED, NextDestination.SETTINGS)
 
     private lateinit var measurer: TextMeasurer
     private lateinit var style: TextStyle
@@ -93,7 +93,7 @@ class NavigationLabelFitTest {
         }
         composeRule.onAllNodesWithTag(OrbinNavigationTags.LABEL, useUnmergedTree = true).assertCountEquals(0)
         composeRule.onAllNodesWithTag(OrbinNavigationTags.TOOLTIP, useUnmergedTree = true).assertCountEquals(0)
-        composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.LIBRARY.name).performTouchInput {
+        composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.SAVED.name).performTouchInput {
             longClick()
         }
         composeRule.onNodeWithTag(OrbinNavigationTags.TOOLTIP, useUnmergedTree = true).assertIsDisplayed()
@@ -106,8 +106,8 @@ class NavigationLabelFitTest {
                 Box(Modifier.width(390.dp)) { OrbinBottomBar(selected = NextDestination.FEED, onSelect = {}) }
             }
         }
-        composeRule.onAllNodesWithTag(OrbinNavigationTags.LABEL, useUnmergedTree = true).assertCountEquals(4)
-        composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.LIBRARY.name).performTouchInput {
+        composeRule.onAllNodesWithTag(OrbinNavigationTags.LABEL, useUnmergedTree = true).assertCountEquals(3)
+        composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.SAVED.name).performTouchInput {
             longClick()
         }
         composeRule.onAllNodesWithTag(OrbinNavigationTags.TOOLTIP, useUnmergedTree = true).assertCountEquals(0)
@@ -124,7 +124,7 @@ class NavigationLabelFitTest {
         }
         val shown =
             composeRule.onAllNodesWithTag(OrbinNavigationTags.LABEL, useUnmergedTree = true).fetchSemanticsNodes()
-        assertTrue("$case: labels show on every tab or none, got ${shown.size}", shown.isEmpty() || shown.size == 4)
+        assertTrue("$case: labels show on every tab or none, got ${shown.size}", shown.isEmpty() || shown.size == 3)
         shown.forEachIndexed { index, node ->
             val line = measurer.measure(labels[index], style, density = density, softWrap = false, maxLines = 1)
             assertTrue(

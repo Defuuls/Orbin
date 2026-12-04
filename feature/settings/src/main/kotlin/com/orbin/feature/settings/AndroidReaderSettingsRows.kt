@@ -11,7 +11,7 @@ import com.orbin.core.model.ReaderFontSize
 import com.orbin.core.model.SwipeToReturnSensitivity
 import com.orbin.uinext.screens.SettingItem
 
-/** Android reader settings, grouped the way Sync groups them, with Orbin names. */
+/** Android reader settings, grouped with Orbin names. */
 internal fun Rows.androidReaderGroups(
     settings: AppSettings,
     vm: SettingsViewModel,
@@ -53,6 +53,7 @@ private fun Rows.generalChromeRows(
             "Transparent status bar",
             reader.transparentStatusBar,
             { on -> update { copy(transparentStatusBar = on) } },
+            "Let content draw behind the system status bar",
         ),
         toggle(
             "showBottomNavLabels",
@@ -96,6 +97,7 @@ private fun Rows.generalInputRows(
             "Dim behind a swipe to return",
             reader.swipeToReturnDim,
             { on -> update { copy(swipeToReturnDim = on) } },
+            "Darken the previous screen while swiping back",
         ),
         choice(
             "swipeToReturnSensitivity",
@@ -104,6 +106,7 @@ private fun Rows.generalInputRows(
             reader.swipeToReturnSensitivity,
             { it.label },
             { value -> update { copy(swipeToReturnSensitivity = value) } },
+            hint = "How far you need to swipe before going back",
         ),
         toggle(
             "incognitoKeyboard",
@@ -299,18 +302,21 @@ private fun Rows.postsRows(
             "Show post author",
             reader.showPostAuthor,
             { on -> update { copy(showPostAuthor = on) } },
+            "Show poster name, ID, and tripcode on feed cards",
         ),
         toggle(
             "showFeedScrollbar",
             "Show scrollbar",
             reader.showFeedScrollbar,
             { on -> update { copy(showFeedScrollbar = on) } },
+            "Show a fast-scroll bar along the edge of the feed",
         ),
         toggle(
             "showNewReplyCount",
             "Show new reply count",
             reader.showNewReplyCount,
             { on -> update { copy(showNewReplyCount = on) } },
+            "Show unread reply count badges on visited threads",
         ),
         toggle(
             "showPageDividers",
@@ -335,19 +341,19 @@ private fun Rows.filterRows(
     listOf(
         toggle("showImagePosts", "Show image posts", reader.showImagePosts, { on ->
             update { copy(showImagePosts = on) }
-        }),
+        }, "Include image threads in feeds and catalogs"),
         toggle("showGifPosts", "Show GIF posts", reader.showGifPosts, { on ->
             update { copy(showGifPosts = on) }
-        }),
+        }, "Include GIF threads in feeds and catalogs"),
         toggle("showAlbumPosts", "Show album posts", reader.showAlbumPosts, { on ->
             update { copy(showAlbumPosts = on) }
-        }),
+        }, "Include multi-image threads in feeds and catalogs"),
         toggle("showVideoPosts", "Show video posts", reader.showVideoPosts, { on ->
             update { copy(showVideoPosts = on) }
-        }),
+        }, "Include video and WebM threads in feeds and catalogs"),
         toggle("showTextPosts", "Show text posts", reader.showTextPosts, { on ->
             update { copy(showTextPosts = on) }
-        }),
+        }, "Include text-only threads in feeds and catalogs"),
         toggle(
             "hideNsfwInRecents",
             "Hide NSFW in recents",
@@ -395,11 +401,13 @@ private fun Rows.animationRows(
             "Image transitions",
             reader.animateImageTransitions,
             { on -> update { copy(animateImageTransitions = on) } },
+            "Animate opening and closing media previews",
         ),
         toggle(
             "animateHidePosts",
             "Post hide animation",
             reader.animateHidePosts,
             { on -> update { copy(animateHidePosts = on) } },
+            "Animate cards sliding away when hidden",
         ),
     )

@@ -45,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -345,5 +344,5 @@ private const val FAST_FORWARD_SECONDS = 15.0
 private const val SHORT_CLIP_SECONDS = 20.0
 private const val DEFAULT_FAST_FORWARD_LABEL = "Forward 15 seconds"
 
-/** The bottom shade behind the controls; constant, so built once rather than per frame. */
-private val MediaControlsShade = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)))
+/** The bottom shade behind the controls. */
+private val MediaControlsShade = Color.Black.copy(alpha = 0.75f)

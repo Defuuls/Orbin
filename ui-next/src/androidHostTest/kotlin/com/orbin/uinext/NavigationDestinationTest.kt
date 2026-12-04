@@ -40,7 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The bottom bar is the only primary navigation: Boards, Feed, Library and Settings. */
+/** The bottom bar is the only primary navigation: Feed, Saved and Settings. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
 class NavigationDestinationTest {
@@ -48,15 +48,14 @@ class NavigationDestinationTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun `the bar offers the four primary destinations in order and dispatches each once`() {
+    fun `the bar offers the three primary destinations in order and dispatches each once`() {
         val selected = mutableListOf<NextDestination>()
         composeRule.setContent {
             NextTheme { OrbinBottomBar(selected = NextDestination.FEED, onSelect = selected::add) }
         }
 
-        val primary =
-            listOf(NextDestination.BOARDS, NextDestination.FEED, NextDestination.LIBRARY, NextDestination.SETTINGS)
-        primary.zip(listOf("Boards", "Feed", "Library", "Settings")).forEach { (destination, label) ->
+        val primary = listOf(NextDestination.FEED, NextDestination.SAVED, NextDestination.SETTINGS)
+        primary.zip(listOf("Feed", "Saved", "Settings")).forEach { (destination, label) ->
             composeRule
                 .onNodeWithTag(OrbinNavigationTags.ENTRY + destination.name)
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(label)))
@@ -67,19 +66,19 @@ class NavigationDestinationTest {
         // Reselecting the visible tab is a no-op.
         composeRule.runOnIdle {
             assertThat(selected)
-                .containsExactly(NextDestination.BOARDS, NextDestination.LIBRARY, NextDestination.SETTINGS)
+                .containsExactly(NextDestination.SAVED, NextDestination.SETTINGS)
                 .inOrder()
         }
     }
 
     @Test
-    fun `any Library section selects the Library tab and its badge counts watched replies`() {
+    fun `any Library section selects the Saved tab and its badge counts watched replies`() {
         composeRule.setContent {
             NextTheme { OrbinBottomBar(selected = NextDestination.WATCHED, onSelect = {}, watchedBadge = 3) }
         }
 
         composeRule
-            .onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.LIBRARY.name)
+            .onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.SAVED.name)
             .assertIsSelected()
             .assert(
                 SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "3 new replies on watched threads"),
@@ -94,7 +93,7 @@ class NavigationDestinationTest {
             NextTheme { OrbinBottomBar(selected = NextDestination.FEED, onSelect = {}) }
         }
 
-        composeRule.onAllNodesWithTag(OrbinNavigationTags.LABEL, useUnmergedTree = true).assertCountEquals(4)
+        composeRule.onAllNodesWithTag(OrbinNavigationTags.LABEL, useUnmergedTree = true).assertCountEquals(3)
     }
 
     @Test
@@ -108,7 +107,7 @@ class NavigationDestinationTest {
         }
 
         composeRule.onAllNodesWithTag(OrbinNavigationTags.LABEL, useUnmergedTree = true).assertCountEquals(0)
-        composeRule.onNodeWithContentDescription("Library").assertHeightIsAtLeast(ReaderSize.touchTarget)
+        composeRule.onNodeWithContentDescription("Saved").assertHeightIsAtLeast(ReaderSize.touchTarget)
         composeRule.onNodeWithContentDescription("Settings").assertHeightIsAtLeast(ReaderSize.touchTarget)
     }
 
@@ -138,7 +137,7 @@ class NavigationDestinationTest {
                 SemanticsProperties.Text,
                 listOf(
                     androidx.compose.ui.text
-                        .AnnotatedString("Library"),
+                        .AnnotatedString("Saved"),
                 ),
             ),
         )
@@ -149,7 +148,7 @@ class NavigationDestinationTest {
             .assert(
                 SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "2 new replies on watched threads"),
             ).performClick()
-        composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.LIBRARY.name).assertIsSelected()
+        composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.SAVED.name).assertIsSelected()
         composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.FEED.name).performClick()
         composeRule.runOnIdle {
             assertThat(sections).containsExactly(LibrarySection.WATCHED)

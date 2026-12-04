@@ -132,7 +132,7 @@ object NativeReaderController {
         }
     }
 
-    /** A Library section from bookmarks and history on the device; it needs no network. */
+    /** A Saved hub section from bookmarks, downloads, and history on the device; it needs no network. */
     fun loadLibrary(
         section: NativeLibraryKind,
         onResult: (List<NativeFeedRecord>) -> Unit,
@@ -140,13 +140,63 @@ object NativeReaderController {
         AppGraph.scope.launch {
             val bookmarks = AppGraph.bookmarks.observeBookmarks().first()
             val history = AppGraph.history.observeHistory().first()
+            val downloads =
+                if (section == NativeLibraryKind.DOWNLOADS) {
+                    AppGraph.mediaLibrary.observeAll().first()
+                } else {
+                    emptyList()
+                }
             val providers = AppGraph.providers.associate { it.metadata.id.value to it.metadata }
             val now = Clock.System.now().toEpochMilliseconds()
             val records =
                 withContext(Dispatchers.Default) {
-                    nativeLibraryRecords(section, bookmarks, history, providers, now)
+                    nativeLibraryRecords(section, bookmarks, history, providers, now, downloads)
                 }
             onResult(records)
+        }
+    }
+
+    /** Observes the number of watched threads with unread replies for the Saved tab badge. */
+    fun observeWatchedUnreadCount(onChange: (Int) -> Unit): NativeUiTask {
+        val job =
+            AppGraph.scope.launch {
+                AppGraph.bookmarks.observeBookmarks().collect { bookmarks ->
+                    val count = bookmarks.count { it.isWatched && it.hasUnread }
+                    withContext(Dispatchers.Main) { onChange(count) }
+                }
+            }
+        return NativeUiTask(job)
+    }
+
+    /**
+     * Resolves a shareable URL for [sourceUrl]: returns a staged local file URL if the media
+     * has already been saved on-device, otherwise falls back to [sourceUrl].
+     */
+    @Suppress("TooGenericExceptionCaught")
+    fun shareUrlForMedia(
+        sourceUrl: String,
+        onResult: (String) -> Unit,
+    ) {
+        AppGraph.scope.launch {
+            val resolved =
+                try {
+                    val saved =
+                        AppGraph.mediaLibrary
+                            .observeAll()
+                            .first()
+                            .firstOrNull { it.sourceUrl == sourceUrl }
+                    if (saved != null) {
+                        val staged = stageSavedMedia(IosManagedMediaFiles(), saved)
+                        savedMediaFileUrl(staged)
+                    } else {
+                        sourceUrl
+                    }
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    sourceUrl
+                }
+            withContext(Dispatchers.Main) { onResult(resolved) }
         }
     }
 

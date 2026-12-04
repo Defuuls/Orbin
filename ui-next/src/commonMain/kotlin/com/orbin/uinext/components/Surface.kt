@@ -73,6 +73,15 @@ enum class NextDestination {
 
     /** Watched, Saved and Downloads, grouped behind one primary tab; see [LibrarySection]. */
     LIBRARY,
+    ;
+
+    /** Only Home (FEED), Saved, and Settings are primary shell tabs. */
+    val isPrimaryTab: Boolean
+        get() = this == FEED || this == SAVED || this == SETTINGS
+
+    companion object {
+        val primaryTabs: List<NextDestination> = listOf(FEED, SAVED, SETTINGS)
+    }
 }
 
 /** Semantics tags distinguishing the large in-content title from the compact overlay. */
@@ -446,7 +455,7 @@ fun MessageScreen(
     val bar =
         onDestination != null &&
             primary != null &&
-            primary != NextDestination.LIBRARY &&
+            primary.isPrimaryTab &&
             !LocalOrbinNavigationAtSide.current
     if (!bar) {
         MessageScreenBody(title, subtitle, modifier, actionLabel, onAction, where, destination, onDestination, skeleton)

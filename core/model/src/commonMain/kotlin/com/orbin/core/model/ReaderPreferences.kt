@@ -6,7 +6,6 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class AccentTheme {
     ORBIN,
-    CYAN,
     BLUE,
     INDIGO,
     VIOLET,
@@ -25,9 +24,9 @@ enum class AccentTheme {
 @Serializable
 enum class ThreadLayout { NESTED, FLAT }
 
-/** Poster IDs belong to a thread and are kept in ThreadMemory, never in a global rule. */
+/** Filter rule target kind. */
 @Serializable
-enum class PostFilterKind { TEXT, NAME, TRIPCODE, COUNTRY }
+enum class PostFilterKind { TEXT, NAME, TRIPCODE, COUNTRY, POSTER_ID, FILE_TYPE }
 
 @Serializable
 enum class PostFilterAction { HIDE, HIGHLIGHT }
@@ -38,7 +37,11 @@ data class PostFilterRule(
     val pattern: String,
     val regex: Boolean = false,
     val action: PostFilterAction = PostFilterAction.HIDE,
-)
+    val expiresAtEpochMillis: Long? = null,
+) {
+    fun isExpired(nowEpochMillis: Long): Boolean =
+        expiresAtEpochMillis != null && nowEpochMillis >= expiresAtEpochMillis
+}
 
 /** Durable reader choices; membership is always qualified by the complete thread address. */
 @Serializable

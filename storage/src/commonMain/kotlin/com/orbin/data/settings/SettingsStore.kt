@@ -5,9 +5,11 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.orbin.core.model.AccentStrength
 import com.orbin.core.model.AccentTheme
 import com.orbin.core.model.AndroidReaderSettings
 import com.orbin.core.model.ApolloSwipeConfig
@@ -15,12 +17,19 @@ import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.CardAutoplayMode
 import com.orbin.core.model.CatalogMode
+import com.orbin.core.model.DEFAULT_CARD_IMAGE_SHARE_PERCENT
+import com.orbin.core.model.DEFAULT_HISTORY_RETENTION_DAYS
 import com.orbin.core.model.DEFAULT_VIDEO_CACHE_MEGABYTES
+import com.orbin.core.model.DEFAULT_WATCHED_ARCHIVE_DAYS
 import com.orbin.core.model.DEFAULT_WIDE_FEED_COLUMNS
 import com.orbin.core.model.DohProvider
 import com.orbin.core.model.FormFactor
+import com.orbin.core.model.MAX_CARD_IMAGE_SHARE_PERCENT
+import com.orbin.core.model.MAX_DIM_OVERLAY_LEVEL
+import com.orbin.core.model.MIN_CARD_IMAGE_SHARE_PERCENT
 import com.orbin.core.model.MediaPreload
 import com.orbin.core.model.NightSchedule
+import com.orbin.core.model.NsfwMode
 import com.orbin.core.model.PlaybackPreferences
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.PlaybackSettings
@@ -28,6 +37,7 @@ import com.orbin.core.model.PostFilterRule
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ReaderFonts
 import com.orbin.core.model.SharpPreviewsMode
+import com.orbin.core.model.StickyThreadsMode
 import com.orbin.core.model.SwipeSettings
 import com.orbin.core.model.SyncFabAction
 import com.orbin.core.model.SyncNavigationStyle
@@ -323,6 +333,75 @@ class SettingsStore(
         }
     }
 
+    override suspend fun setSnapToCards(enabled: Boolean) {
+        edit { it[Keys.snapToCards] = enabled }
+    }
+
+    override suspend fun setFlingSkipsCards(enabled: Boolean) {
+        edit { it[Keys.flingSkipsCards] = enabled }
+    }
+
+    override suspend fun setSnapAnimationSpeed(speed: Float) {
+        edit { it[Keys.snapAnimationSpeed] = speed.coerceAtLeast(MIN_SNAP_ANIMATION_SPEED) }
+    }
+
+    override suspend fun setSunsetSunriseTheme(enabled: Boolean) {
+        edit { it[Keys.sunsetSunriseTheme] = enabled }
+    }
+
+    override suspend fun setAccentStrength(strength: AccentStrength) {
+        edit { it[Keys.accentStrength] = strength.name }
+    }
+
+    override suspend fun setCardImageSharePercent(percent: Int) {
+        edit {
+            it[Keys.cardImageSharePercent] =
+                percent.coerceIn(MIN_CARD_IMAGE_SHARE_PERCENT, MAX_CARD_IMAGE_SHARE_PERCENT)
+        }
+    }
+
+    override suspend fun setRoundedCorners(enabled: Boolean) {
+        edit { it[Keys.roundedCorners] = enabled }
+    }
+
+    override suspend fun setReduceMotionOverride(enabled: Boolean?) {
+        edit { prefs ->
+            if (enabled == null) {
+                prefs.remove(Keys.reduceMotionOverride)
+            } else {
+                prefs[Keys.reduceMotionOverride] = enabled
+            }
+        }
+    }
+
+    override suspend fun setDimOverlayLevel(level: Float) {
+        edit { it[Keys.dimOverlayLevel] = level.coerceIn(0f, MAX_DIM_OVERLAY_LEVEL) }
+    }
+
+    override suspend fun setStickyThreadsMode(mode: StickyThreadsMode) {
+        edit { it[Keys.stickyThreadsMode] = mode.name }
+    }
+
+    override suspend fun setNsfwMode(mode: NsfwMode) {
+        edit { it[Keys.nsfwMode] = mode.name }
+    }
+
+    override suspend fun setAutoCollapseDepth(depth: Int) {
+        edit { it[Keys.autoCollapseDepth] = depth.coerceAtLeast(0) }
+    }
+
+    override suspend fun setWatchedArchiveDays(days: Int) {
+        edit { it[Keys.watchedArchiveDays] = days.coerceAtLeast(0) }
+    }
+
+    override suspend fun setHistoryRetentionDays(days: Int) {
+        edit { it[Keys.historyRetentionDays] = days.coerceAtLeast(0) }
+    }
+
+    override suspend fun setDeveloperOverlay(enabled: Boolean) {
+        edit { it[Keys.developerOverlay] = enabled }
+    }
+
     private suspend fun initializePrivacyDefaults() {
         dataStore.edit { prefs ->
             if (PRIVACY_DEFAULTS_MIGRATED !in prefs) {
@@ -405,7 +484,33 @@ class SettingsStore(
             iosLargeCards = this[Keys.iosLargeCards] ?: false,
             iosCommentTheme = this[Keys.iosCommentTheme] ?: "rainbow",
             iosTextSize = this[Keys.iosTextSize] ?: "Normal",
-        ).withMediaViewer(this).withLook(this)
+        ).withMediaViewer(this).withLook(this).withPowerUserSettings(this)
+
+    private fun AppSettings.withPowerUserSettings(prefs: Preferences): AppSettings =
+        copy(
+            snapToCards = prefs[Keys.snapToCards] ?: true,
+            flingSkipsCards = prefs[Keys.flingSkipsCards] ?: true,
+            snapAnimationSpeed = (prefs[Keys.snapAnimationSpeed] ?: 1.0f).coerceAtLeast(MIN_SNAP_ANIMATION_SPEED),
+            sunsetSunriseTheme = prefs[Keys.sunsetSunriseTheme] ?: false,
+            accentStrength =
+                AccentStrength.entries.firstOrNull { it.name == prefs[Keys.accentStrength] }
+                    ?: AccentStrength.STANDARD,
+            cardImageSharePercent =
+                (prefs[Keys.cardImageSharePercent] ?: DEFAULT_CARD_IMAGE_SHARE_PERCENT)
+                    .coerceIn(MIN_CARD_IMAGE_SHARE_PERCENT, MAX_CARD_IMAGE_SHARE_PERCENT),
+            roundedCorners = prefs[Keys.roundedCorners] ?: true,
+            reduceMotionOverride = prefs[Keys.reduceMotionOverride],
+            dimOverlayLevel = (prefs[Keys.dimOverlayLevel] ?: 0f).coerceIn(0f, MAX_DIM_OVERLAY_LEVEL),
+            stickyThreadsMode =
+                StickyThreadsMode.entries.firstOrNull { it.name == prefs[Keys.stickyThreadsMode] }
+                    ?: StickyThreadsMode.SHOW,
+            nsfwMode = NsfwMode.entries.firstOrNull { it.name == prefs[Keys.nsfwMode] } ?: NsfwMode.BLUR,
+            autoCollapseDepth = (prefs[Keys.autoCollapseDepth] ?: 0).coerceAtLeast(0),
+            watchedArchiveDays = (prefs[Keys.watchedArchiveDays] ?: DEFAULT_WATCHED_ARCHIVE_DAYS).coerceAtLeast(0),
+            historyRetentionDays =
+                (prefs[Keys.historyRetentionDays] ?: DEFAULT_HISTORY_RETENTION_DAYS).coerceAtLeast(0),
+            developerOverlay = prefs[Keys.developerOverlay] ?: false,
+        )
 
     /** The Android media viewer's tint and its preload choices. */
     private fun AppSettings.withMediaViewer(prefs: Preferences): AppSettings =
@@ -529,8 +634,25 @@ class SettingsStore(
         val iosLargeCards = booleanPreferencesKey("ios_large_cards")
         val iosCommentTheme = stringPreferencesKey("ios_comment_theme")
         val iosTextSize = stringPreferencesKey("ios_text_size")
+        val snapToCards = booleanPreferencesKey("snap_to_cards")
+        val flingSkipsCards = booleanPreferencesKey("fling_skips_cards")
+        val snapAnimationSpeed = floatPreferencesKey("snap_animation_speed")
+        val sunsetSunriseTheme = booleanPreferencesKey("sunset_sunrise_theme")
+        val accentStrength = stringPreferencesKey("accent_strength")
+        val cardImageSharePercent = intPreferencesKey("card_image_share_percent")
+        val roundedCorners = booleanPreferencesKey("rounded_corners")
+        val reduceMotionOverride = booleanPreferencesKey("reduce_motion_override")
+        val dimOverlayLevel = floatPreferencesKey("dim_overlay_level")
+        val stickyThreadsMode = stringPreferencesKey("sticky_threads_mode")
+        val nsfwMode = stringPreferencesKey("nsfw_mode")
+        val autoCollapseDepth = intPreferencesKey("auto_collapse_depth")
+        val watchedArchiveDays = intPreferencesKey("watched_archive_days")
+        val historyRetentionDays = intPreferencesKey("history_retention_days")
+        val developerOverlay = booleanPreferencesKey("developer_overlay")
     }
 }
+
+private const val MIN_SNAP_ANIMATION_SPEED = 0.1f
 
 /** A color is stored as its 32 ARGB bits, whatever sign the caller's Long carried. */
 private const val ARGB_MASK = 0xFFFFFFFFL

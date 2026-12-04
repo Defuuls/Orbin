@@ -14,13 +14,23 @@ data class NativePlaybackState(
     /** 0..1 while a copy is fetched, or [UNKNOWN_PROGRESS] when the site does not say its size. */
     val progress: Float,
     val failed: Boolean,
+    val failureReason: String? = null,
 ) {
     companion object {
         const val UNKNOWN_PROGRESS = -1f
 
-        internal fun ready(url: String) = NativePlaybackState(url, 1f, failed = false)
+        internal fun ready(url: String) = NativePlaybackState(url, 1f, failed = false, failureReason = null)
 
-        internal val Failed = NativePlaybackState(null, UNKNOWN_PROGRESS, failed = true)
+        internal fun failed(reason: String) =
+            NativePlaybackState(null, UNKNOWN_PROGRESS, failed = true, failureReason = reason)
+
+        internal val Failed =
+            NativePlaybackState(
+                null,
+                UNKNOWN_PROGRESS,
+                failed = true,
+                failureReason = "This video couldn\u2019t be loaded. You can still save it.",
+            )
     }
 }
 

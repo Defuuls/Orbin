@@ -272,14 +272,13 @@ class InterfaceSemanticsTest {
                         ),
                     actions =
                         FeedScreenActions(
-                            onOpenDownloads = {},
-                            onOpenBoards = {},
+                            onOpenSaved = {},
                             onSettings = {},
                         ),
                 )
             }
         }
-        listOf(NextDestination.FEED, NextDestination.BOARDS, NextDestination.LIBRARY, NextDestination.SETTINGS)
+        listOf(NextDestination.FEED, NextDestination.SAVED, NextDestination.SETTINGS)
             .forEach { destination ->
                 composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + destination.name).assertExists()
             }

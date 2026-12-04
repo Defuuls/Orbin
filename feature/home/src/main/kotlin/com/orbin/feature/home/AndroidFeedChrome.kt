@@ -32,6 +32,9 @@ internal fun AppSettings.currentFeedChrome(): SyncFeedChrome {
         animateHidePosts = androidReader.animateHidePosts,
         animateImageTransitions = androidReader.animateImageTransitions,
         columns = layout.columnsFor(landscape),
+        snapToCards = snapToCards,
+        flingSkipsCards = flingSkipsCards,
+        reduceMotion = reduceMotionOverride == true,
     )
 }
 

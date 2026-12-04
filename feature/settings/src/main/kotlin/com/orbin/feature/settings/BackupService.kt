@@ -2,6 +2,7 @@ package com.orbin.feature.settings
 
 import android.content.Context
 import com.orbin.core.model.AppSettings
+import com.orbin.core.model.BackupBoardOverride
 import com.orbin.core.model.BackupBoardRef
 import com.orbin.core.model.BackupBookmark
 import com.orbin.core.model.BackupDocument
@@ -28,6 +29,7 @@ import com.orbin.domain.repository.MediaLibraryRepository
 import com.orbin.domain.repository.SearchRepository
 import com.orbin.domain.repository.SettingsRepository
 import com.orbin.domain.repository.ThreadMemoryRepository
+import com.orbin.domain.repository.restoreBoardOverrides
 import com.orbin.domain.repository.restorePortableSettings
 import com.orbin.provider.api.ProviderRegistry
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -75,6 +77,18 @@ class BackupService
                             .map { it.toBackupHistory() },
                     threadMemory = threadMemoryRepository?.observeAll()?.first().orEmpty(),
                     savedMedia = mediaLibraryRepository?.observeAll()?.first().orEmpty(),
+                    boardOverrides =
+                        boardPreferences
+                            .observeAllBoardOverrides()
+                            .first()
+                            .entries
+                            .map { (key, value) ->
+                                BackupBoardOverride(
+                                    providerId = key.first.value,
+                                    boardId = key.second.value,
+                                    settings = value,
+                                )
+                            },
                 )
             return document
         }
@@ -143,6 +157,10 @@ class BackupService
                 document.savedSearches
                     .filter { it.boardId?.let(::isValidBoardSlug) ?: true }
                     .map { it.toSavedSearch() }
+            val boardOverrides =
+                document.boardOverrides
+                    .filter { isValidBoardSlug(it.boardId) }
+                    .partition { registry.get(ProviderId(it.providerId)) != null }
             val settings =
                 document.settings.copy(
                     activeProviderId =
@@ -156,7 +174,8 @@ class BackupService
                 favorites.first,
                 bookmarks.first.map { it.toBookmark() },
                 searches,
-                subscribed.second.size + favorites.second.size + bookmarks.second.size,
+                boardOverrides.first,
+                subscribed.second.size + favorites.second.size + bookmarks.second.size + boardOverrides.second.size,
             )
         }
 
@@ -173,6 +192,7 @@ class BackupService
                 }
                 bookmarkRepository.replaceBookmarks(accepted.bookmarks)
                 searchRepository.replaceSavedSearches(accepted.searches)
+                boardPreferences.restoreBoardOverrides(accepted.boardOverrides)
             } else {
                 accepted.subscribed.forEach { ref ->
                     boardPreferences.setSubscribedBoard(ProviderId(ref.providerId), BoardId(ref.boardId), true)
@@ -182,6 +202,13 @@ class BackupService
                 }
                 accepted.bookmarks.forEach { bookmarkRepository.addBookmark(it) }
                 accepted.searches.forEach { searchRepository.saveSearch(it) }
+                accepted.boardOverrides.forEach { entry ->
+                    boardPreferences.setBoardOverride(
+                        ProviderId(entry.providerId),
+                        BoardId(entry.boardId),
+                        entry.settings,
+                    )
+                }
             }
         }
 
@@ -205,6 +232,7 @@ class BackupService
             val favorites: List<BackupBoardRef>,
             val bookmarks: List<Bookmark>,
             val searches: List<SavedSearch>,
+            val boardOverrides: List<BackupBoardOverride>,
             val unknown: Int,
         )
 

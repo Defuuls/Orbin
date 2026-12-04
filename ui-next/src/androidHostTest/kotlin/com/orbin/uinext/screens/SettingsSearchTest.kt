@@ -45,5 +45,22 @@ class SettingsSearchTest {
         assertEquals(listOf("secret"), ids("password"))
     }
 
+    @Test
+    fun searchMapsSynonymsToExpectedSections() {
+        val specGroups =
+            listOf(
+                "Appearance" to listOf(SettingItem("themeMode", "Theme", "System")),
+                "Feed and cards" to listOf(SettingItem("catalogMode", "Catalog view", "List")),
+                "Privacy and security" to listOf(SettingItem("dohProvider", "DNS over HTTPS", "System")),
+                "Backup and sync" to listOf(SettingItem("exportBackup", "Backup file", "Ready")),
+            )
+        assertEquals(listOf("Appearance"), filterSettings(specGroups, "dark").map { it.first })
+        assertEquals(listOf("Appearance"), filterSettings(specGroups, "night").map { it.first })
+        assertEquals(listOf("Appearance"), filterSettings(specGroups, "amoled").map { it.first })
+        assertEquals(listOf("Feed and cards"), filterSettings(specGroups, "snap").map { it.first })
+        assertEquals(listOf("Privacy and security"), filterSettings(specGroups, "dns").map { it.first })
+        assertEquals(listOf("Backup and sync"), filterSettings(specGroups, "export").map { it.first })
+    }
+
     private fun ids(query: String) = filterSettings(groups, query).flatMap { it.second }.map { it.id }
 }

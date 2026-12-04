@@ -11,11 +11,13 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.window.ComposeUIViewController
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.BoardId
+import com.orbin.core.model.MediaViewerPlayerPool
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.allowsSystemNetworkFeatures
+import com.orbin.core.model.mediaViewerPoolChange
 import com.orbin.domain.link.LinkPolicy
 import com.orbin.uinext.components.NextPlatform
 import com.orbin.uinext.components.NextTheme
@@ -27,8 +29,25 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import platform.AVFAudio.AVAudioSession
+import platform.AVFAudio.AVAudioSessionCategoryAmbient
+import platform.AVFAudio.AVAudioSessionCategoryPlayback
+import platform.AVFAudio.setActive
+import platform.AVFoundation.AVPlayer
+import platform.AVFoundation.AVPlayerActionAtItemEndNone
+import platform.AVFoundation.AVPlayerItem
+import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
+import platform.AVFoundation.actionAtItemEnd
+import platform.AVFoundation.pause
+import platform.AVFoundation.playImmediatelyAtRate
+import platform.AVFoundation.rate
+import platform.AVFoundation.replaceCurrentItemWithPlayerItem
+import platform.AVFoundation.seekToTime
 import platform.CoreGraphics.CGRectMake
+import platform.CoreMedia.kCMTimeZero
 import platform.Foundation.NSData
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
 import platform.UIKit.UIColor
@@ -36,6 +55,7 @@ import platform.UIKit.UIModalPresentationFullScreen
 import platform.UIKit.UIView
 import platform.UIKit.UIViewController
 import platform.WebKit.WKWebView
+import platform.darwin.NSObjectProtocol
 import kotlin.concurrent.AtomicReference
 import kotlin.native.ref.WeakReference
 
@@ -77,7 +97,11 @@ object NativeUiMedia {
                 }
                 val fetch = StagedStreaming.fetch
                 if (fetch == null) {
-                    onUpdate(NativePlaybackState.Failed)
+                    onUpdate(
+                        NativePlaybackState.failed(
+                            "In-app media fetch is unavailable under strict encrypted DNS. Save the file to play offline.",
+                        ),
+                    )
                     return@launch
                 }
                 StagedStreaming.gate.withPermit {
@@ -91,15 +115,35 @@ object NativeUiMedia {
 
     /**
      * A WebM player page for [playableUrl], from [preparePlayback], in the same in-memory media
-     * store and navigation rule as the Compose reader's. Null when the system may not load it.
+     * store and navigation rule as the Compose reader's. Returns a typed [NativeWebMPlayerResult]
+     * with a non-null [NativeWebMPlayerResult.failureReason] instead of null so Swift can show
+     * an error + Retry/Save instead of a black screen.
      */
+    fun makeWebMPlayerResult(
+        playableUrl: String,
+        muted: Boolean,
+    ): NativeWebMPlayerResult {
+        if (!SystemMediaPolicy.permits(playableUrl)) {
+            return NativeWebMPlayerResult(
+                player = null,
+                failureReason = "Strict encrypted DNS blocks remote WebM playback. Save the file to play offline.",
+            )
+        }
+        val player = NativeWebMPlayer(playableUrl, muted)
+        if (player.loadResult != LocalWebMDocumentResult.LOADED) {
+            player.close()
+            return NativeWebMPlayerResult(
+                player = null,
+                failureReason = "This WebM couldn\u2019t be opened (${player.loadResult.name}). You can still save it.",
+            )
+        }
+        return NativeWebMPlayerResult(player = player, failureReason = null)
+    }
+
     fun makeWebMPlayer(
         playableUrl: String,
         muted: Boolean,
-    ): NativeWebMPlayer? {
-        if (!SystemMediaPolicy.permits(playableUrl)) return null
-        return NativeWebMPlayer(playableUrl, muted)
-    }
+    ): NativeWebMPlayer? = makeWebMPlayerResult(playableUrl, muted).player
 
     /** The image at [url], fetched through the app's client, or null when it could not be. */
     fun loadImage(
@@ -173,6 +217,12 @@ object NativeUiMedia {
     }
 }
 
+/** Typed outcome of creating a [NativeWebMPlayer] so Swift never sees an unexplained black screen. */
+data class NativeWebMPlayerResult(
+    val player: NativeWebMPlayer?,
+    val failureReason: String?,
+)
+
 /** One WebM page; Swift keeps it while shown and calls [close] when the viewer goes away. */
 class NativeWebMPlayer internal constructor(
     url: String,
@@ -180,6 +230,8 @@ class NativeWebMPlayer internal constructor(
 ) {
     // WKWebView holds its navigation delegate weakly; this keeps it alive with the page.
     private val delegate = WebMPageDelegate()
+    internal var loadResult: LocalWebMDocumentResult = LocalWebMDocumentResult.LOADED
+        private set
 
     val view: UIView =
         WKWebView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0), configuration = webMViewConfiguration()).apply {
@@ -194,11 +246,19 @@ class NativeWebMPlayer internal constructor(
                     "video{width:100%;height:100%;object-fit:contain}</style></head><body>" +
                     "<video src=\"${url.escapeHtmlAttribute()}\" autoplay loop playsinline controls " +
                     "${if (muted) "muted" else ""}></video></body></html>"
-            loadWebMDocument(html, url, delegate)
+            loadResult = loadWebMDocument(html, url, delegate)
         }
 
     fun setMuted(muted: Boolean) {
         (view as WKWebView).evaluateJavaScript("document.querySelector('video').muted=$muted", null)
+    }
+
+    fun setPlaybackRate(rate: Float) {
+        (view as WKWebView).evaluateJavaScript("document.querySelector('video').playbackRate=$rate", null)
+    }
+
+    fun setLoop(loop: Boolean) {
+        (view as WKWebView).evaluateJavaScript("document.querySelector('video').loop=$loop", null)
     }
 
     fun close() {
@@ -206,6 +266,155 @@ class NativeWebMPlayer internal constructor(
         webView.navigationDelegate = null
         webView.UIDelegate = null
         webView.tearDownMedia()
+        delegate.releaseLocalDocument()
+    }
+}
+
+/**
+ * Configures the shared `AVAudioSession` for the media viewer: `.playback` when unmuted so audio
+ * plays even with the Silent switch on, and `.ambient` when muted so background music is not ducked.
+ */
+object NativeAudioSession {
+    fun configure(muted: Boolean) {
+        val session = AVAudioSession.sharedInstance()
+        val category = if (muted) AVAudioSessionCategoryAmbient else AVAudioSessionCategoryPlayback
+        session.setCategory(category, error = null)
+        session.setActive(true, error = null)
+    }
+
+    fun deactivate() {
+        AVAudioSession.sharedInstance().setActive(false, error = null)
+    }
+}
+
+/**
+ * Bounded 3-player `AVPlayer` pool for the SwiftUI vertical media viewer, backed by
+ * [MediaViewerPlayerPool] (`CURRENT`, `NEXT`, `PREVIOUS`).
+ */
+class NativeMediaViewerPool {
+    private class Entry(
+        val player: AVPlayer,
+        var url: String?,
+        var endObserver: NSObjectProtocol? = null,
+    )
+
+    private val entries = linkedMapOf<Int, Entry>()
+    private var currentIndex: Int = -1
+    private var currentMuted: Boolean = true
+    private var currentRate: Float = 1f
+    private var currentLoop: Boolean = true
+    private var released: Boolean = false
+
+    fun update(
+        current: Int,
+        readyUrls: List<String?>,
+        muted: Boolean,
+        rate: Float,
+        loop: Boolean,
+        settled: Boolean,
+    ) {
+        if (released) return
+        currentIndex = current
+        currentMuted = muted
+        currentRate = rate
+        currentLoop = loop
+        val slots = MediaViewerPlayerPool.slots(current, readyUrls.size)
+        val slotByIndex = slots.associateBy { it.index }
+        val change = mediaViewerPoolChange(entries.keys, current, readyUrls.size)
+
+        for ((from, to) in change.reuse) {
+            val reused = entries.remove(from) ?: continue
+            clearObserver(reused)
+            reused.player.pause()
+            reused.url = null
+            entries[to] = reused
+        }
+        for (drop in change.free) {
+            val removed = entries.remove(drop) ?: continue
+            clearObserver(removed)
+            removed.player.pause()
+            removed.player.replaceCurrentItemWithPlayerItem(null)
+        }
+        for (index in change.acquire) {
+            if (index !in entries && entries.size < MediaViewerPlayerPool.MAX_PLAYERS) {
+                entries[index] = Entry(AVPlayer(), url = null)
+            }
+        }
+
+        for ((index, entry) in entries) {
+            val slot = slotByIndex[index] ?: continue
+            val url = readyUrls.getOrNull(index)
+            if (url != null && entry.url != url && slot.prepares(settled)) {
+                val nsUrl = NSURL.URLWithString(url)
+                if (nsUrl != null) {
+                    clearObserver(entry)
+                    val item = AVPlayerItem(uRL = nsUrl)
+                    entry.player.actionAtItemEnd = AVPlayerActionAtItemEndNone
+                    entry.player.replaceCurrentItemWithPlayerItem(item)
+                    entry.url = url
+                    installEndObserver(entry, item)
+                }
+            }
+            entry.player.muted = muted
+            if (slot.plays && entry.url != null) {
+                entry.player.playImmediatelyAtRate(rate)
+            } else {
+                entry.player.pause()
+            }
+        }
+    }
+
+    fun playerFor(index: Int): AVPlayer? = entries[index]?.player
+
+    fun setMuted(muted: Boolean) {
+        currentMuted = muted
+        entries.values.forEach { it.player.muted = muted }
+    }
+
+    fun setRate(rate: Float) {
+        currentRate = rate
+        val current = entries[currentIndex]?.player ?: return
+        if (current.rate != 0f) {
+            current.rate = rate
+        }
+    }
+
+    fun setLoop(loop: Boolean) {
+        currentLoop = loop
+    }
+
+    fun release() {
+        released = true
+        entries.values.forEach { entry ->
+            clearObserver(entry)
+            entry.player.pause()
+            entry.player.replaceCurrentItemWithPlayerItem(null)
+        }
+        entries.clear()
+    }
+
+    private fun installEndObserver(
+        entry: Entry,
+        item: AVPlayerItem,
+    ) {
+        entry.endObserver =
+            NSNotificationCenter.defaultCenter.addObserverForName(
+                name = AVPlayerItemDidPlayToEndTimeNotification,
+                `object` = item,
+                queue = NSOperationQueue.mainQueue,
+            ) { _ ->
+                if (!released && currentLoop) {
+                    entry.player.seekToTime(kCMTimeZero)
+                    if (entries[currentIndex]?.player === entry.player) {
+                        entry.player.playImmediatelyAtRate(currentRate)
+                    }
+                }
+            }
+    }
+
+    private fun clearObserver(entry: Entry) {
+        entry.endObserver?.let { NSNotificationCenter.defaultCenter.removeObserver(it) }
+        entry.endObserver = null
     }
 }
 

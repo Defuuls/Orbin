@@ -1,5 +1,6 @@
 package com.orbin.uisync.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -34,6 +35,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.orbin.core.designsystem.theme.OrbinDesignTokens
 
 /**
  * The thread's bottom comment-navigation bar: step between top-level posts, jump to unread
@@ -74,9 +76,10 @@ fun CommentNavBar(
                         }
                     }
                 },
-        shape = RoundedCornerShape(24.dp),
-        tonalElevation = 4.dp,
-        shadowElevation = 2.dp,
+        shape = RoundedCornerShape(OrbinDesignTokens.CARD_CORNER.dp),
+        tonalElevation = OrbinDesignTokens.ELEVATION.dp,
+        shadowElevation = OrbinDesignTokens.ELEVATION.dp,
+        border = BorderStroke(OrbinDesignTokens.HAIRLINE.dp, MaterialTheme.colorScheme.outlineVariant),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Row(

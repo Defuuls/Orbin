@@ -2,28 +2,15 @@ package com.orbin.uinext.screens
 
 import androidx.compose.runtime.Composable
 import com.orbin.uinext.resources.Res
-import com.orbin.uinext.resources.reader_settings_about
 import com.orbin.uinext.resources.reader_settings_downloads
 import com.orbin.uinext.resources.reader_settings_enabled_sites
 import com.orbin.uinext.resources.reader_settings_favorite_boards
 import com.orbin.uinext.resources.reader_settings_followed_summary
 import com.orbin.uinext.resources.reader_settings_help
 import com.orbin.uinext.resources.reader_settings_help_summary
-import com.orbin.uinext.resources.reader_settings_hidden
-import com.orbin.uinext.resources.reader_settings_history
 import com.orbin.uinext.resources.reader_settings_history_summary
 import com.orbin.uinext.resources.reader_settings_other
 import com.orbin.uinext.resources.reader_settings_other_summary
-import com.orbin.uinext.resources.reader_settings_section_backup
-import com.orbin.uinext.resources.reader_settings_section_boards
-import com.orbin.uinext.resources.reader_settings_section_feed_layout
-import com.orbin.uinext.resources.reader_settings_section_gestures
-import com.orbin.uinext.resources.reader_settings_section_media
-import com.orbin.uinext.resources.reader_settings_section_navigation
-import com.orbin.uinext.resources.reader_settings_section_privacy
-import com.orbin.uinext.resources.reader_settings_section_storage
-import com.orbin.uinext.resources.reader_settings_section_theme
-import com.orbin.uinext.resources.reader_settings_section_threads
 import com.orbin.uinext.resources.reader_settings_sites_summary
 import com.orbin.uinext.resources.reader_settings_storage_summary
 import com.orbin.uinext.resources.reader_settings_view_history
@@ -31,20 +18,18 @@ import org.jetbrains.compose.resources.stringResource
 
 internal val SETTINGS_SECTION_ORDER =
     listOf(
-        "theme",
-        "navigation",
-        "boards",
-        "feedLayout",
+        "appearance",
+        "feed",
         "threads",
         "gestures",
         "media",
-        "hidden",
+        "data",
+        "filters",
+        "navigation",
+        "watched",
         "privacy",
-        "history",
-        "storage",
         "backup",
-        "about",
-        "other",
+        "advanced",
     )
 
 /** Presentation alone groups controls; their platform IDs, values and callbacks stay intact. */
@@ -61,21 +46,16 @@ internal fun settingsSectionId(id: String): String =
         "readerFontSize", "titleFont", "bodyFont", "replyFont",
         "saveTheme", "applySavedTheme", "removeSavedTheme", "shareTheme", "importTheme",
         "animateImageTransitions", "animateHidePosts",
-        -> "theme"
-        "syncNavigationStyle", "syncFabAction", "expandedToolbar", "hideBarsOnScroll",
-        "toolbarQuickReturn", "transparentStatusBar", "showBottomNavLabels",
-        "backOpensDrawer", "confirmExit", "showSavedMediaTab",
-        -> "navigation"
+        -> "appearance"
         "catalogMode", "defaultCatalogSort", "feedColumns",
         "showStickyThreads", "showPostAuthor", "showFeedScrollbar",
         "showNewReplyCount", "showPageDividers", "longPressSelectsText",
-        -> "boards"
         "syncViewMode", "layout_columnsPortrait", "layout_columnsLandscape", "unfoldedFeedColumns",
         "tabletFeedColumns", "layout_imageAboveTitle", "layout_fullWidth",
         "layout_singleLineTitles", "layout_thumbnailAlignRight", "layout_typeIndicators",
         "layout_showSaveButton", "layout_showHideButton", "layout_showShareButton",
         "layout_hideAllButtons", "layout_thickDivider", "layout_textPreviewBorder",
-        -> "feedLayout"
+        -> "feed"
         "openThreadComments", "threadLayout", "autoScrollToLastSeen",
         "highlightNewReplies", "newReplyBackground", "markOpReplies",
         "colorfulIndents", "quotePreviews", "volumeKeyNavigation", "liveRefresh",
@@ -89,55 +69,57 @@ internal fun settingsSectionId(id: String): String =
         "playbackScope", "autoplay", "startMuted", "loopVideos",
         "preloadNextClip", "inheritPlayback", "resetPlayback", "fullscreenAutoAdvance",
         "cardAutoplay", "peekMediaOnLongPress", "sharpPreviews",
-        "preloadThumbnails", "preloadImages", "preloadClips", "dataSavingMode",
         -> "media"
+        "preloadThumbnails", "preloadImages", "preloadClips", "dataSavingMode",
+        "downloadOrganization", "clearActivity", "clearImageCache",
+        "videoCacheLimit", "clearVideoCache", "clearMediaCache",
+        -> "data"
         "coverViolent", "coverNsfwMedia",
         "hiddenThreadPatterns", "postFilterRules",
         "showImagePosts", "showGifPosts", "showAlbumPosts", "showVideoPosts", "showTextPosts",
-        -> "hidden"
+        -> "filters"
+        "syncNavigationStyle", "syncFabAction", "expandedToolbar", "hideBarsOnScroll",
+        "toolbarQuickReturn", "transparentStatusBar", "showBottomNavLabels",
+        "backOpensDrawer", "confirmExit", "showSavedMediaTab",
+        -> "navigation"
+        "saveSearchHistory", "saveBrowsingHistory", "historySessionOnly",
+        "markReadOnScroll", "dimViewedImages",
+        -> "watched"
         "biometric", "screenPrivacy", "hideNsfwInRecents", "incognitoKeyboard",
         "openLinksInApp", "incognitoCustomTabs", "dohProvider", "strictDns",
         "privateSavedFiles", "askBeforePhotos",
         -> "privacy"
-        "saveSearchHistory", "saveBrowsingHistory", "historySessionOnly",
-        "markReadOnScroll", "dimViewedImages",
-        -> "history"
-        "downloadOrganization", "clearActivity", "clearImageCache",
-        "videoCacheLimit", "clearVideoCache", "clearMediaCache",
-        -> "storage"
         "exportBackup", "importBackup", "cloudSyncEnable", "cloudSyncNow", "cloudSyncDelete", "cloudSyncStatus",
         "cloudSyncAvailability",
         -> "backup"
-        "checkUpdates", "updateOnLaunch", "version", "privacy", "contact" -> "about"
-        else -> "other"
+        "checkUpdates", "updateOnLaunch", "version", "privacy", "contact" -> "advanced"
+        else -> "advanced"
     }
 
 internal fun settingsSectionDestinations(id: String): List<String> =
     when (id) {
-        "boards" -> listOf("boards", "favorites")
-        "history" -> listOf("history")
-        "storage" -> listOf("downloads")
-        "about" -> listOf("help")
+        "feed" -> listOf("boards", "favorites")
+        "watched" -> listOf("history")
+        "data" -> listOf("downloads")
+        "advanced" -> listOf("help")
         else -> emptyList()
     }
 
 @Composable
 internal fun settingsSectionLabels(): Map<String, String> =
     mapOf(
-        "theme" to stringResource(Res.string.reader_settings_section_theme),
-        "navigation" to stringResource(Res.string.reader_settings_section_navigation),
-        "boards" to stringResource(Res.string.reader_settings_section_boards),
-        "feedLayout" to stringResource(Res.string.reader_settings_section_feed_layout),
-        "threads" to stringResource(Res.string.reader_settings_section_threads),
-        "gestures" to stringResource(Res.string.reader_settings_section_gestures),
-        "media" to stringResource(Res.string.reader_settings_section_media),
-        "hidden" to stringResource(Res.string.reader_settings_hidden),
-        "privacy" to stringResource(Res.string.reader_settings_section_privacy),
-        "history" to stringResource(Res.string.reader_settings_history),
-        "storage" to stringResource(Res.string.reader_settings_section_storage),
-        "backup" to stringResource(Res.string.reader_settings_section_backup),
-        "about" to stringResource(Res.string.reader_settings_about),
-        "other" to stringResource(Res.string.reader_settings_other),
+        "appearance" to "Appearance",
+        "feed" to "Feed and cards",
+        "threads" to "Threads and replies",
+        "gestures" to "Gestures",
+        "media" to "Media and playback",
+        "data" to "Data and speed",
+        "filters" to "Filters and content",
+        "navigation" to "Home, Saved and navigation",
+        "watched" to "Watched and notifications",
+        "privacy" to "Privacy and security",
+        "backup" to "Backup and sync",
+        "advanced" to "Advanced",
     )
 
 @Composable

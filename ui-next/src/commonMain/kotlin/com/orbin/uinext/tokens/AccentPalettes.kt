@@ -14,7 +14,6 @@ private data class AccentSpec(
 private val namedAccentSwatches =
     mapOf(
         NextAccentTheme.ORBIN to AccentSpec(27f, Color(0xFFFB923C), Color(0xFFF472B6)),
-        NextAccentTheme.CYAN to AccentSpec(191f, Color(0xFF6DD4EC), Color(0xFFA78BFA)),
         NextAccentTheme.BLUE to AccentSpec(213f, Color(0xFF60A5FA), Color(0xFFC084FC)),
         NextAccentTheme.INDIGO to AccentSpec(239f, Color(0xFF818CF8), Color(0xFFE879F9)),
         NextAccentTheme.VIOLET to AccentSpec(258f, Color(0xFFA78BFA), Color(0xFFF472B6)),

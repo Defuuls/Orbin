@@ -1,9 +1,35 @@
-@file:Suppress("CyclomaticComplexMethod")
+@file:Suppress("CyclomaticComplexMethod", "LongMethod")
 
 package com.orbin.feature.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,16 +38,38 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import com.orbin.core.designsystem.theme.OrbinDesignTokens
+import com.orbin.core.model.BoardId
 import com.orbin.core.model.PlaybackScope
+import com.orbin.core.model.ProviderId
 import com.orbin.core.model.UpdateStatus
+import com.orbin.uinext.components.Hairline
 import com.orbin.uinext.components.NextSnackbarHostState
+import com.orbin.uinext.components.NextTextField
+import com.orbin.uinext.components.OrbinConfirmDialog
+import com.orbin.uinext.components.OrbinTextButton
+import com.orbin.uinext.components.ReaderAppBarTags
+import com.orbin.uinext.components.ReaderIcons
+import com.orbin.uinext.components.reader
 import com.orbin.uinext.screens.SettingItem
 import com.orbin.uinext.screens.SettingKind
-import com.orbin.uinext.screens.SettingsScreen
+import com.orbin.uinext.tokens.OrbinType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -30,10 +78,11 @@ import kotlinx.coroutines.withContext
 private const val CLEAR_ARMED_MS = 4_000L
 private const val BACKUP_FILE_NAME = "orbin-backup.zip"
 private const val BYTES_PER_MB = 1024L * 1024L
+private const val MAX_INLINE_CHOICE_OPTIONS = 8
 
 /**
- * A grouped settings page backed by the existing persisted controls.
- * System actions such as backup import/export stay in the platform layer.
+ * A 12-section power-user settings screen with pinned search, per-section Advanced disclosures,
+ * per-section resets, per-board overrides, and backup import/export.
  */
 @Composable
 fun NextSettingsScreen(
@@ -41,11 +90,12 @@ fun NextSettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
     onBack: (() -> Unit)? = null,
-    onNavigate: ((String) -> Unit)? = null,
+    @Suppress("UnusedParameter") onNavigate: ((String) -> Unit)? = null,
     bottomBar: (@Composable () -> Unit)? = null,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val availablePlaybackScopes by viewModel.playbackScopes.collectAsStateWithLifecycle()
+    val allBoardOverrides by viewModel.allBoardOverrides.collectAsStateWithLifecycle()
     val playbackScopes =
         remember(availablePlaybackScopes, settings.playbackPreferences.overrides) {
             (
@@ -61,12 +111,27 @@ fun NextSettingsScreen(
                     }
             ).distinctBy { it.scope }
         }
+    val boardChoices = remember(playbackScopes) { playbackScopes.filter { it.scope.isBoard } }
     var playbackProvider by rememberSaveable { mutableStateOf("") }
     var playbackBoard by rememberSaveable { mutableStateOf("") }
     val playbackScope = PlaybackScope(playbackProvider, playbackBoard)
+
+    var selectedBoardProvider by rememberSaveable { mutableStateOf("") }
+    var selectedBoardId by rememberSaveable { mutableStateOf("") }
+    val selectedBoardKey =
+        remember(selectedBoardProvider, selectedBoardId) {
+            if (selectedBoardProvider.isNotEmpty() && selectedBoardId.isNotEmpty()) {
+                BoardKey(ProviderId(selectedBoardProvider), BoardId(selectedBoardId))
+            } else {
+                null
+            }
+        }
+    var pickingBoard by rememberSaveable { mutableStateOf(false) }
+
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
     val themeMessage by viewModel.themeMessage.collectAsStateWithLifecycle()
     var pickingColor by rememberSaveable { mutableStateOf(false) }
+    var confirmingRestoreAll by rememberSaveable { mutableStateOf(false) }
     val updateCheck by viewModel.updateCheck.collectAsStateWithLifecycle()
     val checkUpdatesOnLaunch by viewModel.checkUpdatesOnLaunch.collectAsStateWithLifecycle()
     val strictDns by viewModel.strictDns.collectAsStateWithLifecycle()
@@ -76,7 +141,10 @@ fun NextSettingsScreen(
     val context = LocalContext.current
     val strings = remember(context) { context.settingsStrings() }
     val scope = rememberCoroutineScope()
-    var expanded by rememberSaveable { mutableStateOf<String?>(null) }
+    var expandedTextId by rememberSaveable { mutableStateOf<String?>(null) }
+    var choiceId by rememberSaveable { mutableStateOf<String?>(null) }
+    var expandedAdvancedSections by rememberSaveable { mutableStateOf(setOf<String>()) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var clearArmed by remember { mutableStateOf(false) }
     LaunchedEffect(clearArmed) {
         if (clearArmed) {
@@ -85,7 +153,6 @@ fun NextSettingsScreen(
         }
     }
 
-    // The ViewModel produces the text and never sees a SAF URI; writing the file is this side's job.
     val backupExporter =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
             uri ?: return@rememberLauncherForActivityResult
@@ -134,13 +201,35 @@ fun NextSettingsScreen(
             onDismiss = { pickingColor = false },
         )
     }
+    if (pickingBoard) {
+        BoardPickerDialog(
+            choices = boardChoices,
+            onPick = { picked ->
+                selectedBoardProvider = picked.scope.providerId
+                selectedBoardId = picked.scope.boardId
+                pickingBoard = false
+            },
+            onDismiss = { pickingBoard = false },
+        )
+    }
+    if (confirmingRestoreAll) {
+        OrbinConfirmDialog(
+            title = "Restore all defaults?",
+            message = "This resets every settings section back to its default values.",
+            confirmLabel = "Restore",
+            onConfirm = {
+                confirmingRestoreAll = false
+                viewModel.restoreAllDefaults()
+                scope.launch { snackbarHostState.showSnackbar("Restored all default settings") }
+            },
+            onDismiss = { confirmingRestoreAll = false },
+        )
+    }
     LaunchedEffect(backupStatus) {
         val status = backupStatus ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(status.message(strings))
         viewModel.clearBackupStatus()
     }
-    // The row itself reports progress; the snackbar says how a finished check went. A newer
-    // release says so in the app-wide update dialog instead, which can install it.
     LaunchedEffect(updateCheck) {
         val message = updateCheck.snackbarMessage(strings) ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(message = message, withDismissAction = true)
@@ -150,6 +239,10 @@ fun NextSettingsScreen(
     val cacheLabel = imageCacheUsageBytes.cacheSizeLabel(strings)
     val videoCacheLabel = videoCacheUsageBytes.cacheSizeLabel(strings)
     val mediaCacheLabel = (imageCacheUsageBytes + videoCacheUsageBytes).cacheSizeLabel(strings)
+    val playbackSectionRows =
+        remember(settings.playbackPreferences, settings.openThreadComments, playbackScopes, playbackScope) {
+            playbackRows(settings, playbackScopes, playbackScope)
+        }
     val model =
         remember(
             settings,
@@ -161,157 +254,325 @@ fun NextSettingsScreen(
             checkUpdatesOnLaunch,
             strictDns,
             dnsFallbackActive,
+            playbackSectionRows,
         ) {
             buildSettings(
-                settings,
-                viewModel,
-                updateCheck.rowValue(context, strings),
-                strings,
-                cacheLabel,
-                videoCacheLabel,
-                clearArmed,
-                checkUpdatesOnLaunch,
-                DnsRowState(strict = strictDns, fallbackActive = dnsFallbackActive),
+                settings = settings,
+                vm = viewModel,
+                updateState = updateCheck.rowValue(context, strings),
+                strings = strings,
+                imageCacheLabel = cacheLabel,
+                videoCacheLabel = videoCacheLabel,
+                clearArmed = clearArmed,
+                checkUpdatesOnLaunch = checkUpdatesOnLaunch,
+                dns = DnsRowState(strict = strictDns, fallbackActive = dnsFallbackActive),
                 mediaCacheLabel = mediaCacheLabel,
+                playbackRows = playbackSectionRows,
             )
         }
 
-    val versionName = remember(context) { appVersionName(context) }
-    val allGroups =
-        remember(
-            model.groups,
-            settings.playbackPreferences,
-            settings.openThreadComments,
-            playbackScopes,
-            playbackScope,
-        ) {
-            model.groups + ("Playback" to playbackRows(settings, playbackScopes, playbackScope))
+    val allRows = remember(model) { model.sections.flatMap { it.rows + it.advancedRows } }
+    val choice = allRows.firstOrNull { it.id == choiceId }
+    val fullPageChoice = choice?.takeIf { it.id == "playbackScope" || it.options.size > MAX_INLINE_CHOICE_OPTIONS }
+    val visibleSections =
+        remember(model.sections, searchQuery) {
+            filterPowerUserSections(model.sections, searchQuery)
         }
 
-    com.orbin.uisync.theme.ReaderTheme {
-        SettingsScreen(
-            subtitle = versionName,
-            bottomBar = bottomBar,
-            groups = allGroups,
-            onBack = onBack,
-            onNavigate = onNavigate,
-            enabledSiteCount = viewModel.providers.size,
-            expandedId = expanded,
-            onActivate = { item ->
-                if (item.id == "playbackScope") viewModel.loadPlaybackBoards()
-                val preferences = settings.playbackPreferences
-                val playback = preferences.forScope(playbackScope)
-                val updatedPlayback =
-                    when (item.id) {
-                        "startMuted" -> playback.copy(startMuted = !playback.startMuted)
-                        "loopVideos" -> playback.copy(loopVideos = !playback.loopVideos)
-                        "inheritPlayback" -> if (preferences.hasOverride(playbackScope)) null else playback
-                        else -> null
-                    }
-                if (item.id == "openThreadComments") {
-                    viewModel.setOpenThreadComments(!settings.openThreadComments)
-                } else if (item.id in
-                    setOf("startMuted", "loopVideos", "inheritPlayback", "resetPlayback")
-                ) {
-                    viewModel.setPlaybackSettings(playbackScope, updatedPlayback)
+    val closeLocal: () -> Unit = {
+        when {
+            choiceId != null -> choiceId = null
+            searchQuery.isNotBlank() -> searchQuery = ""
+        }
+    }
+    val localBack = choiceId != null || searchQuery.isNotBlank()
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = localBack,
+        onBackCompleted = closeLocal,
+    )
+
+    val showSnackbar: (Int) -> Unit = { resId ->
+        scope.launch { snackbarHostState.showSnackbar(strings.get(resId)) }
+    }
+    val actions =
+        SettingsActions(
+            onExport = { backupExporter.launch(BACKUP_FILE_NAME) },
+            onImport = {
+                backupImporter.launch(arrayOf("application/zip", "application/json", "application/octet-stream"))
+            },
+            onClear = {
+                if (!clearArmed) {
+                    clearArmed = true
                 } else {
-                    when (item.kind) {
-                        SettingKind.TOGGLE -> model.toggle(item.id)
-                        SettingKind.CHOICE, SettingKind.TEXT ->
-                            expanded = if (expanded == item.id) null else item.id
-                        SettingKind.ACTION ->
-                            dispatch(
-                                item = item,
-                                actions =
-                                    SettingsActions(
-                                        onExport = { backupExporter.launch(BACKUP_FILE_NAME) },
-                                        onImport = {
-                                            backupImporter.launch(
-                                                arrayOf(
-                                                    "application/zip",
-                                                    "application/json",
-                                                    "application/octet-stream",
-                                                ),
-                                            )
-                                        },
-                                        onClear = {
-                                            if (clearArmed) {
-                                                clearArmed = false
-                                                viewModel.clearLocalActivity { cleared ->
-                                                    scope.launch {
-                                                        snackbarHostState.showSnackbar(
-                                                            strings.get(
-                                                                if (cleared) {
-                                                                    R.string.settings_clear_activity_done
-                                                                } else {
-                                                                    R.string.settings_clear_activity_failed
-                                                                },
-                                                            ),
-                                                        )
-                                                    }
-                                                }
-                                            } else {
-                                                clearArmed = true
-                                            }
-                                        },
-                                        onClearMediaCache = {
-                                            viewModel.clearMediaCache { cleared ->
-                                                scope.launch {
-                                                    snackbarHostState.showSnackbar(
-                                                        strings.get(
-                                                            if (cleared) {
-                                                                R.string.settings_clear_media_cache_done
-                                                            } else {
-                                                                R.string.settings_clear_media_cache_failed
-                                                            },
-                                                        ),
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        onClearImageCache = viewModel::clearImageCache,
-                                        onClearVideoCache = viewModel::clearVideoCache,
-                                        onPickColor = { pickingColor = true },
-                                        onShareTheme = { shareTheme(context, settings) },
-                                        onCheckUpdates = {
-                                            if (updateCheck != UpdateCheckState.Checking) {
-                                                viewModel.checkForUpdate(appVersionName(context))
-                                            }
-                                        },
-                                    ),
-                            )
-                        SettingKind.INFO -> Unit
+                    clearArmed = false
+                    viewModel.clearLocalActivity { cleared ->
+                        val msg =
+                            if (cleared) {
+                                R.string.settings_clear_activity_done
+                            } else {
+                                R.string.settings_clear_activity_failed
+                            }
+                        showSnackbar(msg)
                     }
                 }
             },
-            onSelectOption = { item, index ->
-                if (item.id == "playbackScope") {
-                    playbackScopes.getOrNull(index)?.scope?.let {
-                        playbackProvider = it.providerId
-                        playbackBoard = it.boardId
-                    }
-                } else if (item.id == "autoplay" && index in 0..1) {
-                    viewModel.setPlaybackSettings(
-                        playbackScope,
-                        settings.playbackPreferences.forScope(playbackScope).copy(autoplay = index == 1),
-                    )
-                } else if (item.id == "preloadNextClip" && index in 0..1) {
-                    viewModel.setPlaybackSettings(
-                        playbackScope,
-                        settings.playbackPreferences.forScope(playbackScope).copy(preloadNextClip = index == 1),
-                    )
-                } else {
-                    model.choose(item.id, index)
+            onClearMediaCache = {
+                viewModel.clearMediaCache { cleared ->
+                    val msg =
+                        if (cleared) {
+                            R.string.settings_clear_media_cache_done
+                        } else {
+                            R.string.settings_clear_media_cache_failed
+                        }
+                    showSnackbar(msg)
                 }
-                expanded = null
             },
-            onCommitText = { item, value ->
-                model.commit(item.id, value)
-                expanded = null
+            onClearImageCache = viewModel::clearImageCache,
+            onClearVideoCache = viewModel::clearVideoCache,
+            onPickColor = { pickingColor = true },
+            onShareTheme = { shareTheme(context, settings) },
+            onCheckUpdates = {
+                if (updateCheck != UpdateCheckState.Checking) viewModel.checkForUpdate(appVersionName(context))
             },
-            onCommitFilters = { item, rules -> viewModel.commitFilters(item.id, rules) },
-            modifier = modifier,
+            onRestoreAllDefaults = { confirmingRestoreAll = true },
         )
+    val handleActivate: (SettingItem) -> Unit = { item ->
+        if (item.id == "playbackScope") viewModel.loadPlaybackBoards()
+        val preferences = settings.playbackPreferences
+        val playback = preferences.forScope(playbackScope)
+        val updatedPlayback =
+            when (item.id) {
+                "startMuted" -> playback.copy(startMuted = !playback.startMuted)
+                "loopVideos" -> playback.copy(loopVideos = !playback.loopVideos)
+                "inheritPlayback" -> if (preferences.hasOverride(playbackScope)) null else playback
+                else -> null
+            }
+        when {
+            item.id == "openThreadComments" -> viewModel.setOpenThreadComments(!settings.openThreadComments)
+            item.id in setOf("startMuted", "loopVideos", "inheritPlayback", "resetPlayback") ->
+                viewModel.setPlaybackSettings(playbackScope, updatedPlayback)
+            item.kind == SettingKind.TOGGLE -> model.toggle(item.id)
+            item.kind == SettingKind.CHOICE && (item.options.size > 2 || item.id == "playbackScope") ->
+                choiceId = if (choiceId == item.id) null else item.id
+            item.kind == SettingKind.TEXT -> expandedTextId = if (expandedTextId == item.id) null else item.id
+            item.kind == SettingKind.ACTION -> dispatch(item, actions)
+        }
+    }
+
+    val handleSelectOption: (SettingItem, Int) -> Unit = { item, index ->
+        when {
+            item.id == "playbackScope" ->
+                playbackScopes.getOrNull(index)?.scope?.let {
+                    playbackProvider = it.providerId
+                    playbackBoard = it.boardId
+                }
+            item.id == "autoplay" && index in 0..1 ->
+                viewModel.setPlaybackSettings(
+                    playbackScope,
+                    settings.playbackPreferences.forScope(playbackScope).copy(autoplay = index == 1),
+                )
+            item.id == "preloadNextClip" && index in 0..1 ->
+                viewModel.setPlaybackSettings(
+                    playbackScope,
+                    settings.playbackPreferences.forScope(playbackScope).copy(preloadNextClip = index == 1),
+                )
+            else -> model.choose(item.id, index)
+        }
+        choiceId = null
+    }
+
+    val listState = rememberLazyListState()
+    com.orbin.uisync.theme.ReaderTheme {
+        Column(
+            modifier
+                .fillMaxSize()
+                .background(reader.background)
+                .testTag("reader-settings-root"),
+        ) {
+            FlatSettingsTopBar(
+                title = fullPageChoice?.label ?: "Settings",
+                onBack = if (localBack) closeLocal else onBack,
+            )
+            if (fullPageChoice == null) {
+                PinnedSettingsSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                )
+            }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+            ) {
+                val contentModifier = Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).fillMaxSize()
+                if (fullPageChoice != null) {
+                    FullPageChoiceList(fullPageChoice, contentModifier) { index ->
+                        handleSelectOption(fullPageChoice, index)
+                    }
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = contentModifier.imePadding().testTag("settings-list"),
+                        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+                    ) {
+                        if (searchQuery.isBlank() ||
+                            searchQuery.contains("board", ignoreCase = true) ||
+                            searchQuery.contains("override", ignoreCase = true)
+                        ) {
+                            item(key = "board-overrides") {
+                                PerBoardOverridesCard(
+                                    boardChoices = boardChoices,
+                                    selectedBoardKey = selectedBoardKey,
+                                    overrideSettings = selectedBoardKey?.let { allBoardOverrides[it] },
+                                    onOpenBoardPicker = {
+                                        viewModel.loadPlaybackBoards()
+                                        pickingBoard = true
+                                    },
+                                    onUpdateOverride = { updated ->
+                                        selectedBoardKey?.let { viewModel.setBoardOverride(it, updated) }
+                                    },
+                                    onUseGlobal = {
+                                        selectedBoardKey?.let { viewModel.useGlobalBoardOverride(it) }
+                                    },
+                                )
+                            }
+                        }
+                        if (visibleSections.isEmpty()) {
+                            item(key = "empty") {
+                                Text(
+                                    text = "No matching settings",
+                                    style = OrbinType.body,
+                                    color = reader.inkMuted,
+                                    modifier = Modifier.padding(OrbinDesignTokens.GUTTER.dp),
+                                )
+                            }
+                        }
+                        items(visibleSections, key = { it.id }) { section ->
+                            PowerSettingsSectionCard(
+                                section = section,
+                                advancedExpanded = section.id in expandedAdvancedSections,
+                                showDisclosuresAndReset = searchQuery.isBlank(),
+                                expandedTextId = expandedTextId,
+                                choicePopupId = choiceId,
+                                onToggleAdvanced = {
+                                    expandedAdvancedSections =
+                                        if (section.id in expandedAdvancedSections) {
+                                            expandedAdvancedSections - section.id
+                                        } else {
+                                            expandedAdvancedSections + section.id
+                                        }
+                                },
+                                onResetSection = {
+                                    viewModel.resetSection(section.id)
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("Reset ${section.title} to defaults")
+                                    }
+                                },
+                                onActivate = handleActivate,
+                                onSelectOption = handleSelectOption,
+                                onDismissChoice = { choiceId = null },
+                                onCommitText = { item, value ->
+                                    model.commit(item.id, value)
+                                    expandedTextId = null
+                                },
+                                onCommitFilters = { item, rules -> viewModel.commitFilters(item.id, rules) },
+                            )
+                        }
+                    }
+                }
+            }
+            if (bottomBar != null && !localBack) {
+                Box(Modifier.fillMaxWidth().testTag("settings-bottom-navigation")) { bottomBar.invoke() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FlatSettingsTopBar(
+    title: String,
+    onBack: (() -> Unit)?,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(reader.background)
+            .testTag(ReaderAppBarTags.BAR)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .padding(horizontal = OrbinDesignTokens.GUTTER.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (onBack != null) {
+                Box(
+                    Modifier
+                        .size(OrbinDesignTokens.TOUCH_TARGET_DP.dp)
+                        .clip(RoundedCornerShape(OrbinDesignTokens.CONTROL_CORNER.dp))
+                        .background(reader.surfaceVariant)
+                        .border(
+                            OrbinDesignTokens.HAIRLINE.dp,
+                            reader.hairline,
+                            RoundedCornerShape(OrbinDesignTokens.CONTROL_CORNER.dp),
+                        ).clickable(role = Role.Button, onClick = onBack)
+                        .semantics { contentDescription = "Back" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        ReaderIcons.Back,
+                        contentDescription = null,
+                        tint = reader.ink,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Text(
+                text = title,
+                style = OrbinType.appBarTitle.copy(fontWeight = FontWeight.Bold),
+                color = reader.ink,
+                modifier = Modifier.weight(1f).testTag(ReaderAppBarTags.TITLE).semantics { heading() },
+            )
+        }
+        Hairline()
+    }
+}
+
+@Composable
+private fun PinnedSettingsSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(reader.background)
+            .padding(horizontal = OrbinDesignTokens.GUTTER.dp, vertical = OrbinDesignTokens.SPACE_S.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            NextTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = "Search settings",
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .testTag("settings-search-input")
+                        .semantics { contentDescription = "Search settings" },
+            )
+            if (query.isNotEmpty()) {
+                OrbinTextButton("Clear", { onQueryChange("") })
+            }
+        }
     }
 }
 
@@ -325,6 +586,7 @@ private data class SettingsActions(
     val onPickColor: () -> Unit,
     val onShareTheme: () -> Unit,
     val onCheckUpdates: () -> Unit,
+    val onRestoreAllDefaults: () -> Unit,
 )
 
 private fun dispatch(
@@ -339,15 +601,12 @@ private fun dispatch(
         "clearImageCache" -> actions.onClearImageCache()
         "clearVideoCache" -> actions.onClearVideoCache()
         "checkUpdates" -> actions.onCheckUpdates()
+        "restoreAllDefaults" -> actions.onRestoreAllDefaults()
         CUSTOM_COLOR -> actions.onPickColor()
         SHARE_THEME -> actions.onShareTheme()
     }
 }
 
-/**
- * Hands the current look to the system share sheet as plain text (its JSON), which another Orbin
- * pastes into "Import a theme". Nothing leaves the device unless the reader sends it somewhere.
- */
 private fun shareTheme(
     context: android.content.Context,
     settings: com.orbin.core.model.AppSettings,
@@ -398,9 +657,7 @@ private fun BackupStatus.message(strings: SettingsStrings): String =
                     )
                 }
             ) +
-                if (summary.mediaFiles >
-                    0
-                ) {
+                if (summary.mediaFiles > 0) {
                     strings.get(R.string.settings_backup_restored_media, summary.mediaFiles)
                 } else {
                     ""
@@ -415,7 +672,6 @@ private fun UpdateCheckState.snackbarMessage(strings: SettingsStrings): String? 
         is UpdateCheckState.Result ->
             when (status) {
                 UpdateStatus.UpToDate -> strings.get(R.string.settings_up_to_date_message)
-                // Shown by the update dialog rather than a snackbar.
                 is UpdateStatus.Available -> null
             }
     }

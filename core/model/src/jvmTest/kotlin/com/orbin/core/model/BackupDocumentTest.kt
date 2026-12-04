@@ -24,9 +24,32 @@ class BackupDocumentTest {
                     themeMode = AppThemeMode.DARK,
                     activeProviderId = "vichan",
                     openThreadComments = true,
+                    snapToCards = false,
+                    accentStrength = AccentStrength.STRONG,
+                    cardImageSharePercent = 65,
+                    stickyThreadsMode = StickyThreadsMode.COLLAPSE,
+                    nsfwMode = NsfwMode.HIDE,
+                    autoCollapseDepth = 3,
+                    developerOverlay = true,
                 ),
             subscribedBoards = listOf(BackupBoardRef("vichan", "g"), BackupBoardRef("lynxchan", "tech")),
             favoriteBoards = listOf(BackupBoardRef("vichan", "a")),
+            boardOverrides =
+                listOf(
+                    BackupBoardOverride(
+                        providerId = "vichan",
+                        boardId = "g",
+                        settings =
+                            BoardOverrideSettings(
+                                enabled = true,
+                                cardLayout = SyncViewMode.COMPACT,
+                                defaultSort = CatalogSort.REPLY_COUNT,
+                                nsfwMode = NsfwMode.BLUR,
+                                cardAutoplay = CardAutoplayMode.WIFI_ONLY,
+                                autoCollapseDepth = 2,
+                            ),
+                    ),
+                ),
             bookmarks =
                 listOf(
                     BackupBookmark(

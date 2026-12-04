@@ -76,7 +76,14 @@ fun InlineLoop(
     }
 
     DisposableEffect(video) {
+        val pauseHandler: () -> Unit = {
+            if (video.priority <= VideoPlayers.FEED_PRIORITY_THRESHOLD) {
+                video.currentPlayer?.pause()
+            }
+        }
+        VideoPlayers.registerFeedPauseHandler(pauseHandler)
         onDispose {
+            VideoPlayers.unregisterFeedPauseHandler(pauseHandler)
             video.release(owner)
         }
     }

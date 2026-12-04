@@ -32,6 +32,7 @@ data class BackupDocument(
     val history: List<BackupHistoryEntry> = emptyList(),
     val threadMemory: List<ThreadMemory> = emptyList(),
     val savedMedia: List<MediaLibraryRecord> = emptyList(),
+    val boardOverrides: List<BackupBoardOverride> = emptyList(),
 ) {
     companion object {
         /** Bump only for a change old builds cannot safely read; additive fields do not need it. */
@@ -54,6 +55,14 @@ fun Json.decodeBackupDocument(contents: String): BackupDocument {
 data class BackupBoardRef(
     val providerId: String,
     val boardId: String,
+)
+
+/** Per-board override snapshot carried in a portable backup. */
+@Serializable
+data class BackupBoardOverride(
+    val providerId: String,
+    val boardId: String,
+    val settings: BoardOverrideSettings,
 )
 
 /**

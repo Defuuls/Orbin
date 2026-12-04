@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -145,10 +144,6 @@ fun UpdateSetupScreen(
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 ),
     ) {
-        val accent = reader.accent
-        val selectedFill = reader.selected
-        val bannerFill =
-            remember(accent, selectedFill) { Brush.linearGradient(listOf(accent.copy(alpha = 0.22f), selectedFill)) }
         Column(
             modifier =
                 Modifier
@@ -161,7 +156,7 @@ fun UpdateSetupScreen(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(24.dp))
-                        .background(bannerFill)
+                        .background(reader.selected)
                         .border(1.dp, reader.accent.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
                         .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,

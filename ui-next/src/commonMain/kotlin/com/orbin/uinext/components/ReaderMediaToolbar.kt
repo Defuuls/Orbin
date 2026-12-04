@@ -26,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -128,8 +127,8 @@ private fun ReaderMediaToolbarFrame(
     }
 }
 
-/** The top shade behind the toolbar; constant, so built once rather than per frame. */
-private val MediaToolbarShade = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent))
+/** The top shade behind the toolbar. */
+private val MediaToolbarShade = Color.Black.copy(alpha = 0.7f)
 
 private val MEDIA_TOOLBAR_STACKED_WIDTH = 360.dp
 

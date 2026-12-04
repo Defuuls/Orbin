@@ -31,32 +31,25 @@ private fun fadeSpec(push: Boolean) =
     )
 
 /**
- * The five primary tabs crossfade softly; settings and detail pages use hierarchical motion.
+ * The three primary tabs crossfade softly; detail pages use hierarchical motion.
  */
 internal fun NavDestination.isPrimaryTab(): Boolean =
     hasRoute(Route.NextFeed::class) ||
-        hasRoute(Route.Search::class) ||
         hasRoute(Route.Saved::class) ||
         hasRoute(Route.Watched::class) ||
         hasRoute(Route.Downloads::class) ||
-        hasRoute(Route.BoardGallery::class)
+        hasRoute(Route.Settings::class)
 
 private const val TAB_FEED = 0
-private const val TAB_SEARCH = 3
-private const val TAB_SAVED = 4
-private const val TAB_BOARDS = 2
-private const val TAB_DOWNLOADS = 6
-private const val TAB_WATCHED = 1
+private const val TAB_SAVED = 1
+private const val TAB_SETTINGS = 2
 private const val TAB_UNKNOWN = -1
 
 internal fun NavDestination.primaryTabIndex(): Int =
     when {
         hasRoute(Route.NextFeed::class) -> TAB_FEED
-        hasRoute(Route.Search::class) -> TAB_SEARCH
-        hasRoute(Route.Saved::class) -> TAB_SAVED
-        hasRoute(Route.Watched::class) -> TAB_WATCHED
-        hasRoute(Route.Downloads::class) -> TAB_DOWNLOADS
-        hasRoute(Route.BoardGallery::class) -> TAB_BOARDS
+        hasRoute(Route.Saved::class) || hasRoute(Route.Watched::class) || hasRoute(Route.Downloads::class) -> TAB_SAVED
+        hasRoute(Route.Settings::class) -> TAB_SETTINGS
         else -> TAB_UNKNOWN
     }
 

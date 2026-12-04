@@ -133,18 +133,14 @@ fun NextBoardScreen(
             toolbarQuickReturn = settings.androidReader.toolbarQuickReturn,
             expandedToolbar = settings.androidReader.expandedToolbar,
             showBottomNavLabels = settings.androidReader.showBottomNavLabels,
-            selectedDestination =
-                com.orbin.uisync.components.SyncDestination.BOARDS
-                    .takeIf { onDestination != null },
+            selectedDestination = null,
             wideWindow = wide,
             onSelectDestination =
                 onDestination?.let { navigate ->
                     { dest ->
                         val nextDest =
                             when (dest) {
-                                com.orbin.uisync.components.SyncDestination.POSTS -> NextDestination.FEED
-                                com.orbin.uisync.components.SyncDestination.BOARDS -> NextDestination.BOARDS
-                                com.orbin.uisync.components.SyncDestination.SEARCH -> NextDestination.SEARCH
+                                com.orbin.uisync.components.SyncDestination.HOME -> NextDestination.FEED
                                 com.orbin.uisync.components.SyncDestination.SAVED -> NextDestination.SAVED
                                 com.orbin.uisync.components.SyncDestination.SETTINGS -> NextDestination.SETTINGS
                             }

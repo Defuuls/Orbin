@@ -7,10 +7,10 @@ import org.junit.Test
 /** Rule: the bar and rail are derived from the one spec; Library groups Watched, Saved and Downloads. */
 class NavigationSpecTest {
     private val primary =
-        listOf(NextDestination.BOARDS, NextDestination.FEED, NextDestination.LIBRARY, NextDestination.SETTINGS)
+        listOf(NextDestination.FEED, NextDestination.SAVED, NextDestination.SETTINGS)
 
     @Test
-    fun `the spec defines the four primary destinations once`() {
+    fun `the spec defines the three primary destinations once`() {
         assertThat(ReaderNavigationSpec.entries.map { it.destination }).containsExactlyElementsIn(primary).inOrder()
     }
 
@@ -27,13 +27,14 @@ class NavigationSpecTest {
     }
 
     @Test
-    fun `every Library section selects the Library tab`() {
+    fun `every Library section selects the Saved tab`() {
         LibrarySection.entries.forEach { section ->
-            assertThat(section.destination.primary).isEqualTo(NextDestination.LIBRARY)
+            assertThat(section.destination.primary).isEqualTo(NextDestination.SAVED)
             assertThat(LibrarySection.of(section.destination)).isEqualTo(section)
         }
         assertThat(LibrarySection.DEFAULT).isEqualTo(LibrarySection.WATCHED)
         assertThat(NextDestination.SEARCH.primary).isNull()
+        assertThat(NextDestination.BOARDS.primary).isNull()
         primary.forEach { assertThat(it.primary).isEqualTo(it) }
     }
 

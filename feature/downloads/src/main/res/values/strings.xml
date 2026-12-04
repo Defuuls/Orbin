@@ -16,4 +16,16 @@
     <string name="downloads_export_title">Save to device?</string>
     <string name="downloads_export_confirmation">Save these files outside Orbin to your selected download folder? They will be accessible to other apps.</string>
     <string name="downloads_export_confirm">Save</string>
+    <string name="saved_hub_title">Saved</string>
+    <string name="saved_tab_watched">Watched</string>
+    <string name="saved_tab_saved">Saved</string>
+    <string name="saved_tab_downloads">Downloads</string>
+    <string name="saved_tab_history">History</string>
+    <string name="saved_tab_media">Media</string>
+    <string name="saved_watched_empty">No watched threads</string>
+    <string name="saved_watched_empty_hint">Watch a thread to track new replies here.</string>
+    <string name="saved_threads_empty">No saved threads</string>
+    <string name="saved_threads_empty_hint">Bookmark a thread to keep it here.</string>
+    <string name="saved_history_empty">No reading history</string>
+    <string name="saved_history_empty_hint">Threads you open will appear here.</string>
 </resources>

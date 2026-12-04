@@ -283,8 +283,14 @@ fun NextFeedScreen(
                             }
                     list.toImmutableList()
                 }
+            var mediaOnly by rememberSaveable { mutableStateOf(false) }
             val visibleItems =
-                remember(syncItems, settings) { syncItems.filterAllowed(settings).toImmutableList() }
+                remember(syncItems, settings, mediaOnly) {
+                    syncItems
+                        .filterAllowed(settings)
+                        .filter { !mediaOnly || it.hasMedia }
+                        .toImmutableList()
+                }
             val shareScope = rememberCoroutineScope()
             val autoplay = settings.cardAutoplay.allowsOnNetwork(isMetered, isDataSaver)
             val cardOptions =
@@ -351,6 +357,10 @@ fun NextFeedScreen(
                 toolbarQuickReturn = settings.androidReader.toolbarQuickReturn,
                 showBottomNavLabels = settings.androidReader.showBottomNavLabels,
                 chrome = settings.currentFeedChrome(),
+                mediaOnly = mediaOnly,
+                onToggleMediaOnly = { mediaOnly = !mediaOnly },
+                onOpenBoards = onOpenBoards,
+                onOpenSearch = onOpenSearch,
                 onToggleDim = viewModel::toggleDimScreen,
                 navigationStyle = settings.syncNavigationStyle,
                 fabAction = settings.syncFabAction,
@@ -385,9 +395,7 @@ fun NextFeedScreen(
                 },
                 onSelectDestination = { dest ->
                     when (dest) {
-                        com.orbin.uisync.components.SyncDestination.POSTS -> Unit
-                        com.orbin.uisync.components.SyncDestination.BOARDS -> onOpenBoards?.invoke()
-                        com.orbin.uisync.components.SyncDestination.SEARCH -> onOpenSearch?.invoke()
+                        com.orbin.uisync.components.SyncDestination.HOME -> Unit
                         com.orbin.uisync.components.SyncDestination.SAVED -> onOpenSaved?.invoke()
                         com.orbin.uisync.components.SyncDestination.SETTINGS -> onOpenSettings()
                     }

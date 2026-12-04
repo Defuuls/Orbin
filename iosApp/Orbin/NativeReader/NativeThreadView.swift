@@ -16,7 +16,7 @@ struct NativeCommentTheme: Identifiable, Hashable {
     static let ocean = NativeCommentTheme(
         id: "ocean",
         name: "Ocean",
-        barColors: [.cyan, .teal, .blue, .indigo]
+        barColors: [.blue, .teal, .indigo, .mint]
     )
 
     static let forest = NativeCommentTheme(
@@ -44,6 +44,7 @@ struct NativePostNode: Identifiable {
     let mediaUrl: String?
     let isVideo: Bool
     var thumbnailUrl: String? = nil
+    var isSpoiler: Bool = false
     var collapsedChildCount: Int = 0
 }
 
@@ -75,6 +76,7 @@ struct NativeThreadView: View {
     @State private var scrollTracker = NativeThreadScrollTracker()
     @State private var hiddenPostIds: Set<Int64> = []
     @State private var inThreadSearch: String = ""
+    @State private var findInThreadPresented: Bool = false
     @State private var previewQuotedPost: NativePostNode?
     @State private var isLoading: Bool = false
     @State private var loadError: Bool = false
@@ -83,6 +85,8 @@ struct NativeThreadView: View {
     @State private var unreadCount: Int = 0
     @State private var firstUnreadId: Int64?
     @State private var firstMedia: (url: URL, isVideo: Bool)?
+    @State private var startMuted: Bool = true
+    @State private var loopVideos: Bool = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -380,6 +384,12 @@ struct NativeThreadView: View {
             if posts.isEmpty && threadId > 0 && !isLoading {
                 loadThread(force: false)
             }
+            NativeSettingsController.shared.observeFlatSettings { flat in
+                DispatchQueue.main.async {
+                    startMuted = flat.startMuted
+                    loopVideos = flat.loopVideos
+                }
+            }
         }
         .onChange(of: collapsedPostIds) { _ in recomputeDerived() }
         .onChange(of: hiddenPostIds) { _ in recomputeDerived() }
@@ -390,7 +400,9 @@ struct NativeThreadView: View {
                 initialIndex: media.initialIndex,
                 providerId: providerId,
                 boardCode: boardCode,
-                threadId: threadId
+                threadId: threadId,
+                startMuted: startMuted,
+                loopVideos: loopVideos
             ) {
                 presentedMedia = nil
             }
@@ -404,6 +416,31 @@ struct NativeThreadView: View {
             }
         }
         .searchable(text: $inThreadSearch, prompt: "Find in thread...")
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("OrbinFindInThread"))) { _ in
+            findInThreadPresented = true
+        }
+        .sheet(isPresented: $findInThreadPresented) {
+            NavigationStack {
+                List(posts.filter {
+                    inThreadSearch.isEmpty ||
+                        $0.body.localizedCaseInsensitiveContains(inThreadSearch) ||
+                        $0.author.localizedCaseInsensitiveContains(inThreadSearch)
+                }) { post in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(post.author).font(.caption.weight(.semibold))
+                        Text(post.body).font(.subheadline).lineLimit(4)
+                    }
+                }
+                .searchable(text: $inThreadSearch, prompt: "Find in thread...")
+                .navigationTitle("Find in Thread")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { findInThreadPresented = false }
+                    }
+                }
+            }
+        }
         .sheet(item: $previewQuotedPost) { quoted in
             NavigationStack {
                 ScrollView {
@@ -525,7 +562,12 @@ struct NativeThreadView: View {
     private func openMedia(url: URL, isVideo: Bool, postId: Int64? = nil) {
         let items: [NativeMediaItem] = posts.compactMap { post in
             guard let raw = post.mediaUrl, let itemUrl = URL(string: raw) else { return nil }
-            return NativeMediaItem(id: "\(post.id)-\(raw)", url: itemUrl, isVideo: post.isVideo)
+            return NativeMediaItem(
+                id: "\(post.id)-\(raw)",
+                url: itemUrl,
+                isVideo: post.isVideo,
+                isSpoiler: post.isSpoiler
+            )
         }
         let targetId = postId.map { "\($0)-\(url.absoluteString)" }
         if let index = items.firstIndex(where: { item in
@@ -534,7 +576,7 @@ struct NativeThreadView: View {
         }) ?? items.firstIndex(where: { $0.url == url }) {
             presentedMedia = NativePresentedMedia(items: items, initialIndex: index)
         } else {
-            let fallback = [NativeMediaItem(id: url.absoluteString, url: url, isVideo: isVideo)]
+            let fallback = [NativeMediaItem(id: url.absoluteString, url: url, isVideo: isVideo, isSpoiler: false)]
             presentedMedia = NativePresentedMedia(items: fallback, initialIndex: 0)
         }
     }
@@ -562,7 +604,8 @@ struct NativeThreadView: View {
                         isUnread: record.isUnread,
                         mediaUrl: record.mediaUrl,
                         isVideo: record.isVideo,
-                        thumbnailUrl: record.thumbnailUrl
+                        thumbnailUrl: record.thumbnailUrl,
+                        isSpoiler: record.isSpoiler
                     )
                 }
                 DispatchQueue.main.async {
@@ -599,7 +642,8 @@ struct NativeThreadView: View {
                             isUnread: record.isUnread,
                             mediaUrl: record.mediaUrl,
                             isVideo: record.isVideo,
-                            thumbnailUrl: record.thumbnailUrl
+                            thumbnailUrl: record.thumbnailUrl,
+                            isSpoiler: record.isSpoiler
                         )
                     }
                     DispatchQueue.main.async {
@@ -863,10 +907,10 @@ private struct NativeJumpButton: View {
         Button(action: onNext) {
             Image(systemName: "chevron.down")
                 .font(.headline.weight(.bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.white)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.accentColor.opacity(0.92)))
-                .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+                .background(Circle().fill(Color.accentColor))
+                .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 1))
         }
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.4)

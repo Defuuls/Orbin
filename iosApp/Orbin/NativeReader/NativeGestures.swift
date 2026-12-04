@@ -120,7 +120,7 @@ struct NativeContextMenuItems: View {
 }
 
 /// The system share sheet for [items], on the topmost presented screen.
-func nativePresentShare(_ items: [Any]) {
+func nativePresentShare(_ items: [Any], anchorRect: CGRect? = nil) {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     let activeScene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
     let normalWindows = activeScene?.windows.filter { $0.windowLevel == .normal } ?? []
@@ -138,13 +138,18 @@ func nativePresentShare(_ items: [Any]) {
     let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
     if let popover = sheet.popoverPresentationController {
         popover.sourceView = sourceView
-        popover.sourceRect = CGRect(
-            x: sourceView.bounds.midX,
-            y: sourceView.bounds.midY,
-            width: 0,
-            height: 0
-        )
-        popover.permittedArrowDirections = []
+        if let anchorRect {
+            popover.sourceRect = anchorRect
+            popover.permittedArrowDirections = .any
+        } else {
+            popover.sourceRect = CGRect(
+                x: sourceView.bounds.midX,
+                y: sourceView.bounds.midY,
+                width: 0,
+                height: 0
+            )
+            popover.permittedArrowDirections = []
+        }
     }
     presenter.present(sheet, animated: true)
 }
@@ -279,4 +284,164 @@ func nativeCopyLocalOnly(_ text: String?) {
             .expirationDate: Date(timeIntervalSinceNow: 60),
         ]
     )
+}
+
+/// Applies card-boundary snapping to a vertical feed: `.scrollTargetBehavior(.viewAligned(limitBehavior: .always))`
+/// on iOS 17+, and a `UICollectionView`/`UIScrollView` `targetContentOffset` snapping delegate on iOS 16.
+struct OrbinFeedSnapModifier: ViewModifier {
+    let enabled: Bool
+    let flingSkipsCards: Bool
+    let cardHeight: CGFloat
+    let reduceMotion: Bool
+    @Binding var activeIndex: Int
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 17.0, *) {
+            if enabled && !reduceMotion {
+                content
+                    .scrollTargetBehavior(.viewAligned(limitBehavior: flingSkipsCards ? .automatic : .always))
+            } else {
+                content
+            }
+        } else {
+            content.background(
+                OrbinLegacySnapBridge(
+                    enabled: enabled && !reduceMotion,
+                    flingSkipsCards: flingSkipsCards,
+                    cardHeight: cardHeight,
+                    activeIndex: $activeIndex
+                )
+                .frame(width: 1, height: 1)
+            )
+        }
+    }
+}
+
+private struct OrbinLegacySnapBridge: UIViewRepresentable {
+    let enabled: Bool
+    let flingSkipsCards: Bool
+    let cardHeight: CGFloat
+    @Binding var activeIndex: Int
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> OrbinSnapSentinelView {
+        let view = OrbinSnapSentinelView()
+        view.coordinator = context.coordinator
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ uiView: OrbinSnapSentinelView, context: Context) {
+        context.coordinator.parent = self
+        uiView.coordinator = context.coordinator
+    }
+
+    final class Coordinator: NSObject, UIScrollViewDelegate {
+        var parent: OrbinLegacySnapBridge
+        weak var attachedScrollView: UIScrollView?
+        private weak var forwardedDelegate: UIScrollViewDelegate?
+
+        init(_ parent: OrbinLegacySnapBridge) {
+            self.parent = parent
+        }
+
+        func attachIfNeeded(to scrollView: UIScrollView) {
+            guard attachedScrollView !== scrollView else { return }
+            attachedScrollView = scrollView
+            if scrollView.delegate !== self {
+                forwardedDelegate = scrollView.delegate
+                scrollView.delegate = self
+            }
+        }
+
+        func scrollViewDidScroll(_ scrollView: UIScrollView) {
+            forwardedDelegate?.scrollViewDidScroll?(scrollView)
+            let stride = max(parent.cardHeight, 1)
+            let index = max(0, Int(round(scrollView.contentOffset.y / stride)))
+            if parent.activeIndex != index {
+                DispatchQueue.main.async {
+                    self.parent.activeIndex = index
+                }
+            }
+        }
+
+        func scrollViewWillEndDragging(
+            _ scrollView: UIScrollView,
+            withVelocity velocity: CGPoint,
+            targetContentOffset: UnsafeMutablePointer<CGPoint>
+        ) {
+            forwardedDelegate?.scrollViewWillEndDragging?(
+                scrollView,
+                withVelocity: velocity,
+                targetContentOffset: targetContentOffset
+            )
+            guard parent.enabled, parent.cardHeight > 0 else { return }
+            let stride = parent.cardHeight
+            let currentIdx = Int(round(scrollView.contentOffset.y / stride))
+            var targetIdx = Int(round(targetContentOffset.pointee.y / stride))
+            if !parent.flingSkipsCards {
+                targetIdx = max(currentIdx - 1, min(currentIdx + 1, targetIdx))
+            }
+            let maxY = max(0, scrollView.contentSize.height - scrollView.bounds.height)
+            let snappedY = min(maxY, max(0, CGFloat(targetIdx) * stride))
+            targetContentOffset.pointee.y = snappedY
+        }
+    }
+}
+
+private final class OrbinSnapSentinelView: UIView {
+    weak var coordinator: OrbinLegacySnapBridge.Coordinator?
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            if let scroll = self.findScrollView() {
+                self.coordinator?.attachIfNeeded(to: scroll)
+            }
+        }
+    }
+
+    private func findScrollView() -> UIScrollView? {
+        var ancestor = superview
+        for _ in 0..<6 {
+            guard let current = ancestor else { return nil }
+            if let found = Self.firstScrollView(in: current) { return found }
+            ancestor = current.superview
+        }
+        return nil
+    }
+
+    private static func firstScrollView(in view: UIView) -> UIScrollView? {
+        if let collection = view as? UICollectionView { return collection }
+        if let scroll = view as? UIScrollView, scroll.bounds.height > 120 { return scroll }
+        for child in view.subviews {
+            if let found = firstScrollView(in: child) { return found }
+        }
+        return nil
+    }
+}
+
+/// Compact orange `n-of-N` rail indicator for card-snapped feeds.
+struct OrbinIndexRail: View {
+    let currentIndex: Int
+    let totalCount: Int
+    @Environment(\.orbinPalette) private var palette
+
+    var body: some View {
+        if totalCount > 1 {
+            let clamped = max(1, min(currentIndex + 1, totalCount))
+            Text("\(clamped) of \(totalCount)")
+                .font(.caption.weight(.bold).monospacedDigit())
+                .foregroundStyle(palette.onAccent)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(palette.accentFill))
+                .accessibilityLabel("Card \(clamped) of \(totalCount)")
+        }
+    }
 }

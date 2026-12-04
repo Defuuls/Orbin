@@ -86,7 +86,7 @@ class FeedChromeTest {
     }
 
     @Test
-    fun theBottomBarNavigatesOnlyWiredDestinationsAndUpdatesTheLibraryBadge() {
+    fun theBottomBarNavigatesOnlyWiredDestinationsAndUpdatesTheSavedBadge() {
         var badge by mutableIntStateOf(2)
         val opened = mutableListOf<String>()
         compose.setContent {
@@ -99,26 +99,25 @@ class FeedChromeTest {
                         ),
                     actions =
                         FeedScreenActions(
-                            onOpenBoards = { opened += "boards" },
-                            onOpenDownloads = { opened += "downloads" },
+                            onOpenSaved = { opened += "saved" },
                             onSettings = { opened += "settings" },
                         ),
                 )
             }
         }
         compose.onNode(tab("Feed")).assertIsSelected().performClick()
-        compose.onNode(tab("Library")).assertIsDisplayed().performClick()
+        compose.onNode(tab("Saved")).assertIsDisplayed().performClick()
         compose.onNode(tab("Settings")).assertIsDisplayed().performClick()
-        compose.onNode(tab("Boards")).assertIsDisplayed().performClick()
-        compose.runOnIdle { assertEquals(listOf("downloads", "settings", "boards"), opened) }
-        compose.onNode(tab("Library")).assert(
+        compose.runOnIdle { assertEquals(listOf("saved", "settings"), opened) }
+        compose.onNode(tab("Saved")).assert(
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "2 downloads in progress"),
         )
         compose.runOnIdle { badge = 0 }
-        compose.onNode(tab("Library")).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+        compose.onNode(tab("Saved")).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+        compose.onNode(tab("Boards")).assertDoesNotExist()
+        compose.onNode(tab("Library")).assertDoesNotExist()
         compose.onNode(tab("Search")).assertDoesNotExist()
         compose.onNode(tab("Watched")).assertDoesNotExist()
-        compose.onNode(tab("Saved")).assertDoesNotExist()
     }
 
     private fun tab(label: String) =

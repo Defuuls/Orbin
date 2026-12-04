@@ -43,7 +43,7 @@ data class ReaderThemeConfig(
     val dynamicColor: Boolean = true,
     val amoled: Boolean = false,
     val expressiveMotion: Boolean = true,
-    val seedArgb: Long = 0xFFC2410C,
+    val seedArgb: Long = OrbinDesignTokens.Dark.accent,
     val quoteColorArgb: Long = 0xFF2E7D32,
     val opBadgeArgb: Long = 0xFF0369A1,
     /** The accent theme's stable name, used when [customColor] is false. */

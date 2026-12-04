@@ -45,8 +45,8 @@ class RailHidesOnScrollTest {
      * preference-off twin: the legacy preference no longer reaches Home at all, so one case covers both.
      */
     @Test
-    fun `the bar opens Library after scrolling`() {
-        assertLibraryReachableAfterPaging()
+    fun `the bar opens Saved after scrolling`() {
+        assertSavedReachableAfterPaging()
     }
 
     @Test
@@ -91,7 +91,7 @@ class RailHidesOnScrollTest {
         assertTrue("expected one reload, got $reloads", reloads == 1)
     }
 
-    private fun assertLibraryReachableAfterPaging() {
+    private fun assertSavedReachableAfterPaging() {
         var savedOpens = 0
         composeRule.setContent {
             NextTheme {
@@ -107,14 +107,14 @@ class RailHidesOnScrollTest {
                 )
             }
         }
-        composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.LIBRARY.name).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.SAVED.name).assertIsDisplayed()
         scrollFeedDown()
         composeRule
-            .onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.LIBRARY.name)
+            .onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.SAVED.name)
             .assertIsDisplayed()
             .performClick()
         composeRule.waitForIdle()
-        assertTrue("Library must remain wired after Feed scrolls", savedOpens == 1)
+        assertTrue("Saved must remain wired after Feed scrolls", savedOpens == 1)
         composeRule.onNodeWithTag(ReaderFeedTags.row(ROWS[12].id)).assertIsDisplayed()
     }
 

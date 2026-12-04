@@ -1,5 +1,6 @@
 package com.orbin.domain.repository
 
+import com.orbin.core.model.AccentStrength
 import com.orbin.core.model.AccentTheme
 import com.orbin.core.model.AndroidReaderSettings
 import com.orbin.core.model.ApolloSwipeConfig
@@ -9,11 +10,13 @@ import com.orbin.core.model.CardAutoplayMode
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.DohProvider
 import com.orbin.core.model.FormFactor
+import com.orbin.core.model.NsfwMode
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.PlaybackSettings
 import com.orbin.core.model.PostFilterRule
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.SharpPreviewsMode
+import com.orbin.core.model.StickyThreadsMode
 import com.orbin.core.model.SwipeSettings
 import com.orbin.core.model.SyncFabAction
 import com.orbin.core.model.SyncNavigationStyle
@@ -159,4 +162,34 @@ interface SettingsRepository {
         commentTheme: String,
         textSize: String,
     ) {}
+
+    suspend fun setSnapToCards(enabled: Boolean) {}
+
+    suspend fun setFlingSkipsCards(enabled: Boolean) {}
+
+    suspend fun setSnapAnimationSpeed(speed: Float) {}
+
+    suspend fun setSunsetSunriseTheme(enabled: Boolean) {}
+
+    suspend fun setAccentStrength(strength: AccentStrength) {}
+
+    suspend fun setCardImageSharePercent(percent: Int) {}
+
+    suspend fun setRoundedCorners(enabled: Boolean) {}
+
+    suspend fun setReduceMotionOverride(enabled: Boolean?) {}
+
+    suspend fun setDimOverlayLevel(level: Float) {}
+
+    suspend fun setStickyThreadsMode(mode: StickyThreadsMode) {}
+
+    suspend fun setNsfwMode(mode: NsfwMode) {}
+
+    suspend fun setAutoCollapseDepth(depth: Int) {}
+
+    suspend fun setWatchedArchiveDays(days: Int) {}
+
+    suspend fun setHistoryRetentionDays(days: Int) {}
+
+    suspend fun setDeveloperOverlay(enabled: Boolean) {}
 }

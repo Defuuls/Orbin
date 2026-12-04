@@ -24,17 +24,17 @@ import org.robolectric.annotation.Config
 @Config(application = Application::class, sdk = [35])
 class TabNavigationStateTest {
     @Test
-    fun switchingTabsRestoresSearchStateWithoutRestoringCoveredSettings() {
+    fun switchingTabsRestoresSavedStateWithoutRestoringCoveredSearch() {
         val nav = controller()
-        nav.navigateToTab(Route.Search)
+        nav.navigateToTab(Route.Saved)
         nav.currentBackStackEntry!!.savedStateHandle["query"] = "quiet landscapes"
-        nav.navigate(Route.Settings)
+        nav.navigate(Route.Search)
 
-        nav.navigateToTab(Route.Watched)
-        assertThat(nav.currentDestination!!.hasRoute(Route.Watched::class)).isTrue()
-        nav.navigateToTab(Route.Search)
+        nav.navigateToTab(Route.Settings)
+        assertThat(nav.currentDestination!!.hasRoute(Route.Settings::class)).isTrue()
+        nav.navigateToTab(Route.Saved)
 
-        assertThat(nav.currentDestination!!.hasRoute(Route.Search::class)).isTrue()
+        assertThat(nav.currentDestination!!.hasRoute(Route.Saved::class)).isTrue()
         assertThat(nav.currentBackStackEntry!!.savedStateHandle.get<String>("query")).isEqualTo("quiet landscapes")
         nav.popBackStack()
         assertThat(nav.currentDestination!!.hasRoute(Route.NextFeed::class)).isTrue()
@@ -58,8 +58,8 @@ class TabNavigationStateTest {
         nav.navigateToTab(Route.BoardGallery)
         nav.navigate(Route.Thread("fourchan", "g", 42L, "Topic"))
 
-        nav.openDestination(NextDestination.SEARCH)
-        assertThat(nav.currentDestination!!.hasRoute(Route.Search::class)).isTrue()
+        nav.openDestination(NextDestination.SAVED)
+        assertThat(nav.currentDestination!!.hasRoute(Route.Saved::class)).isTrue()
         nav.popBackStack()
         assertThat(nav.currentDestination!!.hasRoute(Route.NextFeed::class)).isTrue()
     }

@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
-/** The Library tab's new-replies count over watched threads. */
+/** The Saved tab's new-replies count over watched threads. */
 @HiltViewModel
 class WatchedBadgeViewModel
     @Inject

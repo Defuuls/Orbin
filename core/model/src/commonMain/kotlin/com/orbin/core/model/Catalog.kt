@@ -3,6 +3,7 @@ package com.orbin.core.model
 import kotlinx.serialization.Serializable
 
 /** How a board catalog should be ordered. Not every engine supports every option. */
+@Serializable
 enum class CatalogSort {
     /** Most recently bumped first (default for most engines). */
     BUMP_ORDER,

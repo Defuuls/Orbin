@@ -39,8 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -249,18 +247,14 @@ private fun SearchSourceTabs(
         val tabs = listOf(null to stringResource(Res.string.reader_search_all)) + sources.map { it to sourceLabel(it) }
         val accent = reader.accent
         val idle = reader.surfaceVariant
-        val activeFill =
-            remember(accent) {
-                Brush.linearGradient(listOf(accent.copy(alpha = 0.18f), Color(0xFFA78BFA).copy(alpha = 0.14f)))
-            }
-        val idleFill = remember(idle) { Brush.linearGradient(listOf(idle, idle)) }
+        val activeFill = accent.copy(alpha = 0.18f)
         tabs.forEach { (source, label) ->
             val active = source == selected
             Box(
                 Modifier
                     .heightIn(min = MIN_TOUCH_TARGET)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(if (active) activeFill else idleFill)
+                    .background(if (active) activeFill else idle)
                     .border(1.dp, reader.hairline, RoundedCornerShape(14.dp))
                     .selectable(selected = active, role = Role.Tab, onClick = { onSelect(source) })
                     .padding(horizontal = 16.dp, vertical = 8.dp),

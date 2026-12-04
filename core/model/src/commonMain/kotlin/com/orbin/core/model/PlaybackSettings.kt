@@ -75,3 +75,17 @@ data class PlaybackPreferences(
             )
         }
 }
+
+/**
+ * Per-board overrides for feed/catalog presentation and thread behavior. Any null property
+ * inherits the global [AppSettings] value; removing the override restores global inheritance.
+ */
+@Serializable
+data class BoardOverrideSettings(
+    val enabled: Boolean = true,
+    val cardLayout: SyncViewMode? = null,
+    val defaultSort: CatalogSort? = null,
+    val nsfwMode: NsfwMode? = null,
+    val cardAutoplay: CardAutoplayMode? = null,
+    val autoCollapseDepth: Int? = null,
+)

@@ -24,11 +24,13 @@ import kotlinx.coroutines.flow.asStateFlow
 @Suppress("UnsafeOptInUsageError")
 object VideoPlayers {
     const val MAX_PLAYERS = 4
+    internal const val FEED_PRIORITY_THRESHOLD = 1f
     private const val TAKE_OVER_MARGIN = 0.25f
 
     private val lock = Any()
     private val leases = mutableListOf<VideoLease>()
     private val pausedWhileInactive = mutableSetOf<VideoLease>()
+    private val feedPauseHandlers = mutableSetOf<() -> Unit>()
     private val _availability = MutableStateFlow(0L)
     val availability: StateFlow<Long> = _availability.asStateFlow()
 
@@ -81,6 +83,31 @@ object VideoPlayers {
                     active
                 }
             toPlay.forEach { it.player.play() }
+        }
+    }
+
+    internal fun registerFeedPauseHandler(handler: () -> Unit) {
+        synchronized(lock) {
+            feedPauseHandlers.add(handler)
+        }
+    }
+
+    internal fun unregisterFeedPauseHandler(handler: () -> Unit) {
+        synchronized(lock) {
+            feedPauseHandlers.remove(handler)
+        }
+    }
+
+    /** Immediately pauses all inline/feed players (priority <= 1f) without touching fullscreen leases. */
+    fun pauseAllFeedPlayers() {
+        onMain {
+            val toPause =
+                synchronized(lock) {
+                    leases.filter { it.priority <= FEED_PRIORITY_THRESHOLD }
+                }
+            toPause.forEach { it.player.pause() }
+            val handlers = synchronized(lock) { feedPauseHandlers.toList() }
+            handlers.forEach { it() }
         }
     }
 

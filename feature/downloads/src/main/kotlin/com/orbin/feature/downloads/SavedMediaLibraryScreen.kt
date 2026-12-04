@@ -3,13 +3,14 @@ package com.orbin.feature.downloads
 import android.content.ClipData
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -31,6 +32,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.orbin.core.designsystem.theme.OrbinDesignTokens
 import com.orbin.core.model.MediaLibraryRecord
 import com.orbin.core.model.MediaType
 import com.orbin.core.model.PlaybackScope
@@ -146,9 +148,13 @@ private fun LocalLibraryThumbnail(
     modifier: Modifier,
 ) {
     val preview by produceState<File?>(null, record) { value = viewModel.preview(record) }
+    val palette = OrbinDesignTokens.colors(dark = isSystemInDarkTheme())
     Box(modifier, contentAlignment = Alignment.Center) {
         preview?.let { OrbinAsyncImage(it.toURI().toString(), null, Modifier.fillMaxSize()) }
-            ?: Text(if (record.mediaType == MediaType.VIDEO) "Video" else "Image")
+            ?: Text(
+                text = if (record.mediaType == MediaType.VIDEO) "Video" else "Image",
+                color = Color(palette.textSecondary),
+            )
     }
 }
 
@@ -168,7 +174,7 @@ private fun LocalSavedMediaViewer(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Box(Modifier.fillMaxSize().background(Color(OrbinDesignTokens.Dark.mediaBackdrop))) {
             when (saved.record.mediaType) {
                 MediaType.VIDEO, MediaType.AUDIO ->
                     VideoPlayer(
@@ -191,7 +197,7 @@ private fun LocalSavedMediaViewer(
                 MediaType.UNKNOWN ->
                     Text(
                         "This saved file cannot be displayed. Use Share to open it in another app.",
-                        color = Color.White,
+                        color = Color(OrbinDesignTokens.Dark.text),
                         modifier = Modifier.align(Alignment.Center).padding(24.dp),
                     )
             }
@@ -206,9 +212,9 @@ private fun LocalSavedMediaViewer(
                     SyncMediaAction(
                         imageVector =
                             if (viewerMuted) {
-                                Icons.AutoMirrored.Filled.VolumeOff
+                                Icons.AutoMirrored.Outlined.VolumeOff
                             } else {
-                                Icons.AutoMirrored.Filled.VolumeUp
+                                Icons.AutoMirrored.Outlined.VolumeUp
                             },
                         label = if (viewerMuted) "Unmute" else "Mute",
                         onClick = {
@@ -218,7 +224,7 @@ private fun LocalSavedMediaViewer(
                     )
                 }
                 SyncMediaAction(
-                    imageVector = Icons.Filled.Share,
+                    imageVector = Icons.Outlined.Share,
                     label = "Share",
                     onClick = onShare,
                 )

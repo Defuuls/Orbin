@@ -216,6 +216,35 @@ data class ApolloSwipeConfig(
     val longLeft: ApolloSwipeAction = ApolloSwipeAction.SHARE,
 )
 
+/** Strength of the accent color used across surfaces and highlights. */
+@Serializable
+enum class AccentStrength(
+    val label: String,
+) {
+    STANDARD("Standard"),
+    STRONG("Strong"),
+}
+
+/** How sticky (pinned) threads are displayed in board catalogs and feeds. */
+@Serializable
+enum class StickyThreadsMode(
+    val label: String,
+) {
+    SHOW("Show"),
+    COLLAPSE("Collapse"),
+    HIDE("Hide"),
+}
+
+/** How NSFW media is handled in feeds and threads. */
+@Serializable
+enum class NsfwMode(
+    val label: String,
+) {
+    SHOW("Show"),
+    BLUR("Blur"),
+    HIDE("Hide"),
+}
+
 /**
  * User-configurable application settings, persisted via DataStore. Grouped by the settings screen
  * sections (appearance / media / network) and exposed as one immutable snapshot so the UI observes
@@ -338,11 +367,48 @@ data class AppSettings(
     val iosCommentTheme: String = "rainbow",
     /** iOS native reader: dynamic type size label (`Small`, `Normal`, `Large`, `Extra Large`). */
     val iosTextSize: String = "Normal",
+    /** Snap feed scrolling cleanly to card boundaries. */
+    val snapToCards: Boolean = true,
+    /** Allow a fast fling to advance past multiple cards when snapping is enabled. */
+    val flingSkipsCards: Boolean = true,
+    /** Multiplier for card-snap animation speed (1.0 = normal). */
+    val snapAnimationSpeed: Float = 1.0f,
+    /** Switch between light and dark themes automatically at sunrise and sunset. */
+    val sunsetSunriseTheme: Boolean = false,
+    /** Accent color intensity across surfaces and highlights. */
+    val accentStrength: AccentStrength = AccentStrength.STANDARD,
+    /** Share of card height allocated to media previews, clamped to 30..80%. */
+    val cardImageSharePercent: Int = DEFAULT_CARD_IMAGE_SHARE_PERCENT,
+    /** Whether cards and media previews use rounded corners. */
+    val roundedCorners: Boolean = true,
+    /** Override system reduced-motion setting; null follows the system preference. */
+    val reduceMotionOverride: Boolean? = null,
+    /** Reader dim overlay opacity in 0f..0.6f. */
+    val dimOverlayLevel: Float = 0f,
+    /** How sticky threads are shown in board catalogs. */
+    val stickyThreadsMode: StickyThreadsMode = StickyThreadsMode.SHOW,
+    /** How NSFW media is displayed. */
+    val nsfwMode: NsfwMode = NsfwMode.BLUR,
+    /** Reply nesting depth at which branches collapse automatically (0 = disabled). */
+    val autoCollapseDepth: Int = 0,
+    /** Days to keep watched threads archived locally. */
+    val watchedArchiveDays: Int = DEFAULT_WATCHED_ARCHIVE_DAYS,
+    /** Days to retain browsing history entries. */
+    val historyRetentionDays: Int = DEFAULT_HISTORY_RETENTION_DAYS,
+    /** Show the developer diagnostics overlay. */
+    val developerOverlay: Boolean = false,
 ) {
     companion object {
         val Default = AppSettings()
     }
 }
+
+const val MIN_CARD_IMAGE_SHARE_PERCENT = 30
+const val MAX_CARD_IMAGE_SHARE_PERCENT = 80
+const val DEFAULT_CARD_IMAGE_SHARE_PERCENT = 55
+const val MAX_DIM_OVERLAY_LEVEL = 0.6f
+const val DEFAULT_WATCHED_ARCHIVE_DAYS = 7
+const val DEFAULT_HISTORY_RETENTION_DAYS = 30
 
 /** Default on-disk video cache limit (300 MB), matching NekoSurf. */
 const val DEFAULT_VIDEO_CACHE_MEGABYTES = 300

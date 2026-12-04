@@ -1,8 +1,10 @@
 package com.orbin.uisync.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,9 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Clear
-import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Search
@@ -41,6 +42,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -54,15 +56,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.orbin.core.designsystem.theme.OrbinDesignTokens
 import kotlinx.collections.immutable.ImmutableList
 
 enum class SyncDestination(
     val label: String,
     val icon: ImageVector,
 ) {
-    POSTS("Posts", Icons.Outlined.Forum),
-    BOARDS("Boards", Icons.Outlined.Dashboard),
-    SEARCH("Search", Icons.Outlined.Search),
+    HOME("Home", Icons.Outlined.Home),
     SAVED("Saved", Icons.Outlined.Bookmarks),
     SETTINGS("Settings", Icons.Outlined.Settings),
 }
@@ -86,32 +87,35 @@ fun SyncBottomBar(
     modifier: Modifier = Modifier,
     showLabels: Boolean = true,
 ) {
-    val primaryTabs =
-        listOf(
-            SyncDestination.POSTS,
-            SyncDestination.BOARDS,
-            SyncDestination.SEARCH,
-            SyncDestination.SAVED,
+    val primaryTabs = SyncDestination.entries
+    Column(modifier = modifier) {
+        HorizontalDivider(
+            thickness = OrbinDesignTokens.HAIRLINE.dp,
+            color = MaterialTheme.colorScheme.outlineVariant,
         )
-    NavigationBar(modifier = modifier) {
-        primaryTabs.forEach { destination ->
-            NavigationBarItem(
-                selected = selected == destination,
-                onClick = { onSelect(destination) },
-                alwaysShowLabel = showLabels,
-                icon = {
-                    BadgedBox(
-                        badge = {
-                            if (destination == SyncDestination.SAVED && savedBadgeCount > 0) {
-                                Badge { Text(savedBadgeCount.toString()) }
-                            }
-                        },
-                    ) {
-                        Icon(destination.icon, contentDescription = destination.label)
-                    }
-                },
-                label = { Text(destination.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            )
+        NavigationBar(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            tonalElevation = OrbinDesignTokens.ELEVATION.dp,
+        ) {
+            primaryTabs.forEach { destination ->
+                NavigationBarItem(
+                    selected = selected == destination,
+                    onClick = { onSelect(destination) },
+                    alwaysShowLabel = showLabels,
+                    icon = {
+                        BadgedBox(
+                            badge = {
+                                if (destination == SyncDestination.SAVED && savedBadgeCount > 0) {
+                                    Badge { Text(savedBadgeCount.toString()) }
+                                }
+                            },
+                        ) {
+                            Icon(destination.icon, contentDescription = destination.label)
+                        }
+                    },
+                    label = { Text(destination.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                )
+            }
         }
     }
 }
@@ -123,32 +127,41 @@ fun SyncNavigationRail(
     onSelect: (SyncDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    NavigationRail(modifier = modifier.fillMaxHeight()) {
-        SyncDestination.entries.forEach { destination ->
-            NavigationRailItem(
-                selected = selected == destination,
-                onClick = { onSelect(destination) },
-                icon = {
-                    BadgedBox(
-                        badge = {
-                            if (destination == SyncDestination.SAVED && savedBadgeCount > 0) {
-                                Badge { Text(savedBadgeCount.toString()) }
-                            }
-                        },
-                    ) {
-                        Icon(destination.icon, contentDescription = destination.label)
-                    }
-                },
-                label = { Text(destination.label, maxLines = 1) },
-            )
+    Row(modifier = modifier.fillMaxHeight()) {
+        NavigationRail(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxHeight(),
+        ) {
+            SyncDestination.entries.forEach { destination ->
+                NavigationRailItem(
+                    selected = selected == destination,
+                    onClick = { onSelect(destination) },
+                    icon = {
+                        BadgedBox(
+                            badge = {
+                                if (destination == SyncDestination.SAVED && savedBadgeCount > 0) {
+                                    Badge { Text(savedBadgeCount.toString()) }
+                                }
+                            },
+                        ) {
+                            Icon(destination.icon, contentDescription = destination.label)
+                        }
+                    },
+                    label = { Text(destination.label, maxLines = 1) },
+                )
+            }
         }
+        VerticalDivider(
+            thickness = OrbinDesignTokens.HAIRLINE.dp,
+            color = MaterialTheme.colorScheme.outlineVariant,
+        )
     }
 }
 
 /**
- * Sync for Reddit v22 Discord-style sliding panel drawer v2 showing primary destinations,
- * A-Z board search filter, sections (Favorites with reordering, Most Visited, Followed boards),
- * and long-press to open on top.
+ * Orbin sliding panel drawer showing primary destinations (Home, Saved, Settings),
+ * Downloads, A-Z board search filter, Favorites with reordering, Most Visited, Followed boards,
+ * and an orange accent edge.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -192,212 +205,228 @@ fun SyncSlidingDrawer(
 
     ModalDrawerSheet(
         modifier = modifier.width(320.dp),
-        drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+        drawerShape =
+            RoundedCornerShape(
+                topEnd = OrbinDesignTokens.CARD_CORNER.dp,
+                bottomEnd = OrbinDesignTokens.CARD_CORNER.dp,
+            ),
+        drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        drawerTonalElevation = OrbinDesignTokens.ELEVATION.dp,
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxHeight()
-                    .padding(vertical = 12.dp),
-        ) {
-            Text(
-                text = "Orbin",
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            )
-            SyncDestination.entries.forEach { destination ->
-                NavigationDrawerItem(
-                    label = { Text(destination.label) },
-                    selected = selected == destination,
-                    onClick = { onSelectDestination(destination) },
-                    icon = { Icon(destination.icon, contentDescription = null) },
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-            }
-            if (onOpenDownloads != null) {
-                NavigationDrawerItem(
-                    label = { Text("Downloads") },
-                    selected = false,
-                    onClick = onOpenDownloads,
-                    icon = { Icon(Icons.Outlined.Download, contentDescription = null) },
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-            }
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = {
-                    Text(
-                        "Search boards (A-Z)...",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        Icons.Outlined.Search,
-                        contentDescription = "Search boards",
-                        modifier = Modifier.size(18.dp),
-                    )
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }) {
-                            Icon(
-                                Icons.Outlined.Clear,
-                                contentDescription = "Clear search",
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
-                },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium,
-                shape = RoundedCornerShape(12.dp),
+        Row(modifier = Modifier.fillMaxHeight()) {
+            Column(
                 modifier =
                     Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(vertical = 12.dp),
             ) {
-                if (searchQuery.isNotBlank()) {
-                    item(key = "header_search") {
+                Text(
+                    text = "Orbin",
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                )
+                SyncDestination.entries.forEach { destination ->
+                    NavigationDrawerItem(
+                        label = { Text(destination.label) },
+                        selected = selected == destination,
+                        onClick = { onSelectDestination(destination) },
+                        icon = { Icon(destination.icon, contentDescription = null) },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                }
+                if (onOpenDownloads != null) {
+                    NavigationDrawerItem(
+                        label = { Text("Downloads") },
+                        selected = false,
+                        onClick = onOpenDownloads,
+                        icon = { Icon(Icons.Outlined.Download, contentDescription = null) },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = {
                         Text(
-                            text = "Search results (${searchResults.size})",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                            "Search boards (A-Z)...",
+                            style = MaterialTheme.typography.bodySmall,
                         )
-                    }
-                    items(searchResults, key = { "search_${it.id}" }) { board ->
-                        DrawerBoardItem(
-                            board = board,
-                            onOpenBoard = onOpenBoard,
-                            onOpenBoardOnTop = onOpenBoardOnTop,
+                    },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Outlined.Search,
+                            contentDescription = "Search boards",
+                            modifier = Modifier.size(18.dp),
                         )
-                    }
-                } else {
-                    if (favorites.isNotEmpty()) {
-                        item(key = "header_favorites") {
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 20.dp, vertical = 2.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "Favorites",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(
+                                    Icons.Outlined.Clear,
+                                    contentDescription = "Clear search",
+                                    modifier = Modifier.size(16.dp),
                                 )
-                                if (onReorderFavorites != null && favorites.size > 1) {
-                                    TextButton(onClick = { isReorderingFavorites = !isReorderingFavorites }) {
-                                        Text(
-                                            text = if (isReorderingFavorites) "Done" else "Reorder",
-                                            style = MaterialTheme.typography.labelSmall,
-                                        )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    if (searchQuery.isNotBlank()) {
+                        item(key = "header_search") {
+                            Text(
+                                text = "Search results (${searchResults.size})",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                            )
+                        }
+                        items(searchResults, key = { "search_${it.id}" }) { board ->
+                            DrawerBoardItem(
+                                board = board,
+                                onOpenBoard = onOpenBoard,
+                                onOpenBoardOnTop = onOpenBoardOnTop,
+                            )
+                        }
+                    } else {
+                        if (favorites.isNotEmpty()) {
+                            item(key = "header_favorites") {
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 20.dp, vertical = 2.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Favorites",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    if (onReorderFavorites != null && favorites.size > 1) {
+                                        TextButton(onClick = { isReorderingFavorites = !isReorderingFavorites }) {
+                                            Text(
+                                                text = if (isReorderingFavorites) "Done" else "Reorder",
+                                                style = MaterialTheme.typography.labelSmall,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            items(favorites, key = { "fav_${it.id}" }) { board ->
+                                val index = favorites.indexOf(board)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    DrawerBoardItem(
+                                        board = board,
+                                        onOpenBoard = onOpenBoard,
+                                        onOpenBoardOnTop = onOpenBoardOnTop,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (isReorderingFavorites && onReorderFavorites != null) {
+                                        Row(modifier = Modifier.padding(end = 8.dp)) {
+                                            if (index > 0) {
+                                                IconButton(
+                                                    onClick = {
+                                                        val reordered = favorites.toMutableList()
+                                                        val temp = reordered.removeAt(index)
+                                                        reordered.add(index - 1, temp)
+                                                        onReorderFavorites(reordered.map { it.id })
+                                                    },
+                                                    modifier = Modifier.size(28.dp),
+                                                ) {
+                                                    Icon(
+                                                        Icons.Outlined.KeyboardArrowUp,
+                                                        contentDescription = "Move up",
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                }
+                                            }
+                                            if (index < favorites.size - 1) {
+                                                IconButton(
+                                                    onClick = {
+                                                        val reordered = favorites.toMutableList()
+                                                        val temp = reordered.removeAt(index)
+                                                        reordered.add(index + 1, temp)
+                                                        onReorderFavorites(reordered.map { it.id })
+                                                    },
+                                                    modifier = Modifier.size(28.dp),
+                                                ) {
+                                                    Icon(
+                                                        Icons.Outlined.KeyboardArrowDown,
+                                                        contentDescription = "Move down",
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
-                        items(favorites, key = { "fav_${it.id}" }) { board ->
-                            val index = favorites.indexOf(board)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
+
+                        if (mostVisited.isNotEmpty()) {
+                            item(key = "header_most_visited") {
+                                Text(
+                                    text = "Most visited",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                                )
+                            }
+                            items(mostVisited, key = { "visited_${it.id}" }) { board ->
                                 DrawerBoardItem(
                                     board = board,
                                     onOpenBoard = onOpenBoard,
                                     onOpenBoardOnTop = onOpenBoardOnTop,
-                                    modifier = Modifier.weight(1f),
                                 )
-                                if (isReorderingFavorites && onReorderFavorites != null) {
-                                    Row(modifier = Modifier.padding(end = 8.dp)) {
-                                        if (index > 0) {
-                                            IconButton(
-                                                onClick = {
-                                                    val reordered = favorites.toMutableList()
-                                                    val temp = reordered.removeAt(index)
-                                                    reordered.add(index - 1, temp)
-                                                    onReorderFavorites(reordered.map { it.id })
-                                                },
-                                                modifier = Modifier.size(28.dp),
-                                            ) {
-                                                Icon(
-                                                    Icons.Outlined.KeyboardArrowUp,
-                                                    contentDescription = "Move up",
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                            }
-                                        }
-                                        if (index < favorites.size - 1) {
-                                            IconButton(
-                                                onClick = {
-                                                    val reordered = favorites.toMutableList()
-                                                    val temp = reordered.removeAt(index)
-                                                    reordered.add(index + 1, temp)
-                                                    onReorderFavorites(reordered.map { it.id })
-                                                },
-                                                modifier = Modifier.size(28.dp),
-                                            ) {
-                                                Icon(
-                                                    Icons.Outlined.KeyboardArrowDown,
-                                                    contentDescription = "Move down",
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
                             }
                         }
-                    }
 
-                    if (mostVisited.isNotEmpty()) {
-                        item(key = "header_most_visited") {
-                            Text(
-                                text = "Most visited",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                            )
-                        }
-                        items(mostVisited, key = { "visited_${it.id}" }) { board ->
-                            DrawerBoardItem(
-                                board = board,
-                                onOpenBoard = onOpenBoard,
-                                onOpenBoardOnTop = onOpenBoardOnTop,
-                            )
-                        }
-                    }
-
-                    if (followedAlphabetical.isNotEmpty()) {
-                        item(key = "header_followed") {
-                            Text(
-                                text = "Followed boards",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                            )
-                        }
-                        items(followedAlphabetical, key = { "all_${it.id}" }) { board ->
-                            DrawerBoardItem(
-                                board = board,
-                                onOpenBoard = onOpenBoard,
-                                onOpenBoardOnTop = onOpenBoardOnTop,
-                            )
+                        if (followedAlphabetical.isNotEmpty()) {
+                            item(key = "header_followed") {
+                                Text(
+                                    text = "Followed boards",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                                )
+                            }
+                            items(followedAlphabetical, key = { "all_${it.id}" }) { board ->
+                                DrawerBoardItem(
+                                    board = board,
+                                    onOpenBoard = onOpenBoard,
+                                    onOpenBoardOnTop = onOpenBoardOnTop,
+                                )
+                            }
                         }
                     }
                 }
             }
+            Box(
+                modifier =
+                    Modifier
+                        .width(3.dp)
+                        .fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.primary),
+            )
         }
     }
 }

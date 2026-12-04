@@ -48,7 +48,6 @@ import com.orbin.uinext.components.settingsStyle
 import com.orbin.uinext.components.withReaderFont
 import com.orbin.uinext.resources.Res
 import com.orbin.uinext.resources.next_settings_no_matches
-import com.orbin.uinext.tokens.OrbinElevation
 import com.orbin.uinext.tokens.OrbinType
 import com.orbin.uinext.tokens.ReaderSize
 import org.jetbrains.compose.resources.stringResource
@@ -105,7 +104,7 @@ internal fun ReaderSettingAnchor(
                     Surface(
                         shape = RoundedCornerShape(22.dp),
                         color = colors.card,
-                        shadowElevation = OrbinElevation.floating,
+                        shadowElevation = 0.dp,
                         border = androidx.compose.foundation.BorderStroke(ReaderSize.hairline, colors.border),
                     ) {
                         Column(

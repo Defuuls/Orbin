@@ -4,6 +4,7 @@ import androidx.paging.PagingData
 import com.orbin.core.common.result.OrbinResult
 import com.orbin.core.model.Board
 import com.orbin.core.model.BoardId
+import com.orbin.core.model.BoardOverrideSettings
 import com.orbin.core.model.Bookmark
 import com.orbin.core.model.CatalogSort
 import com.orbin.core.model.CatalogThread
@@ -100,6 +101,27 @@ interface BoardPreferencesRepository {
         board: BoardId,
         limit: FeedThreadLimit?,
     )
+
+    /** Per-board override settings; null means use global settings. */
+    fun observeBoardOverride(
+        provider: ProviderId,
+        board: BoardId,
+    ): Flow<BoardOverrideSettings?> = flowOf(null)
+
+    /** All persisted per-board overrides keyed by (provider, board). */
+    fun observeAllBoardOverrides(): Flow<Map<Pair<ProviderId, BoardId>, BoardOverrideSettings>> = flowOf(emptyMap())
+
+    suspend fun setBoardOverride(
+        provider: ProviderId,
+        board: BoardId,
+        settings: BoardOverrideSettings?,
+    ) {}
+
+    /** Clears per-board overrides so [board] inherits global settings again. */
+    suspend fun useGlobal(
+        provider: ProviderId,
+        board: BoardId,
+    ) = setBoardOverride(provider, board, null)
 }
 
 interface CatalogRepository {

@@ -33,7 +33,7 @@ class OrbinBottomBarAccessibilityTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun libraryHasOneLabelAnAccessibleLiveCountAndRealTabSelection() {
+    fun savedHasOneLabelAnAccessibleLiveCountAndRealTabSelection() {
         var selected by mutableStateOf(NextDestination.FEED)
         var active by mutableIntStateOf(3)
         composeRule.setContent {
@@ -42,18 +42,18 @@ class OrbinBottomBarAccessibilityTest {
             }
         }
         composeRule
-            .onNodeWithContentDescription("Library")
-            .assertContentDescriptionEquals("Library")
+            .onNodeWithContentDescription("Saved")
+            .assertContentDescriptionEquals("Saved")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "3 downloads in progress"))
             .performClick()
             .assertIsSelected()
-        composeRule.onAllNodesWithText("Library", useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("Saved", useUnmergedTree = true).assertCountEquals(0)
         composeRule.onAllNodesWithText("3", useUnmergedTree = true).assertCountEquals(0)
 
         composeRule.runOnIdle { active = 1 }
         composeRule
-            .onNodeWithContentDescription("Library")
+            .onNodeWithContentDescription("Saved")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 download in progress"))
     }
 }

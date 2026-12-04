@@ -1,7 +1,7 @@
 import OrbinKit
 import SwiftUI
 
-/// Renders shared `NativeSettingRow` items inside Apollo-style Settings sub-pages, reading and
+/// Renders shared `NativeSettingRow` items inside Orbin Flat Settings sections, reading and
 /// writing through `NativeSettingsController` so every setting stays in sync with Kotlin storage.
 struct NativeSharedSettingsRowsView: View {
     let sections: [NativeSettingSection]

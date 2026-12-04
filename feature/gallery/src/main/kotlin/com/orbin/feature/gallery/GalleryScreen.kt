@@ -1,10 +1,16 @@
 package com.orbin.feature.gallery
 
+import android.app.PictureInPictureParams
+import android.content.Context
+import android.content.ContextWrapper
 import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,16 +25,18 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.OpenInBrowser
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -41,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -54,20 +63,25 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.orbin.core.designsystem.theme.OrbinDesignTokens
 import com.orbin.core.model.MediaAttachment
 import com.orbin.core.model.MediaType
 import com.orbin.media.image.MediaThumbnail
 import com.orbin.media.image.ZoomableImage
 import com.orbin.media.image.rememberMediaTint
+import com.orbin.media.video.MediaViewerExoPlayerPool
 import com.orbin.media.video.SessionAudio
 import com.orbin.media.video.VideoPlayer
+import com.orbin.media.video.VideoPlayers
 import com.orbin.media.video.prepareVideoPlaybackHandoff
 import com.orbin.uinext.components.MediaDetailsPanel
 import com.orbin.uinext.components.MediaFileInfo
@@ -81,14 +95,13 @@ import com.orbin.uinext.components.NextLoading
 import com.orbin.uinext.components.ReverseImageSearchDialog
 import com.orbin.uinext.components.mediaKindOf
 import com.orbin.uinext.components.mediaSearchTarget
-import com.orbin.uinext.components.next
-import com.orbin.uinext.components.nextElevatedSurface
 import com.orbin.uinext.components.nextMediaPageAfterCompletion
 import com.orbin.uinext.components.readerMediaSwipeToClose
 import com.orbin.uinext.tokens.OrbinType
 import com.orbin.uinext.tokens.ReaderSize
 import com.orbin.uisync.components.SyncMediaAction
-import com.orbin.uisync.components.SyncMediaBottomActions
+import com.orbin.uisync.components.SyncMediaRailAction
+import com.orbin.uisync.components.SyncMediaRightRail
 import com.orbin.uisync.components.SyncMediaTopBar
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -104,6 +117,9 @@ fun GalleryScreen(
     onMediaPageChanged: (Int) -> Unit = {},
     viewModel: GalleryViewModel = hiltViewModel(),
 ) {
+    LaunchedEffect(Unit) {
+        VideoPlayers.pauseAllFeedPlayers()
+    }
     val content by viewModel.content.collectAsStateWithLifecycle()
     val loaded = content as? GalleryContentState.Ready
     val media = loaded?.media.orEmpty()
@@ -122,6 +138,7 @@ fun GalleryScreen(
     }
     val playback = remember(settings) { viewModel.playbackSettings() }
     var playbackSpeed by rememberSaveable { mutableFloatStateOf(1f) }
+    var loopOverride by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var viewerMuted by remember(playback.startMuted) {
         mutableStateOf(playback.startMuted && SessionAudio.muted)
     }
@@ -177,7 +194,7 @@ fun GalleryScreen(
             )
         }
         if (media.isEmpty()) {
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
+            Box(Modifier.fillMaxSize().background(Color(OrbinDesignTokens.Dark.mediaBackdrop))) {
                 when (val state = content) {
                     GalleryContentState.Loading -> NextLoading()
                     GalleryContentState.SelectedUnavailable ->
@@ -225,10 +242,29 @@ fun GalleryScreen(
             ready.threadMediaIndexAt(currentIndex)?.let(mediaPageChanged)
         }
 
-        // Exit and download remain visible while viewing or playing media.
         val closeLabel = stringResource(R.string.gallery_close)
         val downloadLabel = stringResource(R.string.gallery_download)
+        val nextFileLabel = stringResource(R.string.gallery_next_file)
+        val previousFileLabel = stringResource(R.string.gallery_previous_file)
         var actionsFor by remember { mutableStateOf<MediaAttachment?>(null) }
+
+        val playerPool = remember(context) { MediaViewerExoPlayerPool(context = context, muted = true) }
+        DisposableEffect(playerPool) {
+            onDispose { playerPool.release() }
+        }
+        LaunchedEffect(currentIndex, media, selection.state.isScrollInProgress, waitingForRestoredPage) {
+            if (!waitingForRestoredPage && media.isNotEmpty()) {
+                val urls =
+                    media.map {
+                        if (it.type == MediaType.VIDEO || it.type == MediaType.AUDIO) it.sourceUrl else null
+                    }
+                playerPool.update(
+                    current = currentIndex,
+                    urls = urls,
+                    settled = !selection.state.isScrollInProgress,
+                )
+            }
+        }
 
         LaunchedEffect(selection.activePageKey, media, playback.preloadNextClip) {
             if (!waitingForRestoredPage) viewModel.prefetchAround(currentIndex, media)
@@ -254,10 +290,34 @@ fun GalleryScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black)
+                    .background(Color(OrbinDesignTokens.Dark.mediaBackdrop))
                     // Vertical paging and pull-past-end coexist with deliberate sideways close.
                     .nestedScroll(pullToClose)
-                    .readerMediaSwipeToClose(close, toolbarHeight, if (hasTransport) 160.dp else 0.dp),
+                    .readerMediaSwipeToClose(close, toolbarHeight, if (hasTransport) 160.dp else 0.dp)
+                    .semantics {
+                        val navActions =
+                            buildList {
+                                if (!waitingForRestoredPage && currentIndex < media.lastIndex) {
+                                    add(
+                                        CustomAccessibilityAction(nextFileLabel) {
+                                            scope.launch { selection.state.animateScrollToPage(currentIndex + 1) }
+                                            true
+                                        },
+                                    )
+                                }
+                                if (!waitingForRestoredPage && currentIndex > 0) {
+                                    add(
+                                        CustomAccessibilityAction(previousFileLabel) {
+                                            scope.launch { selection.state.animateScrollToPage(currentIndex - 1) }
+                                            true
+                                        },
+                                    )
+                                }
+                            }
+                        if (navActions.isNotEmpty()) {
+                            customActions = navActions
+                        }
+                    },
         ) {
             if (waitingForRestoredPage) NextLoading()
             if (!waitingForRestoredPage) {
@@ -292,13 +352,13 @@ fun GalleryScreen(
                             }
                         } else if (item.type == MediaType.VIDEO || item.type == MediaType.AUDIO) {
                             if (isActive) {
-                                // A neighbour or covered file must not allocate a decoder or fetch its source.
+                                // Only CURRENT plays; neighbours prepare in playerPool once settled.
                                 VideoPlayer(
                                     url = item.sourceUrl,
                                     modifier = Modifier.fillMaxSize(),
                                     autoPlay = playback.autoplay,
                                     muted = viewerMuted,
-                                    loop = playback.loopVideos && !settings.fullscreenAutoAdvance,
+                                    loop = loopOverride ?: (playback.loopVideos && !settings.fullscreenAutoAdvance),
                                     active = true,
                                     playbackSpeed = playbackSpeed,
                                     onControlsToggle = { chromeVisible = it },
@@ -307,7 +367,6 @@ fun GalleryScreen(
                                         SessionAudio.muted = it
                                         feedbackMessage = if (it) "Muted" else "Unmuted"
                                     },
-                                    onDoubleTapSave = { save(item) },
                                     zoomable = true,
                                     onPlaybackEnded = {
                                         val completedKey = pageKey
@@ -344,7 +403,6 @@ fun GalleryScreen(
                                 active = isActive || (preloadsNeighbourImages && isNear),
                                 onTap = { chromeVisible = !chromeVisible },
                                 onLongPress = { actionsFor = item },
-                                onDoubleTapSave = { save(item) },
                             )
                         }
                     }
@@ -374,30 +432,7 @@ fun GalleryScreen(
                     closeLabel = closeLabel,
                     onClose = close,
                 ) {
-                    if (!waitingForRestoredPage &&
-                        (currentItem.type == MediaType.VIDEO || currentItem.type == MediaType.AUDIO)
-                    ) {
-                        SyncMediaAction(
-                            imageVector =
-                                if (viewerMuted) {
-                                    Icons.AutoMirrored.Filled.VolumeOff
-                                } else {
-                                    Icons.AutoMirrored.Filled.VolumeUp
-                                },
-                            label = stringResource(if (viewerMuted) R.string.gallery_unmute else R.string.gallery_mute),
-                            onClick = {
-                                viewerMuted = !viewerMuted
-                                SessionAudio.muted = viewerMuted
-                                feedbackMessage = if (viewerMuted) "Muted" else "Unmuted"
-                            },
-                        )
-                    }
                     if (!waitingForRestoredPage) {
-                        SyncMediaAction(
-                            imageVector = Icons.Filled.FileDownload,
-                            label = downloadLabel,
-                            onClick = { save(currentItem) },
-                        )
                         SyncMediaAction(
                             imageVector = Icons.Filled.MoreVert,
                             label = stringResource(R.string.gallery_more_options),
@@ -410,20 +445,23 @@ fun GalleryScreen(
             if (!waitingForRestoredPage) {
                 val currentItem = media[currentIndex]
                 AnimatedVisibility(
-                    visible = chromeVisible && !hasTransport && !detailsOpen,
+                    visible = chromeVisible && !detailsOpen,
                     enter = fadeIn(),
                     exit = fadeOut(),
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(bottom = if (hasTransport) DETAILS_ABOVE_TRANSPORT else 24.dp),
                 ) {
-                    SyncMediaBottomActions {
-                        SyncMediaAction(
-                            imageVector = Icons.Filled.FileDownload,
-                            label = downloadLabel,
+                    SyncMediaRightRail {
+                        SyncMediaRailAction(
+                            imageVector = Icons.Outlined.BookmarkBorder,
+                            label = stringResource(R.string.gallery_save),
                             onClick = { save(currentItem) },
                         )
-                        SyncMediaAction(
-                            imageVector = Icons.Filled.Share,
-                            label = "Share",
+                        SyncMediaRailAction(
+                            imageVector = Icons.Outlined.Share,
+                            label = stringResource(R.string.gallery_share),
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
                                 scope.launch {
@@ -431,15 +469,47 @@ fun GalleryScreen(
                                 }
                             },
                         )
-                        SyncMediaAction(
-                            imageVector = Icons.Filled.OpenInBrowser,
-                            label = "Open in browser",
-                            onClick = { uriHandler.openUri(currentItem.sourceUrl) },
+                        SyncMediaRailAction(
+                            imageVector = Icons.Outlined.Forum,
+                            label = stringResource(R.string.gallery_thread),
+                            onClick = close,
                         )
-                        SyncMediaAction(
-                            imageVector = Icons.Filled.Info,
-                            label = "Details",
-                            onClick = { fileInfo = currentItem },
+                        if (hasTransport) {
+                            SyncMediaRailAction(
+                                imageVector =
+                                    if (viewerMuted) {
+                                        Icons.AutoMirrored.Outlined.VolumeOff
+                                    } else {
+                                        Icons.AutoMirrored.Outlined.VolumeUp
+                                    },
+                                label =
+                                    stringResource(
+                                        if (viewerMuted) R.string.gallery_unmute else R.string.gallery_mute,
+                                    ),
+                                selected = viewerMuted,
+                                onClick = {
+                                    viewerMuted = !viewerMuted
+                                    SessionAudio.muted = viewerMuted
+                                    feedbackMessage = if (viewerMuted) "Muted" else "Unmuted"
+                                },
+                            )
+                            SyncMediaRailAction(
+                                imageVector = Icons.Outlined.Speed,
+                                label = stringResource(R.string.gallery_speed),
+                                selected = playbackSpeed != 1f,
+                                badgeText = if (playbackSpeed == 1f) "1×" else "$playbackSpeed×",
+                                onClick = {
+                                    val speeds = listOf(1f, 1.25f, 1.5f, 2f, 0.5f)
+                                    val nextSpeed = speeds[(speeds.indexOf(playbackSpeed) + 1) % speeds.size]
+                                    playbackSpeed = nextSpeed
+                                    feedbackMessage = if (nextSpeed == 1f) "1×" else "$nextSpeed×"
+                                },
+                            )
+                        }
+                        SyncMediaRailAction(
+                            imageVector = Icons.Outlined.FileDownload,
+                            label = downloadLabel,
+                            onClick = { save(currentItem) },
                         )
                     }
                 }
@@ -482,6 +552,27 @@ fun GalleryScreen(
                         playbackSpeed = it
                         feedbackMessage = "${it}x"
                     },
+                    loopEnabled =
+                        (loopOverride ?: (playback.loopVideos && !settings.fullscreenAutoAdvance)).takeIf {
+                            attachment.type == MediaType.VIDEO ||
+                                attachment.type == MediaType.AUDIO
+                        },
+                    onLoopChange = {
+                        loopOverride = it
+                        feedbackMessage = if (it) "Loop on" else "Loop off"
+                    },
+                    onEnterPip =
+                        if (attachment.type == MediaType.VIDEO || attachment.type == MediaType.AUDIO) {
+                            {
+                                runCatching {
+                                    context.findComponentActivity()?.enterPictureInPictureMode(
+                                        PictureInPictureParams.Builder().build(),
+                                    )
+                                }.getOrNull()
+                            }
+                        } else {
+                            null
+                        },
                     autoAdvance = settings.fullscreenAutoAdvance,
                     onAutoAdvanceChange = viewModel::setAutoAdvance,
                     onShowMediaFilter = { filterMenu = true },
@@ -542,18 +633,24 @@ fun GalleryScreen(
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.Center),
             ) {
+                val pillShape = RoundedCornerShape(OrbinDesignTokens.PILL_CORNER.dp)
                 Text(
                     text = feedbackMessage.orEmpty(),
-                    color = Color.White,
+                    color = Color(OrbinDesignTokens.Dark.text),
                     style = OrbinType.labelMedium,
                     modifier =
                         Modifier
-                            .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(999.dp))
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .clip(pillShape)
+                            .background(Color(OrbinDesignTokens.Dark.raised))
+                            .border(
+                                BorderStroke(OrbinDesignTokens.HAIRLINE.dp, Color(OrbinDesignTokens.Dark.divider)),
+                                pillShape,
+                            ).padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
 
             if (downloadState.isBusy) {
+                val progressShape = RoundedCornerShape(OrbinDesignTokens.CARD_CORNER.dp)
                 Column(
                     modifier =
                         Modifier
@@ -562,13 +659,17 @@ fun GalleryScreen(
                                 WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                             ).padding(top = toolbarHeight + 8.dp)
                             .fillMaxWidth(0.92f)
-                            .nextElevatedSurface(RoundedCornerShape(12.dp))
-                            .padding(12.dp),
+                            .clip(progressShape)
+                            .background(Color(OrbinDesignTokens.Dark.raised))
+                            .border(
+                                BorderStroke(OrbinDesignTokens.HAIRLINE.dp, Color(OrbinDesignTokens.Dark.divider)),
+                                progressShape,
+                            ).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
                         text = downloadState.label ?: stringResource(R.string.gallery_preparing_media),
-                        color = next.ink,
+                        color = Color(OrbinDesignTokens.Dark.text),
                         style = OrbinType.footnote,
                     )
                     NextLinearProgress(progress = downloadState.progressValue)
@@ -620,6 +721,13 @@ private class PullPastEndToClose(
         return Velocity.Zero
     }
 }
+
+private tailrec fun Context.findComponentActivity(): ComponentActivity? =
+    when (this) {
+        is ComponentActivity -> this
+        is ContextWrapper -> baseContext.findComponentActivity()
+        else -> null
+    }
 
 private val CLOSE_PULL_THRESHOLD = 96.dp
 

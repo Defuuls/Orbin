@@ -29,6 +29,9 @@ data class SyncFeedChrome(
     val animateHidePosts: Boolean = true,
     val animateImageTransitions: Boolean = true,
     val columns: Int = 1,
+    val snapToCards: Boolean = true,
+    val flingSkipsCards: Boolean = true,
+    val reduceMotion: Boolean = false,
 ) {
     val showActionRow: Boolean
         get() = !hideAllButtons && (showSaveButton || showHideButton || showShareButton)

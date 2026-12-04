@@ -203,11 +203,12 @@ class SettingsDirectoryTest {
         val grouped = sections.values.flatten()
         assertEquals("Grouping must neither omit nor duplicate a supplied row", rows.size, grouped.size)
         assertEquals(rows.toSet(), grouped.toSet())
-        assertEquals(listOf(rows.last()), sections["other"])
-        assertTrue(sections.getValue("boards").any { it.id == "feedColumns" })
+        assertEquals(12, SETTINGS_SECTION_ORDER.size)
+        assertTrue(sections.getValue("advanced").contains(rows.last()))
+        assertTrue(sections.getValue("feed").any { it.id == "feedColumns" })
         assertEquals(
             setOf("clearActivity", "clearImageCache", "videoCacheLimit", "clearVideoCache"),
-            sections.getValue("storage").map { it.id }.toSet(),
+            sections.getValue("data").map { it.id }.toSet(),
         )
         var activated = ""
         composeRule.setContent {

@@ -29,16 +29,16 @@ internal fun NavDestination.librarySection(): LibrarySection? =
         }
     }
 
-/** Which primary page is on screen, for the bar and rail selection; detail pages have none. */
+/** Which primary page is on screen (Home, Saved, Settings); detail and picker pages have none. */
 internal fun NavDestination.primaryNavigationDestination(): NextDestination? =
     when {
         hasRoute(Route.NextFeed::class) -> NextDestination.FEED
-        hasRoute(Route.BoardGallery::class) -> NextDestination.BOARDS
         hasRoute(Route.Settings::class) -> NextDestination.SETTINGS
-        else -> librarySection()?.destination
+        librarySection() != null -> NextDestination.SAVED
+        else -> null
     }
 
-/** The Library section last shown, so the Library tab reopens where the reader left it. */
+/** The Saved section last shown, so the Saved tab reopens where the reader left it. */
 @Stable
 internal class LibraryMemory(
     initial: LibrarySection = LibrarySection.DEFAULT,
@@ -53,7 +53,7 @@ internal class LibraryMemory(
 
 internal val LocalLibraryMemory = staticCompositionLocalOf { LibraryMemory() }
 
-/** Opens [section] as the Library tab: Back from any section returns to Feed, as on iOS. */
+/** Opens [section] as the Saved tab: Back from any section returns to Feed, as on iOS. */
 internal fun NavHostController.openLibrary(
     section: LibrarySection,
     memory: LibraryMemory? = null,
@@ -64,7 +64,7 @@ internal fun NavHostController.openLibrary(
 
 /**
  * Entry points from outside the reader. Settings' "watched" link and the Watched shortcut open
- * Library on Watched; a watched-thread notification opens its thread above Library/Watched, so Back
+ * Saved on Watched; a watched-thread notification opens its thread above Saved/Watched, so Back
  * from the thread lands in Watched.
  */
 internal fun NavHostController.openSettingsLink(
@@ -73,7 +73,7 @@ internal fun NavHostController.openSettingsLink(
     openUri: (String) -> Unit = {},
 ) {
     when (link) {
-        "boards", "favorites" -> navigateToTab(Route.BoardGallery)
+        "boards", "favorites" -> navigate(Route.BoardGallery) { launchSingleTop = true }
         "history" -> navigate(Route.History)
         "watched" -> openLibrary(LibrarySection.WATCHED, memory)
         "downloads" -> openLibrary(LibrarySection.DOWNLOADS, memory)
@@ -93,7 +93,8 @@ internal fun NavHostController.openPendingRoute(
         Route.Watched -> openLibrary(LibrarySection.WATCHED, memory)
         Route.Saved -> openLibrary(LibrarySection.SAVED, memory)
         Route.Downloads -> openLibrary(LibrarySection.DOWNLOADS, memory)
-        Route.NextFeed, Route.BoardGallery, Route.Search -> navigateToTab(route)
+        Route.NextFeed, Route.Settings -> navigateToTab(route)
+        Route.BoardGallery, Route.Search -> navigate(route) { launchSingleTop = true }
         else -> navigate(route)
     }
 }

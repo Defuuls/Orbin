@@ -18,7 +18,7 @@ class NativeUiPolicyTest {
             StagedPlayback.Ready("file:///tmp/a.mp4").toNativePlayback(),
         )
         assertEquals(
-            NativePlaybackState(null, NativePlaybackState.UNKNOWN_PROGRESS, true),
+            NativePlaybackState.Failed,
             StagedPlayback.Failed.toNativePlayback(),
         )
     }

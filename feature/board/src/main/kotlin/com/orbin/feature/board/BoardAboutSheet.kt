@@ -30,9 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.orbin.core.designsystem.theme.OrbinDesignTokens
 
 /**
- * Sync for Reddit style board about panel presenting metadata, rules, description,
+ * Orbin board about panel presenting metadata, rules, description,
  * and limits for a given board.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,7 +50,16 @@ fun BoardAboutSheet(
     maxCommentChars: Int? = null,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        tonalElevation = OrbinDesignTokens.ELEVATION.dp,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape =
+            RoundedCornerShape(
+                topStart = OrbinDesignTokens.CARD_CORNER.dp,
+                topEnd = OrbinDesignTokens.CARD_CORNER.dp,
+            ),
+    ) {
         Column(
             modifier =
                 Modifier
@@ -61,8 +71,10 @@ fun BoardAboutSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(OrbinDesignTokens.CARD_CORNER.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
+                    tonalElevation = OrbinDesignTokens.ELEVATION.dp,
+                    shadowElevation = OrbinDesignTokens.ELEVATION.dp,
                     modifier = Modifier.size(44.dp),
                 ) {
                     Row(
@@ -95,8 +107,10 @@ fun BoardAboutSheet(
             if (isNsfw) {
                 Spacer(Modifier.height(12.dp))
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(OrbinDesignTokens.CONTROL_CORNER.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
+                    tonalElevation = OrbinDesignTokens.ELEVATION.dp,
+                    shadowElevation = OrbinDesignTokens.ELEVATION.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -134,7 +148,10 @@ fun BoardAboutSheet(
             }
 
             Spacer(Modifier.height(16.dp))
-            HorizontalDivider()
+            HorizontalDivider(
+                thickness = OrbinDesignTokens.HAIRLINE.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
             Spacer(Modifier.height(16.dp))
 
             Text(

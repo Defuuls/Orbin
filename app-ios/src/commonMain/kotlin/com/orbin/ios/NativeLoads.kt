@@ -35,12 +35,12 @@ fun nativeLoadFailureMessage(
     return "Couldn't load $sites.$hint (${failures.first().detail})"
 }
 
-/** The Library tab's sections. */
-enum class NativeLibraryKind { WATCHED, SAVED, HISTORY }
+/** The Saved hub's sections. */
+enum class NativeLibraryKind { WATCHED, SAVED, DOWNLOADS, HISTORY }
 
 /**
- * A Library section from what the reader keeps on the device, not from whatever the feed loaded:
- * watched or saved threads from bookmarks, or reading history, most recent first.
+ * A Saved hub section from what the reader keeps on the device, not from whatever the feed loaded:
+ * watched or saved threads from bookmarks, saved media downloads, or reading history, most recent first.
  */
 fun nativeLibraryRecords(
     section: NativeLibraryKind,
@@ -48,6 +48,7 @@ fun nativeLibraryRecords(
     history: List<HistoryEntry>,
     sites: Map<String, ProviderMetadata>,
     nowMillis: Long,
+    downloads: List<com.orbin.core.model.MediaLibraryRecord> = emptyList(),
 ): List<NativeFeedRecord> {
     val byKey = bookmarks.associateBy { it.key }
 
@@ -87,6 +88,31 @@ fun nativeLibraryRecords(
             bookmarks
                 .sortedByDescending { it.createdAtMillis }
                 .map { record(it.key, it.title, it.thumbnailUrl, it.createdAtMillis) }
+        NativeLibraryKind.DOWNLOADS ->
+            downloads
+                .sortedByDescending { it.savedAtMillis }
+                .map { item ->
+                    val meta = sites[item.providerId]
+                    val board = item.boardId.orEmpty()
+                    val thread = item.threadId ?: 0L
+                    NativeFeedRecord(
+                        id = "download:${item.id}",
+                        providerId = item.providerId,
+                        boardCode = board,
+                        threadId = thread,
+                        siteLabel = meta?.displayName ?: item.providerId,
+                        title = item.fileName,
+                        excerpt = item.sourceUrl,
+                        timeLabel = nativeRelativeTime(item.savedAtMillis, nowMillis),
+                        replyCount = 0,
+                        fileCount = 1,
+                        isWatched = false,
+                        isSaved = true,
+                        isUnread = false,
+                        thumbnailUrl = item.sourceUrl.takeIf { it.isNotBlank() },
+                        webUrl = item.sourceUrl.takeIf { it.isNotBlank() },
+                    )
+                }
         NativeLibraryKind.HISTORY ->
             history
                 .sortedByDescending { it.lastVisitedMillis }

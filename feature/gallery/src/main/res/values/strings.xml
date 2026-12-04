@@ -23,4 +23,12 @@
     <string name="gallery_no_thread_videos">No videos in this thread</string>
     <string name="gallery_preparing_media">Preparing media…</string>
     <string name="gallery_spoiler_reveal">Spoiler — tap to reveal</string>
+    <string name="gallery_next_file">Next file</string>
+    <string name="gallery_previous_file">Previous file</string>
+    <string name="gallery_thread">Thread</string>
+    <string name="gallery_save">Save</string>
+    <string name="gallery_speed">Speed</string>
+    <string name="gallery_loop">Loop</string>
+    <string name="gallery_pip">Picture-in-picture</string>
+    <string name="gallery_quality">Quality</string>
 </resources>

@@ -201,7 +201,7 @@ fun BoardsScreen(
                 when (dest) {
                     NextDestination.FEED -> onOpenFeed?.invoke()
                     NextDestination.SEARCH -> onOpenSearch?.invoke()
-                    NextDestination.SAVED -> onOpenSaved?.invoke()
+                    NextDestination.SAVED -> (onOpenLibrary ?: onOpenSaved)?.invoke()
                     NextDestination.WATCHED -> onOpenWatched?.invoke()
                     NextDestination.DOWNLOADS -> onOpenDownloads?.invoke()
                     NextDestination.SETTINGS -> onOpenSettings?.invoke()
@@ -354,9 +354,8 @@ fun BoardsScreen(
                         onSelect = onDestination,
                         destinations =
                             buildList {
-                                add(NextDestination.BOARDS)
                                 if (onOpenFeed != null) add(NextDestination.FEED)
-                                if (onOpenLibrary != null) add(NextDestination.LIBRARY)
+                                if (onOpenLibrary != null) add(NextDestination.SAVED)
                                 if (onOpenSettings != null) add(NextDestination.SETTINGS)
                             },
                         downloadBadge = downloadBadge,

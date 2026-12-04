@@ -26,31 +26,30 @@ class PrimaryLoadingNavigationTest {
 
     /** Replaces loadingBoardsKeepAllFiveTabsUsable: the bottom bar stays usable. */
     @Test
-    fun loadingBoardsKeepThePrimaryBarUsable() {
+    fun loadingFeedKeepsThePrimaryBarUsable() {
         var selected: NextDestination? = null
         composeRule.setContent {
             NextTheme {
                 MessageScreen(
-                    title = "Boards",
+                    title = "Home",
                     subtitle = "Loading…",
                     skeleton = true,
-                    destination = NextDestination.BOARDS,
+                    destination = NextDestination.FEED,
                     onDestination = { selected = it },
                 )
             }
         }
 
         listOf(
-            NextDestination.BOARDS,
             NextDestination.FEED,
-            NextDestination.LIBRARY,
+            NextDestination.SAVED,
             NextDestination.SETTINGS,
         ).forEach { destination ->
             composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + destination.name).assertIsDisplayed()
         }
-        composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.BOARDS.name).assertIsSelected()
-        composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.LIBRARY.name).performClick()
-        composeRule.runOnIdle { assertEquals(NextDestination.LIBRARY, selected) }
+        composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.FEED.name).assertIsSelected()
+        composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.SAVED.name).performClick()
+        composeRule.runOnIdle { assertEquals(NextDestination.SAVED, selected) }
     }
 
     /** Replaces failedHomeOffersRetryAndNavigationToAnotherTab. */
@@ -73,7 +72,7 @@ class PrimaryLoadingNavigationTest {
 
         composeRule.onNodeWithText("Try again").performClick()
         composeRule.runOnIdle { assertEquals(1, retries) }
-        composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.BOARDS.name).performClick()
-        composeRule.runOnIdle { assertEquals(NextDestination.BOARDS, selected) }
+        composeRule.onNodeWithTag(OrbinNavigationTags.ENTRY + NextDestination.SAVED.name).performClick()
+        composeRule.runOnIdle { assertEquals(NextDestination.SAVED, selected) }
     }
 }

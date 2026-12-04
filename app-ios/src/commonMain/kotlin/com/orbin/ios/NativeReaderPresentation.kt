@@ -56,6 +56,7 @@ data class NativePostRecord(
     val mediaUrl: String?,
     val isVideo: Boolean,
     val thumbnailUrl: String? = null,
+    val isSpoiler: Boolean = false,
 )
 
 /** The site's boards the native board list shows, with the user's favorites marked. */
@@ -154,6 +155,7 @@ fun nativePostRecords(
             mediaUrl = media?.sourceUrl,
             isVideo = media?.type == MediaType.VIDEO,
             thumbnailUrl = media?.thumbnailUrl,
+            isSpoiler = media?.isSpoiler == true,
         )
     }
 }

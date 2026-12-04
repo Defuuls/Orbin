@@ -7,9 +7,16 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferencesSerializer
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.orbin.core.model.BackupBoardOverride
 import com.orbin.core.model.BoardId
+import com.orbin.core.model.BoardOverrideSettings
+import com.orbin.core.model.CardAutoplayMode
+import com.orbin.core.model.CatalogSort
 import com.orbin.core.model.FeedThreadLimit
+import com.orbin.core.model.NsfwMode
 import com.orbin.core.model.ProviderId
+import com.orbin.core.model.SyncViewMode
+import com.orbin.domain.repository.restoreBoardOverrides
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -89,5 +96,52 @@ class BoardPreferencesStoreTest {
             // A name from a future or past version reads as "no override", as it always has.
             dataStore.edit { it[stringPreferencesKey("feed_thread_limit_site_g")] = "SEVEN" }
             assertNull(store.observeFeedThreadLimit(site, BoardId("g")).first())
+        }
+
+    @Test
+    fun boardOverridesPersistPerBoardAndClearWithUseGlobal() =
+        runTest {
+            val store = BoardPreferencesStore(backgroundScope.dataStore())
+            val boardG = BoardId("g")
+            val boardA = BoardId("a")
+
+            assertNull(store.observeBoardOverride(site, boardG).first())
+
+            val overrideG =
+                BoardOverrideSettings(
+                    enabled = true,
+                    cardLayout = SyncViewMode.COMPACT,
+                    defaultSort = CatalogSort.REPLY_COUNT,
+                    nsfwMode = NsfwMode.HIDE,
+                    cardAutoplay = CardAutoplayMode.WIFI_ONLY,
+                    autoCollapseDepth = 3,
+                )
+            val overrideOtherG = BoardOverrideSettings(enabled = true, cardLayout = SyncViewMode.LIST)
+
+            store.setBoardOverride(site, boardG, overrideG)
+            store.setBoardOverride(other, boardG, overrideOtherG)
+
+            assertEquals(overrideG, store.observeBoardOverride(site, boardG).first())
+            assertEquals(overrideOtherG, store.observeBoardOverride(other, boardG).first())
+            assertNull(store.observeBoardOverride(site, boardA).first())
+            assertEquals(
+                mapOf(
+                    (site to boardG) to overrideG,
+                    (other to boardG) to overrideOtherG,
+                ),
+                store.observeAllBoardOverrides().first(),
+            )
+
+            store.useGlobal(site, boardG)
+            assertNull(store.observeBoardOverride(site, boardG).first())
+            assertEquals(overrideOtherG, store.observeBoardOverride(other, boardG).first())
+
+            store.restoreBoardOverrides(
+                listOf(
+                    BackupBoardOverride(site.value, boardA.value, overrideG),
+                ),
+            )
+            assertNull(store.observeBoardOverride(other, boardG).first())
+            assertEquals(overrideG, store.observeBoardOverride(site, boardA).first())
         }
 }

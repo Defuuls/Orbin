@@ -359,8 +359,89 @@ class SettingsViewModelTest {
             assertThat(repository.current.saveBrowsingHistory).isFalse()
         }
 
+    @Test
+    fun `power-user AppSettings setters update repository`() =
+        runTest {
+            val repository = PowerUserFakeSettingsRepository()
+            val viewModel = createViewModel(settingsRepo = repository)
+
+            viewModel.setSnapToCards(false)
+            viewModel.setFlingSkipsCards(false)
+            viewModel.setSnapAnimationSpeed(1.5f)
+            viewModel.setSunsetSunriseTheme(true)
+            viewModel.setAccentStrength(com.orbin.core.model.AccentStrength.STRONG)
+            viewModel.setCardImageSharePercent(70)
+            viewModel.setRoundedCorners(false)
+            viewModel.setReduceMotionOverride(true)
+            viewModel.setDimOverlayLevel(0.3f)
+            viewModel.setStickyThreadsMode(com.orbin.core.model.StickyThreadsMode.COLLAPSE)
+            viewModel.setNsfwMode(com.orbin.core.model.NsfwMode.HIDE)
+            viewModel.setAutoCollapseDepth(4)
+            viewModel.setWatchedArchiveDays(14)
+            viewModel.setHistoryRetentionDays(90)
+            viewModel.setDeveloperOverlay(true)
+
+            val current = repository.current
+            assertThat(current.snapToCards).isFalse()
+            assertThat(current.flingSkipsCards).isFalse()
+            assertThat(current.snapAnimationSpeed).isEqualTo(1.5f)
+            assertThat(current.sunsetSunriseTheme).isTrue()
+            assertThat(current.accentStrength).isEqualTo(com.orbin.core.model.AccentStrength.STRONG)
+            assertThat(current.cardImageSharePercent).isEqualTo(70)
+            assertThat(current.roundedCorners).isFalse()
+            assertThat(current.reduceMotionOverride).isTrue()
+            assertThat(current.dimOverlayLevel).isEqualTo(0.3f)
+            assertThat(current.stickyThreadsMode).isEqualTo(com.orbin.core.model.StickyThreadsMode.COLLAPSE)
+            assertThat(current.nsfwMode).isEqualTo(com.orbin.core.model.NsfwMode.HIDE)
+            assertThat(current.autoCollapseDepth).isEqualTo(4)
+            assertThat(current.watchedArchiveDays).isEqualTo(14)
+            assertThat(current.historyRetentionDays).isEqualTo(90)
+            assertThat(current.developerOverlay).isTrue()
+        }
+
+    @Test
+    fun `resetSection resets only that section and restoreAllDefaults resets everything`() =
+        runTest {
+            val repository = PowerUserFakeSettingsRepository()
+            val viewModel = createViewModel(settingsRepo = repository)
+
+            viewModel.setAmoled(true)
+            viewModel.setSnapToCards(false)
+            viewModel.setDeveloperOverlay(true)
+
+            viewModel.resetSection("feed")
+            assertThat(repository.current.snapToCards).isTrue()
+            assertThat(repository.current.amoled).isTrue()
+            assertThat(repository.current.developerOverlay).isTrue()
+
+            viewModel.restoreAllDefaults()
+            assertThat(repository.current.amoled).isFalse()
+            assertThat(repository.current.developerOverlay).isFalse()
+        }
+
+    @Test
+    fun `per-board overrides can be observed set and cleared with useGlobal`() =
+        runTest {
+            val boards = PowerUserFakeBoardPreferencesRepository()
+            val viewModel = createViewModel(boardPreferences = boards)
+            val key = BoardKey(ProviderId("fourchan"), BoardId("g"))
+            val override =
+                com.orbin.core.model.BoardOverrideSettings(
+                    cardLayout = com.orbin.core.model.SyncViewMode.COMPACT,
+                    nsfwMode = com.orbin.core.model.NsfwMode.HIDE,
+                )
+
+            assertThat(viewModel.observeBoardOverride(key).first()).isNull()
+            viewModel.setBoardOverride(key, override)
+            assertThat(viewModel.observeBoardOverride(key).first()).isEqualTo(override)
+
+            viewModel.useGlobalBoardOverride(key)
+            assertThat(viewModel.observeBoardOverride(key).first()).isNull()
+        }
+
     private fun createViewModel(
         settings: FakeSettingsRepository = FakeSettingsRepository(),
+        settingsRepo: com.orbin.domain.repository.SettingsRepository = settings,
         history: FakeHistoryRepository = FakeHistoryRepository(),
         searches: FakeSearchRepository = FakeSearchRepository(),
         downloads: FakeDownloadRepository = FakeDownloadRepository(),
@@ -373,13 +454,14 @@ class SettingsViewModelTest {
         memory: ThreadMemoryRepository = InMemoryThreadMemoryRepository(),
         webSearchData: WebSearchDataRepository = mockk(relaxed = true),
         browserData: InAppBrowserDataRepository = mockk(relaxed = true),
+        boardPreferences: com.orbin.domain.repository.BoardPreferencesRepository = FakeBoardPreferencesRepository(),
     ) = SettingsViewModel(
-        repository = settings,
+        repository = settingsRepo,
         historyRepository = history,
         searchRepository = searches,
         downloadRepository = downloads,
         backupService =
-            BackupService(settings, FakeBoardPreferencesRepository(), bookmarks, searches, registry),
+            BackupService(settingsRepo, boardPreferences, bookmarks, searches, registry),
         updateRepository = updateRepository,
         appUpdater = appUpdater,
         dnsPrivacyMonitor = FakeDnsPrivacyMonitor(),
@@ -389,5 +471,6 @@ class SettingsViewModelTest {
         threadMemoryRepository = memory,
         webSearchDataRepository = webSearchData,
         inAppBrowserDataRepository = browserData,
+        boardPreferencesRepository = boardPreferences,
     )
 }

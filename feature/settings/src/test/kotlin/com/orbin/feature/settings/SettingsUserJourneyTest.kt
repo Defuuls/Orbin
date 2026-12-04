@@ -150,15 +150,12 @@ class SettingsUserJourneyTest {
         row("Scope").performClick()
         composeRule.onNodeWithTag("reader-app-bar-title").assertTextEquals("Scope")
         composeRule.onNodeWithContentDescription("Back").performClick()
-        composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
         composeRule.onNodeWithTag("reader-app-bar-title").assertTextEquals("Settings")
         assertThat(settings.current).isEqualTo(before)
 
-        composeRule.onNodeWithContentDescription("Search settings").performClick()
         composeRule.onNode(hasSetTextAction()).performTextInput("App lock")
         row("App lock").assertExists()
         composeRule.onNodeWithContentDescription("Back").performClick()
-        composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
         assertThat(settings.current).isEqualTo(before)
     }
 

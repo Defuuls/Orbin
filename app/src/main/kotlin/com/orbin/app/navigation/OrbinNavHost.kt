@@ -172,9 +172,9 @@ fun OrbinNavHost(
                     },
                     onOpenSettings = { openPrimary(NextDestination.SETTINGS) },
                     onChromeVisibleChange = onChromeVisibleChange,
-                    onOpenBoards = { navController.navigateToTab(Route.BoardGallery) },
+                    onOpenBoards = { navController.navigate(Route.BoardGallery) { launchSingleTop = true } },
                     onOpenDownloads = { openPrimary(NextDestination.DOWNLOADS) },
-                    onOpenSearch = { navController.navigateToTab(Route.Search) },
+                    onOpenSearch = { navController.navigate(Route.Search) { launchSingleTop = true } },
                     onOpenSaved = { onDestination(NextDestination.SAVED) },
                     onOpenWatched = { onDestination(NextDestination.WATCHED) },
                     onOpenLibrary = { onDestination(NextDestination.LIBRARY) },
@@ -197,7 +197,7 @@ fun OrbinNavHost(
                 onOpenLibrary = { onDestination(NextDestination.LIBRARY) },
                 watchedBadge = primaryWatchedBadge(),
                 onOpenSettings = { openPrimary(NextDestination.SETTINGS) },
-                onOpenSearch = { navController.navigateToTab(Route.Search) },
+                onOpenSearch = { navController.navigate(Route.Search) { launchSingleTop = true } },
                 hideRailOnScroll = chromeHidesOnScroll,
                 onChromeVisibleChange = onChromeVisibleChange,
             )
@@ -214,7 +214,7 @@ fun OrbinNavHost(
             ) { sourceOpenThread ->
                 com.orbin.uisync.components.SyncScaffold(
                     title = stringResource(R.string.nav_search),
-                    selectedDestination = com.orbin.uisync.components.SyncDestination.SEARCH,
+                    selectedDestination = null,
                     savedBadgeCount = primaryWatchedBadge() + primaryDownloadBadge(),
                     onSelectDestination = { dest -> onDestination(dest.toNextDestination()) },
                     onBack = { navController.navigateUp() },
@@ -542,9 +542,10 @@ private fun PrimaryBottomBar(
 
 private fun NextDestination.toSyncDestination(): com.orbin.uisync.components.SyncDestination =
     when (this) {
-        NextDestination.FEED -> com.orbin.uisync.components.SyncDestination.POSTS
-        NextDestination.BOARDS -> com.orbin.uisync.components.SyncDestination.BOARDS
-        NextDestination.SEARCH -> com.orbin.uisync.components.SyncDestination.SEARCH
+        NextDestination.FEED,
+        NextDestination.BOARDS,
+        NextDestination.SEARCH,
+        -> com.orbin.uisync.components.SyncDestination.HOME
         NextDestination.SAVED,
         NextDestination.WATCHED,
         NextDestination.DOWNLOADS,
@@ -555,14 +556,12 @@ private fun NextDestination.toSyncDestination(): com.orbin.uisync.components.Syn
 
 private fun com.orbin.uisync.components.SyncDestination.toNextDestination(): NextDestination =
     when (this) {
-        com.orbin.uisync.components.SyncDestination.POSTS -> NextDestination.FEED
-        com.orbin.uisync.components.SyncDestination.BOARDS -> NextDestination.BOARDS
-        com.orbin.uisync.components.SyncDestination.SEARCH -> NextDestination.SEARCH
+        com.orbin.uisync.components.SyncDestination.HOME -> NextDestination.FEED
         com.orbin.uisync.components.SyncDestination.SAVED -> NextDestination.SAVED
         com.orbin.uisync.components.SyncDestination.SETTINGS -> NextDestination.SETTINGS
     }
 
-/** New replies on watched threads, for the Library tab. */
+/** New replies on watched threads, for the Saved tab. */
 @Composable
 internal fun primaryWatchedBadge(): Int {
     val model: WatchedBadgeViewModel = hiltViewModel()
@@ -590,11 +589,11 @@ internal val threadRouteSaver =
     )
 
 /**
- * Switches between Home, Boards, Watched, Search and Saved without piling up previous tab destinations.
+ * Switches between Home, Saved, and Settings without piling up previous tab destinations.
  * Home remains the root, so Android Back from another tab returns there.
  */
 internal fun NavHostController.navigateToTab(route: Route) {
-    // Save only the owning tab. Restoring a covered Settings or detail page would open it when
+    // Save only the owning tab. Restoring a covered detail page would open it when
     // the reader explicitly selected the tab underneath it.
     while (currentDestination?.isPrimaryTab() == false) {
         if (!popBackStack()) break
@@ -609,20 +608,20 @@ internal fun NavHostController.navigateToTab(route: Route) {
     }
 }
 
-/** Resolves primary tabs and Library sections; Search and Settings open over the current page. */
+/** Resolves primary tabs (Home, Saved, Settings) and pushed screens (Boards, Search). */
 internal fun NavHostController.openDestination(
     destination: NextDestination,
     memory: LibraryMemory? = null,
 ) {
     when (destination) {
         NextDestination.FEED -> navigateToTab(Route.NextFeed)
-        NextDestination.SEARCH -> navigateToTab(Route.Search)
-        NextDestination.BOARDS -> navigateToTab(Route.BoardGallery)
+        NextDestination.SEARCH -> navigate(Route.Search) { launchSingleTop = true }
+        NextDestination.BOARDS -> navigate(Route.BoardGallery) { launchSingleTop = true }
         NextDestination.LIBRARY -> openLibrary(memory?.section ?: LibrarySection.DEFAULT, memory)
         NextDestination.SAVED -> openLibrary(LibrarySection.SAVED, memory)
         NextDestination.WATCHED -> openLibrary(LibrarySection.WATCHED, memory)
         NextDestination.DOWNLOADS -> openLibrary(LibrarySection.DOWNLOADS, memory)
-        NextDestination.SETTINGS -> navigate(Route.Settings)
+        NextDestination.SETTINGS -> navigateToTab(Route.Settings)
     }
 }
 

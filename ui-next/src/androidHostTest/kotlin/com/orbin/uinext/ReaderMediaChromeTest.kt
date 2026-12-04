@@ -91,8 +91,8 @@ class ReaderMediaChromeTest {
             0.1f,
         )
         val pixels = compose.onNodeWithTag(ReaderMediaToolbarTags.BAR).captureToImage().toPixelMap()
-        assertEquals("The header starts with a seventy percent black shade", 0.3f, pixels[0, 0].red, 0.01f)
-        assertTrue("The header fades into the media", pixels[0, pixels.height - 1].red > 0.98f)
+        assertEquals("The header uses a flat seventy percent black shade", 0.3f, pixels[0, 0].red, 0.01f)
+        assertEquals("The header stays flat without a gradient fade", 0.3f, pixels[0, pixels.height - 1].red, 0.01f)
         listOf("Close", "Unmute", "Save", "More").forEach {
             compose.onNodeWithContentDescription(it).performClick()
         }

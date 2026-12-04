@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,10 +41,11 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.orbin.core.designsystem.theme.OrbinDesignTokens
 
 /**
- * Sync for Reddit Material 3 Expressive scaffold shared across all Android screens
- * (Posts, Boards, Search, Saved/Library, Downloads, Board Catalog, and Settings).
+ * Orbin flat scaffold shared across Android screens
+ * (Home, Saved, Downloads, Board Catalog, and Settings).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,36 +83,43 @@ fun SyncScaffold(
         Scaffold(
             modifier = Modifier.weight(1f).then(bars.modifier),
             topBar = {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = title,
-                            maxLines = if (expandedToolbar) 2 else 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    },
-                    navigationIcon = {
-                        if (onBack != null) {
-                            IconButton(
-                                onClick = onBack,
-                                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = "Back",
-                                )
+                Column {
+                    TopAppBar(
+                        title = {
+                            Text(
+                                text = title,
+                                maxLines = if (expandedToolbar) 2 else 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        },
+                        navigationIcon = {
+                            if (onBack != null) {
+                                IconButton(
+                                    onClick = onBack,
+                                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                        contentDescription = "Back",
+                                    )
+                                }
                             }
-                        }
-                    },
-                    actions = actions,
-                    scrollBehavior = bars.topBar,
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            titleContentColor = MaterialTheme.colorScheme.onSurface,
-                        ),
-                )
+                        },
+                        actions = actions,
+                        scrollBehavior = bars.topBar,
+                        colors =
+                            TopAppBarDefaults.topAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.background,
+                                scrolledContainerColor = MaterialTheme.colorScheme.background,
+                                titleContentColor = MaterialTheme.colorScheme.onBackground,
+                            ),
+                    )
+                    HorizontalDivider(
+                        thickness = OrbinDesignTokens.HAIRLINE.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
             },
             bottomBar = {
                 AnimatedVisibility(
@@ -143,7 +153,7 @@ fun SyncScaffold(
 }
 
 /**
- * Sync for Reddit Material 3 overflow menu button for top app bar actions.
+ * Orbin overflow menu button for top app bar actions.
  */
 @Composable
 fun SyncOverflowMenuButton(

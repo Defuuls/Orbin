@@ -6,8 +6,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 
@@ -28,28 +26,9 @@ fun OrbinLogoMark(modifier: Modifier = Modifier) {
             cornerRadius = CornerRadius(w * LOGO_CORNER_RATIO, h * LOGO_CORNER_RATIO),
         )
 
-        val chevronBrush =
-            Brush.linearGradient(
-                colorStops =
-                    arrayOf(
-                        0f to LogoElectricIndigo,
-                        CHEVRON_MID_STOP to LogoElectricBlue,
-                        1f to LogoElectricCyan,
-                    ),
-                start = Offset(CHEVRON_START_X * sx, CHEVRON_TOP_Y * sy),
-                end = Offset(CHEVRON_END_X * sx, CHEVRON_BOTTOM_Y * sy),
-            )
-
-        val sparkBrush =
-            Brush.linearGradient(
-                colors = listOf(LogoSparkBlue, LogoSparkCyan),
-                start = Offset(SPARK_START_X * sx, SPARK_TOP_Y * sy),
-                end = Offset(SPARK_END_X * sx, SPARK_BOTTOM_Y * sy),
-            )
-
-        drawPath(path = leftChevronPath(sx, sy), brush = chevronBrush)
-        drawPath(path = rightChevronPath(sx, sy), brush = chevronBrush)
-        drawPath(path = sparkPath(sx, sy), brush = sparkBrush)
+        drawPath(path = leftChevronPath(sx, sy), color = LogoElectricBlue)
+        drawPath(path = rightChevronPath(sx, sy), color = LogoElectricBlue)
+        drawPath(path = sparkPath(sx, sy), color = LogoSparkCyan)
     }
 }
 
@@ -95,19 +74,7 @@ private fun sparkPath(
 
 private const val LOGO_CANVAS_SIZE = 1024f
 private const val LOGO_CORNER_RATIO = 0.22f
-private const val CHEVRON_MID_STOP = 0.55f
-private const val CHEVRON_START_X = 192f
-private const val CHEVRON_TOP_Y = 262f
-private const val CHEVRON_END_X = 674f
-private const val CHEVRON_BOTTOM_Y = 762f
-private const val SPARK_START_X = 652f
-private const val SPARK_TOP_Y = 384f
-private const val SPARK_END_X = 832f
-private const val SPARK_BOTTOM_Y = 640f
 
 private val LogoMidnightNavy = Color(0xFF0B1021)
-private val LogoElectricIndigo = Color(0xFF5B5BFF)
 private val LogoElectricBlue = Color(0xFF229BFF)
-private val LogoElectricCyan = Color(0xFF00D4FF)
-private val LogoSparkBlue = Color(0xFF38BDF8)
 private val LogoSparkCyan = Color(0xFF67E8F9)

@@ -3,10 +3,8 @@ import SwiftUI
 import UIKit
 
 enum NativeTab: String, CaseIterable, Identifiable {
-    case posts = "Posts"
-    case boards = "Boards"
-    case library = "Library"
-    case search = "Search"
+    case home = "Home"
+    case saved = "Saved"
     case settings = "Settings"
 
     var id: String { rawValue }
@@ -14,10 +12,8 @@ enum NativeTab: String, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
-        case .posts: return "doc.plaintext"
-        case .boards: return "list.bullet.rectangle"
-        case .library: return "bookmark"
-        case .search: return "magnifyingglass"
+        case .home: return "house"
+        case .saved: return "bookmark"
         case .settings: return "gearshape"
         }
     }
@@ -25,15 +21,16 @@ enum NativeTab: String, CaseIterable, Identifiable {
 
 enum NativeLibrarySection: String, CaseIterable, Identifiable {
     case watched = "Watched"
-    case saved = "Saved"
+    case saved = "Saved threads"
+    case downloads = "Downloads"
     case history = "History"
     var id: String { rawValue }
 
-    /// The shared Library section this tab shows.
     var kind: NativeLibraryKind {
         switch self {
         case .watched: return .watched
         case .saved: return .saved
+        case .downloads: return .downloads
         case .history: return .history
         }
     }
@@ -109,12 +106,21 @@ private enum NativeHiddenThreadsStore {
     }
 }
 
-/// Native SwiftUI 5-tab reader shell for Orbin on iOS, backed by `NativeReaderController`.
+/// Native SwiftUI 3-tab flat reader shell for Orbin on iOS (`Home`, `Saved`, `Settings`).
 struct NativeRootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var systemColorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
     @State private var selectedThreadId: String?
-    @State private var selectedTab: NativeTab = .posts
+    @State private var selectedTab: NativeTab = .home
+    @State private var scrollToTopTrigger: Int = 0
     @State private var showJumpBar: Bool = false
+    @State private var showSearchSheet: Bool = false
+    @State private var showBoardOverrideSheet: Bool = false
+    @State private var showOnboarding: Bool = false
+    @State private var mediaOnly: Bool = false
+
     @State private var activeBoardTitle: String = "Home"
     @State private var activeProviderId: String?
     @State private var activeBoardCode: String?
@@ -125,11 +131,11 @@ struct NativeRootView: View {
     @State private var boardsLoading: Bool = false
     @State private var boardsFailure: String?
     @State private var libraryPosts: [NativeFeedPost] = []
+    @State private var watchedUnreadCount: Int = 0
     @State private var searchQuery: String = ""
     @State private var showAll: Bool = false
-    // Bumped when the shared swipe, back or launch settings change, so views read them again.
     @State private var gestureRevision: Int = 0
-    // Kept across launches in the app's own defaults; the shared settings store has no rows for these yet.
+
     @AppStorage("orbin.native.commentTheme") private var commentThemeId: String = NativeCommentTheme.rainbow.id
     @AppStorage("orbin.native.compactMode") private var compactMode: Bool = false
     @AppStorage("orbin.native.largeCards") private var largeCards: Bool = false
@@ -137,12 +143,37 @@ struct NativeRootView: View {
     @State private var sortOrder: NativeSortOrder = .recent
     @State private var librarySection: NativeLibrarySection = .watched
     @AppStorage("orbin.native.textSize") private var textSize: String = "Normal"
-    @AppStorage("orbin.native.appIcon") private var appIcon: String = "Default"
     @State private var themeModeName: String = "SYSTEM"
     @State private var amoledEnabled: Bool = false
-    @State private var accentThemeName: String = "ORBIN"
     @State private var didStartInitialLoad: Bool = false
     @State private var cachedVisiblePosts: [NativeFeedPost] = []
+    @State private var flatSettings: NativeFlatSettings = NativeFlatSettings(
+        themeMode: "SYSTEM",
+        amoled: false,
+        accentTheme: "ORBIN",
+        snapToCards: true,
+        flingSkipsCards: true,
+        snapAnimationSpeed: 1.0,
+        nsfwMode: "BLUR",
+        dimOverlayLevel: 0.0,
+        roundedCorners: true,
+        reduceMotionMode: -1,
+        cardImageSharePercent: 55,
+        stickyThreadsMode: "SHOW",
+        autoCollapseDepth: 0,
+        watchedArchiveDays: 7,
+        historyRetentionDays: 30,
+        sunsetSunriseTheme: false,
+        accentStrength: "STANDARD",
+        developerOverlay: false,
+        onboardingCompleted: true,
+        startMuted: true,
+        loopVideos: true,
+        autoplay: true,
+        coverViolentMedia: true,
+        strictDohEnabled: false,
+        openLinksInApp: true
+    )
 
     private var nativeColorScheme: ColorScheme? {
         switch themeModeName {
@@ -152,18 +183,23 @@ struct NativeRootView: View {
         }
     }
 
-    private var nativeAccentColor: Color {
-        switch accentThemeName {
-        case "CYAN": return .cyan
-        case "BLUE": return .blue
-        case "INDIGO": return .indigo
-        case "VIOLET", "PURPLE": return .purple
-        case "FUCHSIA", "PINK", "ROSE": return .pink
-        case "RED": return .red
-        case "AMBER": return .orange
-        case "LIME", "GREEN", "EMERALD": return .green
-        case "TEAL": return .teal
-        default: return .accentColor
+    private var resolvedDark: Bool {
+        switch themeModeName {
+        case "LIGHT": return false
+        case "DARK": return true
+        default: return systemColorScheme == .dark
+        }
+    }
+
+    private var palette: OrbinFlatPalette {
+        OrbinFlatPalette.resolve(dark: resolvedDark, amoled: amoledEnabled)
+    }
+
+    private var effectiveReduceMotion: Bool {
+        switch flatSettings.reduceMotionMode {
+        case 0: return false
+        case 1: return true
+        default: return systemReduceMotion
         }
     }
 
@@ -189,7 +225,10 @@ struct NativeRootView: View {
     }
 
     private func recomputeVisiblePosts() {
-        let base = feedPosts.filter { !$0.isHidden }
+        var base = feedPosts.filter { !$0.isHidden }
+        if mediaOnly {
+            base = base.filter { $0.fileCount > 0 || $0.thumbnailUrl != nil }
+        }
         switch sortOrder {
         case .recent:
             cachedVisiblePosts = base
@@ -210,25 +249,44 @@ struct NativeRootView: View {
     }
 
     var body: some View {
-        Group {
-            if horizontalSizeClass == .regular {
-                ipadLayout
-            } else {
-                phoneLayout
+        ZStack {
+            Group {
+                if horizontalSizeClass == .regular {
+                    ipadLayout
+                } else {
+                    phoneLayout
+                }
+            }
+            if flatSettings.dimOverlayLevel > 0.01 {
+                Color.black
+                    .opacity(Double(flatSettings.dimOverlayLevel))
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
             }
         }
+        .environment(\.orbinPalette, palette)
+        .environment(\.orbinRoundedCorners, flatSettings.roundedCorners)
         .preferredColorScheme(nativeColorScheme)
-        .tint(nativeAccentColor)
+        .tint(palette.accentFill)
         .modifier(OptionalDynamicTypeSize(size: nativeDynamicTypeSize))
         .background { keyboardShortcuts }
         .onAppear {
             guard !didStartInitialLoad else { return }
             didStartInitialLoad = true
-            NativeSettingsController.shared.observeAppearance { theme, amoled, accent in
+            NativeSettingsController.shared.observeAppearance { theme, amoled, _ in
                 DispatchQueue.main.async {
                     themeModeName = theme
                     amoledEnabled = amoled.boolValue
-                    accentThemeName = accent
+                }
+            }
+            NativeSettingsController.shared.observeFlatSettings { updated in
+                DispatchQueue.main.async {
+                    flatSettings = updated
+                    themeModeName = updated.themeMode
+                    amoledEnabled = updated.amoled
+                    if !updated.onboardingCompleted {
+                        showOnboarding = true
+                    }
                 }
             }
             NativeSettingsController.shared.observeDisplay { compact, large, commentTheme, size in
@@ -241,9 +299,13 @@ struct NativeRootView: View {
                     if textSize != size { textSize = size }
                 }
             }
+            _ = NativeReaderController.shared.observeWatchedUnreadCount { count in
+                watchedUnreadCount = Int(count)
+            }
             loadInitialData()
         }
         .onChange(of: sortOrder) { _ in recomputeVisiblePosts() }
+        .onChange(of: mediaOnly) { _ in recomputeVisiblePosts() }
         .onChange(of: feedPosts) { _ in recomputeVisiblePosts() }
         .onChange(of: hiddenThreadIds) { _ in recomputeVisiblePosts() }
         .onChange(of: compactMode) { _ in persistDisplayPreferences() }
@@ -259,42 +321,71 @@ struct NativeRootView: View {
                 onFavoritesChanged: { syncFavorites() }
             )
             .presentationDetents([.medium, .large])
+            .environment(\.orbinPalette, palette)
+        }
+        .sheet(isPresented: $showSearchSheet) {
+            NavigationStack {
+                searchView(selectedThreadId: horizontalSizeClass == .regular ? $selectedThreadId : nil)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showSearchSheet = false }
+                        }
+                    }
+            }
+            .environment(\.orbinPalette, palette)
+        }
+        .sheet(isPresented: $showBoardOverrideSheet) {
+            if let provider = activeProviderId, let code = activeBoardCode {
+                NativeBoardOverrideSheet(providerId: provider, boardCode: code)
+                    .environment(\.orbinPalette, palette)
+            }
+        }
+        .fullScreenCover(isPresented: $showOnboarding) {
+            NativeOnboardingView(
+                boards: boards,
+                onToggleFavorite: { board in
+                    setBoardFavorite(board, favorite: !board.isFavorite)
+                },
+                onComplete: {
+                    showOnboarding = false
+                    refreshFeed()
+                }
+            )
+            .environment(\.orbinPalette, palette)
         }
     }
 
+    private var phoneTabSelection: Binding<NativeTab> {
+        Binding(
+            get: { selectedTab },
+            set: { next in
+                if next == selectedTab {
+                    scrollToTopTrigger += 1
+                } else {
+                    selectedTab = next
+                }
+            }
+        )
+    }
+
     private var phoneLayout: some View {
-        TabView(selection: $selectedTab) {
+        TabView(selection: phoneTabSelection) {
             NavigationStack {
                 postsFeedView(selectedThreadId: nil)
             }
             .tabItem {
-                Label(NativeTab.posts.title, systemImage: NativeTab.posts.icon)
+                Label(NativeTab.home.title, systemImage: NativeTab.home.icon)
             }
-            .tag(NativeTab.posts)
+            .tag(NativeTab.home)
 
             NavigationStack {
-                boardsView
+                savedHubView(selectedThreadId: nil)
             }
             .tabItem {
-                Label(NativeTab.boards.title, systemImage: NativeTab.boards.icon)
+                Label(NativeTab.saved.title, systemImage: NativeTab.saved.icon)
             }
-            .tag(NativeTab.boards)
-
-            NavigationStack {
-                libraryView(selectedThreadId: nil)
-            }
-            .tabItem {
-                Label(NativeTab.library.title, systemImage: NativeTab.library.icon)
-            }
-            .tag(NativeTab.library)
-
-            NavigationStack {
-                searchView(selectedThreadId: nil)
-            }
-            .tabItem {
-                Label(NativeTab.search.title, systemImage: NativeTab.search.icon)
-            }
-            .tag(NativeTab.search)
+            .badge(watchedUnreadCount > 0 ? watchedUnreadCount : 0)
+            .tag(NativeTab.saved)
 
             NavigationStack {
                 settingsView
@@ -312,24 +403,36 @@ struct NativeRootView: View {
                 NativeTab.allCases,
                 selection: Binding<NativeTab?>(
                     get: { selectedTab },
-                    set: { if let tab = $0 { selectedTab = tab } }
+                    set: {
+                        if let tab = $0 {
+                            if tab == selectedTab { scrollToTopTrigger += 1 }
+                            selectedTab = tab
+                        }
+                    }
                 )
             ) { tab in
-                Label(tab.title, systemImage: tab.icon)
-                    .tag(tab)
+                HStack {
+                    Label(tab.title, systemImage: tab.icon)
+                    Spacer()
+                    if tab == .saved && watchedUnreadCount > 0 {
+                        Text("\(watchedUnreadCount)")
+                            .font(.caption2.weight(.bold).monospacedDigit())
+                            .foregroundStyle(palette.onAccent)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(palette.accentFill))
+                    }
+                }
+                .tag(tab)
             }
             .navigationTitle("Orbin")
             .listStyle(.sidebar)
         } content: {
             switch selectedTab {
-            case .posts:
+            case .home:
                 postsFeedView(selectedThreadId: $selectedThreadId)
-            case .boards:
-                boardsView
-            case .library:
-                libraryView(selectedThreadId: $selectedThreadId)
-            case .search:
-                searchView(selectedThreadId: $selectedThreadId)
+            case .saved:
+                savedHubView(selectedThreadId: $selectedThreadId)
             case .settings:
                 NavigationStack {
                     settingsView
@@ -351,11 +454,13 @@ struct NativeRootView: View {
                 VStack(spacing: 12) {
                     Image(systemName: "bubble.left.and.bubble.right")
                         .font(.system(size: 48))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.textSecondary)
                     Text("Select a thread to view discussion")
                         .font(.title3.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.textSecondary)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(palette.background)
             }
         }
     }
@@ -363,13 +468,22 @@ struct NativeRootView: View {
     private func postsFeedView(selectedThreadId: Binding<String?>?) -> some View {
         NativeFeedListView(
             boardTitle: activeBoardTitle,
+            hasActiveBoard: activeProviderId != nil && activeBoardCode != nil,
             posts: cachedVisiblePosts,
             isFavoriteBoard: activeBoardIsFavorite,
             commentTheme: commentTheme,
             compactMode: $compactMode,
             sortOrder: $sortOrder,
+            mediaOnly: $mediaOnly,
+            scrollToTopTrigger: scrollToTopTrigger,
+            snapToCards: flatSettings.snapToCards,
+            flingSkipsCards: flatSettings.flingSkipsCards,
+            reduceMotion: effectiveReduceMotion,
+            cardImageSharePercent: Int(flatSettings.cardImageSharePercent),
             selectedPostId: selectedThreadId,
             onTapTitle: { showJumpBar = true },
+            onOpenSearch: { showSearchSheet = true },
+            onOpenBoardOverride: { showBoardOverrideSheet = true },
             onRefresh: { refreshFeed() },
             loading: feedLoading,
             failure: feedFailure,
@@ -391,70 +505,25 @@ struct NativeRootView: View {
         }
     }
 
-    private var boardsView: some View {
-        List {
-            let favoriteBoards = boards.filter { $0.isFavorite }
-            if !favoriteBoards.isEmpty {
-                Section("Favorites") {
-                    ForEach(favoriteBoards) { board in
-                        nativeBoardRow(board)
-                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                Button {
-                                    setBoardFavorite(board, favorite: false)
-                                } label: {
-                                    Label("Unfavorite", systemImage: "star.slash")
-                                }
-                                .tint(.orange)
-                            }
-                    }
-                }
-            }
-            Section("All Boards") {
-                ForEach(boards) { board in
-                    nativeBoardRow(board)
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            Button {
-                                setBoardFavorite(board, favorite: !board.isFavorite)
-                            } label: {
-                                Label(
-                                    board.isFavorite ? "Unfavorite" : "Favorite",
-                                    systemImage: board.isFavorite ? "star.slash" : "star"
-                                )
-                            }
-                            .tint(board.isFavorite ? .orange : .yellow)
-                        }
-                }
-            }
-        }
-        .listStyle(.insetGrouped)
-        .overlay {
-            if boards.isEmpty {
-                NativeLoadStatus(
-                    loading: boardsLoading,
-                    failure: boardsFailure,
-                    empty: "No boards to show.",
-                    retry: loadBoardList
-                )
-            }
-        }
-        .refreshable { loadBoardList() }
-        .navigationTitle("Boards")
-    }
-
-    private func libraryView(selectedThreadId: Binding<String?>?) -> some View {
+    private func savedHubView(selectedThreadId: Binding<String?>?) -> some View {
         VStack(spacing: 0) {
             Picker("Section", selection: $librarySection) {
                 ForEach(NativeLibrarySection.allCases) { section in
-                    Text(section.rawValue).tag(section)
+                    if section == .watched && watchedUnreadCount > 0 {
+                        Text("Watched (\(watchedUnreadCount))").tag(section)
+                    } else {
+                        Text(section.rawValue).tag(section)
+                    }
                 }
             }
             .pickerStyle(.segmented)
             .padding(.horizontal)
             .padding(.vertical, 8)
+            .background(palette.raised)
 
             List(libraryPosts) { post in
                 Group {
-                    if let selected = selectedThreadId {
+                    if let selected = selectedThreadId, librarySection != .downloads {
                         Button {
                             selected.wrappedValue = post.id
                         } label: {
@@ -463,8 +532,11 @@ struct NativeRootView: View {
                         .buttonStyle(.plain)
                         .listRowBackground(
                             selected.wrappedValue == post.id ?
-                                Color.accentColor.opacity(0.12) : Color.clear
+                                palette.accentFill.opacity(0.15) : palette.card
                         )
+                    } else if librarySection == .downloads {
+                        libraryRowContent(post: post)
+                            .listRowBackground(palette.card)
                     } else {
                         NavigationLink {
                             NativeThreadView(
@@ -478,6 +550,7 @@ struct NativeRootView: View {
                         } label: {
                             libraryRowContent(post: post)
                         }
+                        .listRowBackground(palette.card)
                     }
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -508,6 +581,8 @@ struct NativeRootView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(palette.background)
         }
         .overlay {
             if libraryPosts.isEmpty {
@@ -516,10 +591,9 @@ struct NativeRootView: View {
         }
         .onAppear { loadLibrary() }
         .onChange(of: librarySection) { _ in loadLibrary() }
-        .navigationTitle("Library")
+        .navigationTitle("Saved")
     }
 
-    /// Library comes from bookmarks and history on the device, so it shows even when sites don't load.
     private func loadLibrary() {
         NativeReaderController.shared.loadLibrary(section: librarySection.kind) { records in
             DispatchQueue.main.async {
@@ -533,21 +607,31 @@ struct NativeRootView: View {
             HStack {
                 Text("/\(post.boardCode)/ · \(post.siteLabel)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary)
                 Spacer()
+                if post.isUnread {
+                    Text("NEW")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(palette.onAccent)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(palette.accentFill))
+                }
                 if post.isWatched {
                     Image(systemName: "eye.fill")
                         .font(.caption2)
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(palette.accent)
                 }
                 if post.isSaved {
                     Image(systemName: "bookmark.fill")
                         .font(.caption2)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(palette.accent)
                 }
             }
             Text(post.title)
                 .font(.body.weight(.medium))
+                .foregroundStyle(palette.text)
+                .lineLimit(2)
         }
     }
 
@@ -562,14 +646,12 @@ struct NativeRootView: View {
             if let selected = selectedThreadId {
                 Button {
                     selected.wrappedValue = post.id
+                    showSearchSheet = false
                 } label: {
                     libraryRowContent(post: post)
                 }
                 .buttonStyle(.plain)
-                .listRowBackground(
-                    selected.wrappedValue == post.id ?
-                        Color.accentColor.opacity(0.12) : Color.clear
-                )
+                .listRowBackground(palette.card)
             } else {
                 NavigationLink {
                     NativeThreadView(
@@ -583,8 +665,11 @@ struct NativeRootView: View {
                 } label: {
                     libraryRowContent(post: post)
                 }
+                .listRowBackground(palette.card)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(palette.background)
         .overlay {
             if matches.isEmpty {
                 NativeLoadStatus(
@@ -595,15 +680,17 @@ struct NativeRootView: View {
                 )
             }
         }
-        .searchable(text: $searchQuery, prompt: "Search loaded threads…")
+        .searchable(text: $searchQuery, prompt: "Search loaded threads\u{2026}")
         .navigationTitle("Search")
     }
 
     private var settingsView: some View {
-        NativeSettingsView(
+        NativeFlatSettingsView(
             revision: gestureRevision,
             commentTheme: commentThemeBinding,
-            compactMode: $compactMode
+            compactMode: $compactMode,
+            flatSettings: $flatSettings,
+            onOpenOnboarding: { showOnboarding = true }
         )
     }
 
@@ -615,6 +702,10 @@ struct NativeRootView: View {
                 .keyboardShortcut("k", modifiers: [])
             Button("Refresh Feed") { refreshFeed() }
                 .keyboardShortcut("r", modifiers: .command)
+            Button("Find in Thread") {
+                NotificationCenter.default.post(name: NSNotification.Name("OrbinFindInThread"), object: nil)
+            }
+            .keyboardShortcut("f", modifiers: .command)
             Button("Close Thread") { selectedThreadId = nil }
                 .keyboardShortcut(.escape, modifiers: [])
         }
@@ -649,7 +740,6 @@ struct NativeRootView: View {
         return boards.first { $0.providerId == provider && $0.code == code }?.isFavorite ?? false
     }
 
-    /// Favorites from inside a board: the star in the board's toolbar.
     private func toggleActiveFavorite() {
         guard let provider = activeProviderId, let code = activeBoardCode else { return }
         let favorite = !(activeBoardIsFavorite ?? false)
@@ -676,7 +766,6 @@ struct NativeRootView: View {
         }
     }
 
-    /// Opens a Jump Bar row: Home, All, a listed board or a typed board code.
     private func selectEntry(_ entry: NativeJumpEntry) {
         switch entry.kind {
         case "home":
@@ -702,7 +791,6 @@ struct NativeRootView: View {
             DispatchQueue.main.async { gestureRevision += 1 }
         }
         loadBoardList()
-        // The default board on launch, from the shared settings.
         NativeJumpController.shared.loadLaunchTarget { target in
             DispatchQueue.main.async {
                 switch target.kind {
@@ -722,7 +810,6 @@ struct NativeRootView: View {
         }
     }
 
-    /// Loads the boards as each site answers; a failure shows its reason instead of an empty list.
     private func loadBoardList() {
         boardsLoading = true
         NativeReaderController.shared.loadBoards { records, loading, failure in
@@ -764,10 +851,6 @@ struct NativeRootView: View {
         )
     }
 
-    private func selectBoard(_ board: NativeBoardItem) {
-        showFeed(title: "/\(board.code)/", providerId: board.providerId, code: board.code, all: false)
-    }
-
     private func refreshFeed() {
         feedLoading = true
         feedFailure = nil
@@ -790,7 +873,6 @@ struct NativeRootView: View {
         }
     }
 
-    /// Runs a swipe or context-menu action on a feed post. Every action is read-only.
     private func executePostAction(postId: String, action: String) {
         guard let idx = feedPosts.firstIndex(where: { $0.id == postId }) else { return }
         let post = feedPosts[idx]
@@ -813,7 +895,6 @@ struct NativeRootView: View {
             )
         case "HIDE", "COLLAPSE":
             feedPosts[idx].isHidden = true
-            // Newest last; the oldest fall off so the stored list stays small.
             hiddenThreadIds = (Array(hiddenThreadIds.split(separator: "\n").map(String.init)) + [post.id])
                 .suffix(500)
                 .joined(separator: "\n")
@@ -835,33 +916,6 @@ struct NativeRootView: View {
             return
         }
         NativeReaderBridge.shared.triggerActionCommittedHaptic()
-    }
-
-    @ViewBuilder
-    private func nativeBoardRow(_ board: NativeBoardItem) -> some View {
-        Button {
-            selectBoard(board)
-            selectedTab = .posts
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "number.circle.fill")
-                    .font(.title2)
-                    .foregroundStyle(Color.accentColor)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("/\(board.code)/ — \(board.title)")
-                        .font(.body.weight(.medium))
-                    Text(board.siteLabel)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                if board.isFavorite {
-                    Image(systemName: "star.fill")
-                        .foregroundStyle(.yellow)
-                }
-            }
-        }
-        .foregroundStyle(.primary)
     }
 }
 
@@ -889,14 +943,22 @@ enum NativeFeedDisplayMode: String, CaseIterable {
 
 private struct NativeFeedListView: View {
     let boardTitle: String
+    let hasActiveBoard: Bool
     let posts: [NativeFeedPost]
-    /// Nil on Home and All; whether the open board is a favorite otherwise.
     let isFavoriteBoard: Bool?
     let commentTheme: NativeCommentTheme
     @Binding var compactMode: Bool
     @Binding var sortOrder: NativeSortOrder
+    @Binding var mediaOnly: Bool
+    let scrollToTopTrigger: Int
+    let snapToCards: Bool
+    let flingSkipsCards: Bool
+    let reduceMotion: Bool
+    let cardImageSharePercent: Int
     var selectedPostId: Binding<String?>? = nil
     let onTapTitle: () -> Void
+    let onOpenSearch: () -> Void
+    let onOpenBoardOverride: () -> Void
     let onRefresh: () -> Void
     var loading: Bool = false
     var failure: String? = nil
@@ -904,13 +966,15 @@ private struct NativeFeedListView: View {
     let onExecuteAction: (String, NativeGestureAction) -> Void
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.orbinPalette) private var palette
+    @Environment(\.orbinRoundedCorners) private var roundedCorners
     @AppStorage("orbin.native.largeCards") private var largeCards: Bool = false
     @AppStorage("orbin.native.feedDisplayMode") private var displayModeRaw: String = ""
+    @State private var activeCardIndex: Int = 0
+    @State private var viewportHeight: CGFloat = 520
 
     private var displayMode: NativeFeedDisplayMode {
-        if let mode = NativeFeedDisplayMode(rawValue: displayModeRaw) {
-            return mode
-        }
+        if let mode = NativeFeedDisplayMode(rawValue: displayModeRaw) { return mode }
         if compactMode { return .detail }
         if largeCards { return .fullCard }
         return horizontalSizeClass == .regular ? .grid : .card
@@ -923,90 +987,35 @@ private struct NativeFeedListView: View {
     }
 
     var body: some View {
-        Group {
-            if displayMode == .grid {
-                ScrollView {
-                    LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: horizontalSizeClass == .regular ? 240 : 160), spacing: 12)],
-                        spacing: 12
-                    ) {
-                        ForEach(posts) { post in
-                            gridTile(post)
-                        }
-                    }
-                    .padding(12)
-                }
-            } else if horizontalSizeClass == .regular && selectedPostId != nil {
-                ScrollView {
-                    LazyVStack(spacing: 12) {
-                        ForEach(posts) { post in
-                            Button {
-                                selectedPostId?.wrappedValue = post.id
-                            } label: {
-                                feedCard(post)
-                                    .padding(12)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                            .fill(
-                                                selectedPostId?.wrappedValue == post.id ?
-                                                    Color.accentColor.opacity(0.12) :
-                                                    Color(uiColor: .secondarySystemGroupedBackground)
-                                            )
-                                    )
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                            .stroke(
-                                                selectedPostId?.wrappedValue == post.id ?
-                                                    Color.accentColor : Color.clear,
-                                                lineWidth: 2
-                                            )
-                                    )
-                            }
-                            .buttonStyle(.plain)
-                            .contextMenu {
-                                NativeContextMenuItems(isReply: false, hasMedia: false) {
-                                    onExecuteAction(post.id, $0)
-                                }
-                            } preview: {
-                                NativeFeedPreview(post: post)
-                            }
-                        }
-                    }
-                    .padding(12)
-                }
-            } else {
-                List(posts) { post in
-                    NavigationLink {
-                        NativeThreadView(
-                            providerId: post.providerId,
-                            boardCode: post.boardCode,
-                            threadId: post.threadId,
-                            threadTitle: post.title,
-                            webUrl: post.webUrl,
-                            commentTheme: commentTheme
-                        )
-                    } label: {
-                        feedCard(post)
-                    }
-                    .modifier(NativeRowSwipe(isReply: false) { onExecuteAction(post.id, $0) })
-                    .contextMenu {
-                        NativeContextMenuItems(isReply: false, hasMedia: false) { onExecuteAction(post.id, $0) }
-                    } preview: {
-                        NativeFeedPreview(post: post)
+        ScrollViewReader { proxy in
+            GeometryReader { geo in
+                ZStack(alignment: .bottomTrailing) {
+                    feedBody(viewportHeight: geo.size.height)
+                        .onAppear { viewportHeight = geo.size.height }
+                        .onChange(of: geo.size.height) { viewportHeight = $0 }
+
+                    if snapToCards && (displayMode == .card || displayMode == .fullCard) && posts.count > 1 {
+                        OrbinIndexRail(currentIndex: activeCardIndex, totalCount: posts.count)
+                            .padding(.trailing, 16)
+                            .padding(.bottom, 16)
                     }
                 }
-                .listStyle(.plain)
+            }
+            .onChange(of: scrollToTopTrigger) { _ in
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+                    proxy.scrollTo("feed-top", anchor: .top)
+                }
             }
         }
+        .background(palette.background)
         .overlay {
             if posts.isEmpty {
                 VStack(spacing: 12) {
                     NativeLoadStatus(loading: loading, failure: failure, empty: "No threads here yet.", retry: onRefresh)
                     if !loading && failure == nil && boardTitle == "Home" {
-                        Button("Choose Boards") {
-                            onTapTitle()
-                        }
-                        .buttonStyle(.borderedProminent)
+                        Button("Choose Boards", action: onTapTitle)
+                            .buttonStyle(.borderedProminent)
+                            .tint(palette.accentFill)
                     }
                 }
             }
@@ -1016,44 +1025,76 @@ private struct NativeFeedListView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Button(action: onTapTitle) {
-                    HStack(spacing: 4) {
-                        Text(boardTitle)
-                            .font(.headline)
-                        Image(systemName: "chevron.down")
-                            .font(.caption.weight(.semibold))
+                HStack(spacing: 8) {
+                    Button(action: onTapTitle) {
+                        HStack(spacing: 4) {
+                            Text(boardTitle)
+                                .font(.headline)
+                            Image(systemName: "chevron.down")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .foregroundStyle(palette.text)
                     }
-                    .foregroundStyle(.primary)
+                    .keyboardShortcut("l", modifiers: .command)
+                    .accessibilityHint("Opens Boards")
+
+                    if hasActiveBoard {
+                        Button(action: onOpenBoardOverride) {
+                            Text("Board")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(palette.onAccent)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Capsule().fill(palette.accentFill))
+                        }
+                        .accessibilityLabel("Board settings")
+                    }
                 }
-                .keyboardShortcut("l", modifiers: .command)
-                .accessibilityHint("Opens the Jump Bar")
             }
+
             ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    mediaOnly.toggle()
+                } label: {
+                    Image(systemName: mediaOnly ? "photo.fill.on.rectangle.fill" : "photo.on.rectangle")
+                        .foregroundStyle(mediaOnly ? palette.accent : palette.text)
+                }
+                .accessibilityLabel(mediaOnly ? "Show all threads" : "Media only")
+
+                Button(action: onTapTitle) {
+                    Image(systemName: "plus.rectangle.on.folder")
+                        .foregroundStyle(palette.text)
+                }
+                .accessibilityLabel("Boards")
+
+                Button(action: onOpenSearch) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(palette.text)
+                }
+                .accessibilityLabel("Search")
+
                 if let favorite = isFavoriteBoard {
                     Button(action: onToggleFavorite) {
                         Image(systemName: favorite ? "star.fill" : "star")
-                            .foregroundStyle(favorite ? .yellow : .primary)
+                            .foregroundStyle(favorite ? palette.accent : palette.text)
                     }
                     .accessibilityLabel(favorite ? "Remove from favorites" : "Add to favorites")
                 }
+
                 Menu {
-                    ForEach(NativeSortOrder.allCases, id: \.self) { order in
-                        Button {
-                            sortOrder = order
-                        } label: {
-                            if sortOrder == order {
-                                Label(order.rawValue, systemImage: "checkmark")
-                            } else {
-                                Text(order.rawValue)
+                    Section("Sort") {
+                        ForEach(NativeSortOrder.allCases, id: \.self) { order in
+                            Button {
+                                sortOrder = order
+                            } label: {
+                                if sortOrder == order {
+                                    Label(order.rawValue, systemImage: "checkmark")
+                                } else {
+                                    Text(order.rawValue)
+                                }
                             }
                         }
                     }
-                } label: {
-                    Image(systemName: "arrow.up.arrow.down")
-                }
-                .accessibilityLabel("Sort")
-
-                Menu {
                     Section("View Mode") {
                         ForEach(NativeFeedDisplayMode.allCases, id: \.self) { mode in
                             Button {
@@ -1072,6 +1113,7 @@ private struct NativeFeedListView: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
+                        .foregroundStyle(palette.text)
                 }
                 .accessibilityLabel("More options")
             }
@@ -1079,11 +1121,109 @@ private struct NativeFeedListView: View {
     }
 
     @ViewBuilder
+    private func feedBody(viewportHeight: CGFloat) -> some View {
+        if displayMode == .grid {
+            ScrollView {
+                Color.clear.frame(height: 1).id("feed-top")
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: horizontalSizeClass == .regular ? 240 : 160), spacing: 12)],
+                    spacing: 12
+                ) {
+                    ForEach(posts) { post in
+                        gridTile(post)
+                    }
+                }
+                .padding(12)
+            }
+        } else if displayMode == .detail {
+            List {
+                Color.clear.frame(height: 1).id("feed-top").listRowBackground(Color.clear).listRowSeparator(.hidden)
+                ForEach(posts) { post in
+                    rowNavigation(for: post) {
+                        feedCard(post, cardHeight: 0)
+                    }
+                    .listRowBackground(palette.card)
+                    .modifier(NativeRowSwipe(isReply: false) { onExecuteAction(post.id, $0) })
+                    .contextMenu {
+                        NativeContextMenuItems(isReply: false, hasMedia: false) { onExecuteAction(post.id, $0) }
+                    } preview: {
+                        NativeFeedPreview(post: post)
+                    }
+                }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+        } else {
+            let cardHeight = max(320, viewportHeight - 24)
+            ScrollView {
+                LazyVStack(spacing: 12) {
+                    Color.clear.frame(height: 1).id("feed-top")
+                    ForEach(Array(posts.enumerated()), id: \.element.id) { index, post in
+                        rowNavigation(for: post) {
+                            feedCard(post, cardHeight: displayMode == .fullCard ? cardHeight : 0)
+                                .padding(12)
+                                .orbinFlatCard(isSelected: selectedPostId?.wrappedValue == post.id)
+                        }
+                        .onAppear {
+                            if !snapToCards { activeCardIndex = index }
+                        }
+                        .contextMenu {
+                            NativeContextMenuItems(isReply: false, hasMedia: false) {
+                                onExecuteAction(post.id, $0)
+                            }
+                        } preview: {
+                            NativeFeedPreview(post: post)
+                        }
+                    }
+                }
+                .padding(12)
+                .modifier(ScrollTargetLayoutIfAvailable())
+            }
+            .modifier(
+                OrbinFeedSnapModifier(
+                    enabled: snapToCards,
+                    flingSkipsCards: flingSkipsCards,
+                    cardHeight: displayMode == .fullCard ? cardHeight + 12 : 340,
+                    reduceMotion: reduceMotion,
+                    activeIndex: $activeCardIndex
+                )
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func rowNavigation<Label: View>(for post: NativeFeedPost, @ViewBuilder label: () -> Label) -> some View {
+        if let selectedPostId {
+            Button {
+                selectedPostId.wrappedValue = post.id
+            } label: {
+                label()
+            }
+            .buttonStyle(.plain)
+        } else {
+            NavigationLink {
+                NativeThreadView(
+                    providerId: post.providerId,
+                    boardCode: post.boardCode,
+                    threadId: post.threadId,
+                    threadTitle: post.title,
+                    webUrl: post.webUrl,
+                    commentTheme: commentTheme
+                )
+            } label: {
+                label()
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder
     private func gridTile(_ post: NativeFeedPost) -> some View {
+        let corner = roundedCorners ? CGFloat(NativeDesignTokens.shared.controlCorner) : 0
         let tile = VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.accentColor.opacity(0.12))
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .fill(palette.raised)
                     .frame(maxWidth: .infinity)
                     .frame(height: 124)
                     .overlay {
@@ -1092,19 +1232,21 @@ private struct NativeFeedListView: View {
                         } else {
                             Text("/\(post.boardCode)/")
                                 .font(.caption.weight(.bold))
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(palette.accent)
                         }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
                 Text("/\(post.boardCode)/")
                     .font(.caption2.weight(.bold))
+                    .foregroundStyle(palette.onAccent)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .background(Capsule().fill(palette.accentFill))
                     .padding(6)
             }
             Text(post.title)
                 .font(.subheadline.weight(.semibold))
+                .foregroundStyle(palette.text)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
             HStack(spacing: 8) {
@@ -1114,81 +1256,46 @@ private struct NativeFeedListView: View {
                 if post.isUnread { NativeUnreadDot() }
             }
             .font(.caption2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(palette.textSecondary)
         }
         .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(
-                    selectedPostId?.wrappedValue == post.id ?
-                        Color.accentColor.opacity(0.12) :
-                        Color(uiColor: .secondarySystemGroupedBackground)
-                )
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(
-                    selectedPostId?.wrappedValue == post.id ? Color.accentColor : Color.clear,
-                    lineWidth: 2
-                )
-        )
+        .orbinFlatCard(isSelected: selectedPostId?.wrappedValue == post.id)
 
-        Group {
-            if let selectedPostId {
-                Button {
-                    selectedPostId.wrappedValue = post.id
-                } label: {
-                    tile
+        rowNavigation(for: post) { tile }
+            .contextMenu {
+                NativeContextMenuItems(isReply: false, hasMedia: false) {
+                    onExecuteAction(post.id, $0)
                 }
-                .buttonStyle(.plain)
-            } else {
-                NavigationLink {
-                    NativeThreadView(
-                        providerId: post.providerId,
-                        boardCode: post.boardCode,
-                        threadId: post.threadId,
-                        threadTitle: post.title,
-                        webUrl: post.webUrl,
-                        commentTheme: commentTheme
-                    )
-                } label: {
-                    tile
-                }
-                .buttonStyle(.plain)
+            } preview: {
+                NativeFeedPreview(post: post)
             }
-        }
-        .contextMenu {
-            NativeContextMenuItems(isReply: false, hasMedia: false) {
-                onExecuteAction(post.id, $0)
-            }
-        } preview: {
-            NativeFeedPreview(post: post)
-        }
     }
 
     @ViewBuilder
-    private func feedCard(_ post: NativeFeedPost) -> some View {
+    private func feedCard(_ post: NativeFeedPost, cardHeight: CGFloat) -> some View {
+        let corner = roundedCorners ? CGFloat(NativeDesignTokens.shared.cardCorner) : 0
         switch displayMode {
         case .detail:
             HStack(alignment: .top, spacing: 10) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.accentColor.opacity(0.14))
+                RoundedRectangle(cornerRadius: roundedCorners ? 8 : 0, style: .continuous)
+                    .fill(palette.raised)
                     .frame(width: 56, height: 56)
                     .overlay {
                         Text("/\(post.boardCode)/")
                             .font(.caption2.weight(.bold))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(palette.accent)
                     }
                     .overlay { NativeFeedThumbnail(url: post.thumbnailUrl) }
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: roundedCorners ? 8 : 0, style: .continuous))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(post.title)
                         .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.text)
                         .lineLimit(2)
                     if !post.excerpt.isEmpty {
                         Text(post.excerpt)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.textSecondary)
                             .lineLimit(2)
                     }
                     HStack(spacing: 8) {
@@ -1200,357 +1307,99 @@ private struct NativeFeedListView: View {
                         Text(post.timeLabel)
                     }
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary)
                 }
             }
             .padding(.vertical, 2)
         case .card, .fullCard, .grid:
-            let isFullCard = (displayMode == .fullCard)
+            let isFullCard = (displayMode == .fullCard && cardHeight > 0)
+            let mediaHeight = isFullCard
+                ? max(140, cardHeight * CGFloat(cardImageSharePercent) / 100.0)
+                : 180
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     Text("/\(post.boardCode)/")
                         .font(.caption.weight(.bold))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(Color.accentColor.opacity(0.14)))
-                        .foregroundStyle(Color.accentColor)
+                        .background(Capsule().fill(palette.accentFill))
+                        .foregroundStyle(palette.onAccent)
                     Text("· \(post.siteLabel)")
                         .font(.caption)
                         .lineLimit(1)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.textSecondary)
                     Spacer()
                     if post.isUnread { NativeUnreadDot() }
                     Text(post.timeLabel)
                         .font(.caption2)
                         .lineLimit(1)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(palette.textSecondary)
                 }
                 Text(post.title)
                     .font(.body.weight(.semibold))
-                    .lineLimit(isFullCard ? 5 : 3)
+                    .foregroundStyle(palette.text)
+                    .lineLimit(isFullCard ? 4 : 3)
                 if post.thumbnailUrl != nil {
                     NativeFeedThumbnail(url: post.thumbnailUrl)
                         .frame(maxWidth: .infinity)
-                        .frame(height: isFullCard ? 280 : 180)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .frame(height: mediaHeight)
+                        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
                 }
                 if !post.excerpt.isEmpty {
-                    Text(post.excerpt)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(isFullCard ? 5 : 2)
+                    if isFullCard {
+                        ScrollView(.vertical, showsIndicators: true) {
+                            Text(post.excerpt)
+                                .font(.subheadline)
+                                .foregroundStyle(palette.textSecondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .frame(maxHeight: 110)
+                    } else {
+                        Text(post.excerpt)
+                            .font(.subheadline)
+                            .foregroundStyle(palette.textSecondary)
+                            .lineLimit(2)
+                    }
                 }
                 HStack(spacing: 16) {
                     Label("\(post.replyCount)", systemImage: "bubble.right")
                     Label("\(post.fileCount)", systemImage: "photo")
                     Spacer()
                     Image(systemName: post.isSaved ? "bookmark.fill" : "bookmark")
-                        .foregroundStyle(post.isSaved ? .orange : .secondary)
+                        .foregroundStyle(post.isSaved ? palette.accent : palette.textSecondary)
                         .accessibilityLabel(post.isSaved ? "Saved" : "")
                         .accessibilityHidden(!post.isSaved)
                     Image(systemName: post.isWatched ? "eye.fill" : "eye")
-                        .foregroundStyle(post.isWatched ? Color.accentColor : .secondary)
+                        .foregroundStyle(post.isWatched ? palette.accent : palette.textSecondary)
                         .accessibilityLabel(post.isWatched ? "Watched" : "")
                         .accessibilityHidden(!post.isWatched)
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.textSecondary)
             }
-            .padding(.vertical, 6)
+            .frame(minHeight: isFullCard ? cardHeight - 24 : nil, alignment: .top)
         }
     }
 }
 
-private struct NativeSettingsView: View {
-    /// Changes whenever the shared gesture settings do, so the rows below read them again.
-    let revision: Int
-    @Binding var commentTheme: NativeCommentTheme
-    @Binding var compactMode: Bool
-    @AppStorage("orbin.native.largeCards") private var largeCards: Bool = false
-    @AppStorage("orbin.native.textSize") private var textSize: String = "Normal"
-    @AppStorage("orbin.native.appIcon") private var appIcon: String = "Default"
-    @State private var sharedSections: [NativeSettingSection] = []
-
-    private let gestures = NativeGestureController.shared
-
-    var body: some View {
-        List {
-            Section {
-                NavigationLink {
-                    generalSettingsPage
-                } label: {
-                    nativeSettingLabel("General", icon: "gear", color: .gray)
-                }
-                NavigationLink {
-                    appearanceSettingsPage
-                } label: {
-                    nativeSettingLabel("Appearance", icon: "paintbrush.fill", color: .indigo)
-                }
-                NavigationLink {
-                    appIconSettingsPage
-                } label: {
-                    HStack {
-                        nativeSettingLabel("App Icon", icon: "app.badge", color: .orange)
-                        Spacer()
-                        Text(appIcon).foregroundStyle(.secondary)
-                    }
-                }
-            }
-
-            Section {
-                NavigationLink {
-                    gesturesSettingsPage.id(revision)
-                } label: {
-                    nativeSettingLabel("Gestures", icon: "hand.draw.fill", color: .blue)
-                }
-            }
-
-            Section {
-                NavigationLink {
-                    privacySettingsPage
-                } label: {
-                    nativeSettingLabel("Privacy & Security", icon: "lock.shield.fill", color: .green)
-                }
-                NavigationLink {
-                    dataStorageSettingsPage
-                } label: {
-                    nativeSettingLabel("Data & Storage", icon: "externaldrive.fill", color: .teal)
-                }
-            }
-
-            Section {
-                NavigationLink {
-                    aboutSettingsPage
-                } label: {
-                    nativeSettingLabel("About", icon: "info.circle.fill", color: .purple)
-                }
-            }
-        }
-        .listStyle(.insetGrouped)
-        .navigationTitle("Settings")
-        .onAppear {
-            NativeSettingsController.shared.observe { updated in
-                DispatchQueue.main.async { sharedSections = updated }
-            }
-        }
-    }
-
-    private var generalSettingsPage: some View {
-        Form {
-            Section("Launch & Navigation") {
-                Picker(selection: Binding(
-                    get: { NativeJumpController.shared.launchBoardValue() },
-                    set: { value in
-                        if let entry = launchChoices.first(where: {
-                            NativeJumpBarKt.nativeLaunchValue(entry: $0) == value
-                        }) {
-                            NativeJumpController.shared.setLaunchEntry(entry: entry)
-                        }
-                    }
-                )) {
-                    ForEach(launchChoices, id: \.id) { entry in
-                        Text(entry.title).tag(NativeJumpBarKt.nativeLaunchValue(entry: entry))
-                    }
-                } label: {
-                    nativeSettingLabel("Open on Launch", icon: "house", color: .indigo)
-                }
-                Toggle(isOn: Binding(
-                    get: { gestures.isSwipeAnywhereToGoBack() },
-                    set: { gestures.setSwipeAnywhereToGoBack(enabled: $0) }
-                )) {
-                    nativeSettingLabel("Swipe Anywhere to Go Back", icon: "arrow.uturn.backward", color: .teal)
-                }
-            }
-            NativeSharedSettingsRowsView(
-                sections: sharedSections,
-                titles: Set(sharedSections.map(\.title).filter {
-                    $0 != "Appearance" && $0 != "Privacy and safety" && $0 != "Data and storage" && $0 != "About"
-                })
-            )
-        }
-        .navigationTitle("General")
-    }
-
-    @AppStorage("orbin.native.feedDisplayMode") private var displayModeRaw: String = ""
-
-    private var appearanceSettingsPage: some View {
-        Form {
-            Section("Feed & Threads") {
-                Picker(selection: Binding<NativeFeedDisplayMode>(
-                    get: {
-                        if let mode = NativeFeedDisplayMode(rawValue: displayModeRaw) {
-                            return mode
-                        }
-                        if compactMode { return .detail }
-                        if largeCards { return .fullCard }
-                        return .card
-                    },
-                    set: { mode in
-                        displayModeRaw = mode.rawValue
-                        compactMode = (mode == .detail)
-                        largeCards = (mode == .fullCard)
-                    }
-                )) {
-                    ForEach(NativeFeedDisplayMode.allCases, id: \.self) { mode in
-                        Label(mode.rawValue, systemImage: mode.iconName).tag(mode)
-                    }
-                } label: {
-                    nativeSettingLabel("Thread Display", icon: "rectangle.grid.1x2.fill", color: .blue)
-                }
-                Picker(selection: $commentTheme) {
-                    Text("Rainbow").tag(NativeCommentTheme.rainbow)
-                    Text("Ocean").tag(NativeCommentTheme.ocean)
-                    Text("Forest").tag(NativeCommentTheme.forest)
-                    Text("Monochrome").tag(NativeCommentTheme.monochrome)
-                } label: {
-                    nativeSettingLabel("Comment Theme", icon: "paintbrush.fill", color: .pink)
-                }
-                Picker(selection: $textSize) {
-                    Text("Small").tag("Small")
-                    Text("Normal").tag("Normal")
-                    Text("Large").tag("Large")
-                    Text("Extra Large").tag("Extra Large")
-                } label: {
-                    nativeSettingLabel("Text Size", icon: "textformat.size", color: .teal)
-                }
-            }
-            NativeSharedSettingsRowsView(sections: sharedSections, titles: ["Appearance"])
-        }
-        .navigationTitle("Appearance")
-    }
-
-    private var appIconSettingsPage: some View {
-        List {
-            ForEach(["Default", "Dark", "Minimal"], id: \.self) { icon in
-                Button {
-                    if UIApplication.shared.supportsAlternateIcons {
-                        let name = icon == "Default" ? nil : icon
-                        UIApplication.shared.setAlternateIconName(name) { error in
-                            if error == nil {
-                                DispatchQueue.main.async {
-                                    appIcon = icon
-                                }
-                            }
-                        }
-                    } else {
-                        appIcon = icon
-                    }
-                } label: {
-                    HStack {
-                        nativeSettingLabel(icon, icon: "app.badge", color: icon == "Dark" ? .black : .orange)
-                        Spacer()
-                        if appIcon == icon {
-                            Image(systemName: "checkmark")
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(Color.accentColor)
-                        }
-                    }
-                }
-                .foregroundStyle(.primary)
-            }
-        }
-        .listStyle(.insetGrouped)
-        .navigationTitle("App Icon")
-    }
-
-    private var gesturesSettingsPage: some View {
-        Form {
-            swipeSection("Post Swipes", isReply: false)
-            swipeSection("Reply Swipes", isReply: true)
-            Section {
-                Toggle(isOn: Binding(
-                    get: { gestures.isSwipeAnywhereToGoBack() },
-                    set: { gestures.setSwipeAnywhereToGoBack(enabled: $0) }
-                )) {
-                    nativeSettingLabel("Swipe Anywhere to Go Back", icon: "arrow.uturn.backward", color: .teal)
-                }
-            } header: {
-                Text("Back Gesture")
-            } footer: {
-                Text(
-                    "With swipe anywhere on, a rightward swipe in a thread goes " +
-                        "back instead of running a reply swipe."
-                )
-            }
-        }
-        .navigationTitle("Gestures")
-    }
-
-    private var privacySettingsPage: some View {
-        Form {
-            NativeSharedSettingsRowsView(sections: sharedSections, titles: ["Privacy and safety"])
-        }
-        .navigationTitle("Privacy & Security")
-    }
-
-    private var dataStorageSettingsPage: some View {
-        Form {
-            NativeSharedSettingsRowsView(sections: sharedSections, titles: ["Data and storage"])
-        }
-        .navigationTitle("Data & Storage")
-    }
-
-    private var aboutSettingsPage: some View {
-        Form {
-            NativeSharedSettingsRowsView(sections: sharedSections, titles: ["About"])
-        }
-        .navigationTitle("About")
-    }
-
-    /// Home, All and the favorite boards, for the launch picker.
-    private var launchChoices: [NativeJumpEntry] {
-        let entries = NativeJumpController.shared.jumpBarEntries(query: "")
-        let current = NativeJumpController.shared.launchBoardValue()
-        return entries.filter {
-            $0.kind == "home" || $0.kind == "all" || $0.isFavorite ||
-                NativeJumpBarKt.nativeLaunchValue(entry: $0) == current
-        }
-    }
-
-    private func swipeSection(_ title: String, isReply: Bool) -> some View {
-        Section(title) {
-            slotPicker("Short Right", isReply: isReply, leading: true, long: false, icon: "arrow.right")
-            slotPicker("Long Right", isReply: isReply, leading: true, long: true, icon: "arrow.right.to.line")
-            slotPicker("Short Left", isReply: isReply, leading: false, long: false, icon: "arrow.left")
-            slotPicker("Long Left", isReply: isReply, leading: false, long: true, icon: "arrow.left.to.line")
-        }
-    }
-
-    private func slotPicker(_ title: String, isReply: Bool, leading: Bool, long: Bool, icon: String) -> some View {
-        let current = gestures.swipeSlot(isReply: isReply, leading: leading, long: long)
-        return Picker(selection: Binding(
-            get: { current.name },
-            set: { gestures.setSwipeSlot(isReply: isReply, leading: leading, long: long, actionName: $0) }
-        )) {
-            ForEach(gestures.swipeChoices(isReply: isReply), id: \.name) { action in
-                Text(action.label).tag(action.name)
-            }
-        } label: {
-            nativeSettingLabel(title, icon: icon, color: nativeSwipeColor(current.colorToken))
-        }
-    }
-
-    private func nativeSettingLabel(_ title: String, icon: String, color: Color) -> some View {
-        Label {
-            Text(title)
-        } icon: {
-            Image(systemName: icon)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(color))
+private struct ScrollTargetLayoutIfAvailable: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 17.0, *) {
+            content.scrollTargetLayout()
+        } else {
+            content
         }
     }
 }
 
-/// The Jump Bar: Home, All, favorites and every board; type any board code and go. Long-press a row
-/// to add or remove a favorite or to open it on launch. Cmd-L opens it from the feed.
 struct NativeJumpBarSheet: View {
     let onSelect: (NativeJumpEntry) -> Void
     let onFavoritesChanged: () -> Void
     @State private var query: String = ""
     @State private var revision: Int = 0
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.orbinPalette) private var palette
 
     var body: some View {
         let _ = revision
@@ -1562,21 +1411,22 @@ struct NativeJumpBarSheet: View {
                 } label: {
                     HStack {
                         Image(systemName: symbol(for: entry))
-                            .foregroundStyle(entry.isFavorite ? .yellow : Color.accentColor)
+                            .foregroundStyle(palette.accent)
                             .frame(width: 24)
                         VStack(alignment: .leading) {
                             Text(entry.title)
                                 .font(.body.weight(.medium))
+                                .foregroundStyle(palette.text)
                             if !entry.subtitle.isEmpty {
                                 Text(entry.subtitle)
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(palette.textSecondary)
                             }
                         }
                         Spacer()
                     }
                 }
-                .foregroundStyle(.primary)
+                .listRowBackground(palette.card)
                 .contextMenu {
                     if let provider = entry.providerId, let code = entry.code, entry.kind != "go" {
                         Button {
@@ -1601,6 +1451,8 @@ struct NativeJumpBarSheet: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(palette.background)
             .searchable(text: $query, prompt: "Board code or name")
             .onSubmit(of: .search) {
                 if let first = NativeJumpController.shared.jumpBarEntries(query: query).first {
@@ -1609,13 +1461,11 @@ struct NativeJumpBarSheet: View {
             }
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            .navigationTitle("Jump Bar")
+            .navigationTitle("Boards")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        dismiss()
-                    }
+                    Button("Done") { dismiss() }
                 }
             }
         }
@@ -1631,7 +1481,6 @@ struct NativeJumpBarSheet: View {
     }
 }
 
-/// The preview a long-press shows above a feed post's context menu.
 private struct NativeFeedPreview: View {
     let post: NativeFeedPost
 
@@ -1659,7 +1508,6 @@ private struct NativeFeedPreview: View {
     }
 }
 
-/// The opening post's thumbnail; draws nothing until it loads, so the row's own tile shows meanwhile.
 private struct NativeFeedThumbnail: View {
     let url: String?
 
@@ -1676,40 +1524,41 @@ private struct NativeFeedThumbnail: View {
     }
 }
 
-/// Marks a thread with replies posted since it was last read.
 private struct NativeUnreadDot: View {
+    @Environment(\.orbinPalette) private var palette
+
     var body: some View {
         Circle()
-            .fill(Color.accentColor)
+            .fill(palette.accentFill)
             .frame(width: 7, height: 7)
             .accessibilityLabel("New replies")
     }
 }
 
-/// What an empty list shows: a spinner while sites load, the reason and a retry when they failed,
-/// or a short note when there is simply nothing.
 struct NativeLoadStatus: View {
     let loading: Bool
     let failure: String?
     let empty: String
     let retry: () -> Void
+    @Environment(\.orbinPalette) private var palette
 
     var body: some View {
         VStack(spacing: 14) {
             if loading {
                 ProgressView()
-                Text("Loading\u{2026}").foregroundStyle(.secondary)
+                Text("Loading\u{2026}").foregroundStyle(palette.textSecondary)
             } else if let failure {
                 Image(systemName: "wifi.exclamationmark")
                     .font(.largeTitle)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.error)
                 Text(failure)
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary)
                 Button("Try again", action: retry)
                     .buttonStyle(.borderedProminent)
+                    .tint(palette.accentFill)
             } else {
-                Text(empty).foregroundStyle(.secondary)
+                Text(empty).foregroundStyle(palette.textSecondary)
             }
         }
         .padding(32)

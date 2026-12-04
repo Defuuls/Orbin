@@ -35,7 +35,7 @@ class BarsOnScrollUiTest {
             MaterialTheme {
                 SyncScaffold(
                     title = "Posts",
-                    selectedDestination = SyncDestination.POSTS,
+                    selectedDestination = SyncDestination.HOME,
                     onSelectDestination = {},
                     hideBarsOnScroll = hideBarsOnScroll,
                 ) { padding ->
@@ -82,7 +82,7 @@ class BarsOnScrollUiTest {
         const val ROWS = 100
         const val SETTLE_MS = 1_000L
 
-        // Only the bottom bar has a Boards tab.
-        const val BAR_LABEL = "Boards"
+        // Only the bottom bar has a Saved tab.
+        const val BAR_LABEL = "Saved"
     }
 }
