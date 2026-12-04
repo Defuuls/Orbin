@@ -19,6 +19,7 @@ import com.orbin.core.model.allowsSystemNetworkFeatures
 import com.orbin.domain.link.LinkPolicy
 import com.orbin.uinext.components.NextPlatform
 import com.orbin.uinext.components.NextTheme
+import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -27,6 +28,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import platform.AVFAudio.AVAudioSession
+import platform.AVFAudio.AVAudioSessionCategoryAmbient
+import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSData
 import platform.Foundation.NSURL
@@ -71,20 +75,29 @@ object NativeUiMedia {
         ensureNativeUiAppStarted()
         val job =
             AppGraph.scope.launch(Dispatchers.Main) {
-                if (SystemMediaPolicy.permits(url)) {
-                    onUpdate(NativePlaybackState.ready(url))
-                    return@launch
-                }
-                val fetch = StagedStreaming.fetch
-                if (fetch == null) {
-                    onUpdate(NativePlaybackState.Failed)
-                    return@launch
-                }
-                StagedStreaming.gate.withPermit {
-                    holdStagedMedia(url, fetch, ::stageFetchedMedia, ::releaseSavedMedia, ::savedMediaFileUrl) {
-                        onUpdate(it.toNativePlayback())
+                val engine = nativeViewerEngine(nativeViewerMediaKind(url, isVideo = true), supportsWebM)
+                val convert = engine == NativeViewerEngine.CONVERTED_VIDEO
+                if (!convert) {
+                    if (SystemMediaPolicy.permits(url)) {
+                        onUpdate(NativePlaybackState.ready(url, engine))
+                        return@launch
                     }
+                    val fetch = StagedStreaming.fetch
+                    if (fetch == null) {
+                        onUpdate(NativePlaybackState.failed(PLAYBACK_FAILED_MESSAGE))
+                        return@launch
+                    }
+                    StagedStreaming.gate.withPermit {
+                        holdStagedMedia(url, fetch, ::stageFetchedMedia, ::releaseSavedMedia, ::savedMediaFileUrl) {
+                            onUpdate(it.toNativePlayback().withEngine(engine))
+                        }
+                    }
+                    return@launch
                 }
+                // WebM on a system whose WebKit cannot decode it (before iOS 17.4): get a local
+                // copy through the app's own client (encrypted DNS), convert it to H.264 MP4 with
+                // the bundled converter, and play that in AVPlayer. Held until cancelled.
+                holdConvertedPlayback(url, onUpdate)
             }
         return NativeUiTask(job)
     }
@@ -96,9 +109,16 @@ object NativeUiMedia {
     fun makeWebMPlayer(
         playableUrl: String,
         muted: Boolean,
+    ): NativeWebMPlayer? = makeWebMPlayer(playableUrl, muted, loop = true)
+
+    /** As [makeWebMPlayer], with the loop setting applied from the start. */
+    fun makeWebMPlayer(
+        playableUrl: String,
+        muted: Boolean,
+        loop: Boolean,
     ): NativeWebMPlayer? {
         if (!SystemMediaPolicy.permits(playableUrl)) return null
-        return NativeWebMPlayer(playableUrl, muted)
+        return NativeWebMPlayer(playableUrl, muted, loop)
     }
 
     /** The image at [url], fetched through the app's client, or null when it could not be. */
@@ -173,13 +193,24 @@ object NativeUiMedia {
     }
 }
 
-/** One WebM page; Swift keeps it while shown and calls [close] when the viewer goes away. */
+/**
+ * One WebM page; Swift keeps it while shown and calls [close] when the viewer goes away.
+ *
+ * The page draws no controls of its own: the viewer's chrome drives it (play, pause, seek, mute,
+ * speed, loop) through the methods here, and reads its state with [readState]. Touches fall through
+ * to SwiftUI, so the viewer's own gestures (paging, scrubbing, zoom, hold for 2x) work on WebM too.
+ */
 class NativeWebMPlayer internal constructor(
     url: String,
     muted: Boolean,
+    loop: Boolean,
 ) {
     // WKWebView holds its navigation delegate weakly; this keeps it alive with the page.
-    private val delegate = WebMPageDelegate()
+    private val delegate = WebMPageDelegate({ loadFailed = true })
+
+    /** True when the page or its video failed to load; the viewer then shows its error and Retry. */
+    var loadFailed: Boolean = false
+        private set
 
     val view: UIView =
         WKWebView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0), configuration = webMViewConfiguration()).apply {
@@ -187,18 +218,64 @@ class NativeWebMPlayer internal constructor(
             opaque = false
             backgroundColor = UIColor.blackColor
             scrollView.scrollEnabled = false
+            userInteractionEnabled = false
             val html =
                 "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width," +
                     "initial-scale=1,maximum-scale=1\">" +
                     "<style>html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}" +
                     "video{width:100%;height:100%;object-fit:contain}</style></head><body>" +
-                    "<video src=\"${url.escapeHtmlAttribute()}\" autoplay loop playsinline controls " +
-                    "${if (muted) "muted" else ""}></video></body></html>"
-            loadWebMDocument(html, url, delegate)
+                    "<video id=\"v\" src=\"${url.escapeHtmlAttribute()}\" autoplay playsinline " +
+                    "${if (loop) "loop " else ""}${if (muted) "muted " else ""}" +
+                    "onerror=\"window.__orbinError=1\"></video>" +
+                    "<script>document.getElementById('v').addEventListener('error'," +
+                    "function(){window.__orbinError=1});</script></body></html>"
+            if (!loadWebMDocument(html, url, delegate)) loadFailed = true
         }
 
-    fun setMuted(muted: Boolean) {
-        (view as WKWebView).evaluateJavaScript("document.querySelector('video').muted=$muted", null)
+    private fun run(script: String) {
+        val wrapped = "(function(){var v=document.getElementById('v');if(!v)return;$script})()"
+        (view as WKWebView).evaluateJavaScript(wrapped, null)
+    }
+
+    fun play() = run("if(v.ended)v.currentTime=0;var p=v.play();if(p&&p.catch)p.catch(function(){});")
+
+    fun pause() = run("v.pause();")
+
+    fun seek(seconds: Double) {
+        if (!seconds.isFinite() || seconds < 0.0) return
+        run("v.currentTime=$seconds;")
+    }
+
+    fun setMuted(muted: Boolean) = run("v.muted=$muted;")
+
+    fun setLoop(loop: Boolean) = run("v.loop=$loop;")
+
+    fun setRate(rate: Float) {
+        if (!rate.isFinite() || rate <= 0f) return
+        run("v.playbackRate=$rate;v.defaultPlaybackRate=$rate;")
+    }
+
+    /**
+     * Reads "playing,position,duration,failed" from the page. [onState] runs on the main thread;
+     * fields are -1 when unknown. Failed is 1 when the video element reported an error.
+     */
+    fun readState(onState: (playing: Boolean, position: Double, duration: Double, failed: Boolean) -> Unit) {
+        if (loadFailed) {
+            onState(false, -1.0, -1.0, true)
+            return
+        }
+        val script =
+            "(function(){var v=document.getElementById('v');if(!v)return '0,-1,-1,0';" +
+                "var f=(window.__orbinError||v.error)?1:0;" +
+                "return (v.paused?'0':'1')+','+v.currentTime+','+(isFinite(v.duration)?v.duration:-1)+','+f})()"
+        (view as WKWebView).evaluateJavaScript(script) { result, _ ->
+            val parts = (result as? String)?.split(',') ?: emptyList()
+            val playing = parts.getOrNull(0) == "1"
+            val position = parts.getOrNull(1)?.toDoubleOrNull() ?: -1.0
+            val duration = parts.getOrNull(2)?.toDoubleOrNull() ?: -1.0
+            val failed = parts.getOrNull(WEBM_FAILED_FIELD) == "1"
+            onState(playing, position, duration, failed)
+        }
     }
 
     fun close() {
@@ -206,8 +283,11 @@ class NativeWebMPlayer internal constructor(
         webView.navigationDelegate = null
         webView.UIDelegate = null
         webView.tearDownMedia()
+        delegate.releaseLocalDocument()
     }
 }
+
+private const val WEBM_FAILED_FIELD = 3
 
 /** Opens links from the native reader by the same rule as the Compose reader's [ReaderUriHandler]. */
 object NativeUiLinks {
@@ -295,5 +375,107 @@ internal object NativeUiThreads {
 
     fun clear() {
         threads.value = emptyMap()
+    }
+}
+
+/**
+ * Playback settings and controls for the native viewer. Everything here reads or drives playback
+ * through the app's own policy; Swift never fetches or opens media itself.
+ */
+@OptIn(ExperimentalForeignApi::class)
+object NativeUiPlayback {
+    /** The playback settings in force for a board, with the session's mute choice applied. */
+    fun options(
+        providerId: String,
+        boardCode: String,
+    ): NativeViewerOptions {
+        val settings = NativeUiSettings.current
+        val playback = settings.playbackPreferences.resolve(ProviderId(providerId), BoardId(boardCode))
+        return NativeViewerOptions(
+            autoplay = playback.autoplay,
+            startMuted = nativeViewerStartsMuted(playback.startMuted, SessionAudio.muted),
+            loop = playback.loopVideos,
+            autoAdvance = settings.fullscreenAutoAdvance,
+            webMPageSupported = supportsWebM,
+        )
+    }
+
+    /** Remembers a mute choice for the rest of the session, as the Compose player does. */
+    fun rememberMute(muted: Boolean) {
+        SessionAudio.muted = muted
+    }
+
+    /**
+     * `.playback` while unmuted, so video sound plays with the silent switch on; `.ambient` while
+     * muted, so a muted video never interrupts the reader's own music.
+     */
+    fun applyAudioSession(muted: Boolean) {
+        val category = if (muted) AVAudioSessionCategoryAmbient else AVAudioSessionCategoryPlayback
+        AVAudioSession.sharedInstance().setCategory(category, error = null)
+    }
+
+    /** Tells the viewer when the app lock or privacy screen covers it, and when it lifts. */
+    fun observeCovered(listener: (Boolean) -> Unit): () -> Unit =
+        observeAppLock { state -> listener(state.locked || state.obscured) }
+
+    /**
+     * Every file in a thread the native reader loaded, in thread order and with every attachment of
+     * each post, for the viewer's pager. Empty when the thread is no longer remembered.
+     */
+    fun threadFiles(
+        providerId: String,
+        boardCode: String,
+        threadId: Long,
+    ): List<NativeViewerMediaItem> {
+        val thread = NativeUiThreads.get(ThreadKey(ProviderId(providerId), BoardId(boardCode), ThreadId(threadId)))
+        return thread?.let { nativeViewerThreadMedia(it.allPosts) } ?: emptyList()
+    }
+
+    /**
+     * Prepares the file at [sourceUrl] for the share sheet: a copy fetched through the app's client
+     * (encrypted DNS) and staged. [onReady] gets a local `file:` address, or null when no copy
+     * could be made (the viewer then shares the link).
+     * The staged copy is released by [releaseSharedFile] once the sheet closes.
+     */
+    fun shareFile(
+        sourceUrl: String,
+        onReady: (String?) -> Unit,
+    ): NativeUiTask {
+        val job =
+            AppGraph.scope.launch(Dispatchers.Main) {
+                val fetch = StagedStreaming.fetch
+                if (needsNoNameLookup(sourceUrl)) {
+                    // Already a local copy: share it as it is.
+                    onReady(sourceUrl.takeIf { NSURL.URLWithString(it)?.isFileURL() == true })
+                    return@launch
+                }
+                if (fetch == null) {
+                    onReady(null)
+                    return@launch
+                }
+                val staged =
+                    try {
+                        val bytes = withContext(Dispatchers.IO) { fetch(sourceUrl) { _, _ -> } }
+                        check(bytes.isNotEmpty()) { "Empty media" }
+                        val name = stagedMediaName(sourceUrl.substringBefore('?').substringAfterLast('/'))
+                        stageFetchedMedia(bytes, name)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (
+                        @Suppress("TooGenericExceptionCaught") _: Exception,
+                    ) {
+                        null
+                    }
+                onReady(staged?.let(::savedMediaFileUrl))
+            }
+        return NativeUiTask(job)
+    }
+
+    /** Releases a copy staged by [shareFile]. */
+    fun releaseSharedFile(fileUrl: String) {
+        val path = NSURL.URLWithString(fileUrl)?.path ?: return
+        if (path.contains("/Orbin/MediaExport/")) {
+            AppGraph.scope.launch(Dispatchers.Main) { releaseSavedMedia(path) }
+        }
     }
 }

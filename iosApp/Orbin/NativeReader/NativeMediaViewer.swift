@@ -1,4 +1,4 @@
-import AVKit
+import AVFoundation
 import OrbinKit
 import SwiftUI
 import UIKit
@@ -7,6 +7,24 @@ struct NativeMediaItem: Identifiable, Hashable {
     let id: String
     let url: URL
     let isVideo: Bool
+    /// A `NativeViewerMediaKind` name from Kotlin (IMAGE, ANIMATED_IMAGE, VIDEO, WEBM, AUDIO).
+    var kind: String = ""
+    /// Spoilered by the site, or covered by the violent-media cover: hidden until tapped.
+    var isSpoiler: Bool = false
+    var postId: Int64 = 0
+}
+
+extension NativeMediaItem {
+    init(_ record: NativeViewerMediaItem) {
+        self.init(
+            id: record.id,
+            url: URL(string: record.url) ?? URL(fileURLWithPath: "/"),
+            isVideo: record.kind == "VIDEO" || record.kind == "WEBM" || record.kind == "AUDIO",
+            kind: record.kind,
+            isSpoiler: record.isSpoiler,
+            postId: record.postId
+        )
+    }
 }
 
 /// Native full-screen media viewer with:
@@ -31,12 +49,20 @@ struct NativeMediaViewer: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var currentIndex: Int
-    @State private var isMuted: Bool = true
+    @StateObject private var controls: NativeViewerControls
     @State private var isDownloading: Bool = false
+    @State private var shareTask: NativeUiTask?
+    @State private var sharedFileURL: String?
+    @State private var coveredByLock = false
+    @State private var lockObservation: (() -> Void)?
+    @State private var isScrubbing = false
+    @State private var scrubStart: Double = 0
+    @State private var closeDragOffset: CGFloat = 0
+    @State private var wasPlayingBeforeInterruption = false
+    @Environment(\.scenePhase) private var scenePhase
     @State private var saveBannerText: String?
     @State private var saveBannerTask: Task<Void, Never>?
     @State private var confirmingSave = false
-    @State private var playbackRate: Float = 1.0
     @State private var showChrome: Bool = true
     @State private var isZoomed: Bool = false
 
@@ -56,6 +82,7 @@ struct NativeMediaViewer: View {
         self.threadId = threadId
         self.onDismiss = onDismiss
         _currentIndex = State(initialValue: clamped)
+        _controls = StateObject(wrappedValue: NativeViewerControls(providerId: providerId, boardCode: boardCode))
     }
 
     init(
@@ -94,9 +121,8 @@ struct NativeMediaViewer: View {
                 NativeVerticalMediaPager(
                     items: items,
                     currentIndex: $currentIndex,
-                    isScrollEnabled: !isZoomed,
-                    isMuted: isMuted,
-                    playbackRate: playbackRate,
+                    isScrollEnabled: !isZoomed && !isScrubbing,
+                    controls: controls,
                     onZoomChanged: { zoomed in isZoomed = zoomed },
                     onSave: { downloadMedia() },
                     onShare: { shareMedia() },
@@ -134,9 +160,137 @@ struct NativeMediaViewer: View {
         } message: {
             Text("This file will be added to your Photos library.")
         }
+        .offset(y: closeDragOffset)
+        .simultaneousGesture(viewerDrag)
+        .overlay(alignment: .bottom) {
+            if showChrome, currentItem?.isVideo == true {
+                NativeViewerTransportBar(controls: controls)
+                    .transition(.opacity)
+            }
+        }
+        .background(keyboardShortcuts)
         .onChange(of: currentIndex) { _ in
             isZoomed = false
+            controls.position = 0
+            controls.duration = 0
+            controls.isPlaying = false
         }
+        .onChange(of: scenePhase) { phase in
+            controls.suspended = phase != .active || coveredByLock
+        }
+        .onAppear {
+            NativeUiPlayback.shared.applyAudioSession(muted: controls.isMuted)
+            lockObservation = NativeUiPlayback.shared.observeCovered { covered in
+                coveredByLock = covered.boolValue
+                controls.suspended = covered.boolValue || scenePhase != .active
+            }
+        }
+        .onDisappear {
+            lockObservation?()
+            lockObservation = nil
+            shareTask?.cancel()
+        }
+        // A call or Siri pauses playback; when it ends with a resume hint, carry on if the reader
+        // had asked for playback.
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { note in
+            guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  let type = AVAudioSession.InterruptionType(rawValue: raw)
+            else { return }
+            switch type {
+            case .began:
+                wasPlayingBeforeInterruption = controls.playRequested
+                controls.suspended = true
+            case .ended:
+                let optionsRaw = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+                let shouldResume = AVAudioSession.InterruptionOptions(rawValue: optionsRaw).contains(.shouldResume)
+                controls.suspended = coveredByLock || scenePhase != .active
+                if shouldResume, wasPlayingBeforeInterruption { controls.playRequested = true }
+            @unknown default:
+                break
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .nativeViewerStep)) { note in
+            if let delta = note.object as? Int { step(Int32(delta)) }
+        }
+    }
+
+    /// Horizontal drags on a video scrub it (they no longer close the viewer); a downward drag on
+    /// the first file closes. Kotlin (`nativeViewerDrag`) decides which one a drag is.
+    private var viewerDrag: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                guard !isZoomed else { return }
+                switch dragKind(value.translation) {
+                case .scrub:
+                    if !isScrubbing {
+                        isScrubbing = true
+                        scrubStart = controls.position
+                    }
+                    let target = NativeViewerPlaybackKt.nativeViewerScrubTarget(
+                        startSeconds: scrubStart,
+                        dx: Float(value.translation.width),
+                        width: Float(UIScreen.main.bounds.width),
+                        durationSeconds: controls.duration
+                    )
+                    controls.position = target
+                    controls.seek(to: target)
+                case .close:
+                    closeDragOffset = max(0, value.translation.height)
+                default:
+                    break
+                }
+            }
+            .onEnded { value in
+                defer {
+                    isScrubbing = false
+                }
+                if closeDragOffset > 0 {
+                    let commits = NativeViewerPlaybackKt.nativeViewerCloseCommits(
+                        dy: Float(value.translation.height),
+                        velocityY: Float(value.predictedEndTranslation.height - value.translation.height) * 4
+                    )
+                    if commits {
+                        onDismiss()
+                    } else {
+                        withAnimation(.spring()) { closeDragOffset = 0 }
+                    }
+                }
+            }
+    }
+
+    private func dragKind(_ translation: CGSize) -> NativeViewerDrag {
+        NativeViewerPlaybackKt.nativeViewerDrag(
+            dx: Float(translation.width),
+            dy: Float(translation.height),
+            isVideo: currentItem?.isVideo == true,
+            zoomed: isZoomed,
+            pageIndex: Int32(currentIndex)
+        )
+    }
+
+    /// iPad keyboard: Space plays or pauses, Left/Right move between files, Esc closes.
+    private var keyboardShortcuts: some View {
+        Group {
+            Button("Play or Pause") { controls.togglePlay() }
+                .keyboardShortcut(.space, modifiers: [])
+            Button("Next File") { step(1) }
+                .keyboardShortcut(.rightArrow, modifiers: [])
+            Button("Previous File") { step(-1) }
+                .keyboardShortcut(.leftArrow, modifiers: [])
+            Button("Close Viewer", action: onDismiss)
+                .keyboardShortcut(.escape, modifiers: [])
+        }
+        .opacity(0)
+        .accessibilityHidden(true)
+    }
+
+    private func step(_ delta: Int32) {
+        let target = Int(NativeViewerPlaybackKt.nativeViewerPageStep(
+            index: Int32(currentIndex),
+            delta: delta,
+            count: Int32(items.count)
+        ))
+        if target >= 0 { currentIndex = target }
     }
 
     private var topBar: some View {
@@ -150,6 +304,7 @@ struct NativeMediaViewer: View {
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("Close")
+            .hoverEffect(.highlight)
 
             if showChrome {
                 if items.count > 1 {
@@ -166,16 +321,17 @@ struct NativeMediaViewer: View {
 
             if currentItem?.isVideo == true {
                 Button {
-                    isMuted.toggle()
+                    controls.toggleMute()
                 } label: {
-                    Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    Image(systemName: controls.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                         .font(.headline)
                         .foregroundStyle(.white)
                         .frame(minWidth: 44, minHeight: 44)
                         .background(Circle().fill(.ultraThinMaterial))
                         .contentShape(Rectangle())
                 }
-                .accessibilityLabel(isMuted ? "Unmute" : "Mute")
+                .accessibilityLabel(controls.isMuted ? "Unmute" : "Mute")
+                .hoverEffect(.highlight)
             }
 
             Button {
@@ -189,6 +345,7 @@ struct NativeMediaViewer: View {
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("Share")
+            .hoverEffect(.highlight)
 
             Menu {
                 Button {
@@ -207,13 +364,20 @@ struct NativeMediaViewer: View {
                     }
                 }
 
-                if currentItem?.isVideo == true && currentItem?.url.pathExtension.lowercased() != "webm" {
+                if currentItem?.isVideo == true {
+                    Button {
+                        controls.loop.toggle()
+                    } label: {
+                        Label(controls.loop ? "Loop: On" : "Loop: Off", systemImage: "repeat")
+                    }
+
                     Section("Playback Speed") {
-                        ForEach([0.5, 1.0, 1.25, 1.5, 2.0] as [Float], id: \.self) { rate in
+                        ForEach(0..<Int(NativeViewerPlaybackKt.nativeViewerSpeedCount()), id: \.self) { index in
+                            let rate = NativeViewerPlaybackKt.nativeViewerSpeedAt(index: Int32(index))
                             Button {
-                                playbackRate = rate
+                                controls.rate = rate
                             } label: {
-                                if playbackRate == rate {
+                                if controls.rate == rate {
                                     Label(String(format: "%.2g×", rate), systemImage: "checkmark")
                                 } else {
                                     Text(String(format: "%.2g×", rate))
@@ -237,6 +401,7 @@ struct NativeMediaViewer: View {
                 .contentShape(Rectangle())
             }
             .accessibilityLabel("More options")
+            .hoverEffect(.highlight)
             } else {
                 Spacer(minLength: 8)
             }
@@ -281,8 +446,23 @@ struct NativeMediaViewer: View {
         }
     }
 
+    /// Shares the file itself: Kotlin fetches a copy through the app's client and stages it, so
+    /// the recipient gets the file even under Strict DNS or when the post is gone. Only when no
+    /// copy can be made does the sheet get the link.
     private func shareMedia() {
         guard let item = currentItem else { return }
+        shareTask?.cancel()
+        shareTask = NativeUiPlayback.shared.shareFile(sourceUrl: item.url.absoluteString) { fileUrl in
+            if let fileUrl, let local = URL(string: fileUrl) {
+                sharedFileURL = fileUrl
+                presentShare([local])
+            } else {
+                presentShare([item.url])
+            }
+        }
+    }
+
+    private func presentShare(_ activityItems: [Any]) {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
         guard let scene,
@@ -298,11 +478,19 @@ struct NativeMediaViewer: View {
               let sourceView = presenter.view,
               sourceView.window != nil
         else { return }
-        let sheet = UIActivityViewController(activityItems: [item.url], applicationActivities: nil)
+        let sheet = UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
         if let popover = sheet.popoverPresentationController {
+            // Anchor to the Share button in the top bar (close, counter, mute, share, more).
             popover.sourceView = sourceView
-            popover.sourceRect = CGRect(x: sourceView.bounds.maxX - 88, y: 64, width: 44, height: 44)
+            let safeTop = sourceView.safeAreaInsets.top
+            popover.sourceRect = CGRect(x: sourceView.bounds.maxX - 80, y: safeTop + 8, width: 44, height: 44)
             popover.permittedArrowDirections = .up
+        }
+        sheet.completionWithItemsHandler = { _, _, _, _ in
+            if let sharedFileURL {
+                NativeUiPlayback.shared.releaseSharedFile(fileUrl: sharedFileURL)
+                self.sharedFileURL = nil
+            }
         }
         presenter.present(sheet, animated: true)
     }
@@ -323,8 +511,7 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
     let items: [NativeMediaItem]
     @Binding var currentIndex: Int
     let isScrollEnabled: Bool
-    let isMuted: Bool
-    let playbackRate: Float
+    @ObservedObject var controls: NativeViewerControls
     let onZoomChanged: (Bool) -> Void
     let onSave: () -> Void
     let onShare: () -> Void
@@ -366,7 +553,7 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
             scroll.isScrollEnabled = shouldScroll
         }
         if let visible = pager.viewControllers?.first as? NativeMediaPageHostingController {
-            visible.updatePage(isActive: true, isMuted: isMuted, playbackRate: playbackRate)
+            visible.updatePage(isActive: true)
             if !context.coordinator.isInteractiveTransition,
                visible.index != currentIndex,
                let target = context.coordinator.controller(for: currentIndex) {
@@ -381,6 +568,8 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
         var parent: NativeVerticalMediaPager
         var isInteractiveTransition = false
         weak var scrollView: UIScrollView?
+        /// Kept while the pager lives, so swiping back to a file does not rebuild (and restart) it.
+        private var cache: [Int: NativeMediaPageHostingController] = [:]
 
         private enum DismissAxis {
             case horizontal
@@ -490,18 +679,22 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
 
         func controller(for index: Int) -> NativeMediaPageHostingController? {
             guard index >= 0 && index < parent.items.count else { return nil }
-            let item = parent.items[index]
-            return NativeMediaPageHostingController(
+            if let cached = cache[index] { return cached }
+            let controller = NativeMediaPageHostingController(
                 index: index,
-                item: item,
+                item: parent.items[index],
                 isActive: index == parent.currentIndex,
-                isMuted: parent.isMuted,
-                playbackRate: parent.playbackRate,
+                controls: parent.controls,
                 onZoomChanged: parent.onZoomChanged,
                 onSave: parent.onSave,
-                onShare: parent.onShare,
-                onDismiss: parent.onDismiss
+                onShare: parent.onShare
             )
+            cache[index] = controller
+            // Drop pages far from this one so a long thread does not keep every player alive.
+            for key in cache.keys where abs(key - index) > 2 {
+                cache[key] = nil
+            }
+            return controller
         }
 
         func pageViewController(
@@ -539,10 +732,10 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
             }
             for prev in previousViewControllers {
                 if let prevPage = prev as? NativeMediaPageHostingController, prevPage.index != current.index {
-                    prevPage.updatePage(isActive: false, isMuted: parent.isMuted, playbackRate: parent.playbackRate)
+                    prevPage.updatePage(isActive: false)
                 }
             }
-            current.updatePage(isActive: true, isMuted: parent.isMuted, playbackRate: parent.playbackRate)
+            current.updatePage(isActive: true)
             parent.currentIndex = current.index
         }
     }
@@ -550,13 +743,9 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
 
 private final class NativeMediaPageState: ObservableObject {
     @Published var isActive: Bool
-    @Published var isMuted: Bool
-    @Published var playbackRate: Float
 
-    init(isActive: Bool, isMuted: Bool, playbackRate: Float) {
+    init(isActive: Bool) {
         self.isActive = isActive
-        self.isMuted = isMuted
-        self.playbackRate = playbackRate
     }
 }
 
@@ -568,24 +757,22 @@ private final class NativeMediaPageHostingController: UIHostingController<Native
         index: Int,
         item: NativeMediaItem,
         isActive: Bool,
-        isMuted: Bool,
-        playbackRate: Float,
+        controls: NativeViewerControls,
         onZoomChanged: @escaping (Bool) -> Void,
         onSave: @escaping () -> Void,
-        onShare: @escaping () -> Void,
-        onDismiss: @escaping () -> Void
+        onShare: @escaping () -> Void
     ) {
         self.index = index
-        let state = NativeMediaPageState(isActive: isActive, isMuted: isMuted, playbackRate: playbackRate)
+        let state = NativeMediaPageState(isActive: isActive)
         self.pageState = state
         super.init(
             rootView: NativeMediaPageView(
                 item: item,
                 pageState: state,
+                controls: controls,
                 onZoomChanged: onZoomChanged,
                 onSave: onSave,
-                onShare: onShare,
-                onDismiss: onDismiss
+                onShare: onShare
             )
         )
         view.backgroundColor = .black
@@ -596,20 +783,18 @@ private final class NativeMediaPageHostingController: UIHostingController<Native
         fatalError("init(coder:) has not been implemented")
     }
 
-    func updatePage(isActive: Bool, isMuted: Bool, playbackRate: Float) {
+    func updatePage(isActive: Bool) {
         if pageState.isActive != isActive { pageState.isActive = isActive }
-        if pageState.isMuted != isMuted { pageState.isMuted = isMuted }
-        if pageState.playbackRate != playbackRate { pageState.playbackRate = playbackRate }
     }
 }
 
 private struct NativeMediaPageView: View {
     let item: NativeMediaItem
     @ObservedObject var pageState: NativeMediaPageState
+    @ObservedObject var controls: NativeViewerControls
     let onZoomChanged: (Bool) -> Void
     let onSave: () -> Void
     let onShare: () -> Void
-    let onDismiss: () -> Void
 
     @State private var scale: CGFloat = 1.0
     @State private var lastScale: CGFloat = 1.0
@@ -618,156 +803,108 @@ private struct NativeMediaPageView: View {
     @State private var containerSize: CGSize = .zero
     @State private var oneHandedZoomArmed: Bool = false
     @State private var oneHandedZoomBase: CGFloat?
-    @State private var player: AVPlayer?
+    @State private var avPlayback: NativeAVPlayback?
+    @State private var webmPlayer: NativeWebMPlayer?
     @State private var playback: NativePlaybackState?
     @State private var playbackTask: NativeUiTask?
     @State private var playbackGeneration = UUID()
-    @State private var imageRetryToken = UUID()
+    @State private var playerFailed = false
+    @State private var failedAttempts = 0
+    @State private var retryWork: DispatchWorkItem?
+    @State private var revealed = false
+    @State private var animatedImage: UIImage?
+    @State private var animatedTask: NativeUiTask?
+    @State private var webmPoll: Timer?
+    @State private var holdActive = false
 
-    private var isWebM: Bool {
-        item.url.pathExtension.lowercased() == "webm"
+    private var kind: NativeViewerMediaKind {
+        NativeViewerPlaybackKt.nativeViewerMediaKind(
+            url: item.url.absoluteString,
+            isVideo: item.isVideo,
+            isAnimated: item.kind == "ANIMATED_IMAGE"
+        )
     }
+
+    private var isVideo: Bool {
+        let kind = kind
+        return kind == .video || kind == .webm || kind == .audio
+    }
+
+    /// The player for the prepared address: Kotlin's engine, which sends WebM to the WebKit page
+    /// on iOS 17.4+ and to AVPlayer as a converted MP4 before that.
+    private var engine: NativeViewerEngine {
+        playback?.engine ?? .systemVideo
+    }
+
+    private var covered: Bool { item.isSpoiler && !revealed }
 
     var body: some View {
         ZStack {
             Color.black
 
-            if item.isVideo && playback?.readyUrl == nil {
-                stagedStatus
-            } else if item.isVideo && isWebM, let ready = playback?.readyUrl {
-                if pageState.isActive {
-                    NativeWebMPlayerView(url: ready, isMuted: pageState.isMuted)
-                        .contextMenu {
-                            Button(action: onSave) {
-                                Label("Save", systemImage: "square.and.arrow.down")
-                            }
-                            Button(action: onShare) {
-                                Label("Share", systemImage: "square.and.arrow.up")
-                            }
-                        }
+            Group {
+                if isVideo && (playback?.readyUrl == nil || playerFailed) {
+                    stagedStatus
+                } else if isVideo, engine == .webmPage, let webmPlayer {
+                    NativeWebMHostView(player: webmPlayer)
+                } else if isVideo, let avPlayback {
+                    NativeVideoSurface(player: avPlayback.player)
+                } else if isVideo {
+                    ProgressView().tint(.white)
+                } else if kind == .animatedImage, let animatedImage {
+                    NativeAnimatedImageView(image: animatedImage, animate: pageState.isActive && !controls.suspended)
                 } else {
-                    Color.black
+                    OrbinRemoteImage(url: item.url) { phase in
+                        switch phase {
+                        case let .success(image):
+                            image
+                                .resizable()
+                                .scaledToFit()
+                        case .failure:
+                            NativeViewerErrorView(message: "Couldn\u{2019}t load this image.") {
+                                imageRetry()
+                            }
+                        case .empty:
+                            ProgressView().tint(.white)
+                        }
+                    }
+                    .id(imageRetryToken)
                 }
-            } else if item.isVideo {
-                VideoPlayer(player: player)
-                    .contextMenu {
-                        Button(action: onSave) {
-                            Label("Save", systemImage: "square.and.arrow.down")
-                        }
-                        Button(action: onShare) {
-                            Label("Share", systemImage: "square.and.arrow.up")
-                        }
-                    }
-            } else {
-                OrbinRemoteImage(url: item.url) { phase in
-                    switch phase {
-                    case let .success(image):
-                        image
-                            .resizable()
-                            .scaledToFit()
-                            .scaleEffect(scale)
-                            .offset(panOffset)
-                    case .failure:
-                        VStack(spacing: 12) {
-                            Text("Couldn\u{2019}t load this image.")
-                                .font(.body)
-                                .foregroundStyle(.white)
-                            Button("Retry") {
-                                imageRetryToken = UUID()
-                            }
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                            .background(Capsule().fill(.ultraThinMaterial))
-                        }
-                    case .empty:
-                        ProgressView().tint(.white)
-                    }
-                }
-                .id(imageRetryToken)
-                .contextMenu {
-                    Button(action: onSave) {
-                        Label("Save", systemImage: "square.and.arrow.down")
-                    }
-                    Button(action: onShare) {
-                        Label("Share", systemImage: "square.and.arrow.up")
-                    }
-                }
-                .gesture(
-                    TapGesture(count: 2)
-                        .onEnded {
-                            oneHandedZoomArmed = true
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                                if oneHandedZoomBase == nil {
-                                    oneHandedZoomArmed = false
-                                }
-                            }
-                            withAnimation(.spring()) {
-                                scale = scale > 1.0 ? 1.0 : 2.2
-                                lastScale = scale
-                                if scale <= 1.01 {
-                                    panOffset = .zero
-                                    lastPanOffset = .zero
-                                }
-                                onZoomChanged(scale > 1.01)
-                            }
-                        }
-                )
-                .simultaneousGesture(
-                    MagnificationGesture()
-                        .onChanged { value in
-                            scale = max(1.0, min(5.0, lastScale * value))
-                            if scale <= 1.01 {
-                                panOffset = .zero
-                                lastPanOffset = .zero
-                            } else {
-                                panOffset = clampedPan(panOffset, scale: scale)
-                            }
-                            onZoomChanged(scale > 1.01)
-                        }
-                        .onEnded { _ in
-                            lastScale = scale
-                            lastPanOffset = panOffset
-                        }
-                )
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 6)
-                        .onChanged { value in
-                            if oneHandedZoomArmed {
-                                let base = oneHandedZoomBase ?? scale
-                                if oneHandedZoomBase == nil { oneHandedZoomBase = base }
-                                let delta = value.translation.height / 140.0
-                                scale = max(1.0, min(5.0, base + delta))
-                                lastScale = scale
-                                if scale <= 1.01 {
-                                    panOffset = .zero
-                                    lastPanOffset = .zero
-                                } else {
-                                    panOffset = clampedPan(panOffset, scale: scale)
-                                }
-                                onZoomChanged(scale > 1.01)
-                            } else if scale > 1.01 {
-                                panOffset = clampedPan(
-                                    CGSize(
-                                        width: lastPanOffset.width + value.translation.width,
-                                        height: lastPanOffset.height + value.translation.height
-                                    ),
-                                    scale: scale
-                                )
-                            }
-                        }
-                        .onEnded { _ in
-                            if oneHandedZoomArmed {
-                                oneHandedZoomBase = nil
-                                oneHandedZoomArmed = false
-                            } else {
-                                lastPanOffset = panOffset
-                            }
-                        },
-                    including: (oneHandedZoomArmed || scale > 1.01) ? .all : .none
-                )
             }
+            .scaleEffect(scale)
+            .offset(panOffset)
+
+            if covered {
+                NativeSpoilerCover {
+                    revealed = true
+                    if isVideo { controls.playRequested = controls.options.autoplay }
+                }
+            }
+
+            if controls.holdSpeed, isVideo, pageState.isActive {
+                VStack {
+                    Text("2\u{00D7}")
+                        .font(.headline.monospacedDigit())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(Color.black.opacity(0.6)))
+                        .padding(.top, 72)
+                    Spacer()
+                }
+                .allowsHitTesting(false)
+            }
+        }
+        .contentShape(Rectangle())
+        // No long-press context menu here: it would win the long press that hold-for-2x uses.
+        // Save and Share stay in the top bar.
+        .gesture(zoomGestures)
+        .simultaneousGesture(magnifyGesture)
+        .simultaneousGesture(panGesture, including: (oneHandedZoomArmed || scale > 1.01) ? .all : .none)
+        .onLongPressGesture(minimumDuration: 0.45, maximumDistance: 20) {
+            if isVideo, !covered { startHoldSpeed() }
+        } onPressingChanged: { pressing in
+            if !pressing { endHoldSpeed() }
         }
         .background(
             GeometryReader { geo in
@@ -777,37 +914,112 @@ private struct NativeMediaPageView: View {
             }
         )
         .onAppear {
-            if pageState.isActive {
-                startPlayback()
-            }
+            if pageState.isActive { activate() }
         }
         .onChange(of: pageState.isActive) { active in
-            if active {
-                if isWebM {
-                    if playback == nil && playbackTask == nil {
-                        startPlayback()
-                    }
-                } else if let player {
-                    player.isMuted = pageState.isMuted
-                    player.playImmediately(atRate: pageState.playbackRate)
-                } else if playbackTask == nil {
-                    startPlayback()
-                }
-            } else {
-                stopPlayback()
-            }
+            if active { activate() } else { deactivate() }
         }
-        .onChange(of: pageState.isMuted) { muted in
-            player?.isMuted = muted
+        .onChange(of: controls.isMuted) { _ in applyControls() }
+        .onChange(of: controls.rate) { _ in applyControls() }
+        .onChange(of: controls.holdSpeed) { _ in applyControls() }
+        .onChange(of: controls.loop) { _ in applyControls() }
+        .onChange(of: controls.playRequested) { _ in applyControls() }
+        .onChange(of: controls.suspended) { _ in applyControls() }
+        .onChange(of: controls.seekRequest) { request in
+            guard let request, pageState.isActive else { return }
+            avPlayback?.seek(to: request.seconds)
+            webmPlayer?.seek(seconds: request.seconds)
         }
-        .onChange(of: pageState.playbackRate) { rate in
-            if let player, player.timeControlStatus != .paused {
-                player.rate = rate
-            }
-        }
+        .onChange(of: revealed) { _ in applyControls() }
         .onDisappear {
-            stopPlayback()
+            deactivate()
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: "Next file") { NotificationCenter.default.post(name: .nativeViewerStep, object: 1) }
+        .accessibilityAction(named: "Previous file") { NotificationCenter.default.post(name: .nativeViewerStep, object: -1) }
+    }
+
+    @State private var imageRetryToken = UUID()
+
+    private func imageRetry() {
+        imageRetryToken = UUID()
+    }
+
+    // MARK: Zoom (images and video alike)
+
+    private var zoomGestures: some Gesture {
+        TapGesture(count: 2)
+            .onEnded {
+                oneHandedZoomArmed = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    if oneHandedZoomBase == nil {
+                        oneHandedZoomArmed = false
+                    }
+                }
+                withAnimation(.spring()) {
+                    scale = scale > 1.0 ? 1.0 : 2.2
+                    lastScale = scale
+                    if scale <= 1.01 {
+                        panOffset = .zero
+                        lastPanOffset = .zero
+                    }
+                    onZoomChanged(scale > 1.01)
+                }
+            }
+    }
+
+    private var magnifyGesture: some Gesture {
+        MagnificationGesture()
+            .onChanged { value in
+                scale = max(1.0, min(5.0, lastScale * value))
+                if scale <= 1.01 {
+                    panOffset = .zero
+                    lastPanOffset = .zero
+                } else {
+                    panOffset = clampedPan(panOffset, scale: scale)
+                }
+                onZoomChanged(scale > 1.01)
+            }
+            .onEnded { _ in
+                lastScale = scale
+                lastPanOffset = panOffset
+            }
+    }
+
+    private var panGesture: some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                if oneHandedZoomArmed {
+                    let base = oneHandedZoomBase ?? scale
+                    if oneHandedZoomBase == nil { oneHandedZoomBase = base }
+                    let delta = value.translation.height / 140.0
+                    scale = max(1.0, min(5.0, base + delta))
+                    lastScale = scale
+                    if scale <= 1.01 {
+                        panOffset = .zero
+                        lastPanOffset = .zero
+                    } else {
+                        panOffset = clampedPan(panOffset, scale: scale)
+                    }
+                    onZoomChanged(scale > 1.01)
+                } else if scale > 1.01 {
+                    panOffset = clampedPan(
+                        CGSize(
+                            width: lastPanOffset.width + value.translation.width,
+                            height: lastPanOffset.height + value.translation.height
+                        ),
+                        scale: scale
+                    )
+                }
+            }
+            .onEnded { _ in
+                if oneHandedZoomArmed {
+                    oneHandedZoomBase = nil
+                    oneHandedZoomArmed = false
+                } else {
+                    lastPanOffset = panOffset
+                }
+            }
     }
 
     private func clampedPan(_ offset: CGSize, scale: CGFloat) -> CGSize {
@@ -820,106 +1032,273 @@ private struct NativeMediaPageView: View {
         )
     }
 
-    @ViewBuilder private var stagedStatus: some View {
-        if playback?.failed == true {
-            VStack(spacing: 12) {
-                Text("This video couldn\u{2019}t be loaded. You can still save it.")
-                    .font(.body)
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                Button("Retry") {
-                    startPlayback()
-                }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Capsule().fill(.ultraThinMaterial))
+    // MARK: Hold for 2x
+
+    private func startHoldSpeed() {
+        guard !holdActive else { return }
+        holdActive = true
+        controls.holdSpeed = true
+        controls.playRequested = true
+    }
+
+    private func endHoldSpeed() {
+        guard holdActive else { return }
+        holdActive = false
+        controls.holdSpeed = false
+    }
+
+    // MARK: Playback lifecycle
+
+    private var shouldPlay: Bool {
+        pageState.isActive && controls.playRequested && !controls.suspended && !covered
+    }
+
+    private func activate() {
+        if isVideo {
+            if playback == nil && playbackTask == nil {
+                startPlayback()
+            } else {
+                applyControls()
             }
-            .padding(24)
-        } else if let progress = playback?.progress, progress >= 0 {
-            ProgressView(value: Double(progress)).tint(.white).padding(.horizontal, 48)
-        } else {
-            ProgressView().tint(.white)
+        } else if kind == .animatedImage, animatedImage == nil {
+            loadAnimatedImage()
+        }
+    }
+
+    private func deactivate() {
+        endHoldSpeed()
+        stopPlayback()
+        animatedTask?.cancel()
+        animatedTask = nil
+    }
+
+    private func applyControls() {
+        let play = shouldPlay
+        avPlayback?.apply(play: play, muted: controls.isMuted, loop: controls.loop, rate: controls.effectiveRate)
+        if let webmPlayer {
+            webmPlayer.setMuted(muted: controls.isMuted)
+            webmPlayer.setLoop(loop: controls.loop)
+            webmPlayer.setRate(rate: controls.effectiveRate)
+            if play { webmPlayer.play() } else { webmPlayer.pause() }
         }
     }
 
     private func stopPlayback() {
         playbackGeneration = UUID()
-        player?.pause()
-        player?.replaceCurrentItem(with: nil)
-        player = nil
+        retryWork?.cancel()
+        retryWork = nil
+        avPlayback?.stop()
+        avPlayback = nil
+        webmPoll?.invalidate()
+        webmPoll = nil
+        webmPlayer?.close()
+        webmPlayer = nil
         playback = nil
         playbackTask?.cancel()
         playbackTask = nil
+        playerFailed = false
     }
 
     private func startPlayback() {
-        guard item.isVideo else { return }
+        guard isVideo else { return }
         stopPlayback()
         let generation = playbackGeneration
         playbackTask = NativeUiMedia.shared.preparePlayback(url: item.url.absoluteString) { state in
-            guard generation == playbackGeneration, pageState.isActive else { return }
+            guard generation == playbackGeneration else { return }
             playback = state
-            guard !isWebM, player == nil, let ready = state.readyUrl, let playable = URL(string: ready) else { return }
-            let avPlayer = AVPlayer(url: playable)
-            avPlayer.isMuted = pageState.isMuted
-            avPlayer.playImmediately(atRate: pageState.playbackRate)
-            player = avPlayer
+            if state.failed {
+                scheduleAutoRetry()
+                return
+            }
+            guard let ready = state.readyUrl, pageState.isActive else { return }
+            attachPlayer(ready: ready, generation: generation)
         }
     }
 
-    private func seekPlayer(toProgress progress: Double) {
-        guard let item = player?.currentItem else { return }
-        let duration = item.duration.seconds
-        guard duration.isFinite && duration > 0 else { return }
-        let target = CMTime(seconds: duration * progress, preferredTimescale: 600)
-        player?.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+    private func attachPlayer(ready: String, generation: UUID) {
+        if engine == .webmPage {
+            guard webmPlayer == nil else { return }
+            guard let player = NativeUiMedia.shared.makeWebMPlayer(
+                playableUrl: ready,
+                muted: controls.isMuted,
+                loop: controls.loop
+            ) else {
+                // The bridge refused the address (strict DNS with a remote file): say so.
+                playerFailed = true
+                return
+            }
+            webmPlayer = player
+            startWebMPolling(player, generation: generation)
+            applyControls()
+            return
+        }
+        guard avPlayback == nil, let playable = URL(string: ready) else { return }
+        let playback = NativeAVPlayback(playable: playable)
+        playback.onState = { playing, position, duration in
+            guard generation == playbackGeneration, pageState.isActive else { return }
+            if controls.isPlaying != playing.boolValue { controls.isPlaying = playing.boolValue }
+            if abs(controls.position - position) > 0.05 { controls.position = position }
+            if controls.duration != duration { controls.duration = duration }
+        }
+        playback.onFailure = {
+            guard generation == playbackGeneration else { return }
+            playerFailed = true
+            scheduleAutoRetry()
+        }
+        playback.onEnded = {
+            guard generation == playbackGeneration, pageState.isActive else { return }
+            controls.playRequested = false
+            controls.isPlaying = false
+        }
+        avPlayback = playback
+        applyControls()
+    }
+
+    /// Reads the WebM page's state twice a second while the page is on screen (the page reports
+    /// nothing by itself), and catches a video element error.
+    private func startWebMPolling(_ player: NativeWebMPlayer, generation: UUID) {
+        webmPoll?.invalidate()
+        webmPoll = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+            guard generation == playbackGeneration, pageState.isActive else { return }
+            player.readState { playing, position, duration, failed in
+                guard generation == playbackGeneration else { return }
+                if failed.boolValue {
+                    playerFailed = true
+                    scheduleAutoRetry()
+                    return
+                }
+                if controls.isPlaying != playing.boolValue { controls.isPlaying = playing.boolValue }
+                if position >= 0 { controls.position = position }
+                if duration >= 0 { controls.duration = duration }
+            }
+        }
+    }
+
+    /// Automatic retries with Kotlin's backoff, then the Retry button.
+    private func scheduleAutoRetry() {
+        guard retryWork == nil else { return }
+        failedAttempts += 1
+        let delay = NativeViewerPlaybackKt.nativeViewerRetryDelayMillis(failedAttempts: Int32(failedAttempts))
+        guard delay >= 0 else { return }
+        let work = DispatchWorkItem {
+            retryWork = nil
+            guard pageState.isActive else { return }
+            startPlayback()
+        }
+        retryWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Double(delay) / 1000.0, execute: work)
+    }
+
+    private func loadAnimatedImage() {
+        animatedTask?.cancel()
+        animatedTask = NativeUiMedia.shared.loadImage(url: item.url.absoluteString) { data in
+            guard let data else { return }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let image = NativeAnimatedImageDecoder.animatedImage(from: data, maxPixelSize: 1600)
+                DispatchQueue.main.async {
+                    if let image { animatedImage = image }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var stagedStatus: some View {
+        if playback?.failed == true || playerFailed {
+            let reason = playback?.failureReason ?? ""
+            NativeViewerErrorView(
+                message: reason.isEmpty ? "This video couldn\u{2019}t be loaded. You can still save it." : reason
+            ) {
+                failedAttempts = 0
+                playerFailed = false
+                startPlayback()
+            } onSave: {
+                onSave()
+            }
+        } else if let progress = playback?.progress, progress >= 0 {
+            VStack(spacing: 10) {
+                ProgressView(value: Double(progress)).tint(.white).padding(.horizontal, 48)
+                if engine == .convertedVideo {
+                    Text("Preparing video\u{2026}").font(.footnote).foregroundStyle(.white)
+                }
+            }
+        } else {
+            ProgressView().tint(.white)
+        }
     }
 }
 
-/// The WebM page Kotlin builds (`NativeWebMPlayer`), in Orbin's in-memory media store and under its
-/// navigation rule, for an address `preparePlayback` has cleared.
-private struct NativeWebMPlayerView: UIViewRepresentable {
-    let url: String
-    let isMuted: Bool
+extension Notification.Name {
+    static let nativeViewerStep = Notification.Name("OrbinNativeViewerStep")
+}
 
-    final class Coordinator {
-        var player: NativeWebMPlayer?
-        var lastMuted: Bool?
+/// "Couldn't load" with Retry, and Save when the file can still be saved.
+private struct NativeViewerErrorView: View {
+    let message: String
+    let onRetry: () -> Void
+    var onSave: (() -> Void)?
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.largeTitle)
+                .foregroundStyle(.white)
+            Text(message)
+                .font(.body)
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 12) {
+                Button("Retry", action: onRetry)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(Color.white))
+                if let onSave {
+                    Button("Save", action: onSave)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 8)
+                        .background(Capsule().stroke(Color.white))
+                }
+            }
+        }
+        .padding(24)
     }
+}
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+/// Opaque cover over a spoilered file until the reader taps it.
+private struct NativeSpoilerCover: View {
+    let onReveal: () -> Void
+
+    var body: some View {
+        Button(action: onReveal) {
+            ZStack {
+                Color.black
+                VStack(spacing: 8) {
+                    Image(systemName: "eye.slash.fill")
+                        .font(.title)
+                    Text("Spoiler")
+                        .font(.headline)
+                    Text("Tap to reveal")
+                        .font(.subheadline)
+                }
+                .foregroundStyle(.white)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Spoiler. Tap to reveal")
+    }
+}
+
+/// Hosts the WebM page Kotlin builds (`NativeWebMPlayer`). The page takes no touches, so the
+/// viewer's gestures work over it; a refused address is reported before this view is built.
+private struct NativeWebMHostView: UIViewRepresentable {
+    let player: NativeWebMPlayer
 
     func makeUIView(context: Context) -> UIView {
-        guard let player = NativeUiMedia.shared.makeWebMPlayer(playableUrl: url, muted: isMuted) else {
-            return UIView()
-        }
-        context.coordinator.player = player
-        context.coordinator.lastMuted = isMuted
-        Self.disableScrolling(in: player.view)
-        return player.view
+        player.view
     }
 
-    private static func disableScrolling(in view: UIView) {
-        if let scroll = view as? UIScrollView {
-            scroll.isScrollEnabled = false
-            scroll.bounces = false
-        }
-        for subview in view.subviews {
-            disableScrolling(in: subview)
-        }
-    }
-
-    func updateUIView(_ view: UIView, context: Context) {
-        guard context.coordinator.lastMuted != isMuted else { return }
-        context.coordinator.lastMuted = isMuted
-        context.coordinator.player?.setMuted(muted: isMuted)
-    }
-
-    static func dismantleUIView(_ view: UIView, coordinator: Coordinator) {
-        coordinator.player?.close()
-        coordinator.player = nil
-        coordinator.lastMuted = nil
-    }
+    func updateUIView(_ view: UIView, context: Context) {}
 }

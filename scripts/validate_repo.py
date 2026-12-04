@@ -343,9 +343,10 @@ NATIVE_NETWORK_RULES = {
 }
 # (file, rule) -> (exact count, why it is safe). A new use, or a use going away, fails the check.
 NATIVE_NETWORK_ALLOWED = {
-    ("iosApp/Orbin/NativeReader/NativeMediaViewer.swift", "system-player-url"): (
+    ("iosApp/Orbin/NativeReader/NativeViewerControls.swift", "system-player-url"): (
         1,
-        "plays only the address NativeUiMedia.preparePlayback cleared: the media policy's, or a staged local copy",
+        "plays only the address NativeUiMedia.preparePlayback cleared: the media policy's, a staged local copy, "
+        "or a local MP4 converted from WebM",
     ),
     ("iosApp/Orbin/NativeReader/NativeThreadView.swift", "open-url"): (
         1,
