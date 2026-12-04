@@ -29,6 +29,7 @@ struct NativeMediaViewer: View {
     let threadId: Int64
     let onDismiss: () -> Void
 
+    @Environment(\.dismiss) private var dismiss
     @State private var currentIndex: Int
     @State private var isMuted: Bool = true
     @State private var isDownloading: Bool = false
@@ -80,6 +81,11 @@ struct NativeMediaViewer: View {
         return items[currentIndex]
     }
 
+    private func dismissViewer() {
+        onDismiss()
+        dismiss()
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
@@ -94,7 +100,7 @@ struct NativeMediaViewer: View {
                     onZoomChanged: { zoomed in isZoomed = zoomed },
                     onSave: { downloadMedia() },
                     onShare: { shareMedia() },
-                    onDismiss: onDismiss
+                    onDismiss: dismissViewer
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
@@ -105,10 +111,7 @@ struct NativeMediaViewer: View {
                 }
             }
 
-            if showChrome {
-                topBar
-                    .transition(.opacity)
-            }
+            topBar
 
             if let banner = saveBannerText {
                 VStack {
@@ -138,7 +141,7 @@ struct NativeMediaViewer: View {
 
     private var topBar: some View {
         HStack(spacing: 8) {
-            Button(action: onDismiss) {
+            Button(action: dismissViewer) {
                 Image(systemName: "xmark")
                     .font(.headline)
                     .foregroundStyle(.white)
@@ -148,17 +151,18 @@ struct NativeMediaViewer: View {
             }
             .accessibilityLabel("Close")
 
-            if items.count > 1 {
-                Text("\(currentIndex + 1) / \(items.count)")
-                    .font(.caption.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Capsule().fill(.ultraThinMaterial))
-                    .accessibilityLabel("Item \(currentIndex + 1) of \(items.count)")
-            }
+            if showChrome {
+                if items.count > 1 {
+                    Text("\(currentIndex + 1) / \(items.count)")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(.ultraThinMaterial))
+                        .accessibilityLabel("Item \(currentIndex + 1) of \(items.count)")
+                }
 
-            Spacer(minLength: 8)
+                Spacer(minLength: 8)
 
             if currentItem?.isVideo == true {
                 Button {
@@ -233,13 +237,16 @@ struct NativeMediaViewer: View {
                 .contentShape(Rectangle())
             }
             .accessibilityLabel("More options")
+            } else {
+                Spacer(minLength: 8)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 12)
         .background(
             LinearGradient(
-                colors: [Color.black.opacity(0.45), Color.clear],
+                colors: [Color.black.opacity(showChrome ? 0.45 : 0), Color.clear],
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -375,19 +382,41 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
         var isInteractiveTransition = false
         weak var scrollView: UIScrollView?
 
+        private enum DismissAxis {
+            case horizontal
+            case verticalDown
+        }
+
+        private var activeDismissAxis: DismissAxis = .horizontal
+
         init(_ parent: NativeVerticalMediaPager) {
             self.parent = parent
         }
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            guard parent.isScrollEnabled,
-                  let pan = gestureRecognizer as? UIPanGestureRecognizer,
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer,
                   let view = pan.view
             else {
                 return false
             }
             let velocity = pan.velocity(in: view)
-            return abs(velocity.x) > abs(velocity.y) * 1.25 && abs(velocity.x) > 30
+            let isLeftEdge = pan.location(in: view).x <= 44
+            if isLeftEdge && velocity.x > 25 && abs(velocity.x) > abs(velocity.y) {
+                activeDismissAxis = .horizontal
+                return true
+            }
+            guard parent.isScrollEnabled else {
+                return false
+            }
+            if abs(velocity.x) > abs(velocity.y) * 1.25 && abs(velocity.x) > 30 {
+                activeDismissAxis = .horizontal
+                return true
+            }
+            if parent.items.count <= 1 && velocity.y > abs(velocity.x) * 1.25 && velocity.y > 30 {
+                activeDismissAxis = .verticalDown
+                return true
+            }
+            return false
         }
 
         func gestureRecognizer(
@@ -397,24 +426,48 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
             false
         }
 
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            otherGestureRecognizer !== scrollView?.panGestureRecognizer && otherGestureRecognizer is UIPanGestureRecognizer
+        }
+
         @objc func handleHorizontalDismiss(_ pan: UIPanGestureRecognizer) {
             guard let view = pan.view else { return }
-            let dx = pan.translation(in: view).x
+            let translation = pan.translation(in: view)
+            let velocity = pan.velocity(in: view)
             switch pan.state {
             case .changed:
-                view.transform = CGAffineTransform(translationX: dx, y: 0)
-                view.alpha = max(0.35, 1.0 - abs(dx) / 360.0)
+                switch activeDismissAxis {
+                case .horizontal:
+                    view.transform = CGAffineTransform(translationX: translation.x, y: 0)
+                    view.alpha = max(0.35, 1.0 - abs(translation.x) / 360.0)
+                case .verticalDown:
+                    let dy = max(0, translation.y)
+                    view.transform = CGAffineTransform(translationX: 0, y: dy)
+                    view.alpha = max(0.35, 1.0 - dy / 360.0)
+                }
             case .ended, .cancelled:
-                let vx = pan.velocity(in: view).x
-                let shouldDismiss = abs(dx) > 90 || abs(vx) > 450
+                let shouldDismiss: Bool
+                let targetTransform: CGAffineTransform
+                switch activeDismissAxis {
+                case .horizontal:
+                    shouldDismiss = abs(translation.x) > 90 || abs(velocity.x) > 450
+                    let targetX = (translation.x >= 0 ? 1.0 : -1.0) * max(view.bounds.width, 320.0)
+                    targetTransform = CGAffineTransform(translationX: targetX, y: 0)
+                case .verticalDown:
+                    shouldDismiss = translation.y > 90 || velocity.y > 450
+                    let targetY = max(view.bounds.height, 480.0)
+                    targetTransform = CGAffineTransform(translationX: 0, y: targetY)
+                }
                 if shouldDismiss {
-                    let targetX = (dx >= 0 ? 1.0 : -1.0) * max(view.bounds.width, 320.0)
                     UIView.animate(
                         withDuration: 0.18,
                         delay: 0,
                         options: [.curveEaseOut]
                     ) {
-                        view.transform = CGAffineTransform(translationX: targetX, y: 0)
+                        view.transform = targetTransform
                         view.alpha = 0
                     } completion: { _ in
                         self.parent.onDismiss()
