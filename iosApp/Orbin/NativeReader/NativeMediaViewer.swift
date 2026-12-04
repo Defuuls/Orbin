@@ -47,6 +47,7 @@ struct NativeMediaViewer: View {
     let threadId: Int64
     let onDismiss: () -> Void
 
+    @Environment(\.dismiss) private var dismiss
     @State private var currentIndex: Int
     @StateObject private var controls: NativeViewerControls
     @State private var isDownloading: Bool = false
@@ -107,6 +108,11 @@ struct NativeMediaViewer: View {
         return items[currentIndex]
     }
 
+    private func dismissViewer() {
+        onDismiss()
+        dismiss()
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
@@ -120,6 +126,7 @@ struct NativeMediaViewer: View {
                     onZoomChanged: { zoomed in isZoomed = zoomed },
                     onSave: { downloadMedia() },
                     onShare: { shareMedia() },
+                    onDismiss: dismissViewer
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
@@ -130,10 +137,7 @@ struct NativeMediaViewer: View {
                 }
             }
 
-            if showChrome {
-                topBar
-                    .transition(.opacity)
-            }
+            topBar
 
             if let banner = saveBannerText {
                 VStack {
@@ -291,7 +295,7 @@ struct NativeMediaViewer: View {
 
     private var topBar: some View {
         HStack(spacing: 8) {
-            Button(action: onDismiss) {
+            Button(action: dismissViewer) {
                 Image(systemName: "xmark")
                     .font(.headline)
                     .foregroundStyle(.white)
@@ -302,17 +306,18 @@ struct NativeMediaViewer: View {
             .accessibilityLabel("Close")
             .hoverEffect(.highlight)
 
-            if items.count > 1 {
-                Text("\(currentIndex + 1) / \(items.count)")
-                    .font(.caption.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Capsule().fill(.ultraThinMaterial))
-                    .accessibilityLabel("Item \(currentIndex + 1) of \(items.count)")
-            }
+            if showChrome {
+                if items.count > 1 {
+                    Text("\(currentIndex + 1) / \(items.count)")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(.ultraThinMaterial))
+                        .accessibilityLabel("Item \(currentIndex + 1) of \(items.count)")
+                }
 
-            Spacer(minLength: 8)
+                Spacer(minLength: 8)
 
             if currentItem?.isVideo == true {
                 Button {
@@ -397,13 +402,16 @@ struct NativeMediaViewer: View {
             }
             .accessibilityLabel("More options")
             .hoverEffect(.highlight)
+            } else {
+                Spacer(minLength: 8)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 12)
         .background(
             LinearGradient(
-                colors: [Color.black.opacity(0.45), Color.clear],
+                colors: [Color.black.opacity(showChrome ? 0.45 : 0), Color.clear],
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -507,6 +515,7 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
     let onZoomChanged: (Bool) -> Void
     let onSave: () -> Void
     let onShare: () -> Void
+    let onDismiss: () -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -522,6 +531,12 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
         pager.delegate = context.coordinator
         pager.view.backgroundColor = .black
         context.coordinator.scrollView = pager.view.subviews.first(where: { $0 is UIScrollView }) as? UIScrollView
+        let horizontalDismiss = UIPanGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(Coordinator.handleHorizontalDismiss(_:))
+        )
+        horizontalDismiss.delegate = context.coordinator
+        pager.view.addGestureRecognizer(horizontalDismiss)
         if let initial = context.coordinator.controller(for: currentIndex) {
             pager.setViewControllers([initial], direction: .forward, animated: false)
         }
@@ -549,15 +564,117 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
         }
     }
 
-    final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+    final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate {
         var parent: NativeVerticalMediaPager
         var isInteractiveTransition = false
         weak var scrollView: UIScrollView?
         /// Kept while the pager lives, so swiping back to a file does not rebuild (and restart) it.
         private var cache: [Int: NativeMediaPageHostingController] = [:]
 
+        private enum DismissAxis {
+            case horizontal
+            case verticalDown
+        }
+
+        private var activeDismissAxis: DismissAxis = .horizontal
+
         init(_ parent: NativeVerticalMediaPager) {
             self.parent = parent
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer,
+                  let view = pan.view
+            else {
+                return false
+            }
+            let velocity = pan.velocity(in: view)
+            let isLeftEdge = pan.location(in: view).x <= 44
+            if isLeftEdge && velocity.x > 25 && abs(velocity.x) > abs(velocity.y) {
+                activeDismissAxis = .horizontal
+                return true
+            }
+            guard parent.isScrollEnabled else {
+                return false
+            }
+            if abs(velocity.x) > abs(velocity.y) * 1.25 && abs(velocity.x) > 30 {
+                activeDismissAxis = .horizontal
+                return true
+            }
+            if parent.items.count <= 1 && velocity.y > abs(velocity.x) * 1.25 && velocity.y > 30 {
+                activeDismissAxis = .verticalDown
+                return true
+            }
+            return false
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            false
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            otherGestureRecognizer !== scrollView?.panGestureRecognizer && otherGestureRecognizer is UIPanGestureRecognizer
+        }
+
+        @objc func handleHorizontalDismiss(_ pan: UIPanGestureRecognizer) {
+            guard let view = pan.view else { return }
+            let translation = pan.translation(in: view)
+            let velocity = pan.velocity(in: view)
+            switch pan.state {
+            case .changed:
+                switch activeDismissAxis {
+                case .horizontal:
+                    view.transform = CGAffineTransform(translationX: translation.x, y: 0)
+                    view.alpha = max(0.35, 1.0 - abs(translation.x) / 360.0)
+                case .verticalDown:
+                    let dy = max(0, translation.y)
+                    view.transform = CGAffineTransform(translationX: 0, y: dy)
+                    view.alpha = max(0.35, 1.0 - dy / 360.0)
+                }
+            case .ended, .cancelled:
+                let shouldDismiss: Bool
+                let targetTransform: CGAffineTransform
+                switch activeDismissAxis {
+                case .horizontal:
+                    shouldDismiss = abs(translation.x) > 90 || abs(velocity.x) > 450
+                    let targetX = (translation.x >= 0 ? 1.0 : -1.0) * max(view.bounds.width, 320.0)
+                    targetTransform = CGAffineTransform(translationX: targetX, y: 0)
+                case .verticalDown:
+                    shouldDismiss = translation.y > 90 || velocity.y > 450
+                    let targetY = max(view.bounds.height, 480.0)
+                    targetTransform = CGAffineTransform(translationX: 0, y: targetY)
+                }
+                if shouldDismiss {
+                    UIView.animate(
+                        withDuration: 0.18,
+                        delay: 0,
+                        options: [.curveEaseOut]
+                    ) {
+                        view.transform = targetTransform
+                        view.alpha = 0
+                    } completion: { _ in
+                        self.parent.onDismiss()
+                    }
+                } else {
+                    UIView.animate(
+                        withDuration: 0.25,
+                        delay: 0,
+                        usingSpringWithDamping: 0.85,
+                        initialSpringVelocity: 0.4
+                    ) {
+                        view.transform = .identity
+                        view.alpha = 1
+                    }
+                }
+            default:
+                break
+            }
         }
 
         func controller(for index: Int) -> NativeMediaPageHostingController? {
