@@ -65,6 +65,9 @@ struct NativeFeedPost: Identifiable, Hashable {
     var thumbnailUrl: String?
     var webUrl: String?
     var isHidden: Bool = false
+    /// The opening post's video, which plays from a tap anywhere on its thumbnail; nil for an
+    /// image or no file, whose thumbnail opens the thread like the rest of the row.
+    var video: NativeMediaItem?
 }
 
 private enum NativeHiddenThreadsStore {
@@ -760,7 +763,8 @@ struct NativeRootView: View {
             isUnread: record.isUnread,
             thumbnailUrl: record.thumbnailUrl,
             webUrl: record.webUrl,
-            isHidden: hidden.contains(record.id)
+            isHidden: hidden.contains(record.id),
+            video: record.video.map { NativeMediaItem($0) }
         )
     }
 
@@ -906,6 +910,8 @@ private struct NativeFeedListView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @AppStorage("orbin.native.largeCards") private var largeCards: Bool = false
     @AppStorage("orbin.native.feedDisplayMode") private var displayModeRaw: String = ""
+    /// The post whose video is playing from a tap on its feed thumbnail.
+    @State private var playingPost: NativeFeedPost?
 
     private var displayMode: NativeFeedDisplayMode {
         if let mode = NativeFeedDisplayMode(rawValue: displayModeRaw) {
@@ -998,6 +1004,18 @@ private struct NativeFeedListView: View {
                 .listStyle(.plain)
             }
         }
+        .fullScreenCover(item: $playingPost) { post in
+            if let video = post.video {
+                NativeMediaViewer(
+                    items: [video],
+                    providerId: post.providerId,
+                    boardCode: post.boardCode,
+                    threadId: post.threadId
+                ) {
+                    playingPost = nil
+                }
+            }
+        }
         .overlay {
             if posts.isEmpty {
                 VStack(spacing: 12) {
@@ -1078,24 +1096,54 @@ private struct NativeFeedListView: View {
         }
     }
 
+    /// A video's thumbnail plays it from a tap anywhere on it; every other thumbnail is left to
+    /// the row, which opens the thread. Borderless, so inside a row's link or button the
+    /// thumbnail takes its own taps and the rest of the row keeps its own.
+    @ViewBuilder
+    private func playsVideo<Thumbnail: View>(
+        _ post: NativeFeedPost,
+        @ViewBuilder thumbnail: () -> Thumbnail
+    ) -> some View {
+        if post.video != nil {
+            Button {
+                playingPost = post
+            } label: {
+                thumbnail()
+                    .overlay {
+                        Image(systemName: "play.circle.fill")
+                            .font(.title)
+                            .foregroundStyle(.white)
+                            .shadow(radius: 2)
+                    }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Play video")
+        } else {
+            thumbnail()
+        }
+    }
+
     @ViewBuilder
     private func gridTile(_ post: NativeFeedPost) -> some View {
         let tile = VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.accentColor.opacity(0.12))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 124)
-                    .overlay {
-                        if post.thumbnailUrl != nil {
-                            NativeFeedThumbnail(url: post.thumbnailUrl)
-                        } else {
-                            Text("/\(post.boardCode)/")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(Color.accentColor)
+                playsVideo(post) {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.accentColor.opacity(0.12))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 124)
+                        .overlay {
+                            if post.thumbnailUrl != nil {
+                                NativeFeedThumbnail(url: post.thumbnailUrl)
+                            } else {
+                                Text("/\(post.boardCode)/")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(Color.accentColor)
+                            }
                         }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
                 Text("/\(post.boardCode)/")
                     .font(.caption2.weight(.bold))
                     .padding(.horizontal, 6)
@@ -1171,16 +1219,18 @@ private struct NativeFeedListView: View {
         switch displayMode {
         case .detail:
             HStack(alignment: .top, spacing: 10) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.accentColor.opacity(0.14))
-                    .frame(width: 56, height: 56)
-                    .overlay {
-                        Text("/\(post.boardCode)/")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(Color.accentColor)
-                    }
-                    .overlay { NativeFeedThumbnail(url: post.thumbnailUrl) }
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                playsVideo(post) {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.accentColor.opacity(0.14))
+                        .frame(width: 56, height: 56)
+                        .overlay {
+                            Text("/\(post.boardCode)/")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                        .overlay { NativeFeedThumbnail(url: post.thumbnailUrl) }
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(post.title)
                         .font(.subheadline.weight(.semibold))
@@ -1229,10 +1279,12 @@ private struct NativeFeedListView: View {
                     .font(.body.weight(.semibold))
                     .lineLimit(isFullCard ? 5 : 3)
                 if post.thumbnailUrl != nil {
-                    NativeFeedThumbnail(url: post.thumbnailUrl)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: isFullCard ? 280 : 180)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    playsVideo(post) {
+                        NativeFeedThumbnail(url: post.thumbnailUrl)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: isFullCard ? 280 : 180)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
                 }
                 if !post.excerpt.isEmpty {
                     Text(post.excerpt)

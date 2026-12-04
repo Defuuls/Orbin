@@ -5,6 +5,8 @@ import com.orbin.core.model.Board
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.Bookmark
 import com.orbin.core.model.CatalogThread
+import com.orbin.core.model.MediaAttachment
+import com.orbin.core.model.MediaType
 import com.orbin.core.model.Post
 import com.orbin.core.model.PostComment
 import com.orbin.core.model.PostId
@@ -20,6 +22,8 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** The records the native SwiftUI reader draws, built in shared Kotlin from the app's models. */
@@ -94,6 +98,49 @@ class NativeReaderPresentationTest {
         assertEquals(listOf(true, false), rows.map { it.isSaved })
         assertEquals(listOf(true, false), rows.map { it.isUnread })
         assertEquals("https://site.org/g/thread/1", rows[0].webUrl)
+    }
+
+    @Test
+    fun feedRowsCarryTheOpeningVideoSoItPlaysFromItsThumbnail() {
+        fun file(
+            name: String,
+            type: MediaType,
+            spoiler: Boolean = false,
+        ) = MediaAttachment(
+            name,
+            name,
+            name.substringAfter('.'),
+            type,
+            "https://i.site.org/g/$name",
+            "https://i.site.org/g/s-$name.jpg",
+            isSpoiler = spoiler,
+        )
+
+        fun CatalogThread.withFile(file: MediaAttachment) =
+            copy(originalPost = originalPost.copy(attachments = persistentListOf(file)))
+        val threads =
+            listOf(
+                thread(1, subject = "Clip", comment = "").withFile(file("1.webm", MediaType.VIDEO)),
+                thread(2, subject = "Movie", comment = "").withFile(file("2.mp4", MediaType.VIDEO, spoiler = true)),
+                thread(3, subject = "Picture", comment = "").withFile(file("3.jpg", MediaType.IMAGE)),
+                thread(4, subject = "Loop", comment = "").withFile(file("4.gif", MediaType.ANIMATED_IMAGE)),
+                thread(5, subject = "Text", comment = ""),
+            )
+
+        val rows = nativeFeedRecords(meta, Board(BoardId("g"), "G"), threads, emptyMap(), AppSettings(), now)
+
+        val webm = assertNotNull(rows[0].video)
+        assertEquals("https://i.site.org/g/1.webm", webm.url)
+        assertEquals(NativeViewerMediaKind.WEBM.name, webm.kind)
+        assertEquals(1L, webm.postId)
+        assertFalse(webm.isSpoiler)
+        // A spoilered video plays from the feed behind the same cover the thread viewer uses.
+        val spoiler = assertNotNull(rows[1].video)
+        assertEquals(NativeViewerMediaKind.VIDEO.name, spoiler.kind)
+        assertTrue(spoiler.isSpoiler)
+        // Images, GIFs and text posts keep opening the thread.
+        assertEquals(listOf(null, null, null), rows.drop(2).map { it.video })
+        assertEquals("https://i.site.org/g/s-1.webm.jpg", rows[0].thumbnailUrl)
     }
 
     @Test

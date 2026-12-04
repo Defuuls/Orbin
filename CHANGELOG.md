@@ -6,6 +6,9 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- Videos play from a tap anywhere on their thumbnail. Android: taps near the edges of an inline or full-screen video no longer fall outside it under the system bars. iOS: a video's thumbnail in Home and board feeds plays it, and the rest of the row still opens the thread; in threads, the visible thumbnail is exactly the tap area.
+
 ## [237-Argentite] - 2026-12-04
 
 ### Changed
