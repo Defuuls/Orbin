@@ -66,6 +66,7 @@ fun OrbinAsyncImage(
     placeholderUrl: String? = null,
     model: Any? = null,
     filterQuality: FilterQuality = FilterQuality.Medium,
+    showRetryOnFailure: Boolean = false,
 ) {
     val context = LocalPlatformContext.current
     val sizeResolver = rememberConstraintsSizeResolver()
@@ -165,15 +166,17 @@ fun OrbinAsyncImage(
                         style = MaterialTheme.typography.labelSmall,
                         textAlign = TextAlign.Center,
                     )
-                    InlineAction(
-                        label = stringResource(R.string.media_retry),
-                        accent = true,
-                        onClick = {
-                            loadFailed = false
-                            failureMessage = null
-                            retryAttempt++
-                        },
-                    )
+                    if (showRetryOnFailure) {
+                        InlineAction(
+                            label = stringResource(R.string.media_retry),
+                            accent = true,
+                            onClick = {
+                                loadFailed = false
+                                failureMessage = null
+                                retryAttempt++
+                            },
+                        )
+                    }
                 }
             }
         }
