@@ -49,8 +49,9 @@ class VichanMapper(
     fun mapCatalog(
         board: BoardId,
         pages: List<VichanCatalogPage>,
-    ): List<CatalogThread> =
-        pages.flatMap { page ->
+    ): List<CatalogThread> {
+        require(SAFE_BOARD_CODE.matches(board.value)) { "Unsafe board code" }
+        return pages.flatMap { page ->
             page.threads.map { op ->
                 val threadId = ThreadId(op.no)
                 CatalogThread(
@@ -60,11 +61,13 @@ class VichanMapper(
                 )
             }
         }
+    }
 
     fun mapThread(
         board: BoardId,
         response: VichanThreadResponse,
     ): Thread {
+        require(SAFE_BOARD_CODE.matches(board.value)) { "Unsafe board code" }
         val posts = response.posts
         if (posts.isEmpty()) {
             throw com.orbin.provider.api.ProviderException.NotFound(
