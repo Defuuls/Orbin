@@ -149,5 +149,6 @@ fun ZoomableImage(
                     translationX = offset.x
                     translationY = offset.y
                 },
+        showRetryOnFailure = true,
     )
 }

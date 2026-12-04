@@ -421,6 +421,7 @@ class GalleryViewModelTest {
         settingsRepository = settingsRepository,
         savedThreadRepository = FakeSavedThreadRepository(),
         imageClipboard = mockk(relaxed = true),
+        mediaFileShare = mockk(relaxed = true),
         imagePreloader = preloader,
         videoPreloader = video,
         networkMonitor = network,

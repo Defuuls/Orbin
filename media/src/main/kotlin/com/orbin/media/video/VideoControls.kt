@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Forward5
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Replay5
 import androidx.compose.material3.CircularProgressIndicator
@@ -74,7 +75,7 @@ internal fun VideoFullscreenEffect(
 }
 
 /**
- * Sync for Reddit Material 3 Expressive bottom transport bar: full-width bottom scrim,
+ * Material 3 Expressive bottom transport bar: full-width bottom scrim,
  * play/pause, elapsed time, seek slider, duration, mute/unmute button, and overflow actions.
  */
 @Suppress("LongMethod", "LongParameterList")
@@ -90,6 +91,8 @@ internal fun VideoControls(
     onMuteToggle: () -> Unit,
     onSeek: (Float) -> Unit,
     onScrubbingChange: (Boolean) -> Unit,
+    looping: Boolean = false,
+    onLoopToggle: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val seekable = durationMs > 0L
@@ -106,7 +109,7 @@ internal fun VideoControls(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .background(SyncMediaBottomScrim)
+                    .background(MediaBottomScrim)
                     .windowInsetsPadding(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
                     ).padding(start = 8.dp, end = 8.dp, top = 28.dp, bottom = 10.dp),
@@ -217,6 +220,16 @@ internal fun VideoControls(
                                 onSeek(target)
                             },
                         )
+                        if (onLoopToggle != null) {
+                            DropdownMenuItem(
+                                text = { Text(if (looping) "Loop: On" else "Loop: Off") },
+                                leadingIcon = { Icon(Icons.Filled.Repeat, contentDescription = null) },
+                                onClick = {
+                                    menuOpen = false
+                                    onLoopToggle()
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text("Forward 5s") },
                             leadingIcon = { Icon(Icons.Filled.Forward5, contentDescription = null) },
@@ -262,7 +275,7 @@ private fun formatTimeMs(ms: Long): String {
 
 private const val STEP_MS = 5_000L
 
-private val SyncMediaBottomScrim =
+private val MediaBottomScrim =
     Brush.verticalGradient(
         listOf(
             Color.Transparent,

@@ -2,6 +2,7 @@ package com.orbin.media.image
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,6 +46,7 @@ import com.orbin.media.hasHttpStatus
 import com.orbin.media.video.InlineLoop
 import com.orbin.media.video.canAutoplayInFeed
 import com.orbin.network.interceptor.RetryAfter
+import com.orbin.uinext.components.InlineAction
 import com.orbin.uinext.components.ReaderSpoilerCover
 
 /**
@@ -62,6 +66,7 @@ fun OrbinAsyncImage(
     placeholderUrl: String? = null,
     model: Any? = null,
     filterQuality: FilterQuality = FilterQuality.Medium,
+    showRetryOnFailure: Boolean = false,
 ) {
     val context = LocalPlatformContext.current
     val sizeResolver = rememberConstraintsSizeResolver()
@@ -85,6 +90,8 @@ fun OrbinAsyncImage(
     var loadFailed by remember(request) { mutableStateOf(false) }
     var failureMessage by remember(request) { mutableStateOf<String?>(null) }
     var loaded by remember(request) { mutableStateOf(false) }
+    // Bumped by Retry: re-creating the image restarts its load even when the request is unchanged.
+    var retryAttempt by remember(request) { mutableIntStateOf(0) }
 
     Box(modifier = modifier.then(sizeResolver), contentAlignment = Alignment.Center) {
         if (distinctPlaceholder != null && request != null && !loaded) {
@@ -109,31 +116,33 @@ fun OrbinAsyncImage(
         val loadingLabel = stringResource(R.string.media_image_loading)
         val unavailableLabel = stringResource(R.string.media_image_unavailable)
         if (request != null) {
-            AsyncImage(
-                model = request,
-                // While loading, keep TalkBack from going silent on an empty cell.
-                contentDescription =
-                    when {
-                        loadFailed -> failureMessage ?: unavailableLabel
-                        !loaded && contentDescription.isNullOrBlank() -> loadingLabel
-                        !loaded -> "$loadingLabel. $contentDescription"
-                        else -> contentDescription
+            key(retryAttempt) {
+                AsyncImage(
+                    model = request,
+                    // While loading, keep TalkBack from going silent on an empty cell.
+                    contentDescription =
+                        when {
+                            loadFailed -> failureMessage ?: unavailableLabel
+                            !loaded && contentDescription.isNullOrBlank() -> loadingLabel
+                            !loaded -> "$loadingLabel. $contentDescription"
+                            else -> contentDescription
+                        },
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = contentScale,
+                    filterQuality = filterQuality,
+                    onSuccess = {
+                        loadFailed = false
+                        failureMessage = null
+                        loaded = true
                     },
-                modifier = Modifier.fillMaxSize(),
-                contentScale = contentScale,
-                filterQuality = filterQuality,
-                onSuccess = {
-                    loadFailed = false
-                    failureMessage = null
-                    loaded = true
-                },
-                onError = { state ->
-                    val throwable = state.result.throwable
-                    Logger.w(tag = TAG) { "Image failed to load (${throwable::class.simpleName})" }
-                    loadFailed = true
-                    failureMessage = throwable.imageLoadMessage()
-                },
-            )
+                    onError = { state ->
+                        val throwable = state.result.throwable
+                        Logger.w(tag = TAG) { "Image failed to load (${throwable::class.simpleName})" }
+                        loadFailed = true
+                        failureMessage = throwable.imageLoadMessage()
+                    },
+                )
+            }
         }
 
         if (loadFailed) {
@@ -146,13 +155,29 @@ fun OrbinAsyncImage(
                     contentDescription = failureMessage ?: unavailableLabel,
                     tint = Color.White,
                 )
-                Text(
-                    text = failureMessage ?: unavailableLabel,
+                Column(
                     modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelSmall,
-                    textAlign = TextAlign.Center,
-                )
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = failureMessage ?: unavailableLabel,
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                        textAlign = TextAlign.Center,
+                    )
+                    if (showRetryOnFailure) {
+                        InlineAction(
+                            label = stringResource(R.string.media_retry),
+                            accent = true,
+                            onClick = {
+                                loadFailed = false
+                                failureMessage = null
+                                retryAttempt++
+                            },
+                        )
+                    }
+                }
             }
         }
     }
