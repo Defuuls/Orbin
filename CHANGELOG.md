@@ -6,6 +6,18 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [237-Argentite] - 2026-12-04
+
+### Changed
+- iOS: upgraded NativeMediaViewer with playback controls, MP4/WebM conversion fallback, always-visible Close button, and left-edge/single-item swipe-to-dismiss (#1045, #1047, #1048).
+- Android: added viewer Loop option and file-backed media sharing (#1044).
+
+### Fixed
+- iOS: fixed Swift/Kotlin bridging types in NativeMediaViewer and prevented video/WebM players from trapping users without a back/close action (#1047, #1048).
+- Android: show Retry on every media load failure in full-screen viewer (#1044).
+- Stability & security: hardened iOS/Android against stress-test crashes, races, and OOMs, and hardened media, network, provider, iOS privacy, and CI workflow env vars (#1040, #1042, #1043).
+
+
 ## [236-Arfvedsonite] - 2026-12-03
 
 ### Changed
@@ -3548,7 +3560,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v236-Arfvedsonite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v237-Argentite...HEAD
+[237-Argentite]: https://github.com/Defuuls/Orbin/compare/v236-Arfvedsonite...v237-Argentite
 [236-Arfvedsonite]: https://github.com/Defuuls/Orbin/compare/v235-Aragonite...v236-Arfvedsonite
 [235-Aragonite]: https://github.com/Defuuls/Orbin/compare/v234-Aquamarine...v235-Aragonite
 [234-Aquamarine]: https://github.com/Defuuls/Orbin/compare/v233-Apophyllite...v234-Aquamarine

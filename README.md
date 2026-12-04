@@ -4,9 +4,9 @@ Privacy-focused, read-only **Android & iOS imageboard browser** built with Kotli
 
 [Website](https://defuuls.github.io/Orbin/) · [Architecture](docs/architecture/README.md) · [Developer Guide](docs/wiki/Developer-Guide.md) · [Upgrade Summary](docs/upgrade-summary.md) · [iOS Build](docs/ios.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [License](LICENSE)
 
-**Current release:** [236 — Arfvedsonite](https://github.com/Defuuls/Orbin/releases/tag/v236-Arfvedsonite)
+**Current release:** [237 — Argentite](https://github.com/Defuuls/Orbin/releases/tag/v237-Argentite)
 
-**What's new in 236:** Grouped Android settings, smoother iOS/iPad navigation and responsiveness, and faster Android startup, media, and Compose scrolling.
+**What's new in 237:** Fully functional iOS and Android media/video viewers with reliable dismissal, retry, loop, and file sharing, plus stress-test and security hardening.
 
 ![Orbin on Android and iOS, side by side](docs/assets/orbin-hero-screenshot.svg)
 
