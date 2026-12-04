@@ -735,9 +735,9 @@ struct NativeOnboardingView: View {
             Spacer()
 
             Button {
+                NativeSettingsController.shared.setOnboardingCompleted(completed: true)
                 NativeSettingsController.shared.setThemeMode(mode: selectedTheme)
                 NativeSettingsController.shared.setAmoled(enabled: amoled)
-                NativeSettingsController.shared.setOnboardingCompleted(completed: true)
                 onComplete()
             } label: {
                 Text("Start Reading")

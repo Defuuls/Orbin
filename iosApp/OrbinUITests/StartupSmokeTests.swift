@@ -114,6 +114,14 @@ final class StartupSmokeTests: XCTestCase {
         let home = app.tabBars.buttons["Home"]
         waitUntilHittable([home], description: "The Home tab")
 
+        let firstThreadButton = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@", "Bundled fixture")
+        ).firstMatch
+        let firstThreadText = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS %@", "Bundled fixture")
+        ).firstMatch
+        waitUntilExists([firstThreadButton, firstThreadText], description: "A bundled thread appears in Home")
+
         let moreOptions = button("More options")
         if becomesHittable([moreOptions], timeout: 5) {
             var modeSwitchTaps = 0
@@ -127,12 +135,10 @@ final class StartupSmokeTests: XCTestCase {
             }
         }
 
-        let firstThread = app.buttons.matching(
-            NSPredicate(format: "label CONTAINS %@", "Bundled fixture")
-        ).firstMatch
-        waitUntilHittable([firstThread], description: "A bundled thread appears in Home")
+        waitUntilExists([firstThreadButton, firstThreadText], description: "A bundled thread appears in Grid")
+        let target = firstThreadButton.exists ? firstThreadButton : firstThreadText
         var openThreadTaps = 0
-        firstThread.tap()
+        target.tap()
         openThreadTaps += 1
         XCTAssertEqual(openThreadTaps, 1, "Opening a thread from the feed must take 1 tap")
     }

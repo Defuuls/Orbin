@@ -119,6 +119,7 @@ struct NativeRootView: View {
     @State private var showSearchSheet: Bool = false
     @State private var showBoardOverrideSheet: Bool = false
     @State private var showOnboarding: Bool = false
+    @State private var onboardingDismissedInSession: Bool = false
     @State private var mediaOnly: Bool = false
 
     @State private var activeBoardTitle: String = "Home"
@@ -284,7 +285,7 @@ struct NativeRootView: View {
                     flatSettings = updated
                     themeModeName = updated.themeMode
                     amoledEnabled = updated.amoled
-                    if !updated.onboardingCompleted {
+                    if !updated.onboardingCompleted && !onboardingDismissedInSession {
                         showOnboarding = true
                     }
                 }
@@ -347,6 +348,7 @@ struct NativeRootView: View {
                     setBoardFavorite(board, favorite: !board.isFavorite)
                 },
                 onComplete: {
+                    onboardingDismissedInSession = true
                     showOnboarding = false
                     refreshFeed()
                 }
