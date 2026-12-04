@@ -196,7 +196,7 @@ struct NativeMediaViewer: View {
 
                 if let url = currentItem?.url {
                     Button {
-                        UIPasteboard.general.string = url.absoluteString
+                        nativeCopyLocalOnly(url.absoluteString)
                         showSaveBanner("Link copied", duration: 1.5)
                     } label: {
                         Label("Copy Link", systemImage: "link")

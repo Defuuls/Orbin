@@ -251,8 +251,10 @@ jobs:
             git tag -a "${RELEASE_TAG}" -m "$RELEASE_NAME"
             auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
             echo "::add-mask::${auth}"
-            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" \
-              push origin "refs/tags/${RELEASE_TAG}"
+            GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}" \
+              git push origin "refs/tags/${RELEASE_TAG}"
           fi
 
       - name: Compute checksums

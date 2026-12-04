@@ -29,6 +29,9 @@ import kotlin.time.Instant
  * engine-specific quirks live here, so the rest of the app stays engine-agnostic.
  */
 private val SAFE_BOARD_CODE = Regex("^[A-Za-z0-9_-]+$")
+private const val HEX_RADIX = 16
+private const val NIBBLE_BITS = 4
+private const val PERCENT_ESCAPE_LENGTH = 3
 
 class LynxChanMapper(
     private val site: LynxChanSite,
@@ -255,20 +258,54 @@ class LynxChanMapper(
      */
     private fun String?.toSafeMediaLocation(): String? {
         val value = this?.trim().orEmpty()
-        if (value.isEmpty() || value.hasUnsafeCharacters() || value.lowercase().contains("%2e%2e")) return null
-
-        if (value.startsWith('/')) {
-            val isSafePath = !value.startsWith("//") && value.split('/').none { it == ".." }
-            return value.takeIf { isSafePath }
+        if (value.isEmpty() || value.hasUnsafeCharacters()) return null
+        return if (value.startsWith('/')) {
+            val lower = value.lowercase()
+            val hasUnsafeRelative =
+                value.startsWith("//") ||
+                    value.contains('?') ||
+                    value.contains('#') ||
+                    lower.contains("%2f") ||
+                    lower.contains("%5c")
+            val decoded = if (hasUnsafeRelative) null else percentDecode(value)
+            val isSafePath = decoded != null && decoded.split('/').none { it == "." || it == ".." }
+            value.takeIf { isSafePath }
+        } else {
+            val uri = UriParts.parse(value)
+            val host = uri?.host
+            val decodedPath = uri?.path?.let(::percentDecode)
+            val hasTraversal = decodedPath == null || decodedPath.split('/').any { it == "." || it == ".." }
+            val isAllowedAbsoluteUrl =
+                !hasTraversal &&
+                    uri?.scheme.equals("https", ignoreCase = true) &&
+                    host != null &&
+                    site.isAllowedMediaHost(host)
+            value.takeIf { isAllowedAbsoluteUrl }
         }
+    }
 
-        val uri = UriParts.parse(value)
-        val host = uri?.host
-        val isAllowedAbsoluteUrl =
-            uri?.scheme.equals("https", ignoreCase = true) &&
-                host != null &&
-                site.isAllowedMediaHost(host)
-        return value.takeIf { isAllowedAbsoluteUrl }
+    private fun percentDecode(input: String): String? {
+        if ('%' !in input) return input
+        val out = StringBuilder(input.length)
+        var i = 0
+        var valid = true
+        while (i < input.length && valid) {
+            val ch = input[i]
+            if (ch == '%') {
+                val hi = input.getOrNull(i + 1)?.digitToIntOrNull(HEX_RADIX)
+                val lo = input.getOrNull(i + 2)?.digitToIntOrNull(HEX_RADIX)
+                if (hi == null || lo == null) {
+                    valid = false
+                } else {
+                    out.append(((hi shl NIBBLE_BITS) or lo).toChar())
+                    i += PERCENT_ESCAPE_LENGTH
+                }
+            } else {
+                out.append(ch)
+                i++
+            }
+        }
+        return out.toString().takeIf { valid }
     }
 
     private fun LynxChanSite.resolveMediaLocation(location: String): String =

@@ -330,6 +330,8 @@ class VideoServer internal constructor(
         }
     }
 
+    private val clientSlots = java.util.concurrent.Semaphore(MAX_CLIENT_CONNECTIONS)
+
     private suspend fun acceptLoop(socket: ServerSocket) {
         while (!socket.isClosed) {
             val clientSocket =
@@ -338,7 +340,17 @@ class VideoServer internal constructor(
                 } catch (_: IOException) {
                     break
                 }
-            scope.launch { handleClient(clientSocket) }
+            if (!clientSlots.tryAcquire()) {
+                runCatching { clientSocket.close() }
+                continue
+            }
+            scope.launch {
+                try {
+                    handleClient(clientSocket)
+                } finally {
+                    clientSlots.release()
+                }
+            }
         }
     }
 
@@ -366,6 +378,14 @@ class VideoServer internal constructor(
         request: LocalRequest.Parsed,
         output: OutputStream,
     ) {
+        val host = request.headers["host"]
+        if (host != null &&
+            host != "127.0.0.1:$serverPort" &&
+            !host.equals("localhost:$serverPort", ignoreCase = true)
+        ) {
+            writeHttpStatus(output, HTTP_BAD_REQUEST, "Bad Request")
+            return
+        }
         // One answer for a wrong token and an unknown id, so neither can be told from the other.
         val download = request.streamId(accessToken)?.let { id -> ids[id] ?: synchronized(lock) { finished[id] } }
         if (download == null) {
@@ -685,7 +705,7 @@ class VideoServer internal constructor(
             partFile.parentFile?.mkdirs()
             RandomAccessFile(partFile, "rw").use { raf ->
                 synchronized(fileLock) {
-                    if (totalLength > 0L && raf.length() < totalLength) {
+                    if (totalLength in 1L..maxCacheBytes && raf.length() < totalLength) {
                         raf.setLength(totalLength)
                     }
                 }
@@ -982,7 +1002,9 @@ class VideoServer internal constructor(
         private const val HTTP_PARTIAL_CONTENT = 206
         private const val HTTP_NOT_FOUND = 404
         private const val HTTP_HEADER_FIELDS_TOO_LARGE = 431
+        private const val MAX_CLIENT_CONNECTIONS = 16
         private const val CLIENT_READ_TIMEOUT_MS = 5_000
+        private const val HTTP_BAD_REQUEST = 400
         private const val HTTP_METHOD_NOT_ALLOWED = 405
         private const val HTTP_RANGE_NOT_SATISFIABLE = 416
         private const val HTTP_BAD_GATEWAY = 502
@@ -1076,14 +1098,21 @@ internal sealed interface LocalRequest {
 }
 
 /** Null when the connection closed, or sent something that is not a request line, first. */
-internal fun readLocalRequest(input: InputStream): LocalRequest? =
-    when (val line = readHttpLine(input)) {
+internal fun readLocalRequest(
+    input: InputStream,
+    deadlineMs: Long = System.currentTimeMillis() + REQUEST_READ_DEADLINE_MS,
+): LocalRequest? =
+    when (val line = readHttpLine(input, deadlineMs)) {
         HttpLine.End -> null
         HttpLine.TooLong -> LocalRequest.TooLarge
         is HttpLine.Text -> {
             val parts = line.value.split(' ')
             // Not a request line at all: nothing worth answering.
-            if (parts.size < 2) null else readHeaders(input)?.let { parsedRequest(parts, it) } ?: LocalRequest.TooLarge
+            if (parts.size < 2) {
+                null
+            } else {
+                readHeaders(input, deadlineMs)?.let { parsedRequest(parts, it) } ?: LocalRequest.TooLarge
+            }
         }
     }
 
@@ -1097,12 +1126,15 @@ private fun parsedRequest(
 )
 
 /** The header block, lower-cased by name; null when a line or the block is over its limit. */
-private fun readHeaders(input: InputStream): Map<String, String>? {
+private fun readHeaders(
+    input: InputStream,
+    deadlineMs: Long,
+): Map<String, String>? {
     val headers = mutableMapOf<String, String>()
     var headerLines = 0
     while (true) {
         val line =
-            when (val next = readHttpLine(input)) {
+            when (val next = readHttpLine(input, deadlineMs)) {
                 HttpLine.End -> ""
                 HttpLine.TooLong -> return null
                 is HttpLine.Text -> next.value
@@ -1126,9 +1158,15 @@ private sealed interface HttpLine {
     ) : HttpLine
 }
 
-private fun readHttpLine(input: InputStream): HttpLine {
+private fun readHttpLine(
+    input: InputStream,
+    deadlineMs: Long,
+): HttpLine {
     val sb = StringBuilder()
     while (true) {
+        if (System.currentTimeMillis() > deadlineMs) {
+            throw SocketTimeoutException("Request read deadline exceeded")
+        }
         val b = input.read()
         if (b == -1 || b == '\n'.code) {
             if (b == -1 && sb.isEmpty()) return HttpLine.End
@@ -1140,6 +1178,8 @@ private fun readHttpLine(input: InputStream): HttpLine {
         sb.append(b.toChar())
     }
 }
+
+private const val REQUEST_READ_DEADLINE_MS = 5_000L
 
 /** ExoPlayer's requests are a few hundred bytes; these leave an order of magnitude of headroom. */
 internal const val MAX_REQUEST_LINE_BYTES = 8 * 1024

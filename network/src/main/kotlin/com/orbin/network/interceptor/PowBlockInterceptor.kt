@@ -104,6 +104,11 @@ class PowBlockInterceptor : Interceptor {
         chain: Interceptor.Chain,
         response: Response,
     ): Boolean {
+        if (!response.request.url.host
+                .equals(chain.request().url.host, ignoreCase = true)
+        ) {
+            return false
+        }
         val body = response.peekBody(MAX_INTERSTITIAL_BYTES).string()
         val challenge = PowBlock.parse(body) ?: return false
         val nonce = runBlocking { PowBlock.mine(challenge) } ?: return false

@@ -162,6 +162,14 @@ jobs:
         run: |
           name=$(sed -n 's/^orbin.versionName=//p' gradle.properties)
           code=$(sed -n 's/^orbin.versionCode=//p' gradle.properties)
+          if ! [[ "$name" =~ ^[0-9]+(-[A-Za-z0-9]+)*$ ]]; then
+            echo "::error::Invalid orbin.versionName format"
+            exit 1
+          fi
+          if ! [[ "$code" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid orbin.versionCode format"
+            exit 1
+          fi
           echo "name=${name}" >> "$GITHUB_OUTPUT"
           echo "marketing=${name%%-*}" >> "$GITHUB_OUTPUT"
           echo "build=${code}.$(TZ=America/Chicago date +%Y%m%d%H%M)" >> "$GITHUB_OUTPUT"
@@ -178,6 +186,9 @@ jobs:
         timeout-minutes: 90
         env:
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_MARKETING: ${{ steps.version.outputs.marketing }}
+          VERSION_BUILD: ${{ steps.version.outputs.build }}
         run: |
           cloud_entitlements=""
           if [ "$ICLOUD_ENABLED" = "true" ]; then
@@ -194,9 +205,9 @@ jobs:
             ORBIN_TEAM_ID="$TEAM_ID" \
             ORBIN_BUNDLE_ID="$BUNDLE_ID" \
             ORBIN_CLOUD_ENTITLEMENTS="$cloud_entitlements" \
-            MARKETING_VERSION="${{ steps.version.outputs.marketing }}" \
-            ORBIN_VERSION_NAME="${{ steps.version.outputs.name }}" \
-            CURRENT_PROJECT_VERSION="${{ steps.version.outputs.build }}"
+            MARKETING_VERSION="$VERSION_MARKETING" \
+            ORBIN_VERSION_NAME="$VERSION_NAME" \
+            CURRENT_PROJECT_VERSION="$VERSION_BUILD"
 
       - name: Prepare and validate archived framework metadata
         if: steps.config.outputs.configured == 'true'
@@ -219,15 +230,19 @@ jobs:
         id: preserve_archive
         if: ${{ !cancelled() && steps.archive.outcome == 'success' }}
         shell: bash
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_MARKETING: ${{ steps.version.outputs.marketing }}
+          VERSION_BUILD: ${{ steps.version.outputs.build }}
         run: |
           # Tar preserves the executable modes and symlinks that artifact ZIPs do not.
           tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/Orbin-unsigned.xcarchive.tar.gz" Orbin.xcarchive
           git rev-parse HEAD > "$RUNNER_TEMP/Orbin-source-sha.txt"
           git -C "$GITHUB_WORKSPACE/.testflight-ci-tools" rev-parse HEAD > "$RUNNER_TEMP/Orbin-tooling-sha.txt"
           printf '%s\n' \
-            'version=${{ steps.version.outputs.name }}' \
-            'marketing=${{ steps.version.outputs.marketing }}' \
-            'build=${{ steps.version.outputs.build }}' > "$RUNNER_TEMP/Orbin-build.txt"
+            "version=$VERSION_NAME" \
+            "marketing=$VERSION_MARKETING" \
+            "build=$VERSION_BUILD" > "$RUNNER_TEMP/Orbin-build.txt"
 
       - name: Keep the unsigned archive for export recovery
         if: ${{ !cancelled() && steps.preserve_archive.outcome == 'success' }}
@@ -251,6 +266,8 @@ jobs:
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           API_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          VERSION_MARKETING: ${{ steps.version.outputs.marketing }}
+          VERSION_BUILD: ${{ steps.version.outputs.build }}
         run: |
           key="$RUNNER_TEMP/AuthKey_${KEY_ID}.p8"
           trap 'rm -f "$key"' EXIT
@@ -277,7 +294,7 @@ jobs:
             -authenticationKeyPath "$key" \
             -authenticationKeyID "$KEY_ID" \
             -authenticationKeyIssuerID "$ISSUER_ID"
-          echo "Uploaded build ${{ steps.version.outputs.build }} (version ${{ steps.version.outputs.marketing }})." >> "$GITHUB_STEP_SUMMARY"
+          echo "Uploaded build ${VERSION_BUILD} (version ${VERSION_MARKETING})." >> "$GITHUB_STEP_SUMMARY"
 
       # Installed before any step holds the key, so pip and package build scripts never see it.
       - name: Install the notes script's dependencies
@@ -297,14 +314,17 @@ jobs:
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           API_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_MARKETING: ${{ steps.version.outputs.marketing }}
+          VERSION_BUILD: ${{ steps.version.outputs.build }}
         run: |
           export API_KEY_PATH="$RUNNER_TEMP/AuthKey_${KEY_ID}.p8"
           trap 'rm -f "$API_KEY_PATH"' EXIT
           (umask 077 && printf '%s\n' "$API_KEY" > "$API_KEY_PATH")
           "$RUNNER_TEMP/notes-venv/bin/python" scripts/testflight_notes.py \
-            --version-name "${{ steps.version.outputs.name }}" \
-            --marketing "${{ steps.version.outputs.marketing }}" \
-            --build "${{ steps.version.outputs.build }}" \
+            --version-name "$VERSION_NAME" \
+            --marketing "$VERSION_MARKETING" \
+            --build "$VERSION_BUILD" \
             --bundle-id "$BUNDLE_ID" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Each step already removes the key on exit; this covers a step that was killed outright.

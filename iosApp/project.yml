@@ -103,7 +103,7 @@ targets:
         NSPhotoLibraryAddUsageDescription: Orbin saves the photos and videos you choose to your library.
         # Other saved files (WebM, audio) live in the app's Documents folder; these show it in Files.
         UIFileSharingEnabled: true
-        LSSupportsOpeningDocumentsInPlace: true
+        LSSupportsOpeningDocumentsInPlace: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(ORBIN_BUNDLE_ID)
