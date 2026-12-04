@@ -3,6 +3,7 @@ package com.orbin.app
 import android.Manifest
 import android.os.Build
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -72,7 +73,9 @@ class ReaderHomeLaunchTest {
             }
             composeRule.onNodeWithContentDescription("Open drawer").assertIsDisplayed()
             listOf("Home", "Saved", "Settings").forEach { label ->
-                composeRule.onAllNodesWithText(label)[0].assertIsDisplayed()
+                val nodes = composeRule.onAllNodesWithText(label)
+                val count = nodes.fetchSemanticsNodes().size
+                assertTrue("Expected $label to be displayed", (0 until count).any { nodes[it].isDisplayed() })
             }
 
             scenario.onActivity { activity ->
