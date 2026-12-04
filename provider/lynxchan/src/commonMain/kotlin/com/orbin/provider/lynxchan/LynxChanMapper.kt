@@ -277,7 +277,7 @@ class LynxChanMapper(
             val hasTraversal = decodedPath == null || decodedPath.split('/').any { it == "." || it == ".." }
             val isAllowedAbsoluteUrl =
                 !hasTraversal &&
-                    uri?.scheme.equals("https", ignoreCase = true) &&
+                    uri.scheme.equals("https", ignoreCase = true) &&
                     host != null &&
                     site.isAllowedMediaHost(host)
             value.takeIf { isAllowedAbsoluteUrl }
