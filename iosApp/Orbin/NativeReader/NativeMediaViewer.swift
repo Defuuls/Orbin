@@ -1136,7 +1136,7 @@ private struct NativeMediaPageView: View {
         let playback = NativeAVPlayback(playable: playable)
         playback.onState = { playing, position, duration in
             guard generation == playbackGeneration, pageState.isActive else { return }
-            if controls.isPlaying != playing.boolValue { controls.isPlaying = playing.boolValue }
+            if controls.isPlaying != playing { controls.isPlaying = playing }
             if abs(controls.position - position) > 0.05 { controls.position = position }
             if controls.duration != duration { controls.duration = duration }
         }
@@ -1168,8 +1168,10 @@ private struct NativeMediaPageView: View {
                     return
                 }
                 if controls.isPlaying != playing.boolValue { controls.isPlaying = playing.boolValue }
-                if position >= 0 { controls.position = position }
-                if duration >= 0 { controls.duration = duration }
+                let pos = position.doubleValue
+                let dur = duration.doubleValue
+                if pos >= 0 { controls.position = pos }
+                if dur >= 0 { controls.duration = dur }
             }
         }
     }
