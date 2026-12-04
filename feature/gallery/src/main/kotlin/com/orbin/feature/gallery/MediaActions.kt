@@ -33,6 +33,8 @@ internal fun MediaActionsMenu(
     onSave: (MediaAttachment) -> Unit,
     onDismiss: () -> Unit,
     onCopyImage: ((MediaAttachment) -> Unit)? = null,
+    /** Shares the file itself; when absent, Share falls back to sharing the link. */
+    onShare: ((MediaAttachment) -> Unit)? = null,
     onSaveRemaining: (() -> Unit)? = null,
     playbackSpeed: Float? = null,
     onPlaybackSpeedChange: ((Float) -> Unit)? = null,
@@ -48,7 +50,10 @@ internal fun MediaActionsMenu(
         listOf<Pair<String, () -> Unit>>(
             stringResource(R.string.gallery_open_in_browser) to
                 { uriHandler.openUri(attachment.sourceUrl) },
-            stringResource(R.string.gallery_share) to { context.shareLink(attachment.sourceUrl) },
+            stringResource(R.string.gallery_share) to
+                {
+                    if (onShare != null) onShare(attachment) else context.shareLink(attachment.sourceUrl)
+                },
             stringResource(R.string.gallery_copy_link) to { context.copyLink(attachment.sourceUrl) },
             stringResource(R.string.gallery_download) to { onSave(attachment) },
         ) +

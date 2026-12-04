@@ -3,6 +3,7 @@ package com.orbin.media.video
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.compose.ui.geometry.Offset
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -81,4 +82,32 @@ internal fun PlaybackException.mediaLoadMessage(): String =
 private interface VideoPlayerEntryPoint {
     @VideoMediaDataSource
     fun videoDataSourceFactory(): DataSource.Factory
+}
+
+/**
+ * Whether a failed video offers a Retry button. Always, except while a rate-limit cooldown is
+ * already going to reload it by itself.
+ */
+internal fun showsManualRetry(
+    isRateLimited: Boolean,
+    autoRetryPending: Boolean,
+): Boolean = !(isRateLimited && autoRetryPending)
+
+/**
+ * Whether a video asks Android for audio focus. Only an unmuted video does: a muted one plays
+ * alongside other apps' audio without pausing or ducking it. Once focus is held, ExoPlayer applies
+ * the system's focus changes itself (pause on loss, duck or pause on a transient loss).
+ */
+internal fun handlesAudioFocus(muted: Boolean): Boolean = !muted
+
+/** Keeps a zoomed video's pan within the overflow the zoom created, so it cannot be dragged away. */
+internal fun clampVideoPan(
+    offset: Offset,
+    scale: Float,
+    width: Float,
+    height: Float,
+): Offset {
+    val maxX = (width * (scale - 1f) / 2f).coerceAtLeast(0f)
+    val maxY = (height * (scale - 1f) / 2f).coerceAtLeast(0f)
+    return Offset(offset.x.coerceIn(-maxX, maxX), offset.y.coerceIn(-maxY, maxY))
 }

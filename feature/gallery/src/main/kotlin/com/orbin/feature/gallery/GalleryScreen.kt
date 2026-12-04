@@ -425,9 +425,9 @@ fun GalleryScreen(
                             imageVector = Icons.Filled.Share,
                             label = "Share",
                             onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
                                 scope.launch {
-                                    viewModel.copyImage(currentItem.sourceUrl)
-                                    haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                                    viewModel.shareMedia(currentItem.sourceUrl, currentItem.originalFileName)
                                 }
                             },
                         )
@@ -500,6 +500,9 @@ fun GalleryScreen(
                         } else {
                             null
                         },
+                    onShare = { attachment ->
+                        scope.launch { viewModel.shareMedia(attachment.sourceUrl, attachment.originalFileName) }
+                    },
                     onCopyImage = { attachment ->
                         scope.launch {
                             viewModel.copyImage(attachment.sourceUrl)
