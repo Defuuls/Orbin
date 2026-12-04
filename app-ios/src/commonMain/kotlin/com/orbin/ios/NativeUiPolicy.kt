@@ -14,13 +14,23 @@ data class NativePlaybackState(
     /** 0..1 while a copy is fetched, or [UNKNOWN_PROGRESS] when the site does not say its size. */
     val progress: Float,
     val failed: Boolean,
+    /** Which player opens [readyUrl]. */
+    val engine: NativeViewerEngine = NativeViewerEngine.SYSTEM_VIDEO,
+    /** Why playback failed, for the viewer's message; empty when it did not. */
+    val failureReason: String = "",
 ) {
     companion object {
         const val UNKNOWN_PROGRESS = -1f
 
-        internal fun ready(url: String) = NativePlaybackState(url, 1f, failed = false)
+        internal fun ready(
+            url: String,
+            engine: NativeViewerEngine = NativeViewerEngine.SYSTEM_VIDEO,
+        ) = NativePlaybackState(url, 1f, failed = false, engine = engine)
 
         internal val Failed = NativePlaybackState(null, UNKNOWN_PROGRESS, failed = true)
+
+        internal fun failed(reason: String) =
+            NativePlaybackState(null, UNKNOWN_PROGRESS, failed = true, failureReason = reason)
     }
 }
 
