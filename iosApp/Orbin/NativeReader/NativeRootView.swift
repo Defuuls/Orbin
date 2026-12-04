@@ -67,10 +67,52 @@ struct NativeFeedPost: Identifiable, Hashable {
     var isHidden: Bool = false
 }
 
+private enum NativeHiddenThreadsStore {
+    private static let legacyKey = "orbin.native.hiddenThreads"
+
+    private static var fileURL: URL? {
+        guard let support = FileManager.default.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        ).first else { return nil }
+        let dir = support.appendingPathComponent("Orbin", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var mutableDir = dir
+        try? mutableDir.setResourceValues(values)
+        return dir.appendingPathComponent("hidden_threads.txt", isDirectory: false)
+    }
+
+    static func load() -> String {
+        if let legacy = UserDefaults.standard.string(forKey: legacyKey) {
+            UserDefaults.standard.removeObject(forKey: legacyKey)
+            if !legacy.isEmpty {
+                save(legacy)
+                return legacy
+            }
+        }
+        guard let url = fileURL,
+              let data = FileManager.default.contents(atPath: url.path),
+              let text = String(data: data, encoding: .utf8)
+        else { return "" }
+        return text
+    }
+
+    static func save(_ value: String) {
+        guard let url = fileURL, let data = value.data(using: .utf8) else { return }
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var mutableUrl = url
+        try? mutableUrl.setResourceValues(values)
+    }
+}
+
 /// Native SwiftUI 5-tab reader shell for Orbin on iOS, backed by `NativeReaderController`.
 struct NativeRootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @SceneStorage("orbin.native.selectedThreadId") private var selectedThreadId: String?
+    @State private var selectedThreadId: String?
     @State private var selectedTab: NativeTab = .posts
     @State private var showJumpBar: Bool = false
     @State private var activeBoardTitle: String = "Home"
@@ -91,7 +133,7 @@ struct NativeRootView: View {
     @AppStorage("orbin.native.commentTheme") private var commentThemeId: String = NativeCommentTheme.rainbow.id
     @AppStorage("orbin.native.compactMode") private var compactMode: Bool = false
     @AppStorage("orbin.native.largeCards") private var largeCards: Bool = false
-    @AppStorage("orbin.native.hiddenThreads") private var hiddenThreadIds: String = ""
+    @State private var hiddenThreadIds: String = NativeHiddenThreadsStore.load()
     @State private var sortOrder: NativeSortOrder = .recent
     @State private var librarySection: NativeLibrarySection = .watched
     @AppStorage("orbin.native.textSize") private var textSize: String = "Normal"
@@ -775,6 +817,7 @@ struct NativeRootView: View {
             hiddenThreadIds = (Array(hiddenThreadIds.split(separator: "\n").map(String.init)) + [post.id])
                 .suffix(500)
                 .joined(separator: "\n")
+            NativeHiddenThreadsStore.save(hiddenThreadIds)
         case "SHARE":
             var items: [Any] = [post.title]
             if let link = post.webUrl, let url = URL(string: link) { items.append(url) }

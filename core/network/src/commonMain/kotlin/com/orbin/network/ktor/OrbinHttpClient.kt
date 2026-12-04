@@ -112,7 +112,9 @@ fun HttpClient.installPowBlockGate(configProvider: NetworkConfigProvider) {
                 when {
                     // One request per host mines at a time; the rest wait, then ask again with the
                     // cookie it earned. A cold session's thumbnails would otherwise each mine one.
-                    challenge != null ->
+                    challenge != null &&
+                        call.request.url.host
+                            .equals(originHost, ignoreCase = true) ->
                         gate.mutex.withLock {
                             if (gate.clearances != clearancesSeen) return@withLock true
                             val nonce = PowBlock.mine(challenge) ?: return@intercept call
