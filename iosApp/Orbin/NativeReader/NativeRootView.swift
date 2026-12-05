@@ -1283,9 +1283,15 @@ private struct NativeFeedListView: View {
                     .lineLimit(isFullCard ? 5 : 3)
                 if post.thumbnailUrl != nil {
                     playsVideo(post) {
-                        NativeFeedThumbnail(url: post.thumbnailUrl, covered: post.isCovered, isVideo: post.video != nil)
+                        // The box is sized first and the image laid over it. A fill-scaled image
+                        // given only maxWidth reports its own width, so a wide one would widen the
+                        // card past the screen, cutting off its text and stretching the video tile.
+                        Color.clear
                             .frame(maxWidth: .infinity)
                             .frame(height: isFullCard ? 280 : 180)
+                            .overlay {
+                                NativeFeedThumbnail(url: post.thumbnailUrl, covered: post.isCovered, isVideo: post.video != nil)
+                            }
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                 }

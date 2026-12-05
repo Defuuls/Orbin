@@ -708,11 +708,17 @@ private struct NativePostRow: View {
                                     OrbinRemoteImage(url: thumbUrl, maxPixelSize: 600) { phase in
                                         switch phase {
                                         case let .success(image):
-                                            image
-                                                .resizable()
-                                                .scaledToFill()
+                                            // Sized box first, image over it: given only maxWidth,
+                                            // a fill-scaled image reports its own width and would
+                                            // widen the post past the screen.
+                                            Color.clear
                                                 .frame(maxWidth: .infinity)
                                                 .frame(height: post.isOP ? 200 : 140)
+                                                .overlay {
+                                                    image
+                                                        .resizable()
+                                                        .scaledToFill()
+                                                }
                                                 .clipped()
                                         default:
                                             RoundedRectangle(cornerRadius: 10)
