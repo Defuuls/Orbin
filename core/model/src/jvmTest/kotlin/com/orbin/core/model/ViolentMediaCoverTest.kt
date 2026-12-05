@@ -1,6 +1,7 @@
 package com.orbin.core.model
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 
@@ -11,6 +12,38 @@ class ViolentMediaCoverTest {
         assertThat(ViolentMediaCover.matches("dashcam_car_crash.webm")).isTrue()
         assertThat(ViolentMediaCover.matches("NSFL")).isTrue()
         assertThat(ViolentMediaCover.matches("knocked-out cold")).isTrue()
+    }
+
+    @Test
+    fun `killing, injury, unrest and surveillance labels match`() {
+        listOf(
+            "man killed by train",
+            "cop kills suspect",
+            "he died on camera",
+            "people dying in the street",
+            "guy gets beaten",
+            "stabbed and injured",
+            "school shooter footage",
+            "riot in the capital",
+            "police brutality caught on camera",
+            "CCTV of the robbery",
+            "graphic content warning",
+            "violent arrest",
+            "war crimes footage",
+        ).forEach { assertWithMessage(it).that(ViolentMediaCover.matches(it)).isTrue() }
+    }
+
+    @Test
+    fun `everyday words near the new labels stay uncovered`() {
+        listOf(
+            "screenshot of my desk",
+            "gunpla build thread",
+            "warframe general",
+            "killer queen song",
+            "deadline tomorrow",
+            "photo shot on film",
+            "my code crashed again",
+        ).forEach { assertWithMessage(it).that(ViolentMediaCover.matches(it)).isFalse() }
     }
 
     /** Covering is cheap, but covering ordinary threads would make the cover meaningless. */
