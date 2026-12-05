@@ -6,6 +6,12 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [238-Arsenopyrite] - 2026-12-05
+
+### Fixed
+- Videos play from a tap anywhere on their thumbnail. Android: taps near the edges of an inline or full-screen video no longer fall outside it under the system bars. iOS: a video's thumbnail in Home and board feeds plays it, and the rest of the row still opens the thread; in threads, the visible thumbnail is exactly the tap area.
+
+
 ## [237-Argentite] - 2026-12-04
 
 ### Changed
@@ -3560,7 +3566,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v237-Argentite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v238-Arsenopyrite...HEAD
+[238-Arsenopyrite]: https://github.com/Defuuls/Orbin/compare/v237-Argentite...v238-Arsenopyrite
 [237-Argentite]: https://github.com/Defuuls/Orbin/compare/v236-Arfvedsonite...v237-Argentite
 [236-Arfvedsonite]: https://github.com/Defuuls/Orbin/compare/v235-Aragonite...v236-Arfvedsonite
 [235-Aragonite]: https://github.com/Defuuls/Orbin/compare/v234-Aquamarine...v235-Aragonite
