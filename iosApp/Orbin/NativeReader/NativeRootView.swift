@@ -68,6 +68,8 @@ struct NativeFeedPost: Identifiable, Hashable {
     /// The opening post's video, which plays from a tap anywhere on its thumbnail; nil for an
     /// image or no file, whose thumbnail opens the thread like the rest of the row.
     var video: NativeMediaItem?
+    /// The opening post's file is behind a cover: the thumbnail is not shown until it is opened.
+    var isCovered: Bool = false
 }
 
 private enum NativeHiddenThreadsStore {
@@ -764,7 +766,8 @@ struct NativeRootView: View {
             thumbnailUrl: record.thumbnailUrl,
             webUrl: record.webUrl,
             isHidden: hidden.contains(record.id),
-            video: record.video.map { NativeMediaItem($0) }
+            video: record.video.map { NativeMediaItem($0) },
+            isCovered: record.isCovered
         )
     }
 
@@ -1135,7 +1138,7 @@ private struct NativeFeedListView: View {
                         .frame(height: 124)
                         .overlay {
                             if post.thumbnailUrl != nil {
-                                NativeFeedThumbnail(url: post.thumbnailUrl)
+                                NativeFeedThumbnail(url: post.thumbnailUrl, covered: post.isCovered, isVideo: post.video != nil)
                             } else {
                                 Text("/\(post.boardCode)/")
                                     .font(.caption.weight(.bold))
@@ -1228,7 +1231,7 @@ private struct NativeFeedListView: View {
                                 .font(.caption2.weight(.bold))
                                 .foregroundStyle(Color.accentColor)
                         }
-                        .overlay { NativeFeedThumbnail(url: post.thumbnailUrl) }
+                        .overlay { NativeFeedThumbnail(url: post.thumbnailUrl, covered: post.isCovered, isVideo: post.video != nil) }
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 VStack(alignment: .leading, spacing: 4) {
@@ -1280,9 +1283,15 @@ private struct NativeFeedListView: View {
                     .lineLimit(isFullCard ? 5 : 3)
                 if post.thumbnailUrl != nil {
                     playsVideo(post) {
-                        NativeFeedThumbnail(url: post.thumbnailUrl)
+                        // The box is sized first and the image laid over it. A fill-scaled image
+                        // given only maxWidth reports its own width, so a wide one would widen the
+                        // card past the screen, cutting off its text and stretching the video tile.
+                        Color.clear
                             .frame(maxWidth: .infinity)
                             .frame(height: isFullCard ? 280 : 180)
+                            .overlay {
+                                NativeFeedThumbnail(url: post.thumbnailUrl, covered: post.isCovered, isVideo: post.video != nil)
+                            }
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                 }
@@ -1714,9 +1723,14 @@ private struct NativeFeedPreview: View {
 /// The opening post's thumbnail; draws nothing until it loads, so the row's own tile shows meanwhile.
 private struct NativeFeedThumbnail: View {
     let url: String?
+    var covered: Bool = false
+    var isVideo: Bool = false
 
     var body: some View {
-        if let url, let address = URL(string: url) {
+        if covered {
+            // Never request a covered thumbnail; opening the file reveals it behind the viewer's cover.
+            NativeMediaCover(isVideo: isVideo)
+        } else if let url, let address = URL(string: url) {
             OrbinRemoteImage(url: address, maxPixelSize: 480) { phase in
                 if case let .success(image) = phase {
                     image.resizable().scaledToFill()
@@ -1725,6 +1739,27 @@ private struct NativeFeedThumbnail: View {
                 }
             }
         }
+    }
+}
+
+/// What a covered file shows in place of its thumbnail: spoilered by the poster, or behind the
+/// violent-media or NSFW cover. Nothing is fetched for it.
+struct NativeMediaCover: View {
+    var isVideo: Bool = false
+
+    var body: some View {
+        ZStack {
+            Color(white: 0.12)
+            VStack(spacing: 4) {
+                Image(systemName: "eye.slash.fill")
+                    .font(.title3)
+                Text(isVideo ? "Covered video" : "Covered")
+                    .font(.caption.weight(.semibold))
+            }
+            .foregroundStyle(.white.opacity(0.85))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isVideo ? "Covered video" : "Covered media")
     }
 }
 

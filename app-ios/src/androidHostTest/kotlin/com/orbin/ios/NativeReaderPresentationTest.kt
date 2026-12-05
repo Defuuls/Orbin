@@ -12,10 +12,12 @@ import com.orbin.core.model.PostComment
 import com.orbin.core.model.PostId
 import com.orbin.core.model.PosterInfo
 import com.orbin.core.model.ProviderId
+import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.ThreadMemory
 import com.orbin.core.model.ThreadStats
+import com.orbin.core.model.withViolentMediaCovered
 import com.orbin.provider.api.EngineKind
 import com.orbin.provider.api.ProviderMetadata
 import kotlinx.collections.immutable.persistentListOf
@@ -141,6 +143,53 @@ class NativeReaderPresentationTest {
         // Images, GIFs and text posts keep opening the thread.
         assertEquals(listOf(null, null, null), rows.drop(2).map { it.video })
         assertEquals("https://i.site.org/g/s-1.webm.jpg", rows[0].thumbnailUrl)
+        assertEquals(listOf(false, true, false, false, false), rows.map { it.isCovered })
+    }
+
+    @Test
+    fun aViolentLabelCoversTheFeedThumbnailAndEveryFileInTheThread() {
+        val file =
+            MediaAttachment(
+                "f",
+                "clip.mp4",
+                "mp4",
+                MediaType.VIDEO,
+                "https://i.site.org/g/1.mp4",
+                "https://i.site.org/g/1s.jpg",
+            )
+        val labelled =
+            thread(1, subject = "Street fight compilation", comment = "")
+                .let { it.copy(originalPost = it.originalPost.copy(attachments = persistentListOf(file))) }
+        val plain =
+            thread(2, subject = "Keyboards", comment = "")
+                .let { it.copy(originalPost = it.originalPost.copy(attachments = persistentListOf(file))) }
+
+        // The provider wrapper applies the cover; the native rows only report it.
+        val rows =
+            nativeFeedRecords(
+                meta,
+                Board(BoardId("g"), "G"),
+                listOf(labelled.withViolentMediaCovered(), plain.withViolentMediaCovered()),
+                emptyMap(),
+                AppSettings(),
+                now,
+            )
+        assertEquals(listOf(true, false), rows.map { it.isCovered })
+        assertTrue(assertNotNull(rows[0].video).isSpoiler)
+
+        val key = ThreadKey(ProviderId("site"), BoardId("g"), ThreadId(1))
+        val op = post(1).copy(subject = "Fight thread", attachments = persistentListOf(file))
+        val reply = post(2, 1).copy(attachments = persistentListOf(file))
+        val loaded = Thread(key, op, persistentListOf(reply)).withViolentMediaCovered()
+        val posts = nativePostRecords(key, loaded.allPosts, ThreadMemory(key), now)
+        assertEquals(listOf(true, true), posts.map { it.isCovered })
+        val uncovered = Thread(key, op.copy(subject = "Cars"), persistentListOf(reply)).withViolentMediaCovered(false)
+        assertEquals(
+            listOf(false, false),
+            nativePostRecords(key, uncovered.allPosts, ThreadMemory(key), now).map {
+                it.isCovered
+            },
+        )
     }
 
     @Test

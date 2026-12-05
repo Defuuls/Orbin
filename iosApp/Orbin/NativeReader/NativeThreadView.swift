@@ -45,6 +45,27 @@ struct NativePostNode: Identifiable {
     let isVideo: Bool
     var thumbnailUrl: String? = nil
     var collapsedChildCount: Int = 0
+    /// The file is behind a cover (spoiler, or the violent or NSFW cover): no thumbnail until opened.
+    var isCovered: Bool = false
+}
+
+extension NativePostNode {
+    init(_ record: NativePostRecord) {
+        self.init(
+            id: record.id,
+            author: record.author,
+            isOP: record.isOP,
+            timeLabel: record.timeLabel,
+            body: record.body,
+            richBody: NativeRichBody.attributed(record.body, spans: record.bodySpans),
+            depth: Int(record.depth),
+            isUnread: record.isUnread,
+            mediaUrl: record.mediaUrl,
+            isVideo: record.isVideo,
+            thumbnailUrl: record.thumbnailUrl,
+            isCovered: record.isCovered
+        )
+    }
 }
 
 private struct NativePresentedMedia: Identifiable {
@@ -567,19 +588,7 @@ struct NativeThreadView: View {
         ) { records in
             DispatchQueue.global(qos: .userInitiated).async {
                 let mapped = records.map { record in
-                    NativePostNode(
-                        id: record.id,
-                        author: record.author,
-                        isOP: record.isOP,
-                        timeLabel: record.timeLabel,
-                        body: record.body,
-                        richBody: NativeRichBody.attributed(record.body, spans: record.bodySpans),
-                        depth: Int(record.depth),
-                        isUnread: record.isUnread,
-                        mediaUrl: record.mediaUrl,
-                        isVideo: record.isVideo,
-                        thumbnailUrl: record.thumbnailUrl
-                    )
+                    NativePostNode(record)
                 }
                 DispatchQueue.main.async {
                     if !mapped.isEmpty || posts.isEmpty {
@@ -604,19 +613,7 @@ struct NativeThreadView: View {
             ) { records in
                 DispatchQueue.global(qos: .userInitiated).async {
                     let mapped = records.map { record in
-                        NativePostNode(
-                            id: record.id,
-                            author: record.author,
-                            isOP: record.isOP,
-                            timeLabel: record.timeLabel,
-                            body: record.body,
-                            richBody: NativeRichBody.attributed(record.body, spans: record.bodySpans),
-                            depth: Int(record.depth),
-                            isUnread: record.isUnread,
-                            mediaUrl: record.mediaUrl,
-                            isVideo: record.isVideo,
-                            thumbnailUrl: record.thumbnailUrl
-                        )
+                        NativePostNode(record)
                     }
                     DispatchQueue.main.async {
                         if !mapped.isEmpty {
@@ -700,15 +697,28 @@ private struct NativePostRow: View {
                             onOpenMedia(url, post.isVideo)
                         } label: {
                             ZStack(alignment: .bottomTrailing) {
-                                if let thumbUrl {
+                                if post.isCovered {
+                                    // No thumbnail request until the file is opened; the viewer
+                                    // keeps the same cover until it is revealed there.
+                                    NativeMediaCover(isVideo: post.isVideo)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: post.isOP ? 200 : 140)
+                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                } else if let thumbUrl {
                                     OrbinRemoteImage(url: thumbUrl, maxPixelSize: 600) { phase in
                                         switch phase {
                                         case let .success(image):
-                                            image
-                                                .resizable()
-                                                .scaledToFill()
+                                            // Sized box first, image over it: given only maxWidth,
+                                            // a fill-scaled image reports its own width and would
+                                            // widen the post past the screen.
+                                            Color.clear
                                                 .frame(maxWidth: .infinity)
                                                 .frame(height: post.isOP ? 200 : 140)
+                                                .overlay {
+                                                    image
+                                                        .resizable()
+                                                        .scaledToFill()
+                                                }
                                                 .clipped()
                                         default:
                                             RoundedRectangle(cornerRadius: 10)
@@ -737,7 +747,7 @@ private struct NativePostRow: View {
                                                 .foregroundStyle(.secondary)
                                         }
                                 }
-                                if post.isVideo && thumbUrl != nil {
+                                if post.isVideo && thumbUrl != nil && !post.isCovered {
                                     Image(systemName: "play.circle.fill")
                                         .font(.title2)
                                         .foregroundStyle(.white)

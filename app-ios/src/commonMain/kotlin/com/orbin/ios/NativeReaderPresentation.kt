@@ -48,6 +48,11 @@ data class NativeFeedRecord(
      * spoiler and violent-media covers and the permanent filter apply the same way.
      */
     val video: NativeViewerMediaItem? = null,
+    /**
+     * The opening post's file is behind a cover (spoilered by the poster, or labelled violent or
+     * NSFW while those covers are on): the thumbnail is not shown until the file is opened.
+     */
+    val isCovered: Boolean = false,
 )
 
 data class NativePostRecord(
@@ -62,6 +67,8 @@ data class NativePostRecord(
     val mediaUrl: String?,
     val isVideo: Boolean,
     val thumbnailUrl: String? = null,
+    /** The post's file is behind a cover; its thumbnail is not shown until the file is opened. */
+    val isCovered: Boolean = false,
 )
 
 /** The site's boards the native board list shows, with the user's favorites marked. */
@@ -134,6 +141,7 @@ fun nativeFeedRecords(
             thumbnailUrl = opPost.attachments.firstOrNull()?.thumbnailUrl,
             webUrl = nativeThreadWebUrl(meta, key),
             video = nativeFeedVideo(opPost),
+            isCovered = opPost.attachments.firstOrNull()?.isSpoiler == true,
         )
     }
 
@@ -170,6 +178,7 @@ fun nativePostRecords(
             mediaUrl = media?.sourceUrl,
             isVideo = media?.type == MediaType.VIDEO,
             thumbnailUrl = media?.thumbnailUrl,
+            isCovered = media?.isSpoiler == true,
         )
     }
 }

@@ -3,8 +3,11 @@ package com.orbin.provider.api
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.CatalogRequest
 import com.orbin.core.model.CatalogThread
+import com.orbin.core.model.SearchQuery
+import com.orbin.core.model.SearchResult
 import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadId
+import com.orbin.core.model.ViolentMediaCover
 import com.orbin.core.model.withViolentMediaCovered
 
 /**
@@ -31,5 +34,22 @@ class ViolentMediaCoverProvider(
     ): Thread {
         val loaded = delegate.getThread(board, thread)
         return loaded.withViolentMediaCovered(enabled())
+    }
+
+    /**
+     * A search result carries only a thumbnail, with no file to spoiler, so a labelled result
+     * shows none, as the NSFW cover does for NSFW boards. The text still shows and opens the
+     * thread, where the media waits behind the usual cover.
+     */
+    override suspend fun search(query: SearchQuery): List<SearchResult> {
+        val results = delegate.search(query)
+        if (!enabled()) return results
+        return results.map { result ->
+            if (ViolentMediaCover.matches(result.title) || ViolentMediaCover.matches(result.snippet)) {
+                result.copy(thumbnailUrl = null)
+            } else {
+                result
+            }
+        }
     }
 }

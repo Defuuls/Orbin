@@ -78,6 +78,37 @@ object ViolentMediaCover {
             "dead body",
             "dead bodies",
             "disturbing",
+            "graphic",
+            "violent",
+            // Killing and injury, named outright. Bare "shot", "war", "combat", "crash" and "gun"
+            // stay out: on most boards they mean photos, games, software or hobbies.
+            "kill",
+            "kills",
+            "killing",
+            "dead",
+            "died",
+            "dies",
+            "dying",
+            "murdered",
+            "beaten",
+            "assault",
+            "assaulted",
+            "stab",
+            "stabs",
+            "shooter",
+            "shoots",
+            "injured",
+            "injury",
+            "injuries",
+            "war crime",
+            "war crimes",
+            "warzone",
+            // Unrest and surveillance footage.
+            "riot",
+            "riots",
+            "brutality",
+            "police brutality",
+            "cctv",
         )
 
     private val pattern: Regex = wholeWordPattern(terms)
