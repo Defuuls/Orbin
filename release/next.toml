@@ -1,26 +1,18 @@
-# Orbin 237 - Argentite
+# Orbin 238 - Arsenopyrite
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 237
-codename = "Argentite"
-version_code = 255
+number = 238
+codename = "Arsenopyrite"
+version_code = 256
 
-highlight = "Fully functional iOS and Android media/video viewers with reliable dismissal, retry, loop, and file sharing, plus stress-test and security hardening."
+highlight = "Videos play from a tap anywhere on their thumbnail, in feeds and threads on both platforms."
 
 summary = [
-  "bump Orbin to 237-Argentite / versionCode 255",
-  "iOS: make native media/video viewer fully functional with always-visible Close button and swipe-to-dismiss (#1045, #1047, #1048)",
-  "Android: share media files, Retry on every load failure, and viewer Loop option (#1044)",
-  "Security & stability: harden iOS/Android against stress-test crashes/OOMs and harden media, network, and CI workflows (#1040, #1042, #1043)",
+  "bump Orbin to 238-Arsenopyrite / versionCode 256",
+  "videos play from a tap anywhere on their thumbnail on Android and iOS (#1051)",
 ]
 
 [changelog]
-Changed = [
-  "iOS: upgraded NativeMediaViewer with playback controls, MP4/WebM conversion fallback, always-visible Close button, and left-edge/single-item swipe-to-dismiss (#1045, #1047, #1048).",
-  "Android: added viewer Loop option and file-backed media sharing (#1044).",
-]
 Fixed = [
-  "iOS: fixed Swift/Kotlin bridging types in NativeMediaViewer and prevented video/WebM players from trapping users without a back/close action (#1047, #1048).",
-  "Android: show Retry on every media load failure in full-screen viewer (#1044).",
-  "Stability & security: hardened iOS/Android against stress-test crashes, races, and OOMs, and hardened media, network, provider, iOS privacy, and CI workflow env vars (#1040, #1042, #1043).",
+  "Videos play from a tap anywhere on their thumbnail. Android: taps near the edges of an inline or full-screen video no longer fall outside it under the system bars. iOS: a video's thumbnail in Home and board feeds plays it, and the rest of the row still opens the thread; in threads, the visible thumbnail is exactly the tap area.",
 ]
