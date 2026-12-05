@@ -6,6 +6,15 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [239-Astrophyllite] - 2026-12-05
+
+### Fixed
+- The violent media cover catches more labels: killing, death, injury, assault, riots, police brutality, CCTV and graphic or violent footage. Bare words like shot, war, crash and gun are left out, because on most boards they mean photos, games or software.
+- Search results labelled as violent no longer show their thumbnail; the post still opens behind the cover.
+- iOS: covered files (spoilered, violent or NSFW) show a Covered placeholder in feeds and threads instead of their thumbnail, until opened.
+- iOS: a wide thumbnail no longer widens a feed card or thread post past the screen, which cut off text and mis-sized video tiles.
+
+
 ## [238-Arsenopyrite] - 2026-12-05
 
 ### Fixed
@@ -3566,7 +3575,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v238-Arsenopyrite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v239-Astrophyllite...HEAD
+[239-Astrophyllite]: https://github.com/Defuuls/Orbin/compare/v238-Arsenopyrite...v239-Astrophyllite
 [238-Arsenopyrite]: https://github.com/Defuuls/Orbin/compare/v237-Argentite...v238-Arsenopyrite
 [237-Argentite]: https://github.com/Defuuls/Orbin/compare/v236-Arfvedsonite...v237-Argentite
 [236-Arfvedsonite]: https://github.com/Defuuls/Orbin/compare/v235-Aragonite...v236-Arfvedsonite

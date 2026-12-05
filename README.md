@@ -4,9 +4,9 @@ Privacy-focused, read-only **Android & iOS imageboard browser** built with Kotli
 
 [Website](https://defuuls.github.io/Orbin/) · [Architecture](docs/architecture/README.md) · [Developer Guide](docs/wiki/Developer-Guide.md) · [Upgrade Summary](docs/upgrade-summary.md) · [iOS Build](docs/ios.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [License](LICENSE)
 
-**Current release:** [238 — Arsenopyrite](https://github.com/Defuuls/Orbin/releases/tag/v238-Arsenopyrite)
+**Current release:** [239 — Astrophyllite](https://github.com/Defuuls/Orbin/releases/tag/v239-Astrophyllite)
 
-**What's new in 238:** Videos play from a tap anywhere on their thumbnail, in feeds and threads on both platforms.
+**What's new in 239:** Feed cards fit the screen again on iPhone and iPad, and the violent media cover catches more and covers everywhere.
 
 ![Orbin on Android and iOS, side by side](docs/assets/orbin-hero-screenshot.svg)
 
