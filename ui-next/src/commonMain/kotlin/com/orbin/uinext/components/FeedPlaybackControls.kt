@@ -62,12 +62,13 @@ fun FeedPlaybackControls(
     val doubleTap by rememberUpdatedState(onDoubleTap)
     val playbackLabel = stringResource(if (playing) Res.string.reader_pause_video else Res.string.reader_play_video)
     val progressValue = progress.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+    // The whole video is the tap target, wherever it sits on screen. Only the drawn controls keep
+    // clear of the system bars and cutouts, so taps near an edge still play instead of falling
+    // through to whatever is underneath.
     Box(
         modifier
             .testTag(FeedPlaybackTags.SURFACE)
-            .windowInsetsPadding(
-                WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
-            ).semantics {
+            .semantics {
                 contentDescription = playbackLabel
                 role = Role.Button
                 onClick(label = playbackLabel) {
@@ -83,44 +84,54 @@ fun FeedPlaybackControls(
                 )
             },
     ) {
-        if (!playing) {
-            Icon(
-                imageVector = Icons.Filled.PlayArrow,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.85f),
-                modifier = Modifier.align(Alignment.Center).size(72.dp),
-            )
-        }
-        IconButton(
-            onClick = onMuteToggle,
-            modifier =
-                Modifier
-                    .align(Alignment.TopStart)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                    .padding(8.dp)
-                    .size(48.dp)
-                    .testTag(FeedPlaybackTags.MUTE),
-        ) {
-            Icon(
-                imageVector = if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                contentDescription =
-                    stringResource(
-                        if (muted) Res.string.reader_unmute_video else Res.string.reader_mute_video,
-                    ),
-                tint = Color.White,
-                modifier = Modifier.size(28.dp).background(Color.Black.copy(alpha = 0.3f), CircleShape).padding(2.dp),
-            )
-        }
         Box(
             Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(Color.White.copy(alpha = 0.18f))
-                .testTag(FeedPlaybackTags.PROGRESS)
-                .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progressValue, 0f..1f) },
+                .matchParentSize()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+                ),
         ) {
-            Box(Modifier.fillMaxWidth(progressValue).height(2.dp).background(Color.White.copy(alpha = 0.85f)))
+            if (!playing) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.align(Alignment.Center).size(72.dp),
+                )
+            }
+            IconButton(
+                onClick = onMuteToggle,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                        .padding(8.dp)
+                        .size(48.dp)
+                        .testTag(FeedPlaybackTags.MUTE),
+            ) {
+                Icon(
+                    imageVector =
+                        if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                    contentDescription =
+                        stringResource(
+                            if (muted) Res.string.reader_unmute_video else Res.string.reader_mute_video,
+                        ),
+                    tint = Color.White,
+                    modifier =
+                        Modifier.size(28.dp).background(Color.Black.copy(alpha = 0.3f), CircleShape).padding(2.dp),
+                )
+            }
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(Color.White.copy(alpha = 0.18f))
+                    .testTag(FeedPlaybackTags.PROGRESS)
+                    .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progressValue, 0f..1f) },
+            ) {
+                Box(Modifier.fillMaxWidth(progressValue).height(2.dp).background(Color.White.copy(alpha = 0.85f)))
+            }
         }
     }
 }

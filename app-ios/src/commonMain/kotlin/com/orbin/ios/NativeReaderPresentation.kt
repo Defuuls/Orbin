@@ -42,6 +42,12 @@ data class NativeFeedRecord(
     val isUnread: Boolean,
     val thumbnailUrl: String?,
     val webUrl: String?,
+    /**
+     * The opening post's file when it plays (video, WebM or audio), so a tap on the thumbnail
+     * plays it; null for an image or no file. Built as the thread viewer builds its pages, so the
+     * spoiler and violent-media covers and the permanent filter apply the same way.
+     */
+    val video: NativeViewerMediaItem? = null,
 )
 
 data class NativePostRecord(
@@ -127,8 +133,18 @@ fun nativeFeedRecords(
             isUnread = bookmark?.hasUnread == true,
             thumbnailUrl = opPost.attachments.firstOrNull()?.thumbnailUrl,
             webUrl = nativeThreadWebUrl(meta, key),
+            video = nativeFeedVideo(opPost),
         )
     }
+
+/** The opening post's first file when it plays, as the viewer's page for it; null otherwise. */
+internal fun nativeFeedVideo(opPost: Post): NativeViewerMediaItem? =
+    nativeViewerThreadMedia(listOf(opPost))
+        .firstOrNull { it.postId == opPost.id.value }
+        ?.takeIf { it.kind in NATIVE_PLAYABLE_KINDS }
+
+private val NATIVE_PLAYABLE_KINDS =
+    setOf(NativeViewerMediaKind.VIDEO.name, NativeViewerMediaKind.WEBM.name, NativeViewerMediaKind.AUDIO.name)
 
 /** A thread's posts in reply order, nested by depth, with rich bodies and new-since-last-visit marks. */
 fun nativePostRecords(

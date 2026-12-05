@@ -6,12 +6,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
@@ -140,6 +143,39 @@ class ReaderMediaInsetsTest {
         // top safe area or push it into the navigation bar.
         assertThat(mute.top.value).isAtLeast(STATUS_BAR.value)
         assertThat(mute.bottom.value).isAtMost((root.bottom - NAVIGATION_BAR).value + 0.5f)
+    }
+
+    @Test
+    fun `a tap anywhere on a feed video plays it, even under the system bars`() {
+        var toggles = 0
+        composeRule.setContent {
+            NextTheme(darkTheme = true) {
+                FeedPlaybackControls(
+                    playing = false,
+                    muted = true,
+                    onPlayPause = { toggles++ },
+                    onMuteToggle = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        applySystemBars()
+
+        val root = composeRule.onRoot().getUnclippedBoundsInRoot()
+        val surface = composeRule.onNodeWithTag(FeedPlaybackTags.SURFACE)
+        // The tap target is the whole video, not the safe area the controls are drawn in.
+        val bounds = surface.getUnclippedBoundsInRoot()
+        assertThat(bounds.bottom.value).isWithin(0.5f).of(root.bottom.value)
+        assertThat(bounds.left.value).isWithin(0.5f).of(root.left.value)
+        assertThat(bounds.right.value).isWithin(0.5f).of(root.right.value)
+
+        // Inside the navigation bar's strip at the bottom, and inside the side cutout.
+        surface.performTouchInput { click(Offset(centerX, height - 4f)) }
+        composeRule.waitForIdle()
+        assertThat(toggles).isEqualTo(1)
+        surface.performTouchInput { click(Offset(4f, centerY)) }
+        composeRule.waitForIdle()
+        assertThat(toggles).isEqualTo(2)
     }
 
     /**

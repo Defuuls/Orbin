@@ -746,6 +746,9 @@ private struct NativePostRow: View {
                                         .padding(8)
                                 }
                             }
+                            // The visible thumbnail is the whole tap area: clipping only trims what
+                            // is drawn, so a filled image would otherwise answer taps outside it.
+                            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
