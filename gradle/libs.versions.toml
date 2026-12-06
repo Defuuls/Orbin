@@ -56,7 +56,7 @@ serialization = "1.13.0"
 
 # Networking
 okhttp = "5.5.1"
-ktor = "3.6.1"
+ktor = "3.6.2"
 
 # Media
 coil = "3.6.3"
