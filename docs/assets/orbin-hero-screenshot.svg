@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720" role="img" data-release-version="239-Astrophyllite" aria-labelledby="desc">
-  <desc id="desc">Screenshot-style illustration of Orbin 239 Astrophyllite showing Orbin on Android and iOS side by side.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720" role="img" data-release-version="240-Atacamite" aria-labelledby="desc">
+  <desc id="desc">Screenshot-style illustration of Orbin 240 Atacamite showing Orbin on Android and iOS side by side.</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#0B1020"/>
@@ -24,7 +24,7 @@
 
   <!-- Header -->
   <text x="600" y="42" text-anchor="middle" fill="#F8FAFC" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="22" font-weight="700">Orbin — Platform-Native UI</text>
-  <text id="release-label" x="600" y="64" text-anchor="middle" fill="#A5B4FC" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="600">239 · Astrophyllite</text>
+  <text id="release-label" x="600" y="64" text-anchor="middle" fill="#A5B4FC" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="600">240 · Atacamite</text>
   <text x="600" y="84" text-anchor="middle" fill="#94A3B8" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12">Android: Material 3 Expressive · iOS: native SwiftUI reader</text>
 
   <!-- LEFT: ANDROID (SYNC FOR REDDIT) -->
