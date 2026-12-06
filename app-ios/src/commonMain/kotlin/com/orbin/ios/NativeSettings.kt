@@ -6,8 +6,6 @@ import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.DohProvider
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.SharpPreviewsMode
-import com.orbin.uinext.screens.SettingItem
-import com.orbin.uinext.screens.SettingKind
 
 /** One shared-settings row as the native SwiftUI Settings tab draws it. */
 data class NativeSettingRow(

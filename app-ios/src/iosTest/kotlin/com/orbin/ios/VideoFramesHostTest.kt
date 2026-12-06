@@ -2,8 +2,8 @@
 
 package com.orbin.ios
 
-import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -16,6 +16,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.NSData
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
@@ -23,6 +24,9 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
 import platform.Foundation.create
 import platform.Foundation.writeToFile
+import platform.UIKit.UIGraphicsImageRenderer
+import platform.UIKit.UIGraphicsImageRendererFormat
+import platform.UIKit.UIImage
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,7 +47,7 @@ class VideoFramesHostTest {
                     val cachedLoad = async(Dispatchers.Default) { VideoFrames.load("cache-count-test") { cached } }
                     loads += cachedLoad
                     cached.started.await()
-                    cached.finish(ImageBitmap(3, 2))
+                    cached.finish(testImage(3, 2))
                     cachedLoad.await()
                     assertEquals(24L, VideoFrames.usageBytes())
                     val pending = ControlledExtraction()
@@ -51,7 +55,7 @@ class VideoFramesHostTest {
                     loads += pendingLoad
                     pending.started.await()
                     VideoFrames.clear()
-                    pending.finish(ImageBitmap(4, 4))
+                    pending.finish(testImage(4, 4))
                     pendingLoad.await()
                     assertEquals(0L, VideoFrames.usageBytes())
                     assertNull(VideoFrames.cached("cache-count-test"))
@@ -101,7 +105,7 @@ class VideoFramesHostTest {
 
                 // AVFoundation can still deliver a callback after cancellation. It must not
                 // cache the offscreen frame or interfere with the replacement request.
-                val frame = ImageBitmap(2, 2)
+                val frame = testImage(2, 2)
                 blocked.forEach { it.finish(frame) }
                 blockedUrls.forEach { assertNull(VideoFrames.cached(it)) }
                 next.finish(frame)
@@ -124,7 +128,8 @@ class VideoFramesHostTest {
         try {
             val url = assertNotNull(NSURL.fileURLWithPath(path).absoluteString)
             val frame = runBlocking { assertNotNull(withTimeout(5_000) { VideoFrames.load(url) }) }
-            assertTrue(frame.width in 1..720 && frame.height in 1..720, "Native extraction preserves its size bound")
+            val fitsBound = frame.size.useContents { width in 1.0..720.0 && height in 1.0..720.0 }
+            assertTrue(fitsBound, "Native extraction preserves its size bound")
             assertSame(frame, VideoFrames.cached(url))
             runBlocking {
                 assertSame(frame, VideoFrames.load(url) { error("A cached frame must not open another decoder") })
@@ -134,14 +139,25 @@ class VideoFramesHostTest {
         }
     }
 
+    private fun testImage(
+        width: Int,
+        height: Int,
+    ): UIImage {
+        val format = UIGraphicsImageRendererFormat.defaultFormat().apply { scale = 1.0 }
+        return UIGraphicsImageRenderer(
+            size = CGSizeMake(width.toDouble(), height.toDouble()),
+            format = format,
+        ).imageWithActions {}
+    }
+
     private class ControlledExtraction : VideoFrameExtraction {
         val started = CompletableDeferred<Unit>()
         val cancelled = CompletableDeferred<Unit>()
         var cancellations = 0
             private set
-        private var completion: ((Result<ImageBitmap?>) -> Unit)? = null
+        private var completion: ((Result<UIImage?>) -> Unit)? = null
 
-        override fun start(completion: (Result<ImageBitmap?>) -> Unit) {
+        override fun start(completion: (Result<UIImage?>) -> Unit) {
             this.completion = completion
             started.complete(Unit)
         }
@@ -151,7 +167,7 @@ class VideoFramesHostTest {
             cancelled.complete(Unit)
         }
 
-        fun finish(frame: ImageBitmap) {
+        fun finish(frame: UIImage) {
             checkNotNull(completion).invoke(Result.success(frame))
         }
     }

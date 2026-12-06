@@ -1,26 +1,9 @@
 package com.orbin.ios
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import com.orbin.uinext.components.reader
-import com.orbin.uinext.tokens.OrbinType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 import kotlin.math.roundToInt
@@ -105,58 +88,6 @@ internal fun stagedMediaName(raw: String): String =
         .filterNot(Char::isISOControl)
         .replace("..", "_")
         .ifBlank { "saved-media" }
-
-/**
- * Gives [content] an address the system player may open: [url] itself when streaming is allowed
- * or it is already a local file, otherwise a staged local copy once it has been fetched.
- *
- * @param showStatus the full viewer shows progress and failure; a feed or inline card keeps its
- *   thumbnail until the file is ready.
- */
-@Composable
-internal fun SystemPlayable(
-    url: String,
-    showStatus: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable (playableUrl: String) -> Unit,
-) {
-    if (systemLoadPermitted(url)) {
-        content(url)
-        return
-    }
-    val fetch = StagedStreaming.fetch
-    var state by remember(url) { mutableStateOf<StagedPlayback>(StagedPlayback.Loading(null)) }
-    LaunchedEffect(url, fetch) {
-        if (fetch == null) {
-            state = StagedPlayback.Failed
-        } else {
-            StagedStreaming.gate.withPermit {
-                holdStagedMedia(
-                    url,
-                    fetch,
-                    ::stageFetchedMedia,
-                    ::releaseSavedMedia,
-                    ::savedMediaFileUrl,
-                ) { state = it }
-            }
-        }
-    }
-    when (val current = state) {
-        is StagedPlayback.Ready -> content(current.fileUrl)
-        is StagedPlayback.Loading -> if (showStatus) StagedStatus(stagedLoadingMessage(current.fraction), modifier)
-        StagedPlayback.Failed -> if (showStatus) StagedStatus(STAGED_FAILED_MESSAGE, modifier)
-    }
-}
-
-@Composable
-private fun StagedStatus(
-    message: String,
-    modifier: Modifier,
-) {
-    Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Text(message, style = OrbinType.body, color = reader.ink, textAlign = TextAlign.Center)
-    }
-}
 
 internal fun stagedLoadingMessage(fraction: Float?): String =
     if (fraction == null) {

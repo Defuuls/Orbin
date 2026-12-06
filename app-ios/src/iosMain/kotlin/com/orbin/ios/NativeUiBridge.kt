@@ -5,10 +5,6 @@
 
 package com.orbin.ios
 
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.UriHandler
-import androidx.compose.ui.window.ComposeUIViewController
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
@@ -17,8 +13,6 @@ import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.allowsSystemNetworkFeatures
 import com.orbin.domain.link.LinkPolicy
-import com.orbin.uinext.components.NextPlatform
-import com.orbin.uinext.components.NextTheme
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -38,10 +32,8 @@ import platform.UIKit.UIApplication
 import platform.UIKit.UIColor
 import platform.UIKit.UIModalPresentationFullScreen
 import platform.UIKit.UIView
-import platform.UIKit.UIViewController
 import platform.WebKit.WKWebView
 import kotlin.concurrent.AtomicReference
-import kotlin.native.ref.WeakReference
 
 /*
  * What the native SwiftUI reader uses instead of making requests of its own.
@@ -317,18 +309,16 @@ data class NativeWebMState(
 private const val WEBM_FAILED_FIELD = 3
 private const val WEBM_ENDED_FIELD = 4
 
-/** Opens links from the native reader by the same rule as the Compose reader's [ReaderUriHandler]. */
+/** Opens links from the native reader through [ReaderUriHandler]. */
 object NativeUiLinks {
     private val system =
-        object : UriHandler {
-            override fun openUri(uri: String) {
-                NSURL.URLWithString(uri)?.let {
-                    UIApplication.sharedApplication.openURL(
-                        it,
-                        options = emptyMap<Any?, Any?>(),
-                        completionHandler = null,
-                    )
-                }
+        UriOpener { uri ->
+            NSURL.URLWithString(uri)?.let {
+                UIApplication.sharedApplication.openURL(
+                    it,
+                    options = emptyMap<Any?, Any?>(),
+                    completionHandler = null,
+                )
             }
         }
 
@@ -345,25 +335,11 @@ object NativeUiLinks {
 
     private fun presentBrowser(url: String) {
         val presenter = topViewController() ?: return
-        var weakController: WeakReference<UIViewController>? = null
         val controller =
-            ComposeUIViewController {
-                val settings by AppGraph.settingsStore.settings.collectAsState(NativeUiSettings.current)
-                val palette = readerPalette(settings)
-                NextTheme(
-                    darkTheme = palette.dark,
-                    amoled = palette.amoled,
-                    palette = palette,
-                    platform = NextPlatform.IOS,
-                ) {
-                    InAppBrowserScreen(
-                        url,
-                        onClose = { weakController?.get()?.dismissViewControllerAnimated(true, completion = null) },
-                        external = system,
-                    )
-                }
-            }.apply { modalPresentationStyle = UIModalPresentationFullScreen }
-        weakController = WeakReference(controller)
+            InAppBrowserViewController(
+                initialUrl = url,
+                onOpenExternal = { current -> LinkPolicy.sanitize(current)?.let(system::openUri) },
+            ).apply { modalPresentationStyle = UIModalPresentationFullScreen }
         presenter.presentViewController(controller, animated = true, completion = null)
     }
 }
