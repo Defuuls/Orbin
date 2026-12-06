@@ -6,6 +6,9 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- iOS: unmuting a video in the viewer no longer stops it for good. The audio switch keeps the video playing, and the play button always resumes a video the system paused.
+
 ## [239-Astrophyllite] - 2026-12-05
 
 ### Fixed

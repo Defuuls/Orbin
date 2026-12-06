@@ -407,11 +407,15 @@ object NativeUiPlayback {
 
     /**
      * `.playback` while unmuted, so video sound plays with the silent switch on; `.ambient` while
-     * muted, so a muted video never interrupts the reader's own music.
+     * muted, so a muted video never interrupts the reader's own music. The session is activated
+     * again after the switch: changing category under a playing video otherwise leaves the
+     * system free to pause it, which is what stopped a video when it was unmuted.
      */
     fun applyAudioSession(muted: Boolean) {
+        val session = AVAudioSession.sharedInstance()
         val category = if (muted) AVAudioSessionCategoryAmbient else AVAudioSessionCategoryPlayback
-        AVAudioSession.sharedInstance().setCategory(category, error = null)
+        session.setCategory(category, error = null)
+        session.setActive(true, error = null)
     }
 
     /** Tells the viewer when the app lock or privacy screen covers it, and when it lifts. */
