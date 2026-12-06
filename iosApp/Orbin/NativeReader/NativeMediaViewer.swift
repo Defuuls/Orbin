@@ -91,6 +91,16 @@ struct NativeMediaViewer: View {
         return items[currentIndex]
     }
 
+    private var isCurrentItemVideo: Bool {
+        guard let item = currentItem else { return false }
+        let kind = NativeViewerPlaybackKt.nativeViewerMediaKind(
+            url: item.url.absoluteString,
+            isVideo: item.isVideo,
+            isAnimated: item.kind == "ANIMATED_IMAGE"
+        )
+        return kind == .video || kind == .webm || kind == .audio
+    }
+
     private func dismissViewer() {
         onDismiss()
     }
@@ -115,6 +125,7 @@ struct NativeMediaViewer: View {
                     onDismiss: dismissViewer
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .simultaneousGesture(viewerDrag)
             }
 
             topBar
@@ -148,9 +159,8 @@ struct NativeMediaViewer: View {
             Text("This file will be added to your Photos library.")
         }
         .offset(y: closeDragOffset)
-        .simultaneousGesture(viewerDrag)
         .overlay(alignment: .bottom) {
-            if showChrome, currentItem?.isVideo == true {
+            if showChrome, isCurrentItemVideo {
                 NativeViewerTransportBar(controls: controls, progress: controls.progress)
                     .transition(.opacity)
             }
@@ -259,7 +269,7 @@ struct NativeMediaViewer: View {
         NativeViewerPlaybackKt.nativeViewerDrag(
             dx: Float(translation.width),
             dy: Float(translation.height),
-            isVideo: currentItem?.isVideo == true,
+            isVideo: isCurrentItemVideo,
             zoomed: isZoomed,
             pageIndex: Int32(currentIndex)
         )
@@ -316,7 +326,7 @@ struct NativeMediaViewer: View {
 
                 Spacer(minLength: 8)
 
-            if currentItem?.isVideo == true {
+            if isCurrentItemVideo {
                 Button {
                     controls.toggleMute()
                 } label: {
@@ -368,7 +378,7 @@ struct NativeMediaViewer: View {
                     }
                 }
 
-                if currentItem?.isVideo == true {
+                if isCurrentItemVideo {
                     Button {
                         controls.loop.toggle()
                     } label: {
@@ -950,6 +960,7 @@ private struct NativeMediaPageView: View {
         .onChange(of: controls.seekRequest) { request in
             guard let request, pageState.isActive else { return }
             didHandleEnd = false
+            controls.progress.holdPositionUntil = Date().addingTimeInterval(0.4)
             avPlayback?.seek(to: request.seconds)
             webmPlayer?.seek(seconds: request.seconds)
         }
@@ -1115,10 +1126,18 @@ private struct NativeMediaPageView: View {
                 if webmPoll == nil {
                     startWebMPolling(webmPlayer, generation: playbackGeneration)
                 }
+                let gen = playbackGeneration
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    if gen == playbackGeneration, pageState.isActive {
+                        readWebMStateOnce(webmPlayer, generation: gen)
+                    }
+                }
             } else {
                 webmPlayer.pause()
+                if controls.isPlaying { controls.isPlaying = false }
                 webmPoll?.invalidate()
                 webmPoll = nil
+                readWebMStateOnce(webmPlayer, generation: playbackGeneration)
             }
         }
     }
@@ -1178,7 +1197,10 @@ private struct NativeMediaPageView: View {
         playback.onState = { playing, position, duration in
             guard generation == playbackGeneration, pageState.isActive else { return }
             if controls.isPlaying != playing { controls.isPlaying = playing }
-            if abs(controls.progress.position - position) > 0.05 { controls.progress.position = position }
+            if !controls.progress.isScrubbing && Date() >= controls.progress.holdPositionUntil &&
+                abs(controls.progress.position - position) > 0.05 {
+                controls.progress.position = position
+            }
             if controls.progress.duration != duration { controls.progress.duration = duration }
         }
         playback.onBuffering = { buffering in
@@ -1209,32 +1231,39 @@ private struct NativeMediaPageView: View {
         }
     }
 
+    private func readWebMStateOnce(_ player: NativeWebMPlayer, generation: UUID) {
+        player.readPlaybackState { state in
+            guard generation == playbackGeneration, pageState.isActive else { return }
+            if state.failed {
+                playerFailed = true
+                scheduleAutoRetry()
+                return
+            }
+            if controls.isPlaying != state.playing { controls.isPlaying = state.playing }
+            if state.position >= 0 && !controls.progress.isScrubbing && Date() >= controls.progress.holdPositionUntil {
+                controls.progress.position = state.position
+            }
+            if state.duration >= 0 { controls.progress.duration = state.duration }
+            if state.ended && !controls.loop {
+                handlePlaybackEnded()
+                return
+            }
+            if !shouldPlay && state.playing {
+                player.pause()
+                if controls.isPlaying { controls.isPlaying = false }
+            } else if shouldPlay && !state.playing && !state.ended {
+                player.play()
+            }
+        }
+    }
+
     /// Reads the WebM page's state twice a second while the page is on screen (the page reports
     /// nothing by itself), and catches a video element error.
     private func startWebMPolling(_ player: NativeWebMPlayer, generation: UUID) {
         webmPoll?.invalidate()
         webmPoll = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
             guard generation == playbackGeneration, pageState.isActive else { return }
-            player.readPlaybackState { state in
-                guard generation == playbackGeneration else { return }
-                if state.failed {
-                    playerFailed = true
-                    scheduleAutoRetry()
-                    return
-                }
-                if controls.isPlaying != state.playing { controls.isPlaying = state.playing }
-                if state.position >= 0 { controls.progress.position = state.position }
-                if state.duration >= 0 { controls.progress.duration = state.duration }
-                if state.ended && !controls.loop {
-                    handlePlaybackEnded()
-                    return
-                }
-                if !shouldPlay && state.playing {
-                    player.pause()
-                } else if shouldPlay && !state.playing && !state.ended {
-                    player.play()
-                }
-            }
+            readWebMStateOnce(player, generation: generation)
         }
     }
 
