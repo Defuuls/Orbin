@@ -42,26 +42,37 @@ struct NativeRowSwipe: ViewModifier {
     @State private var state: NativeSwipeState?
     @GestureState private var isDragging = false
 
+    private var hasAnySwipeAction: Bool {
+        let gestures = NativeGestureController.shared
+        return gestures.edgeHasActions(isReply: isReply, inThread: inThread, leading: true)
+            || gestures.edgeHasActions(isReply: isReply, inThread: inThread, leading: false)
+    }
+
+    @ViewBuilder
     func body(content: Content) -> some View {
-        content
-            .offset(x: offsetX)
-            .background { swipeBackground }
-            .gesture(
-                DragGesture(minimumDistance: 24)
-                    .updating($isDragging) { _, active, _ in active = true }
-                    .onChanged(changed)
-                    .onEnded { _ in
-                        if let action = state?.action { perform(action) }
+        if hasAnySwipeAction {
+            content
+                .offset(x: offsetX)
+                .background { swipeBackground }
+                .gesture(
+                    DragGesture(minimumDistance: 24)
+                        .updating($isDragging) { _, active, _ in active = true }
+                        .onChanged(changed)
+                        .onEnded { _ in
+                            if let action = state?.action { perform(action) }
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { offsetX = 0 }
+                            state = nil
+                        }
+                )
+                .onChange(of: isDragging) { dragging in
+                    if !dragging && (offsetX != 0 || state != nil) {
                         withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { offsetX = 0 }
                         state = nil
                     }
-            )
-            .onChange(of: isDragging) { dragging in
-                if !dragging && (offsetX != 0 || state != nil) {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { offsetX = 0 }
-                    state = nil
                 }
-            }
+        } else {
+            content
+        }
     }
 
     private var swipeBackground: some View {
@@ -84,8 +95,10 @@ struct NativeRowSwipe: ViewModifier {
         guard abs(dx) > abs(value.translation.height) * 1.5 else { return }
         let gestures = NativeGestureController.shared
         guard gestures.edgeHasActions(isReply: isReply, inThread: inThread, leading: dx > 0) else {
-            offsetX = 0
-            state = nil
+            if offsetX != 0 || state != nil {
+                offsetX = 0
+                state = nil
+            }
             return
         }
         let next = gestures.swipeState(isReply: isReply, inThread: inThread, offset: Float(dx))

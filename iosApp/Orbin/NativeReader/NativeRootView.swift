@@ -116,11 +116,20 @@ private enum NativeHiddenThreadsStore {
             try? mutableUrl.setResourceValues(values)
         }
     }
+
+    static func clear() {
+        UserDefaults.standard.removeObject(forKey: legacyKey)
+        ioQueue.async {
+            guard let url = fileURL else { return }
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
 }
 
 /// Native SwiftUI 5-tab reader shell for Orbin on iOS, backed by `NativeReaderController`.
 struct NativeRootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedThreadId: String?
     @State private var selectedTab: NativeTab = .posts
     @State private var showJumpBar: Bool = false
@@ -287,6 +296,22 @@ struct NativeRootView: View {
             }
             loadInitialData()
         }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active {
+                handlePendingQuickAction(QuickActions.shared.consumePending())
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("OrbinClearNativeCaches"))) { _ in
+            NativeHiddenThreadsStore.clear()
+            hiddenThreadIds = ""
+            if !feedPosts.isEmpty {
+                feedPosts = feedPosts.map { post in
+                    var updated = post
+                    updated.isHidden = false
+                    return updated
+                }
+            }
+        }
         .onChange(of: sortOrder) { _ in recomputeVisiblePosts() }
         .onChange(of: feedPosts) { _ in recomputeVisiblePosts() }
         .onChange(of: hiddenThreadIds) { _ in recomputeVisiblePosts() }
@@ -376,9 +401,7 @@ struct NativeRootView: View {
             case .search:
                 searchView(selectedThreadId: $selectedThreadId)
             case .settings:
-                NavigationStack {
-                    settingsView
-                }
+                settingsView
             }
         } detail: {
             if let selectedPost = feedPosts.first(where: { $0.id == selectedThreadId })
@@ -533,8 +556,9 @@ struct NativeRootView: View {
                                 boardCode: post.boardCode,
                                 threadId: post.threadId,
                                 title: post.title
-                            )
-                            loadLibrary()
+                            ) {
+                                loadLibrary()
+                            }
                         } label: {
                             Label("Unwatch", systemImage: "eye.slash")
                         }
@@ -545,8 +569,9 @@ struct NativeRootView: View {
                                 boardCode: post.boardCode,
                                 threadId: post.threadId,
                                 title: post.title
-                            )
-                            loadLibrary()
+                            ) {
+                                loadLibrary()
+                            }
                         } label: {
                             Label("Remove", systemImage: "bookmark.slash")
                         }
@@ -736,7 +761,31 @@ struct NativeRootView: View {
         refreshFeed()
     }
 
+    private func handlePendingQuickAction(_ tab: QuickActionTab?) {
+        guard let tab else { return }
+        switch tab {
+        case .feed:
+            selectedTab = .posts
+        case .downloads:
+            librarySection = .saved
+            selectedTab = .library
+        case .boards:
+            selectedTab = .boards
+        case .watched:
+            librarySection = .watched
+            selectedTab = .library
+        default:
+            break
+        }
+        QuickActions.shared.opened()
+    }
+
     private func loadInitialData() {
+        _ = QuickActions.shared.observePending { tab in
+            DispatchQueue.main.async {
+                handlePendingQuickAction(tab)
+            }
+        }
         NativeGestureController.shared.observeGestureSettings {
             DispatchQueue.main.async { gestureRevision += 1 }
         }
@@ -1384,11 +1433,13 @@ private struct NativeSettingsView: View {
     private func reloadLaunchSettings() {
         let entries = NativeJumpController.shared.jumpBarEntries(query: "")
         let current = NativeJumpController.shared.launchBoardValue()
-        launchBoardValue = current
-        launchChoices = entries.filter {
+        let choices = entries.filter {
             $0.kind == "home" || $0.kind == "all" || $0.isFavorite ||
                 NativeJumpBarKt.nativeLaunchValue(entry: $0) == current
         }
+        launchChoices = choices
+        let validTags = Set(choices.map { NativeJumpBarKt.nativeLaunchValue(entry: $0) })
+        launchBoardValue = validTags.contains(current) ? current : ""
         swipeAnywhereBack = gestures.isSwipeAnywhereToGoBack()
     }
 
@@ -1427,14 +1478,15 @@ private struct NativeSettingsView: View {
                     HStack {
                         nativeSettingLabel("App Icon", icon: "app.badge", color: .orange)
                         Spacer()
-                        Text(appIcon).foregroundStyle(.secondary)
+                        Text(bundledAlternateIcons.isEmpty ? "Default" : appIcon)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
 
             Section {
                 NavigationLink {
-                    gesturesSettingsPage.id(revision)
+                    gesturesSettingsPage
                 } label: {
                     nativeSettingLabel("Gestures", icon: "hand.draw.fill", color: .blue)
                 }
@@ -1565,34 +1617,49 @@ private struct NativeSettingsView: View {
         .navigationTitle("Appearance")
     }
 
+    private var bundledAlternateIcons: [String] {
+        guard let icons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any],
+              let alternates = icons["CFBundleAlternateIcons"] as? [String: Any]
+        else { return [] }
+        return alternates.keys.sorted()
+    }
+
     private var appIconSettingsPage: some View {
-        List {
-            ForEach(["Default", "Dark", "Minimal"], id: \.self) { icon in
-                Button {
-                    if UIApplication.shared.supportsAlternateIcons {
-                        let name = icon == "Default" ? nil : icon
-                        UIApplication.shared.setAlternateIconName(name) { error in
-                            if error == nil {
-                                DispatchQueue.main.async {
-                                    appIcon = icon
+        let alternates = bundledAlternateIcons
+        let choices = ["Default"] + alternates
+        let activeIcon = alternates.isEmpty ? "Default" : appIcon
+        return List {
+            Section {
+                ForEach(choices, id: \.self) { icon in
+                    Button {
+                        guard !alternates.isEmpty else { return }
+                        if UIApplication.shared.supportsAlternateIcons {
+                            let name = icon == "Default" ? nil : icon
+                            UIApplication.shared.setAlternateIconName(name) { error in
+                                if error == nil {
+                                    DispatchQueue.main.async {
+                                        appIcon = icon
+                                    }
                                 }
                             }
                         }
-                    } else {
-                        appIcon = icon
-                    }
-                } label: {
-                    HStack {
-                        nativeSettingLabel(icon, icon: "app.badge", color: icon == "Dark" ? .black : .orange)
-                        Spacer()
-                        if appIcon == icon {
-                            Image(systemName: "checkmark")
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(Color.accentColor)
+                    } label: {
+                        HStack {
+                            nativeSettingLabel(icon, icon: "app.badge", color: icon == "Dark" ? .black : .orange)
+                            Spacer()
+                            if activeIcon == icon {
+                                Image(systemName: "checkmark")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(Color.accentColor)
+                            }
                         }
                     }
+                    .foregroundStyle(.primary)
                 }
-                .foregroundStyle(.primary)
+            } footer: {
+                if alternates.isEmpty {
+                    Text("Alternate app icons are not bundled in this build.")
+                }
             }
         }
         .listStyle(.insetGrouped)

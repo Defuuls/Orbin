@@ -221,6 +221,8 @@ struct NativeVideoSurface: UIViewRepresentable {
         view.backgroundColor = .black
         view.playerLayer.videoGravity = .resizeAspect
         view.playerLayer.player = player
+        view.isAccessibilityElement = true
+        view.accessibilityLabel = "Video"
         return view
     }
 
@@ -343,12 +345,13 @@ struct NativeViewerTransportBar: View {
             Slider(
                 value: Binding(
                     get: { scrubbing ? scrubValue : min(progress.position, max(progress.duration, 0.01)) },
-                    set: {
+                    set: { newValue in
+                        scrubValue = newValue
                         if !scrubbing {
-                            scrubbing = true
-                            progress.isScrubbing = true
+                            progress.holdPositionUntil = Date().addingTimeInterval(0.4)
+                            progress.position = newValue
+                            controls.seek(to: newValue)
                         }
-                        scrubValue = $0
                     }
                 ),
                 in: 0...max(progress.duration, 0.01),
@@ -371,6 +374,26 @@ struct NativeViewerTransportBar: View {
             .tint(.white)
             .disabled(progress.duration <= 0)
             .accessibilityLabel("Playback position")
+            .accessibilityAdjustableAction { direction in
+                guard progress.duration > 0 else { return }
+                let step = max(1.0, progress.duration * 0.1)
+                let current = scrubbing ? scrubValue : progress.position
+                let target: Double
+                switch direction {
+                case .increment:
+                    target = min(progress.duration, current + step)
+                case .decrement:
+                    target = max(0, current - step)
+                @unknown default:
+                    return
+                }
+                scrubbing = false
+                progress.isScrubbing = false
+                progress.holdPositionUntil = Date().addingTimeInterval(0.4)
+                progress.position = target
+                scrubValue = target
+                controls.seek(to: target)
+            }
 
             Text(Self.time(progress.duration))
                 .font(.caption.monospacedDigit())

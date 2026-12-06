@@ -38,6 +38,7 @@ struct NativePostNode: Identifiable {
     let isOP: Bool
     let timeLabel: String
     let body: String
+    var bodySpans: [NativeTextSpan] = []
     var richBody: AttributedString = AttributedString()
     let depth: Int
     let isUnread: Bool
@@ -56,7 +57,8 @@ extension NativePostNode {
             isOP: record.isOP,
             timeLabel: record.timeLabel,
             body: record.body,
-            richBody: NativeRichBody.attributed(record.body, spans: record.bodySpans),
+            bodySpans: record.bodySpans,
+            richBody: NativeRichBody.attributed(record.body, spans: record.bodySpans, postId: record.id),
             depth: Int(record.depth),
             isUnread: record.isUnread,
             mediaUrl: record.mediaUrl,
@@ -90,6 +92,7 @@ struct NativeThreadView: View {
     @State var posts: [NativePostNode] = []
     @State var commentTheme: NativeCommentTheme = .rainbow
     @State private var collapsedPostIds: Set<Int64> = []
+    @State private var revealedSpoilers: Set<String> = []
     @State private var selectedTextForCopy: String?
     @State private var presentedMedia: NativePresentedMedia?
     @State private var scrollTracker = NativeThreadScrollTracker()
@@ -225,9 +228,12 @@ struct NativeThreadView: View {
                     }
 
                     ForEach(cachedVisiblePosts, id: \.post.id) { entry in
+                        let isCollapsed = collapsedPostIds.contains(entry.post.id)
                         NativePostRow(
                             post: entry.post,
                             hiddenChildren: entry.hiddenChildren,
+                            isCollapsed: isCollapsed,
+                            revealedSpoilers: revealedSpoilers,
                             theme: commentTheme,
                             onToggleCollapse: { toggleCollapse(postId: entry.post.id) },
                             onOpenMedia: { url, isVideo in
@@ -242,7 +248,7 @@ struct NativeThreadView: View {
                                 Button {
                                     perform("COLLAPSE", on: entry.post)
                                 } label: {
-                                    Label(entry.hiddenChildren > 0 ? "Expand" : "Collapse", systemImage: "arrow.up.and.down")
+                                    Label(isCollapsed ? "Expand" : "Collapse", systemImage: "arrow.up.and.down")
                                 }
                                 .tint(.indigo)
 
@@ -253,27 +259,17 @@ struct NativeThreadView: View {
                                 }
                             }
                         }
-                        .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                            Button {
-                                perform("SAVE", on: entry.post)
-                            } label: {
-                                Label("Bookmark", systemImage: "bookmark")
-                            }
-                            .tint(.orange)
-
-                            Button {
-                                perform("WATCH", on: entry.post)
-                            } label: {
-                                Label("Watch", systemImage: "eye")
-                            }
-                            .tint(.blue)
-                        }
+                        .leadingThreadSwipeActions(
+                            enabled: !NativeGestureController.shared.isSwipeAnywhereToGoBack(),
+                            onBookmark: { perform("SAVE", on: entry.post) },
+                            onWatch: { perform("WATCH", on: entry.post) }
+                        )
                         .contextMenu {
                             NativeContextMenuItems(isReply: !entry.post.isOP, hasMedia: entry.post.mediaUrl != nil) {
                                 perform($0.name, on: entry.post)
                             }
                             Divider()
-                            Button(entry.hiddenChildren > 0 ? "Expand Branch" : "Collapse Branch", systemImage: "arrow.up.and.down") {
+                            Button(isCollapsed ? "Expand Branch" : "Collapse Branch", systemImage: "arrow.up.and.down") {
                                 toggleCollapse(postId: entry.post.id)
                             }
                             Button("Copy Full Post", systemImage: "doc.on.doc") {
@@ -300,20 +296,7 @@ struct NativeThreadView: View {
                     }
                     pendingJumpPostId = nil
                 }
-                .environment(\.openURL, OpenURLAction { url in
-                    if url.scheme == NativeRichBody.quoteScheme, let target = Int64(url.host ?? "") {
-                        if let found = posts.first(where: { $0.id == target }) {
-                            previewQuotedPost = found
-                        }
-                        return .handled
-                    }
-                    if url.scheme == "http" || url.scheme == "https" {
-                        // Web links follow the app's link rule in Kotlin; nothing reaches the system here.
-                        NativeUiLinks.shared.open(url: url.absoluteString)
-                        return .handled
-                    }
-                    return .discarded
-                })
+                .modifier(NativeThreadOpenURLModifier(handler: handleOpenURL))
 
                 if !posts.isEmpty {
                     NativeJumpButton(
@@ -448,7 +431,16 @@ struct NativeThreadView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Divider()
-                        Text(quoted.richBody.characters.isEmpty ? AttributedString(quoted.body) : quoted.richBody)
+                        Text(
+                            quoted.bodySpans.contains(where: { $0.kind == "spoiler" })
+                                ? NativeRichBody.attributed(
+                                    quoted.body,
+                                    spans: quoted.bodySpans,
+                                    postId: quoted.id,
+                                    revealedSpoilers: revealedSpoilers
+                                )
+                                : (quoted.richBody.characters.isEmpty ? AttributedString(quoted.body) : quoted.richBody)
+                        )
                             .font(.body)
                     }
                     .padding()
@@ -470,6 +462,7 @@ struct NativeThreadView: View {
                     }
                 }
             }
+            .modifier(NativeThreadOpenURLModifier(handler: handleOpenURL))
             .presentationDetents([.medium, .large])
         }
     }
@@ -642,14 +635,52 @@ struct NativeThreadView: View {
             collapsedPostIds.insert(postId)
         }
     }
+
+    private func handleOpenURL(_ url: URL) -> OpenURLAction.Result {
+        if url.scheme == NativeRichBody.quoteScheme, let target = Int64(url.host ?? "") {
+            if let found = posts.first(where: { $0.id == target }) {
+                previewQuotedPost = found
+            }
+            return .handled
+        }
+        if url.scheme == NativeRichBody.spoilerScheme, let host = url.host {
+            let key = "\(host)\(url.path)"
+            if revealedSpoilers.contains(key) {
+                revealedSpoilers.remove(key)
+            } else {
+                revealedSpoilers.insert(key)
+            }
+            return .handled
+        }
+        if url.scheme == "http" || url.scheme == "https" {
+            // Web links follow the app's link rule in Kotlin; nothing reaches the system here.
+            NativeUiLinks.shared.open(url: url.absoluteString)
+            return .handled
+        }
+        return .discarded
+    }
 }
 
 private struct NativePostRow: View {
     let post: NativePostNode
     let hiddenChildren: Int
+    let isCollapsed: Bool
+    let revealedSpoilers: Set<String>
     let theme: NativeCommentTheme
     let onToggleCollapse: () -> Void
     let onOpenMedia: (URL, Bool) -> Void
+
+    private var renderedBody: AttributedString {
+        if post.bodySpans.contains(where: { $0.kind == "spoiler" }) {
+            return NativeRichBody.attributed(
+                post.body,
+                spans: post.bodySpans,
+                postId: post.id,
+                revealedSpoilers: revealedSpoilers
+            )
+        }
+        return post.richBody.characters.isEmpty ? AttributedString(post.body) : post.richBody
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -687,6 +718,14 @@ private struct NativePostRow: View {
                             .font(.caption2.weight(.medium))
                             .lineLimit(1)
                             .foregroundStyle(Color.accentColor)
+                    } else if isCollapsed {
+                        Text("Collapsed")
+                            .font(.caption2.weight(.medium))
+                            .lineLimit(1)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(Color.secondary.opacity(0.16)))
+                            .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 4)
                     Text(post.timeLabel)
@@ -697,7 +736,7 @@ private struct NativePostRow: View {
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onToggleCollapse)
 
-                if hiddenChildren == 0 {
+                if !isCollapsed {
                     if let urlString = post.mediaUrl, let url = URL(string: urlString) {
                         let thumbUrl = post.thumbnailUrl.flatMap(URL.init(string:)) ?? (post.isVideo ? nil : url)
                         Button {
@@ -769,7 +808,7 @@ private struct NativePostRow: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    Text(post.richBody.characters.isEmpty ? AttributedString(post.body) : post.richBody)
+                    Text(renderedBody)
                         .font(.body)
                         .foregroundStyle(.primary)
                 }
@@ -813,10 +852,16 @@ struct NativeSelectModeSheet: View {
 /// Post body styling: greentext, quote links that jump within the thread, spoilers and web links.
 enum NativeRichBody {
     static let quoteScheme = "orbin-quote"
+    static let spoilerScheme = "orbin-spoiler"
 
-    static func attributed(_ text: String, spans: [NativeTextSpan]) -> AttributedString {
+    static func attributed(
+        _ text: String,
+        spans: [NativeTextSpan],
+        postId: Int64 = 0,
+        revealedSpoilers: Set<String> = []
+    ) -> AttributedString {
         var result = AttributedString(text)
-        for span in spans {
+        for (index, span) in spans.enumerated() {
             let nsRange = NSRange(location: Int(span.start), length: Int(span.length))
             guard let range = Range(nsRange, in: result) else { continue }
             switch span.kind {
@@ -832,8 +877,13 @@ enum NativeRichBody {
                     result[range].link = url
                 }
             case "spoiler":
-                result[range].foregroundColor = Color.secondary.opacity(0.65)
-                result[range].backgroundColor = Color.secondary.opacity(0.22)
+                let spoilerKey = "\(postId)/\(index)"
+                let revealed = revealedSpoilers.contains(spoilerKey)
+                result[range].foregroundColor = revealed ? Color.primary : Color.clear
+                result[range].backgroundColor = revealed ? Color.secondary.opacity(0.18) : Color.secondary.opacity(0.55)
+                if let url = URL(string: "\(spoilerScheme)://\(spoilerKey)") {
+                    result[range].link = url
+                }
             case "bold":
                 result[range].inlinePresentationIntent = .stronglyEmphasized
             case "italic":
@@ -845,6 +895,39 @@ enum NativeRichBody {
             }
         }
         return result
+    }
+}
+
+private struct NativeThreadOpenURLModifier: ViewModifier {
+    let handler: (URL) -> OpenURLAction.Result
+
+    func body(content: Content) -> some View {
+        content.environment(\.openURL, OpenURLAction(handler: handler))
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func leadingThreadSwipeActions(
+        enabled: Bool,
+        onBookmark: @escaping () -> Void,
+        onWatch: @escaping () -> Void
+    ) -> some View {
+        if enabled {
+            swipeActions(edge: .leading, allowsFullSwipe: false) {
+                Button(action: onBookmark) {
+                    Label("Bookmark", systemImage: "bookmark")
+                }
+                .tint(.orange)
+
+                Button(action: onWatch) {
+                    Label("Watch", systemImage: "eye")
+                }
+                .tint(.blue)
+            }
+        } else {
+            self
+        }
     }
 }
 
@@ -896,34 +979,34 @@ private struct NativeJumpButton: View {
     }
 
     var body: some View {
-        Button(action: onNext) {
-            Image(systemName: "chevron.down")
-                .font(.headline.weight(.bold))
-                .foregroundStyle(.white)
-                .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.accentColor.opacity(0.92)))
-                .overlay(Circle().stroke(Color.primary.opacity(0.15), lineWidth: 1))
-        }
-        .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.4)
-                .onEnded { _ in onPrevious() }
-        )
-        .accessibilityLabel("Jump to next reply")
-        .accessibilityHint("Tap for next reply, hold for previous")
-        .accessibilityAction(named: "Jump to previous reply") {
-            onPrevious()
-        }
-        .padding(20)
-        .offset(offset)
-        .gesture(
-            DragGesture()
-                .onChanged { value in
-                    offset = clamped(CGSize(
-                        width: restOffset.width + value.translation.width,
-                        height: restOffset.height + value.translation.height
-                    ))
-                }
-                .onEnded { _ in restOffset = offset }
-        )
+        Image(systemName: "chevron.down")
+            .font(.headline.weight(.bold))
+            .foregroundStyle(.white)
+            .frame(width: 44, height: 44)
+            .background(Circle().fill(Color.accentColor.opacity(0.92)))
+            .overlay(Circle().stroke(Color.primary.opacity(0.15), lineWidth: 1))
+            .contentShape(Circle())
+            .onTapGesture { onNext() }
+            .onLongPressGesture(minimumDuration: 0.4) { onPrevious() }
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel("Jump to next reply")
+            .accessibilityHint("Tap for next reply, hold for previous")
+            .accessibilityAction { onNext() }
+            .accessibilityAction(named: "Jump to previous reply") {
+                onPrevious()
+            }
+            .gesture(
+                DragGesture()
+                    .onChanged { value in
+                        offset = clamped(CGSize(
+                            width: restOffset.width + value.translation.width,
+                            height: restOffset.height + value.translation.height
+                        ))
+                    }
+                    .onEnded { _ in restOffset = offset }
+            )
+            .padding(20)
+            .offset(offset)
     }
 }
