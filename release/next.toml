@@ -1,21 +1,23 @@
-# Orbin 240 - Atacamite
+# Orbin 241 - Augite
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 240
-codename = "Atacamite"
-version_code = 258
+number = 241
+codename = "Augite"
+version_code = 259
 
-highlight = "A new app icon, and videos keep playing when unmuted on iPhone and iPad."
+highlight = "Restored iOS media playback, faster startup and scrolling, a slimmer iOS binary without Compose/Skia, and shared cache hardening."
 
 summary = [
-  "bump Orbin to 240-Atacamite / versionCode 258",
-  "new app icon on Android, iOS and iPadOS; iOS viewer keeps playing on unmute (#1057)",
+  "bump Orbin to 241-Augite / versionCode 259",
+  "restore iOS media playback, speed up the iOS app, drop Compose/Skia from app-ios, and harden shared media/cache layers (#1065)",
 ]
 
 [changelog]
 Changed = [
-  "New app icon on Android, iOS and iPadOS: a glowing hexagon with concentric rings. It also appears on the splash and launch screens and, on Android 13+, as a themed icon.",
+  "iOS: removed unused Compose Multiplatform, Skiko/Skia, ui-next, and Coil3 dependencies from the iOS binary, replacing the in-app browser with a native UIKit WKWebView controller.",
+  "iOS: moved CloudSync off the main actor, cached entitlement checks, deferred background refresh registration, isolated playback progress updates to the transport bar, and offloaded reader/download I/O from the main thread.",
 ]
 Fixed = [
-  "iOS: unmuting a video in the viewer no longer stops it for good. The audio switch keeps the video playing, and the play button always resumes a video the system paused.",
+  "iOS: restored reliable AVPlayer and WebM playback, buffering UI, audio-only WebM conversion, auto-advance/end handling, spoiler cover preservation on cache misses, and viewer gesture/dismissal behavior.",
+  "Shared/Cache: made violent media covers reversible, clamped media progress/sweep bars, preserved revealed library items across list updates, and hardened SQLite media cache clear/startup and single-flight request locking.",
 ]
