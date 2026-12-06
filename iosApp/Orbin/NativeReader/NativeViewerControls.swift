@@ -26,6 +26,10 @@ final class NativeViewerControls: ObservableObject {
 
     /// A seek the page on screen should apply, with a generation so repeats are seen.
     @Published var seekRequest: NativeSeekRequest?
+    /// Bumped by the reader's own play and mute taps, so the page re-applies playback even when
+    /// no other state changed: a pause the system made (switching the audio session, a stale
+    /// interruption) is undone by the next tap instead of leaving the video stuck.
+    @Published var resumeRequest = 0
 
     init(providerId: String, boardCode: String) {
         let options = NativeUiPlayback.shared.options(providerId: providerId, boardCode: boardCode)
@@ -45,10 +49,15 @@ final class NativeViewerControls: ObservableObject {
         isMuted.toggle()
         NativeUiPlayback.shared.rememberMute(muted: isMuted)
         NativeUiPlayback.shared.applyAudioSession(muted: isMuted)
+        // Activate the session again under its new category: switching category under a playing
+        // video otherwise leaves the system free to pause it, which stopped a video on unmute.
+        try? AVAudioSession.sharedInstance().setActive(true)
+        resumeRequest += 1
     }
 
     func togglePlay() {
         playRequested = !isPlaying
+        resumeRequest += 1
     }
 }
 

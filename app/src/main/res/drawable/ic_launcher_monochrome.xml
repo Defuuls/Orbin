@@ -1,24 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android 13+ themed-icon layer: the app icon's hexagon, outer ring and glowing core as one
+     silhouette, which the launcher tints. Measured from docs/assets/orbin-app-icon.png fitted to
+     the middle 72dp of the 108dp layer, as the full-colour layer is; it stays inside the 66dp
+     safe circle. Drawn by hand: a monochrome layer cannot be derived from the raster. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Monochrome Midnight Electric >> + Play Spark mark for Android 13+ themed icons. -->
-    <group android:translateX="54" android:translateY="54">
-        <group android:scaleX="0.072" android:scaleY="0.072">
-            <group android:translateX="-512" android:translateY="-512">
-                <path
-                    android:fillColor="#FFFFFF"
-                    android:pathData="M192,262 L294,262 L508,512 L294,762 L192,762 L406,512 Z" />
-                <path
-                    android:fillColor="#FFFFFF"
-                    android:pathData="M358,262 L460,262 L674,512 L460,762 L358,762 L572,512 Z" />
-                <path
-                    android:fillColor="#FFFFFF"
-                    android:fillAlpha="0.85"
-                    android:pathData="M652,384 L832,512 L652,640 L702,512 Z" />
-            </group>
-        </group>
-    </group>
+    <!-- Hexagon outline, pointy top, circumradius 20.6. -->
+    <path
+        android:pathData="M54,33.4 L71.84,43.7 L71.84,64.3 L54,74.6 L36.16,64.3 L36.16,43.7 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.6"
+        android:strokeLineJoin="round" />
+    <!-- Outer ring, radius 13. -->
+    <path
+        android:pathData="M54,41 A13,13 0 1,1 54,67 A13,13 0 1,1 54,41 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.4" />
+    <!-- Core, radius 7. -->
+    <path
+        android:pathData="M54,47 A7,7 0 1,1 54,61 A7,7 0 1,1 54,47 Z"
+        android:fillColor="#FFFFFFFF" />
 </vector>

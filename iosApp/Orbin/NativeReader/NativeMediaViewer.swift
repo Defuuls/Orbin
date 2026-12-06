@@ -178,6 +178,11 @@ struct NativeMediaViewer: View {
         .onChange(of: scenePhase) { phase in
             controls.suspended = phase != .active || coveredByLock
         }
+        // A play or mute tap is the reader acting in the foreground: only the lock or the app
+        // leaving the foreground keeps playback suspended, not an interruption that never ended.
+        .onChange(of: controls.resumeRequest) { _ in
+            controls.suspended = coveredByLock || scenePhase != .active
+        }
         .onAppear {
             NativeUiPlayback.shared.applyAudioSession(muted: controls.isMuted)
             lockObservation = NativeUiPlayback.shared.observeCovered { covered in
@@ -925,6 +930,14 @@ private struct NativeMediaPageView: View {
         .onChange(of: controls.loop) { _ in applyControls() }
         .onChange(of: controls.playRequested) { _ in applyControls() }
         .onChange(of: controls.suspended) { _ in applyControls() }
+        .onChange(of: controls.resumeRequest) { _ in
+            applyControls()
+            // The system can pause the player a moment after the audio session switches; apply
+            // again once it has settled so an unmuted video keeps playing.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                if pageState.isActive { applyControls() }
+            }
+        }
         .onChange(of: controls.seekRequest) { request in
             guard let request, pageState.isActive else { return }
             avPlayback?.seek(to: request.seconds)

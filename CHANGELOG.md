@@ -6,6 +6,12 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+- New app icon on Android, iOS and iPadOS: a glowing hexagon with concentric rings. It also appears on the splash and launch screens and, on Android 13+, as a themed icon.
+
+### Fixed
+- iOS: unmuting a video in the viewer no longer stops it for good. The audio switch keeps the video playing, and the play button always resumes a video the system paused.
+
 ## [239-Astrophyllite] - 2026-12-05
 
 ### Fixed

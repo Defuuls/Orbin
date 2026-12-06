@@ -17,7 +17,7 @@ Orbin is a privacy-focused, read-only Android & iOS imageboard browser built wit
 - Full mark: [`docs/assets/orbin-icon-mark.svg`](assets/orbin-icon-mark.svg) (`1024×1024`)
 - Small / favicon mark: [`docs/assets/orbin-icon-mark-small.svg`](assets/orbin-icon-mark-small.svg)
 - Compose vector implementation: `OrbinLogoMark` / `OrbinLogo` in `ui-next/src/commonMain/kotlin/com/orbin/uinext/`
-- Android adaptive icon: `app/src/main/res/drawable/ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`, and `@color/ic_launcher_background` (`#0B1021`)
+- App icon (Android, iOS, iPadOS): the raster [`docs/assets/orbin-app-icon.png`](assets/orbin-app-icon.png), generated into every platform's assets by `scripts/generate_launcher_icons.py`; see [launcher-icons.md](launcher-icons.md)
 - Android notification silhouette: `data/src/main/res/drawable/ic_stat_notify_thread.xml`
 - iOS assets: `iosApp/Orbin/Assets.xcassets/AppIcon.appiconset/AppIcon.png` and `LaunchMark.imageset/`
 

@@ -407,7 +407,8 @@ object NativeUiPlayback {
 
     /**
      * `.playback` while unmuted, so video sound plays with the silent switch on; `.ambient` while
-     * muted, so a muted video never interrupts the reader's own music.
+     * muted, so a muted video never interrupts the reader's own music. The native viewer activates
+     * the session again after a switch (`NativeViewerControls.toggleMute`).
      */
     fun applyAudioSession(muted: Boolean) {
         val category = if (muted) AVAudioSessionCategoryAmbient else AVAudioSessionCategoryPlayback
