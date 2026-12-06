@@ -56,6 +56,9 @@ struct NativeMediaViewer: View {
     @State private var lockObservation: (() -> Void)?
     @State private var isScrubbing = false
     @State private var scrubStart: Double = 0
+    @State private var activeDragKind: NativeViewerDrag?
+    @State private var lastScrubSeekTime: Date = .distantPast
+    @State private var lastScrubTarget: Double = 0
     @State private var closeDragOffset: CGFloat = 0
     @State private var wasPlayingBeforeInterruption = false
     @Environment(\.scenePhase) private var scenePhase
@@ -113,7 +116,7 @@ struct NativeMediaViewer: View {
                 NativeVerticalMediaPager(
                     items: items,
                     currentIndex: $currentIndex,
-                    isScrollEnabled: !isZoomed && !isScrubbing,
+                    isScrollEnabled: !isZoomed && !isScrubbing && closeDragOffset == 0,
                     controls: controls,
                     onZoomChanged: { zoomed in isZoomed = zoomed },
                     onToggleChrome: {
@@ -226,12 +229,17 @@ struct NativeMediaViewer: View {
         DragGesture(minimumDistance: 12)
             .onChanged { value in
                 guard !isZoomed else { return }
-                switch dragKind(value.translation) {
+                if activeDragKind == nil {
+                    activeDragKind = dragKind(value.translation)
+                }
+                switch activeDragKind {
                 case .scrub:
                     if value.startLocation.x <= 44 && value.translation.width > 0 { break }
                     if !isScrubbing {
                         isScrubbing = true
+                        controls.progress.isScrubbing = true
                         scrubStart = controls.progress.position
+                        lastScrubSeekTime = .distantPast
                     }
                     let target = NativeViewerPlaybackKt.nativeViewerScrubTarget(
                         startSeconds: scrubStart,
@@ -240,7 +248,12 @@ struct NativeMediaViewer: View {
                         durationSeconds: controls.progress.duration
                     )
                     controls.progress.position = target
-                    controls.seek(to: target)
+                    lastScrubTarget = target
+                    let now = Date()
+                    if now.timeIntervalSince(lastScrubSeekTime) >= 0.06 {
+                        lastScrubSeekTime = now
+                        controls.seek(to: target)
+                    }
                 case .close:
                     closeDragOffset = max(0, value.translation.height)
                 default:
@@ -248,8 +261,22 @@ struct NativeMediaViewer: View {
                 }
             }
             .onEnded { value in
+                let endedScrub = isScrubbing
                 defer {
+                    activeDragKind = nil
                     isScrubbing = false
+                    controls.progress.isScrubbing = false
+                }
+                if endedScrub {
+                    let finalTarget = NativeViewerPlaybackKt.nativeViewerScrubTarget(
+                        startSeconds: scrubStart,
+                        dx: Float(value.translation.width),
+                        width: Float(max(viewerWidth, 1)),
+                        durationSeconds: controls.progress.duration
+                    )
+                    controls.progress.holdPositionUntil = Date().addingTimeInterval(0.4)
+                    controls.progress.position = finalTarget
+                    controls.seek(to: finalTarget)
                 }
                 if closeDragOffset > 0 {
                     let commits = NativeViewerPlaybackKt.nativeViewerCloseCommits(
@@ -984,14 +1011,20 @@ private struct NativeMediaPageView: View {
     private var zoomGestures: some Gesture {
         TapGesture(count: 2)
             .onEnded {
-                oneHandedZoomArmed = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                    if oneHandedZoomBase == nil {
-                        oneHandedZoomArmed = false
+                let zoomingIn = scale <= 1.01
+                if zoomingIn {
+                    oneHandedZoomArmed = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                        if oneHandedZoomBase == nil {
+                            oneHandedZoomArmed = false
+                        }
                     }
+                } else {
+                    oneHandedZoomArmed = false
+                    oneHandedZoomBase = nil
                 }
                 withAnimation(.spring()) {
-                    scale = scale > 1.0 ? 1.0 : 2.2
+                    scale = zoomingIn ? 2.2 : 1.0
                     lastScale = scale
                     if scale <= 1.01 {
                         panOffset = .zero
@@ -1112,6 +1145,13 @@ private struct NativeMediaPageView: View {
         animatedTask?.cancel()
         animatedTask = nil
         animatedImage = nil
+        scale = 1.0
+        lastScale = 1.0
+        panOffset = .zero
+        lastPanOffset = .zero
+        oneHandedZoomArmed = false
+        oneHandedZoomBase = nil
+        onZoomChanged(false)
     }
 
     private func applyControls() {
@@ -1192,7 +1232,11 @@ private struct NativeMediaPageView: View {
             applyControls()
             return
         }
-        guard avPlayback == nil, let playable = URL(string: ready) else { return }
+        guard avPlayback == nil else { return }
+        guard let playable = URL(string: ready) else {
+            playerFailed = true
+            return
+        }
         let playback = NativeAVPlayback(playable: playable)
         playback.onState = { playing, position, duration in
             guard generation == playbackGeneration, pageState.isActive else { return }
@@ -1288,7 +1332,9 @@ private struct NativeMediaPageView: View {
         animatedTask = NativeUiMedia.shared.loadImage(url: item.url.absoluteString) { data in
             guard let data else {
                 animatedTask = nil
-                animatedImageFailed = true
+                if pageState.isActive {
+                    animatedImageFailed = true
+                }
                 return
             }
             DispatchQueue.global(qos: .userInitiated).async {
@@ -1296,6 +1342,7 @@ private struct NativeMediaPageView: View {
                     ?? UIImage(data: data)
                 DispatchQueue.main.async {
                     animatedTask = nil
+                    guard pageState.isActive else { return }
                     if let image {
                         animatedImage = image
                     } else {
@@ -1401,7 +1448,10 @@ private struct NativeWebMHostView: UIViewRepresentable {
     let player: NativeWebMPlayer
 
     func makeUIView(context: Context) -> UIView {
-        player.view
+        let view = player.view
+        view.isAccessibilityElement = true
+        view.accessibilityLabel = "Video"
+        return view
     }
 
     func updateUIView(_ view: UIView, context: Context) {}

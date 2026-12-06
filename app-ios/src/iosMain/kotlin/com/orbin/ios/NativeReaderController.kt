@@ -249,6 +249,14 @@ object NativeReaderController {
         boardCode: String,
         threadId: Long,
         title: String,
+    ) = toggleWatch(providerId, boardCode, threadId, title, onComplete = null)
+
+    fun toggleWatch(
+        providerId: String,
+        boardCode: String,
+        threadId: Long,
+        title: String,
+        onComplete: (() -> Unit)?,
     ) {
         AppGraph.scope.launch {
             val key = ThreadKey(ProviderId(providerId), BoardId(boardCode), ThreadId(threadId))
@@ -266,6 +274,9 @@ object NativeReaderController {
             } else {
                 AppGraph.bookmarks.setWatched(key, !existing.isWatched)
             }
+            if (onComplete != null) {
+                withContext(Dispatchers.Main) { onComplete() }
+            }
         }
     }
 
@@ -274,6 +285,14 @@ object NativeReaderController {
         boardCode: String,
         threadId: Long,
         title: String,
+    ) = toggleBookmark(providerId, boardCode, threadId, title, onComplete = null)
+
+    fun toggleBookmark(
+        providerId: String,
+        boardCode: String,
+        threadId: Long,
+        title: String,
+        onComplete: (() -> Unit)?,
     ) {
         AppGraph.scope.launch {
             val key = ThreadKey(ProviderId(providerId), BoardId(boardCode), ThreadId(threadId))
@@ -288,8 +307,11 @@ object NativeReaderController {
                         isWatched = false,
                     ),
                 )
-            } else if (!existing.isWatched) {
+            } else {
                 AppGraph.bookmarks.removeBookmark(key)
+            }
+            if (onComplete != null) {
+                withContext(Dispatchers.Main) { onComplete() }
             }
         }
     }

@@ -16,6 +16,7 @@ object QuickActions {
     const val WATCHED = "io.github.defuuls.orbin.watched"
 
     private val _pending = MutableStateFlow<QuickActionTab?>(null)
+    private val listeners = mutableListOf<(QuickActionTab?) -> Unit>()
 
     /** The tab a quick action asked for and the app has not opened yet. */
     val pending: StateFlow<QuickActionTab?> = _pending.asStateFlow()
@@ -24,12 +25,28 @@ object QuickActions {
     fun perform(type: String): Boolean {
         val tab = tabFor(type) ?: return false
         _pending.value = tab
+        listeners.toList().forEach { it(tab) }
         return true
     }
 
     /** Called once the app has opened [pending]. */
     fun opened() {
         _pending.value = null
+        listeners.toList().forEach { it(null) }
+    }
+
+    /** Calls [listener] with the current pending tab and on every change; returns a cancel function. */
+    fun observePending(listener: (QuickActionTab?) -> Unit): () -> Unit {
+        listeners += listener
+        listener(_pending.value)
+        return { listeners.remove(listener) }
+    }
+
+    /** Returns and clears any pending quick action tab, or null if none is waiting. */
+    fun consumePending(): QuickActionTab? {
+        val current = _pending.value ?: return null
+        opened()
+        return current
     }
 
     internal fun tabFor(type: String): QuickActionTab? =
