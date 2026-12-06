@@ -6,6 +6,15 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [240-Atacamite] - 2026-12-06
+
+### Changed
+- New app icon on Android, iOS and iPadOS: a glowing hexagon with concentric rings. It also appears on the splash and launch screens and, on Android 13+, as a themed icon.
+
+### Fixed
+- iOS: unmuting a video in the viewer no longer stops it for good. The audio switch keeps the video playing, and the play button always resumes a video the system paused.
+
+
 ## [239-Astrophyllite] - 2026-12-05
 
 ### Fixed
@@ -3575,7 +3584,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v239-Astrophyllite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v240-Atacamite...HEAD
+[240-Atacamite]: https://github.com/Defuuls/Orbin/compare/v239-Astrophyllite...v240-Atacamite
 [239-Astrophyllite]: https://github.com/Defuuls/Orbin/compare/v238-Arsenopyrite...v239-Astrophyllite
 [238-Arsenopyrite]: https://github.com/Defuuls/Orbin/compare/v237-Argentite...v238-Arsenopyrite
 [237-Argentite]: https://github.com/Defuuls/Orbin/compare/v236-Arfvedsonite...v237-Argentite
