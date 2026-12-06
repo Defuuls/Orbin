@@ -1,21 +1,21 @@
-# Orbin 239 - Astrophyllite
+# Orbin 240 - Atacamite
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 239
-codename = "Astrophyllite"
-version_code = 257
+number = 240
+codename = "Atacamite"
+version_code = 258
 
-highlight = "Feed cards fit the screen again on iPhone and iPad, and the violent media cover catches more and covers everywhere."
+highlight = "A new app icon, and videos keep playing when unmuted on iPhone and iPad."
 
 summary = [
-  "bump Orbin to 239-Astrophyllite / versionCode 257",
-  "iOS: wide thumbnails no longer widen cards past the screen; violent media cover covers feed and thread thumbnails, more labels, search results (#1054)",
+  "bump Orbin to 240-Atacamite / versionCode 258",
+  "new app icon on Android, iOS and iPadOS; iOS viewer keeps playing on unmute (#1057)",
 ]
 
 [changelog]
+Changed = [
+  "New app icon on Android, iOS and iPadOS: a glowing hexagon with concentric rings. It also appears on the splash and launch screens and, on Android 13+, as a themed icon.",
+]
 Fixed = [
-  "The violent media cover catches more labels: killing, death, injury, assault, riots, police brutality, CCTV and graphic or violent footage. Bare words like shot, war, crash and gun are left out, because on most boards they mean photos, games or software.",
-  "Search results labelled as violent no longer show their thumbnail; the post still opens behind the cover.",
-  "iOS: covered files (spoilered, violent or NSFW) show a Covered placeholder in feeds and threads instead of their thumbnail, until opened.",
-  "iOS: a wide thumbnail no longer widens a feed card or thread post past the screen, which cut off text and mis-sized video tiles.",
+  "iOS: unmuting a video in the viewer no longer stops it for good. The audio switch keeps the video playing, and the play button always resumes a video the system paused.",
 ]
