@@ -44,7 +44,6 @@ struct NativePostNode: Identifiable {
     let mediaUrl: String?
     let isVideo: Bool
     var thumbnailUrl: String? = nil
-    var collapsedChildCount: Int = 0
     /// The file is behind a cover (spoiler, or the violent or NSFW cover): no thumbnail until opened.
     var isCovered: Bool = false
 }
@@ -562,7 +561,13 @@ struct NativeThreadView: View {
         }
         let items: [NativeMediaItem] = posts.compactMap { post in
             guard let raw = post.mediaUrl, let itemUrl = URL(string: raw) else { return nil }
-            return NativeMediaItem(id: "\(post.id)-\(raw)", url: itemUrl, isVideo: post.isVideo)
+            return NativeMediaItem(
+                id: "\(post.id)-\(raw)",
+                url: itemUrl,
+                isVideo: post.isVideo,
+                isSpoiler: post.isCovered,
+                postId: post.id
+            )
         }
         let targetId = postId.map { "\($0)-\(url.absoluteString)" }
         if let index = items.firstIndex(where: { item in
@@ -571,8 +576,32 @@ struct NativeThreadView: View {
         }) ?? items.firstIndex(where: { $0.url == url }) {
             presentedMedia = NativePresentedMedia(items: items, initialIndex: index)
         } else {
-            let fallback = [NativeMediaItem(id: url.absoluteString, url: url, isVideo: isVideo)]
+            let isCovered = postId.flatMap { id in posts.first(where: { $0.id == id })?.isCovered } ?? false
+            let fallback = [
+                NativeMediaItem(
+                    id: url.absoluteString,
+                    url: url,
+                    isVideo: isVideo,
+                    isSpoiler: isCovered,
+                    postId: postId ?? 0
+                )
+            ]
             presentedMedia = NativePresentedMedia(items: fallback, initialIndex: 0)
+        }
+    }
+
+    private func fetchThread(onComplete: @escaping ([NativePostNode]) -> Void) {
+        NativeReaderController.shared.loadThread(
+            providerId: providerId,
+            boardCode: boardCode,
+            threadId: threadId
+        ) { records in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let mapped = records.map { NativePostNode($0) }
+                DispatchQueue.main.async {
+                    onComplete(mapped)
+                }
+            }
         }
     }
 
@@ -581,24 +610,13 @@ struct NativeThreadView: View {
         if !force && isLoading { return }
         isLoading = true
         loadError = false
-        NativeReaderController.shared.loadThread(
-            providerId: providerId,
-            boardCode: boardCode,
-            threadId: threadId
-        ) { records in
-            DispatchQueue.global(qos: .userInitiated).async {
-                let mapped = records.map { record in
-                    NativePostNode(record)
-                }
-                DispatchQueue.main.async {
-                    if !mapped.isEmpty || posts.isEmpty {
-                        posts = mapped
-                        loadError = mapped.isEmpty
-                    }
-                    isLoading = false
-                    recomputeDerived()
-                }
+        fetchThread { mapped in
+            if !mapped.isEmpty || posts.isEmpty {
+                posts = mapped
+                loadError = mapped.isEmpty
             }
+            isLoading = false
+            recomputeDerived()
         }
     }
 
@@ -606,24 +624,13 @@ struct NativeThreadView: View {
     private func reloadThread() async {
         guard threadId > 0 else { return }
         await withCheckedContinuation { continuation in
-            NativeReaderController.shared.loadThread(
-                providerId: providerId,
-                boardCode: boardCode,
-                threadId: threadId
-            ) { records in
-                DispatchQueue.global(qos: .userInitiated).async {
-                    let mapped = records.map { record in
-                        NativePostNode(record)
-                    }
-                    DispatchQueue.main.async {
-                        if !mapped.isEmpty {
-                            posts = mapped
-                            loadError = false
-                            recomputeDerived()
-                        }
-                        continuation.resume()
-                    }
+            fetchThread { mapped in
+                if !mapped.isEmpty {
+                    posts = mapped
+                    loadError = false
+                    recomputeDerived()
                 }
+                continuation.resume()
             }
         }
     }
@@ -895,7 +902,7 @@ private struct NativeJumpButton: View {
                 .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(Color.accentColor.opacity(0.92)))
-                .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+                .overlay(Circle().stroke(Color.primary.opacity(0.15), lineWidth: 1))
         }
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.4)

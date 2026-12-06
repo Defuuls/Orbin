@@ -5,7 +5,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -49,21 +48,25 @@ class MediaViewerActionsTest {
     fun resetImages() = SingletonImageLoader.reset()
 
     @Test
-    fun doubleTapSavesTheCurrentImageOnceAndKeepsTheSaveActionVisible() {
+    fun saveButtonAllowsRetryOnFailureAndLocksAfterSuccess() {
         val files = listOf(file("first"), file("selected"))
+        var shouldSucceed = false
         val saved = mutableListOf<MediaAttachment>()
         compose.setContent {
             NextTheme {
                 MediaViewer(files, 1, {}, onSave = {
                     saved += it
-                    true
+                    shouldSucceed
                 })
             }
         }
-        compose.onNodeWithTag(MediaViewerTags.ACTIVE_PAGE, true).performTouchInput { doubleClick(center) }
+        compose.onNodeWithContentDescription("Save").performClick()
+        compose.onNodeWithContentDescription("Can’t save this file").assertIsDisplayed()
+
+        shouldSucceed = true
+        compose.onNodeWithContentDescription("Can’t save this file").performClick()
         compose.onNodeWithContentDescription("Added to Downloads").assertIsDisplayed()
-        compose.onNodeWithTag(MediaViewerTags.ACTIVE_PAGE, true).performTouchInput { doubleClick(center) }
-        compose.runOnIdle { assertEquals(listOf(files[1]), saved) }
+        compose.runOnIdle { assertEquals(listOf(files[1], files[1]), saved) }
     }
 
     @Test

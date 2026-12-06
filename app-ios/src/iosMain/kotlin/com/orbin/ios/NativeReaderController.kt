@@ -41,13 +41,11 @@ object NativeReaderController {
      */
     @Suppress("TooGenericExceptionCaught")
     fun loadBoards(onUpdate: (List<NativeBoardRecord>, Boolean, String?) -> Unit) {
-        AppGraph.scope.launch {
+        AppGraph.scope.launch(Dispatchers.Default) {
             loadSites(AppGraph.providers, onUpdate) { provider ->
                 val favorites = AppGraph.boardPreferences.observeFavoriteBoards(provider.metadata.id).first()
                 val boards = provider.getBoards()
-                withContext(Dispatchers.Default) {
-                    nativeBoardRecords(provider.metadata, boards, favorites)
-                }
+                nativeBoardRecords(provider.metadata, boards, favorites)
             }.also { NativeJumpController.remember(it) }
         }
     }
@@ -71,7 +69,7 @@ object NativeReaderController {
         everyBoard: Boolean,
         onUpdate: (List<NativeFeedRecord>, Boolean, String?) -> Unit,
     ) {
-        AppGraph.scope.launch {
+        AppGraph.scope.launch(Dispatchers.Default) {
             val bookmarks =
                 AppGraph.bookmarks
                     .observeBookmarks()
@@ -101,16 +99,14 @@ object NativeReaderController {
                                         val request = CatalogRequest(provider = meta.id, board = boardId)
                                         val threads = provider.getCatalog(request)
                                         val mapped =
-                                            withContext(Dispatchers.Default) {
-                                                nativeFeedRecords(
-                                                    meta,
-                                                    directory[boardId],
-                                                    threads,
-                                                    bookmarks,
-                                                    settings,
-                                                    now,
-                                                )
-                                            }
+                                            nativeFeedRecords(
+                                                meta,
+                                                directory[boardId],
+                                                threads,
+                                                bookmarks,
+                                                settings,
+                                                now,
+                                            )
                                         Result.success(mapped)
                                     } catch (cancel: CancellationException) {
                                         throw cancel
@@ -137,16 +133,13 @@ object NativeReaderController {
         section: NativeLibraryKind,
         onResult: (List<NativeFeedRecord>) -> Unit,
     ) {
-        AppGraph.scope.launch {
+        AppGraph.scope.launch(Dispatchers.Default) {
             val bookmarks = AppGraph.bookmarks.observeBookmarks().first()
             val history = AppGraph.history.observeHistory().first()
             val providers = AppGraph.providers.associate { it.metadata.id.value to it.metadata }
             val now = Clock.System.now().toEpochMilliseconds()
-            val records =
-                withContext(Dispatchers.Default) {
-                    nativeLibraryRecords(section, bookmarks, history, providers, now)
-                }
-            onResult(records)
+            val records = nativeLibraryRecords(section, bookmarks, history, providers, now)
+            withContext(Dispatchers.Main) { onResult(records) }
         }
     }
 
@@ -160,7 +153,7 @@ object NativeReaderController {
         load: suspend (ImageBoardProvider) -> List<T>,
     ): List<T> {
         if (sites.isEmpty()) {
-            onUpdate(emptyList(), false, null)
+            withContext(Dispatchers.Main) { onUpdate(emptyList(), false, null) }
             return emptyList()
         }
         val results = MutableList<List<T>?>(sites.size) { null }
@@ -168,7 +161,7 @@ object NativeReaderController {
         val lock = Mutex()
         coroutineScope {
             sites.forEachIndexed { index, provider ->
-                launch {
+                launch(Dispatchers.Default) {
                     val outcome =
                         try {
                             Result.success(load(provider))
@@ -179,32 +172,29 @@ object NativeReaderController {
                         ) {
                             Result.failure(failure)
                         }
-                    val (rows, pending, message) =
-                        lock.withLock {
-                            outcome
-                                .onSuccess { results[index] = it }
-                                .onFailure {
-                                    failures +=
-                                        NativeSiteFailure(
-                                            provider.metadata.displayName,
-                                            it.readable(),
-                                            it.browserFailureCause() == BrowserFailureCause.NETWORK,
-                                        )
-                                }
-                            val snapshot = results.toList()
-                            val failureSnapshot = failures.toList()
-                            withContext(Dispatchers.Default) {
-                                val flattened = snapshot.filterNotNull().flatten()
-                                val stillPending = snapshot.count { it != null } + failureSnapshot.size < sites.size
-                                val message = nativeLoadFailureMessage(failureSnapshot, flattened.isNotEmpty())
-                                Triple(flattened, stillPending, message)
-                            }
+                    val siteRows = outcome.getOrNull()
+                    val siteFailure =
+                        outcome.exceptionOrNull()?.let { failure ->
+                            NativeSiteFailure(
+                                provider.metadata.displayName,
+                                failure.readable(),
+                                failure.browserFailureCause() == BrowserFailureCause.NETWORK,
+                            )
                         }
-                    onUpdate(rows, pending, message)
+                    val (snapshot, failureSnapshot) =
+                        lock.withLock {
+                            if (siteRows != null) results[index] = siteRows
+                            if (siteFailure != null) failures += siteFailure
+                            results.toList() to failures.toList()
+                        }
+                    val flattened = snapshot.filterNotNull().flatten()
+                    val stillPending = snapshot.count { it != null } + failureSnapshot.size < sites.size
+                    val message = nativeLoadFailureMessage(failureSnapshot, flattened.isNotEmpty())
+                    withContext(Dispatchers.Main) { onUpdate(flattened, stillPending, message) }
                 }
             }
         }
-        return withContext(Dispatchers.Default) { results.filterNotNull().flatten() }
+        return results.filterNotNull().flatten()
     }
 
     @Suppress("TooGenericExceptionCaught")
@@ -214,13 +204,13 @@ object NativeReaderController {
         threadId: Long,
         onResult: (List<NativePostRecord>) -> Unit,
     ) {
-        AppGraph.scope.launch {
+        AppGraph.scope.launch(Dispatchers.Default) {
             var delivered = false
             try {
                 val provider = AppGraph.providers.firstOrNull { it.metadata.id.value == providerId }
                 if (provider == null) {
                     delivered = true
-                    onResult(emptyList())
+                    withContext(Dispatchers.Main) { onResult(emptyList()) }
                     return@launch
                 }
                 val thread =
@@ -233,20 +223,22 @@ object NativeReaderController {
                     }
                 if (thread == null) {
                     delivered = true
-                    onResult(emptyList())
+                    withContext(Dispatchers.Main) { onResult(emptyList()) }
                     return@launch
                 }
                 NativeUiThreads.remember(thread)
                 val key = ThreadKey(ProviderId(providerId), BoardId(boardCode), ThreadId(threadId))
                 val memory = AppGraph.threadMemory.get(key)
                 val now = Clock.System.now().toEpochMilliseconds()
-                val mapped = withContext(Dispatchers.Default) { nativePostRecords(key, thread.allPosts, memory, now) }
+                val mapped = nativePostRecords(key, thread.allPosts, memory, now)
                 AppGraph.threadMemory.update(key) { nativeMemoryAfterVisit(it, thread.allPosts) }
                 delivered = true
-                onResult(mapped)
+                withContext(Dispatchers.Main) { onResult(mapped) }
             } finally {
                 if (!delivered) {
-                    onResult(emptyList())
+                    withContext(Dispatchers.Main + kotlinx.coroutines.NonCancellable) {
+                        onResult(emptyList())
+                    }
                 }
             }
         }

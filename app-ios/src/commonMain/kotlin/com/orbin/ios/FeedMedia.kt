@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -61,7 +62,7 @@ internal fun FeedMedia(
         FeedPoster(attachment, active, playback.autoplay, Modifier.fillMaxSize())
         when {
             active && playable && started ->
-                SystemPlayable(requireNotNull(source), showStatus = false) { playableUrl ->
+                SystemPlayable(requireNotNull(source), showStatus = true) { playableUrl ->
                     if (attachment.isWebM) {
                         NativeWebMPlayer(
                             url = playableUrl,
@@ -121,17 +122,22 @@ private fun FeedPoster(
     autoplay: Boolean,
     modifier: Modifier,
 ) {
-    AsyncImage(
-        model = attachment.thumbnailUrl,
-        contentDescription = null,
-        contentScale = ContentScale.Fit,
-        modifier = modifier,
-    )
-    attachment.feedOriginalImageUrl(active, autoplay)?.let { source ->
+    val originalUrl = attachment.feedOriginalImageUrl(active, autoplay)
+    var fullLoaded by remember(originalUrl) { mutableStateOf(false) }
+    if (!fullLoaded) {
+        AsyncImage(
+            model = attachment.thumbnailUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = modifier,
+        )
+    }
+    originalUrl?.let { source ->
         AsyncImage(
             model = source,
             contentDescription = attachment.originalFileName,
             contentScale = ContentScale.Fit,
+            onSuccess = { fullLoaded = true },
             modifier = modifier,
         )
     }

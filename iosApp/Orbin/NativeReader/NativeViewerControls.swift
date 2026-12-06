@@ -17,9 +17,8 @@ final class NativeViewerControls: ObservableObject {
     @Published var holdSpeed = false
     /// The reader asked for playback (play button) — separate from autoplay.
     @Published var playRequested: Bool
-    /// Position and duration of the video on screen, in seconds; duration 0 when unknown.
-    @Published var position: Double = 0
-    @Published var duration: Double = 0
+    /// Position and duration of the video on screen, isolated so 250ms ticks only re-render the transport bar.
+    let progress = NativePlaybackProgress()
     @Published var isPlaying = false
     /// The app lock or privacy screen covers the viewer, or the app is not active.
     @Published var suspended = false
@@ -61,6 +60,12 @@ final class NativeViewerControls: ObservableObject {
     }
 }
 
+/// Position and duration of the video on screen, in seconds; duration 0 when unknown.
+final class NativePlaybackProgress: ObservableObject {
+    @Published var position: Double = 0
+    @Published var duration: Double = 0
+}
+
 struct NativeSeekRequest: Equatable {
     let seconds: Double
     let generation: Int
@@ -73,15 +78,18 @@ final class NativeAVPlayback {
     let player: AVPlayer
     private var endObserver: NSObjectProtocol?
     private var statusObservation: NSKeyValueObservation?
+    private var timeControlObservation: NSKeyValueObservation?
     private var timeObserver: Any?
     private var loop = true
     var onState: ((_ playing: Bool, _ position: Double, _ duration: Double) -> Void)?
+    var onBuffering: ((Bool) -> Void)?
     var onFailure: (() -> Void)?
     var onEnded: (() -> Void)?
 
     /// [playable] is the address `NativeUiMedia.preparePlayback` cleared for the system player.
     init(playable: URL) {
         player = AVPlayer(url: playable)
+        player.automaticallyWaitsToMinimizeStalling = !playable.isFileURL
         player.actionAtItemEnd = .pause
         endObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime,
@@ -92,16 +100,36 @@ final class NativeAVPlayback {
             if self.loop {
                 self.player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
                     guard let self, self.wantsPlay else { return }
-                    self.player.playImmediately(atRate: self.rate)
+                    self.startPlaybackAtConfiguredRate()
                 }
             } else {
                 self.onEnded?()
                 self.report()
             }
         }
-        statusObservation = player.currentItem?.observe(\.status, options: [.new]) { [weak self] item, _ in
-            if item.status == .failed {
-                DispatchQueue.main.async { self?.onFailure?() }
+        statusObservation = player.currentItem?.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                switch item.status {
+                case .failed:
+                    self.onBuffering?(false)
+                    self.onFailure?()
+                case .readyToPlay:
+                    self.report()
+                    if self.wantsPlay, self.player.timeControlStatus == .paused {
+                        self.startPlaybackAtConfiguredRate()
+                    }
+                    self.reportBuffering()
+                default:
+                    break
+                }
+            }
+        }
+        timeControlObservation = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] _, _ in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.report()
+                self.reportBuffering()
             }
         }
         let interval = CMTime(seconds: 0.25, preferredTimescale: 600)
@@ -123,10 +151,24 @@ final class NativeAVPlayback {
                CMTimeCompare(player.currentTime(), item.duration) >= 0 {
                 player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
             }
-            player.playImmediately(atRate: rate)
+            startPlaybackAtConfiguredRate()
         } else {
             player.pause()
         }
+        reportBuffering()
+    }
+
+    private func startPlaybackAtConfiguredRate() {
+        player.play()
+        if rate != 1.0 {
+            player.rate = rate
+        }
+    }
+
+    private func reportBuffering() {
+        let waiting = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+            || (wantsPlay && player.currentItem?.status == .unknown)
+        onBuffering?(waiting)
     }
 
     func seek(to seconds: Double) {
@@ -154,6 +196,9 @@ final class NativeAVPlayback {
         endObserver = nil
         statusObservation?.invalidate()
         statusObservation = nil
+        timeControlObservation?.invalidate()
+        timeControlObservation = nil
+        player.currentItem?.asset.cancelLoading()
         player.replaceCurrentItem(with: nil)
     }
 }
@@ -206,25 +251,44 @@ struct NativeAnimatedImageView: UIViewRepresentable {
 }
 
 enum NativeAnimatedImageDecoder {
+    private static let maxPixelCap = 800
+    private static let maxFrameCount = 120
+    private static let maxByteBudget = 64 * 1024 * 1024
+
     /// An animated `UIImage` when [data] holds more than one frame, otherwise nil.
     static func animatedImage(from data: Data, maxPixelSize: Int) -> UIImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let count = CGImageSourceGetCount(source)
         guard count > 1 else { return nil }
-        var frames: [UIImage] = []
-        var duration: Double = 0
-        frames.reserveCapacity(count)
+        let cappedPixelSize = min(maxPixelSize, maxPixelCap)
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+            kCGImageSourceThumbnailMaxPixelSize: cappedPixelSize,
         ]
-        for index in 0..<count {
+        guard let firstCG = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            return nil
+        }
+        let firstBytes = max(1, firstCG.bytesPerRow * firstCG.height)
+        let budgetFrames = max(2, maxByteBudget / firstBytes)
+        let targetCount = min(count, min(maxFrameCount, budgetFrames))
+        let strideStep = max(1, count / targetCount)
+
+        var frames: [UIImage] = [UIImage(cgImage: firstCG)]
+        var totalBytes = firstBytes
+        var duration = frameDuration(source, 0)
+        frames.reserveCapacity(targetCount)
+
+        for index in 1..<count {
+            duration += frameDuration(source, index)
+            guard index % strideStep == 0, frames.count < targetCount else { continue }
             guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary) else {
                 continue
             }
+            let frameBytes = max(1, cgImage.bytesPerRow * cgImage.height)
+            guard totalBytes + frameBytes <= maxByteBudget else { break }
+            totalBytes += frameBytes
             frames.append(UIImage(cgImage: cgImage))
-            duration += frameDuration(source, index)
         }
         guard frames.count > 1 else { return nil }
         return UIImage.animatedImage(with: frames, duration: max(duration, 0.02 * Double(frames.count)))
@@ -251,6 +315,7 @@ enum NativeAnimatedImageDecoder {
 /// Bottom transport for the video on screen: play/pause, a seek bar with times, and loop.
 struct NativeViewerTransportBar: View {
     @ObservedObject var controls: NativeViewerControls
+    @ObservedObject var progress: NativePlaybackProgress
     @State private var scrubbing = false
     @State private var scrubValue: Double = 0
 
@@ -268,32 +333,32 @@ struct NativeViewerTransportBar: View {
             .accessibilityLabel(controls.isPlaying ? "Pause" : "Play")
             .hoverEffect(.highlight)
 
-            Text(Self.time(scrubbing ? scrubValue : controls.position))
+            Text(Self.time(scrubbing ? scrubValue : progress.position))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.white)
 
             Slider(
                 value: Binding(
-                    get: { scrubbing ? scrubValue : min(controls.position, max(controls.duration, 0.01)) },
+                    get: { scrubbing ? scrubValue : min(progress.position, max(progress.duration, 0.01)) },
                     set: { scrubValue = $0 }
                 ),
-                in: 0...max(controls.duration, 0.01),
+                in: 0...max(progress.duration, 0.01),
                 onEditingChanged: { editing in
                     if editing {
                         scrubbing = true
-                        scrubValue = controls.position
+                        scrubValue = progress.position
                     } else {
                         scrubbing = false
-                        controls.position = scrubValue
+                        progress.position = scrubValue
                         controls.seek(to: scrubValue)
                     }
                 }
             )
             .tint(.white)
-            .disabled(controls.duration <= 0)
+            .disabled(progress.duration <= 0)
             .accessibilityLabel("Playback position")
 
-            Text(Self.time(controls.duration))
+            Text(Self.time(progress.duration))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.white)
 

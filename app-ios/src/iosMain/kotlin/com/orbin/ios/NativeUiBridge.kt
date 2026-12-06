@@ -159,14 +159,14 @@ object NativeUiMedia {
         confirmed: Boolean,
         onResult: (NativeSaveResult) -> Unit,
     ) {
-        val downloads = nativeUiDownloads()
-        AppGraph.scope.launch(Dispatchers.Main) {
+        AppGraph.scope.launch(Dispatchers.IO) {
+            val downloads = nativeUiDownloads()
             val key = ThreadKey(ProviderId(providerId), BoardId(boardCode), ThreadId(threadId))
             val thread = NativeUiThreads.get(key)
             val post = thread?.allPosts?.firstOrNull { post -> post.attachments.any { it.sourceUrl == sourceUrl } }
             val file = post?.attachments?.firstOrNull { it.sourceUrl == sourceUrl }
             if (thread == null || file == null) {
-                onResult(NativeSaveResult.REFUSED)
+                withContext(Dispatchers.Main) { onResult(NativeSaveResult.REFUSED) }
                 return@launch
             }
             val settings = AppGraph.settingsStore.settings.first()
@@ -177,7 +177,7 @@ object NativeUiMedia {
                     confirmed,
                 )
             ) {
-                onResult(NativeSaveResult.NEEDS_CONFIRMATION)
+                withContext(Dispatchers.Main) { onResult(NativeSaveResult.NEEDS_CONFIRMATION) }
                 return@launch
             }
             val queued =
@@ -188,7 +188,8 @@ object NativeUiMedia {
                     privateTarget = settings.privateSavedFiles,
                     postId = post.id.value,
                 )
-            onResult(if (queued) NativeSaveResult.SAVED else NativeSaveResult.REFUSED)
+            val result = if (queued) NativeSaveResult.SAVED else NativeSaveResult.REFUSED
+            withContext(Dispatchers.Main) { onResult(result) }
         }
     }
 }
@@ -260,21 +261,38 @@ class NativeWebMPlayer internal constructor(
      * fields are -1 when unknown. Failed is 1 when the video element reported an error.
      */
     fun readState(onState: (playing: Boolean, position: Double, duration: Double, failed: Boolean) -> Unit) {
+        readPlaybackState { state -> onState(state.playing, state.position, state.duration, state.failed) }
+    }
+
+    /**
+     * Reads the current WebM video element state including [NativeWebMState.ended] (`v.ended`)
+     * so non-looping playback completion and auto-advance can be handled natively.
+     */
+    fun readPlaybackState(onState: (NativeWebMState) -> Unit) {
         if (loadFailed) {
-            onState(false, -1.0, -1.0, true)
+            onState(NativeWebMState(playing = false, position = -1.0, duration = -1.0, failed = true, ended = false))
             return
         }
         val script =
-            "(function(){var v=document.getElementById('v');if(!v)return '0,-1,-1,0';" +
+            "(function(){var v=document.getElementById('v');if(!v)return '0,-1,-1,0,0';" +
                 "var f=(window.__orbinError||v.error)?1:0;" +
-                "return (v.paused?'0':'1')+','+v.currentTime+','+(isFinite(v.duration)?v.duration:-1)+','+f})()"
+                "return (v.paused?'0':'1')+','+v.currentTime+','+(isFinite(v.duration)?v.duration:-1)+','+f+','+(v.ended?'1':'0')})()"
         (view as WKWebView).evaluateJavaScript(script) { result, _ ->
             val parts = (result as? String)?.split(',') ?: emptyList()
             val playing = parts.getOrNull(0) == "1"
             val position = parts.getOrNull(1)?.toDoubleOrNull() ?: -1.0
             val duration = parts.getOrNull(2)?.toDoubleOrNull() ?: -1.0
             val failed = parts.getOrNull(WEBM_FAILED_FIELD) == "1"
-            onState(playing, position, duration, failed)
+            val ended = parts.getOrNull(WEBM_ENDED_FIELD) == "1"
+            onState(
+                NativeWebMState(
+                    playing = playing,
+                    position = position,
+                    duration = duration,
+                    failed = failed,
+                    ended = ended,
+                ),
+            )
         }
     }
 
@@ -287,7 +305,17 @@ class NativeWebMPlayer internal constructor(
     }
 }
 
+/** Snapshot of a [NativeWebMPlayer] video element's state. */
+data class NativeWebMState(
+    val playing: Boolean,
+    val position: Double,
+    val duration: Double,
+    val failed: Boolean,
+    val ended: Boolean,
+)
+
 private const val WEBM_FAILED_FIELD = 3
+private const val WEBM_ENDED_FIELD = 4
 
 /** Opens links from the native reader by the same rule as the Compose reader's [ReaderUriHandler]. */
 object NativeUiLinks {
@@ -412,7 +440,9 @@ object NativeUiPlayback {
      */
     fun applyAudioSession(muted: Boolean) {
         val category = if (muted) AVAudioSessionCategoryAmbient else AVAudioSessionCategoryPlayback
-        AVAudioSession.sharedInstance().setCategory(category, error = null)
+        val session = AVAudioSession.sharedInstance()
+        session.setCategory(category, error = null)
+        session.setActive(true, error = null)
     }
 
     /** Tells the viewer when the app lock or privacy screen covers it, and when it lifts. */
@@ -476,7 +506,7 @@ object NativeUiPlayback {
     fun releaseSharedFile(fileUrl: String) {
         val path = NSURL.URLWithString(fileUrl)?.path ?: return
         if (path.contains("/Orbin/MediaExport/")) {
-            AppGraph.scope.launch(Dispatchers.Main) { releaseSavedMedia(path) }
+            AppGraph.scope.launch(Dispatchers.IO) { releaseSavedMedia(path) }
         }
     }
 }

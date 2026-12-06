@@ -4,8 +4,7 @@ import Foundation
 import OrbinKit
 
 /// A private-database transport. Each Kotlin sync lease owns its fetched records and staging.
-@MainActor
-final class OrbinCloudSync {
+actor OrbinCloudSync {
     static let shared = OrbinCloudSync()
     private let zone = CKRecordZone.ID(zoneName: "OrbinPortableData")
     private var containerID: String { "iCloud.\(Bundle.main.bundleIdentifier ?? "io.github.defuuls.orbin")" }
@@ -15,7 +14,8 @@ final class OrbinCloudSync {
     private var cancelledRequests: Set<String> = []
     private var sessions: [String: Session] = [:]
     private var closedSessions: Set<String> = []
-    private var installed = false
+    private let installLock = NSLock()
+    nonisolated(unsafe) private var installed = false
     private init() {}
 
     private final class Session {
@@ -90,46 +90,58 @@ final class OrbinCloudSync {
         var accountId: String?
     }
 
-    func install() {
-        guard !installed else { return }
+    nonisolated func install() {
+        installLock.lock()
+        guard !installed else {
+            installLock.unlock()
+            return
+        }
         installed = true
-        // No owned library file lives in the inbox; a previous process may have died staging.
-        if let support = try? FileManager.default.url(for: .applicationSupportDirectory,
-            in: .userDomainMask, appropriateFor: nil, create: true) {
-            try? FileManager.default.removeItem(at: support.appendingPathComponent("CloudInbox", isDirectory: true))
+        installLock.unlock()
+
+        Task.detached(priority: .utility) {
+            // No owned library file lives in the inbox; a previous process may have died staging.
+            if let support = try? FileManager.default.url(for: .applicationSupportDirectory,
+                in: .userDomainMask, appropriateFor: nil, create: true) {
+                try? FileManager.default.removeItem(at: support.appendingPathComponent("CloudInbox", isDirectory: true))
+            }
         }
         NativeCloudSync.shared.setHandler { [weak self] operation, request, completion in
-            Task { @MainActor in
+            Task {
                 guard let self else {
                     completion(Self.encode(Reply(available: false, detail: "iCloud is unavailable.")))
                     return
                 }
-                if operation == "cancel" {
-                    self.cancelRequest(request)
-                    completion(Self.encode(Reply()))
-                    return
-                }
-                do {
-                    let envelope = try self.decoder.decode(Request.self, from: Data(request.utf8))
-                    guard UUID(uuidString: envelope.requestId) != nil,
-                          envelope.sessionId.map({ UUID(uuidString: $0) != nil }) ?? true,
-                          self.requests[envelope.requestId] == nil else { throw SyncError.invalidRequest }
-                    // Cancellation can reach the actor before its registration task does.
-                    if self.cancelledRequests.remove(envelope.requestId) != nil {
-                        completion(Self.encode(Self.cancelledReply()))
-                        return
-                    }
-                    let task = Task { @MainActor in
-                        await self.perform(operation, request: envelope, completion: { value in
-                            _ = completion(value)
-                        })
-                    }
-                    self.requests[envelope.requestId] = RunningRequest(
-                        operation: operation, sessionID: envelope.sessionId, task: task)
-                } catch {
-                    completion(Self.encode(Reply(available: false, detail: "Invalid iCloud request.", error: "Invalid iCloud request.")))
-                }
+                await self.dispatch(operation: operation, request: request, completion: completion)
             }
+        }
+    }
+
+    private func dispatch(operation: String, request: String, completion: @escaping (String) -> Void) {
+        if operation == "cancel" {
+            cancelRequest(request)
+            completion(Self.encode(Reply()))
+            return
+        }
+        do {
+            let envelope = try decoder.decode(Request.self, from: Data(request.utf8))
+            guard UUID(uuidString: envelope.requestId) != nil,
+                  envelope.sessionId.map({ UUID(uuidString: $0) != nil }) ?? true,
+                  requests[envelope.requestId] == nil else { throw SyncError.invalidRequest }
+            // Cancellation can reach the actor before its registration task does.
+            if cancelledRequests.remove(envelope.requestId) != nil {
+                completion(Self.encode(Self.cancelledReply()))
+                return
+            }
+            let task = Task {
+                await self.perform(operation, request: envelope, completion: { value in
+                    _ = completion(value)
+                })
+            }
+            requests[envelope.requestId] = RunningRequest(
+                operation: operation, sessionID: envelope.sessionId, task: task)
+        } catch {
+            completion(Self.encode(Reply(available: false, detail: "Invalid iCloud request.", error: "Invalid iCloud request.")))
         }
     }
 
@@ -233,6 +245,8 @@ final class OrbinCloudSync {
         try check(session)
         var items: [Item] = []
         while true {
+            var pageEntries: [(id: String, item: Item, record: CKRecord, needsFull: Bool)] = []
+            pageEntries.reserveCapacity(result.matchResults.count)
             for (_, match) in result.matchResults {
                 try check(session)
                 let record = try match.get()
@@ -242,27 +256,40 @@ final class OrbinCloudSync {
                       let payload = Field.payload.read(record),
                       id.utf8.count <= 1024, payload.utf8.count <= 1_048_576,
                       revision >= 0 else { throw SyncError.invalidRequest }
-                var item = Item(id: id, revision: revision, origin: origin, payload: payload,
+                let item = Item(id: id, revision: revision, origin: origin, payload: payload,
                                 deleted: (record["deleted"] as? Int64 ?? 0) == 1)
                 let local = knownByID[id]
                 let needsFile = !item.deleted && (record["hasFile"] as? Int64 ?? 0) == 1
                     && (local?.revision != revision || local?.origin != origin || local?.assetPath == nil)
                 let needsThumbnail = !item.deleted && (record["hasThumbnail"] as? Int64 ?? 0) == 1
                     && (local?.revision != revision || local?.origin != origin || local?.thumbnailAssetPath == nil)
-                var fullRecord = record
-                if needsFile || needsThumbnail {
-                    fullRecord = try await database.record(for: record.recordID)
-                    try check(session)
+                pageEntries.append((id: id, item: item, record: record, needsFull: needsFile || needsThumbnail))
+                guard items.count + pageEntries.count <= 100_000 else { throw SyncError.invalidRequest }
+            }
+
+            let missingIDs = pageEntries.filter(\.needsFull).map(\.record.recordID)
+            var fullRecords: [CKRecord.ID: CKRecord] = [:]
+            if !missingIDs.isEmpty {
+                let fetched = try await database.records(for: missingIDs)
+                try check(session)
+                fullRecords.reserveCapacity(fetched.count)
+                for (recordID, recordResult) in fetched {
+                    fullRecords[recordID] = try recordResult.get()
                 }
+            }
+
+            for entry in pageEntries {
+                try check(session)
+                var item = entry.item
+                let fullRecord = entry.needsFull ? (fullRecords[entry.record.recordID] ?? entry.record) : entry.record
                 if !item.deleted, let asset = fullRecord["file"] as? CKAsset, let source = asset.fileURL {
                     item.assetPath = try await stage(source, session: session)
                 }
                 if !item.deleted, let asset = fullRecord["thumbnail"] as? CKAsset, let source = asset.fileURL {
                     item.thumbnailAssetPath = try await stage(source, session: session)
                 }
-                session.records[id] = fullRecord
+                session.records[entry.id] = fullRecord
                 items.append(item)
-                guard items.count <= 100_000 else { throw SyncError.invalidRequest }
             }
             guard let cursor = result.queryCursor else { return items }
             result = try await database.records(continuingMatchFrom: cursor, desiredKeys: keys, resultsLimit: 100)
@@ -446,7 +473,26 @@ final class OrbinCloudSync {
 /// Validate the executable's entitlement blob AND its provisioning profile before using CloudKit.
 /// An unsigned/sideloaded app fails closed, including the simulator unless genuinely entitled.
 enum OrbinCloudEntitlements {
+    private static let cacheLock = NSLock()
+    private static var cache: [String: Bool] = [:]
+
     static func allows(container: String) -> Bool {
+        cacheLock.lock()
+        if let cached = cache[container] {
+            cacheLock.unlock()
+            return cached
+        }
+        cacheLock.unlock()
+
+        let allowed = evaluateAllows(container: container)
+
+        cacheLock.lock()
+        cache[container] = allowed
+        cacheLock.unlock()
+        return allowed
+    }
+
+    private static func evaluateAllows(container: String) -> Bool {
         guard let executable = Bundle.main.executableURL,
               let bytes = try? Data(contentsOf: executable, options: .mappedIfSafe),
               let signed = signatureEntitlements(bytes), permits(signed, container) else { return false }

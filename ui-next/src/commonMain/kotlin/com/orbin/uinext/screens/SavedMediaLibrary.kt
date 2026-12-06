@@ -148,8 +148,12 @@ fun SavedMediaLibraryScreen(
     var orderIndex by rememberSaveable { mutableStateOf(0) }
     var selecting by rememberSaveable { mutableStateOf(false) }
     var deleteIds by remember { mutableStateOf<List<String>?>(null) }
-    val coverIdentity = remember(items) { items.map { it.id to it.covered } }
-    var revealed by remember(coverIdentity) { mutableStateOf(emptySet<String>()) }
+    var revealed by remember { mutableStateOf(emptySet<String>()) }
+    val coveredIds = remember(items) { items.asSequence().filter { it.covered }.mapTo(mutableSetOf()) { it.id } }
+    LaunchedEffect(coveredIds) {
+        val pruned = revealed.intersect(coveredIds)
+        if (pruned != revealed) revealed = pruned
+    }
     val liveIds = remember(items) { items.mapTo(mutableSetOf()) { it.id } }
     val selected = selectedIds.intersect(liveIds)
     val busy = operation?.running == true

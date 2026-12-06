@@ -19,8 +19,27 @@ internal class SqliteMediaResponseCache(
     private val writers = mutableSetOf<String>()
     private val retired = HashSet<String>()
     private var generation = 0L
+    private var initialized = false
 
-    private fun database(): SupportSQLiteDatabase = synchronized(lock) { openDatabase() }
+    private fun database(): SupportSQLiteDatabase =
+        synchronized(lock) {
+            openDatabase().also { db ->
+                if (!initialized) {
+                    db.beginTransaction()
+                    try {
+                        db.execSQL(
+                            "DELETE FROM media_chunks WHERE token IN " +
+                                "(SELECT token FROM media_entries WHERE complete = 0)",
+                        )
+                        db.execSQL("DELETE FROM media_entries WHERE complete = 0")
+                        db.setTransactionSuccessful()
+                        initialized = true
+                    } finally {
+                        db.endTransaction()
+                    }
+                }
+            }
+        }
 
     @Synchronized
     override fun open(
@@ -238,14 +257,25 @@ internal class SqliteMediaResponseCache(
         val db = database()
         db.beginTransaction()
         try {
-            db.execSQL("DELETE FROM media_chunks")
-            db.execSQL("DELETE FROM media_entries")
+            if (readers.isEmpty()) {
+                db.execSQL("DELETE FROM media_chunks")
+                db.execSQL("DELETE FROM media_entries")
+                retired.clear()
+            } else {
+                val activeTokens = readers.keys.toList()
+                val placeholders = activeTokens.joinToString(",") { "?" }
+                val args = activeTokens.toTypedArray<Any?>()
+                db.execSQL("DELETE FROM media_chunks WHERE token NOT IN ($placeholders)", args)
+                db.execSQL("DELETE FROM media_entries WHERE token NOT IN ($placeholders)", args)
+                db.execSQL("UPDATE media_entries SET complete = 0 WHERE token IN ($placeholders)", args)
+                retired.clear()
+                retired.addAll(activeTokens)
+            }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
         writers.clear()
-        retired.clear()
     }
 
     @Synchronized

@@ -180,7 +180,7 @@ internal fun MediaViewer(
         file: MediaAttachment,
         key: String,
     ) {
-        if (saveResults[key] == null) {
+        if (saveResults[key] != true) {
             val save = { saveResults[key] = onSave(file) }
             if (askBeforePhotos && saveTargetOf(file.originalFileName) != SaveTarget.FILE) {
                 pendingPublicSave = save
@@ -278,7 +278,7 @@ internal fun MediaViewer(
                     muted = muted,
                     onMuteChange = { muted = it },
                     playbackSpeed = playbackSpeed,
-                    onDoubleTapSave = if (active) ({ saveFile(file, fileKey) }) else null,
+                    onDoubleTapSave = null,
                     onPlaybackReadyChange = { playbackReady[fileKey] = it },
                     trustedLocalFile = file.sourceUrl in trustedLocalFiles,
                     onPlaybackEnded = {
@@ -502,7 +502,7 @@ private fun SaveButton(
                 },
             ),
         onClick = onSave,
-        enabled = result == null,
+        enabled = result != true,
     )
 }
 
@@ -543,7 +543,6 @@ private fun MediaPage(
             ZoomableImage(
                 file,
                 active,
-                onDoubleTapSave,
             )
         // Only the visible page owns a native player; pager neighbours need no decoder.
         playable != null && !active -> MediaPoster(file)
@@ -645,7 +644,6 @@ private fun MediaPoster(file: MediaAttachment) {
 private fun ZoomableImage(
     file: MediaAttachment,
     active: Boolean,
-    onDoubleTapSave: (() -> Unit)?,
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
@@ -662,15 +660,11 @@ private fun ZoomableImage(
             Modifier
                 .fillMaxSize()
                 .onSizeChanged { size = it }
-                .pointerInput(onDoubleTapSave) {
+                .pointerInput(Unit) {
                     detectTapGestures(
                         onDoubleTap = {
-                            if (onDoubleTapSave != null) {
-                                onDoubleTapSave()
-                            } else {
-                                scale = if (scale > 1f) 1f else DOUBLE_TAP_SCALE
-                                offset = Offset.Zero
-                            }
+                            scale = if (scale > 1f) 1f else DOUBLE_TAP_SCALE
+                            offset = Offset.Zero
                         },
                     )
                 }.pointerInput(Unit) {

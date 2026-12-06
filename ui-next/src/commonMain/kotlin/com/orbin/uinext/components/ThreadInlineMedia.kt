@@ -88,6 +88,9 @@ class ThreadInlineMediaState internal constructor() {
 
     internal fun update(candidate: ThreadMediaVisibility) {
         if (candidates[candidate.id] != candidate) candidates[candidate.id] = candidate
+        if (requested == candidate.id && candidate.fraction < MIN_MANUAL_VISIBLE_FRACTION) {
+            requested = null
+        }
     }
 
     internal fun remove(id: String) {

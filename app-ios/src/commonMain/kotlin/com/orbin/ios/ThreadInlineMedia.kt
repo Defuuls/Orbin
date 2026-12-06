@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,14 +52,21 @@ internal fun ThreadInlineMedia(
     var started by rememberSaveable(identity, playback.autoplay) { mutableStateOf(playback.autoplay) }
     var requested by rememberSaveable(identity, playback.autoplay) { mutableStateOf(playback.autoplay) }
     var muted by rememberSaveable(identity, playback.startMuted) { mutableStateOf(playback.startMuted) }
+    var handedOff by remember(identity) { mutableStateOf(false) }
+    LaunchedEffect(lifecycle) {
+        if (!lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
+            handedOff = false
+        }
+    }
     val open = {
         prepareNativeMediaHandoff(requireNotNull(source))
+        handedOff = true
         onOpenFullscreen()
     }
     ThreadInlineMediaFrame(state, identity, lifecycle.isAtLeast(Lifecycle.State.RESUMED), modifier) { active ->
         ReaderThumbnail(attachment, Modifier.fillMaxSize(), attachment.originalFileName)
-        if (active && started) {
-            SystemPlayable(requireNotNull(source), showStatus = false) { playableUrl ->
+        if (active && started && !handedOff) {
+            SystemPlayable(requireNotNull(source), showStatus = true) { playableUrl ->
                 if (attachment.isWebM) {
                     NativeWebMPlayer(
                         playableUrl,

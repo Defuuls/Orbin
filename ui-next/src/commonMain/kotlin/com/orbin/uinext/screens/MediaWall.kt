@@ -285,6 +285,7 @@ internal fun SweepBar(
     total: Int,
 ) {
     val barShape = RoundedCornerShape(OrbinRadius.compact)
+    val fraction = (scanned.toFloat() / total.coerceAtLeast(1)).coerceIn(0f, 1f)
     Box(
         modifier =
             Modifier
@@ -296,7 +297,7 @@ internal fun SweepBar(
         Box(
             modifier =
                 Modifier
-                    .fillMaxWidth(scanned.toFloat() / total.coerceAtLeast(1))
+                    .fillMaxWidth(fraction)
                     .height(6.dp)
                     .clip(barShape)
                     .background(next.accent),

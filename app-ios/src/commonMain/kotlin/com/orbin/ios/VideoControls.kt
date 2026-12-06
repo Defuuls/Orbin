@@ -4,7 +4,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -16,6 +18,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.orbin.ios.resources.Res
 import com.orbin.ios.resources.ios_media_forward_video
@@ -37,6 +40,7 @@ internal data class VideoState(
     val duration: Double = 0.0,
     val loading: Boolean = false,
     val displayReady: Boolean = false,
+    val failed: Boolean = false,
 )
 
 /**
@@ -50,29 +54,34 @@ internal fun VideoControls(
     onTogglePlay: () -> Unit,
     onSeekTo: (Double) -> Unit,
     modifier: Modifier = Modifier,
-    onDoubleTapSave: (() -> Unit)? = null,
 ) {
     val latest by rememberUpdatedState(state)
     val togglePlay by rememberUpdatedState(onTogglePlay)
     val seekTo by rememberUpdatedState(onSeekTo)
-    val save by rememberUpdatedState(onDoubleTapSave)
     Box(
         modifier.pointerInput(Unit) {
             // Taps only: drags are left unconsumed so the pager still turns the page.
             detectTapGestures(
                 onTap = { togglePlay() },
                 onDoubleTap = { at ->
-                    if (save != null) {
-                        save?.invoke()
-                    } else {
-                        val skip = if (at.x >= size.width / 2f) SKIP_SECONDS else -SKIP_SECONDS
-                        seekTo(clampedSeek(latest.position + skip, latest.duration))
-                    }
+                    val skip = if (at.x >= size.width / 2f) SKIP_SECONDS else -SKIP_SECONDS
+                    seekTo(clampedSeek(latest.position + skip, latest.duration))
                 },
             )
         },
     ) {
-        if (state.loading) {
+        if (state.failed) {
+            Text(
+                text = "This video couldn't be loaded.",
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier =
+                    Modifier
+                        .align(Alignment.Center)
+                        .padding(24.dp)
+                        .testTag("ios-video-failed"),
+            )
+        } else if (state.loading) {
             val loadingLabel = stringResource(Res.string.ios_media_loading_video)
             LinearProgressIndicator(
                 color = reader.accent,

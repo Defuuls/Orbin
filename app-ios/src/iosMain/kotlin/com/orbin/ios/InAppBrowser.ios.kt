@@ -4,7 +4,6 @@ package com.orbin.ios
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -12,18 +11,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitView
 import com.orbin.uinext.screens.BrowserChromeState
+import kotlinx.cinterop.COpaquePointer
+import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSDate
+import platform.Foundation.NSError
+import platform.Foundation.NSKeyValueObservingProtocol
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequest
+import platform.Foundation.addObserver
 import platform.Foundation.distantPast
+import platform.Foundation.removeObserver
 import platform.WebKit.WKAudiovisualMediaTypeAll
 import platform.WebKit.WKFrameInfo
 import platform.WebKit.WKMediaCaptureType
+import platform.WebKit.WKNavigation
 import platform.WebKit.WKNavigationAction
 import platform.WebKit.WKNavigationActionPolicy
 import platform.WebKit.WKNavigationDelegateProtocol
@@ -79,10 +84,75 @@ private fun browserViewConfiguration(): WKWebViewConfiguration =
  * WebKit refuses it without asking. File uploads open the system picker, which shares only what
  * the person picks; iOS gives apps no way to turn it off.
  */
-private class BrowserPageDelegate :
-    NSObject(),
+private class BrowserPageDelegate(
+    private val onChromeChanged: () -> Unit,
+) : NSObject(),
     WKNavigationDelegateProtocol,
-    WKUIDelegateProtocol {
+    WKUIDelegateProtocol,
+    NSKeyValueObservingProtocol {
+    override fun observeValueForKeyPath(
+        keyPath: String?,
+        ofObject: Any?,
+        change: Map<Any?, *>?,
+        context: COpaquePointer?,
+    ) {
+        onChromeChanged()
+    }
+
+    @ObjCSignatureOverride
+    override fun webView(
+        webView: WKWebView,
+        didStartProvisionalNavigation: WKNavigation?,
+    ) {
+        onChromeChanged()
+    }
+
+    @ObjCSignatureOverride
+    override fun webView(
+        webView: WKWebView,
+        didReceiveServerRedirectForProvisionalNavigation: WKNavigation?,
+    ) {
+        onChromeChanged()
+    }
+
+    @ObjCSignatureOverride
+    override fun webView(
+        webView: WKWebView,
+        didCommitNavigation: WKNavigation?,
+    ) {
+        onChromeChanged()
+    }
+
+    @ObjCSignatureOverride
+    override fun webView(
+        webView: WKWebView,
+        didFinishNavigation: WKNavigation?,
+    ) {
+        onChromeChanged()
+    }
+
+    @ObjCSignatureOverride
+    override fun webView(
+        webView: WKWebView,
+        didFailNavigation: WKNavigation?,
+        withError: NSError,
+    ) {
+        onChromeChanged()
+    }
+
+    @ObjCSignatureOverride
+    override fun webView(
+        webView: WKWebView,
+        didFailProvisionalNavigation: WKNavigation?,
+        withError: NSError,
+    ) {
+        onChromeChanged()
+    }
+
+    override fun webViewWebContentProcessDidTerminate(webView: WKWebView) {
+        onChromeChanged()
+    }
+
     override fun webView(
         webView: WKWebView,
         decidePolicyForNavigationAction: WKNavigationAction,
@@ -152,7 +222,8 @@ private class NativeWebPage(
     url: String,
 ) : InAppWebPage {
     // WKWebView holds its delegates weakly; the page keeps this one alive.
-    private val delegate = BrowserPageDelegate()
+    private val delegate = BrowserPageDelegate(::refreshChrome)
+    private var observing = false
 
     val view: WKWebView =
         WKWebView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0), configuration = browserViewConfiguration()).apply {
@@ -162,13 +233,21 @@ private class NativeWebPage(
             allowsBackForwardNavigationGestures = false
             // Previews open pages outside the navigation rule.
             allowsLinkPreview = false
+            CHROME_KEY_PATHS.forEach { keyPath ->
+                addObserver(delegate, forKeyPath = keyPath, options = 0uL, context = null)
+            }
+            observing = true
             NSURL.URLWithString(url)?.let { loadRequest(NSURLRequest.requestWithURL(it)) }
         }
 
     override var chrome by mutableStateOf(BrowserChromeState(url = url))
         private set
 
-    /** Reads the page's state; cheap property reads, so it also catches in-page address changes. */
+    init {
+        refreshChrome()
+    }
+
+    /** Updates [chrome] from the web view's current navigation and KVO properties. */
     fun refreshChrome() {
         val next =
             webPageChrome(
@@ -196,6 +275,10 @@ private class NativeWebPage(
 
     /** Stops the page, its media included, as soon as the screen closes rather than when freed. */
     fun close() {
+        if (observing) {
+            CHROME_KEY_PATHS.forEach { keyPath -> view.removeObserver(delegate, forKeyPath = keyPath) }
+            observing = false
+        }
         view.stopLoading()
         view.navigationDelegate = null
         view.UIDelegate = null
@@ -214,14 +297,9 @@ private class NativeWebPage(
 @Composable
 internal actual fun rememberInAppWebPage(url: String): InAppWebPage {
     val page = remember(url) { NativeWebPage(url) }
-    LaunchedEffect(page) {
-        while (true) {
-            page.refreshChrome()
-            delay(CHROME_REFRESH_MS)
-        }
-    }
     DisposableEffect(page) { onDispose(page::close) }
     return page
 }
 
-private const val CHROME_REFRESH_MS = 250L
+private val CHROME_KEY_PATHS =
+    listOf("URL", "title", "loading", "estimatedProgress", "canGoBack", "canGoForward")

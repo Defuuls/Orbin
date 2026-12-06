@@ -81,6 +81,70 @@ fun MainViewController(): UIViewController {
     return controller
 }
 
+private val sharedLock: AppLock by lazy { createAppLock() }
+private val sharedManagedMedia: IosManagedMediaFiles by lazy { IosManagedMediaFiles() }
+private val sharedDownloads: MediaDownloads by lazy {
+    val graph = AppGraph
+    ensureStagedStreamingFetch()
+    MediaDownloads(
+        graph.downloadDao,
+        DeviceMediaStore(sharedManagedMedia),
+        ktorMediaFetch(graph.client),
+        graph.scope,
+        durableFetch = IosBackgroundMediaFetch,
+        mediaLibrary = graph.mediaLibrary,
+        managedMediaFiles = sharedManagedMedia,
+        mediaSettings = graph.settingsStore.settings,
+        resolveSavedBoard = { provider, board ->
+            composeBrowserIfInitialized()
+                ?.boardDirectory
+                ?.value
+                ?.boards
+                ?.firstOrNull {
+                    it.provider.value == provider && it.board.id.value == board
+                }?.board
+        },
+    )
+}
+private val sharedBackupLazy = lazy { createDeviceBackup(AppGraph, sharedLock, sharedManagedMedia) }
+private val sharedBackup: IosBackup by sharedBackupLazy
+private val sharedCloudSyncLazy =
+    lazy { createDeviceCloudSync(AppGraph, sharedLock, sharedBackup, sharedManagedMedia) }
+private val sharedCloudSync: CloudSyncController by sharedCloudSyncLazy
+private val sharedBrowserLazy =
+    lazy {
+        val graph = AppGraph
+        SingletonImageLoader.setSafe { context -> imageLoader(context, graph) }
+        val browser =
+            Browser(
+                providers = graph.providers,
+                bookmarks = graph.bookmarks,
+                history = graph.history,
+                boardPreferences = graph.boardPreferences,
+                settings = graph.settingsStore,
+                scope = graph.scope,
+                notifier = graph.notifier,
+                downloadDao = graph.downloadDao,
+                onWatch = graph.notifier::requestPermission,
+                threadMemory = graph.threadMemory,
+                threadCopies = graph.savedThreads,
+                networkMonitor = IosNetworkMonitor(),
+                clipsRepository = graph.clips,
+            )
+        var pendingNotificationJob: Job? = null
+        graph.notifier.attachNavigation { key ->
+            pendingNotificationJob?.cancel()
+            pendingNotificationJob =
+                graph.scope.launch {
+                    sharedLock.state.first { !it.locked && !it.obscured }
+                    browser.openWatchedThread(key)
+                }
+        }
+        observe(UIApplicationDidBecomeActiveNotification) {
+            browser.watched.refresh()
+        }
+        browser
+    }
 private val sharedStartedApp: StartedApp by lazy { startApp() }
 
 private val appLockListenersLock = platform.Foundation.NSLock()
@@ -89,13 +153,13 @@ private var appLockCollector: Job? = null
 
 /**
  * Reports the app lock's state to a root that is not [MainViewController], the native SwiftUI reader,
- * which has to cover itself the way [OrbinApp] does. It starts the app, which also installs the
+ * which has to cover itself the way [OrbinApp] does. It starts the lock, which also installs the
  * lifecycle observers that lock it, hide it in the app switcher and end the private session, so
  * the lock holds whichever root is on screen.
  */
 @Suppress("unused") // Called from Swift as MainViewControllerKt.observeAppLock(listener:).
 fun observeAppLock(listener: (LockState) -> Unit): () -> Unit {
-    val lock = sharedStartedApp.lock
+    val lock = sharedLock
     appLockListenersLock.lock()
     try {
         appLockListeners += listener
@@ -136,22 +200,23 @@ fun observeAppLock(listener: (LockState) -> Unit): () -> Unit {
  * lock's lifecycle observers all live in it, whichever root is on screen.
  */
 internal fun ensureNativeUiAppStarted() {
-    sharedStartedApp
+    sharedLock
+    ensureStagedStreamingFetch()
 }
 
 /** The app's downloads, which the native reader saves through. */
-internal fun nativeUiDownloads(): MediaDownloads = sharedStartedApp.downloads
+internal fun nativeUiDownloads(): MediaDownloads = sharedDownloads
 
 /** The app's JSON backup controller, shared with the native Settings tab. */
-internal fun nativeUiBackup(): IosBackup = sharedStartedApp.backup
+internal fun nativeUiBackup(): IosBackup = sharedBackup
 
 /** The app's iCloud sync controller, shared with the native Settings tab. */
-internal fun nativeUiCloudSync(): CloudSyncController = sharedStartedApp.cloudSync
+internal fun nativeUiCloudSync(): CloudSyncController = sharedCloudSync
 
 /** Asks the owner to unlock, for the native reader's lock screen. */
 @Suppress("unused") // Called from Swift as MainViewControllerKt.requestAppUnlock().
 fun requestAppUnlock() {
-    sharedStartedApp.lock.unlock()
+    sharedLock.unlock()
 }
 
 /** What the app runs on, made once safe mode is out of the way. */
@@ -164,50 +229,23 @@ private class StartedApp(
     val cloudSync: CloudSyncController,
 )
 
-/**
- * Builds the app over [AppGraph]: one HTTP client for the providers, image loading and saves, and
- * one database for what the reader keeps, shared with the background refresh.
- */
-private fun startApp(): StartedApp {
-    val graph = AppGraph
-    SingletonImageLoader.setSafe { context -> imageLoader(context, graph) }
-    val browser =
-        Browser(
-            providers = graph.providers,
-            bookmarks = graph.bookmarks,
-            history = graph.history,
-            boardPreferences = graph.boardPreferences,
-            settings = graph.settingsStore,
-            scope = graph.scope,
-            notifier = graph.notifier,
-            downloadDao = graph.downloadDao,
-            onWatch = graph.notifier::requestPermission,
-            threadMemory = graph.threadMemory,
-            threadCopies = graph.savedThreads,
-            networkMonitor = IosNetworkMonitor(),
-            clipsRepository = graph.clips,
-        )
-    // Saving files from threads, and the Downloads tab's list, through the same client and database.
-    val managedMedia = IosManagedMediaFiles()
+private fun ensureStagedStreamingFetch() {
     // Strict encrypted DNS plays video from a copy fetched through this same client.
-    StagedStreaming.fetch = ktorMediaFetch(graph.client)
-    val downloads =
-        MediaDownloads(
-            graph.downloadDao,
-            DeviceMediaStore(managedMedia),
-            ktorMediaFetch(graph.client),
-            graph.scope,
-            durableFetch = IosBackgroundMediaFetch,
-            mediaLibrary = graph.mediaLibrary,
-            managedMediaFiles = managedMedia,
-            mediaSettings = graph.settingsStore.settings,
-            resolveSavedBoard = { provider, board ->
-                browser.boardDirectory.value.boards
-                    .firstOrNull {
-                        it.provider.value == provider && it.board.id.value == board
-                    }?.board
-            },
-        )
+    if (StagedStreaming.fetch == null) {
+        StagedStreaming.fetch = ktorMediaFetch(AppGraph.client)
+    }
+}
+
+private fun backupIfInitialized(): IosBackup? = if (sharedBackupLazy.isInitialized()) sharedBackup else null
+
+private fun cloudSyncIfInitialized(): CloudSyncController? =
+    if (sharedCloudSyncLazy.isInitialized()) sharedCloudSync else null
+
+private fun composeBrowserIfInitialized(): Browser? =
+    if (sharedBrowserLazy.isInitialized()) sharedBrowserLazy.value else null
+
+private fun createAppLock(): AppLock {
+    val graph = AppGraph
     val lock =
         AppLock(
             graph.settingsStore.settings,
@@ -215,40 +253,43 @@ private fun startApp(): StartedApp {
             DeviceOwnerAuthenticator(),
             graph.scope,
         )
-    val backup = createDeviceBackup(graph, lock, managedMedia)
-    val cloudSync = createDeviceCloudSync(graph, lock, backup, managedMedia)
-    var pendingNotificationJob: Job? = null
-    graph.notifier.attachNavigation { key ->
-        pendingNotificationJob?.cancel()
-        pendingNotificationJob =
-            graph.scope.launch {
-                lock.state.first { !it.locked && !it.obscured }
-                browser.openWatchedThread(key)
-            }
-    }
-
     // The app lives as long as this controller, so the observers are never removed.
     observe(UIApplicationDidBecomeActiveNotification) {
         lock.onForeground()
         if (!lock.state.value.locked && !lock.state.value.obscured) {
-            cloudSync.onForeground()
+            cloudSyncIfInitialized()?.onForeground()
         }
-        browser.watched.refresh()
         UNUserNotificationCenter.currentNotificationCenter().setBadgeCount(0, withCompletionHandler = null)
     }
     observe(UIApplicationWillResignActiveNotification) {
         lock.onResignActive()
-        cloudSync.onLocked()
+        cloudSyncIfInitialized()?.onLocked()
     }
     observe(UIApplicationDidEnterBackgroundNotification) {
         com.orbin.domain.privacy.PrivacySession
             .forgetSession()
         lock.onBackground()
-        if (lock.state.value.locked) backup.cancelPending()
+        if (lock.state.value.locked) backupIfInitialized()?.cancelPending()
         // Leaving the app is when a background refresh is worth asking for.
         scheduleBackgroundRefresh()
     }
-    return StartedApp(graph, browser, lock, downloads, backup, cloudSync)
+    return lock
+}
+
+/**
+ * Builds the Compose app over [AppGraph]: one HTTP client for the providers, image loading and saves,
+ * and one database for what the reader keeps, shared with the background refresh.
+ */
+private fun startApp(): StartedApp {
+    ensureNativeUiAppStarted()
+    return StartedApp(
+        AppGraph,
+        sharedBrowserLazy.value,
+        sharedLock,
+        sharedDownloads,
+        sharedBackup,
+        sharedCloudSync,
+    )
 }
 
 /** Coil over the app's Ktor client, with memory-only caching. */

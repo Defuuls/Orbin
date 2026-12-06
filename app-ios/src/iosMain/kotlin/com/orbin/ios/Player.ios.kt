@@ -30,6 +30,7 @@ import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryAmbient
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
+import platform.AVFoundation.AVPlayerItemStatusFailed
 import platform.AVFoundation.AVPlayerItemStatusReadyToPlay
 import platform.AVFoundation.AVPlayerItemStatusUnknown
 import platform.AVFoundation.AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate
@@ -128,19 +129,26 @@ internal actual fun NativePlayer(
     var appliedInitialAudio by remember(player) { mutableStateOf(false) }
     var state by remember(player) { mutableStateOf(VideoState(loading = active && autoPlay)) }
     val duration = remember(player) { ReadyMediaDuration() }
-    DisposableEffect(player) {
+    DisposableEffect(player, player.currentItem) {
+        val item = player.currentItem ?: return@DisposableEffect onDispose {}
         val center = NSNotificationCenter.defaultCenter
         val observer =
             center.addObserverForName(
                 name = AVPlayerItemDidPlayToEndTimeNotification,
-                `object` = player.currentItem,
+                `object` = item,
                 queue = NSOperationQueue.mainQueue,
             ) {
                 val visibleAndForeground = currentActive.value && foreground.value
                 if (currentLoop.value && visibleAndForeground && playRequested) {
-                    player.seekToTime(CMTimeMakeWithSeconds(seconds = 0.0, preferredTimescale = SEEK_TIMESCALE))
-                    player.play()
-                    player.rate = currentSpeed.value
+                    val zero = CMTimeMakeWithSeconds(seconds = 0.0, preferredTimescale = SEEK_TIMESCALE)
+                    player.seekToTime(zero, toleranceBefore = zero, toleranceAfter = zero) { finished ->
+                        val canResumeLoop =
+                            currentLoop.value && currentActive.value && foreground.value && playRequested
+                        if (finished && canResumeLoop) {
+                            player.play()
+                            player.rate = currentSpeed.value
+                        }
+                    }
                 } else if (!currentLoop.value) {
                     val completedWhilePlaying = playRequested && visibleAndForeground
                     playRequested = false
@@ -148,6 +156,10 @@ internal actual fun NativePlayer(
                     if (completedWhilePlaying) reportEnded?.invoke()
                 }
             }
+        onDispose { center.removeObserver(observer) }
+    }
+    DisposableEffect(player) {
+        val center = NSNotificationCenter.defaultCenter
         val resignObserver =
             center.addObserverForName(
                 name = UIApplicationWillResignActiveNotification,
@@ -178,7 +190,6 @@ internal actual fun NativePlayer(
             // Observers first: replacing the item while they are still registered can
             // deliver a callback that seeks or plays a player being torn down.
             center.removeObserver(foregroundObserver)
-            center.removeObserver(observer)
             center.removeObserver(resignObserver)
             center.removeObserver(backgroundObserver)
             // URL replacement reuses the controller. An old effect may retire after UIKit has
@@ -207,7 +218,9 @@ internal actual fun NativePlayer(
         player.muted = muted
         if (active) {
             val category = if (muted) AVAudioSessionCategoryAmbient else AVAudioSessionCategoryPlayback
-            AVAudioSession.sharedInstance().setCategory(category, error = null)
+            val session = AVAudioSession.sharedInstance()
+            session.setCategory(category, error = null)
+            session.setActive(true, error = null)
         }
     }
     LaunchedEffect(player) {
@@ -223,10 +236,18 @@ internal actual fun NativePlayer(
         if (active && playRequested && foreground.value) {
             val knownDuration = state.duration
             if (knownDuration > 0.0 && seconds(player.currentTime()) >= knownDuration - 0.1) {
-                player.seekToTime(CMTimeMakeWithSeconds(seconds = 0.0, preferredTimescale = SEEK_TIMESCALE))
+                val zero = CMTimeMakeWithSeconds(seconds = 0.0, preferredTimescale = SEEK_TIMESCALE)
+                player.seekToTime(zero, toleranceBefore = zero, toleranceAfter = zero) { finished ->
+                    val shouldPlay = active && playRequested && foreground.value
+                    if (finished && shouldPlay) {
+                        player.play()
+                        player.rate = currentSpeed.value
+                    }
+                }
+            } else {
+                player.play()
+                player.rate = currentSpeed.value
             }
-            player.play()
-            player.rate = currentSpeed.value
         } else {
             player.pause()
         }
@@ -251,12 +272,14 @@ internal actual fun NativePlayer(
                 NSLog("OrbinVideo AVPlayer failed: %@ %ld", it.domain, it.code)
             }
             val item = player.currentItem
-            val ready = item?.status == AVPlayerItemStatusReadyToPlay
+            val failed = item?.status == AVPlayerItemStatusFailed || item?.error != null
+            val ready = !failed && item?.status == AVPlayerItemStatusReadyToPlay
             val position = seconds(player.currentTime())
             if (player.rate > 0f && position > previousPosition) playbackStarted = true
             previousPosition = position
             val loading =
-                playRequested &&
+                !failed &&
+                    playRequested &&
                     (
                         item == null ||
                             item.status == AVPlayerItemStatusUnknown ||
@@ -267,11 +290,12 @@ internal actual fun NativePlayer(
             val displayed = (controller.player == player && controller.readyForDisplay) || playbackStarted
             state =
                 VideoState(
-                    playing = player.rate > 0f,
+                    playing = !failed && player.rate > 0f,
                     position = position,
                     duration = duration.read(ready) { item?.let { seconds(it.duration) } ?: 0.0 },
                     loading = loading,
                     displayReady = ready && displayed && !loading,
+                    failed = failed,
                 )
             NativePlaybackContinuity.remember(url, PlaybackBookmark(position, playRequested, muted))
             reportReady?.invoke(state.displayReady && foreground.value)
@@ -300,10 +324,18 @@ internal actual fun NativePlayer(
                 player.pause()
             } else {
                 if (state.duration > 0.0 && state.position >= state.duration - 0.1) {
-                    player.seekToTime(CMTimeMakeWithSeconds(seconds = 0.0, preferredTimescale = SEEK_TIMESCALE))
+                    val zero = CMTimeMakeWithSeconds(seconds = 0.0, preferredTimescale = SEEK_TIMESCALE)
+                    player.seekToTime(zero, toleranceBefore = zero, toleranceAfter = zero) { finished ->
+                        val shouldPlay = playRequested && currentActive.value && foreground.value
+                        if (finished && shouldPlay) {
+                            player.play()
+                            player.rate = currentSpeed.value
+                        }
+                    }
+                } else {
+                    player.play()
+                    player.rate = currentSpeed.value
                 }
-                player.play()
-                player.rate = currentSpeed.value
             }
             reportIntent?.invoke(playRequested)
         }
@@ -312,7 +344,9 @@ internal actual fun NativePlayer(
             reportMuteIntent?.invoke(muted)
             player.muted = muted
             val category = if (muted) AVAudioSessionCategoryAmbient else AVAudioSessionCategoryPlayback
-            AVAudioSession.sharedInstance().setCategory(category, error = null)
+            val session = AVAudioSession.sharedInstance()
+            session.setCategory(category, error = null)
+            session.setActive(true, error = null)
         }
         if (feedMode) {
             FeedPlaybackControls(
@@ -332,7 +366,6 @@ internal actual fun NativePlayer(
                     player.seekToTime(CMTimeMakeWithSeconds(seconds = target, preferredTimescale = SEEK_TIMESCALE))
                 },
                 modifier = Modifier.matchParentSize(),
-                onDoubleTapSave = onDoubleTapSave,
             )
         }
     }
@@ -476,7 +509,9 @@ internal actual fun NativeWebMPlayer(
     LaunchedEffect(webView, active, muted) {
         if (active) {
             val category = if (muted) AVAudioSessionCategoryAmbient else AVAudioSessionCategoryPlayback
-            AVAudioSession.sharedInstance().setCategory(category, error = null)
+            val session = AVAudioSession.sharedInstance()
+            session.setCategory(category, error = null)
+            session.setActive(true, error = null)
         }
     }
     LaunchedEffect(webView, active, autoPlay) {
@@ -597,7 +632,9 @@ internal actual fun NativeWebMPlayer(
             muted = SessionAudio.toggle(muted)
             reportMuteIntent?.invoke(muted)
             val category = if (muted) AVAudioSessionCategoryAmbient else AVAudioSessionCategoryPlayback
-            AVAudioSession.sharedInstance().setCategory(category, error = null)
+            val session = AVAudioSession.sharedInstance()
+            session.setCategory(category, error = null)
+            session.setActive(true, error = null)
             webView.evaluateJavaScript(
                 webMPlaybackScript(
                     WebMPlaybackRequest(playCommand, playRequested && active && foreground, muted, loop, playbackSpeed),
@@ -639,7 +676,6 @@ internal actual fun NativeWebMPlayer(
                     webView.evaluateJavaScript("document.getElementById('v').currentTime=$target", null)
                 },
                 modifier = Modifier.matchParentSize(),
-                onDoubleTapSave = onDoubleTapSave,
             )
         }
     }

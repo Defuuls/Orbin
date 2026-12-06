@@ -75,7 +75,9 @@ struct NativeFeedPost: Identifiable, Hashable {
 private enum NativeHiddenThreadsStore {
     private static let legacyKey = "orbin.native.hiddenThreads"
 
-    private static var fileURL: URL? {
+    private static let ioQueue = DispatchQueue(label: "orbin.native.hiddenThreads.io", qos: .utility)
+
+    private static let fileURL: URL? = {
         guard let support = FileManager.default.urls(
             for: .applicationSupportDirectory,
             in: .userDomainMask
@@ -87,7 +89,7 @@ private enum NativeHiddenThreadsStore {
         var mutableDir = dir
         try? mutableDir.setResourceValues(values)
         return dir.appendingPathComponent("hidden_threads.txt", isDirectory: false)
-    }
+    }()
 
     static func load() -> String {
         if let legacy = UserDefaults.standard.string(forKey: legacyKey) {
@@ -105,12 +107,14 @@ private enum NativeHiddenThreadsStore {
     }
 
     static func save(_ value: String) {
-        guard let url = fileURL, let data = value.data(using: .utf8) else { return }
-        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        var mutableUrl = url
-        try? mutableUrl.setResourceValues(values)
+        ioQueue.async {
+            guard let url = fileURL, let data = value.data(using: .utf8) else { return }
+            try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            var mutableUrl = url
+            try? mutableUrl.setResourceValues(values)
+        }
     }
 }
 
@@ -138,16 +142,16 @@ struct NativeRootView: View {
     @AppStorage("orbin.native.commentTheme") private var commentThemeId: String = NativeCommentTheme.rainbow.id
     @AppStorage("orbin.native.compactMode") private var compactMode: Bool = false
     @AppStorage("orbin.native.largeCards") private var largeCards: Bool = false
-    @State private var hiddenThreadIds: String = NativeHiddenThreadsStore.load()
+    @State private var hiddenThreadIds: String = ""
     @State private var sortOrder: NativeSortOrder = .recent
     @State private var librarySection: NativeLibrarySection = .watched
     @AppStorage("orbin.native.textSize") private var textSize: String = "Normal"
-    @AppStorage("orbin.native.appIcon") private var appIcon: String = "Default"
     @State private var themeModeName: String = "SYSTEM"
-    @State private var amoledEnabled: Bool = false
     @State private var accentThemeName: String = "ORBIN"
     @State private var didStartInitialLoad: Bool = false
     @State private var cachedVisiblePosts: [NativeFeedPost] = []
+    @State private var cachedSearchMatches: [NativeFeedPost] = []
+    @State private var lastObservedDisplay: (compact: Bool, large: Bool, commentTheme: String, textSize: String)?
 
     private var nativeColorScheme: ColorScheme? {
         switch themeModeName {
@@ -203,9 +207,30 @@ struct NativeRootView: View {
         case .mostMedia:
             cachedVisiblePosts = base.sorted { $0.fileCount > $1.fileCount }
         }
+        recomputeSearchMatches()
+    }
+
+    private func recomputeSearchMatches() {
+        if searchQuery.isEmpty {
+            cachedSearchMatches = cachedVisiblePosts
+        } else {
+            cachedSearchMatches = cachedVisiblePosts.filter {
+                $0.title.localizedCaseInsensitiveContains(searchQuery) ||
+                    $0.boardCode.localizedCaseInsensitiveContains(searchQuery) ||
+                    $0.excerpt.localizedCaseInsensitiveContains(searchQuery)
+            }
+        }
     }
 
     private func persistDisplayPreferences() {
+        if let observed = lastObservedDisplay,
+           observed.compact == compactMode,
+           observed.large == largeCards,
+           observed.commentTheme == commentThemeId,
+           observed.textSize == textSize {
+            return
+        }
+        lastObservedDisplay = (compactMode, largeCards, commentThemeId, textSize)
         NativeSettingsController.shared.setIosDisplayPreferences(
             compactPosts: compactMode,
             largeCards: largeCards,
@@ -226,13 +251,26 @@ struct NativeRootView: View {
         .tint(nativeAccentColor)
         .modifier(OptionalDynamicTypeSize(size: nativeDynamicTypeSize))
         .background { keyboardShortcuts }
+        .task {
+            let loaded = await Task.detached(priority: .utility) {
+                NativeHiddenThreadsStore.load()
+            }.value
+            hiddenThreadIds = loaded
+            if !feedPosts.isEmpty {
+                let hidden = hiddenThreadSet
+                feedPosts = feedPosts.map { post in
+                    var updated = post
+                    updated.isHidden = hidden.contains(post.id)
+                    return updated
+                }
+            }
+        }
         .onAppear {
             guard !didStartInitialLoad else { return }
             didStartInitialLoad = true
-            NativeSettingsController.shared.observeAppearance { theme, amoled, accent in
+            NativeSettingsController.shared.observeAppearance { theme, _, accent in
                 DispatchQueue.main.async {
                     themeModeName = theme
-                    amoledEnabled = amoled.boolValue
                     accentThemeName = accent
                 }
             }
@@ -240,6 +278,7 @@ struct NativeRootView: View {
                 DispatchQueue.main.async {
                     let compactBool = compact.boolValue
                     let largeBool = large.boolValue
+                    lastObservedDisplay = (compactBool, largeBool, commentTheme, size)
                     if compactMode != compactBool { compactMode = compactBool }
                     if largeCards != largeBool { largeCards = largeBool }
                     if commentThemeId != commentTheme { commentThemeId = commentTheme }
@@ -251,6 +290,7 @@ struct NativeRootView: View {
         .onChange(of: sortOrder) { _ in recomputeVisiblePosts() }
         .onChange(of: feedPosts) { _ in recomputeVisiblePosts() }
         .onChange(of: hiddenThreadIds) { _ in recomputeVisiblePosts() }
+        .onChange(of: searchQuery) { _ in recomputeSearchMatches() }
         .onChange(of: compactMode) { _ in persistDisplayPreferences() }
         .onChange(of: largeCards) { _ in persistDisplayPreferences() }
         .onChange(of: commentThemeId) { _ in persistDisplayPreferences() }
@@ -557,13 +597,7 @@ struct NativeRootView: View {
     }
 
     private func searchView(selectedThreadId: Binding<String?>?) -> some View {
-        let matches = cachedVisiblePosts.filter {
-            searchQuery.isEmpty ||
-                $0.title.localizedCaseInsensitiveContains(searchQuery) ||
-                $0.boardCode.localizedCaseInsensitiveContains(searchQuery) ||
-                $0.excerpt.localizedCaseInsensitiveContains(searchQuery)
-        }
-        return List(matches) { post in
+        List(cachedSearchMatches) { post in
             if let selected = selectedThreadId {
                 Button {
                     selected.wrappedValue = post.id
@@ -591,7 +625,7 @@ struct NativeRootView: View {
             }
         }
         .overlay {
-            if matches.isEmpty {
+            if cachedSearchMatches.isEmpty {
                 NativeLoadStatus(
                     loading: false,
                     failure: nil,
@@ -1116,7 +1150,8 @@ private struct NativeFeedListView: View {
                         Image(systemName: "play.circle.fill")
                             .font(.title)
                             .foregroundStyle(.white)
-                            .shadow(radius: 2)
+                            .padding(4)
+                            .background(Circle().fill(Color.black.opacity(0.6)))
                     }
                     .contentShape(Rectangle())
             }
@@ -1149,9 +1184,10 @@ private struct NativeFeedListView: View {
                 }
                 Text("/\(post.boardCode)/")
                     .font(.caption2.weight(.bold))
+                    .foregroundStyle(.white)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .background(Color.black.opacity(0.6), in: Capsule())
                     .padding(6)
             }
             Text(post.title)
@@ -1219,8 +1255,7 @@ private struct NativeFeedListView: View {
 
     @ViewBuilder
     private func feedCard(_ post: NativeFeedPost) -> some View {
-        switch displayMode {
-        case .detail:
+        if displayMode == .detail {
             HStack(alignment: .top, spacing: 10) {
                 playsVideo(post) {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -1257,7 +1292,7 @@ private struct NativeFeedListView: View {
                 }
             }
             .padding(.vertical, 2)
-        case .card, .fullCard, .grid:
+        } else {
             let isFullCard = (displayMode == .fullCard)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
@@ -1322,6 +1357,12 @@ private struct NativeFeedListView: View {
     }
 }
 
+private struct SwipeSlotKey: Hashable {
+    let isReply: Bool
+    let leading: Bool
+    let long: Bool
+}
+
 private struct NativeSettingsView: View {
     /// Changes whenever the shared gesture settings do, so the rows below read them again.
     let revision: Int
@@ -1331,8 +1372,41 @@ private struct NativeSettingsView: View {
     @AppStorage("orbin.native.textSize") private var textSize: String = "Normal"
     @AppStorage("orbin.native.appIcon") private var appIcon: String = "Default"
     @State private var sharedSections: [NativeSettingSection] = []
+    @State private var launchBoardValue: String = ""
+    @State private var launchChoices: [NativeJumpEntry] = []
+    @State private var swipeAnywhereBack: Bool = false
+    @State private var postSwipeChoices: [NativeGestureAction] = []
+    @State private var replySwipeChoices: [NativeGestureAction] = []
+    @State private var swipeSlots: [SwipeSlotKey: NativeGestureAction] = [:]
 
     private let gestures = NativeGestureController.shared
+
+    private func reloadLaunchSettings() {
+        let entries = NativeJumpController.shared.jumpBarEntries(query: "")
+        let current = NativeJumpController.shared.launchBoardValue()
+        launchBoardValue = current
+        launchChoices = entries.filter {
+            $0.kind == "home" || $0.kind == "all" || $0.isFavorite ||
+                NativeJumpBarKt.nativeLaunchValue(entry: $0) == current
+        }
+        swipeAnywhereBack = gestures.isSwipeAnywhereToGoBack()
+    }
+
+    private func reloadGestureSettings() {
+        swipeAnywhereBack = gestures.isSwipeAnywhereToGoBack()
+        postSwipeChoices = gestures.swipeChoices(isReply: false)
+        replySwipeChoices = gestures.swipeChoices(isReply: true)
+        var slots: [SwipeSlotKey: NativeGestureAction] = [:]
+        for isReply in [false, true] {
+            for leading in [true, false] {
+                for long in [false, true] {
+                    let key = SwipeSlotKey(isReply: isReply, leading: leading, long: long)
+                    slots[key] = gestures.swipeSlot(isReply: isReply, leading: leading, long: long)
+                }
+            }
+        }
+        swipeSlots = slots
+    }
 
     var body: some View {
         List {
@@ -1393,6 +1467,12 @@ private struct NativeSettingsView: View {
             NativeSettingsController.shared.observe { updated in
                 DispatchQueue.main.async { sharedSections = updated }
             }
+            reloadLaunchSettings()
+            reloadGestureSettings()
+        }
+        .onChange(of: revision) { _ in
+            reloadLaunchSettings()
+            reloadGestureSettings()
         }
     }
 
@@ -1400,8 +1480,9 @@ private struct NativeSettingsView: View {
         Form {
             Section("Launch & Navigation") {
                 Picker(selection: Binding(
-                    get: { NativeJumpController.shared.launchBoardValue() },
+                    get: { launchBoardValue },
                     set: { value in
+                        launchBoardValue = value
                         if let entry = launchChoices.first(where: {
                             NativeJumpBarKt.nativeLaunchValue(entry: $0) == value
                         }) {
@@ -1416,8 +1497,11 @@ private struct NativeSettingsView: View {
                     nativeSettingLabel("Open on Launch", icon: "house", color: .indigo)
                 }
                 Toggle(isOn: Binding(
-                    get: { gestures.isSwipeAnywhereToGoBack() },
-                    set: { gestures.setSwipeAnywhereToGoBack(enabled: $0) }
+                    get: { swipeAnywhereBack },
+                    set: {
+                        swipeAnywhereBack = $0
+                        gestures.setSwipeAnywhereToGoBack(enabled: $0)
+                    }
                 )) {
                     nativeSettingLabel("Swipe Anywhere to Go Back", icon: "arrow.uturn.backward", color: .teal)
                 }
@@ -1430,6 +1514,7 @@ private struct NativeSettingsView: View {
             )
         }
         .navigationTitle("General")
+        .onAppear { reloadLaunchSettings() }
     }
 
     @AppStorage("orbin.native.feedDisplayMode") private var displayModeRaw: String = ""
@@ -1520,8 +1605,11 @@ private struct NativeSettingsView: View {
             swipeSection("Reply Swipes", isReply: true)
             Section {
                 Toggle(isOn: Binding(
-                    get: { gestures.isSwipeAnywhereToGoBack() },
-                    set: { gestures.setSwipeAnywhereToGoBack(enabled: $0) }
+                    get: { swipeAnywhereBack },
+                    set: {
+                        swipeAnywhereBack = $0
+                        gestures.setSwipeAnywhereToGoBack(enabled: $0)
+                    }
                 )) {
                     nativeSettingLabel("Swipe Anywhere to Go Back", icon: "arrow.uturn.backward", color: .teal)
                 }
@@ -1535,6 +1623,7 @@ private struct NativeSettingsView: View {
             }
         }
         .navigationTitle("Gestures")
+        .onAppear { reloadGestureSettings() }
     }
 
     private var privacySettingsPage: some View {
@@ -1558,16 +1647,6 @@ private struct NativeSettingsView: View {
         .navigationTitle("About")
     }
 
-    /// Home, All and the favorite boards, for the launch picker.
-    private var launchChoices: [NativeJumpEntry] {
-        let entries = NativeJumpController.shared.jumpBarEntries(query: "")
-        let current = NativeJumpController.shared.launchBoardValue()
-        return entries.filter {
-            $0.kind == "home" || $0.kind == "all" || $0.isFavorite ||
-                NativeJumpBarKt.nativeLaunchValue(entry: $0) == current
-        }
-    }
-
     private func swipeSection(_ title: String, isReply: Bool) -> some View {
         Section(title) {
             slotPicker("Short Right", isReply: isReply, leading: true, long: false, icon: "arrow.right")
@@ -1578,16 +1657,23 @@ private struct NativeSettingsView: View {
     }
 
     private func slotPicker(_ title: String, isReply: Bool, leading: Bool, long: Bool, icon: String) -> some View {
-        let current = gestures.swipeSlot(isReply: isReply, leading: leading, long: long)
+        let key = SwipeSlotKey(isReply: isReply, leading: leading, long: long)
+        let choices = isReply ? replySwipeChoices : postSwipeChoices
+        let current = swipeSlots[key]
         return Picker(selection: Binding(
-            get: { current.name },
-            set: { gestures.setSwipeSlot(isReply: isReply, leading: leading, long: long, actionName: $0) }
+            get: { current?.name ?? "" },
+            set: { newName in
+                if let chosen = choices.first(where: { $0.name == newName }) {
+                    swipeSlots[key] = chosen
+                }
+                gestures.setSwipeSlot(isReply: isReply, leading: leading, long: long, actionName: newName)
+            }
         )) {
-            ForEach(gestures.swipeChoices(isReply: isReply), id: \.name) { action in
+            ForEach(choices, id: \.name) { action in
                 Text(action.label).tag(action.name)
             }
         } label: {
-            nativeSettingLabel(title, icon: icon, color: nativeSwipeColor(current.colorToken))
+            nativeSettingLabel(title, icon: icon, color: nativeSwipeColor(current?.colorToken ?? "gray"))
         }
     }
 
@@ -1611,11 +1697,14 @@ struct NativeJumpBarSheet: View {
     let onFavoritesChanged: () -> Void
     @State private var query: String = ""
     @State private var revision: Int = 0
+    @State private var entries: [NativeJumpEntry] = []
     @Environment(\.dismiss) private var dismiss
 
+    private func reloadEntries() {
+        entries = NativeJumpController.shared.jumpBarEntries(query: query)
+    }
+
     var body: some View {
-        let _ = revision
-        let entries = NativeJumpController.shared.jumpBarEntries(query: query)
         NavigationStack {
             List(entries, id: \.id) { entry in
                 Button {
@@ -1680,6 +1769,9 @@ struct NativeJumpBarSheet: View {
                 }
             }
         }
+        .onAppear { reloadEntries() }
+        .onChange(of: query) { _ in reloadEntries() }
+        .onChange(of: revision) { _ in reloadEntries() }
     }
 
     private func symbol(for entry: NativeJumpEntry) -> String {
