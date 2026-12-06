@@ -1,4 +1,4 @@
-package com.orbin.feature.home
+package com.orbin.uisync
 
 import android.content.res.Configuration
 import androidx.compose.runtime.Composable
@@ -8,7 +8,7 @@ import com.orbin.uisync.components.SyncFeedChrome
 import com.orbin.uisync.components.SyncFeedItem
 
 @Composable
-internal fun AppSettings.currentFeedChrome(): SyncFeedChrome {
+fun AppSettings.currentFeedChrome(): SyncFeedChrome {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val layout = androidReader.layoutFor(syncViewMode)
     return SyncFeedChrome(
@@ -35,5 +35,5 @@ internal fun AppSettings.currentFeedChrome(): SyncFeedChrome {
     )
 }
 
-internal fun List<SyncFeedItem>.filterAllowed(settings: AppSettings): List<SyncFeedItem> =
+fun List<SyncFeedItem>.filterAllowed(settings: AppSettings): List<SyncFeedItem> =
     filter { settings.androidReader.allowsPost(it.hasMedia, it.fileCount, it.mediaLabel) }

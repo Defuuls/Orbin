@@ -1,7 +1,6 @@
 package com.orbin.data.database.dao
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
@@ -12,9 +11,6 @@ import kotlinx.coroutines.flow.Flow
 interface SavedSearchDao {
     @Query("SELECT * FROM saved_searches ORDER BY createdAtMillis DESC")
     fun observeAll(): Flow<List<SavedSearchEntity>>
-
-    @Query("SELECT * FROM saved_searches WHERE id = :id")
-    suspend fun getById(id: Long): SavedSearchEntity?
 
     @Upsert
     suspend fun save(entity: SavedSearchEntity): Long
@@ -27,9 +23,6 @@ interface SavedSearchDao {
         clear()
         upsertAll(entities)
     }
-
-    @Delete
-    suspend fun delete(entity: SavedSearchEntity)
 
     @Query("DELETE FROM saved_searches WHERE id = :id")
     suspend fun deleteById(id: Long)

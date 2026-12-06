@@ -36,13 +36,6 @@ class FeedAutoplayTest {
     }
 
     @Test
-    fun `feed autoplay picks at most one visible row`() {
-        assertThat(MAX_FEED_AUTOPLAY_PLAYERS).isEqualTo(1)
-        assertThat(pickFeedAutoplayRowId(emptyList())).isNull()
-        assertThat(pickFeedAutoplayRowId(listOf("a", "b", "c"))).isEqualTo("a")
-    }
-
-    @Test
     fun `a thumbnail-only catalog stub never autoplays`() {
         val stub =
             attachment(MediaType.VIDEO).copy(

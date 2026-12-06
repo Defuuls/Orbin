@@ -50,10 +50,6 @@
     </plurals>
     <string name="next_row_counts">%1$s · %2$s</string>
     <string name="reader_catalog_counts">%1$s, %2$s</string>
-    <plurals name="next_feed_thread_count">
-        <item quantity="one">%1$d thread</item>
-        <item quantity="other">%1$d threads</item>
-    </plurals>
 
     <!-- What pressing something does, for readers who are told rather than shown -->
     <string name="next_open_file">Open file</string>

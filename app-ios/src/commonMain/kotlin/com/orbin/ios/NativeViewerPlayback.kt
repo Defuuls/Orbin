@@ -81,12 +81,6 @@ fun nativeViewerEngine(
             if (webMPageSupported) NativeViewerEngine.WEBM_PAGE else NativeViewerEngine.CONVERTED_VIDEO
     }
 
-/** [index] kept inside a pager of [count] pages; 0 for an empty pager. */
-fun nativeViewerClampIndex(
-    index: Int,
-    count: Int,
-): Int = if (count <= 0) 0 else index.coerceIn(0, count - 1)
-
 /** The page [delta] steps from [index], or -1 when there is none (the pager does not wrap). */
 fun nativeViewerPageStep(
     index: Int,
@@ -119,12 +113,6 @@ fun nativeViewerStartsMuted(
     startMutedSetting: Boolean,
     sessionMuted: Boolean,
 ): Boolean = startMutedSetting || sessionMuted
-
-/** A video starts playing by itself only when autoplay is on and its spoiler cover is not showing. */
-fun nativeViewerAutoplays(
-    autoplaySetting: Boolean,
-    covered: Boolean,
-): Boolean = autoplaySetting && !covered
 
 /** Loops unless the reader turned looping off, or auto-advance moves on when a video ends. */
 fun nativeViewerLoops(

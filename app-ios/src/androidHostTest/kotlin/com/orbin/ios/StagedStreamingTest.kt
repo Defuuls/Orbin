@@ -178,10 +178,4 @@ class StagedStreamingTest {
         assertEquals("ab.mp4", stagedMediaName("a\u0000b.mp4"))
         assertEquals("saved-media", stagedMediaName(""))
     }
-
-    @Test
-    fun progressIsShownAsAWholePercentage() {
-        assertEquals("Loading over encrypted DNS…", stagedLoadingMessage(null))
-        assertEquals("Loading over encrypted DNS… 43%", stagedLoadingMessage(0.426f))
-    }
 }

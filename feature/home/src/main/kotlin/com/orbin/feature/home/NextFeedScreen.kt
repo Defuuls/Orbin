@@ -48,6 +48,8 @@ import com.orbin.uinext.components.NextPullToRefresh
 import com.orbin.uinext.components.sourceLabel
 import com.orbin.uisync.components.FeedCardOptions
 import com.orbin.uisync.components.LocalInlinePlayingPost
+import com.orbin.uisync.currentFeedChrome
+import com.orbin.uisync.filterAllowed
 import com.orbin.uisync.theme.ReaderTheme
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
