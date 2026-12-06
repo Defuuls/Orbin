@@ -64,6 +64,8 @@ final class NativeViewerControls: ObservableObject {
 final class NativePlaybackProgress: ObservableObject {
     @Published var position: Double = 0
     @Published var duration: Double = 0
+    var isScrubbing: Bool = false
+    var holdPositionUntil: Date = .distantPast
 }
 
 struct NativeSeekRequest: Equatable {
@@ -116,7 +118,7 @@ final class NativeAVPlayback {
                     self.onFailure?()
                 case .readyToPlay:
                     self.report()
-                    if self.wantsPlay, self.player.timeControlStatus == .paused {
+                    if self.wantsPlay {
                         self.startPlaybackAtConfiguredRate()
                     }
                     self.reportBuffering()
@@ -154,6 +156,7 @@ final class NativeAVPlayback {
             startPlaybackAtConfiguredRate()
         } else {
             player.pause()
+            report()
         }
         reportBuffering()
     }
@@ -340,15 +343,26 @@ struct NativeViewerTransportBar: View {
             Slider(
                 value: Binding(
                     get: { scrubbing ? scrubValue : min(progress.position, max(progress.duration, 0.01)) },
-                    set: { scrubValue = $0 }
+                    set: {
+                        if !scrubbing {
+                            scrubbing = true
+                            progress.isScrubbing = true
+                        }
+                        scrubValue = $0
+                    }
                 ),
                 in: 0...max(progress.duration, 0.01),
                 onEditingChanged: { editing in
                     if editing {
-                        scrubbing = true
-                        scrubValue = progress.position
+                        if !scrubbing {
+                            scrubbing = true
+                            scrubValue = progress.position
+                        }
+                        progress.isScrubbing = true
                     } else {
                         scrubbing = false
+                        progress.isScrubbing = false
+                        progress.holdPositionUntil = Date().addingTimeInterval(0.4)
                         progress.position = scrubValue
                         controls.seek(to: scrubValue)
                     }
