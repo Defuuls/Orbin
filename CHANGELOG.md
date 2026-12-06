@@ -6,6 +6,17 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [241-Augite] - 2026-12-06
+
+### Changed
+- iOS: removed unused Compose Multiplatform, Skiko/Skia, ui-next, and Coil3 dependencies from the iOS binary, replacing the in-app browser with a native UIKit WKWebView controller.
+- iOS: moved CloudSync off the main actor, cached entitlement checks, deferred background refresh registration, isolated playback progress updates to the transport bar, and offloaded reader/download I/O from the main thread.
+
+### Fixed
+- iOS: restored reliable AVPlayer and WebM playback, buffering UI, audio-only WebM conversion, auto-advance/end handling, spoiler cover preservation on cache misses, and viewer gesture/dismissal behavior.
+- Shared/Cache: made violent media covers reversible, clamped media progress/sweep bars, preserved revealed library items across list updates, and hardened SQLite media cache clear/startup and single-flight request locking.
+
+
 ## [240-Atacamite] - 2026-12-06
 
 ### Changed
@@ -3584,7 +3595,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v240-Atacamite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v241-Augite...HEAD
+[241-Augite]: https://github.com/Defuuls/Orbin/compare/v240-Atacamite...v241-Augite
 [240-Atacamite]: https://github.com/Defuuls/Orbin/compare/v239-Astrophyllite...v240-Atacamite
 [239-Astrophyllite]: https://github.com/Defuuls/Orbin/compare/v238-Arsenopyrite...v239-Astrophyllite
 [238-Arsenopyrite]: https://github.com/Defuuls/Orbin/compare/v237-Argentite...v238-Arsenopyrite
