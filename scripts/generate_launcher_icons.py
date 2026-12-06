@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
-"""Rebuild launcher, splash, notification and preview assets from the card-stack mark.
+"""Rebuild the app icons on Android, iOS and iPadOS from one source image.
 
-Source of truth, written by this script and committed:
+Source of truth, committed: docs/assets/orbin-app-icon.png — a square, opaque raster (the
+glowing hexagon with concentric rings on a violet-to-navy ground). Its glow and radial
+gradients cannot be drawn by an Android vector drawable, so every platform uses the raster.
 
-* docs/assets/orbin-icon-mark.svg — large foreground (thread lines, original proportions)
-* docs/assets/orbin-icon-mark-small.svg — small foreground (no lines; front card and
-  play triangle scaled 10% about the front-card center)
+Written by this script and committed:
 
-Exports at 48px and under (mdpi 48px fallbacks, the 24dp notification icon, the
-site favicon) and the Android 13+ monochrome themed-icon layer use the small
-mark. Everything larger uses the large mark.
+* iOS / iPadOS: Assets.xcassets/AppIcon.appiconset/AppIcon.png (1024 px, opaque RGB; one
+  universal size serves iPhone and iPad) and LaunchMark.imageset (80/160/240 px).
+* Android: the adaptive-icon foreground layer drawable-<density>/ic_launcher_foreground.png
+  (108 dp), which the splash screen also shows, and the legacy mipmap-<density> squares and
+  circles (48 dp; unused at minSdk 35, kept for completeness).
+* docs/assets/launcher-icons-after.png: a preview of the icon under the common masks.
 
-The mark is two offset rounded cards on coral #FF5D68: a dark-coral back card
-and a white front card with a coral play-triangle cut into it. There are no
-circles, rings, targets or letter O.
+Not written here: the Android 13+ themed-icon layer
+(app/src/main/res/drawable/ic_launcher_monochrome.xml), a hand-drawn white silhouette of the
+same hexagon and rings, since a monochrome layer cannot be derived from a raster faithfully.
 
-Requires cairosvg and Pillow. Run from any directory:
+Requires Pillow and numpy. Run from any directory:
 
     python3 scripts/generate_launcher_icons.py
     python3 scripts/generate_launcher_icons.py --check
@@ -24,566 +27,140 @@ from __future__ import annotations
 
 import argparse
 import io
-import math
 from pathlib import Path
 
-import cairosvg
-from PIL import Image, ImageDraw, ImageFont
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "docs/assets/orbin-app-icon.png"
 RES = ROOT / "app/src/main/res"
-CORAL = "#FF5D68"
-DARK = "#B8323F"
-WHITE = "#FFFFFF"
-BLACK = "#000000"
+XCASSETS = ROOT / "iosApp/Orbin/Assets.xcassets"
 
-# Variant B geometry in a 1024 canvas (from /workspace/orbin-icon-v2/variant-B.svg).
-BACK = dict(x=334.0, y=140.0, w=500.0, h=600.0, r=80.0)
-FRONT = dict(x=190.0, y=300.0, w=500.0, h=600.0, r=80.0)
-PLAY = ((370.2, 613.0), (370.2, 803.0), (545.0, 708.0))
-LINES = (
-    dict(x=260.0, y=370.0, w=300.0, h=34.0, r=17.0),
-    dict(x=260.0, y=434.0, w=220.0, h=34.0, r=17.0),
-)
-LINE_OPACITY = 0.9
-SMALL_SCALE = 1.10  # front card + play triangle
+# Android adaptive icon: a 108 dp layer of which launchers show about the middle 72 dp. The
+# whole artwork is fitted to those 72 dp, as iOS shows all of it, and the 18 dp border beyond
+# continues the artwork's own dark edge colours outward, so no mask shape or launcher
+# animation reveals a seam or a copy of the glow. The
+# hexagon (about 41 dp tall in the 72 dp face) stays well inside the 66 dp safe circle.
+LAYER_DP = 108
+FACE_DP = 72
+DENSITIES = {"mdpi": 1.0, "hdpi": 1.5, "xhdpi": 2.0, "xxhdpi": 3.0, "xxxhdpi": 4.0}
+LEGACY_DP = 48
 
-# Adaptive icon: 108dp canvas, 66dp safe-zone circle (radius 33). 72dp is the
-# typical visible face after the launcher mask, used for legacy and iOS PNGs.
-VIEWPORT = 108.0
-SAFE_RADIUS = 33.0
-SAFE_PAD = 0.93  # keep a little clearance inside the 66dp circle
-FACE = 72.0
+# iOS launch mark: the centre of the artwork (the hexagon and its glow) as a rounded tile.
+LAUNCH_CROP = 0.70
+LAUNCH_CORNER = 0.2237  # the iOS app-icon corner ratio
+LAUNCH_SIZES = (("LaunchMark.png", 80), ("LaunchMark@2x.png", 160), ("LaunchMark@3x.png", 240))
 
 
-def _scale_pt(pt, center, s):
-    cx, cy = center
-    x, y = pt
-    return (cx + s * (x - cx), cy + s * (y - cy))
+def encode_png(image: Image.Image) -> bytes:
+    out = io.BytesIO()
+    image.save(out, format="PNG", optimize=True)
+    return out.getvalue()
 
 
-def _scale_rect(rect, center, s):
-    cx, cy = center
-    x, y, w, h, r = rect["x"], rect["y"], rect["w"], rect["h"], rect["r"]
-    # Scale about the given center, not the rect's own origin.
-    corners = [_scale_pt((x, y), center, s), _scale_pt((x + w, y + h), center, s)]
-    nx, ny = corners[0]
-    return dict(x=nx, y=ny, w=w * s, h=h * s, r=r * s)
+def load_source() -> Image.Image:
+    image = Image.open(SOURCE).convert("RGB")
+    if image.width != image.height:
+        raise SystemExit(f"{SOURCE} must be square, got {image.size}")
+    return image
 
 
-def small_front_and_play():
-    """Front card + play triangle scaled 10% about the front-card center."""
-    fx, fy, fw, fh = FRONT["x"], FRONT["y"], FRONT["w"], FRONT["h"]
-    center = (fx + fw / 2.0, fy + fh / 2.0)
-    return _scale_rect(FRONT, center, SMALL_SCALE), tuple(
-        _scale_pt(p, center, SMALL_SCALE) for p in PLAY
+def rounded_mask(size: int, ratio: float) -> Image.Image:
+    # Drawn at 4x and reduced, for a smooth edge.
+    scale = 4
+    big = Image.new("L", (size * scale, size * scale), 0)
+    ImageDraw.Draw(big).rounded_rectangle(
+        (0, 0, size * scale - 1, size * scale - 1), radius=size * scale * ratio, fill=255
     )
+    return big.resize((size, size), Image.LANCZOS)
 
 
-def rounded_rect_d(x, y, w, h, r) -> str:
-    r = min(r, w / 2.0, h / 2.0)
-    return (
-        f"M{x + r:.3f},{y:.3f} "
-        f"H{x + w - r:.3f} "
-        f"A{r:.3f},{r:.3f} 0 0 1 {x + w:.3f},{y + r:.3f} "
-        f"V{y + h - r:.3f} "
-        f"A{r:.3f},{r:.3f} 0 0 1 {x + w - r:.3f},{y + h:.3f} "
-        f"H{x + r:.3f} "
-        f"A{r:.3f},{r:.3f} 0 0 1 {x:.3f},{y + h - r:.3f} "
-        f"V{y + r:.3f} "
-        f"A{r:.3f},{r:.3f} 0 0 1 {x + r:.3f},{y:.3f} Z"
-    )
+def circle_mask(size: int) -> Image.Image:
+    scale = 4
+    big = Image.new("L", (size * scale, size * scale), 0)
+    ImageDraw.Draw(big).ellipse((0, 0, size * scale - 1, size * scale - 1), fill=255)
+    return big.resize((size, size), Image.LANCZOS)
 
 
-def rect_d(rect) -> str:
-    return rounded_rect_d(rect["x"], rect["y"], rect["w"], rect["h"], rect["r"])
+def adaptive_layer(source: Image.Image) -> Image.Image:
+    """The artwork on the 108 dp canvas: fitted to the middle 72 dp, edge colours carried outward."""
+    side = source.width
+    pad = round(side * (LAYER_DP - FACE_DP) / FACE_DP / 2)
+    pixels = np.asarray(source)
+    extended = Image.fromarray(np.pad(pixels, ((pad, pad), (pad, pad), (0, 0)), mode="edge"))
+    # Blur the border so the repeated edge pixels read as a smooth continuation of the ground.
+    canvas = extended.filter(ImageFilter.GaussianBlur(radius=side * 0.04))
+    canvas.paste(source, (pad, pad))
+    return canvas
 
 
-def polygon_d(pts) -> str:
-    return "M" + " L".join(f"{x:.3f},{y:.3f}" for x, y in pts) + " Z"
-
-
-def sample_rounded_rect(rect, n=32):
-    x, y, w, h, r = rect["x"], rect["y"], rect["w"], rect["h"], rect["r"]
-    r = min(r, w / 2.0, h / 2.0)
-    corners = (
-        (x + w - r, y + r, -math.pi / 2, 0.0),
-        (x + w - r, y + h - r, 0.0, math.pi / 2),
-        (x + r, y + h - r, math.pi / 2, math.pi),
-        (x + r, y + r, math.pi, 3 * math.pi / 2),
-    )
-    pts = []
-    for cx, cy, a0, a1 in corners:
-        for i in range(n + 1):
-            t = a0 + (a1 - a0) * i / n
-            pts.append((cx + r * math.cos(t), cy + r * math.sin(t)))
-    return pts
-
-
-def mark_geometry(small: bool):
-    back = dict(BACK)
-    if small:
-        front, play = small_front_and_play()
-        lines = ()
-    else:
-        front, play, lines = dict(FRONT), PLAY, LINES
-    outline = sample_rounded_rect(back) + sample_rounded_rect(front)
-    xs = [p[0] for p in outline]
-    ys = [p[1] for p in outline]
-    cx = (min(xs) + max(xs)) / 2.0
-    cy = (min(ys) + max(ys)) / 2.0
-    radius = max(math.hypot(x - cx, y - cy) for x, y in outline)
-    return {
-        "back": back,
-        "front": front,
-        "play": play,
-        "lines": lines,
-        "cx": cx,
-        "cy": cy,
-        "radius": radius,
-        "small": small,
-    }
-
-
-def adaptive_scale(geom) -> float:
-    return (SAFE_RADIUS * SAFE_PAD) / geom["radius"]
-
-
-def mono_clip_d(geom) -> str:
-    """Cut the play notch through both overlapping cards."""
-    return "M0,0 H1024 V1024 H0 Z " + polygon_d(geom["play"])
-
-
-def mark_svg(geom, *, background=None, mono=False) -> str:
-    """SVG in the original 1024 viewBox. background=None means transparent."""
-    parts = [
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">',
-    ]
-    if background:
-        parts.append(f'<rect width="1024" height="1024" fill="{background}"/>')
-    if mono:
-        parts.append(_mark_paths(geom, mono=True))
-    else:
-        parts.append(
-            f'<path fill="{DARK}" fill-opacity="1" d="{rect_d(geom["back"])}"/>'
-        )
-        parts.append(f'<path fill="{WHITE}" d="{rect_d(geom["front"])}"/>')
-        parts.append(f'<path fill="{CORAL}" d="{polygon_d(geom["play"])}"/>')
-        for line in geom["lines"]:
-            parts.append(
-                f'<path fill="{CORAL}" fill-opacity="{LINE_OPACITY}" d="{rect_d(line)}"/>'
-            )
-    parts.append("</svg>")
-    return "".join(parts) + "\n"
-
-
-def vector_xml(geom, *, viewport=108.0, center=54.0, scale=None, mono=False, color=None) -> bytes:
-    """Android VectorDrawable. Color mark uses coral triangle; mono cuts a hole."""
-    if scale is None:
-        scale = adaptive_scale(geom)
-    cx, cy = geom["cx"], geom["cy"]
-    comment = (
-        "Small card-stack mark (no thread lines; front card and play triangle +10%)."
-        if geom["small"]
-        else "Large card-stack mark (thread lines, original proportions)."
-    )
-    role = (
-        "White silhouette; the play triangle is a hole so the system tint shows through."
-        if mono
-        else "Fits inside the 66dp safe zone of the 108dp adaptive canvas."
-    )
-    lines = [
-        '<?xml version="1.0" encoding="utf-8"?>',
-        '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
-        f'    android:width="{viewport:.0f}dp" android:height="{viewport:.0f}dp"',
-        f'    android:viewportWidth="{viewport:g}" android:viewportHeight="{viewport:g}">',
-        f"    <!-- {comment} {role}",
-        "         Derived from docs/assets/orbin-icon-mark"
-        + ("-small" if geom["small"] else "")
-        + ".svg. -->",
-        f'    <group android:translateX="{center:g}" android:translateY="{center:g}">',
-        f'        <group android:scaleX="{scale:.8f}" android:scaleY="{scale:.8f}">',
-        f'            <group android:translateX="{-cx:.4f}" android:translateY="{-cy:.4f}">',
-    ]
-    if mono:
-        fill = color or WHITE
-        lines.append(
-            '                <clip-path android:fillType="evenOdd"'
-        )
-        lines.append(f'                    android:pathData="{mono_clip_d(geom)}" />')
-        lines.append(
-            f'                <path android:fillColor="{fill}" android:fillAlpha="0.5"'
-        )
-        lines.append(f'                    android:pathData="{rect_d(geom["back"])}" />')
-        lines.append(
-            f'                <path android:fillColor="{fill}"'
-        )
-        lines.append(f'                    android:pathData="{rect_d(geom["front"])}" />')
-    else:
-        lines.append(
-            f'                <path android:fillColor="{DARK}"'
-        )
-        lines.append(f'                    android:pathData="{rect_d(geom["back"])}" />')
-        lines.append(
-            f'                <path android:fillColor="{WHITE}"'
-        )
-        lines.append(f'                    android:pathData="{rect_d(geom["front"])}" />')
-        lines.append(
-            f'                <path android:fillColor="{CORAL}"'
-        )
-        lines.append(f'                    android:pathData="{polygon_d(geom["play"])}" />')
-        for line in geom["lines"]:
-            lines.append(
-                f'                <path android:fillColor="{CORAL}" android:fillAlpha="0.9"'
-            )
-            lines.append(f'                    android:pathData="{rect_d(line)}" />')
-    lines.append("            </group>")
-    lines.append("        </group>")
-    lines.append("    </group>")
-    lines.append("</vector>")
-    lines.append("")
-    return ("\n".join(lines)).encode()
-
-
-def face_svg(geom, size_units=FACE, background=CORAL) -> str:
-    """Square 'visible face' (the central 72dp of the 108dp adaptive canvas)."""
-    s = adaptive_scale(geom)
-    cx, cy = geom["cx"], geom["cy"]
-    bg = f'<rect width="{size_units:g}" height="{size_units:g}" fill="{background}"/>' if background else ""
-    # 72 face is the center crop of the 108 viewport, so the mark center sits at 36,36
-    # and the scale is the same 108-space scale.
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size_units:g} {size_units:g}">'
-        f"{bg}"
-        f'<g transform="translate({size_units/2:g} {size_units/2:g}) '
-        f'scale({s:.8f}) translate({-cx:.4f} {-cy:.4f})">'
-        f"{_mark_paths(geom)}"
-        f"</g></svg>"
-    )
-
-
-def _mark_paths(geom, mono=False) -> str:
-    if mono:
-        return (
-            '<defs><clipPath id="play-notch-clip">'
-            f'<path clip-rule="evenodd" d="{mono_clip_d(geom)}"/>'
-            '</clipPath></defs><g clip-path="url(#play-notch-clip)">'
-            f'<path fill="{BLACK}" fill-opacity="0.5" d="{rect_d(geom["back"])}"/>'
-            f'<path fill="{BLACK}" d="{rect_d(geom["front"])}"/></g>'
-        )
-    chunks = [
-        f'<path fill="{DARK}" d="{rect_d(geom["back"])}"/>',
-        f'<path fill="{WHITE}" d="{rect_d(geom["front"])}"/>',
-        f'<path fill="{CORAL}" d="{polygon_d(geom["play"])}"/>',
-    ]
-    for line in geom["lines"]:
-        chunks.append(
-            f'<path fill="{CORAL}" fill-opacity="{LINE_OPACITY}" d="{rect_d(line)}"/>'
-        )
-    return "".join(chunks)
-
-
-def launch_mark_svg(geom) -> str:
-    """Coral tile keeps the white card visible on light and dark launch screens."""
-    # Use a slightly tighter pad than the adaptive safe zone so the launch
-    # logo has similar weight to the previous 80pt orbit artwork.
-    s = (512 * 0.86) / geom["radius"]
-    cx, cy = geom["cx"], geom["cy"]
-    return (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">'
-        f'<rect width="1024" height="1024" rx="225" fill="{CORAL}"/>'
-        f'<g transform="translate(512 512) scale({s:.8f}) translate({-cx:.4f} {-cy:.4f})">'
-        f"{_mark_paths(geom)}"
-        f"</g></svg>"
-    )
-
-
-def render_svg(svg: str, size: int) -> Image.Image:
-    raw = cairosvg.svg2png(
-        bytestring=svg.encode(), output_width=size, output_height=size
-    )
-    return Image.open(io.BytesIO(raw)).convert("RGBA")
-
-
-def encode_png(im: Image.Image, *, rgb=False) -> bytes:
-    if rgb:
-        if im.mode != "RGB":
-            bg = Image.new("RGB", im.size, (255, 93, 104))  # coral, in case of residual alpha
-            if im.mode == "RGBA":
-                bg.paste(im, mask=im.split()[-1])
-                im = bg
-            else:
-                im = im.convert("RGB")
-        # Guarantee no alpha channel in the file.
-        im = im.convert("RGB")
-    else:
-        im = im.convert("RGBA")
-    buf = io.BytesIO()
-    im.save(buf, format="PNG", optimize=True)
-    return buf.getvalue()
-
-
-def circle_mask(im: Image.Image) -> Image.Image:
-    m = Image.new("L", im.size, 0)
-    ImageDraw.Draw(m).ellipse((0, 0, im.size[0] - 1, im.size[1] - 1), fill=255)
-    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
-    out.paste(im, (0, 0), im if im.mode == "RGBA" else None)
-    out.putalpha(m)
-    # Preserve interior alpha of the source (round PNGs of an opaque face are fine).
-    if im.mode == "RGBA":
-        src_a = im.split()[-1]
-        out.putalpha(ImageChops_multiply(src_a, m))
-    return out
-
-
-def ImageChops_multiply(a, b):
-    from PIL import ImageChops
-
-    return ImageChops.multiply(a, b)
-
-
-def squircle_mask(im: Image.Image, radius_ratio=0.22) -> Image.Image:
-    m = Image.new("L", im.size, 0)
-    r = max(1, int(min(im.size) * radius_ratio))
-    ImageDraw.Draw(m).rounded_rectangle(
-        (0, 0, im.size[0] - 1, im.size[1] - 1), r, fill=255
-    )
-    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
-    if im.mode == "RGBA":
-        from PIL import ImageChops
-
-        out.paste(im, (0, 0), ImageChops.multiply(im.split()[-1], m))
-    else:
-        out.paste(im, (0, 0), m)
-    return out
-
-
-def _font(size):
-    for path in (
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    ):
-        try:
-            return ImageFont.truetype(path, size)
-        except OSError:
-            continue
-    return ImageFont.load_default()
-
-
-def contact_sheet() -> Image.Image:
-    """Preview both mark versions at several sizes, plus masks and monochrome."""
-    large = mark_geometry(False)
-    small = mark_geometry(True)
-    W, H = 1600, 980
-    sheet = Image.new("RGB", (W, H), "#EDEDED")
-    dr = ImageDraw.Draw(sheet)
-    title = _font(28)
-    label = _font(18)
-    caption = _font(16)
-    # Dark lower band for contrast row
-    dr.rectangle((0, 620, W, H), fill="#1C1C1E")
-
-    def paste_face(geom, px, xy, mask="squircle"):
-        im = render_svg(face_svg(geom), px * 4).resize((px, px), Image.Resampling.LANCZOS)
-        if mask == "circle":
-            im = circle_mask(im)
-        elif mask == "squircle":
-            im = squircle_mask(im)
-        sheet.paste(im, xy, im if im.mode == "RGBA" else None)
-
-    def paste_mono(geom, px, xy):
-        svg = (
-            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {FACE:g} {FACE:g}">'
-            f'<rect width="{FACE:g}" height="{FACE:g}" fill="{WHITE}"/>'
-            f'<g transform="translate({FACE/2:g} {FACE/2:g}) scale({adaptive_scale(geom):.8f}) '
-            f'translate({-geom["cx"]:.4f} {-geom["cy"]:.4f})">{_mark_paths(geom, mono=True)}</g></svg>'
-        )
-        im = squircle_mask(
-            render_svg(svg, px * 4).resize((px, px), Image.Resampling.LANCZOS), 0.22
-        )
-        sheet.paste(im, xy, im)
-
-    # Header
-    dr.text((32, 16), "Orbin card-stack icon", fill="#111", font=title)
-    dr.text(
-        (32, 52),
-        "Large (with thread lines) for 49px and up.  Small (no lines, front card + play +10%) "
-        "for 48px and under, and for the monochrome themed-icon layer.",
-        fill="#333",
-        font=caption,
-    )
-
-    rows = (
-        ("Large — thread lines, original proportions", large, 100, "#111"),
-        ("Small — no lines, front card + play triangle +10%", small, 360, "#111"),
-    )
-    for heading, geom, y, color in rows:
-        dr.text((32, y - 8), heading, fill=color, font=label)
-        paste_face(geom, 192, (32, y + 24), "squircle")
-        dr.text((32, y + 24 + 192 + 6), "192 squircle", fill=color, font=caption)
-        x = 260
-        for s in (96, 48, 24):
-            paste_face(geom, s, (x, y + 24 + (192 - s) // 2), "squircle")
-            dr.text((x, y + 24 + 192 + 6), f"{s}px", fill=color, font=caption)
-            x += s + 48
-        paste_face(geom, 160, (x, y + 24 + 16), "circle")
-        dr.text((x, y + 24 + 192 + 6), "circle mask", fill=color, font=caption)
-        x += 200
-        paste_mono(geom if geom is small else small, 160, (x, y + 24 + 16))
-        dr.text((x, y + 24 + 192 + 6), "monochrome (small)", fill=color, font=caption)
-
-    # Dark row: launch mark, notification, iOS face, themed examples
-    y = 660
-    color = "#EEE"
-    dr.text((32, y - 24), "Launch mark, notification, iOS 1024 face, 24px small vs large", fill=color, font=label)
-
-    lm = render_svg(launch_mark_svg(large), 192)
-    # Show the same launch tile on both launch-screen surfaces.
-    sheet.paste(lm, (32, y + 16), lm)
-    dr.text((32, y + 16 + 192 + 4), "LaunchMark on dark", fill=color, font=caption)
-    dr.rectangle((1120, y + 16, 1311, y + 207), fill=WHITE)
-    sheet.paste(lm, (1120, y + 16), lm)
-    dr.text((1120, y + 16 + 192 + 4), "LaunchMark on light", fill=color, font=caption)
-
-    # Notification-like 24 and 48 white silhouettes on dark
-    notif_svg_24 = vector_preview_notif(small, 96)
-    sheet.paste(notif_svg_24, (260, y + 16 + (192 - 96) // 2), notif_svg_24)
-    dr.text((260, y + 16 + 192 + 4), "notification 24 (shown 96)", fill=color, font=caption)
-
-    ios = squircle_mask(render_svg(face_svg(large), 192), 0.22)
-    sheet.paste(ios, (520, y + 16), ios)
-    dr.text((520, y + 16 + 192 + 4), "iOS / Play face (large)", fill=color, font=caption)
-
-    # 24px comparison large vs small, magnified
-    for i, (name, geom) in enumerate((("large@24", large), ("small@24  ← used", small))):
-        im = render_svg(face_svg(geom), 24)
-        mag = im.resize((96, 96), Image.Resampling.NEAREST)
-        mag = squircle_mask(mag, 0.22)
-        sheet.paste(mag, (780 + i * 160, y + 16 + 48), mag)
-        dr.text((780 + i * 160, y + 16 + 192 + 4), name, fill=color, font=caption)
-
+def preview(app_icon: Image.Image, layer: Image.Image) -> Image.Image:
+    """iOS icon, then the Android layer under circle, squircle and rounded-square masks."""
+    tile = 256
+    gap = 32
+    sheet = Image.new("RGB", (gap + 4 * (tile + gap), tile + 2 * gap), "#F2F2F7")
+    ios = app_icon.resize((tile, tile), Image.LANCZOS)
+    sheet.paste(ios, (gap, gap), rounded_mask(tile, LAUNCH_CORNER))
+    # Launchers show the middle 72 of the 108 dp layer.
+    inset = round(layer.width * (LAYER_DP - FACE_DP) / LAYER_DP / 2)
+    face = layer.crop((inset, inset, layer.width - inset, layer.height - inset)).resize((tile, tile), Image.LANCZOS)
+    masks = (circle_mask(tile), rounded_mask(tile, 0.38), rounded_mask(tile, 0.16))
+    for index, mask in enumerate(masks, start=1):
+        sheet.paste(face, (gap + index * (tile + gap), gap), mask)
     return sheet
 
 
-def vector_preview_notif(geom, size) -> Image.Image:
-    """White silhouette of the small mark, as the notification icon would look."""
-    s = adaptive_scale(geom)
-    # 24dp canvas with ~2dp padding → scale relative to radius 10
-    notif_scale = (10.0) / geom["radius"]
-    # We just preview the white mark on dark, fitted in a 24-unit box upscaled.
-    svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
-        f'<g transform="translate(12 12) scale({notif_scale:.8f}) '
-        f'translate({-geom["cx"]:.4f} {-geom["cy"]:.4f})">'
-        '<defs><clipPath id="play-notch-clip">'
-        f'<path clip-rule="evenodd" d="{mono_clip_d(geom)}"/>'
-        '</clipPath></defs><g clip-path="url(#play-notch-clip)">'
-        f'<path fill="#FFFFFF" fill-opacity="0.5" d="{rect_d(geom["back"])}"/>'
-        f'<path fill="#FFFFFF" d="{rect_d(geom["front"])}"/>'
-        f"</g></g></svg>"
-    )
-    return render_svg(svg, size)
+def outputs():
+    source = load_source()
 
+    app_icon = source.resize((1024, 1024), Image.LANCZOS)
+    yield XCASSETS / "AppIcon.appiconset/AppIcon.png", encode_png(app_icon)
 
-def assets():
-    large = mark_geometry(False)
-    small = mark_geometry(True)
+    crop = round(source.width * LAUNCH_CROP)
+    offset = (source.width - crop) // 2
+    centre = source.crop((offset, offset, offset + crop, offset + crop))
+    for name, size in LAUNCH_SIZES:
+        mark = centre.resize((size, size), Image.LANCZOS).convert("RGBA")
+        mark.putalpha(rounded_mask(size, LAUNCH_CORNER))
+        yield XCASSETS / "LaunchMark.imageset" / name, encode_png(mark)
 
-    yield Path("docs/assets/orbin-icon-mark.svg"), mark_svg(large).encode()
-    yield Path("docs/assets/orbin-icon-mark-small.svg"), mark_svg(small).encode()
-    yield Path("docs/assets/orbin-icon-favicon.svg"), face_svg(small, size_units=64).encode()
-
-    # Android adaptive vectors
-    yield RES / "drawable/ic_launcher_foreground.xml", vector_xml(large, mono=False)
-    yield RES / "drawable/ic_launcher_monochrome.xml", vector_xml(small, mono=True, color=WHITE)
-
-    # 24dp notification: white silhouette of the small mark, 2dp padding.
-    notif_scale = 10.0 / small["radius"]
-    yield (
-        ROOT / "data/src/main/res/drawable/ic_stat_notify_thread.xml",
-        vector_xml(small, viewport=24.0, center=12.0, scale=notif_scale, mono=True, color=WHITE),
-    )
-
-    # High-res faces for PNG derivatives.
-    def face_png(geom, size, rounded=False):
-        # Render the 72 face at 8x the target, then downsample.
-        master = render_svg(face_svg(geom), max(size * 8, 1024))
-        im = master.resize((size, size), Image.Resampling.LANCZOS)
-        if rounded:
-            return circle_mask(im)
-        return im
-
-    densities = (
-        ("mdpi", 48, True),   # small mark
-        ("hdpi", 72, False),
-        ("xhdpi", 96, False),
-        ("xxhdpi", 144, False),
-        ("xxxhdpi", 192, False),
-    )
-    for density, size, use_small in densities:
-        geom = small if use_small else large
-        square = face_png(geom, size, rounded=False)
-        yield RES / f"mipmap-{density}/ic_launcher.png", encode_png(square, rgb=True)
-        yield RES / f"mipmap-{density}/ic_launcher_round.png", encode_png(
-            face_png(geom, size, rounded=True), rgb=False
+    layer = adaptive_layer(source)
+    for density, factor in DENSITIES.items():
+        size = round(LAYER_DP * factor)
+        yield RES / f"drawable-{density}/ic_launcher_foreground.png", encode_png(
+            layer.resize((size, size), Image.LANCZOS)
         )
+        legacy = round(LEGACY_DP * factor)
+        square = source.resize((legacy, legacy), Image.LANCZOS)
+        yield RES / f"mipmap-{density}/ic_launcher.png", encode_png(square)
+        round_icon = square.convert("RGBA")
+        round_icon.putalpha(circle_mask(legacy))
+        yield RES / f"mipmap-{density}/ic_launcher_round.png", encode_png(round_icon)
 
-    # iOS 1024 AppIcon: large mark, opaque RGB, no alpha, not pre-rounded.
-    ios = face_png(large, 1024, rounded=False)
-    yield (
-        ROOT / "iosApp/Orbin/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
-        encode_png(ios, rgb=True),
-    )
-
-    # iOS LaunchMark: large mark on a coral tile, 80 / 160 / 240.
-    launch = launch_mark_svg(large)
-    for name, size in (
-        ("LaunchMark.png", 80),
-        ("LaunchMark@2x.png", 160),
-        ("LaunchMark@3x.png", 240),
-    ):
-        im = render_svg(launch, size * 4).resize((size, size), Image.Resampling.LANCZOS)
-        yield (
-            ROOT / "iosApp/Orbin/Assets.xcassets/LaunchMark.imageset" / name,
-            encode_png(im, rgb=False),
-        )
-
-    # Contact sheets.
-    sheet = contact_sheet()
-    buf = io.BytesIO()
-    sheet.save(buf, format="PNG", optimize=True)
-    preview_bytes = buf.getvalue()
-    yield Path("docs/assets/card-stack-icon-preview.png"), preview_bytes
-    yield Path("docs/assets/launcher-icons-after.png"), preview_bytes
+    yield ROOT / "docs/assets/launcher-icons-after.png", encode_png(preview(app_icon, layer))
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--check", action="store_true", help="fail if a committed icon is out of date")
     args = parser.parse_args()
-    mismatches = []
-    wrote = []
-    for relative, content in assets():
-        target = ROOT / relative if not relative.is_absolute() else relative
-        # assets() already yields absolute RES paths and some relative docs paths.
-        if not target.is_absolute():
-            target = ROOT / target
-        target.parent.mkdir(parents=True, exist_ok=True)
+    stale = []
+    for path, content in outputs():
         if args.check:
-            if not target.exists() or target.read_bytes() != content:
-                mismatches.append(str(target.relative_to(ROOT) if target.is_relative_to(ROOT) else target))
+            if not path.exists() or path.read_bytes() != content:
+                stale.append(path.relative_to(ROOT))
         else:
-            target.write_bytes(content)
-            wrote.append(str(target.relative_to(ROOT) if target.is_relative_to(ROOT) else target))
-    if mismatches:
-        raise SystemExit("Launcher assets need regeneration: " + ", ".join(mismatches))
-    if args.check:
-        print("Launcher assets match the card-stack mark.")
-    else:
-        print("Generated launcher assets from the card-stack mark:")
-        for w in wrote:
-            print("  ", w)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+            print(f"wrote {path.relative_to(ROOT)}")
+    if stale:
+        print("Out of date; run scripts/generate_launcher_icons.py:")
+        for path in stale:
+            print(f"  {path}")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
