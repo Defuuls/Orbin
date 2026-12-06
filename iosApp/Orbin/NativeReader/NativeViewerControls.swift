@@ -49,6 +49,9 @@ final class NativeViewerControls: ObservableObject {
         isMuted.toggle()
         NativeUiPlayback.shared.rememberMute(muted: isMuted)
         NativeUiPlayback.shared.applyAudioSession(muted: isMuted)
+        // Activate the session again under its new category: switching category under a playing
+        // video otherwise leaves the system free to pause it, which stopped a video on unmute.
+        try? AVAudioSession.sharedInstance().setActive(true)
         resumeRequest += 1
     }
 
