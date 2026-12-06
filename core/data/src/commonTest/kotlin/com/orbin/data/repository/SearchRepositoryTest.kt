@@ -60,8 +60,6 @@ class SearchRepositoryTest {
 
         override fun observeAll(): Flow<List<SavedSearchEntity>> = saved
 
-        override suspend fun getById(id: Long): SavedSearchEntity? = saved.value.firstOrNull { it.id == id }
-
         override suspend fun save(entity: SavedSearchEntity): Long {
             val id = if (entity.id == 0L) nextId++ else entity.id
             val updated = entity.copy(id = id)
@@ -73,10 +71,6 @@ class SearchRepositoryTest {
 
         override suspend fun upsertAll(entities: List<SavedSearchEntity>) {
             entities.forEach { save(it) }
-        }
-
-        override suspend fun delete(entity: SavedSearchEntity) {
-            deleteById(entity.id)
         }
 
         override suspend fun deleteById(id: Long) {

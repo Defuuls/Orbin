@@ -10,7 +10,6 @@ android {
 
 dependencies {
     api(project(":core:designsystem"))
-    implementation(project(":core:model"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

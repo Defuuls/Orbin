@@ -44,8 +44,6 @@ import com.orbin.uinext.components.NextDestination
 import com.orbin.uinext.components.NextPullToRefresh
 import com.orbin.uinext.components.ReaderBoardPicker
 import com.orbin.uinext.screens.ReaderRefreshFailure
-import com.orbin.uisync.currentFeedChrome
-import com.orbin.uisync.filterAllowed
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 

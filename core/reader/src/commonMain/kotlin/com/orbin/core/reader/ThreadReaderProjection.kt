@@ -98,6 +98,11 @@ fun ThreadPresentationIndex.readerRows(
     }
 }
 
+fun ThreadPresentationIndex.knownPostIds(): Set<Long> = rows.mapTo(mutableSetOf()) { it.post.id.value }
+
+fun ThreadPresentationIndex.unseenPostIds(seen: Set<Long>): Set<Long> =
+    knownPostIds() - seen - thread.originalPost.id.value
+
 /** Canonical file indices survive filters; a viewer must never mistake a filtered index for an original one. */
 fun ThreadPresentationIndex.visibleMediaIndices(
     settings: AppSettings,
