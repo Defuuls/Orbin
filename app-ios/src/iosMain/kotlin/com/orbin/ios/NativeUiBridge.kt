@@ -5,10 +5,6 @@
 
 package com.orbin.ios
 
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.UriHandler
-import androidx.compose.ui.window.ComposeUIViewController
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
@@ -17,8 +13,6 @@ import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.allowsSystemNetworkFeatures
 import com.orbin.domain.link.LinkPolicy
-import com.orbin.uinext.components.NextPlatform
-import com.orbin.uinext.components.NextTheme
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -38,10 +32,8 @@ import platform.UIKit.UIApplication
 import platform.UIKit.UIColor
 import platform.UIKit.UIModalPresentationFullScreen
 import platform.UIKit.UIView
-import platform.UIKit.UIViewController
 import platform.WebKit.WKWebView
 import kotlin.concurrent.AtomicReference
-import kotlin.native.ref.WeakReference
 
 /*
  * What the native SwiftUI reader uses instead of making requests of its own.
@@ -159,14 +151,14 @@ object NativeUiMedia {
         confirmed: Boolean,
         onResult: (NativeSaveResult) -> Unit,
     ) {
-        val downloads = nativeUiDownloads()
-        AppGraph.scope.launch(Dispatchers.Main) {
+        AppGraph.scope.launch(Dispatchers.IO) {
+            val downloads = nativeUiDownloads()
             val key = ThreadKey(ProviderId(providerId), BoardId(boardCode), ThreadId(threadId))
             val thread = NativeUiThreads.get(key)
             val post = thread?.allPosts?.firstOrNull { post -> post.attachments.any { it.sourceUrl == sourceUrl } }
             val file = post?.attachments?.firstOrNull { it.sourceUrl == sourceUrl }
             if (thread == null || file == null) {
-                onResult(NativeSaveResult.REFUSED)
+                withContext(Dispatchers.Main) { onResult(NativeSaveResult.REFUSED) }
                 return@launch
             }
             val settings = AppGraph.settingsStore.settings.first()
@@ -177,7 +169,7 @@ object NativeUiMedia {
                     confirmed,
                 )
             ) {
-                onResult(NativeSaveResult.NEEDS_CONFIRMATION)
+                withContext(Dispatchers.Main) { onResult(NativeSaveResult.NEEDS_CONFIRMATION) }
                 return@launch
             }
             val queued =
@@ -188,7 +180,8 @@ object NativeUiMedia {
                     privateTarget = settings.privateSavedFiles,
                     postId = post.id.value,
                 )
-            onResult(if (queued) NativeSaveResult.SAVED else NativeSaveResult.REFUSED)
+            val result = if (queued) NativeSaveResult.SAVED else NativeSaveResult.REFUSED
+            withContext(Dispatchers.Main) { onResult(result) }
         }
     }
 }
@@ -260,21 +253,38 @@ class NativeWebMPlayer internal constructor(
      * fields are -1 when unknown. Failed is 1 when the video element reported an error.
      */
     fun readState(onState: (playing: Boolean, position: Double, duration: Double, failed: Boolean) -> Unit) {
+        readPlaybackState { state -> onState(state.playing, state.position, state.duration, state.failed) }
+    }
+
+    /**
+     * Reads the current WebM video element state including [NativeWebMState.ended] (`v.ended`)
+     * so non-looping playback completion and auto-advance can be handled natively.
+     */
+    fun readPlaybackState(onState: (NativeWebMState) -> Unit) {
         if (loadFailed) {
-            onState(false, -1.0, -1.0, true)
+            onState(NativeWebMState(playing = false, position = -1.0, duration = -1.0, failed = true, ended = false))
             return
         }
         val script =
-            "(function(){var v=document.getElementById('v');if(!v)return '0,-1,-1,0';" +
+            "(function(){var v=document.getElementById('v');if(!v)return '0,-1,-1,0,0';" +
                 "var f=(window.__orbinError||v.error)?1:0;" +
-                "return (v.paused?'0':'1')+','+v.currentTime+','+(isFinite(v.duration)?v.duration:-1)+','+f})()"
+                "return (v.paused?'0':'1')+','+v.currentTime+','+(isFinite(v.duration)?v.duration:-1)+','+f+','+(v.ended?'1':'0')})()"
         (view as WKWebView).evaluateJavaScript(script) { result, _ ->
             val parts = (result as? String)?.split(',') ?: emptyList()
             val playing = parts.getOrNull(0) == "1"
             val position = parts.getOrNull(1)?.toDoubleOrNull() ?: -1.0
             val duration = parts.getOrNull(2)?.toDoubleOrNull() ?: -1.0
             val failed = parts.getOrNull(WEBM_FAILED_FIELD) == "1"
-            onState(playing, position, duration, failed)
+            val ended = parts.getOrNull(WEBM_ENDED_FIELD) == "1"
+            onState(
+                NativeWebMState(
+                    playing = playing,
+                    position = position,
+                    duration = duration,
+                    failed = failed,
+                    ended = ended,
+                ),
+            )
         }
     }
 
@@ -287,20 +297,28 @@ class NativeWebMPlayer internal constructor(
     }
 }
 
-private const val WEBM_FAILED_FIELD = 3
+/** Snapshot of a [NativeWebMPlayer] video element's state. */
+data class NativeWebMState(
+    val playing: Boolean,
+    val position: Double,
+    val duration: Double,
+    val failed: Boolean,
+    val ended: Boolean,
+)
 
-/** Opens links from the native reader by the same rule as the Compose reader's [ReaderUriHandler]. */
+private const val WEBM_FAILED_FIELD = 3
+private const val WEBM_ENDED_FIELD = 4
+
+/** Opens links from the native reader through [ReaderUriHandler]. */
 object NativeUiLinks {
     private val system =
-        object : UriHandler {
-            override fun openUri(uri: String) {
-                NSURL.URLWithString(uri)?.let {
-                    UIApplication.sharedApplication.openURL(
-                        it,
-                        options = emptyMap<Any?, Any?>(),
-                        completionHandler = null,
-                    )
-                }
+        UriOpener { uri ->
+            NSURL.URLWithString(uri)?.let {
+                UIApplication.sharedApplication.openURL(
+                    it,
+                    options = emptyMap<Any?, Any?>(),
+                    completionHandler = null,
+                )
             }
         }
 
@@ -317,25 +335,11 @@ object NativeUiLinks {
 
     private fun presentBrowser(url: String) {
         val presenter = topViewController() ?: return
-        var weakController: WeakReference<UIViewController>? = null
         val controller =
-            ComposeUIViewController {
-                val settings by AppGraph.settingsStore.settings.collectAsState(NativeUiSettings.current)
-                val palette = readerPalette(settings)
-                NextTheme(
-                    darkTheme = palette.dark,
-                    amoled = palette.amoled,
-                    palette = palette,
-                    platform = NextPlatform.IOS,
-                ) {
-                    InAppBrowserScreen(
-                        url,
-                        onClose = { weakController?.get()?.dismissViewControllerAnimated(true, completion = null) },
-                        external = system,
-                    )
-                }
-            }.apply { modalPresentationStyle = UIModalPresentationFullScreen }
-        weakController = WeakReference(controller)
+            InAppBrowserViewController(
+                initialUrl = url,
+                onOpenExternal = { current -> LinkPolicy.sanitize(current)?.let(system::openUri) },
+            ).apply { modalPresentationStyle = UIModalPresentationFullScreen }
         presenter.presentViewController(controller, animated = true, completion = null)
     }
 }
@@ -384,6 +388,8 @@ internal object NativeUiThreads {
  */
 @OptIn(ExperimentalForeignApi::class)
 object NativeUiPlayback {
+    private var sessionMuted: Boolean = true
+
     /** The playback settings in force for a board, with the session's mute choice applied. */
     fun options(
         providerId: String,
@@ -393,16 +399,16 @@ object NativeUiPlayback {
         val playback = settings.playbackPreferences.resolve(ProviderId(providerId), BoardId(boardCode))
         return NativeViewerOptions(
             autoplay = playback.autoplay,
-            startMuted = nativeViewerStartsMuted(playback.startMuted, SessionAudio.muted),
+            startMuted = nativeViewerStartsMuted(playback.startMuted, sessionMuted),
             loop = playback.loopVideos,
             autoAdvance = settings.fullscreenAutoAdvance,
             webMPageSupported = supportsWebM,
         )
     }
 
-    /** Remembers a mute choice for the rest of the session, as the Compose player does. */
+    /** Remembers a mute choice for the rest of the session. */
     fun rememberMute(muted: Boolean) {
-        SessionAudio.muted = muted
+        sessionMuted = muted
     }
 
     /**
@@ -476,7 +482,7 @@ object NativeUiPlayback {
     fun releaseSharedFile(fileUrl: String) {
         val path = NSURL.URLWithString(fileUrl)?.path ?: return
         if (path.contains("/Orbin/MediaExport/")) {
-            AppGraph.scope.launch(Dispatchers.Main) { releaseSavedMedia(path) }
+            AppGraph.scope.launch(Dispatchers.IO) { releaseSavedMedia(path) }
         }
     }
 }

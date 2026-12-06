@@ -123,12 +123,7 @@ fun Post.hasViolentLabel(): Boolean =
         attachments.any { ViolentMediaCover.matches(it.originalFileName) }
 
 /** This post with every attachment spoilered; the post itself, text and all, is unchanged. */
-fun Post.withMediaCovered(): Post =
-    if (attachments.all { it.isSpoiler }) {
-        this
-    } else {
-        copy(attachments = attachments.map { it.copy(isSpoiler = true) }.toImmutableList())
-    }
+fun Post.withMediaCovered(): Post = withGeneratedMediaCover(APP_COVER_VIOLENCE, true)
 
 private fun Post.coveredIf(
     cover: Boolean,

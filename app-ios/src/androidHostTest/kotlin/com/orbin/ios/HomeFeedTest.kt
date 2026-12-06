@@ -118,7 +118,7 @@ class HomeFeedTest {
                 2,
                 home
                     .rows()
-                    .map { it.feedRowId }
+                    .map { "${it.provider.value}:${it.thread.key.board.value}:${it.thread.key.thread.value}" }
                     .toSet()
                     .size,
             )

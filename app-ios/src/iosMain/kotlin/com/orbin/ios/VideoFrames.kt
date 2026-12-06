@@ -1,17 +1,13 @@
 package com.orbin.ios
 
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.autoreleasepool
-import kotlinx.cinterop.usePinned
+import kotlinx.cinterop.useContents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import org.jetbrains.skia.Image
 import platform.AVFoundation.AVAssetImageGenerator
 import platform.AVFoundation.AVAssetImageGeneratorSucceeded
 import platform.AVFoundation.AVURLAsset
@@ -19,30 +15,33 @@ import platform.AVFoundation.cancelLoading
 import platform.AVFoundation.valueWithCMTime
 import platform.CoreGraphics.CGSizeMake
 import platform.CoreMedia.CMTimeMakeWithSeconds
-import platform.Foundation.NSData
 import platform.Foundation.NSLock
 import platform.Foundation.NSURL
 import platform.Foundation.NSValue
 import platform.UIKit.UIImage
-import platform.UIKit.UIImageJPEGRepresentation
-import platform.posix.memcpy
 
 /** One asynchronous native extraction; cancellation must stop its asset's outstanding loads. */
 internal interface VideoFrameExtraction {
-    fun start(completion: (Result<ImageBitmap?>) -> Unit)
+    fun start(completion: (Result<UIImage?>) -> Unit)
 
     fun cancel()
 }
 
 /** Videos' first frames, decoded once and kept for the session, newest kept when full. */
 internal object VideoFrames {
-    private val frames = LinkedHashMap<String, ImageBitmap>()
+    private val frames = LinkedHashMap<String, UIImage>()
     private val framesMutex = NSLock()
     private var generation = 0L
 
+    @OptIn(ExperimentalForeignApi::class)
     fun usageBytes(): Long =
         framesMutex.withLock {
-            frames.values.sumOf { it.width.toLong() * it.height * RGBA_BYTES_PER_PIXEL }
+            frames.values.sumOf { image ->
+                val scale = image.scale
+                image.size.useContents {
+                    (width * scale).toLong() * (height * scale).toLong() * RGBA_BYTES_PER_PIXEL
+                }
+            }
         }
 
     fun clear() =
@@ -51,13 +50,13 @@ internal object VideoFrames {
             frames.clear()
         }
 
-    fun cached(url: String): ImageBitmap? = framesMutex.withLock { frames[url] }
+    fun cached(url: String): UIImage? = framesMutex.withLock { frames[url] }
 
     /** The frame for [url], or null if it can't be read (a broken file, no network). */
     suspend fun load(
         url: String,
         createExtraction: (String) -> VideoFrameExtraction? = ::nativeFrameExtraction,
-    ): ImageBitmap? {
+    ): UIImage? {
         framesMutex.withLock { frames[url] }?.let { return it }
         return iosVideoLoadGate.withPermit {
             val requestedGeneration = framesMutex.withLock { generation }
@@ -77,7 +76,7 @@ internal object VideoFrames {
         }
     }
 
-    private suspend fun decode(extraction: VideoFrameExtraction): ImageBitmap? {
+    private suspend fun decode(extraction: VideoFrameExtraction): UIImage? {
         val requestLock = NSLock()
         var closed = false
 
@@ -120,7 +119,7 @@ private fun nativeFrameExtraction(url: String): VideoFrameExtraction? =
                 maximumSize = CGSizeMake(MAX_EDGE, MAX_EDGE)
             }
         object : VideoFrameExtraction {
-            override fun start(completion: (Result<ImageBitmap?>) -> Unit) {
+            override fun start(completion: (Result<UIImage?>) -> Unit) {
                 autoreleasepool {
                     val time = CMTimeMakeWithSeconds(FIRST_FRAME_SECONDS, preferredTimescale = TIMESCALE)
                     generator.generateCGImagesAsynchronouslyForTimes(
@@ -132,11 +131,7 @@ private fun nativeFrameExtraction(url: String): VideoFrameExtraction? =
                                     if (result != AVAssetImageGeneratorSucceeded || cgImage == null) {
                                         null
                                     } else {
-                                        // AVFoundation lends this image only until the callback returns.
-                                        // Convert it here without releasing its borrowed reference.
-                                        UIImageJPEGRepresentation(UIImage.imageWithCGImage(cgImage), JPEG_QUALITY)
-                                            ?.toByteArray()
-                                            ?.let { Image.makeFromEncoded(it).toComposeImageBitmap() }
+                                        UIImage.imageWithCGImage(cgImage)
                                     }
                                 }
                             },
@@ -157,15 +152,6 @@ private fun nativeFrameExtraction(url: String): VideoFrameExtraction? =
 private const val MAX_EDGE = 720.0
 private const val FIRST_FRAME_SECONDS = 0.1
 private const val TIMESCALE = 600
-private const val JPEG_QUALITY = 0.85
-
-@OptIn(ExperimentalForeignApi::class)
-private fun NSData.toByteArray(): ByteArray {
-    val size = length.toInt()
-    val bytes = ByteArray(size)
-    if (size > 0) bytes.usePinned { memcpy(it.addressOf(0), this.bytes, length) }
-    return bytes
-}
 
 /** WebM, which AVFoundation can't open. */
 internal fun isWebMUrl(url: String): Boolean = url.substringBefore('?').endsWith(".webm", ignoreCase = true)

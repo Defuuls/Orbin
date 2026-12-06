@@ -18,7 +18,18 @@ struct OrbinRemoteImage<Content: View>: View {
     var maxPixelSize: Int = 1600
     @ViewBuilder let content: (OrbinImagePhase) -> Content
 
-    @StateObject private var loader = OrbinImageLoader()
+    @StateObject private var loader: OrbinImageLoader
+
+    init(
+        url: URL,
+        maxPixelSize: Int = 1600,
+        @ViewBuilder content: @escaping (OrbinImagePhase) -> Content
+    ) {
+        self.url = url
+        self.maxPixelSize = maxPixelSize
+        self.content = content
+        _loader = StateObject(wrappedValue: OrbinImageLoader(url: url, maxPixelSize: maxPixelSize))
+    }
 
     var body: some View {
         let phase: OrbinImagePhase = {
@@ -70,6 +81,7 @@ final class OrbinImageLoader: ObservableObject {
 
     private final class InFlight {
         var task: NativeUiTask?
+        var isCancelled = false
         var waiters: [UUID: (UIImage?) -> Void] = [:]
     }
 
@@ -78,6 +90,16 @@ final class OrbinImageLoader: ObservableObject {
 
     private var waiterId: UUID?
     private var currentKey: RequestKey?
+    private var cachedImageRef: UIImage?
+
+    init(url: URL? = nil, maxPixelSize: Int = 1600) {
+        if let url, let cached = Self.cachedImage(for: url, maxPixelSize: maxPixelSize) {
+            self.loadedURL = url
+            self.currentKey = RequestKey(url: url, maxPixelSize: maxPixelSize)
+            self.cachedImageRef = cached
+            self.phase = .success(Image(uiImage: cached))
+        }
+    }
 
     static func cachedImage(for url: URL, maxPixelSize: Int) -> UIImage? {
         cache.object(forKey: cacheKey(for: url, maxPixelSize: maxPixelSize))
@@ -93,11 +115,16 @@ final class OrbinImageLoader: ObservableObject {
         cancel()
         currentKey = key
         if let cached = Self.cachedImage(for: url, maxPixelSize: maxPixelSize) {
+            if case .success = phase, loadedURL == url, cachedImageRef === cached {
+                return
+            }
             loadedURL = url
+            cachedImageRef = cached
             phase = .success(Image(uiImage: cached))
             return
         }
         loadedURL = nil
+        cachedImageRef = nil
         phase = .empty
         let id = UUID()
         waiterId = id
@@ -117,8 +144,10 @@ final class OrbinImageLoader: ObservableObject {
             guard let self, self.currentKey == key else { return }
             if let image {
                 self.loadedURL = url
+                self.cachedImageRef = image
                 self.phase = .success(Image(uiImage: image))
             } else {
+                self.cachedImageRef = nil
                 self.phase = .failure
             }
         }
@@ -129,7 +158,12 @@ final class OrbinImageLoader: ObservableObject {
             guard let data else {
                 DispatchQueue.main.async {
                     Self.inFlightLock.lock()
-                    let waiters = Self.inFlight.removeValue(forKey: key)?.waiters.values
+                    let waiters: Dictionary<UUID, (UIImage?) -> Void>.Values?
+                    if Self.inFlight[key] === entry {
+                        waiters = Self.inFlight.removeValue(forKey: key)?.waiters.values
+                    } else {
+                        waiters = nil
+                    }
                     Self.inFlightLock.unlock()
                     waiters?.forEach { $0(nil) }
                 }
@@ -147,15 +181,26 @@ final class OrbinImageLoader: ObservableObject {
                         )
                     }
                     Self.inFlightLock.lock()
-                    let waiters = Self.inFlight.removeValue(forKey: key)?.waiters.values
+                    let waiters: Dictionary<UUID, (UIImage?) -> Void>.Values?
+                    if Self.inFlight[key] === entry {
+                        waiters = Self.inFlight.removeValue(forKey: key)?.waiters.values
+                    } else {
+                        waiters = nil
+                    }
                     Self.inFlightLock.unlock()
                     waiters?.forEach { $0(ready) }
                 }
             }
         }
         Self.inFlightLock.lock()
-        entry.task = task
+        let shouldCancel = entry.isCancelled
+        if !shouldCancel {
+            entry.task = task
+        }
         Self.inFlightLock.unlock()
+        if shouldCancel {
+            task.cancel()
+        }
     }
 
     private static func decodeAndDownsample(data: Data, maxPixelSize: Int) -> UIImage? {
@@ -184,6 +229,7 @@ final class OrbinImageLoader: ObservableObject {
         if let key = currentKey, let id = waiterId, let entry = Self.inFlight[key] {
             entry.waiters.removeValue(forKey: id)
             if entry.waiters.isEmpty {
+                entry.isCancelled = true
                 let task = entry.task
                 Self.inFlight.removeValue(forKey: key)
                 Self.inFlightLock.unlock()

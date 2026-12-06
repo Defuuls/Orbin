@@ -3,17 +3,20 @@
 package com.orbin.ios
 
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication
+import platform.Foundation.NSFileProtectionKey
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSURL
-import platform.posix.memcpy
+import platform.Foundation.NSUUID
+import platform.Foundation.NSUserDomainMask
 
 internal const val PLAYBACK_FAILED_MESSAGE =
     "This video couldn't be loaded. Check your connection, then retry, or save the file to play it."
@@ -58,6 +61,7 @@ internal suspend fun holdConvertedPlayback(
             }
         val source = localPath?.let { ownedLocalCopy(it) } ?: error("No local copy")
         if (source != localPath) staged = source
+        onUpdate(NativePlaybackState(null, NativePlaybackState.UNKNOWN_PROGRESS, false, engine))
         converted = convertWebMForPhotos(source)
         onUpdate(NativePlaybackState.ready(savedMediaFileUrl(converted), engine))
         awaitCancellation()
@@ -95,15 +99,24 @@ private fun isStagedExportPath(path: String): Boolean {
 }
 
 private suspend fun stageIntoExport(source: String): String =
-    stageFetchedMedia(readLocalFile(source), stagedMediaName(source.substringAfterLast('/')))
-
-private fun readLocalFile(path: String): ByteArray {
-    val data = checkNotNull(NSFileManager.defaultManager.contentsAtPath(path)) { "Unreadable file" }
-    val size = data.length.toInt()
-    val bytes = ByteArray(size)
-    if (size > 0) bytes.usePinned { memcpy(it.addressOf(0), data.bytes, data.length) }
-    return bytes
-}
+    withContext(Dispatchers.Default) {
+        val manager = NSFileManager.defaultManager
+        val support = manager.URLForDirectory(NSApplicationSupportDirectory, NSUserDomainMask, null, true, null)
+        val directory = checkNotNull(support?.path) + "/Orbin/MediaExport/${NSUUID().UUIDString}"
+        val destination = "$directory/${stagedMediaName(source.substringAfterLast('/'))}"
+        val protection =
+            mapOf<Any?, Any?>(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication)
+        check(manager.createDirectoryAtPath(directory, true, protection, null)) { "Could not stage media" }
+        var published = false
+        try {
+            check(manager.copyItemAtPath(source, toPath = destination, error = null)) { "Could not copy media" }
+            manager.setAttributes(protection, destination, null)
+            published = true
+            destination
+        } finally {
+            if (!published) manager.removeItemAtPath(directory, null)
+        }
+    }
 
 private fun releaseConvertedOutput(path: String) {
     if (path.endsWith("/converted.mp4") && path.contains("/Orbin/MediaExport/")) {

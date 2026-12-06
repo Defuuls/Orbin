@@ -12,11 +12,19 @@ final class OrbinAppDelegate: UIResponder, UIApplicationDelegate {
         // Encrypted DNS must be in place before any HTTP client is built. The applicator is
         // registered first, then the default resolver (Cloudflare, encryption required) is
         // applied; AppGraph later applies the saved resolver when settings load.
-        // registerBackgroundRefresh can itself initialize AppGraph, so it comes last.
         installEncryptedDns()
         OrbinCloudSync.shared.install()
         OrbinMediaConverter.shared.install()
+    }
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        // registerBackgroundRefresh can itself initialize AppGraph, so it runs after launch
+        // once encrypted DNS is already installed.
         BackgroundRefreshKt.registerBackgroundRefresh()
+        return true
     }
 
     func application(
@@ -101,14 +109,19 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
     private func nativeRoot(in scene: UIWindowScene) -> UIViewController {
         let lock = lockModel ?? AppLockModel()
         lockModel = lock
-        installLockWindow(in: scene, lock: lock)
-        return UIHostingController(rootView: LockedNativeRoot(lock: lock))
+        let rootHost = UIHostingController(rootView: LockedNativeRoot(isCovered: lock.covered))
+        installLockWindow(in: scene, lock: lock, rootHost: rootHost)
+        return rootHost
     }
 
     /// The lock cover lives in its own window above the reader's. Drawn inside the reader's root,
     /// it would sit under whatever the native reader presents over itself (the media viewer,
     /// sheets, the in-app browser), leaving those visible while locked and in the app switcher.
-    private func installLockWindow(in scene: UIWindowScene, lock: AppLockModel) {
+    private func installLockWindow(
+        in scene: UIWindowScene,
+        lock: AppLockModel,
+        rootHost: UIHostingController<LockedNativeRoot>
+    ) {
         guard lockWindow == nil else { return }
         let cover = UIWindow(windowScene: scene)
         cover.windowLevel = .alert + 1
@@ -118,13 +131,14 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         // Shown without becoming key, so presentation still finds the reader's window.
         cover.isHidden = !lock.covered
         lockWindow = cover
-        lockObservation = lock.objectWillChange.sink { [weak self, weak lock] _ in
-            // objectWillChange fires before the new value is stored.
-            DispatchQueue.main.async {
-                guard let self, let lock else { return }
-                self.lockWindow?.isHidden = !lock.covered
+        lockObservation = lock.$locked
+            .combineLatest(lock.$obscured)
+            .map { !($0 || $1) }
+            .removeDuplicates()
+            .sink { [weak self, weak rootHost] isHidden in
+                self?.lockWindow?.isHidden = isHidden
+                rootHost?.rootView = LockedNativeRoot(isCovered: !isHidden)
             }
-        }
     }
 
     func windowScene(
@@ -140,12 +154,12 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
 /// window (see `installLockWindow`); while it is up, the reader also takes no taps and is hidden
 /// from VoiceOver, so nothing underneath can be reached.
 private struct LockedNativeRoot: View {
-    @ObservedObject var lock: AppLockModel
+    let isCovered: Bool
 
     var body: some View {
         NativeRootView()
-            .accessibilityHidden(lock.covered)
-            .allowsHitTesting(!lock.covered)
+            .accessibilityHidden(isCovered)
+            .allowsHitTesting(!isCovered)
     }
 }
 

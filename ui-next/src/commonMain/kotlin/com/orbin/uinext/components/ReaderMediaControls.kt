@@ -37,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -251,15 +252,25 @@ private fun MediaTimeBar(
     modifier: Modifier = Modifier,
 ) {
     val accent = ReaderDarkColors.accent
+    val safeFraction = if (fraction.isFinite()) fraction.coerceIn(0f, 1f) else 0f
+    val safeBuffered = (if (bufferedFraction.isFinite()) bufferedFraction else 0f).coerceIn(safeFraction, 1f)
     var dragging by remember { mutableStateOf(false) }
     val seek by rememberUpdatedState(onSeek)
     val scrubbing by rememberUpdatedState(onScrubbingChange)
+    DisposableEffect(enabled) {
+        onDispose {
+            if (dragging) {
+                dragging = false
+                scrubbing(false)
+            }
+        }
+    }
     Canvas(
         modifier
             .height(48.dp)
             .testTag(ReaderMediaControlsTags.TIME_BAR)
             .semantics {
-                progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                progressBarRangeInfo = ProgressBarRangeInfo(safeFraction, 0f..1f)
                 if (enabled) {
                     setProgress { value ->
                         seek(value.coerceIn(0f, 1f).toDouble())
@@ -275,25 +286,36 @@ private fun MediaTimeBar(
                 }
             }.pointerInput(enabled) {
                 if (enabled) {
-                    detectDragGestures(
-                        onDragStart = { at ->
-                            dragging = true
-                            scrubbing(true)
+                    try {
+                        detectDragGestures(
+                            onDragStart = { at ->
+                                dragging = true
+                                scrubbing(true)
+                                val inset = 8.dp.toPx()
+                                seek(mediaSeekFraction(at.x, size.width.toFloat(), inset))
+                            },
+                            onDragEnd = {
+                                if (dragging) {
+                                    dragging = false
+                                    scrubbing(false)
+                                }
+                            },
+                            onDragCancel = {
+                                if (dragging) {
+                                    dragging = false
+                                    scrubbing(false)
+                                }
+                            },
+                        ) { change, _ ->
+                            change.consume()
                             val inset = 8.dp.toPx()
-                            seek(mediaSeekFraction(at.x, size.width.toFloat(), inset))
-                        },
-                        onDragEnd = {
+                            seek(mediaSeekFraction(change.position.x, size.width.toFloat(), inset))
+                        }
+                    } finally {
+                        if (dragging) {
                             dragging = false
                             scrubbing(false)
-                        },
-                        onDragCancel = {
-                            dragging = false
-                            scrubbing(false)
-                        },
-                    ) { change, _ ->
-                        change.consume()
-                        val inset = 8.dp.toPx()
-                        seek(mediaSeekFraction(change.position.x, size.width.toFloat(), inset))
+                        }
                     }
                 }
             },
@@ -306,11 +328,17 @@ private fun MediaTimeBar(
         drawLine(
             Color(0xCCFFFFFF),
             start,
-            Offset(inset + width * bufferedFraction.coerceIn(fraction, 1f), y),
+            Offset(inset + width * safeBuffered, y),
             4.dp.toPx(),
         )
-        drawLine(accent, start, Offset(inset + width * fraction.coerceIn(0f, 1f), y), 4.dp.toPx())
-        if (enabled) drawCircle(Color.White, (if (dragging) 8.dp else 6.dp).toPx(), Offset(inset + width * fraction, y))
+        drawLine(accent, start, Offset(inset + width * safeFraction, y), 4.dp.toPx())
+        if (enabled) {
+            drawCircle(
+                Color.White,
+                (if (dragging) 8.dp else 6.dp).toPx(),
+                Offset(inset + width * safeFraction, y),
+            )
+        }
     }
 }
 

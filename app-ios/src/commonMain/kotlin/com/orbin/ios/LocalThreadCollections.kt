@@ -2,8 +2,6 @@ package com.orbin.ios
 
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.Bookmark
-import com.orbin.core.model.ProviderId
-import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadAvailability
 import com.orbin.core.model.ThreadKey
 import com.orbin.domain.bookmarks.BookmarkStatusRefresher
@@ -112,7 +110,7 @@ internal class LocalThreadCollections(
 
     fun watched(key: ThreadKey): Flow<Boolean> = bookmarks.observeBookmark(key).map { it?.isWatched == true }
 
-    fun toggleWatch(thread: Thread) {
+    fun toggleWatch(thread: com.orbin.core.model.Thread) {
         Haptics.light()
         scope.launch {
             mutations.withLock {
@@ -129,7 +127,7 @@ internal class LocalThreadCollections(
     }
 
     /** Watching keeps its saved record; turn watching off before removing the bookmark. */
-    fun toggleSaved(thread: Thread) {
+    fun toggleSaved(thread: com.orbin.core.model.Thread) {
         Haptics.light()
         scope.launch {
             mutations.withLock {
@@ -206,19 +204,3 @@ internal class LocalThreadCollections(
             latestReplyCount = thread.stats.replyCount,
         )
 }
-
-internal fun Browser.siteName(id: ProviderId): String = sites.firstOrNull { it.id == id }?.name ?: id.value
-
-internal fun Browser.saved(key: ThreadKey): Flow<Boolean> = collections.saved(key)
-
-internal fun Browser.watched(key: ThreadKey): Flow<Boolean> = collections.watched(key)
-
-internal fun Browser.toggleWatch(thread: Thread) = collections.toggleWatch(thread)
-
-internal fun Browser.toggleSaved(thread: Thread) = collections.toggleSaved(thread)
-
-internal fun Browser.toggleFeedSaved(feed: FeedThread) = collections.toggleFeedSaved(feed)
-
-internal fun Browser.toggleFeedWatch(feed: FeedThread) = collections.toggleFeedWatch(feed)
-
-internal fun Browser.watchFeed(feed: FeedThread) = collections.watchFeed(feed)

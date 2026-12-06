@@ -37,7 +37,7 @@ class MediaResponseCacheInterceptor(
             return chain.proceed(request)
         }
         val key = cacheKey(request)
-        val release = acquire(key, chain)
+        val lease = acquire(key, chain)
         var releaseWithBody = false
         try {
             if (!request.cacheControl.noCache) {
@@ -61,7 +61,7 @@ class MediaResponseCacheInterceptor(
                     .build()
             }
             val response = chain.proceed(request)
-            if (!canStore(response)) return response
+            if (!lease.canWrite || !canStore(response)) return response
             val control = response.cacheControl
             val lifetime = if (control.maxAgeSeconds >= 0) control.maxAgeSeconds.toLong() else DEFAULT_AGE_SECONDS
             val age = response.header("Age")?.toLongOrNull()?.coerceAtLeast(0) ?: 0L
@@ -76,9 +76,9 @@ class MediaResponseCacheInterceptor(
                         response.header("Content-Range"),
                     )
                 } ?: return response
-            return capture(response, writer, release).also { releaseWithBody = true }
+            return capture(response, writer, lease.release).also { releaseWithBody = true }
         } finally {
-            if (!releaseWithBody) release()
+            if (!releaseWithBody) lease.release()
         }
     }
 
@@ -100,9 +100,9 @@ class MediaResponseCacheInterceptor(
             response.body.contentLength() <= MAX_ENTRY_BYTES &&
             response.headers("Set-Cookie").isEmpty() &&
             validRange(response) &&
-            response.header("Vary")?.split(',')?.none {
+            response.headers("Vary").flatMap { it.split(',') }.none {
                 it.trim() == "*" || it.trim().lowercase() in TRANSIENT_HEADERS
-            } != false
+            }
 
     private fun validRange(response: Response): Boolean {
         if (response.code != HTTP_PARTIAL) return true
@@ -228,18 +228,24 @@ class MediaResponseCacheInterceptor(
             ).build()
     }
 
+    private class FlightLease(
+        val canWrite: Boolean,
+        val release: () -> Unit,
+    )
+
     private fun acquire(
         key: String,
         chain: Interceptor.Chain,
-    ): () -> Unit {
+    ): FlightLease {
         val flight = synchronized(flights) { flights.getOrPut(key) { Flight() }.also { it.references++ } }
         var acquired = false
         try {
             val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(FLIGHT_WAIT_MILLIS)
             while (!flight.permit.tryAcquire(FLIGHT_POLL_MILLIS, TimeUnit.MILLISECONDS)) {
                 if (chain.call().isCanceled()) throw IOException("Canceled")
-                // A paused player can retain its response body; it must not stall another player.
-                if (System.nanoTime() >= deadline) return {}
+                // A paused player can retain its response body; it must not stall another player,
+                // but it must not race into cache.start() without holding the single-flight permit.
+                if (System.nanoTime() >= deadline) return FlightLease(canWrite = false, release = {})
             }
             acquired = true
         } catch (interrupted: InterruptedException) {
@@ -249,12 +255,15 @@ class MediaResponseCacheInterceptor(
             if (!acquired) dropReference(key, flight)
         }
         val released = AtomicBoolean(false)
-        return {
-            if (released.compareAndSet(false, true)) {
-                flight.permit.release()
-                dropReference(key, flight)
-            }
-        }
+        return FlightLease(
+            canWrite = true,
+            release = {
+                if (released.compareAndSet(false, true)) {
+                    flight.permit.release()
+                    dropReference(key, flight)
+                }
+            },
+        )
     }
 
     private fun dropReference(

@@ -18,11 +18,6 @@ import com.orbin.data.database.dao.DownloadDao
 import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.SettingsRepository
 import com.orbin.domain.repository.ThreadMemoryRepository
-import com.orbin.uinext.screens.OFF_LABEL
-import com.orbin.uinext.screens.ON_LABEL
-import com.orbin.uinext.screens.SettingFilterRule
-import com.orbin.uinext.screens.SettingItem
-import com.orbin.uinext.screens.SettingKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
@@ -600,3 +595,40 @@ internal const val STRICT_DNS_HINT =
 internal const val OPEN_LINKS_IN_APP_HINT =
     "Pages open in Orbin's own browser. It uses the device's DNS, not encrypted DNS, and keeps sites' logins " +
         "until you clear local activity."
+
+internal data class SettingItem(
+    val id: String,
+    val label: String,
+    val value: String,
+    val kind: SettingKind = SettingKind.TOGGLE,
+    val options: List<String> = emptyList(),
+    val selected: Int = -1,
+    val text: String = "",
+    val hint: String? = null,
+    val destructive: Boolean = false,
+    /** Secret values are never included in search or pre-filled by the platform host. */
+    val secret: Boolean = false,
+    val copyable: Boolean = false,
+    /** Boolean state stays independent of the displayed, possibly localized value. */
+    val checked: Boolean? = null,
+    val filterRules: List<SettingFilterRule>? = null,
+)
+
+/** Plain presentation data; platform adapters map these rules to their persisted domain models. */
+internal data class SettingFilterRule(
+    val kind: String = "TEXT",
+    val pattern: String,
+    val regex: Boolean = false,
+    val action: String = "HIDE",
+)
+
+internal enum class SettingKind {
+    TOGGLE,
+    CHOICE,
+    TEXT,
+    ACTION,
+    INFO,
+}
+
+internal const val ON_LABEL = "On"
+internal const val OFF_LABEL = "Off"

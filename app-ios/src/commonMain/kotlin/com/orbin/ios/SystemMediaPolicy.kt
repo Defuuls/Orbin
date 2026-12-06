@@ -1,23 +1,10 @@
 package com.orbin.ios
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.DohProvider
 import com.orbin.core.model.allowsSystemNetworkFeatures
 import com.orbin.data.settings.EncryptedDnsRequest
 import com.orbin.data.settings.encryptedDnsRequest
-import com.orbin.uinext.components.reader
-import com.orbin.uinext.tokens.OrbinType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -80,29 +67,6 @@ internal fun needsNoNameLookup(url: String): Boolean {
 }
 
 private val LOOKUP_FREE_SCHEMES = listOf("file:", "data:")
-
-/** Recomposes the caller when the reader changes the setting while a player is on screen. */
-@Composable
-internal fun systemLoadPermitted(url: String): Boolean {
-    val allowed by SystemMediaPolicy.streamingAllowed.collectAsState()
-    return permitsSystemLoad(url, allowed)
-}
-
-/**
- * The players' own last line of defence: shown if one is ever handed a remote address under
- * strict encrypted DNS. Callers go through [SystemPlayable], so a reader should not meet it.
- */
-@Composable
-internal fun StreamingBlockedNotice(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Text(
-            STREAMING_BLOCKED_MESSAGE,
-            style = OrbinType.body,
-            color = reader.ink,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
 
 internal const val STREAMING_BLOCKED_MESSAGE =
     "This video can't be streamed while Strict encrypted DNS is on, because iOS plays video with " +

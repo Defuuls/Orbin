@@ -47,7 +47,6 @@ struct NativeMediaViewer: View {
     let threadId: Int64
     let onDismiss: () -> Void
 
-    @Environment(\.dismiss) private var dismiss
     @State private var currentIndex: Int
     @StateObject private var controls: NativeViewerControls
     @State private var isDownloading: Bool = false
@@ -65,6 +64,8 @@ struct NativeMediaViewer: View {
     @State private var confirmingSave = false
     @State private var showChrome: Bool = true
     @State private var isZoomed: Bool = false
+    @State private var shareButtonFrame: CGRect = .zero
+    @State private var viewerWidth: CGFloat = 0
 
     init(
         items: [NativeMediaItem],
@@ -85,24 +86,6 @@ struct NativeMediaViewer: View {
         _controls = StateObject(wrappedValue: NativeViewerControls(providerId: providerId, boardCode: boardCode))
     }
 
-    init(
-        url: URL,
-        isVideo: Bool,
-        providerId: String,
-        boardCode: String,
-        threadId: Int64,
-        onDismiss: @escaping () -> Void
-    ) {
-        self.init(
-            items: [NativeMediaItem(id: url.absoluteString, url: url, isVideo: isVideo)],
-            initialIndex: 0,
-            providerId: providerId,
-            boardCode: boardCode,
-            threadId: threadId,
-            onDismiss: onDismiss
-        )
-    }
-
     private var currentItem: NativeMediaItem? {
         guard currentIndex >= 0 && currentIndex < items.count else { return items.first }
         return items[currentIndex]
@@ -110,7 +93,6 @@ struct NativeMediaViewer: View {
 
     private func dismissViewer() {
         onDismiss()
-        dismiss()
     }
 
     var body: some View {
@@ -124,17 +106,15 @@ struct NativeMediaViewer: View {
                     isScrollEnabled: !isZoomed && !isScrubbing,
                     controls: controls,
                     onZoomChanged: { zoomed in isZoomed = zoomed },
+                    onToggleChrome: {
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            showChrome.toggle()
+                        }
+                    },
                     onSave: { downloadMedia() },
-                    onShare: { shareMedia() },
                     onDismiss: dismissViewer
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        showChrome.toggle()
-                    }
-                }
             }
 
             topBar
@@ -146,7 +126,7 @@ struct NativeMediaViewer: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
-                        .background(Capsule().fill(.ultraThinMaterial))
+                        .background(Capsule().fill(Color.black.opacity(0.55)))
                         .padding(.top, 64)
                     Spacer()
                 }
@@ -154,6 +134,13 @@ struct NativeMediaViewer: View {
                 .allowsHitTesting(false)
             }
         }
+        .background(
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { viewerWidth = geo.size.width }
+                    .onChange(of: geo.size.width) { viewerWidth = $0 }
+            }
+        )
         .alert("Save to Photos?", isPresented: $confirmingSave) {
             Button("Save") { requestSave(confirmed: true) }
             Button("Cancel", role: .cancel) {}
@@ -164,16 +151,17 @@ struct NativeMediaViewer: View {
         .simultaneousGesture(viewerDrag)
         .overlay(alignment: .bottom) {
             if showChrome, currentItem?.isVideo == true {
-                NativeViewerTransportBar(controls: controls)
+                NativeViewerTransportBar(controls: controls, progress: controls.progress)
                     .transition(.opacity)
             }
         }
         .background(keyboardShortcuts)
         .onChange(of: currentIndex) { _ in
             isZoomed = false
-            controls.position = 0
-            controls.duration = 0
+            controls.progress.position = 0
+            controls.progress.duration = 0
             controls.isPlaying = false
+            controls.playRequested = controls.options.autoplay
         }
         .onChange(of: scenePhase) { phase in
             controls.suspended = phase != .active || coveredByLock
@@ -185,6 +173,9 @@ struct NativeMediaViewer: View {
         }
         .onAppear {
             NativeUiPlayback.shared.applyAudioSession(muted: controls.isMuted)
+            if !controls.isMuted {
+                try? AVAudioSession.sharedInstance().setActive(true)
+            }
             lockObservation = NativeUiPlayback.shared.observeCovered { covered in
                 coveredByLock = covered.boolValue
                 controls.suspended = covered.boolValue || scenePhase != .active
@@ -227,17 +218,18 @@ struct NativeMediaViewer: View {
                 guard !isZoomed else { return }
                 switch dragKind(value.translation) {
                 case .scrub:
+                    if value.startLocation.x <= 44 && value.translation.width > 0 { break }
                     if !isScrubbing {
                         isScrubbing = true
-                        scrubStart = controls.position
+                        scrubStart = controls.progress.position
                     }
                     let target = NativeViewerPlaybackKt.nativeViewerScrubTarget(
                         startSeconds: scrubStart,
                         dx: Float(value.translation.width),
-                        width: Float(UIScreen.main.bounds.width),
-                        durationSeconds: controls.duration
+                        width: Float(max(viewerWidth, 1)),
+                        durationSeconds: controls.progress.duration
                     )
-                    controls.position = target
+                    controls.progress.position = target
                     controls.seek(to: target)
                 case .close:
                     closeDragOffset = max(0, value.translation.height)
@@ -255,7 +247,7 @@ struct NativeMediaViewer: View {
                         velocityY: Float(value.predictedEndTranslation.height - value.translation.height) * 4
                     )
                     if commits {
-                        onDismiss()
+                        dismissViewer()
                     } else {
                         withAnimation(.spring()) { closeDragOffset = 0 }
                     }
@@ -282,7 +274,7 @@ struct NativeMediaViewer: View {
                 .keyboardShortcut(.rightArrow, modifiers: [])
             Button("Previous File") { step(-1) }
                 .keyboardShortcut(.leftArrow, modifiers: [])
-            Button("Close Viewer", action: onDismiss)
+            Button("Close Viewer", action: dismissViewer)
                 .keyboardShortcut(.escape, modifiers: [])
         }
         .opacity(0)
@@ -305,7 +297,7 @@ struct NativeMediaViewer: View {
                     .font(.headline)
                     .foregroundStyle(.white)
                     .frame(minWidth: 44, minHeight: 44)
-                    .background(Circle().fill(.ultraThinMaterial))
+                    .background(Circle().fill(Color.black.opacity(0.55)))
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("Close")
@@ -318,7 +310,7 @@ struct NativeMediaViewer: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
-                        .background(Capsule().fill(.ultraThinMaterial))
+                        .background(Capsule().fill(Color.black.opacity(0.55)))
                         .accessibilityLabel("Item \(currentIndex + 1) of \(items.count)")
                 }
 
@@ -332,7 +324,7 @@ struct NativeMediaViewer: View {
                         .font(.headline)
                         .foregroundStyle(.white)
                         .frame(minWidth: 44, minHeight: 44)
-                        .background(Circle().fill(.ultraThinMaterial))
+                        .background(Circle().fill(Color.black.opacity(0.55)))
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel(controls.isMuted ? "Unmute" : "Mute")
@@ -346,9 +338,16 @@ struct NativeMediaViewer: View {
                     .font(.headline)
                     .foregroundStyle(.white)
                     .frame(minWidth: 44, minHeight: 44)
-                    .background(Circle().fill(.ultraThinMaterial))
+                    .background(Circle().fill(Color.black.opacity(0.55)))
                     .contentShape(Rectangle())
             }
+            .background(
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { shareButtonFrame = geo.frame(in: .global) }
+                        .onChange(of: geo.frame(in: .global)) { shareButtonFrame = $0 }
+                }
+            )
             .accessibilityLabel("Share")
             .hoverEffect(.highlight)
 
@@ -402,7 +401,7 @@ struct NativeMediaViewer: View {
                     }
                 }
                 .frame(minWidth: 44, minHeight: 44)
-                .background(Circle().fill(.ultraThinMaterial))
+                .background(Circle().fill(Color.black.opacity(0.55)))
                 .contentShape(Rectangle())
             }
             .accessibilityLabel("More options")
@@ -457,6 +456,7 @@ struct NativeMediaViewer: View {
     private func shareMedia() {
         guard let item = currentItem else { return }
         shareTask?.cancel()
+        releaseSharedFileIfNeeded()
         shareTask = NativeUiPlayback.shared.shareFile(sourceUrl: item.url.absoluteString) { fileUrl in
             if let fileUrl, let local = URL(string: fileUrl) {
                 sharedFileURL = fileUrl
@@ -467,13 +467,23 @@ struct NativeMediaViewer: View {
         }
     }
 
+    private func releaseSharedFileIfNeeded() {
+        if let sharedFileURL {
+            NativeUiPlayback.shared.releaseSharedFile(fileUrl: sharedFileURL)
+            self.sharedFileURL = nil
+        }
+    }
+
     private func presentShare(_ activityItems: [Any]) {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
         guard let scene,
               let root = (scene.windows.first(where: { $0.isKeyWindow && $0.windowLevel == .normal })
                   ?? scene.windows.first(where: { $0.windowLevel == .normal }))?.rootViewController
-        else { return }
+        else {
+            releaseSharedFileIfNeeded()
+            return
+        }
         var presenter = root
         while let presented = presenter.presentedViewController {
             presenter = presented
@@ -482,20 +492,24 @@ struct NativeMediaViewer: View {
               presenter.presentedViewController == nil,
               let sourceView = presenter.view,
               sourceView.window != nil
-        else { return }
+        else {
+            releaseSharedFileIfNeeded()
+            return
+        }
         let sheet = UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
         if let popover = sheet.popoverPresentationController {
             // Anchor to the Share button in the top bar (close, counter, mute, share, more).
             popover.sourceView = sourceView
-            let safeTop = sourceView.safeAreaInsets.top
-            popover.sourceRect = CGRect(x: sourceView.bounds.maxX - 80, y: safeTop + 8, width: 44, height: 44)
+            if shareButtonFrame != .zero, let window = sourceView.window {
+                popover.sourceRect = sourceView.convert(shareButtonFrame, from: window)
+            } else {
+                let safeTop = sourceView.safeAreaInsets.top
+                popover.sourceRect = CGRect(x: sourceView.bounds.maxX - 112, y: safeTop + 8, width: 44, height: 44)
+            }
             popover.permittedArrowDirections = .up
         }
         sheet.completionWithItemsHandler = { _, _, _, _ in
-            if let sharedFileURL {
-                NativeUiPlayback.shared.releaseSharedFile(fileUrl: sharedFileURL)
-                self.sharedFileURL = nil
-            }
+            self.releaseSharedFileIfNeeded()
         }
         presenter.present(sheet, animated: true)
     }
@@ -516,10 +530,10 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
     let items: [NativeMediaItem]
     @Binding var currentIndex: Int
     let isScrollEnabled: Bool
-    @ObservedObject var controls: NativeViewerControls
+    let controls: NativeViewerControls
     let onZoomChanged: (Bool) -> Void
+    let onToggleChrome: () -> Void
     let onSave: () -> Void
-    let onShare: () -> Void
     let onDismiss: () -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -558,13 +572,16 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
             scroll.isScrollEnabled = shouldScroll
         }
         if let visible = pager.viewControllers?.first as? NativeMediaPageHostingController {
-            visible.updatePage(isActive: true)
             if !context.coordinator.isInteractiveTransition,
                visible.index != currentIndex,
                let target = context.coordinator.controller(for: currentIndex) {
+                visible.updatePage(isActive: false)
+                target.updatePage(isActive: true)
                 let direction: UIPageViewController.NavigationDirection =
                     currentIndex >= visible.index ? .forward : .reverse
                 pager.setViewControllers([target], direction: direction, animated: true)
+            } else {
+                visible.updatePage(isActive: true)
             }
         }
     }
@@ -576,18 +593,14 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
         /// Kept while the pager lives, so swiping back to a file does not rebuild (and restart) it.
         private var cache: [Int: NativeMediaPageHostingController] = [:]
 
-        private enum DismissAxis {
-            case horizontal
-            case verticalDown
-        }
-
-        private var activeDismissAxis: DismissAxis = .horizontal
-
         init(_ parent: NativeVerticalMediaPager) {
             self.parent = parent
         }
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard parent.isScrollEnabled else {
+                return false
+            }
             guard let pan = gestureRecognizer as? UIPanGestureRecognizer,
                   let view = pan.view
             else {
@@ -596,18 +609,10 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
             let velocity = pan.velocity(in: view)
             let isLeftEdge = pan.location(in: view).x <= 44
             if isLeftEdge && velocity.x > 25 && abs(velocity.x) > abs(velocity.y) {
-                activeDismissAxis = .horizontal
                 return true
             }
-            guard parent.isScrollEnabled else {
-                return false
-            }
-            if abs(velocity.x) > abs(velocity.y) * 1.25 && abs(velocity.x) > 30 {
-                activeDismissAxis = .horizontal
-                return true
-            }
-            if parent.items.count <= 1 && velocity.y > abs(velocity.x) * 1.25 && velocity.y > 30 {
-                activeDismissAxis = .verticalDown
+            let isVideo = parent.items.indices.contains(parent.currentIndex) && parent.items[parent.currentIndex].isVideo
+            if !isVideo && abs(velocity.x) > abs(velocity.y) * 1.25 && abs(velocity.x) > 30 {
                 return true
             }
             return false
@@ -633,28 +638,12 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
             let velocity = pan.velocity(in: view)
             switch pan.state {
             case .changed:
-                switch activeDismissAxis {
-                case .horizontal:
-                    view.transform = CGAffineTransform(translationX: translation.x, y: 0)
-                    view.alpha = max(0.35, 1.0 - abs(translation.x) / 360.0)
-                case .verticalDown:
-                    let dy = max(0, translation.y)
-                    view.transform = CGAffineTransform(translationX: 0, y: dy)
-                    view.alpha = max(0.35, 1.0 - dy / 360.0)
-                }
+                view.transform = CGAffineTransform(translationX: translation.x, y: 0)
+                view.alpha = max(0.35, 1.0 - abs(translation.x) / 360.0)
             case .ended, .cancelled:
-                let shouldDismiss: Bool
-                let targetTransform: CGAffineTransform
-                switch activeDismissAxis {
-                case .horizontal:
-                    shouldDismiss = abs(translation.x) > 90 || abs(velocity.x) > 450
-                    let targetX = (translation.x >= 0 ? 1.0 : -1.0) * max(view.bounds.width, 320.0)
-                    targetTransform = CGAffineTransform(translationX: targetX, y: 0)
-                case .verticalDown:
-                    shouldDismiss = translation.y > 90 || velocity.y > 450
-                    let targetY = max(view.bounds.height, 480.0)
-                    targetTransform = CGAffineTransform(translationX: 0, y: targetY)
-                }
+                let shouldDismiss = abs(translation.x) > 90 || abs(velocity.x) > 450
+                let targetX = (translation.x >= 0 ? 1.0 : -1.0) * max(view.bounds.width, 320.0)
+                let targetTransform = CGAffineTransform(translationX: targetX, y: 0)
                 if shouldDismiss {
                     UIView.animate(
                         withDuration: 0.18,
@@ -691,8 +680,8 @@ private struct NativeVerticalMediaPager: UIViewControllerRepresentable {
                 isActive: index == parent.currentIndex,
                 controls: parent.controls,
                 onZoomChanged: parent.onZoomChanged,
-                onSave: parent.onSave,
-                onShare: parent.onShare
+                onToggleChrome: parent.onToggleChrome,
+                onSave: parent.onSave
             )
             cache[index] = controller
             // Drop pages far from this one so a long thread does not keep every player alive.
@@ -764,8 +753,8 @@ private final class NativeMediaPageHostingController: UIHostingController<Native
         isActive: Bool,
         controls: NativeViewerControls,
         onZoomChanged: @escaping (Bool) -> Void,
-        onSave: @escaping () -> Void,
-        onShare: @escaping () -> Void
+        onToggleChrome: @escaping () -> Void,
+        onSave: @escaping () -> Void
     ) {
         self.index = index
         let state = NativeMediaPageState(isActive: isActive)
@@ -776,8 +765,8 @@ private final class NativeMediaPageHostingController: UIHostingController<Native
                 pageState: state,
                 controls: controls,
                 onZoomChanged: onZoomChanged,
-                onSave: onSave,
-                onShare: onShare
+                onToggleChrome: onToggleChrome,
+                onSave: onSave
             )
         )
         view.backgroundColor = .black
@@ -798,8 +787,8 @@ private struct NativeMediaPageView: View {
     @ObservedObject var pageState: NativeMediaPageState
     @ObservedObject var controls: NativeViewerControls
     let onZoomChanged: (Bool) -> Void
+    let onToggleChrome: () -> Void
     let onSave: () -> Void
-    let onShare: () -> Void
 
     @State private var scale: CGFloat = 1.0
     @State private var lastScale: CGFloat = 1.0
@@ -814,10 +803,13 @@ private struct NativeMediaPageView: View {
     @State private var playbackTask: NativeUiTask?
     @State private var playbackGeneration = UUID()
     @State private var playerFailed = false
+    @State private var isBuffering = false
+    @State private var didHandleEnd = false
     @State private var failedAttempts = 0
     @State private var retryWork: DispatchWorkItem?
     @State private var revealed = false
     @State private var animatedImage: UIImage?
+    @State private var animatedImageFailed = false
     @State private var animatedTask: NativeUiTask?
     @State private var webmPoll: Timer?
     @State private var holdActive = false
@@ -853,11 +845,24 @@ private struct NativeMediaPageView: View {
                 } else if isVideo, engine == .webmPage, let webmPlayer {
                     NativeWebMHostView(player: webmPlayer)
                 } else if isVideo, let avPlayback {
-                    NativeVideoSurface(player: avPlayback.player)
+                    ZStack {
+                        NativeVideoSurface(player: avPlayback.player)
+                        if isBuffering {
+                            ProgressView().tint(.white)
+                        }
+                    }
                 } else if isVideo {
                     ProgressView().tint(.white)
-                } else if kind == .animatedImage, let animatedImage {
-                    NativeAnimatedImageView(image: animatedImage, animate: pageState.isActive && !controls.suspended)
+                } else if kind == .animatedImage {
+                    if let animatedImage {
+                        NativeAnimatedImageView(image: animatedImage, animate: pageState.isActive && !controls.suspended)
+                    } else if animatedImageFailed {
+                        NativeViewerErrorView(message: "Couldn\u{2019}t load this image.") {
+                            loadAnimatedImage()
+                        }
+                    } else {
+                        ProgressView().tint(.white)
+                    }
                 } else {
                     OrbinRemoteImage(url: item.url) { phase in
                         switch phase {
@@ -928,9 +933,13 @@ private struct NativeMediaPageView: View {
         .onChange(of: controls.rate) { _ in applyControls() }
         .onChange(of: controls.holdSpeed) { _ in applyControls() }
         .onChange(of: controls.loop) { _ in applyControls() }
-        .onChange(of: controls.playRequested) { _ in applyControls() }
+        .onChange(of: controls.playRequested) { requested in
+            if requested { didHandleEnd = false }
+            applyControls()
+        }
         .onChange(of: controls.suspended) { _ in applyControls() }
         .onChange(of: controls.resumeRequest) { _ in
+            didHandleEnd = false
             applyControls()
             // The system can pause the player a moment after the audio session switches; apply
             // again once it has settled so an unmuted video keeps playing.
@@ -940,6 +949,7 @@ private struct NativeMediaPageView: View {
         }
         .onChange(of: controls.seekRequest) { request in
             guard let request, pageState.isActive else { return }
+            didHandleEnd = false
             avPlayback?.seek(to: request.seconds)
             webmPlayer?.seek(seconds: request.seconds)
         }
@@ -979,6 +989,9 @@ private struct NativeMediaPageView: View {
                     onZoomChanged(scale > 1.01)
                 }
             }
+            .exclusively(before: TapGesture(count: 1).onEnded {
+                onToggleChrome()
+            })
     }
 
     private var magnifyGesture: some Gesture {
@@ -1002,6 +1015,10 @@ private struct NativeMediaPageView: View {
     private var panGesture: some Gesture {
         DragGesture(minimumDistance: 6)
             .onChanged { value in
+                if oneHandedZoomArmed && oneHandedZoomBase == nil &&
+                    abs(value.translation.width) > abs(value.translation.height) {
+                    oneHandedZoomArmed = false
+                }
                 if oneHandedZoomArmed {
                     let base = oneHandedZoomBase ?? scale
                     if oneHandedZoomBase == nil { oneHandedZoomBase = base }
@@ -1073,7 +1090,7 @@ private struct NativeMediaPageView: View {
             } else {
                 applyControls()
             }
-        } else if kind == .animatedImage, animatedImage == nil {
+        } else if kind == .animatedImage, animatedImage == nil, animatedTask == nil {
             loadAnimatedImage()
         }
     }
@@ -1083,6 +1100,7 @@ private struct NativeMediaPageView: View {
         stopPlayback()
         animatedTask?.cancel()
         animatedTask = nil
+        animatedImage = nil
     }
 
     private func applyControls() {
@@ -1092,7 +1110,16 @@ private struct NativeMediaPageView: View {
             webmPlayer.setMuted(muted: controls.isMuted)
             webmPlayer.setLoop(loop: controls.loop)
             webmPlayer.setRate(rate: controls.effectiveRate)
-            if play { webmPlayer.play() } else { webmPlayer.pause() }
+            if play {
+                webmPlayer.play()
+                if webmPoll == nil {
+                    startWebMPolling(webmPlayer, generation: playbackGeneration)
+                }
+            } else {
+                webmPlayer.pause()
+                webmPoll?.invalidate()
+                webmPoll = nil
+            }
         }
     }
 
@@ -1110,6 +1137,8 @@ private struct NativeMediaPageView: View {
         playbackTask?.cancel()
         playbackTask = nil
         playerFailed = false
+        isBuffering = false
+        didHandleEnd = false
     }
 
     private func startPlayback() {
@@ -1141,7 +1170,6 @@ private struct NativeMediaPageView: View {
                 return
             }
             webmPlayer = player
-            startWebMPolling(player, generation: generation)
             applyControls()
             return
         }
@@ -1150,21 +1178,35 @@ private struct NativeMediaPageView: View {
         playback.onState = { playing, position, duration in
             guard generation == playbackGeneration, pageState.isActive else { return }
             if controls.isPlaying != playing { controls.isPlaying = playing }
-            if abs(controls.position - position) > 0.05 { controls.position = position }
-            if controls.duration != duration { controls.duration = duration }
+            if abs(controls.progress.position - position) > 0.05 { controls.progress.position = position }
+            if controls.progress.duration != duration { controls.progress.duration = duration }
+        }
+        playback.onBuffering = { buffering in
+            guard generation == playbackGeneration, pageState.isActive else { return }
+            if isBuffering != buffering { isBuffering = buffering }
         }
         playback.onFailure = {
             guard generation == playbackGeneration else { return }
+            isBuffering = false
             playerFailed = true
             scheduleAutoRetry()
         }
         playback.onEnded = {
             guard generation == playbackGeneration, pageState.isActive else { return }
-            controls.playRequested = false
-            controls.isPlaying = false
+            handlePlaybackEnded()
         }
         avPlayback = playback
         applyControls()
+    }
+
+    private func handlePlaybackEnded() {
+        guard !didHandleEnd else { return }
+        didHandleEnd = true
+        controls.playRequested = false
+        controls.isPlaying = false
+        if controls.options.autoAdvance && !controls.loop {
+            NotificationCenter.default.post(name: .nativeViewerStep, object: 1)
+        }
     }
 
     /// Reads the WebM page's state twice a second while the page is on screen (the page reports
@@ -1173,18 +1215,25 @@ private struct NativeMediaPageView: View {
         webmPoll?.invalidate()
         webmPoll = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
             guard generation == playbackGeneration, pageState.isActive else { return }
-            player.readState { playing, position, duration, failed in
+            player.readPlaybackState { state in
                 guard generation == playbackGeneration else { return }
-                if failed.boolValue {
+                if state.failed {
                     playerFailed = true
                     scheduleAutoRetry()
                     return
                 }
-                if controls.isPlaying != playing.boolValue { controls.isPlaying = playing.boolValue }
-                let pos = position.doubleValue
-                let dur = duration.doubleValue
-                if pos >= 0 { controls.position = pos }
-                if dur >= 0 { controls.duration = dur }
+                if controls.isPlaying != state.playing { controls.isPlaying = state.playing }
+                if state.position >= 0 { controls.progress.position = state.position }
+                if state.duration >= 0 { controls.progress.duration = state.duration }
+                if state.ended && !controls.loop {
+                    handlePlaybackEnded()
+                    return
+                }
+                if !shouldPlay && state.playing {
+                    player.pause()
+                } else if shouldPlay && !state.playing && !state.ended {
+                    player.play()
+                }
             }
         }
     }
@@ -1205,13 +1254,24 @@ private struct NativeMediaPageView: View {
     }
 
     private func loadAnimatedImage() {
+        animatedImageFailed = false
         animatedTask?.cancel()
         animatedTask = NativeUiMedia.shared.loadImage(url: item.url.absoluteString) { data in
-            guard let data else { return }
+            guard let data else {
+                animatedTask = nil
+                animatedImageFailed = true
+                return
+            }
             DispatchQueue.global(qos: .userInitiated).async {
-                let image = NativeAnimatedImageDecoder.animatedImage(from: data, maxPixelSize: 1600)
+                let image = NativeAnimatedImageDecoder.animatedImage(from: data, maxPixelSize: 800)
+                    ?? UIImage(data: data)
                 DispatchQueue.main.async {
-                    if let image { animatedImage = image }
+                    animatedTask = nil
+                    if let image {
+                        animatedImage = image
+                    } else {
+                        animatedImageFailed = true
+                    }
                 }
             }
         }

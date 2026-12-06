@@ -6,8 +6,15 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import okio.FileSystem
+import okio.Path.Companion.toPath
+import okio.SYSTEM
+import okio.buffer
+import okio.use
 import platform.Foundation.NSData
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
@@ -19,7 +26,6 @@ import platform.Foundation.NSURLIsExcludedFromBackupKey
 import platform.Foundation.NSUUID
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
-import platform.Foundation.writeToURL
 import platform.Photos.PHAccessLevelAddOnly
 import platform.Photos.PHAssetCreationRequest
 import platform.Photos.PHAssetResourceCreationOptions
@@ -54,14 +60,17 @@ class DeviceMediaStore(
                 .replace("..", "_")
                 .ifBlank { "download" }
         if (target != SaveTarget.FILE && saveLocalToPhotos(path, safeName, target)) return
-        val manager = NSFileManager.defaultManager
-        val documents = manager.URLForDirectory(NSDocumentDirectory, NSUserDomainMask, null, true, null)
-        val directory = NSURL.fileURLWithPath(checkNotNull(documents?.path) + "/Orbin", true)
-        val protection = mapOf<Any?, Any?>(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication)
-        check(manager.createDirectoryAtURL(directory, true, protection, null)) { "Could not create export folder" }
-        val destination = checkNotNull(freeName(directory, safeName))
-        check(manager.copyItemAtPath(path, checkNotNull(destination.path), null)) { "Could not export saved media" }
-        manager.setAttributes(protection, checkNotNull(destination.path), null)
+        withContext(Dispatchers.IO) {
+            val manager = NSFileManager.defaultManager
+            val documents = manager.URLForDirectory(NSDocumentDirectory, NSUserDomainMask, null, true, null)
+            val directory = NSURL.fileURLWithPath(checkNotNull(documents?.path) + "/Orbin", true)
+            val protection =
+                mapOf<Any?, Any?>(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication)
+            check(manager.createDirectoryAtURL(directory, true, protection, null)) { "Could not create export folder" }
+            val destination = checkNotNull(freeName(directory, safeName))
+            check(manager.copyItemAtPath(path, checkNotNull(destination.path), null)) { "Could not export saved media" }
+            manager.setAttributes(protection, checkNotNull(destination.path), null)
+        }
     }
 
     override suspend fun ownedFileExists(storageKey: String): Boolean = ownedFiles.contains(storageKey)
@@ -71,12 +80,15 @@ class DeviceMediaStore(
         storageKey: String,
     ): Boolean {
         val temporary = NSURL.fileURLWithPath(NSTemporaryDirectory() + NSUUID().UUIDString + ".media")
+        val temporaryPath = checkNotNull(temporary.path)
         return try {
-            check(bytes.toNSData().writeToURL(temporary, atomically = true)) { "Could not stage saved media" }
-            ownedFiles.importFile(storageKey, checkNotNull(temporary.path))
+            withContext(Dispatchers.IO) { writeBytes(bytes, temporaryPath) }
+            ownedFiles.importFile(storageKey, temporaryPath)
             true
         } finally {
-            NSFileManager.defaultManager.removeItemAtURL(temporary, error = null)
+            withContext(Dispatchers.IO + NonCancellable) {
+                NSFileManager.defaultManager.removeItemAtURL(temporary, error = null)
+            }
         }
     }
 
@@ -92,24 +104,25 @@ class DeviceMediaStore(
                 .substringAfterLast('\\')
                 .replace("..", "_")
                 .ifBlank { "download" }
-        val savedToPhotos = target != SaveTarget.FILE && saveToPhotos(bytes, safeFileName, target)
-        if (!savedToPhotos) saveToFiles(bytes, safeFileName, folder)
-        Haptics.success()
-    }
-
-    private suspend fun saveToPhotos(
-        bytes: ByteArray,
-        fileName: String,
-        target: SaveTarget,
-    ): Boolean {
-        // Photos imports from a file, preserving GIF animation and avoiding a second video buffer.
-        val temporary = NSURL.fileURLWithPath(NSTemporaryDirectory() + NSUUID().UUIDString + "-" + fileName)
-        if (!bytes.toNSData().writeToURL(temporary, atomically = true)) return false
-        return try {
-            saveLocalToPhotos(checkNotNull(temporary.path), fileName, target)
-        } finally {
-            NSFileManager.defaultManager.removeItemAtURL(temporary, error = null)
+        if (target == SaveTarget.FILE) {
+            withContext(Dispatchers.IO) { saveToFiles(bytes, safeFileName, folder) }
+        } else {
+            // Stage once on disk: Photos imports from a file, and a fallback moves it without rewriting.
+            val temporary = NSURL.fileURLWithPath(NSTemporaryDirectory() + NSUUID().UUIDString + "-" + safeFileName)
+            val temporaryPath = checkNotNull(temporary.path)
+            withContext(Dispatchers.IO) { writeBytes(bytes, temporaryPath) }
+            try {
+                val savedToPhotos = saveLocalToPhotos(temporaryPath, safeFileName, target)
+                if (!savedToPhotos) {
+                    withContext(Dispatchers.IO) { moveFileToFiles(temporary, safeFileName, folder) }
+                }
+            } finally {
+                withContext(Dispatchers.IO + NonCancellable) {
+                    NSFileManager.defaultManager.removeItemAtURL(temporary, error = null)
+                }
+            }
         }
+        Haptics.success()
     }
 
     private suspend fun saveLocalToPhotos(
@@ -153,11 +166,10 @@ class DeviceMediaStore(
             }
         }
 
-    private fun saveToFiles(
-        bytes: ByteArray,
+    private fun prepareFilesDestination(
         fileName: String,
         folder: String,
-    ) {
+    ): Pair<NSURL, Map<Any?, Any?>> {
         val manager = NSFileManager.defaultManager
         val documents =
             manager.URLForDirectory(
@@ -190,8 +202,41 @@ class DeviceMediaStore(
         manager.setAttributes(attributes = protection, ofItemAtPath = rootPath, error = null)
         directory.path?.let { manager.setAttributes(attributes = protection, ofItemAtPath = it, error = null) }
         val destination = checkNotNull(freeName(directory, fileName)) { "No file name free for $fileName" }
-        check(bytes.toNSData().writeToURL(destination, atomically = true)) { "Could not write $fileName" }
+        return destination to protection
+    }
+
+    private fun saveToFiles(
+        bytes: ByteArray,
+        fileName: String,
+        folder: String,
+    ) {
+        val (destination, protection) = prepareFilesDestination(fileName, folder)
+        val path = checkNotNull(destination.path) { "Could not write $fileName" }
+        writeBytes(bytes, path)
+        NSFileManager.defaultManager.setAttributes(attributes = protection, ofItemAtPath = path, error = null)
+    }
+
+    private fun moveFileToFiles(
+        source: NSURL,
+        fileName: String,
+        folder: String,
+    ) {
+        val manager = NSFileManager.defaultManager
+        val (destination, protection) = prepareFilesDestination(fileName, folder)
+        check(manager.moveItemAtURL(srcURL = source, toURL = destination, error = null)) {
+            "Could not move $fileName"
+        }
         destination.path?.let { manager.setAttributes(attributes = protection, ofItemAtPath = it, error = null) }
+    }
+
+    private fun writeBytes(
+        bytes: ByteArray,
+        path: String,
+    ) {
+        FileSystem.SYSTEM
+            .sink(path.toPath())
+            .buffer()
+            .use { it.write(bytes) }
     }
 
     /** [fileName] in [directory], or "name (2).ext" and so on when a file of that name is there. */

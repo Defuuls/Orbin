@@ -1,29 +1,35 @@
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
 
 package com.orbin.ios
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.viewinterop.UIKitView
-import com.orbin.uinext.screens.BrowserChromeState
+import kotlinx.cinterop.ObjCAction
+import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSDate
+import platform.Foundation.NSError
+import platform.Foundation.NSSelectorFromString
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequest
 import platform.Foundation.distantPast
+import platform.UIKit.NSLayoutConstraint
+import platform.UIKit.UIBarButtonItem
+import platform.UIKit.UIBarButtonItemStyle
+import platform.UIKit.UIBarButtonSystemItem
+import platform.UIKit.UIColor
+import platform.UIKit.UIImage
+import platform.UIKit.UINavigationBar
+import platform.UIKit.UINavigationItem
+import platform.UIKit.UIProgressView
+import platform.UIKit.UIProgressViewStyle
+import platform.UIKit.UIToolbar
+import platform.UIKit.UIViewController
 import platform.WebKit.WKAudiovisualMediaTypeAll
 import platform.WebKit.WKFrameInfo
 import platform.WebKit.WKMediaCaptureType
+import platform.WebKit.WKNavigation
 import platform.WebKit.WKNavigationAction
 import platform.WebKit.WKNavigationActionPolicy
 import platform.WebKit.WKNavigationDelegateProtocol
@@ -79,10 +85,65 @@ private fun browserViewConfiguration(): WKWebViewConfiguration =
  * WebKit refuses it without asking. File uploads open the system picker, which shares only what
  * the person picks; iOS gives apps no way to turn it off.
  */
-private class BrowserPageDelegate :
-    NSObject(),
+private class BrowserPageDelegate(
+    private val onChromeChanged: () -> Unit,
+) : NSObject(),
     WKNavigationDelegateProtocol,
     WKUIDelegateProtocol {
+    @ObjCSignatureOverride
+    override fun webView(
+        webView: WKWebView,
+        didStartProvisionalNavigation: WKNavigation?,
+    ) {
+        onChromeChanged()
+    }
+
+    @ObjCSignatureOverride
+    override fun webView(
+        webView: WKWebView,
+        didReceiveServerRedirectForProvisionalNavigation: WKNavigation?,
+    ) {
+        onChromeChanged()
+    }
+
+    @ObjCSignatureOverride
+    override fun webView(
+        webView: WKWebView,
+        didCommitNavigation: WKNavigation?,
+    ) {
+        onChromeChanged()
+    }
+
+    @ObjCSignatureOverride
+    override fun webView(
+        webView: WKWebView,
+        didFinishNavigation: WKNavigation?,
+    ) {
+        onChromeChanged()
+    }
+
+    @ObjCSignatureOverride
+    override fun webView(
+        webView: WKWebView,
+        didFailNavigation: WKNavigation?,
+        withError: NSError,
+    ) {
+        onChromeChanged()
+    }
+
+    @ObjCSignatureOverride
+    override fun webView(
+        webView: WKWebView,
+        didFailProvisionalNavigation: WKNavigation?,
+        withError: NSError,
+    ) {
+        onChromeChanged()
+    }
+
+    override fun webViewWebContentProcessDidTerminate(webView: WKWebView) {
+        onChromeChanged()
+    }
+
     override fun webView(
         webView: WKWebView,
         decidePolicyForNavigationAction: WKNavigationAction,
@@ -148,80 +209,177 @@ private class BrowserPageDelegate :
     }
 }
 
-private class NativeWebPage(
-    url: String,
-) : InAppWebPage {
-    // WKWebView holds its delegates weakly; the page keeps this one alive.
-    private val delegate = BrowserPageDelegate()
+/**
+ * Native UIKit in-app browser hosting a hardened [WKWebView] with a navigation bar and toolbar
+ * (Back, Forward, Reload, Open in Safari, Done).
+ */
+internal class InAppBrowserViewController(
+    private val initialUrl: String,
+    private val onOpenExternal: (String) -> Unit,
+) : UIViewController(nibName = null, bundle = null) {
+    // WKWebView holds its delegates weakly; the controller keeps this one alive.
+    private val delegate = BrowserPageDelegate(::refreshChrome)
+    private var closed = false
 
-    val view: WKWebView =
+    private val webView =
         WKWebView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0), configuration = browserViewConfiguration()).apply {
+            translatesAutoresizingMaskIntoConstraints = false
             navigationDelegate = delegate
             UIDelegate = delegate
-            // Edge swipes close the browser, as they leave every other screen; the bar has back and forward.
             allowsBackForwardNavigationGestures = false
-            // Previews open pages outside the navigation rule.
             allowsLinkPreview = false
-            NSURL.URLWithString(url)?.let { loadRequest(NSURLRequest.requestWithURL(it)) }
         }
 
-    override var chrome by mutableStateOf(BrowserChromeState(url = url))
-        private set
+    private val navItem = UINavigationItem(title = initialUrl)
+    private val navBar =
+        UINavigationBar().apply {
+            translatesAutoresizingMaskIntoConstraints = false
+        }
+    private val progressView =
+        UIProgressView(progressViewStyle = UIProgressViewStyle.UIProgressViewStyleBar).apply {
+            translatesAutoresizingMaskIntoConstraints = false
+            hidden = true
+        }
+    private val toolbar =
+        UIToolbar().apply {
+            translatesAutoresizingMaskIntoConstraints = false
+        }
 
-    /** Reads the page's state; cheap property reads, so it also catches in-page address changes. */
-    fun refreshChrome() {
-        val next =
-            webPageChrome(
-                url = view.URL?.absoluteString,
-                title = view.title,
-                loading = view.loading,
-                progress = view.estimatedProgress,
-                canGoBack = view.canGoBack,
-                canGoForward = view.canGoForward,
+    private lateinit var backItem: UIBarButtonItem
+    private lateinit var forwardItem: UIBarButtonItem
+
+    override fun viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor.whiteColor
+
+        val doneItem =
+            UIBarButtonItem(
+                barButtonSystemItem = UIBarButtonSystemItem.UIBarButtonSystemItemDone,
+                target = this,
+                action = NSSelectorFromString("onDoneTapped"),
             )
-        if (next != chrome) chrome = next
+        val reloadItem =
+            UIBarButtonItem(
+                barButtonSystemItem = UIBarButtonSystemItem.UIBarButtonSystemItemRefresh,
+                target = this,
+                action = NSSelectorFromString("onReloadTapped"),
+            )
+        val openExternalItem =
+            UIBarButtonItem(
+                image = UIImage.systemImageNamed("safari"),
+                style = UIBarButtonItemStyle.UIBarButtonItemStylePlain,
+                target = this,
+                action = NSSelectorFromString("onOpenExternalTapped"),
+            )
+        backItem =
+            UIBarButtonItem(
+                image = UIImage.systemImageNamed("chevron.backward"),
+                style = UIBarButtonItemStyle.UIBarButtonItemStylePlain,
+                target = this,
+                action = NSSelectorFromString("onBackTapped"),
+            )
+        forwardItem =
+            UIBarButtonItem(
+                image = UIImage.systemImageNamed("chevron.forward"),
+                style = UIBarButtonItemStyle.UIBarButtonItemStylePlain,
+                target = this,
+                action = NSSelectorFromString("onForwardTapped"),
+            )
+        val flex = {
+            UIBarButtonItem(
+                barButtonSystemItem = UIBarButtonSystemItem.UIBarButtonSystemItemFlexibleSpace,
+                target = null,
+                action = null,
+            )
+        }
+
+        navItem.leftBarButtonItem = doneItem
+        navBar.setItems(listOf(navItem), animated = false)
+        toolbar.setItems(
+            listOf(backItem, flex(), forwardItem, flex(), reloadItem, flex(), openExternalItem),
+            animated = false,
+        )
+
+        view.addSubview(navBar)
+        view.addSubview(webView)
+        view.addSubview(progressView)
+        view.addSubview(toolbar)
+
+        val safeArea = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activateConstraints(
+            listOf(
+                navBar.topAnchor.constraintEqualToAnchor(safeArea.topAnchor),
+                navBar.leadingAnchor.constraintEqualToAnchor(view.leadingAnchor),
+                navBar.trailingAnchor.constraintEqualToAnchor(view.trailingAnchor),
+                progressView.topAnchor.constraintEqualToAnchor(navBar.bottomAnchor),
+                progressView.leadingAnchor.constraintEqualToAnchor(view.leadingAnchor),
+                progressView.trailingAnchor.constraintEqualToAnchor(view.trailingAnchor),
+                webView.topAnchor.constraintEqualToAnchor(navBar.bottomAnchor),
+                webView.leadingAnchor.constraintEqualToAnchor(view.leadingAnchor),
+                webView.trailingAnchor.constraintEqualToAnchor(view.trailingAnchor),
+                webView.bottomAnchor.constraintEqualToAnchor(toolbar.topAnchor),
+                toolbar.leadingAnchor.constraintEqualToAnchor(view.leadingAnchor),
+                toolbar.trailingAnchor.constraintEqualToAnchor(view.trailingAnchor),
+                toolbar.bottomAnchor.constraintEqualToAnchor(safeArea.bottomAnchor),
+            ),
+        )
+
+        NSURL.URLWithString(initialUrl)?.let { webView.loadRequest(NSURLRequest.requestWithURL(it)) }
+        refreshChrome()
     }
 
-    override fun reload() {
-        view.reload()
-    }
-
-    override fun goBack() {
-        if (view.canGoBack) view.goBack()
-    }
-
-    override fun goForward() {
-        if (view.canGoForward) view.goForward()
-    }
-
-    /** Stops the page, its media included, as soon as the screen closes rather than when freed. */
-    fun close() {
-        view.stopLoading()
-        view.navigationDelegate = null
-        view.UIDelegate = null
-        view.loadHTMLString("", baseURL = null)
-    }
-
-    @Composable
-    override fun Content(modifier: Modifier) {
-        UIKitView(factory = {
-            view.removeFromSuperview()
-            view
-        }, modifier = modifier)
-    }
-}
-
-@Composable
-internal actual fun rememberInAppWebPage(url: String): InAppWebPage {
-    val page = remember(url) { NativeWebPage(url) }
-    LaunchedEffect(page) {
-        while (true) {
-            page.refreshChrome()
-            delay(CHROME_REFRESH_MS)
+    override fun viewDidDisappear(animated: Boolean) {
+        super.viewDidDisappear(animated)
+        if (beingDismissed) {
+            closePage()
         }
     }
-    DisposableEffect(page) { onDispose(page::close) }
-    return page
-}
 
-private const val CHROME_REFRESH_MS = 250L
+    private fun refreshChrome() {
+        val currentUrl = webView.URL?.absoluteString?.takeIf { it.isNotBlank() } ?: initialUrl
+        navItem.title = webView.title?.takeIf { it.isNotBlank() } ?: currentUrl
+        backItem.enabled = webView.canGoBack
+        forwardItem.enabled = webView.canGoForward
+        val loading = webView.loading
+        progressView.hidden = !loading
+        if (loading) {
+            progressView.setProgress(webView.estimatedProgress.toFloat().coerceIn(0f, 1f), animated = true)
+        }
+    }
+
+    private fun closePage() {
+        if (closed) return
+        closed = true
+        webView.stopLoading()
+        webView.navigationDelegate = null
+        webView.UIDelegate = null
+        webView.loadHTMLString("", baseURL = null)
+    }
+
+    @ObjCAction
+    fun onDoneTapped() {
+        closePage()
+        dismissViewControllerAnimated(true, completion = null)
+    }
+
+    @ObjCAction
+    fun onBackTapped() {
+        if (webView.canGoBack) webView.goBack()
+    }
+
+    @ObjCAction
+    fun onForwardTapped() {
+        if (webView.canGoForward) webView.goForward()
+    }
+
+    @ObjCAction
+    fun onReloadTapped() {
+        webView.reload()
+    }
+
+    @ObjCAction
+    fun onOpenExternalTapped() {
+        val current = webView.URL?.absoluteString?.takeIf { it.isNotBlank() } ?: initialUrl
+        onOpenExternal(current)
+    }
+}

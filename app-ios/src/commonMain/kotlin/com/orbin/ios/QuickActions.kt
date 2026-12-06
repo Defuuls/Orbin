@@ -15,10 +15,10 @@ object QuickActions {
     const val BOARDS = "io.github.defuuls.orbin.boards"
     const val WATCHED = "io.github.defuuls.orbin.watched"
 
-    private val _pending = MutableStateFlow<Route?>(null)
+    private val _pending = MutableStateFlow<QuickActionTab?>(null)
 
     /** The tab a quick action asked for and the app has not opened yet. */
-    val pending: StateFlow<Route?> = _pending.asStateFlow()
+    val pending: StateFlow<QuickActionTab?> = _pending.asStateFlow()
 
     /** Takes the quick action [type]; false when it is not one of Orbin's. */
     fun perform(type: String): Boolean {
@@ -32,12 +32,19 @@ object QuickActions {
         _pending.value = null
     }
 
-    internal fun tabFor(type: String): Route? =
+    internal fun tabFor(type: String): QuickActionTab? =
         when (type) {
-            FEED -> Route.Feed
-            DOWNLOADS -> Route.Downloads
-            BOARDS -> Route.Boards
-            WATCHED -> Route.Watched
+            FEED -> QuickActionTab.FEED
+            DOWNLOADS -> QuickActionTab.DOWNLOADS
+            BOARDS -> QuickActionTab.BOARDS
+            WATCHED -> QuickActionTab.WATCHED
             else -> null
         }
+}
+
+enum class QuickActionTab {
+    FEED,
+    DOWNLOADS,
+    BOARDS,
+    WATCHED,
 }

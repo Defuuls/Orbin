@@ -121,33 +121,55 @@ final class OrbinMediaConverter {
             try job.checkCancellation()
             // The pinned ffprobe parser requires a quoted input to remain the last argument.
             let probe = try? command(["-v", "error", "-protocol_whitelist", "file,pipe", "-f", Self.inputFormat, "-show_entries",
-                                      "format=duration,bit_rate", "-of", "json", stagedInput.path], probe: true, job: job)
+                                      "format=duration,bit_rate:stream=codec_type", "-of", "json", stagedInput.path], probe: true, job: job)
             let probeData = probe?.data(using: .utf8)
             let probeRoot = probeData.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
             let format = probeRoot?["format"] as? [String: Any]
+            let streams = probeRoot?["streams"] as? [[String: Any]] ?? []
+            let hasVideo = streams.isEmpty ? true : streams.contains { ($0["codec_type"] as? String) == "video" }
+            let hasAudio = streams.contains { ($0["codec_type"] as? String) == "audio" }
+            if !streams.isEmpty && !hasVideo && !hasAudio {
+                throw ConversionError.failed
+            }
             let parsedBitrate = (format?["bit_rate"] as? String).flatMap(Double.init)
             let inputBitrate = parsedBitrate.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
             // Match Neko's twice-source-bitrate target; constrain corrupt/unreasonable metadata.
             let bitrate = inputBitrate.map { Int(max(64_000, min(80_000_000, $0 * 2))) } ?? 4_000_000
             try job.checkCancellation()
-            _ = try command([
+            var arguments = [
                 "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
                 "-protocol_whitelist", "file,pipe",
                 "-f", Self.inputFormat, "-codec_whitelist", Self.inputCodecs, "-i", stagedInput.path,
                 "-map_metadata", "-1",
-                "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn",
-                "-vf", "crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0",
-                "-c:v", "h264_videotoolbox", "-allow_sw", "1", "-b:v", String(bitrate),
-                "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", output.path
-            ], probe: false, job: job)
+            ]
+            if hasVideo {
+                arguments.append(contentsOf: [
+                    "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn",
+                    "-vf", "crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0",
+                    "-c:v", "h264_videotoolbox", "-allow_sw", "1", "-b:v", String(bitrate),
+                    "-pix_fmt", "yuv420p",
+                ])
+            } else {
+                arguments.append(contentsOf: ["-map", "0:a:0", "-vn", "-sn", "-dn"])
+            }
+            arguments.append(contentsOf: ["-c:a", "aac", "-movflags", "+faststart", output.path])
+            _ = try command(arguments, probe: false, job: job)
             try job.checkCancellation()
             guard (try output.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) > 0 else { throw ConversionError.failed }
             let asset = AVURLAsset(url: output)
-            guard let video = asset.tracks(withMediaType: .video).first,
-                  let format = video.formatDescriptions.first,
-                  CFGetTypeID(format as CFTypeRef) == CMFormatDescriptionGetTypeID() else { throw ConversionError.failed }
-            let cmFormat = unsafeBitCast(format as CFTypeRef, to: CMFormatDescription.self)
-            guard CMFormatDescriptionGetMediaSubType(cmFormat) == kCMVideoCodecType_H264 else { throw ConversionError.failed }
+            if hasVideo {
+                guard let video = asset.tracks(withMediaType: .video).first,
+                      let format = video.formatDescriptions.first,
+                      CFGetTypeID(format as CFTypeRef) == CMFormatDescriptionGetTypeID() else { throw ConversionError.failed }
+                let cmFormat = unsafeBitCast(format as CFTypeRef, to: CMFormatDescription.self)
+                guard CMFormatDescriptionGetMediaSubType(cmFormat) == kCMVideoCodecType_H264 else { throw ConversionError.failed }
+            } else {
+                guard let audio = asset.tracks(withMediaType: .audio).first,
+                      let format = audio.formatDescriptions.first,
+                      CFGetTypeID(format as CFTypeRef) == CMFormatDescriptionGetTypeID() else { throw ConversionError.failed }
+                let cmFormat = unsafeBitCast(format as CFTypeRef, to: CMFormatDescription.self)
+                guard CMFormatDescriptionGetMediaSubType(cmFormat) == kAudioFormatMPEG4AAC else { throw ConversionError.failed }
+            }
             try manager.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: output.path)
             return output
         } catch {

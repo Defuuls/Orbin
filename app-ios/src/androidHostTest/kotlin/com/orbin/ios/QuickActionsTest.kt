@@ -9,10 +9,10 @@ import kotlin.test.assertTrue
 class QuickActionsTest {
     @Test
     fun eachQuickActionOpensItsTabAsAnAndroidShortcutDoes() {
-        assertEquals(Route.Feed, QuickActions.tabFor(QuickActions.FEED))
-        assertEquals(Route.Downloads, QuickActions.tabFor(QuickActions.DOWNLOADS))
-        assertEquals(Route.Boards, QuickActions.tabFor(QuickActions.BOARDS))
-        assertEquals(Route.Watched, QuickActions.tabFor(QuickActions.WATCHED))
+        assertEquals(QuickActionTab.FEED, QuickActions.tabFor(QuickActions.FEED))
+        assertEquals(QuickActionTab.DOWNLOADS, QuickActions.tabFor(QuickActions.DOWNLOADS))
+        assertEquals(QuickActionTab.BOARDS, QuickActions.tabFor(QuickActions.BOARDS))
+        assertEquals(QuickActionTab.WATCHED, QuickActions.tabFor(QuickActions.WATCHED))
     }
 
     @Test
@@ -23,7 +23,7 @@ class QuickActionsTest {
         assertNull(QuickActions.pending.value)
 
         assertTrue(QuickActions.perform(QuickActions.DOWNLOADS))
-        assertEquals(Route.Downloads, QuickActions.pending.value)
+        assertEquals(QuickActionTab.DOWNLOADS, QuickActions.pending.value)
         QuickActions.opened()
         assertNull(QuickActions.pending.value)
     }

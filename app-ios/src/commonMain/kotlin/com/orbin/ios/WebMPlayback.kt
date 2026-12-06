@@ -1,7 +1,5 @@
 package com.orbin.ios
 
-import com.orbin.uinext.components.mediaPlaybackSpeed
-
 /** Play is acknowledged only after WebKit fulfills it; a rejected current request can be retried. */
 internal data class WebMPlaybackRequest(
     val command: Int,
@@ -109,3 +107,9 @@ private const val WEBM_READINESS_SCRIPT = """
             (v.muted?'1':'0')+','+(buffering?'1':'0')+','+(ready?'1':'0');
     }
 """
+
+private fun mediaPlaybackSpeed(requested: Float): Float =
+    requested.takeIf { it in WEBM_PLAYBACK_SPEEDS } ?: WEBM_NORMAL_RATE
+
+private const val WEBM_NORMAL_RATE = 1f
+private val WEBM_PLAYBACK_SPEEDS = listOf(1f, 1.25f, 2f)

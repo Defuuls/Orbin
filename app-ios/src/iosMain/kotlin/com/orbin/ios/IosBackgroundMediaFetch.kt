@@ -7,7 +7,11 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.IOException
 import okio.Path.Companion.toPath
@@ -37,9 +41,13 @@ import platform.Foundation.getBytes
 import platform.Foundation.setValue
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 private const val HTTP_SUCCESS_MIN = 200
 private const val HTTP_SUCCESS_MAX = 299
+private const val PROGRESS_THROTTLE_MS = 100L
 private const val BACKGROUND_DOWNLOAD_SESSION = "io.github.defuuls.orbin.media-downloads"
 
 /**
@@ -52,7 +60,30 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
     private val stateLock = NSLock()
     private val continuations = mutableMapOf<String, CancellableContinuation<ByteArray>>()
     private val progressCallbacks = mutableMapOf<String, (Long, Long?) -> Unit>()
+    private val lastProgressMarks = mutableMapOf<String, TimeMark>()
     private val backgroundEventsCompletions = mutableListOf<() -> Unit>()
+    private val backgroundDownloadsDirectory: NSURL by lazy {
+        val manager = NSFileManager.defaultManager
+        val support =
+            checkNotNull(
+                manager.URLForDirectory(
+                    directory = NSApplicationSupportDirectory,
+                    inDomain = NSUserDomainMask,
+                    appropriateForURL = null,
+                    create = true,
+                    error = null,
+                ),
+            ) { "No Application Support directory" }
+        support.setResourceValue(value = true, forKey = NSURLIsExcludedFromBackupKey, error = null)
+        val directory = checkNotNull(support.URLByAppendingPathComponent("background-downloads", isDirectory = true))
+        manager.createDirectoryAtURL(
+            directory,
+            withIntermediateDirectories = true,
+            attributes = mapOf(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication),
+            error = null,
+        )
+        directory
+    }
 
     private inline fun <T> withStateLock(block: () -> T): T {
         stateLock.lock()
@@ -88,7 +119,7 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
         val key = id.toString()
         val destination = downloadedFile(key)
         if (NSFileManager.defaultManager.fileExistsAtPath(checkNotNull(destination.path))) {
-            return readBytes(destination)
+            return withContext(Dispatchers.IO) { readBytes(destination) }
         }
         require(url.startsWith("https://", ignoreCase = true)) { "Invalid download URL" }
         val source = NSURL.URLWithString(url) ?: error("Invalid download URL")
@@ -113,13 +144,16 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
                 withStateLock {
                     continuations.remove(key)
                     progressCallbacks.remove(key)
+                    lastProgressMarks.remove(key)
                 }
             }
             session.getAllTasksWithCompletionHandler { tasks ->
                 if (!continuation.isActive) return@getAllTasksWithCompletionHandler
                 // The background task may finish between the first file check and this callback.
                 if (NSFileManager.defaultManager.fileExistsAtPath(checkNotNull(destination.path))) {
-                    finish(key, runCatching { readBytes(destination) })
+                    AppGraph.scope.launch(Dispatchers.IO) {
+                        finish(key, runCatching { readBytes(destination) })
+                    }
                     return@getAllTasksWithCompletionHandler
                 }
                 val existing =
@@ -174,7 +208,19 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
             finish(key, Result.failure(IllegalArgumentException("Downloaded media exceeds the size limit")))
             return
         }
-        val callback = withStateLock { progressCallbacks[key] }
+        val now = TimeSource.Monotonic.markNow()
+        val callback =
+            withStateLock {
+                val cb = progressCallbacks[key] ?: return@withStateLock null
+                val completed = totalBytesExpectedToWrite > 0L && totalBytesWritten >= totalBytesExpectedToWrite
+                val last = lastProgressMarks[key]
+                if (!completed && last != null && last.elapsedNow() < PROGRESS_THROTTLE_MS.milliseconds) {
+                    null
+                } else {
+                    lastProgressMarks[key] = now
+                    cb
+                }
+            }
         callback?.invoke(totalBytesWritten, totalBytesExpectedToWrite.takeIf { it >= 0L })
     }
 
@@ -213,7 +259,9 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
                 )
             }
             if (!withStateLock { continuations.containsKey(key) }) return
-            finish(key, runCatching { readBytes(destination) })
+            AppGraph.scope.launch(Dispatchers.IO) {
+                finish(key, runCatching { readBytes(destination) })
+            }
         }
     }
 
@@ -252,33 +300,14 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
         val continuation =
             withStateLock {
                 progressCallbacks.remove(key)
+                lastProgressMarks.remove(key)
                 continuations.remove(key)
             } ?: return
         result.fold({ continuation.resume(it) }, { continuation.resumeWithException(it) })
     }
 
-    private fun downloadedFile(key: String): NSURL {
-        val manager = NSFileManager.defaultManager
-        val support =
-            checkNotNull(
-                manager.URLForDirectory(
-                    directory = NSApplicationSupportDirectory,
-                    inDomain = NSUserDomainMask,
-                    appropriateForURL = null,
-                    create = true,
-                    error = null,
-                ),
-            ) { "No Application Support directory" }
-        support.setResourceValue(value = true, forKey = NSURLIsExcludedFromBackupKey, error = null)
-        val directory = checkNotNull(support.URLByAppendingPathComponent("background-downloads", isDirectory = true))
-        manager.createDirectoryAtURL(
-            directory,
-            withIntermediateDirectories = true,
-            attributes = mapOf(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication),
-            error = null,
-        )
-        return checkNotNull(directory.URLByAppendingPathComponent("$key.download"))
-    }
+    private fun downloadedFile(key: String): NSURL =
+        checkNotNull(backgroundDownloadsDirectory.URLByAppendingPathComponent("$key.download"))
 
     private fun readBytes(url: NSURL): ByteArray {
         val path = checkNotNull(url.path) { "Could not read completed download" }.toPath()
