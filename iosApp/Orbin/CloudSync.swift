@@ -109,10 +109,10 @@ actor OrbinCloudSync {
         NativeCloudSync.shared.setHandler { [weak self] operation, request, completion in
             Task {
                 guard let self else {
-                    completion(Self.encode(Reply(available: false, detail: "iCloud is unavailable.")))
+                    _ = completion(Self.encode(Reply(available: false, detail: "iCloud is unavailable.")))
                     return
                 }
-                await self.dispatch(operation: operation, request: request, completion: completion)
+                await self.dispatch(operation: operation, request: request) { _ = completion($0) }
             }
         }
     }
