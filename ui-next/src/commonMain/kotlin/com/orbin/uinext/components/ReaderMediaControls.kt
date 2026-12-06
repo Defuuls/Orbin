@@ -332,7 +332,13 @@ private fun MediaTimeBar(
             4.dp.toPx(),
         )
         drawLine(accent, start, Offset(inset + width * safeFraction, y), 4.dp.toPx())
-        if (enabled) drawCircle(Color.White, (if (dragging) 8.dp else 6.dp).toPx(), Offset(inset + width * safeFraction, y))
+        if (enabled) {
+            drawCircle(
+                Color.White,
+                (if (dragging) 8.dp else 6.dp).toPx(),
+                Offset(inset + width * safeFraction, y),
+            )
+        }
     }
 }
 

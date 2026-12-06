@@ -2,7 +2,6 @@
 
 package com.orbin.ios
 
-import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.ObjCAction
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.coroutines.Dispatchers
@@ -11,13 +10,10 @@ import kotlinx.coroutines.withContext
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSDate
 import platform.Foundation.NSError
-import platform.Foundation.NSKeyValueObservingProtocol
 import platform.Foundation.NSSelectorFromString
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequest
-import platform.Foundation.addObserver
 import platform.Foundation.distantPast
-import platform.Foundation.removeObserver
 import platform.UIKit.NSLayoutConstraint
 import platform.UIKit.UIBarButtonItem
 import platform.UIKit.UIBarButtonItemStyle
@@ -93,17 +89,7 @@ private class BrowserPageDelegate(
     private val onChromeChanged: () -> Unit,
 ) : NSObject(),
     WKNavigationDelegateProtocol,
-    WKUIDelegateProtocol,
-    NSKeyValueObservingProtocol {
-    override fun observeValueForKeyPath(
-        keyPath: String?,
-        ofObject: Any?,
-        change: Map<Any?, *>?,
-        context: COpaquePointer?,
-    ) {
-        onChromeChanged()
-    }
-
+    WKUIDelegateProtocol {
     @ObjCSignatureOverride
     override fun webView(
         webView: WKWebView,
@@ -233,7 +219,6 @@ internal class InAppBrowserViewController(
 ) : UIViewController(nibName = null, bundle = null) {
     // WKWebView holds its delegates weakly; the controller keeps this one alive.
     private val delegate = BrowserPageDelegate(::refreshChrome)
-    private var observing = false
     private var closed = false
 
     private val webView =
@@ -265,7 +250,7 @@ internal class InAppBrowserViewController(
 
     override fun viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor.systemBackgroundColor
+        view.backgroundColor = UIColor.whiteColor
 
         val doneItem =
             UIBarButtonItem(
@@ -339,10 +324,6 @@ internal class InAppBrowserViewController(
             ),
         )
 
-        CHROME_KEY_PATHS.forEach { keyPath ->
-            webView.addObserver(delegate, forKeyPath = keyPath, options = 0uL, context = null)
-        }
-        observing = true
         NSURL.URLWithString(initialUrl)?.let { webView.loadRequest(NSURLRequest.requestWithURL(it)) }
         refreshChrome()
     }
@@ -369,10 +350,6 @@ internal class InAppBrowserViewController(
     private fun closePage() {
         if (closed) return
         closed = true
-        if (observing) {
-            CHROME_KEY_PATHS.forEach { keyPath -> webView.removeObserver(delegate, forKeyPath = keyPath) }
-            observing = false
-        }
         webView.stopLoading()
         webView.navigationDelegate = null
         webView.UIDelegate = null
@@ -406,6 +383,3 @@ internal class InAppBrowserViewController(
         onOpenExternal(current)
     }
 }
-
-private val CHROME_KEY_PATHS =
-    listOf("URL", "title", "loading", "estimatedProgress", "canGoBack", "canGoForward")

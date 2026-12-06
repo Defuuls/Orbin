@@ -388,6 +388,8 @@ internal object NativeUiThreads {
  */
 @OptIn(ExperimentalForeignApi::class)
 object NativeUiPlayback {
+    private var sessionMuted: Boolean = true
+
     /** The playback settings in force for a board, with the session's mute choice applied. */
     fun options(
         providerId: String,
@@ -397,16 +399,16 @@ object NativeUiPlayback {
         val playback = settings.playbackPreferences.resolve(ProviderId(providerId), BoardId(boardCode))
         return NativeViewerOptions(
             autoplay = playback.autoplay,
-            startMuted = nativeViewerStartsMuted(playback.startMuted, SessionAudio.muted),
+            startMuted = nativeViewerStartsMuted(playback.startMuted, sessionMuted),
             loop = playback.loopVideos,
             autoAdvance = settings.fullscreenAutoAdvance,
             webMPageSupported = supportsWebM,
         )
     }
 
-    /** Remembers a mute choice for the rest of the session, as the Compose player does. */
+    /** Remembers a mute choice for the rest of the session. */
     fun rememberMute(muted: Boolean) {
-        SessionAudio.muted = muted
+        sessionMuted = muted
     }
 
     /**
@@ -416,9 +418,7 @@ object NativeUiPlayback {
      */
     fun applyAudioSession(muted: Boolean) {
         val category = if (muted) AVAudioSessionCategoryAmbient else AVAudioSessionCategoryPlayback
-        val session = AVAudioSession.sharedInstance()
-        session.setCategory(category, error = null)
-        session.setActive(true, error = null)
+        AVAudioSession.sharedInstance().setCategory(category, error = null)
     }
 
     /** Tells the viewer when the app lock or privacy screen covers it, and when it lifts. */
