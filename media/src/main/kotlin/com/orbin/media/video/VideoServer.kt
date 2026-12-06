@@ -849,57 +849,94 @@ class VideoServer internal constructor(
             start: Long,
             end: Long,
         ) {
-            var pos = start
-            val buffer = ByteArray(STREAM_BUFFER_BYTES)
-            var openFile: File? = null
-            var raf: RandomAccessFile? = null
+            val reader = SourceStreamReader()
             var dirty = false
             try {
-                while (!cancelled && (end < 0L || pos <= end)) {
-                    val availableEnd = availableEndAt(pos)
-                    if (availableEnd > pos) {
-                        val read =
-                            synchronized(fileLock) {
-                                val sourceFile = if (finalFile.exists()) finalFile else partFile
-                                if (!sourceFile.exists()) {
-                                    -1
-                                } else {
-                                    if (raf == null || openFile != sourceFile) {
-                                        runCatching { raf?.close() }
-                                        raf = RandomAccessFile(sourceFile, "r")
-                                        openFile = sourceFile
-                                    }
-                                    val remaining =
-                                        if (end >= 0L) minOf(availableEnd - pos, end - pos + 1L) else availableEnd - pos
-                                    val toRead = minOf(buffer.size.toLong(), remaining).toInt()
-                                    val file = raf!!
-                                    file.seek(pos)
-                                    file.read(buffer, 0, toRead)
-                                }
-                            }
-                        if (read <= 0 || !writeChunk(output, buffer, read)) break
-                        dirty = true
-                        pos += read
-                    } else if (done.isCompleted) {
-                        if (finalFile.exists() && pos < finalFile.length()) continue
-                        break
-                    } else {
-                        if (dirty) {
-                            try {
-                                output.flush()
-                                dirty = false
-                            } catch (_: IOException) {
-                                break
-                            }
-                        }
-                        synchronized(dataLock) {
-                            dataLock.wait(POLL_INTERVAL_MS)
-                        }
-                    }
-                }
+                dirty = streamBodyLoop(output, start, end, reader)
             } finally {
                 if (dirty) runCatching { output.flush() }
+                reader.close()
+            }
+        }
+
+        private fun streamBodyLoop(
+            output: OutputStream,
+            start: Long,
+            end: Long,
+            reader: SourceStreamReader,
+        ): Boolean {
+            var pos = start
+            val buffer = ByteArray(STREAM_BUFFER_BYTES)
+            var dirty = false
+            while (!cancelled && (end < 0L || pos <= end)) {
+                val availableEnd = availableEndAt(pos)
+                when {
+                    availableEnd > pos -> {
+                        val read = reader.read(pos, availableEnd, end, buffer)
+                        if (read <= 0 || !writeChunk(output, buffer, read)) return dirty
+                        dirty = true
+                        pos += read
+                    }
+                    done.isCompleted -> {
+                        if (!finalFile.exists() || pos >= finalFile.length()) return dirty
+                    }
+                    else -> {
+                        if (dirty && !flushChunk(output)) return dirty
+                        dirty = false
+                        awaitData()
+                    }
+                }
+            }
+            return dirty
+        }
+
+        private fun awaitData() {
+            synchronized(dataLock) {
+                dataLock.wait(POLL_INTERVAL_MS)
+            }
+        }
+
+        private fun flushChunk(output: OutputStream): Boolean =
+            try {
+                output.flush()
+                true
+            } catch (_: IOException) {
+                false
+            }
+
+        private inner class SourceStreamReader {
+            private var openFile: File? = null
+            private var raf: RandomAccessFile? = null
+
+            fun read(
+                pos: Long,
+                availableEnd: Long,
+                end: Long,
+                buffer: ByteArray,
+            ): Int =
+                synchronized(fileLock) {
+                    val sourceFile = if (finalFile.exists()) finalFile else partFile
+                    if (!sourceFile.exists()) return@synchronized -1
+                    val existing = if (openFile == sourceFile) raf else null
+                    val file =
+                        existing ?: run {
+                            runCatching { raf?.close() }
+                            RandomAccessFile(sourceFile, "r").also {
+                                raf = it
+                                openFile = sourceFile
+                            }
+                        }
+                    val remaining =
+                        if (end >= 0L) minOf(availableEnd - pos, end - pos + 1L) else availableEnd - pos
+                    val toRead = minOf(buffer.size.toLong(), remaining).toInt()
+                    file.seek(pos)
+                    file.read(buffer, 0, toRead)
+                }
+
+            fun close() {
                 runCatching { raf?.close() }
+                raf = null
+                openFile = null
             }
         }
 
