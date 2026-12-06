@@ -246,7 +246,11 @@ fun MediaWallScreen(
                         }
                     }
                 }
-                itemsIndexed(cells, key = { _, cell -> cell.id }) { index, cell ->
+                itemsIndexed(
+                    cells,
+                    key = { _, cell -> cell.id },
+                    contentType = { _, _ -> "media_cell" },
+                ) { index, cell ->
                     val description =
                         stringResource(Res.string.next_media_cell_description, cell.board)
                     OrbinCard(elevated = false, shape = RoundedCornerShape(8.dp)) {

@@ -43,6 +43,14 @@ interface OfflineThreadCopyDao {
         thread: Long,
     )
 
+    @Query(
+        "DELETE FROM offline_thread_copies WHERE rowid NOT IN (SELECT rowid FROM offline_thread_copies ORDER BY updatedAtMillis DESC, rowid DESC LIMIT :keep)",
+    )
+    suspend fun trimToNewest(keep: Int)
+
+    @Query("DELETE FROM offline_thread_copies")
+    suspend fun deleteAll()
+
     /** Ownership and replacement share a transaction with pruning, avoiding clear-history races. */
     @Transaction
     suspend fun putBounded(
@@ -57,14 +65,20 @@ interface OfflineThreadCopyDao {
         var bytes = all.sumOf { it.sizeBytes }
         for (entry in all) {
             if (count <= maxCopies && bytes <= maxBytes) break
-            delete(entry.provider, entry.board, entry.thread)
             count--
             bytes -= entry.sizeBytes
+        }
+        if (count < all.size) {
+            trimToNewest(count)
         }
     }
 
     @Transaction
     suspend fun retain(keys: Set<ThreadKey>) {
+        if (keys.isEmpty()) {
+            deleteAll()
+            return
+        }
         val retained = keys.mapTo(mutableSetOf()) { Triple(it.provider.value, it.board.value, it.thread.value) }
         entries().forEach { entry ->
             if (Triple(entry.provider, entry.board, entry.thread) !in

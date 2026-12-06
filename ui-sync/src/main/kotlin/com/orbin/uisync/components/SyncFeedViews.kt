@@ -270,6 +270,7 @@ private fun FeedLayout(
         SyncFeedStyle.SLIDES -> {
             HorizontalPager(
                 state = pagerState,
+                key = { page -> if (page in items.indices) items[page].id else page },
                 contentPadding =
                     if (chrome.fullWidth) {
                         PaddingValues(vertical = 12.dp)
@@ -309,7 +310,7 @@ private fun FeedLayout(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                items(items, key = { it.id }) { item ->
+                items(items, key = { it.id }, contentType = { "small_card" }) { item ->
                     withMenu(item) {
                         SyncSmallCard(
                             item = item,
@@ -335,7 +336,7 @@ private fun FeedLayout(
                     verticalArrangement = Arrangement.spacedBy(if (isCardMode) 10.dp else 0.dp),
                     modifier = modifier.fillMaxSize(),
                 ) {
-                    items(items, key = { it.id }) { item ->
+                    items(items, key = { it.id }, contentType = { style }) { item ->
                         val rowContent: @Composable () -> Unit = {
                             SyncFeedRow(style, item, cardCallbacks, thumbnailSlot, onPeek)
                         }
@@ -349,14 +350,12 @@ private fun FeedLayout(
                     }
                 }
             } else {
-                val snapFling =
-                    rememberSnapFlingBehavior(
-                        lazyListState = listState,
-                        snapPosition = SnapPosition.Center,
-                    )
                 val flingBehavior =
                     if (style == SyncFeedStyle.FULL_HEIGHT_CARDS) {
-                        snapFling
+                        rememberSnapFlingBehavior(
+                            lazyListState = listState,
+                            snapPosition = SnapPosition.Center,
+                        )
                     } else {
                         ScrollableDefaults.flingBehavior()
                     }
@@ -367,7 +366,11 @@ private fun FeedLayout(
                     verticalArrangement = if (isCardMode) Arrangement.spacedBy(10.dp) else Arrangement.Top,
                     modifier = modifier.fillMaxSize().feedScrollbar(listState, chrome.showScrollbar),
                 ) {
-                    itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+                    itemsIndexed(
+                        items,
+                        key = { _, item -> item.id },
+                        contentType = { _, _ -> style },
+                    ) { index, item ->
                         if (chrome.showPageDividers && index % PAGE_DIVIDER_SIZE == 0) {
                             SyncPageDivider(page = index / PAGE_DIVIDER_SIZE + 1)
                         }

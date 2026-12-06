@@ -149,7 +149,14 @@ fun ReaderBoardPicker(
     selectedProvider: String? = null,
     selectedBoard: String? = null,
 ) {
-    val grouped = remember(boards) { boards.groupBy { it.providerId }.values.sortedBy { it.firstOrNull()?.siteLabel } }
+    val grouped =
+        remember(boards) {
+            boards
+                .groupBy { it.providerId }
+                .values
+                .sortedBy { it.firstOrNull()?.siteLabel }
+                .map { siteBoards -> siteBoards.sortedBy { it.boardId } }
+        }
     AlertDialog(
         modifier = modifier.testTag("reader-board-picker"),
         onDismissRequest = onDismiss,
@@ -161,7 +168,7 @@ fun ReaderBoardPicker(
         text = {
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = ReaderSize.readingMax)) {
                 if (boards.isEmpty()) {
-                    item {
+                    item(contentType = "empty") {
                         Text(
                             stringResource(Res.string.reader_picker_empty),
                             style = OrbinType.stateBody.withReaderFont(),
@@ -170,7 +177,7 @@ fun ReaderBoardPicker(
                     }
                 }
                 grouped.forEach { siteBoards ->
-                    item(key = "site-${siteBoards.first().providerId}") {
+                    item(key = "site-${siteBoards.first().providerId}", contentType = "site_header") {
                         Text(
                             siteBoards.first().siteLabel,
                             style = OrbinType.label.withReaderFont(),
@@ -178,7 +185,11 @@ fun ReaderBoardPicker(
                             modifier = Modifier.padding(vertical = ReaderSpace.gapSmall).semantics { heading() },
                         )
                     }
-                    items(siteBoards.sortedBy { it.boardId }, key = { "${it.providerId}/${it.boardId}" }) { board ->
+                    items(
+                        siteBoards,
+                        key = { "${it.providerId}/${it.boardId}" },
+                        contentType = { "board" },
+                    ) { board ->
                         val isSelected = board.providerId == selectedProvider && board.boardId == selectedBoard
                         Column(
                             Modifier

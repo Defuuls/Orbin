@@ -402,7 +402,7 @@ internal fun catalogMatchingIndices(
     rows: List<FeedRow?>,
     query: String,
 ): List<Int> {
-    val terms = query.trim().split(Regex("\\s+")).filter(String::isNotBlank)
+    val terms = query.trim().split(WHITESPACE_REGEX).filter(String::isNotBlank)
     return rows.indices.filter { index ->
         terms.isEmpty() ||
             rows[index]?.let { row ->
@@ -416,3 +416,4 @@ internal fun catalogMatchingIndices(
 private fun FeedRow.threadId(): Long? = id.substringAfterLast('/').toLongOrNull()
 
 private val BOARD_ICON_SIZE = 28.dp
+private val WHITESPACE_REGEX = Regex("\\s+")

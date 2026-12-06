@@ -1,11 +1,13 @@
 package com.orbin.uinext.screens
 
+private val WHITESPACE_REGEX = Regex("\\s+")
+
 /** Search display text and options without inspecting text-field contents or secret values. */
 internal fun filterSettings(
     groups: List<Pair<String, List<SettingItem>>>,
     query: String,
 ): List<Pair<String, List<SettingItem>>> {
-    val words = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val words = query.trim().split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
     if (words.isEmpty()) return groups
     return groups.mapNotNull { (heading, rows) ->
         val matches =

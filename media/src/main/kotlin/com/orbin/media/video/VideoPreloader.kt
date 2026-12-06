@@ -88,7 +88,13 @@ class VideoPreloader
         ) {
             val declaredTotal = cacheableTotalLength(response) ?: return
             val contentLength = response.body.contentLength()
-            val output = ByteArrayOutputStream()
+            val initialSize =
+                if (contentLength > 0L) {
+                    minOf(contentLength, VideoPrefixCache.MAX_PREFIX_BYTES.toLong()).toInt()
+                } else {
+                    CHUNK_BYTES
+                }
+            val output = ByteArrayOutputStream(initialSize)
             val buffer = ByteArray(CHUNK_BYTES)
             val input = response.body.byteStream()
             var reachedEnd = false

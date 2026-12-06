@@ -161,7 +161,7 @@ fun BoardsScreen(
     var query by rememberSaveable { mutableStateOf("") }
     val visibleBoards =
         remember(boards, query) {
-            val terms = query.trim().split(Regex("\\s+")).filter(String::isNotBlank)
+            val terms = query.trim().split(WHITESPACE_REGEX).filter(String::isNotBlank)
             boards
                 .filter { board ->
                     terms.all { term -> "${board.path} ${board.title}".contains(term, ignoreCase = true) }
@@ -669,3 +669,4 @@ internal fun formatThreadCount(count: Int): String {
 
 private val BOARD_DIRECTORY_GUTTER = 16.dp
 private val BOARD_THUMBNAIL_SIZE = 44.dp
+private val WHITESPACE_REGEX = Regex("\\s+")

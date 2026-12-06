@@ -315,7 +315,7 @@ internal fun ThreadCollectionsDestination(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(entries, key = { it.row.id }) { item ->
+                items(entries, key = { it.row.id }, contentType = { "collection_entry" }) { item ->
                     ElevatedCard(
                         modifier =
                             Modifier

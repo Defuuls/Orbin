@@ -848,25 +848,27 @@ private fun catalogCardAccessibilityActions(
     extra: List<CustomAccessibilityAction>,
 ): List<CustomAccessibilityAction> {
     val revealLabel = stringResource(Res.string.reader_reveal_spoiler)
-    return buildList {
-        val onOpenThumbnail = media.onOpenThumbnail
-        val clickLabel = media.thumbnailClickLabel
-        if (media.covered) {
-            add(
-                CustomAccessibilityAction(revealLabel) {
-                    media.reveal()
-                    true
-                },
-            )
-        } else if (media.showThumbnail && onOpenThumbnail != null && clickLabel != null) {
-            add(
-                CustomAccessibilityAction(clickLabel) {
-                    onOpenThumbnail(media.row)
-                    true
-                },
-            )
+    return remember(media, extra, revealLabel) {
+        buildList {
+            val onOpenThumbnail = media.onOpenThumbnail
+            val clickLabel = media.thumbnailClickLabel
+            if (media.covered) {
+                add(
+                    CustomAccessibilityAction(revealLabel) {
+                        media.reveal()
+                        true
+                    },
+                )
+            } else if (media.showThumbnail && onOpenThumbnail != null && clickLabel != null) {
+                add(
+                    CustomAccessibilityAction(clickLabel) {
+                        onOpenThumbnail(media.row)
+                        true
+                    },
+                )
+            }
+            addAll(extra)
         }
-        addAll(extra)
     }
 }
 
@@ -1033,8 +1035,9 @@ private fun CatalogFullCard(
             )
         }
         if (row.excerpt.isNotBlank() && row.excerpt != title) {
+            val preview = remember(row.previewLines, colors) { previewText(row.previewLines, colors) }
             Text(
-                text = previewText(row.previewLines, colors),
+                text = preview,
                 style = OrbinType.body.withReaderFont(),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
@@ -1226,20 +1229,54 @@ private fun CatalogTitle(
     maxLines: Int = 2,
 ) {
     val colors = reader
+    val hasInlineIcons = !row.muted && (row.sticky || row.closed)
     val text =
-        buildAnnotatedString {
-            append(title)
-            if (!row.muted && row.sticky) {
-                append(" ")
-                appendInlineContent("sticky")
-            }
-            if (!row.muted && row.closed) {
-                append(" ")
-                appendInlineContent("closed")
+        remember(title, row.muted, row.sticky, row.closed) {
+            buildAnnotatedString {
+                append(title)
+                if (!row.muted && row.sticky) {
+                    append(" ")
+                    appendInlineContent("sticky")
+                }
+                if (!row.muted && row.closed) {
+                    append(" ")
+                    appendInlineContent("closed")
+                }
             }
         }
-    val placeholder =
-        Placeholder(OrbinType.meta.lineHeight, OrbinType.meta.lineHeight, PlaceholderVerticalAlign.Center)
+    val inlineContent =
+        remember(hasInlineIcons, colors.inkMuted) {
+            if (!hasInlineIcons) {
+                emptyMap()
+            } else {
+                val placeholder =
+                    Placeholder(
+                        OrbinType.meta.lineHeight,
+                        OrbinType.meta.lineHeight,
+                        PlaceholderVerticalAlign.Center,
+                    )
+                mapOf(
+                    "sticky" to
+                        InlineTextContent(placeholder) {
+                            Icon(
+                                ReaderIcons.Pin,
+                                null,
+                                Modifier.fillMaxSize().testTag("catalog-sticky"),
+                                tint = colors.inkMuted,
+                            )
+                        },
+                    "closed" to
+                        InlineTextContent(placeholder) {
+                            Icon(
+                                ReaderIcons.Lock,
+                                null,
+                                Modifier.fillMaxSize().testTag("catalog-closed"),
+                                tint = colors.inkMuted,
+                            )
+                        },
+                )
+            }
+        }
     Text(
         text = text,
         style = style.withReaderFont(),
@@ -1247,27 +1284,7 @@ private fun CatalogTitle(
         minLines = minLines,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
-        inlineContent =
-            mapOf(
-                "sticky" to
-                    InlineTextContent(placeholder) {
-                        Icon(
-                            ReaderIcons.Pin,
-                            null,
-                            Modifier.fillMaxSize().testTag("catalog-sticky"),
-                            tint = colors.inkMuted,
-                        )
-                    },
-                "closed" to
-                    InlineTextContent(placeholder) {
-                        Icon(
-                            ReaderIcons.Lock,
-                            null,
-                            Modifier.fillMaxSize().testTag("catalog-closed"),
-                            tint = colors.inkMuted,
-                        )
-                    },
-            ),
+        inlineContent = inlineContent,
     )
 }
 

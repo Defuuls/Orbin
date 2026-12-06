@@ -190,4 +190,18 @@ private class FakeCopies : OfflineThreadCopyDao {
     ) {
         data.remove(key(provider, board, thread))
     }
+
+    override suspend fun trimToNewest(keep: Int) {
+        val toRemove =
+            data.entries
+                .reversed()
+                .sortedByDescending { it.value.updatedAtMillis }
+                .drop(keep.coerceAtLeast(0))
+                .map { it.key }
+        toRemove.forEach { data.remove(it) }
+    }
+
+    override suspend fun deleteAll() {
+        data.clear()
+    }
 }

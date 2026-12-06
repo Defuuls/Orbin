@@ -20,6 +20,7 @@ internal class SqliteMediaResponseCache(
     private val retired = HashSet<String>()
     private var generation = 0L
     private var initialized = false
+    private var cachedUsageBytes = 0L
 
     private fun database(): SupportSQLiteDatabase =
         synchronized(lock) {
@@ -32,6 +33,7 @@ internal class SqliteMediaResponseCache(
                                 "(SELECT token FROM media_entries WHERE complete = 0)",
                         )
                         db.execSQL("DELETE FROM media_entries WHERE complete = 0")
+                        cachedUsageBytes = queryUsageBytes(db)
                         db.setTransactionSuccessful()
                         initialized = true
                     } finally {
@@ -210,6 +212,7 @@ internal class SqliteMediaResponseCache(
                             arrayOf<Any?>(this.bytes, token),
                         )
                         db.setTransactionSuccessful()
+                        cachedUsageBytes += bytes.size
                     } finally {
                         db.endTransaction()
                     }
@@ -261,6 +264,7 @@ internal class SqliteMediaResponseCache(
                 db.execSQL("DELETE FROM media_chunks")
                 db.execSQL("DELETE FROM media_entries")
                 retired.clear()
+                cachedUsageBytes = 0L
             } else {
                 val activeTokens = readers.keys.toList()
                 val placeholders = activeTokens.joinToString(",") { "?" }
@@ -270,6 +274,7 @@ internal class SqliteMediaResponseCache(
                 db.execSQL("UPDATE media_entries SET complete = 0 WHERE token IN ($placeholders)", args)
                 retired.clear()
                 retired.addAll(activeTokens)
+                cachedUsageBytes = queryUsageBytes(db)
             }
             db.setTransactionSuccessful()
         } finally {
@@ -279,8 +284,13 @@ internal class SqliteMediaResponseCache(
     }
 
     @Synchronized
-    override fun usageBytes(): Long =
-        database().query("SELECT COALESCE(SUM(bytes), 0) FROM media_entries").use {
+    override fun usageBytes(): Long {
+        database()
+        return cachedUsageBytes
+    }
+
+    private fun queryUsageBytes(db: SupportSQLiteDatabase): Long =
+        db.query("SELECT COALESCE(SUM(bytes), 0) FROM media_entries").use {
             it.moveToFirst()
             it.getLong(0)
         }
@@ -289,7 +299,7 @@ internal class SqliteMediaResponseCache(
         incoming: Long,
         current: String,
     ) {
-        while (usageBytes() + incoming > maxBytes) {
+        while (cachedUsageBytes + incoming > maxBytes) {
             val candidate = evictionCandidate(current) ?: throw IOException("Media cache is full")
             delete(candidate)
         }
@@ -320,9 +330,14 @@ internal class SqliteMediaResponseCache(
         val ownsTransaction = !db.inTransaction()
         if (ownsTransaction) db.beginTransaction()
         try {
+            val removedBytes =
+                db.query("SELECT bytes FROM media_entries WHERE token = ?", arrayOf<Any?>(token)).use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+                }
             db.execSQL("DELETE FROM media_chunks WHERE token = ?", arrayOf<Any?>(token))
             db.execSQL("DELETE FROM media_entries WHERE token = ?", arrayOf<Any?>(token))
             if (ownsTransaction) db.setTransactionSuccessful()
+            cachedUsageBytes = (cachedUsageBytes - removedBytes).coerceAtLeast(0L)
         } finally {
             if (ownsTransaction) db.endTransaction()
         }
@@ -348,13 +363,21 @@ internal class SqliteMediaResponseCache(
         private const val DEFAULT_MAX_ENTRY_BYTES = 32L * 1024L * 1024L
         private const val CHUNK_BYTES = 64 * 1024
 
+        fun configureConnection(db: SupportSQLiteDatabase) {
+            db.query("PRAGMA journal_mode = WAL").close()
+            db.execSQL("PRAGMA synchronous = NORMAL")
+            db.execSQL("PRAGMA temp_store = MEMORY")
+            db.execSQL("PRAGMA cache_size = -4000")
+        }
+
         fun createSchema(db: SupportSQLiteDatabase) {
-            db.execSQL("PRAGMA auto_vacuum = FULL")
+            db.execSQL("PRAGMA auto_vacuum = INCREMENTAL")
             db.query("PRAGMA max_page_count = 65536").close()
             db.execSQL(
                 "CREATE TABLE media_entries(token TEXT PRIMARY KEY, cache_key TEXT NOT NULL, content_type TEXT NOT NULL, expires INTEGER NOT NULL, touched INTEGER NOT NULL, created INTEGER NOT NULL, status INTEGER NOT NULL, content_range TEXT, bytes INTEGER NOT NULL, complete INTEGER NOT NULL)",
             )
             db.execSQL("CREATE INDEX media_lookup ON media_entries(cache_key, complete)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS media_touched ON media_entries(touched)")
             db.execSQL(
                 "CREATE TABLE media_chunks(token TEXT NOT NULL, sequence INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY(token, sequence))",
             )

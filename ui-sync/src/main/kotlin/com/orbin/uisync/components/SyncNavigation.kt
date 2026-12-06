@@ -266,7 +266,7 @@ fun SyncSlidingDrawer(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (searchQuery.isNotBlank()) {
-                    item(key = "header_search") {
+                    item(key = "header_search", contentType = "header") {
                         Text(
                             text = "Search results (${searchResults.size})",
                             style = MaterialTheme.typography.labelMedium,
@@ -274,7 +274,7 @@ fun SyncSlidingDrawer(
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                         )
                     }
-                    items(searchResults, key = { "search_${it.id}" }) { board ->
+                    items(searchResults, key = { "search_${it.id}" }, contentType = { "board" }) { board ->
                         DrawerBoardItem(
                             board = board,
                             onOpenBoard = onOpenBoard,
@@ -283,7 +283,7 @@ fun SyncSlidingDrawer(
                     }
                 } else {
                     if (favorites.isNotEmpty()) {
-                        item(key = "header_favorites") {
+                        item(key = "header_favorites", contentType = "header") {
                             Row(
                                 modifier =
                                     Modifier
@@ -307,7 +307,7 @@ fun SyncSlidingDrawer(
                                 }
                             }
                         }
-                        items(favorites, key = { "fav_${it.id}" }) { board ->
+                        items(favorites, key = { "fav_${it.id}" }, contentType = { "favorite_board" }) { board ->
                             val index = favorites.indexOf(board)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -362,7 +362,7 @@ fun SyncSlidingDrawer(
                     }
 
                     if (mostVisited.isNotEmpty()) {
-                        item(key = "header_most_visited") {
+                        item(key = "header_most_visited", contentType = "header") {
                             Text(
                                 text = "Most visited",
                                 style = MaterialTheme.typography.labelMedium,
@@ -370,7 +370,7 @@ fun SyncSlidingDrawer(
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                             )
                         }
-                        items(mostVisited, key = { "visited_${it.id}" }) { board ->
+                        items(mostVisited, key = { "visited_${it.id}" }, contentType = { "board" }) { board ->
                             DrawerBoardItem(
                                 board = board,
                                 onOpenBoard = onOpenBoard,
@@ -380,7 +380,7 @@ fun SyncSlidingDrawer(
                     }
 
                     if (followedAlphabetical.isNotEmpty()) {
-                        item(key = "header_followed") {
+                        item(key = "header_followed", contentType = "header") {
                             Text(
                                 text = "Followed boards",
                                 style = MaterialTheme.typography.labelMedium,
@@ -388,7 +388,7 @@ fun SyncSlidingDrawer(
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                             )
                         }
-                        items(followedAlphabetical, key = { "all_${it.id}" }) { board ->
+                        items(followedAlphabetical, key = { "all_${it.id}" }, contentType = { "board" }) { board ->
                             DrawerBoardItem(
                                 board = board,
                                 onOpenBoard = onOpenBoard,

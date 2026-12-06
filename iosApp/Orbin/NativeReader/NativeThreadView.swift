@@ -43,14 +43,18 @@ struct NativePostNode: Identifiable {
     let depth: Int
     let isUnread: Bool
     let mediaUrl: String?
+    var mediaURL: URL? = nil
     let isVideo: Bool
     var thumbnailUrl: String? = nil
+    var thumbnailURL: URL? = nil
     /// The file is behind a cover (spoiler, or the violent or NSFW cover): no thumbnail until opened.
     var isCovered: Bool = false
+    var hasSpoilers: Bool = false
 }
 
 extension NativePostNode {
     init(_ record: NativePostRecord) {
+        let hasSpoilers = record.bodySpans.contains { $0.kind == "spoiler" }
         self.init(
             id: record.id,
             author: record.author,
@@ -58,13 +62,16 @@ extension NativePostNode {
             timeLabel: record.timeLabel,
             body: record.body,
             bodySpans: record.bodySpans,
-            richBody: NativeRichBody.attributed(record.body, spans: record.bodySpans, postId: record.id),
+            richBody: hasSpoilers ? AttributedString() : NativeRichBody.attributed(record.body, spans: record.bodySpans, postId: record.id),
             depth: Int(record.depth),
             isUnread: record.isUnread,
             mediaUrl: record.mediaUrl,
+            mediaURL: record.mediaUrl.flatMap(URL.init(string:)),
             isVideo: record.isVideo,
             thumbnailUrl: record.thumbnailUrl,
-            isCovered: record.isCovered
+            thumbnailURL: record.thumbnailUrl.flatMap(URL.init(string:)),
+            isCovered: record.isCovered,
+            hasSpoilers: hasSpoilers
         )
     }
 }
@@ -92,7 +99,8 @@ struct NativeThreadView: View {
     @State var posts: [NativePostNode] = []
     @State var commentTheme: NativeCommentTheme = .rainbow
     @State private var collapsedPostIds: Set<Int64> = []
-    @State private var revealedSpoilers: Set<String> = []
+    @State private var revealedSpoilersByPost: [Int64: Set<Int>] = [:]
+    @State private var swipeAnywhereToGoBack: Bool = false
     @State private var selectedTextForCopy: String?
     @State private var presentedMedia: NativePresentedMedia?
     @State private var scrollTracker = NativeThreadScrollTracker()
@@ -109,7 +117,7 @@ struct NativeThreadView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    private func recomputeDerived() {
+    private func recomputeVisiblePosts() {
         var result: [(NativePostNode, Int)] = []
         var skipDepth: Int?
         var hiddenCount = 0
@@ -146,7 +154,9 @@ struct NativeThreadView: View {
             result[parentIdx].1 = hiddenCount
         }
         cachedVisiblePosts = result
+    }
 
+    private func recomputePostStats() {
         var unread = 0
         var firstUnread: Int64?
         var media: (url: URL, isVideo: Bool)?
@@ -155,7 +165,7 @@ struct NativeThreadView: View {
                 unread += 1
                 if firstUnread == nil { firstUnread = post.id }
             }
-            if media == nil, let raw = post.mediaUrl, let url = URL(string: raw) {
+            if media == nil, let url = post.mediaURL {
                 media = (url, post.isVideo)
             }
         }
@@ -233,7 +243,7 @@ struct NativeThreadView: View {
                             post: entry.post,
                             hiddenChildren: entry.hiddenChildren,
                             isCollapsed: isCollapsed,
-                            revealedSpoilers: revealedSpoilers,
+                            revealedSpoilerIndices: revealedSpoilersByPost[entry.post.id] ?? [],
                             theme: commentTheme,
                             onToggleCollapse: { toggleCollapse(postId: entry.post.id) },
                             onOpenMedia: { url, isVideo in
@@ -260,12 +270,12 @@ struct NativeThreadView: View {
                             }
                         }
                         .leadingThreadSwipeActions(
-                            enabled: !NativeGestureController.shared.isSwipeAnywhereToGoBack(),
+                            enabled: !swipeAnywhereToGoBack,
                             onBookmark: { perform("SAVE", on: entry.post) },
                             onWatch: { perform("WATCH", on: entry.post) }
                         )
                         .contextMenu {
-                            NativeContextMenuItems(isReply: !entry.post.isOP, hasMedia: entry.post.mediaUrl != nil) {
+                            NativeContextMenuItems(isReply: !entry.post.isOP, hasMedia: entry.post.mediaURL != nil) {
                                 perform($0.name, on: entry.post)
                             }
                             Divider()
@@ -289,7 +299,7 @@ struct NativeThreadView: View {
                     guard let target else { return }
                     if !cachedVisiblePosts.contains(where: { $0.post.id == target }) {
                         collapsedPostIds.removeAll()
-                        recomputeDerived()
+                        recomputeVisiblePosts()
                     }
                     DispatchQueue.main.async {
                         withAnimation { proxy.scrollTo(target, anchor: .top) }
@@ -377,16 +387,18 @@ struct NativeThreadView: View {
             }
         }
         .onAppear {
+            swipeAnywhereToGoBack = NativeGestureController.shared.isSwipeAnywhereToGoBack()
             if !posts.isEmpty && cachedVisiblePosts.isEmpty {
-                recomputeDerived()
+                recomputePostStats()
+                recomputeVisiblePosts()
             }
             if posts.isEmpty && threadId > 0 && !isLoading {
                 loadThread(force: false)
             }
         }
-        .onChange(of: collapsedPostIds) { _ in recomputeDerived() }
-        .onChange(of: hiddenPostIds) { _ in recomputeDerived() }
-        .onChange(of: inThreadSearch) { _ in recomputeDerived() }
+        .onChange(of: collapsedPostIds) { _ in recomputeVisiblePosts() }
+        .onChange(of: hiddenPostIds) { _ in recomputeVisiblePosts() }
+        .onChange(of: inThreadSearch) { _ in recomputeVisiblePosts() }
         .fullScreenCover(item: $presentedMedia) { media in
             NativeMediaViewer(
                 items: media.items,
@@ -432,12 +444,12 @@ struct NativeThreadView: View {
                         }
                         Divider()
                         Text(
-                            quoted.bodySpans.contains(where: { $0.kind == "spoiler" })
-                                ? NativeRichBody.attributed(
+                            quoted.hasSpoilers
+                                ? NativeRichBody.cachedSpoilerAttributed(
                                     quoted.body,
                                     spans: quoted.bodySpans,
                                     postId: quoted.id,
-                                    revealedSpoilers: revealedSpoilers
+                                    revealedSpoilerIndices: revealedSpoilersByPost[quoted.id] ?? []
                                 )
                                 : (quoted.richBody.characters.isEmpty ? AttributedString(quoted.body) : quoted.richBody)
                         )
@@ -469,28 +481,43 @@ struct NativeThreadView: View {
 
     /// The previous top-level reply before the current row on screen.
     private func previousTopLevelPostId() -> Int64? {
-        let ids = cachedVisiblePosts.map(\.post.id)
-        let topOnScreen = ids.firstIndex(where: { scrollTracker.onScreenPostIds.contains($0) }) ?? ids.count
+        let onScreen = scrollTracker.onScreenPostIds
+        let topOnScreen = cachedVisiblePosts.firstIndex(where: { onScreen.contains($0.post.id) })
+            ?? cachedVisiblePosts.count
         let lastJump = scrollTracker.jumpCursor.flatMap { cursor in
-            scrollTracker.onScreenPostIds.contains(cursor) ? ids.firstIndex(of: cursor) : nil
+            onScreen.contains(cursor)
+                ? cachedVisiblePosts.firstIndex(where: { $0.post.id == cursor })
+                : nil
         } ?? topOnScreen
         let current = min(topOnScreen, lastJump)
-        return cachedVisiblePosts.enumerated().reversed().first(where: {
-            $0.offset < current && $0.element.post.depth == 0
-        })?.element.post.id
+        var idx = min(current, cachedVisiblePosts.count) - 1
+        while idx >= 0 {
+            if cachedVisiblePosts[idx].post.depth == 0 {
+                return cachedVisiblePosts[idx].post.id
+            }
+            idx -= 1
+        }
+        return nil
     }
 
     /// The first top-level reply after the top row on screen, or after the last jump if that is further down.
     private func nextTopLevelPostId() -> Int64? {
-        let ids = cachedVisiblePosts.map(\.post.id)
-        let topOnScreen = ids.firstIndex(where: { scrollTracker.onScreenPostIds.contains($0) }) ?? -1
+        let onScreen = scrollTracker.onScreenPostIds
+        let topOnScreen = cachedVisiblePosts.firstIndex(where: { onScreen.contains($0.post.id) }) ?? -1
         let lastJump = scrollTracker.jumpCursor.flatMap { cursor in
-            scrollTracker.onScreenPostIds.contains(cursor) ? ids.firstIndex(of: cursor) : nil
+            onScreen.contains(cursor)
+                ? cachedVisiblePosts.firstIndex(where: { $0.post.id == cursor })
+                : nil
         } ?? -1
         let current = max(topOnScreen, lastJump)
-        return cachedVisiblePosts.enumerated().first(where: {
-            $0.offset > current && $0.element.post.depth == 0
-        })?.element.post.id
+        var idx = max(current + 1, 0)
+        while idx < cachedVisiblePosts.count {
+            if cachedVisiblePosts[idx].post.depth == 0 {
+                return cachedVisiblePosts[idx].post.id
+            }
+            idx += 1
+        }
+        return nil
     }
 
     /// Runs a swipe or context-menu action on a post in this thread. Every action is read-only.
@@ -524,7 +551,7 @@ struct NativeThreadView: View {
         case "COPY_TEXT":
             selectedTextForCopy = post.body
         case "OPEN_MEDIA":
-            guard let urlString = post.mediaUrl, let url = URL(string: urlString) else { return }
+            guard let url = post.mediaURL else { return }
             openMedia(url: url, isVideo: post.isVideo)
         case "OPEN_IN_BROWSER":
             guard let link = postLink else { return }
@@ -553,7 +580,7 @@ struct NativeThreadView: View {
             return
         }
         let items: [NativeMediaItem] = posts.compactMap { post in
-            guard let raw = post.mediaUrl, let itemUrl = URL(string: raw) else { return nil }
+            guard let raw = post.mediaUrl, let itemUrl = post.mediaURL else { return nil }
             return NativeMediaItem(
                 id: "\(post.id)-\(raw)",
                 url: itemUrl,
@@ -607,9 +634,10 @@ struct NativeThreadView: View {
             if !mapped.isEmpty || posts.isEmpty {
                 posts = mapped
                 loadError = mapped.isEmpty
+                recomputePostStats()
             }
             isLoading = false
-            recomputeDerived()
+            recomputeVisiblePosts()
         }
     }
 
@@ -621,7 +649,8 @@ struct NativeThreadView: View {
                 if !mapped.isEmpty {
                     posts = mapped
                     loadError = false
-                    recomputeDerived()
+                    recomputePostStats()
+                    recomputeVisiblePosts()
                 }
                 continuation.resume()
             }
@@ -643,12 +672,20 @@ struct NativeThreadView: View {
             }
             return .handled
         }
-        if url.scheme == NativeRichBody.spoilerScheme, let host = url.host {
-            let key = "\(host)\(url.path)"
-            if revealedSpoilers.contains(key) {
-                revealedSpoilers.remove(key)
+        if url.scheme == NativeRichBody.spoilerScheme,
+           let host = url.host,
+           let postId = Int64(host),
+           let index = Int(url.path.dropFirst()) {
+            var indices = revealedSpoilersByPost[postId] ?? []
+            if indices.contains(index) {
+                indices.remove(index)
             } else {
-                revealedSpoilers.insert(key)
+                indices.insert(index)
+            }
+            if indices.isEmpty {
+                revealedSpoilersByPost.removeValue(forKey: postId)
+            } else {
+                revealedSpoilersByPost[postId] = indices
             }
             return .handled
         }
@@ -665,18 +702,18 @@ private struct NativePostRow: View {
     let post: NativePostNode
     let hiddenChildren: Int
     let isCollapsed: Bool
-    let revealedSpoilers: Set<String>
+    let revealedSpoilerIndices: Set<Int>
     let theme: NativeCommentTheme
     let onToggleCollapse: () -> Void
     let onOpenMedia: (URL, Bool) -> Void
 
     private var renderedBody: AttributedString {
-        if post.bodySpans.contains(where: { $0.kind == "spoiler" }) {
-            return NativeRichBody.attributed(
+        if post.hasSpoilers {
+            return NativeRichBody.cachedSpoilerAttributed(
                 post.body,
                 spans: post.bodySpans,
                 postId: post.id,
-                revealedSpoilers: revealedSpoilers
+                revealedSpoilerIndices: revealedSpoilerIndices
             )
         }
         return post.richBody.characters.isEmpty ? AttributedString(post.body) : post.richBody
@@ -737,8 +774,8 @@ private struct NativePostRow: View {
                 .onTapGesture(perform: onToggleCollapse)
 
                 if !isCollapsed {
-                    if let urlString = post.mediaUrl, let url = URL(string: urlString) {
-                        let thumbUrl = post.thumbnailUrl.flatMap(URL.init(string:)) ?? (post.isVideo ? nil : url)
+                    if let url = post.mediaURL {
+                        let thumbUrl = post.thumbnailURL ?? (post.isVideo ? nil : url)
                         Button {
                             onOpenMedia(url, post.isVideo)
                         } label: {
@@ -854,11 +891,52 @@ enum NativeRichBody {
     static let quoteScheme = "orbin-quote"
     static let spoilerScheme = "orbin-spoiler"
 
+    private final class AttributedStringBox {
+        let value: AttributedString
+        init(_ value: AttributedString) { self.value = value }
+    }
+
+    private static let spoilerBodyCache: NSCache<NSString, AttributedStringBox> = {
+        let cache = NSCache<NSString, AttributedStringBox>()
+        cache.countLimit = 300
+        NotificationCenter.default.addObserver(
+            forName: NSNotification.Name("OrbinClearNativeCaches"),
+            object: nil,
+            queue: .main
+        ) { _ in
+            cache.removeAllObjects()
+        }
+        return cache
+    }()
+
+    static func cachedSpoilerAttributed(
+        _ text: String,
+        spans: [NativeTextSpan],
+        postId: Int64,
+        revealedSpoilerIndices: Set<Int>
+    ) -> AttributedString {
+        let indicesKey = revealedSpoilerIndices.isEmpty
+            ? ""
+            : revealedSpoilerIndices.sorted().map(String.init).joined(separator: ",")
+        let cacheKey = "\(postId)#\(text.count)#\(text.hashValue)#\(indicesKey)" as NSString
+        if let cached = spoilerBodyCache.object(forKey: cacheKey) {
+            return cached.value
+        }
+        let built = attributed(
+            text,
+            spans: spans,
+            postId: postId,
+            revealedSpoilerIndices: revealedSpoilerIndices
+        )
+        spoilerBodyCache.setObject(AttributedStringBox(built), forKey: cacheKey)
+        return built
+    }
+
     static func attributed(
         _ text: String,
         spans: [NativeTextSpan],
         postId: Int64 = 0,
-        revealedSpoilers: Set<String> = []
+        revealedSpoilerIndices: Set<Int> = []
     ) -> AttributedString {
         var result = AttributedString(text)
         for (index, span) in spans.enumerated() {
@@ -878,7 +956,7 @@ enum NativeRichBody {
                 }
             case "spoiler":
                 let spoilerKey = "\(postId)/\(index)"
-                let revealed = revealedSpoilers.contains(spoilerKey)
+                let revealed = revealedSpoilerIndices.contains(index)
                 result[range].foregroundColor = revealed ? Color.primary : Color.clear
                 result[range].backgroundColor = revealed ? Color.secondary.opacity(0.18) : Color.secondary.opacity(0.55)
                 if let url = URL(string: "\(spoilerScheme)://\(spoilerKey)") {
@@ -955,7 +1033,16 @@ private struct NativeReplyPreview: View {
                     .lineLimit(1)
                     .foregroundStyle(.secondary)
             }
-            Text(post.richBody.characters.isEmpty ? AttributedString(post.body) : post.richBody)
+            Text(
+                post.hasSpoilers
+                    ? NativeRichBody.cachedSpoilerAttributed(
+                        post.body,
+                        spans: post.bodySpans,
+                        postId: post.id,
+                        revealedSpoilerIndices: []
+                    )
+                    : (post.richBody.characters.isEmpty ? AttributedString(post.body) : post.richBody)
+            )
                 .font(.subheadline)
                 .lineLimit(12)
         }

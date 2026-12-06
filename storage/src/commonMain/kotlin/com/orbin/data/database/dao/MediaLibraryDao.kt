@@ -1,6 +1,8 @@
 package com.orbin.data.database.dao
 
 import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
@@ -26,11 +28,15 @@ interface MediaLibraryDao {
         upsertAll(entities)
     }
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllIfAbsent(entities: List<MediaLibraryEntity>): List<Long>
+
     @Transaction
     suspend fun addAllIfAbsent(entities: List<MediaLibraryEntity>): List<MediaLibraryEntity> {
-        val added = entities.distinctBy { it.id }.filter { get(it.id) == null }
-        upsertAll(added)
-        return added
+        val distinct = entities.distinctBy { it.id }
+        if (distinct.isEmpty()) return emptyList()
+        val rowIds = insertAllIfAbsent(distinct)
+        return distinct.filterIndexed { index, _ -> rowIds[index] != -1L }
     }
 
     @Query("DELETE FROM media_library WHERE id = :id")
