@@ -55,9 +55,10 @@ internal fun openPreferences(): DataStore<Preferences> =
 private const val PREFERENCES_FILE = "orbin.preferences_pb"
 
 @OptIn(ExperimentalForeignApi::class)
-private fun applicationSupportPath(file: String): String {
+private val applicationSupportDirectory: String by lazy {
+    val manager = NSFileManager.defaultManager
     val directory =
-        NSFileManager.defaultManager.URLForDirectory(
+        manager.URLForDirectory(
             directory = NSApplicationSupportDirectory,
             inDomain = NSUserDomainMask,
             appropriateForURL = null,
@@ -68,15 +69,21 @@ private fun applicationSupportPath(file: String): String {
     directory?.setResourceValue(value = true, forKey = NSURLIsExcludedFromBackupKey, error = null)
     val dirPath = requireNotNull(directory?.path) { "No Application Support directory" }
     // Encrypt at rest on iOS using NSFileProtectionCompleteUntilFirstUserAuthentication instead of SQLCipher.
-    NSFileManager.defaultManager.setAttributes(
+    manager.setAttributes(
         attributes = mapOf(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication),
         ofItemAtPath = dirPath,
         error = null,
     )
-    val filePath = "$dirPath/$file"
+    dirPath
+}
+
+@OptIn(ExperimentalForeignApi::class)
+private fun applicationSupportPath(file: String): String {
+    val manager = NSFileManager.defaultManager
+    val filePath = "$applicationSupportDirectory/$file"
     listOf(filePath, "$filePath-wal", "$filePath-shm").forEach { path ->
-        if (NSFileManager.defaultManager.fileExistsAtPath(path)) {
-            NSFileManager.defaultManager.setAttributes(
+        if (manager.fileExistsAtPath(path)) {
+            manager.setAttributes(
                 attributes = mapOf(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication),
                 ofItemAtPath = path,
                 error = null,

@@ -63,6 +63,7 @@ struct NativeFeedPost: Identifiable, Hashable {
     var isSaved: Bool = false
     var isUnread: Bool = false
     var thumbnailUrl: String?
+    var thumbnailURL: URL? = nil
     var webUrl: String?
     var isHidden: Bool = false
     /// The opening post's video, which plays from a tap anywhere on its thumbnail; nil for an
@@ -151,7 +152,8 @@ struct NativeRootView: View {
     @AppStorage("orbin.native.commentTheme") private var commentThemeId: String = NativeCommentTheme.rainbow.id
     @AppStorage("orbin.native.compactMode") private var compactMode: Bool = false
     @AppStorage("orbin.native.largeCards") private var largeCards: Bool = false
-    @State private var hiddenThreadIds: String = ""
+    @State private var hiddenThreadOrder: [String] = []
+    @State private var hiddenThreadSet: Set<String> = []
     @State private var sortOrder: NativeSortOrder = .recent
     @State private var librarySection: NativeLibrarySection = .watched
     @AppStorage("orbin.native.textSize") private var textSize: String = "Normal"
@@ -202,10 +204,6 @@ struct NativeRootView: View {
         Binding(get: { commentTheme }, set: { commentThemeId = $0.id })
     }
 
-    private var hiddenThreadSet: Set<String> {
-        Set(hiddenThreadIds.split(separator: "\n").map(String.init))
-    }
-
     private func recomputeVisiblePosts() {
         let base = feedPosts.filter { !$0.isHidden }
         switch sortOrder {
@@ -216,7 +214,9 @@ struct NativeRootView: View {
         case .mostMedia:
             cachedVisiblePosts = base.sorted { $0.fileCount > $1.fileCount }
         }
-        recomputeSearchMatches()
+        if selectedTab == .search {
+            recomputeSearchMatches()
+        }
     }
 
     private func recomputeSearchMatches() {
@@ -261,15 +261,17 @@ struct NativeRootView: View {
         .modifier(OptionalDynamicTypeSize(size: nativeDynamicTypeSize))
         .background { keyboardShortcuts }
         .task {
-            let loaded = await Task.detached(priority: .utility) {
-                NativeHiddenThreadsStore.load()
+            let (ordered, set) = await Task.detached(priority: .utility) { () -> ([String], Set<String>) in
+                let raw = NativeHiddenThreadsStore.load()
+                let items = raw.split(separator: "\n").map(String.init)
+                return (items, Set(items))
             }.value
-            hiddenThreadIds = loaded
+            hiddenThreadOrder = ordered
+            hiddenThreadSet = set
             if !feedPosts.isEmpty {
-                let hidden = hiddenThreadSet
                 feedPosts = feedPosts.map { post in
                     var updated = post
-                    updated.isHidden = hidden.contains(post.id)
+                    updated.isHidden = set.contains(post.id)
                     return updated
                 }
             }
@@ -303,7 +305,8 @@ struct NativeRootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("OrbinClearNativeCaches"))) { _ in
             NativeHiddenThreadsStore.clear()
-            hiddenThreadIds = ""
+            hiddenThreadOrder = []
+            hiddenThreadSet = []
             if !feedPosts.isEmpty {
                 feedPosts = feedPosts.map { post in
                     var updated = post
@@ -314,8 +317,16 @@ struct NativeRootView: View {
         }
         .onChange(of: sortOrder) { _ in recomputeVisiblePosts() }
         .onChange(of: feedPosts) { _ in recomputeVisiblePosts() }
-        .onChange(of: hiddenThreadIds) { _ in recomputeVisiblePosts() }
-        .onChange(of: searchQuery) { _ in recomputeSearchMatches() }
+        .onChange(of: searchQuery) { _ in
+            if selectedTab == .search {
+                recomputeSearchMatches()
+            }
+        }
+        .onChange(of: selectedTab) { tab in
+            if tab == .search {
+                recomputeSearchMatches()
+            }
+        }
         .onChange(of: compactMode) { _ in persistDisplayPreferences() }
         .onChange(of: largeCards) { _ in persistDisplayPreferences() }
         .onChange(of: commentThemeId) { _ in persistDisplayPreferences() }
@@ -592,8 +603,11 @@ struct NativeRootView: View {
     /// Library comes from bookmarks and history on the device, so it shows even when sites don't load.
     private func loadLibrary() {
         NativeReaderController.shared.loadLibrary(section: librarySection.kind) { records in
-            DispatchQueue.main.async {
-                libraryPosts = records.map { feedPost(from: $0, hidden: []) }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let mapped = records.map { Self.mapFeedPost(from: $0, hidden: []) }
+                DispatchQueue.main.async {
+                    libraryPosts = mapped
+                }
             }
         }
     }
@@ -814,8 +828,9 @@ struct NativeRootView: View {
     private func loadBoardList() {
         boardsLoading = true
         NativeReaderController.shared.loadBoards { records, loading, failure in
-            DispatchQueue.main.async {
-                boards = records.map {
+            let loadingValue = loading.boolValue
+            DispatchQueue.global(qos: .userInitiated).async {
+                let mapped = records.map {
                     NativeBoardItem(
                         id: $0.id,
                         providerId: $0.providerId,
@@ -825,13 +840,16 @@ struct NativeRootView: View {
                         isFavorite: $0.isFavorite
                     )
                 }
-                boardsLoading = loading.boolValue
-                boardsFailure = failure
+                DispatchQueue.main.async {
+                    boards = mapped
+                    boardsLoading = loadingValue
+                    boardsFailure = failure
+                }
             }
         }
     }
 
-    private func feedPost(from record: NativeFeedRecord, hidden: Set<String>) -> NativeFeedPost {
+    private static func mapFeedPost(from record: NativeFeedRecord, hidden: Set<String>) -> NativeFeedPost {
         NativeFeedPost(
             id: record.id,
             providerId: record.providerId,
@@ -847,6 +865,7 @@ struct NativeRootView: View {
             isSaved: record.isSaved,
             isUnread: record.isUnread,
             thumbnailUrl: record.thumbnailUrl,
+            thumbnailURL: record.thumbnailUrl.flatMap(URL.init(string:)),
             webUrl: record.webUrl,
             isHidden: hidden.contains(record.id),
             video: record.video.map { NativeMediaItem($0) },
@@ -861,12 +880,25 @@ struct NativeRootView: View {
     private func refreshFeed() {
         feedLoading = true
         feedFailure = nil
+        let hiddenSnapshot = hiddenThreadSet
         let apply: ([NativeFeedRecord], KotlinBoolean, String?) -> Void = { records, loading, failure in
-            DispatchQueue.main.async {
-                let hidden = hiddenThreadSet
-                feedPosts = records.map { feedPost(from: $0, hidden: hidden) }
-                feedLoading = loading.boolValue
-                feedFailure = failure
+            let loadingValue = loading.boolValue
+            DispatchQueue.global(qos: .userInitiated).async {
+                let mapped = records.map { Self.mapFeedPost(from: $0, hidden: hiddenSnapshot) }
+                DispatchQueue.main.async {
+                    let currentHidden = hiddenThreadSet
+                    if currentHidden != hiddenSnapshot {
+                        feedPosts = mapped.map { post in
+                            var updated = post
+                            updated.isHidden = currentHidden.contains(post.id)
+                            return updated
+                        }
+                    } else {
+                        feedPosts = mapped
+                    }
+                    feedLoading = loadingValue
+                    feedFailure = failure
+                }
             }
         }
         if showAll {
@@ -904,10 +936,18 @@ struct NativeRootView: View {
         case "HIDE", "COLLAPSE":
             feedPosts[idx].isHidden = true
             // Newest last; the oldest fall off so the stored list stays small.
-            hiddenThreadIds = (Array(hiddenThreadIds.split(separator: "\n").map(String.init)) + [post.id])
-                .suffix(500)
-                .joined(separator: "\n")
-            NativeHiddenThreadsStore.save(hiddenThreadIds)
+            if hiddenThreadSet.insert(post.id).inserted {
+                hiddenThreadOrder.append(post.id)
+                if hiddenThreadOrder.count > 500 {
+                    let overflow = hiddenThreadOrder.count - 500
+                    let removed = hiddenThreadOrder.prefix(overflow)
+                    hiddenThreadOrder.removeFirst(overflow)
+                    for id in removed {
+                        hiddenThreadSet.remove(id)
+                    }
+                }
+            }
+            NativeHiddenThreadsStore.save(hiddenThreadOrder.joined(separator: "\n"))
         case "SHARE":
             var items: [Any] = [post.title]
             if let link = post.webUrl, let url = URL(string: link) { items.append(url) }
@@ -1023,7 +1063,16 @@ private struct NativeFeedListView: View {
                         spacing: 12
                     ) {
                         ForEach(posts) { post in
-                            gridTile(post)
+                            NativeFeedGridTile(
+                                post: post,
+                                isSelected: selectedPostId?.wrappedValue == post.id,
+                                isSplitView: selectedPostId != nil,
+                                commentTheme: commentTheme,
+                                onSelect: { selectedPostId?.wrappedValue = post.id },
+                                onPlayVideo: { playingPost = $0 },
+                                onExecuteAction: { onExecuteAction(post.id, $0) }
+                            )
+                            .equatable()
                         }
                     }
                     .padding(12)
@@ -1035,7 +1084,12 @@ private struct NativeFeedListView: View {
                             Button {
                                 selectedPostId?.wrappedValue = post.id
                             } label: {
-                                feedCard(post)
+                                NativeFeedCardRow(
+                                    post: post,
+                                    displayMode: displayMode,
+                                    onPlayVideo: { playingPost = $0 }
+                                )
+                                .equatable()
                                     .padding(12)
                                     .background(
                                         RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -1078,7 +1132,12 @@ private struct NativeFeedListView: View {
                             commentTheme: commentTheme
                         )
                     } label: {
-                        feedCard(post)
+                        NativeFeedCardRow(
+                            post: post,
+                            displayMode: displayMode,
+                            onPlayVideo: { playingPost = $0 }
+                        )
+                        .equatable()
                     }
                     .modifier(NativeRowSwipe(isReply: false) { onExecuteAction(post.id, $0) })
                     .contextMenu {
@@ -1182,17 +1241,20 @@ private struct NativeFeedListView: View {
         }
     }
 
-    /// A video's thumbnail plays it from a tap anywhere on it; every other thumbnail is left to
-    /// the row, which opens the thread. Borderless, so inside a row's link or button the
-    /// thumbnail takes its own taps and the rest of the row keeps its own.
-    @ViewBuilder
-    private func playsVideo<Thumbnail: View>(
-        _ post: NativeFeedPost,
-        @ViewBuilder thumbnail: () -> Thumbnail
-    ) -> some View {
+}
+
+/// A video's thumbnail plays it from a tap anywhere on it; every other thumbnail is left to
+/// the row, which opens the thread. Borderless, so inside a row's link or button the
+/// thumbnail takes its own taps and the rest of the row keeps its own.
+private struct NativeFeedPlayableThumbnail<Thumbnail: View>: View {
+    let post: NativeFeedPost
+    let onPlayVideo: (NativeFeedPost) -> Void
+    @ViewBuilder let thumbnail: () -> Thumbnail
+
+    var body: some View {
         if post.video != nil {
             Button {
-                playingPost = post
+                onPlayVideo(post)
             } label: {
                 thumbnail()
                     .overlay {
@@ -1210,19 +1272,35 @@ private struct NativeFeedListView: View {
             thumbnail()
         }
     }
+}
 
-    @ViewBuilder
-    private func gridTile(_ post: NativeFeedPost) -> some View {
-        let tile = VStack(alignment: .leading, spacing: 6) {
+private struct NativeFeedGridTile: View, Equatable {
+    let post: NativeFeedPost
+    let isSelected: Bool
+    let isSplitView: Bool
+    let commentTheme: NativeCommentTheme
+    let onSelect: () -> Void
+    let onPlayVideo: (NativeFeedPost) -> Void
+    let onExecuteAction: (NativeGestureAction) -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.post == rhs.post &&
+            lhs.isSelected == rhs.isSelected &&
+            lhs.isSplitView == rhs.isSplitView &&
+            lhs.commentTheme == rhs.commentTheme
+    }
+
+    private var tileContent: some View {
+        VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topLeading) {
-                playsVideo(post) {
+                NativeFeedPlayableThumbnail(post: post, onPlayVideo: onPlayVideo) {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(Color.accentColor.opacity(0.12))
                         .frame(maxWidth: .infinity)
                         .frame(height: 124)
                         .overlay {
-                            if post.thumbnailUrl != nil {
-                                NativeFeedThumbnail(url: post.thumbnailUrl, covered: post.isCovered, isVideo: post.video != nil)
+                            if post.thumbnailURL != nil {
+                                NativeFeedThumbnail(url: post.thumbnailURL, covered: post.isCovered, isVideo: post.video != nil)
                             } else {
                                 Text("/\(post.boardCode)/")
                                     .font(.caption.weight(.bold))
@@ -1256,7 +1334,7 @@ private struct NativeFeedListView: View {
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(
-                    selectedPostId?.wrappedValue == post.id ?
+                    isSelected ?
                         Color.accentColor.opacity(0.12) :
                         Color(uiColor: .secondarySystemGroupedBackground)
                 )
@@ -1264,17 +1342,17 @@ private struct NativeFeedListView: View {
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .stroke(
-                    selectedPostId?.wrappedValue == post.id ? Color.accentColor : Color.clear,
+                    isSelected ? Color.accentColor : Color.clear,
                     lineWidth: 2
                 )
         )
+    }
 
+    var body: some View {
         Group {
-            if let selectedPostId {
-                Button {
-                    selectedPostId.wrappedValue = post.id
-                } label: {
-                    tile
+            if isSplitView {
+                Button(action: onSelect) {
+                    tileContent
                 }
                 .buttonStyle(.plain)
             } else {
@@ -1288,25 +1366,34 @@ private struct NativeFeedListView: View {
                         commentTheme: commentTheme
                     )
                 } label: {
-                    tile
+                    tileContent
                 }
                 .buttonStyle(.plain)
             }
         }
         .contextMenu {
             NativeContextMenuItems(isReply: false, hasMedia: false) {
-                onExecuteAction(post.id, $0)
+                onExecuteAction($0)
             }
         } preview: {
             NativeFeedPreview(post: post)
         }
     }
+}
 
-    @ViewBuilder
-    private func feedCard(_ post: NativeFeedPost) -> some View {
+private struct NativeFeedCardRow: View, Equatable {
+    let post: NativeFeedPost
+    let displayMode: NativeFeedDisplayMode
+    let onPlayVideo: (NativeFeedPost) -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.post == rhs.post && lhs.displayMode == rhs.displayMode
+    }
+
+    var body: some View {
         if displayMode == .detail {
             HStack(alignment: .top, spacing: 10) {
-                playsVideo(post) {
+                NativeFeedPlayableThumbnail(post: post, onPlayVideo: onPlayVideo) {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(Color.accentColor.opacity(0.14))
                         .frame(width: 56, height: 56)
@@ -1315,7 +1402,7 @@ private struct NativeFeedListView: View {
                                 .font(.caption2.weight(.bold))
                                 .foregroundStyle(Color.accentColor)
                         }
-                        .overlay { NativeFeedThumbnail(url: post.thumbnailUrl, covered: post.isCovered, isVideo: post.video != nil) }
+                        .overlay { NativeFeedThumbnail(url: post.thumbnailURL, covered: post.isCovered, isVideo: post.video != nil) }
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 VStack(alignment: .leading, spacing: 4) {
@@ -1365,8 +1452,8 @@ private struct NativeFeedListView: View {
                 Text(post.title)
                     .font(.body.weight(.semibold))
                     .lineLimit(isFullCard ? 5 : 3)
-                if post.thumbnailUrl != nil {
-                    playsVideo(post) {
+                if post.thumbnailURL != nil {
+                    NativeFeedPlayableThumbnail(post: post, onPlayVideo: onPlayVideo) {
                         // The box is sized first and the image laid over it. A fill-scaled image
                         // given only maxWidth reports its own width, so a wide one would widen the
                         // card past the screen, cutting off its text and stretching the video tile.
@@ -1374,7 +1461,7 @@ private struct NativeFeedListView: View {
                             .frame(maxWidth: .infinity)
                             .frame(height: isFullCard ? 280 : 180)
                             .overlay {
-                                NativeFeedThumbnail(url: post.thumbnailUrl, covered: post.isCovered, isVideo: post.video != nil)
+                                NativeFeedThumbnail(url: post.thumbnailURL, covered: post.isCovered, isVideo: post.video != nil)
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
@@ -1880,8 +1967,8 @@ private struct NativeFeedPreview: View {
 }
 
 /// The opening post's thumbnail; draws nothing until it loads, so the row's own tile shows meanwhile.
-private struct NativeFeedThumbnail: View {
-    let url: String?
+private struct NativeFeedThumbnail: View, Equatable {
+    let url: URL?
     var covered: Bool = false
     var isVideo: Bool = false
 
@@ -1889,8 +1976,8 @@ private struct NativeFeedThumbnail: View {
         if covered {
             // Never request a covered thumbnail; opening the file reveals it behind the viewer's cover.
             NativeMediaCover(isVideo: isVideo)
-        } else if let url, let address = URL(string: url) {
-            OrbinRemoteImage(url: address, maxPixelSize: 480) { phase in
+        } else if let url {
+            OrbinRemoteImage(url: url, maxPixelSize: 480) { phase in
                 if case let .success(image) = phase {
                     image.resizable().scaledToFill()
                 } else {

@@ -321,7 +321,7 @@ internal fun ReaderSearchResults(
                             ),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(state.rows, key = { it.id }) { row ->
+                        items(state.rows, key = { it.id }, contentType = { "search_row" }) { row ->
                             SearchResultRow(row, wideWindow, onClick = { onOpenRow(row) })
                         }
                     }

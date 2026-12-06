@@ -44,18 +44,16 @@ object MediaResponseCacheModule {
                             ) = Unit
 
                             override fun onOpen(db: SupportSQLiteDatabase) {
-                                // An interrupted download never becomes a cache hit after process death.
-                                db.execSQL(
-                                    "DELETE FROM media_chunks WHERE token IN (SELECT token FROM media_entries WHERE complete = 0)",
-                                )
-                                db.execSQL("DELETE FROM media_entries WHERE complete = 0")
+                                SqliteMediaResponseCache.configureConnection(db)
                             }
                         },
                     ).build()
             SelfHealingOpenHelperFactory(
                 delegate = SupportOpenHelperFactory(resolved.passphrase),
                 repair = { context.deleteDatabase(SqliteMediaResponseCache.NAME) },
-            ).create(configuration)
+            ).create(configuration).apply {
+                setWriteAheadLoggingEnabled(true)
+            }
         }
         return SqliteMediaResponseCache({ helper.writableDatabase })
     }

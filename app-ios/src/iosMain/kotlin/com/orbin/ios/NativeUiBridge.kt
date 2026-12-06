@@ -66,22 +66,25 @@ object NativeUiMedia {
     ): NativeUiTask {
         ensureNativeUiAppStarted()
         val job =
-            AppGraph.scope.launch(Dispatchers.Main) {
+            AppGraph.scope.launch(Dispatchers.Default) {
+                val reportOnMain: (NativePlaybackState) -> Unit = { state ->
+                    launch(Dispatchers.Main) { onUpdate(state) }
+                }
                 val engine = nativeViewerEngine(nativeViewerMediaKind(url, isVideo = true), supportsWebM)
                 val convert = engine == NativeViewerEngine.CONVERTED_VIDEO
                 if (!convert) {
                     if (SystemMediaPolicy.permits(url)) {
-                        onUpdate(NativePlaybackState.ready(url, engine))
+                        withContext(Dispatchers.Main) { onUpdate(NativePlaybackState.ready(url, engine)) }
                         return@launch
                     }
                     val fetch = StagedStreaming.fetch
                     if (fetch == null) {
-                        onUpdate(NativePlaybackState.failed(PLAYBACK_FAILED_MESSAGE))
+                        withContext(Dispatchers.Main) { onUpdate(NativePlaybackState.failed(PLAYBACK_FAILED_MESSAGE)) }
                         return@launch
                     }
                     StagedStreaming.gate.withPermit {
                         holdStagedMedia(url, fetch, ::stageFetchedMedia, ::releaseSavedMedia, ::savedMediaFileUrl) {
-                            onUpdate(it.toNativePlayback().withEngine(engine))
+                            reportOnMain(it.toNativePlayback().withEngine(engine))
                         }
                     }
                     return@launch
@@ -89,7 +92,7 @@ object NativeUiMedia {
                 // WebM on a system whose WebKit cannot decode it (before iOS 17.4): get a local
                 // copy through the app's own client (encrypted DNS), convert it to H.264 MP4 with
                 // the bundled converter, and play that in AVPlayer. Held until cancelled.
-                holdConvertedPlayback(url, onUpdate)
+                holdConvertedPlayback(url, reportOnMain)
             }
         return NativeUiTask(job)
     }
@@ -113,7 +116,10 @@ object NativeUiMedia {
         return NativeWebMPlayer(playableUrl, muted, loop)
     }
 
-    /** The image at [url], fetched through the app's client, or null when it could not be. */
+    /**
+     * The image at [url], fetched through the app's client, or null when it could not be.
+     * [onResult] is always invoked on [Dispatchers.Main] because SwiftUI callers update `@State` directly.
+     */
     fun loadImage(
         url: String,
         onResult: (NSData?) -> Unit,
@@ -449,20 +455,21 @@ object NativeUiPlayback {
         onReady: (String?) -> Unit,
     ): NativeUiTask {
         val job =
-            AppGraph.scope.launch(Dispatchers.Main) {
+            AppGraph.scope.launch(Dispatchers.IO) {
                 val fetch = StagedStreaming.fetch
                 if (needsNoNameLookup(sourceUrl)) {
                     // Already a local copy: share it as it is.
-                    onReady(sourceUrl.takeIf { NSURL.URLWithString(it)?.isFileURL() == true })
+                    val localUrl = sourceUrl.takeIf { NSURL.URLWithString(it)?.isFileURL() == true }
+                    withContext(Dispatchers.Main) { onReady(localUrl) }
                     return@launch
                 }
                 if (fetch == null) {
-                    onReady(null)
+                    withContext(Dispatchers.Main) { onReady(null) }
                     return@launch
                 }
                 val staged =
                     try {
-                        val bytes = withContext(Dispatchers.IO) { fetch(sourceUrl) { _, _ -> } }
+                        val bytes = fetch(sourceUrl) { _, _ -> }
                         check(bytes.isNotEmpty()) { "Empty media" }
                         val name = stagedMediaName(sourceUrl.substringBefore('?').substringAfterLast('/'))
                         stageFetchedMedia(bytes, name)
@@ -473,7 +480,8 @@ object NativeUiPlayback {
                     ) {
                         null
                     }
-                onReady(staged?.let(::savedMediaFileUrl))
+                val readyUrl = staged?.let(::savedMediaFileUrl)
+                withContext(Dispatchers.Main) { onReady(readyUrl) }
             }
         return NativeUiTask(job)
     }

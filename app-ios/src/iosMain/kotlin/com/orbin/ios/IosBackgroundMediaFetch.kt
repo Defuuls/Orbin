@@ -189,7 +189,9 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
     }
 
     override fun didSave(id: Long) {
-        NSFileManager.defaultManager.removeItemAtURL(downloadedFile(id.toString()), error = null)
+        AppGraph.scope.launch(Dispatchers.IO) {
+            NSFileManager.defaultManager.removeItemAtURL(downloadedFile(id.toString()), error = null)
+        }
     }
 
     internal fun onProgress(

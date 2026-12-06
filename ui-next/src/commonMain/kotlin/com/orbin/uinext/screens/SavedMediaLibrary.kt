@@ -293,7 +293,7 @@ fun SavedMediaLibraryScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(visible, key = { it.id }) { item ->
+                items(visible, key = { it.id }, contentType = { "saved_media" }) { item ->
                     val isSelected = item.id in selected
                     val selectLabel = stringResource(Res.string.saved_media_select)
                     OrbinCard(

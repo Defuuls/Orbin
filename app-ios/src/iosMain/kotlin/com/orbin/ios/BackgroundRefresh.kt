@@ -1,6 +1,7 @@
 package com.orbin.ios
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import platform.BackgroundTasks.BGAppRefreshTask
 import platform.BackgroundTasks.BGAppRefreshTaskRequest
@@ -25,7 +26,7 @@ fun registerBackgroundRefresh() {
         val refresh = task as? BGAppRefreshTask ?: return@registerForTaskWithIdentifier
         // The next one is asked for first, so a refresh the system cuts short still leaves one due.
         scheduleBackgroundRefresh()
-        val job = AppGraph.scope.launch { backgroundWatch().refreshNow() }
+        val job = AppGraph.scope.launch(Dispatchers.Default) { backgroundWatch().refreshNow() }
         refresh.expirationHandler = { job.cancel() }
         job.invokeOnCompletion { cause -> refresh.setTaskCompletedWithSuccess(cause == null) }
     }

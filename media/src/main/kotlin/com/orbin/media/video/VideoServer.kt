@@ -851,39 +851,57 @@ class VideoServer internal constructor(
         ) {
             var pos = start
             val buffer = ByteArray(STREAM_BUFFER_BYTES)
-            while (!cancelled && (end < 0L || pos <= end)) {
-                val availableEnd = availableEndAt(pos)
-                if (availableEnd > pos) {
-                    val read = readNextChunk(pos, end, availableEnd, buffer)
-                    if (read <= 0 || !writeChunk(output, buffer, read)) break
-                    pos += read
-                } else if (done.isCompleted) {
-                    if (finalFile.exists() && pos < finalFile.length()) continue
-                    break
-                } else {
-                    synchronized(dataLock) {
-                        dataLock.wait(POLL_INTERVAL_MS)
+            var openFile: File? = null
+            var raf: RandomAccessFile? = null
+            var dirty = false
+            try {
+                while (!cancelled && (end < 0L || pos <= end)) {
+                    val availableEnd = availableEndAt(pos)
+                    if (availableEnd > pos) {
+                        val read =
+                            synchronized(fileLock) {
+                                val sourceFile = if (finalFile.exists()) finalFile else partFile
+                                if (!sourceFile.exists()) {
+                                    -1
+                                } else {
+                                    if (raf == null || openFile != sourceFile) {
+                                        runCatching { raf?.close() }
+                                        raf = RandomAccessFile(sourceFile, "r")
+                                        openFile = sourceFile
+                                    }
+                                    val remaining =
+                                        if (end >= 0L) minOf(availableEnd - pos, end - pos + 1L) else availableEnd - pos
+                                    val toRead = minOf(buffer.size.toLong(), remaining).toInt()
+                                    val file = raf!!
+                                    file.seek(pos)
+                                    file.read(buffer, 0, toRead)
+                                }
+                            }
+                        if (read <= 0 || !writeChunk(output, buffer, read)) break
+                        dirty = true
+                        pos += read
+                    } else if (done.isCompleted) {
+                        if (finalFile.exists() && pos < finalFile.length()) continue
+                        break
+                    } else {
+                        if (dirty) {
+                            try {
+                                output.flush()
+                                dirty = false
+                            } catch (_: IOException) {
+                                break
+                            }
+                        }
+                        synchronized(dataLock) {
+                            dataLock.wait(POLL_INTERVAL_MS)
+                        }
                     }
                 }
+            } finally {
+                if (dirty) runCatching { output.flush() }
+                runCatching { raf?.close() }
             }
         }
-
-        private fun readNextChunk(
-            pos: Long,
-            end: Long,
-            availableEnd: Long,
-            buffer: ByteArray,
-        ): Int =
-            synchronized(fileLock) {
-                val sourceFile = if (finalFile.exists()) finalFile else partFile
-                if (!sourceFile.exists()) return@synchronized -1
-                val remaining = if (end >= 0L) minOf(availableEnd - pos, end - pos + 1L) else availableEnd - pos
-                val toRead = minOf(buffer.size.toLong(), remaining).toInt()
-                RandomAccessFile(sourceFile, "r").use { raf ->
-                    raf.seek(pos)
-                    raf.read(buffer, 0, toRead)
-                }
-            }
 
         private fun writeChunk(
             output: OutputStream,
@@ -892,7 +910,6 @@ class VideoServer internal constructor(
         ): Boolean =
             try {
                 output.write(buffer, 0, count)
-                output.flush()
                 true
             } catch (_: IOException) {
                 false

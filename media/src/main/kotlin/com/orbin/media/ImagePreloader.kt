@@ -26,6 +26,8 @@ class ImagePreloader(
     private val context: Context,
     private val imageLoader: ImageLoader,
 ) {
+    private val prefetchSemaphore = Semaphore(MAX_PREFETCH_CONCURRENCY)
+
     /** Prefetch a single image URL under [scope]. */
     fun prefetch(
         url: String,
@@ -34,7 +36,9 @@ class ImagePreloader(
     ) {
         if (url.isBlank()) return
         scope.launch {
-            imageLoader.execute(buildRequest(url, maxDimensionPx))
+            prefetchSemaphore.withPermit {
+                imageLoader.execute(buildRequest(url, maxDimensionPx))
+            }
         }
     }
 
@@ -47,11 +51,10 @@ class ImagePreloader(
         val distinct = urls.filter { it.isNotBlank() }.distinct()
         if (distinct.isEmpty()) return null
         return scope.launch {
-            val semaphore = Semaphore(MAX_PREFETCH_CONCURRENCY)
             distinct
                 .map { url ->
                     async {
-                        semaphore.withPermit {
+                        prefetchSemaphore.withPermit {
                             imageLoader.execute(buildRequest(url, maxDimensionPx))
                         }
                     }

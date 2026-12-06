@@ -171,15 +171,15 @@ final class OrbinImageLoader: ObservableObject {
             }
             Self.decodeQueue.async {
                 let ready = Self.decodeAndDownsample(data: data, maxPixelSize: maxPixelSize)
-                let cost = ready.map { Int($0.size.width * $0.size.height * $0.scale * $0.scale * 4) } ?? 0
+                if let ready {
+                    let cost = Int(ready.size.width * ready.size.height * ready.scale * ready.scale * 4)
+                    Self.cache.setObject(
+                        ready,
+                        forKey: Self.cacheKey(for: url, maxPixelSize: maxPixelSize),
+                        cost: max(cost, 1)
+                    )
+                }
                 DispatchQueue.main.async {
-                    if let ready {
-                        Self.cache.setObject(
-                            ready,
-                            forKey: Self.cacheKey(for: url, maxPixelSize: maxPixelSize),
-                            cost: max(cost, 1)
-                        )
-                    }
                     Self.inFlightLock.lock()
                     let waiters: Dictionary<UUID, (UIImage?) -> Void>.Values?
                     if Self.inFlight[key] === entry {
@@ -205,8 +205,10 @@ final class OrbinImageLoader: ObservableObject {
 
     private static func decodeAndDownsample(data: Data, maxPixelSize: Int) -> UIImage? {
         let options: [CFString: Any] = [kCGImageSourceShouldCache: false]
-        if let source = CGImageSourceCreateWithData(data as CFData, options as CFDictionary),
-           let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+        guard let source = CGImageSourceCreateWithData(data as CFData, options as CFDictionary) else {
+            return UIImage(data: data)
+        }
+        if let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
            let width = props[kCGImagePropertyPixelWidth] as? Int,
            let height = props[kCGImagePropertyPixelHeight] as? Int,
            max(width, height) > maxPixelSize {
@@ -220,8 +222,13 @@ final class OrbinImageLoader: ObservableObject {
                 return UIImage(cgImage: cgImage)
             }
         }
-        guard let decoded = UIImage(data: data) else { return nil }
-        return decoded.preparingForDisplay() ?? decoded
+        let decodeOptions: [CFString: Any] = [
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        if let cgImage = CGImageSourceCreateImageAtIndex(source, 0, decodeOptions as CFDictionary) {
+            return UIImage(cgImage: cgImage)
+        }
+        return UIImage(data: data)
     }
 
     func cancel() {

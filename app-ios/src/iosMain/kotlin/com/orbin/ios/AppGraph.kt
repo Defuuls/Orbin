@@ -11,6 +11,7 @@ import com.orbin.provider.api.NsfwMediaCoverProvider
 import com.orbin.provider.api.ViolentMediaCoverProvider
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import platform.Foundation.NSApplicationSupportDirectory
@@ -59,20 +60,16 @@ internal object AppGraph {
      * and media bodies are no longer persisted in the system URL cache.
      */
     val client =
-        run {
-            retireLegacyIosImageCache()
-            NSURLCache.sharedURLCache.removeAllCachedResponses()
-            iosHttpClient(
-                Darwin.create {
-                    configureSession {
-                        setURLCache(null)
-                        setRequestCachePolicy(NSURLRequestReloadIgnoringLocalCacheData)
-                    }
-                    configureRequest { setCachePolicy(NSURLRequestReloadIgnoringLocalCacheData) }
-                },
-                networkConfig,
-            )
-        }
+        iosHttpClient(
+            Darwin.create {
+                configureSession {
+                    setURLCache(null)
+                    setRequestCachePolicy(NSURLRequestReloadIgnoringLocalCacheData)
+                }
+                configureRequest { setCachePolicy(NSURLRequestReloadIgnoringLocalCacheData) }
+            },
+            networkConfig,
+        )
 
     private val database = openDatabase()
 
@@ -99,6 +96,10 @@ internal object AppGraph {
         )
 
     init {
+        scope.launch(Dispatchers.IO) {
+            retireLegacyIosImageCache()
+            NSURLCache.sharedURLCache.removeAllCachedResponses()
+        }
         // Sync was removed; its saved login and pairing data must not linger on the device.
         scope.launch(Dispatchers.Default) {
             deleteLegacySyncKeychainItems()
@@ -130,22 +131,21 @@ internal object AppGraph {
     val whatsNew = shared.whatsNew
 
     // Whole threads saved as pages go beside saved files, in Orbin's folder in the Files app.
-    val pages =
-        run {
-            val threadsDir =
-                (NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true).first() as String) +
-                    "/Orbin/Threads"
-            val manager = NSFileManager.defaultManager
-            val protection =
-                mapOf<Any?, Any?>(
-                    platform.Foundation.NSFileProtectionKey to
-                        platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication,
-                )
-            val url = NSURL.fileURLWithPath(threadsDir, isDirectory = true)
-            manager.createDirectoryAtURL(url, withIntermediateDirectories = true, attributes = protection, error = null)
-            url.setResourceValue(true, forKey = platform.Foundation.NSURLIsExcludedFromBackupKey, error = null)
-            ThreadPages(shared.threadArchive, threadsDir)
-        }
+    val pages: ThreadPages by lazy {
+        val threadsDir =
+            (NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true).first() as String) +
+                "/Orbin/Threads"
+        val manager = NSFileManager.defaultManager
+        val protection =
+            mapOf<Any?, Any?>(
+                platform.Foundation.NSFileProtectionKey to
+                    platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication,
+            )
+        val url = NSURL.fileURLWithPath(threadsDir, isDirectory = true)
+        manager.createDirectoryAtURL(url, withIntermediateDirectories = true, attributes = protection, error = null)
+        url.setResourceValue(true, forKey = platform.Foundation.NSURLIsExcludedFromBackupKey, error = null)
+        ThreadPages(shared.threadArchive, threadsDir)
+    }
     val downloadDao = database.downloadDao()
 
     /**
