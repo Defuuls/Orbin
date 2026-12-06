@@ -6,7 +6,6 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
-import kotlin.math.roundToInt
 
 /**
  * Playing a remote video under strict encrypted DNS.
@@ -89,14 +88,6 @@ internal fun stagedMediaName(raw: String): String =
         .replace("..", "_")
         .ifBlank { "saved-media" }
 
-internal fun stagedLoadingMessage(fraction: Float?): String =
-    if (fraction == null) {
-        "Loading over encrypted DNS…"
-    } else {
-        "Loading over encrypted DNS… ${(fraction * PERCENT).roundToInt()}%"
-    }
-
 internal const val STAGED_FAILED_MESSAGE =
     "This video couldn't be loaded for playback in Strict encrypted DNS mode. Save the file to play it."
 private const val MAX_CONCURRENT_STAGED = 2
-private const val PERCENT = 100

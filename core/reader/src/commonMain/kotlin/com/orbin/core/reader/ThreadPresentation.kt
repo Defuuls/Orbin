@@ -283,23 +283,12 @@ fun ReaderPostComment(
 fun safeExternalLink(url: String): String? = LinkPolicy.sanitize(url)
 
 /** Files and ownership helpers also serve navigation before a reader snapshot is subscribed. */
-val Thread.threadFiles: List<MediaAttachment> get() = allPosts.flatMap { it.attachments }
-
 fun Thread.mediaPostId(index: Int): PostId? {
     if (index < 0) return null
     var remaining = index
     for (post in allPosts) {
         if (remaining < post.attachments.size) return post.id
         remaining -= post.attachments.size
-    }
-    return null
-}
-
-fun Thread.firstMediaIndex(postId: String): Int? {
-    var index = 0
-    for (post in allPosts) {
-        if (post.id.value.toString() == postId) return index.takeIf { post.attachments.isNotEmpty() }
-        index += post.attachments.size
     }
     return null
 }

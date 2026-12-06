@@ -13,7 +13,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -168,7 +167,7 @@ fun ScreenTitle(
     }
 }
 
-/** Structural 1dp hairline separator — prefer inside [GroupedSection]; full-bleed only between major blocks. */
+/** Structural 1dp hairline separator — inset inside grouped sections; full-bleed only between major blocks. */
 @Composable
 fun Hairline(
     modifier: Modifier = Modifier,
@@ -182,35 +181,6 @@ fun Hairline(
         thickness = 0.5.dp,
         color = next.hairline,
     )
-}
-
-/** OPTIC-26 machined card section — flat card on surface background with 1dp structural border. */
-@Composable
-fun GroupedSection(
-    modifier: Modifier = Modifier,
-    header: String? = null,
-    footer: String? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = NextSpace.gutter)) {
-        if (header != null) {
-            Text(
-                text = header,
-                style = OrbinType.sectionHeader,
-                color = next.muted,
-                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp).semantics { heading() },
-            )
-        }
-        Column(modifier = Modifier.fillMaxWidth(), content = content)
-        if (footer != null) {
-            Text(
-                text = footer,
-                style = OrbinType.footnote,
-                color = next.muted,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-    }
 }
 
 /** A row's secondary line: counts and timestamps. */

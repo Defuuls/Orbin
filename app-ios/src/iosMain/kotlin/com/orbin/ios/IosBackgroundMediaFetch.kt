@@ -4,8 +4,6 @@ import com.orbin.data.util.readBoundedBytes
 import com.orbin.network.ktor.MAX_BUFFERED_MEDIA_BYTES
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -19,7 +17,6 @@ import okio.SYSTEM
 import okio.buffer
 import okio.use
 import platform.Foundation.NSApplicationSupportDirectory
-import platform.Foundation.NSData
 import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication
@@ -37,7 +34,6 @@ import platform.Foundation.NSURLSessionDownloadDelegateProtocol
 import platform.Foundation.NSURLSessionDownloadTask
 import platform.Foundation.NSURLSessionTask
 import platform.Foundation.NSUserDomainMask
-import platform.Foundation.getBytes
 import platform.Foundation.setValue
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -322,15 +318,6 @@ internal object IosBackgroundMediaFetch : DurableMediaFetch {
             throw failure
         }
     }
-}
-
-@OptIn(ExperimentalForeignApi::class)
-internal fun NSData.toDownloadedMediaBytes(): ByteArray {
-    val bytes = ByteArray(checkedMediaByteCount(length))
-    if (bytes.isNotEmpty()) {
-        bytes.usePinned { getBytes(it.addressOf(0), bytes.size.toULong()) }
-    }
-    return bytes
 }
 
 /** Called by the Swift app delegate before the system delivers background URLSession events. */

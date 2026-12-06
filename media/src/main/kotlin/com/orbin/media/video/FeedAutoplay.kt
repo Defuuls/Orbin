@@ -31,10 +31,3 @@ fun canAutoplayInFeed(
         !attachment.isSpoiler &&
         attachment.sourceUrl.isNotBlank() &&
         attachment.sourceUrl != attachment.thumbnailUrl
-
-/**
- * Picks at most [MAX_FEED_AUTOPLAY_PLAYERS] row id from [visibleCandidateIds] (already ordered
- * by on-screen priority). Empty input yields null — zero autoplaying players.
- */
-fun pickFeedAutoplayRowId(visibleCandidateIds: List<String>): String? =
-    visibleCandidateIds.take(MAX_FEED_AUTOPLAY_PLAYERS).firstOrNull()

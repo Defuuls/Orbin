@@ -32,9 +32,6 @@ class NativeViewerPlaybackTest {
 
     @Test
     fun pagerIndexStaysInRangeAndDoesNotWrap() {
-        assertEquals(0, nativeViewerClampIndex(-3, 4))
-        assertEquals(3, nativeViewerClampIndex(9, 4))
-        assertEquals(0, nativeViewerClampIndex(2, 0))
         assertEquals(2, nativeViewerPageStep(1, 1, 4))
         assertEquals(-1, nativeViewerPageStep(3, 1, 4))
         assertEquals(-1, nativeViewerPageStep(0, -1, 4))
@@ -53,9 +50,6 @@ class NativeViewerPlaybackTest {
         assertTrue(nativeViewerStartsMuted(startMutedSetting = true, sessionMuted = false))
         assertTrue(nativeViewerStartsMuted(startMutedSetting = false, sessionMuted = true))
         assertFalse(nativeViewerStartsMuted(startMutedSetting = false, sessionMuted = false))
-        assertTrue(nativeViewerAutoplays(autoplaySetting = true, covered = false))
-        assertFalse(nativeViewerAutoplays(autoplaySetting = true, covered = true))
-        assertFalse(nativeViewerAutoplays(autoplaySetting = false, covered = false))
         assertTrue(nativeViewerLoops(loopSetting = true, autoAdvance = false))
         assertFalse(nativeViewerLoops(loopSetting = true, autoAdvance = true))
     }

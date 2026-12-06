@@ -302,73 +302,6 @@ final class StartupSmokeTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    private func assertHomeAfterSetup(expectsReleaseNotes: Bool = false) {
-        // A fresh install presents this release's notes over Home. Resolve and dismiss that
-        // foreground modal before querying the covered navigation/accessibility tree.
-        let nativePosts = app.tabBars.buttons["Posts"]
-        if becomesHittable([nativePosts], timeout: 10) {
-            for tab in ["Posts", "Boards", "Library", "Search", "Settings"] {
-                XCTAssertTrue(app.tabBars.buttons[tab].exists, "Native \(tab) tab must exist")
-            }
-            XCTAssertFalse(labeled("Welcome to Orbin").exists, "Persisted setup must not reopen onboarding")
-            return
-        }
-        if expectsReleaseNotes {
-            let done = releaseNotesDoneButton()
-            XCTAssertTrue(done.waitForExistence(timeout: 15), "This release's notes appear after setup")
-            waitUntilHittable([done], description: "The release notes dismissal action")
-            done.tap()
-        }
-        let feedTab = navigationEntry("FEED")
-        waitUntilHittable([feedTab], description: "The Feed tab after mandatory board setup")
-        XCTAssertTrue(appBarTitle("Feed").exists, "The fixed app bar identifies the Feed destination")
-        XCTAssertFalse(labeled("Welcome to Orbin").exists, "Persisted setup must not reopen onboarding")
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == %@", "Start browsing")).firstMatch.exists)
-
-        // Home must use the actual reader layouts even when live catalogs are unavailable.
-        // This check also runs after cold relaunch so returning users cannot enter the old feed.
-        let readerGrid = app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier == %@", "reader-feed-grid")
-        ).firstMatch
-        XCTAssertTrue(readerGrid.waitForExistence(timeout: 15), "Home must mount the shared reader catalog")
-        XCTAssertGreaterThan(readerGrid.frame.width, 0)
-        XCTAssertGreaterThan(readerGrid.frame.height, 0)
-        let legacyFeed = app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier == %@ OR identifier == %@", "feed_pager_pager", "feed_pager_actions")
-        )
-        XCTAssertEqual(legacyFeed.count, 0, "Home must not render the old full-screen video pager or action column")
-
-        // Reader Home has one subscription scope, including after tab returns and cold launch.
-        let socialTabs = app.buttons.matching(
-            NSPredicate(format: "label == %@ OR label == %@", "For You", "Following")
-        )
-        XCTAssertEqual(socialTabs.count, 0, "Reader Home must not display social discovery/feed selectors")
-    }
-
-    /// The live directory is the network's to give: when it cannot load, the test is skipped with
-    /// the screen and hierarchy attached instead of failing a build for an outage. A directory that
-    /// loads is still held to every assertion that follows.
-    private func waitForBoardDirectory(_ board: XCUIElement) throws {
-        let retry = labeled("Retry")
-        let done = releaseNotesDoneButton()
-        var retries = 0
-        for _ in 0..<4 {
-            guard becomesHittable([board, retry, done], timeout: 30) else {
-                throw skipForUnavailableDirectory("No board or Retry action appeared within 30 seconds.")
-            }
-            if board.exists && board.isHittable { return }
-            if done.exists && done.isHittable {
-                dismissReleaseNotesIfPresent()
-            } else if retries == 0 && retry.exists && retry.isHittable {
-                retries += 1
-                retry.tap()
-            } else {
-                throw skipForUnavailableDirectory("The directory still offered Retry after one retry.")
-            }
-        }
-        XCTFail("The board directory remained unavailable")
-    }
-
     private func button(_ label: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
@@ -432,47 +365,6 @@ final class StartupSmokeTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
-    private func layoutButton() -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "identifier == %@", "reader-feed-mode")).firstMatch
-    }
-
-    private func assertLayoutAction(_ label: String) {
-        let control = layoutButton()
-        let ready = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in
-                control.exists && control.isHittable && control.label.contains(label)
-            },
-            object: nil
-        )
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, "Layout action: " + label)
-    }
-
-    private func assertDynamicTypeIsAppliedOnce() {
-        // UIKit's standard launch override changes both the app category and Compose's native
-        // density. A second category multiplier shrinks Small to 0.85 * 0.88 instead of 0.88.
-        func headingHeight(at category: UIContentSizeCategory) -> CGFloat {
-            app.terminate()
-            app.launchArguments = ["-UIPreferredContentSizeCategoryName", category.rawValue]
-            app.launch()
-            advanceToBoardSelection()
-            let heading = labeled("Welcome to Orbin")
-            waitUntilExists([heading], description: "Onboarding at Dynamic Type " + category.rawValue)
-            XCTAssertGreaterThan(heading.frame.height, 0)
-            return heading.frame.height
-        }
-
-        let large = headingHeight(at: .large)
-        let small = headingHeight(at: .small)
-        XCTAssertEqual(small / large, 0.88, accuracy: 0.06, "Small text must receive one system-size factor")
-        let restored = headingHeight(at: .large)
-        XCTAssertEqual(restored, large, accuracy: 1, "A cold launch must restore the normal text size")
-        let sizing = XCTAttachment(string: "Large: \(large) pt; Small: \(small) pt; restored: \(restored) pt; ratio: \(small / large)")
-        sizing.name = "ios-dynamic-type-sizing"
-        sizing.lifetime = .keepAlways
-        add(sizing)
-        app.launchArguments = []
-    }
-
     // The wizard step is not persisted until setup completes. Every cold launch used for
     // Dynamic Type measurements must traverse the splash, appearance, and privacy steps.
     private func advanceToBoardSelection() {
@@ -522,42 +414,6 @@ final class StartupSmokeTests: XCTestCase {
         app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier == %@", "reader-navigation-entry-" + destination)
         ).firstMatch
-    }
-
-    private func assertPrimaryDestinations() {
-        // The bottom bar is the only primary navigation: Boards, Feed, Library and Settings.
-        let entries = ["BOARDS", "FEED", "LIBRARY", "SETTINGS"]
-        let destinations = [("BOARDS", "Boards"), ("LIBRARY", "Library"), ("FEED", "Feed")]
-        for (identifier, title) in destinations {
-            for entryID in entries {
-                let entry = navigationEntry(entryID)
-                waitUntilHittable([entry], description: "Every primary tab must be reachable")
-                XCTAssertGreaterThanOrEqual(entry.frame.width, 44)
-                XCTAssertGreaterThanOrEqual(entry.frame.height, 44)
-            }
-            navigationEntry(identifier).tap()
-            waitUntilExists([destinationHeader(identifier, title: title)], description: "The " + title + " header")
-            XCTAssertTrue(navigationEntry(identifier).isSelected, title + " announces its selected tab state")
-        }
-
-        navigationEntry("LIBRARY").tap()
-        waitUntilExists([appBarTitle("Library")], description: "Library opens on its last section")
-        let settings = navigationEntry("SETTINGS")
-        waitUntilHittable([settings], description: "The Settings tab")
-        settings.tap()
-        waitUntilExists([appBarTitle("Settings")], description: "Reader preferences use the Settings app bar")
-        XCTAssertFalse(appBarTitle("Settings and privacy").exists, "Settings must not retain the social directory title")
-        attachScreenshot(named: "ios-reader-settings")
-        let back = app.buttons.matching(NSPredicate(format: "label == %@", "Back")).firstMatch
-        waitUntilHittable([back], description: "Settings uses Back in its app bar")
-        XCTAssertFalse(
-            app.buttons.matching(NSPredicate(format: "label == %@", "Menu")).firstMatch.exists,
-            "There is no navigation drawer"
-        )
-        back.tap()
-        waitUntilExists([appBarTitle("Library")], description: "Back returns to Library")
-        navigationEntry("FEED").tap()
-        assertHomeAfterSetup()
     }
 
     private func waitUntilHittable(_ elements: [XCUIElement], description: String) {

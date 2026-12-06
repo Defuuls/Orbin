@@ -1,12 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Marks the thread's opening post in the feed card. -->
-    <string name="next_feed_title">Feed</string>
-    <string name="next_feed_stale_status">%1$s · showing saved data</string>
-    <plurals name="next_feed_failed_boards">
-        <item quantity="one">%d board couldn’t refresh</item>
-        <item quantity="other">%d boards couldn’t refresh</item>
-    </plurals>
     <!--
       The feed's subtitle and the rail's board count.
 

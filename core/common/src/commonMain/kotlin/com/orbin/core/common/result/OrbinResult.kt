@@ -79,5 +79,3 @@ inline fun <T> OrbinResult<T>.onFailure(action: (DataError) -> Unit): OrbinResul
     apply {
         if (this is OrbinResult.Failure) action(error)
     }
-
-fun <T> T.asSuccess(): OrbinResult<T> = OrbinResult.Success(this)

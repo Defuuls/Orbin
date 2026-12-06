@@ -6,7 +6,7 @@ import org.junit.Test
 class OrbinResultTest {
     @Test
     fun `map transforms success value`() {
-        val result = 21.asSuccess().map { it * 2 }
+        val result = OrbinResult.Success(21).map { it * 2 }
         assertThat(result).isEqualTo(OrbinResult.Success(42))
     }
 
@@ -19,7 +19,7 @@ class OrbinResultTest {
 
     @Test
     fun `fold branches on case`() {
-        val success: OrbinResult<Int> = 5.asSuccess()
+        val success: OrbinResult<Int> = OrbinResult.Success(5)
         val failure: OrbinResult<Int> = OrbinResult.Failure(DataError.Timeout())
 
         assertThat(success.fold(onSuccess = { "ok" }, onFailure = { "err" })).isEqualTo("ok")
@@ -31,8 +31,8 @@ class OrbinResultTest {
         var successHits = 0
         var failureHits = 0
 
-        5
-            .asSuccess()
+        OrbinResult
+            .Success(5)
             .onSuccess { successHits++ }
             .onFailure { failureHits++ }
 

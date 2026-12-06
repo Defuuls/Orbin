@@ -9,9 +9,6 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Bounded app-wide pool of [ExoPlayer] instances, translated from NekoSurf's `VideoPlayers` (PR #89).
@@ -28,66 +25,6 @@ object VideoPlayers {
 
     private val lock = Any()
     private val leases = mutableListOf<VideoLease>()
-    private val pausedWhileInactive = mutableSetOf<VideoLease>()
-    private val _availability = MutableStateFlow(0L)
-    val availability: StateFlow<Long> = _availability.asStateFlow()
-
-    @Volatile
-    var pausesWhileInactive: Boolean = false
-
-    @Volatile
-    private var inBackground: Boolean = false
-
-    fun setInBackground(background: Boolean) {
-        if (background) {
-            releaseAll()
-        } else {
-            inBackground = false
-            notifyAvailability()
-        }
-    }
-
-    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
-
-    private inline fun onMain(crossinline block: () -> Unit) {
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            block()
-        } else {
-            mainHandler.post { block() }
-        }
-    }
-
-    fun pauseWhileInactive() {
-        if (!pausesWhileInactive) return
-        onMain {
-            val toPause =
-                synchronized(lock) {
-                    leases.filter { lease ->
-                        lease.player.isPlaying.also { playing ->
-                            if (playing) pausedWhileInactive.add(lease)
-                        }
-                    }
-                }
-            toPause.forEach { it.player.pause() }
-        }
-    }
-
-    fun playAfterInactive() {
-        onMain {
-            val toPlay =
-                synchronized(lock) {
-                    val active = pausedWhileInactive.filter { it in leases }
-                    pausedWhileInactive.clear()
-                    active
-                }
-            toPlay.forEach { it.player.play() }
-        }
-    }
-
-    fun canAcquire(priority: Float): Boolean =
-        synchronized(lock) {
-            !inBackground && (leases.size < MAX_PLAYERS || victimForLocked(priority) != null)
-        }
 
     fun acquire(
         context: Context,
@@ -98,11 +35,9 @@ object VideoPlayers {
     ): VideoLease? {
         val victim: VideoLease?
         synchronized(lock) {
-            if (inBackground) return null
             if (leases.size >= MAX_PLAYERS) {
                 victim = victimForLocked(priority) ?: return null
                 leases.remove(victim)
-                pausedWhileInactive.remove(victim)
             } else {
                 victim = null
             }
@@ -146,28 +81,13 @@ object VideoPlayers {
     fun release(lease: VideoLease) {
         val removed =
             synchronized(lock) {
-                pausedWhileInactive.remove(lease)
                 leases.remove(lease)
             }
         if (removed) {
             runCatching {
                 OffFrameRelease.Main.retire(lease.player)
             }
-            notifyAvailability()
         }
-    }
-
-    fun releaseAll() {
-        val snapshot =
-            synchronized(lock) {
-                inBackground = true
-                pausedWhileInactive.clear()
-                val copy = leases.toList()
-                leases.clear()
-                copy
-            }
-        snapshot.forEach { it.evict() }
-        notifyAvailability()
     }
 
     private fun victimForLocked(priority: Float): VideoLease? {
@@ -181,10 +101,6 @@ object VideoPlayers {
             return null
         }
         return victim
-    }
-
-    private fun notifyAvailability() {
-        _availability.value = _availability.value + 1L
     }
 
     fun defaultMediaSourceFactory(context: Context): DefaultMediaSourceFactory =

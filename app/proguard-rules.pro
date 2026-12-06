@@ -42,8 +42,8 @@
 # Coil 3 and OkHttp ship their own consumer rules; nothing extra required here.
 
 # Strip debug and verbose logging from release builds. Media failure paths used to Log.w the
-# full URL; those call sites now redact to host-only (see MediaPreloader). Warnings and errors
-# stay for crash legibility, without browsing paths in the message.
+# full URL; those call sites now redact to host-only. Warnings and errors stay for crash
+# legibility, without browsing paths in the message.
 -assumenosideeffects class android.util.Log {
     public static int v(...);
     public static int d(...);
