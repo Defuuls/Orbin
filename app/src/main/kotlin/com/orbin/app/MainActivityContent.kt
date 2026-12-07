@@ -154,8 +154,7 @@ internal fun AppContent(
             if (ready && (!shouldLock || unlocked)) {
                 val context = LocalContext.current
                 val currentSettings by rememberUpdatedState(settings)
-                val dark by rememberUpdatedState(nextPalette.dark)
-                val uriHandler = remember(context) { OrbinUriHandler(context, { currentSettings }, { dark }) }
+                val uriHandler = remember(context) { OrbinUriHandler(context, { currentSettings }) }
                 OrbinAppProviders(uriHandler) {
                     OrbinApp(
                         startWithOnboarding = !settings.onboardingCompleted,

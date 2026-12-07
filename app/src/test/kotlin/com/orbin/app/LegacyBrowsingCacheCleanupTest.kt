@@ -47,4 +47,26 @@ class LegacyBrowsingCacheCleanupTest {
 
         leftovers.forEach { assertFalse(it.exists()) }
     }
+
+    @Test
+    fun `startup deletes the removed in-app browser's logins and cache, and is safe to repeat`() {
+        val context = RuntimeEnvironment.getApplication()
+        val browser =
+            listOf(
+                context.dataDir.resolve("app_webview_browser"),
+                context.cacheDir.resolve("WebView_browser"),
+                context.cacheDir.resolve("webview_browser"),
+            ).onEach {
+                it.resolve("Default").mkdirs()
+                it.resolve("Default/Login Data").writeText("saved-password")
+            }
+        val unrelated = context.dataDir.resolve("app_webview_other").apply { mkdirs() }
+
+        retireInAppBrowserData(context)
+        retireInAppBrowserData(context)
+
+        browser.forEach { assertFalse(it.exists()) }
+        assertTrue(unrelated.exists())
+        unrelated.deleteRecursively()
+    }
 }

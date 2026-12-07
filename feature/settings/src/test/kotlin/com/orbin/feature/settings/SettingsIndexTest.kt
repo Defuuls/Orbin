@@ -374,7 +374,6 @@ class SettingsIndexTest {
                 listOf(
                     "biometric",
                     "screenPrivacy",
-                    "openLinksInApp",
                     "dohProvider",
                     "saveSearchHistory",
                     "saveBrowsingHistory",

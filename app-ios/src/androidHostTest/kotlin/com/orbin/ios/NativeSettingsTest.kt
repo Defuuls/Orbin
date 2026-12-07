@@ -3,6 +3,7 @@ package com.orbin.ios
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.PlaybackScope
+import com.orbin.domain.repository.HistoryRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -61,23 +62,21 @@ class NativeSettingsTest {
     @Test
     fun clearingActivityTakesTwoTaps() =
         runTest {
-            val cleared = mutableListOf<String>()
-            val native =
-                NativeSettings(
-                    ReaderSettings(
-                        FakeSettings(),
-                        FakeHistory(),
-                        backgroundScope,
-                        clearBrowserData = { cleared += "browser" },
-                    ),
-                ) {}
+            var clears = 0
+            val history =
+                object : HistoryRepository by FakeHistory() {
+                    override suspend fun clear() {
+                        clears++
+                    }
+                }
+            val native = NativeSettings(ReaderSettings(FakeSettings(), history, backgroundScope)) {}
             native.activate(SettingIds.CLEAR_ACTIVITY, AppSettings.Default)
             runCurrent()
             assertTrue(native.clearArmed)
-            assertTrue(cleared.isEmpty())
+            assertEquals(0, clears)
             native.activate(SettingIds.CLEAR_ACTIVITY, AppSettings.Default)
             runCurrent()
             assertFalse(native.clearArmed)
-            assertEquals(listOf("browser"), cleared)
+            assertEquals(1, clears)
         }
 }

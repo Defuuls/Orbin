@@ -6,7 +6,7 @@ The plan: Android keeps the same interaction model as Sync for Reddit, and iOS k
 interaction model as Apollo for Reddit. Both apps are discontinued. Gestures, navigation and
 settings layout match them; names, icons, artwork and themes are Orbin's own. Orbin's policies
 never change for this: every app request uses encrypted DNS, Strict DNS gates the system players,
-links follow the one link rule and the in-app browser, App lock and the privacy screen cover
+links follow the one link rule and open in the system browser, App lock and the privacy screen cover
 everything, Orbin stays read-only, and no new libraries or servers are added.
 
 Phases 3 and 4 continue in another session. Gap details per item are in the original parity plan
@@ -23,7 +23,8 @@ Phases 3 and 4 continue in another session. Gap details per item are in the orig
   - WebM in the in-memory media store, behind its navigation rule;
   - images through the app's client (`OrbinRemoteImage` in Swift);
   - saves through `MediaDownloads` (private saves, ask before Photos, the Downloads list);
-  - links through `ReaderUriHandler` into the hardened in-app browser.
+  - links through `ReaderUriHandler` (then into the in-app browser, since removed; links now
+    open in the system browser).
 - `scripts/validate_repo.py` has a `native-networking` check. It fails the build on `URLSession`,
   `AsyncImage`, `AVPlayer(url:)`, `SFSafariViewController`, `WKWebView`, `openURL` and
   `contentsOf:` in the shipped Swift sources, outside an exact allowlist.

@@ -829,7 +829,7 @@ internal fun settingsRowIcon(id: String): ImageVector =
         "hiddenThreadPatterns", "postFilterRules" -> ReaderIcons.Hide
         "biometric" -> ReaderIcons.Lock
         "screenPrivacy", "privacy", "strictDns" -> ReaderIcons.Shield
-        "openLinksInApp", "dohProvider", "contact", "showSavedMediaTab" -> ReaderIcons.Globe
+        "dohProvider", "contact", "showSavedMediaTab" -> ReaderIcons.Globe
         "history", "saveSearchHistory", "saveBrowsingHistory" -> ReaderIcons.Clock
         "downloads" -> ReaderIcons.Download
         "clearActivity", "clearImageCache", "videoCacheLimit", "clearVideoCache",

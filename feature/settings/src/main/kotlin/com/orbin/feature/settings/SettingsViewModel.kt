@@ -22,7 +22,6 @@ import com.orbin.domain.repository.AppUpdater
 import com.orbin.domain.repository.DownloadRepository
 import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.ImageCacheRepository
-import com.orbin.domain.repository.InAppBrowserDataRepository
 import com.orbin.domain.repository.InMemoryThreadMemoryRepository
 import com.orbin.domain.repository.SearchRepository
 import com.orbin.domain.repository.SettingsRepository
@@ -66,7 +65,6 @@ class SettingsViewModel
         private val videoCacheRepository: VideoCacheRepository = EmptyVideoCacheRepository,
         private val threadMemoryRepository: ThreadMemoryRepository = InMemoryThreadMemoryRepository(),
         private val webSearchDataRepository: WebSearchDataRepository = EmptyWebSearchDataRepository,
-        private val inAppBrowserDataRepository: InAppBrowserDataRepository = EmptyInAppBrowserDataRepository,
     ) : ViewModel() {
         private val _backupStatus = MutableStateFlow<BackupStatus?>(null)
         private val _themeMessage = MutableStateFlow<String?>(null)
@@ -394,8 +392,6 @@ class SettingsViewModel
 
         fun setScreenPrivacy(enabled: Boolean) = update { repository.setScreenPrivacyEnabled(enabled) }
 
-        fun setOpenLinksInApp(enabled: Boolean) = update { repository.setOpenLinksInApp(enabled) }
-
         fun setDohProvider(provider: DohProvider) = update { repository.setDohProvider(provider) }
 
         fun setSaveSearchHistory(enabled: Boolean) = update { repository.setSaveSearchHistory(enabled) }
@@ -422,7 +418,6 @@ class SettingsViewModel
                 runStep { searchRepository.clearRecentQueries() }
                 runStep { downloadRepository.clearHistory() }
                 runStep { webSearchDataRepository.clear() }
-                runStep { inAppBrowserDataRepository.clear() }
                 runStep {
                     imageCacheRepository.clear()
                     _imageCacheUsageBytes.value = imageCacheRepository.usageBytes()
@@ -542,10 +537,6 @@ private object EmptyVideoCacheRepository : VideoCacheRepository {
 }
 
 private object EmptyWebSearchDataRepository : WebSearchDataRepository {
-    override suspend fun clear() = Unit
-}
-
-private object EmptyInAppBrowserDataRepository : InAppBrowserDataRepository {
     override suspend fun clear() = Unit
 }
 

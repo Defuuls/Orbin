@@ -116,7 +116,7 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     /// The lock cover lives in its own window above the reader's. Drawn inside the reader's root,
     /// it would sit under whatever the native reader presents over itself (the media viewer,
-    /// sheets, the in-app browser), leaving those visible while locked and in the app switcher.
+    /// sheets), leaving those visible while locked and in the app switcher.
     private func installLockWindow(
         in scene: UIWindowScene,
         lock: AppLockModel,

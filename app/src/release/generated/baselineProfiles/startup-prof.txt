@@ -15770,10 +15770,6 @@ Lcom/orbin/core/common/di/CoroutinesModule_ProvidesDefaultDispatcherFactory;
 SPLcom/orbin/core/common/di/CoroutinesModule_ProvidesDefaultDispatcherFactory;->providesDefaultDispatcher()Lkotlinx/coroutines/CoroutineDispatcher;
 Lcom/orbin/core/common/di/CoroutinesModule_ProvidesIoDispatcherFactory;
 SPLcom/orbin/core/common/di/CoroutinesModule_ProvidesIoDispatcherFactory;->providesIoDispatcher()Lkotlinx/coroutines/CoroutineDispatcher;
-Lcom/orbin/core/common/link/InAppBrowser;
-SPLcom/orbin/core/common/link/InAppBrowser;-><clinit>()V
-SPLcom/orbin/core/common/link/InAppBrowser;-><init>()V
-SPLcom/orbin/core/common/link/InAppBrowser;->isBrowserProcess(Ljava/lang/String;Ljava/lang/String;)Z
 Lcom/orbin/core/common/lock/AppLockController;
 SPLcom/orbin/core/common/lock/AppLockController;-><init>()V
 SPLcom/orbin/core/common/lock/AppLockController;->getLockRequests()Lkotlinx/coroutines/flow/SharedFlow;

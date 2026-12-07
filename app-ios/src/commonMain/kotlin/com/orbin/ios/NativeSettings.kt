@@ -101,7 +101,6 @@ internal class NativeSettings(
             SettingIds.AMOLED -> reader.setAmoled(!settings.amoled)
             SettingIds.APP_LOCK -> setAppLock(!settings.biometricLockEnabled)
             SettingIds.SCREEN_PRIVACY -> reader.setScreenPrivacy(!settings.screenPrivacyEnabled)
-            SettingIds.OPEN_LINKS_IN_APP -> reader.setOpenLinksInApp(!settings.openLinksInApp)
             SettingIds.STRICT_DOH -> reader.setStrictDns(!settings.strictDohEnabled)
             SettingIds.SAVE_SEARCH_HISTORY -> reader.setSaveSearchHistory(!settings.saveSearchHistory)
             SettingIds.SAVE_BROWSING_HISTORY -> reader.setSaveBrowsingHistory(!settings.saveBrowsingHistory)
