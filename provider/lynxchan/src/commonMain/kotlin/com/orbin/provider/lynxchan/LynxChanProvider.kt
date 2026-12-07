@@ -13,13 +13,9 @@ import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderCapabilities
 import com.orbin.provider.api.ProviderException
 import com.orbin.provider.api.ProviderMetadata
+import com.orbin.provider.common.providerCall
 import com.orbin.provider.lynxchan.api.LynxChanApi
-import io.ktor.client.plugins.ResponseException
-import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.withContext
-import kotlinx.io.IOException
-import kotlinx.serialization.SerializationException
 
 /**
  * [ImageBoardProvider] for LynxChan engines. A single instance targets one [LynxChanSite];
@@ -80,31 +76,5 @@ class LynxChanProvider(
             mapper.mapThread(board, api.thread(board.value, thread.value))
         }
 
-    /** Runs [block] on the IO dispatcher and normalizes failures to [ProviderException]. */
-    private suspend fun <T> call(block: suspend () -> T): T =
-        withContext(ioDispatcher) {
-            try {
-                block()
-            } catch (e: ProviderException) {
-                throw e
-            } catch (e: ResponseException) {
-                val status = e.response.status
-                throw when (status.value) {
-                    HTTP_NOT_FOUND -> ProviderException.NotFound("Resource not found", e)
-                    HTTP_TOO_MANY_REQUESTS -> ProviderException.RateLimited(e.retryAfterSeconds())
-                    else -> ProviderException.Http(status.value, status.description, e)
-                }
-            } catch (e: IOException) {
-                throw ProviderException.Network("Network error: ${e.message}", e)
-            } catch (e: SerializationException) {
-                throw ProviderException.Parse("Failed to parse response", e)
-            }
-        }
-
-    private fun ResponseException.retryAfterSeconds(): Long? = response.headers[HttpHeaders.RetryAfter]?.toLongOrNull()
-
-    private companion object {
-        const val HTTP_NOT_FOUND = 404
-        const val HTTP_TOO_MANY_REQUESTS = 429
-    }
+    private suspend fun <T> call(block: suspend () -> T): T = providerCall(ioDispatcher, block)
 }

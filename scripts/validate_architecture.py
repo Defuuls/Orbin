@@ -144,7 +144,9 @@ def main() -> int:
             fail(errors, f":domain must not depend on infrastructure module {dep}")
 
     # Provider implementations may use the SPI/core/network plumbing, but never app/features/data
-    # or each other. This keeps an engine replaceable and independently testable.
+    # or each other. This keeps an engine replaceable and independently testable. The shared engine
+    # code (:provider:common) and the shared engine test suite (:provider:testing) are libraries every
+    # engine may use; they depend on nothing but the SPI.
     provider_forbidden_packages = (
         "com.orbin.app.",
         "com.orbin.data.",
@@ -152,11 +154,16 @@ def main() -> int:
         "com.orbin.media.",
         "com.orbin.uinext.",
     )
+    provider_libraries = {":provider:api", ":provider:common", ":provider:testing"}
+    for library in sorted(provider_libraries - {":provider:api"}):
+        for dep in sorted(deps.get(library, set())):
+            if dep.startswith(":provider:") and dep not in provider_libraries:
+                fail(errors, f"{library} must not depend on provider implementation {dep}")
     for module in sorted(m for m in modules if m.startswith(":provider:") and m != ":provider:api"):
         for dep in sorted(deps[module]):
             if dep.startswith(":feature:") or dep in {":app", ":data", ":media", ":ui-next"}:
                 fail(errors, f"{module} has forbidden dependency {dep}")
-            if dep.startswith(":provider:") and dep != ":provider:api":
+            if dep.startswith(":provider:") and dep not in provider_libraries:
                 fail(errors, f"{module} must not depend on provider implementation {dep}")
         for file, imported in source_imports(module):
             if imported.startswith(provider_forbidden_packages):

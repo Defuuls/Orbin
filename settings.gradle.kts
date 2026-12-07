@@ -57,6 +57,7 @@ include(":storage")
 include(":media")
 
 include(":provider:api")
+include(":provider:common")
 include(":provider:vichan")
 include(":provider:lynxchan")
 
