@@ -123,6 +123,7 @@ private fun cloudSyncIfInitialized(): CloudSyncController? =
 
 private fun createAppLock(): AppLock {
     val graph = AppGraph
+    val lockedExit = LockedExitCleanup(graph.scope, ::emptySystemWebCache)
     val lock =
         AppLock(
             graph.settingsStore.settings,
@@ -150,6 +151,7 @@ private fun createAppLock(): AppLock {
         lock.onBackground()
         notifyAppLockListeners(lock.state.value)
         if (lock.state.value.locked) backupIfInitialized()?.cancelPending()
+        lockedExit.onLeavingApp(lockEnabled = lock.state.value.locked)
         // Leaving the app is when a background refresh is worth asking for.
         scheduleBackgroundRefresh()
     }

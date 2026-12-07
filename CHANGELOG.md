@@ -7,9 +7,14 @@ All notable changes to Orbin are documented here. The format is based on
 ## [Unreleased]
 
 ### Removed
+- iOS: the "Save search history" setting, which did nothing because iOS keeps no recent searches.
 - Links: the in-app browser is removed on Android and iOS, with its "Open links in the app" setting. Links open in the system browser (Custom Tabs on Android, honouring incognito custom tabs; the default browser on iOS), and still not at all under Strict DNS. The cookies, logins and cache the old browser kept are deleted the first time the updated app starts.
 
 ### Changed
+- Saved files: "Keep new saved files in Orbin" is now on by default on Android and iOS, so new saves stay in private app storage (encrypted on Android, behind App lock on iOS) unless you turn it off. Existing saves stay where they are, and a choice you already made is kept.
+- iOS: with App lock on, the system's web cache is emptied each time you leave the app, as Android empties its video cache.
+- iOS: cookies sites set are kept in memory only, as on Android, and any an earlier version stored on disk are deleted at launch.
+- Privacy policy: says exactly what Clear local activity deletes, and describes the screen privacy shield on both platforms.
 - Content: Orbin now shows media as each site serves it. The violent-media and NSFW media covers and their settings are removed on Android and iOS; only a poster's own spoiler covers a file. Offline copies saved with an app cover show the poster's original choice.
 - Content: the permanent filter now covers only child sexual abuse material. The gore, shock, violence, self-harm and harsh word lists are removed; the child-abuse terms stay and cannot be turned off.
 

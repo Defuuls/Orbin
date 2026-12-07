@@ -4,5 +4,5 @@ package com.orbin.core.model
 fun AppSettings.portableExport(): AppSettings =
     copy(
         biometricLockEnabled = false,
-        privateSavedFiles = false,
+        privateSavedFiles = PRIVATE_SAVED_FILES_BY_DEFAULT,
     )

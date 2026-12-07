@@ -217,6 +217,13 @@ data class ApolloSwipeConfig(
 )
 
 /**
+ * Whether new saves stay in Orbin's private storage until someone changes it. On by default on
+ * both platforms: a saved file lands in the photo library or Files app only when asked, so App lock
+ * and Android's encrypted storage cover it unless the reader chooses otherwise.
+ */
+const val PRIVATE_SAVED_FILES_BY_DEFAULT = true
+
+/**
  * User-configurable application settings, persisted via DataStore. Grouped by the settings screen
  * sections (appearance / media / network) and exposed as one immutable snapshot so the UI observes
  * a single stable object.
@@ -229,7 +236,7 @@ data class AppSettings(
     val showStickyThreads: Boolean = true,
     val collectionNewestFirst: Boolean = true,
     val historySessionOnly: Boolean = false,
-    val privateSavedFiles: Boolean = false,
+    val privateSavedFiles: Boolean = PRIVATE_SAVED_FILES_BY_DEFAULT,
     val askBeforePhotos: Boolean = false,
     val showSavedMediaTab: Boolean = true,
     val fullscreenAutoAdvance: Boolean = false,

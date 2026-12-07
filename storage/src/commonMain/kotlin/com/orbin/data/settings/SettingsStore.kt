@@ -21,6 +21,7 @@ import com.orbin.core.model.DohProvider
 import com.orbin.core.model.FormFactor
 import com.orbin.core.model.MediaPreload
 import com.orbin.core.model.NightSchedule
+import com.orbin.core.model.PRIVATE_SAVED_FILES_BY_DEFAULT
 import com.orbin.core.model.PlaybackPreferences
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.PlaybackSettings
@@ -335,7 +336,7 @@ class SettingsStore(
             showStickyThreads = this[Keys.showStickyThreads] ?: true,
             collectionNewestFirst = this[Keys.collectionNewestFirst] ?: true,
             historySessionOnly = this[Keys.historySessionOnly] ?: false,
-            privateSavedFiles = this[Keys.privateSavedFiles] ?: false,
+            privateSavedFiles = this[Keys.privateSavedFiles] ?: PRIVATE_SAVED_FILES_BY_DEFAULT,
             askBeforePhotos = this[Keys.askBeforePhotos] ?: false,
             showSavedMediaTab = this[Keys.showSavedMediaTab] ?: true,
             fullscreenAutoAdvance = this[Keys.fullscreenAutoAdvance] ?: false,

@@ -30,7 +30,7 @@ class SettingsRowsTest {
         assertTrue(groups.all { it.second.isNotEmpty() })
         val ids = groups.flatMap { it.second }.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
-        assertEquals(28, ids.size)
+        assertEquals(27, ids.size)
         assertEquals(
             setOf(
                 "themeMode",
@@ -42,7 +42,6 @@ class SettingsRowsTest {
                 "screenPrivacy",
                 "dohProvider",
                 "strictDns",
-                "saveSearchHistory",
                 "saveBrowsingHistory",
                 "historySessionOnly",
                 "privateSavedFiles",
@@ -231,6 +230,7 @@ class SettingsRowsTest {
 
     @Test
     fun privacySettingsIncludeShieldDohAndHistoryToggles() {
+        // iOS keeps no recent searches, so it offers no switch for saving them.
         val rows =
             settingsGroups(
                 AppSettings(
@@ -247,8 +247,7 @@ class SettingsRowsTest {
         assertEquals(true, rows.getValue(SettingIds.SCREEN_PRIVACY).checked)
         assertEquals(SettingKind.CHOICE, rows.getValue(SettingIds.DOH_PROVIDER).kind)
         assertEquals(ON_LABEL, rows.getValue(SettingIds.STRICT_DOH).value)
-        assertEquals(OFF_LABEL, rows.getValue(SettingIds.SAVE_SEARCH_HISTORY).value)
-        assertEquals(false, rows.getValue(SettingIds.SAVE_SEARCH_HISTORY).checked)
+        assertTrue("saveSearchHistory" !in rows)
         assertEquals(OFF_LABEL, rows.getValue(SettingIds.SAVE_BROWSING_HISTORY).value)
         assertEquals(false, rows.getValue(SettingIds.SAVE_BROWSING_HISTORY).checked)
     }

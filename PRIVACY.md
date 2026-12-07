@@ -9,14 +9,18 @@ platforms differ, it says so.
 ## What stays on your device
 
 Your followed boards, bookmarks and watched threads, reading history and read positions, saved
-threads and pages, downloads and settings are stored on your device. You can delete them at any
-time from Settings (Clear local activity, Clear image cache), or by uninstalling the app.
+threads and pages, downloads and settings are stored on your device. In Settings, **Clear local
+activity** deletes your reading history and read positions, the list of downloads, cached images
+and, on Android, recent searches (iOS keeps none); **Clear image cache** and **Clear video
+cache** empty those caches. Followed boards, bookmarks, watched threads, saved threads and files,
+and settings are removed one at a time where they are listed, or all at once by uninstalling the
+app.
 
 How that data is protected depends on the platform:
 
 - **Android.** The database is encrypted with SQLCipher and settings with an encrypted DataStore,
-  both keyed from a hardware-backed Android Keystore key. Files you save privately and crash
-  reports are stored encrypted. The **streaming video cache is not encrypted**: recently watched
+  both keyed from a hardware-backed Android Keystore key. Files you save privately (the default;
+  see "Keep new saved files in Orbin" in Settings) and crash reports are stored encrypted. The **streaming video cache is not encrypted**: recently watched
   videos are kept as ordinary files in the app's private cache (300 MB by default; you can set the
   size, including to zero, in Settings). With App lock on, that cache is emptied each time you
   leave the app, except for a video that is open at that moment.
@@ -24,9 +28,15 @@ How that data is protected depends on the platform:
   (`CompleteUntilFirstUserAuthentication`) and excluded from iCloud backup. Settings live in a
   DataStore file in the same directory; the app does not encrypt that file itself. Crash reports
   are written to files with complete Data Protection (`NSFileProtectionComplete`) and are also
-  excluded from backup. Files you save, and threads saved as pages, are in Orbin's folder in the
-  Files app unless you turn on private saved files, so they can be opened there without going
-  through App lock.
+  excluded from backup. Files you save, and threads saved as pages, stay in Orbin's private
+  storage by default. If you turn off "Keep new saved files in Orbin", new ones go to Orbin's
+  folder in the Files app, where they can be opened without going through App lock. With App
+  lock on, the system's web cache, where recently loaded media can wait on disk, is emptied each
+  time you leave the app.
+
+Optional screen privacy shield: Android hides the app's preview in recent apps and blocks
+screenshots and screen recording; iOS hides the preview in the app switcher (iOS does not let an
+app block screenshots).
 
 Optional app lock: Android gates a Keystore key with strong biometrics or the device credential;
 iOS asks for Face ID, Touch ID or the passcode and then reads a this-device-only Keychain item
@@ -52,8 +62,9 @@ below.
 
 - **The imageboards you browse.** Opening a board, thread or file requests it from that site, as a
   browser would. Those sites see your IP address and the request, under their own privacy policies.
-  Session cookies those sites set are kept in memory on Android and in the system cookie store on
-  iOS for the life of the process.
+  Cookies those sites set are kept in memory on both platforms, for the life of the process. At
+  each launch iOS also deletes any cookies an earlier version, or the system's video player,
+  stored on disk.
 - **"All of 4chan" search.** This search loads `find.4chan.org` in a system web view, because the
   site requires a browser check. That page, and the verification service it embeds (Cloudflare),
   load as they would in a browser: with the web view's own identification rather than Orbin's,

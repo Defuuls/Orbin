@@ -203,8 +203,6 @@ class ReaderSettings(
 
     fun setStrictDns(enabled: Boolean): Job = scope.launch { repository.setStrictDohEnabled(enabled) }
 
-    fun setSaveSearchHistory(enabled: Boolean): Job = scope.launch { repository.setSaveSearchHistory(enabled) }
-
     fun setSaveBrowsingHistory(enabled: Boolean): Job = scope.launch { repository.setSaveBrowsingHistory(enabled) }
 
     /** Deletes the reading history and download records, and invokes cache clearance. */
@@ -231,7 +229,6 @@ internal object SettingIds {
     const val SCREEN_PRIVACY = "screenPrivacy"
     const val DOH_PROVIDER = "dohProvider"
     const val STRICT_DOH = "strictDns"
-    const val SAVE_SEARCH_HISTORY = "saveSearchHistory"
     const val SAVE_BROWSING_HISTORY = "saveBrowsingHistory"
     const val CLEAR_ACTIVITY = "clearActivity"
     const val CLEAR_IMAGE_CACHE = "clearImageCache"
@@ -322,12 +319,6 @@ private fun appearanceAndPrivacyRows(settings: AppSettings): List<SettingItem> =
             "Strict encrypted DNS",
             settings.strictDohEnabled,
             hint = STRICT_DNS_HINT,
-        ),
-        toggle(
-            SettingIds.SAVE_SEARCH_HISTORY,
-            "Save search history",
-            settings.saveSearchHistory,
-            hint = "Store recent searches locally",
         ),
         toggle(
             SettingIds.SAVE_BROWSING_HISTORY,
@@ -517,7 +508,6 @@ private fun settingsSections(groups: List<Pair<String, List<SettingItem>>>): Lis
             SettingIds.DOH_PROVIDER,
             SettingIds.STRICT_DOH,
             "historySessionOnly",
-            SettingIds.SAVE_SEARCH_HISTORY,
             SettingIds.SAVE_BROWSING_HISTORY,
         )
     val aboutIds = setOf(SettingIds.PRIVACY, SettingIds.CONTACT, SettingIds.VERSION)

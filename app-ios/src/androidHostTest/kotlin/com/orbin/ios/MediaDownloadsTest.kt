@@ -47,6 +47,7 @@ class MediaDownloadsTest {
                     },
                     scope = backgroundScope,
                     now = { 1_000 },
+                    mediaSettings = publicSaves,
                 )
 
             assertTrue(downloads.save(file("cat.gif"), thread, "Cats"))
@@ -73,6 +74,7 @@ class MediaDownloadsTest {
                         if (attempts == 1) error("offline") else byteArrayOf(0)
                     },
                     scope = backgroundScope,
+                    mediaSettings = publicSaves,
                 )
 
             downloads.save(file("clip.webm"), thread, null)
@@ -132,7 +134,7 @@ class MediaDownloadsTest {
                         scope = backgroundScope,
                         now = { 1_000 },
                         durableFetch = background,
-                        mediaSettings = flowOf(AppSettings.Default.copy(strictDohEnabled = strict)),
+                        mediaSettings = publicSaves.map { it.copy(strictDohEnabled = strict) },
                     )
 
                 assertTrue(downloads.save(file("clip.mp4"), thread, null))
@@ -159,6 +161,7 @@ class MediaDownloadsTest {
                     },
                     scope = backgroundScope,
                     now = { 1_000 },
+                    mediaSettings = publicSaves,
                 )
             val clip = file("clip.webm")
 
@@ -186,6 +189,7 @@ class MediaDownloadsTest {
                     },
                     scope = backgroundScope,
                     now = { 1_000 },
+                    mediaSettings = publicSaves,
                 )
             val clip = file("clip.webm")
 
@@ -199,6 +203,25 @@ class MediaDownloadsTest {
         }
 
     @Test
+    fun aSaveStaysPrivateUnlessTheReaderTurnedThatOff() =
+        runTest {
+            val dao = FakeDownloadDao()
+            val downloads =
+                MediaDownloads(
+                    dao = dao,
+                    store = { _, _, _, _ -> },
+                    fetch = { _, _ -> byteArrayOf(1) },
+                    scope = backgroundScope,
+                    mediaSettings = flowOf(AppSettings.Default),
+                )
+
+            assertTrue(downloads.save(file("cat.gif"), thread, null))
+            testScheduler.runCurrent()
+
+            assertTrue(dao.all().single().privateTarget)
+        }
+
+    @Test
     fun aRemoteFileNameCannotLeaveItsFolder() {
         assertEquals("passwd.jpg", downloadFileName(file("../etc/passwd.jpg")))
         assertEquals("passwd.jpg", downloadFileName(file("a\\b\\passwd.jpg")))
@@ -208,6 +231,9 @@ class MediaDownloadsTest {
         assertEquals("g/42/", downloadFolder("g", 42, "  "))
         assertEquals("g/42 - a_b/", downloadFolder("g", 42, "a/b"))
     }
+
+    // These tests follow a save to the photo library, the path taken when private saves are off.
+    private val publicSaves = flowOf(AppSettings.Default.copy(privateSavedFiles = false))
 
     private fun file(
         name: String,

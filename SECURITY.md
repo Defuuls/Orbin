@@ -22,7 +22,9 @@ the apps contact.
 SQLCipher, and settings with an encrypted DataStore, both backed by a hardware-backed Android
 Keystore key. Privately saved files and crash reports are stored encrypted. If encrypted DNS is
 blocked the app falls back to system DNS and says so, unless Strict encrypted DNS is on. The
-optional app lock gates a Keystore key with strong biometrics or the device credential. Updates
+optional app lock gates a Keystore key with strong biometrics or the device credential, and the
+optional screen privacy shield sets `FLAG_SECURE`, hiding the recent-apps preview and blocking
+screenshots. Cookies are kept in memory only. Updates
 are installed only after the download matches the release checksum and is a newer Orbin signed
 with the installed build's key.
 
@@ -32,6 +34,8 @@ backup. Settings live in a plaintext DataStore file under the same directory pro
 reports are written to files with `NSFileProtectionComplete`. The app's own requests always
 require encrypted DNS, with no fallback. The optional app lock uses Face ID, Touch ID or the
 device passcode, and a this-device-only Keychain item whose access control requires user presence.
+The optional screen privacy shield covers the app in the app switcher; iOS offers apps no way to
+block screenshots. Cookies are kept in memory only, and any on disk are deleted at launch.
 
 Neither platform sends telemetry. Explicit backup exports are unencrypted files the user chooses
 where to keep.
@@ -52,7 +56,8 @@ These are deliberate trade-offs, stated so nobody has to discover them.
   the lock does not protect stored data.
 - **Android's streaming video cache is not encrypted.** It is emptied when leaving the app with
   App lock on, and can be sized to zero.
-- **iOS saved files are visible in the Files app** unless private saved files is on.
+- **iOS saved files are visible in the Files app** if "Keep new saved files in Orbin" is turned
+  off. It is on by default, as on Android.
 - **iOS bundles a prebuilt FFmpeg** to convert WebM for Photos. It is pinned by checksum, limited
   to WebM's container and codecs, and reviewed on the schedule in
   `iosApp/Packages/OrbinFFmpegNative/README.md`.
