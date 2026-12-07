@@ -181,12 +181,17 @@ private final class AppLockModel: ObservableObject {
             let obscured = state.obscured
             let unlocking = state.unlocking
             let message = state.message
-            DispatchQueue.main.async {
+            let apply = {
                 guard let self else { return }
                 self.locked = locked
                 self.obscured = obscured
                 self.unlocking = unlocking
                 self.message = message
+            }
+            if Thread.isMainThread {
+                apply()
+            } else {
+                DispatchQueue.main.async(execute: apply)
             }
         }
     }

@@ -2,7 +2,6 @@ package com.orbin.media.video
 
 import com.orbin.network.di.VideoOkHttp
 import com.orbin.network.interceptor.RetryAfter
-import com.orbin.network.interceptor.RetryAfterTracker
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -538,6 +537,9 @@ class VideoServer internal constructor(
         var failed: Boolean = false
 
         @Volatile
+        var rateLimited: Boolean = false
+
+        @Volatile
         var totalLength: Long = -1L
 
         @Volatile
@@ -595,12 +597,12 @@ class VideoServer internal constructor(
             }
             return try {
                 client.newCall(reqBuilder.build()).execute().use { response ->
-                    handleResponse(response, address.host, address.toString(), offset, currentAttempt)
+                    handleResponse(response, offset, currentAttempt)
                 }
             } catch (e: IOException) {
                 if (cancelled) return AttemptOutcome(currentAttempt, 0L)
                 val nextAttempt = currentAttempt + 1
-                if (nextAttempt > MAX_RETRIES) throw e
+                if (rateLimited || nextAttempt > MAX_RETRIES) throw e
                 val backoff = minOf(RETRY_BASE_DELAY_MS * (1 shl (nextAttempt - 1)), RETRY_MAX_DELAY_MS)
                 AttemptOutcome(nextAttempt, backoff)
             }
@@ -608,21 +610,13 @@ class VideoServer internal constructor(
 
         private fun handleResponse(
             response: Response,
-            host: String,
-            requestUrl: String,
             offset: Long,
             currentAttempt: Int,
         ): AttemptOutcome =
             when {
                 response.code == RetryAfter.HTTP_TOO_MANY_REQUESTS -> {
-                    val blockedUntil = RetryAfterTracker.blockedUntilMs(host, requestUrl)
-                    val waitMs =
-                        if (blockedUntil != null) {
-                            (blockedUntil - System.currentTimeMillis()).coerceAtLeast(0L)
-                        } else {
-                            0L
-                        }
-                    AttemptOutcome(currentAttempt, maxOf(waitMs, RATE_LIMIT_MIN_DELAY_MS))
+                    rateLimited = true
+                    throw IOException("HTTP ${RetryAfter.HTTP_TOO_MANY_REQUESTS}")
                 }
                 !response.isSuccessful && response.code != HTTP_PARTIAL_CONTENT -> {
                     throw IOException("HTTP ${response.code}")
@@ -663,7 +657,7 @@ class VideoServer internal constructor(
                 if (current === this@Download) {
                     downloads.remove(url)
                     ids.remove(id)
-                    if (!failed && !cancelled) {
+                    if (!cancelled) {
                         finished[id] = this@Download
                         while (finished.size > MAX_FINISHED) finished.remove(finished.keys.first())
                     }
@@ -701,15 +695,35 @@ class VideoServer internal constructor(
                 totalLength = resolvedTotal
             }
             synchronized(dataLock) { dataLock.notifyAll() }
+            if (resolvedTotal > maxCacheBytes) {
+                abortForCacheLimit()
+                return
+            }
 
             partFile.parentFile?.mkdirs()
+            val initialWritePos = if (response.code == HTTP_OK && requestedOffset > 0L) 0L else requestedOffset
+            if (streamResponseToPartFile(body, initialWritePos)) {
+                abortForCacheLimit()
+                return
+            }
+            if (totalLength < 0L && !paused && !cancelled) {
+                totalLength = sequentialEnd
+                publishProgress()
+            }
+        }
+
+        private fun streamResponseToPartFile(
+            body: okhttp3.ResponseBody,
+            initialWritePos: Long,
+        ): Boolean {
+            var exceededCache = false
             RandomAccessFile(partFile, "rw").use { raf ->
                 synchronized(fileLock) {
                     if (totalLength in 1L..maxCacheBytes && raf.length() < totalLength) {
                         raf.setLength(totalLength)
                     }
                 }
-                var writePos = if (response.code == HTTP_OK && requestedOffset > 0L) 0L else requestedOffset
+                var writePos = initialWritePos
                 val buffer = ByteArray(STREAM_BUFFER_BYTES)
                 val stream = body.byteStream()
                 var lastProgressBytes = writePos
@@ -718,6 +732,10 @@ class VideoServer internal constructor(
                     val count = stream.read(buffer)
                     if (count < 0) break
                     if (count == 0) continue
+                    if (writePos + count > maxCacheBytes) {
+                        exceededCache = true
+                        break
+                    }
                     synchronized(fileLock) {
                         raf.seek(writePos)
                         raf.write(buffer, 0, count)
@@ -740,10 +758,14 @@ class VideoServer internal constructor(
                 }
                 publishProgress()
             }
-            if (totalLength < 0L && !paused && !cancelled) {
-                totalLength = sequentialEnd
-                publishProgress()
-            }
+            return exceededCache
+        }
+
+        private fun abortForCacheLimit() {
+            cancelled = true
+            failed = true
+            synchronized(fileLock) { runCatching { partFile.delete() } }
+            synchronized(dataLock) { dataLock.notifyAll() }
         }
 
         private fun finalizeFile() {
@@ -772,7 +794,11 @@ class VideoServer internal constructor(
         ) {
             waitForHeaders()
             if (failed && totalLength < 0L) {
-                writeHttpStatus(output, HTTP_BAD_GATEWAY, "Bad Gateway")
+                if (rateLimited) {
+                    writeHttpStatus(output, RetryAfter.HTTP_TOO_MANY_REQUESTS, "Too Many Requests")
+                } else {
+                    writeHttpStatus(output, HTTP_BAD_GATEWAY, "Bad Gateway")
+                }
                 return
             }
 
@@ -972,6 +998,7 @@ class VideoServer internal constructor(
             start: Long,
             end: Long,
         ) {
+            if (start >= maxCacheBytes) return
             val address = url.toHttpUrlOrNull() ?: return
             val rangeEnd = if (end >= start) end else start + AHEAD_FETCH_THRESHOLD_BYTES - 1L
             val request =
@@ -987,11 +1014,16 @@ class VideoServer internal constructor(
                     val buffer = ByteArray(STREAM_BUFFER_BYTES)
                     val stream = response.body.byteStream()
                     var writePos = start
+                    var exceededCache = false
                     RandomAccessFile(partFile, "rw").use { raf ->
                         while (!cancelled && !paused) {
                             val count = stream.read(buffer)
                             if (count < 0) break
                             if (count == 0) continue
+                            if (writePos + count > maxCacheBytes) {
+                                exceededCache = true
+                                break
+                            }
                             synchronized(fileLock) {
                                 if (finalFile.exists()) return@use
                                 raf.seek(writePos)
@@ -1003,6 +1035,10 @@ class VideoServer internal constructor(
                             }
                             writePos += count
                         }
+                    }
+                    if (exceededCache) {
+                        abortForCacheLimit()
+                        return@use
                     }
                     publishProgress()
                 }
@@ -1049,7 +1085,6 @@ class VideoServer internal constructor(
         private const val STREAM_BUFFER_BYTES = 16 * 1024
         private const val POLL_INTERVAL_MS = 50L
         private const val HEADER_WAIT_TIMEOUT_MS = 10_000L
-        private const val RATE_LIMIT_MIN_DELAY_MS = 1_500L
         private const val RETRY_BASE_DELAY_MS = 500L
         private const val RETRY_MAX_DELAY_MS = 5_000L
         private const val HTTP_OK = 200

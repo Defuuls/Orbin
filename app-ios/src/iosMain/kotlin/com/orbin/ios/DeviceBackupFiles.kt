@@ -14,6 +14,8 @@ import okio.SYSTEM
 import okio.buffer
 import okio.use
 import platform.CoreGraphics.CGRectMake
+import platform.Foundation.NSDataWritingAtomic
+import platform.Foundation.NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
@@ -49,16 +51,9 @@ class DeviceBackupFiles : BackupFiles {
                 "orbin-backup.json"
             }
         val file = NSURL.fileURLWithPath(NSTemporaryDirectory() + safeName)
-        if (!contents.encodeToByteArray().toNSData().writeToURL(file, atomically = true)) return false
-        file.path?.let { path ->
-            NSFileManager.defaultManager.setAttributes(
-                mapOf<Any?, Any?>(
-                    platform.Foundation.NSFileProtectionKey to
-                        platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication,
-                ),
-                ofItemAtPath = path,
-                error = null,
-            )
+        val writeOptions = NSDataWritingAtomic or NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication
+        if (!contents.encodeToByteArray().toNSData().writeToURL(file, options = writeOptions, error = null)) {
+            return false
         }
         return shareUrl(file, deleteAfter = true)
     }

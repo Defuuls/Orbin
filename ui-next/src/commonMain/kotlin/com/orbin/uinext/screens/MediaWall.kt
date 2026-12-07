@@ -248,7 +248,7 @@ fun MediaWallScreen(
                 }
                 itemsIndexed(
                     cells,
-                    key = { _, cell -> cell.id },
+                    key = { index, cell -> "${cell.id}:$index" },
                     contentType = { _, _ -> "media_cell" },
                 ) { index, cell ->
                     val description =

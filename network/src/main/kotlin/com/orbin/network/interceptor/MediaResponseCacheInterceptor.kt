@@ -145,23 +145,25 @@ class MediaResponseCacheInterceptor(
         release: () -> Unit,
     ): Response {
         val body = response.body
+        val lock = Any()
         var writer: MediaResponseCache.Write? = initial
         val pending = Buffer()
         var received = 0L
+        var closed = false
         val input =
             object : ForwardingSource(body.source()) {
-                private fun abort() {
+                private fun abortLocked() {
                     writer?.let { bestEffort { it.abort() } }
                     writer = null
                     pending.clear()
                 }
 
-                private fun appendPending(flush: Boolean = false) {
+                private fun appendPendingLocked(flush: Boolean = false) {
                     val active = writer ?: return
                     while (pending.size >= CHUNK_BYTES || (flush && pending.size > 0L)) {
                         val bytes = pending.readByteArray(minOf(pending.size, CHUNK_BYTES))
                         if (bestEffort { active.append(bytes) } == null) {
-                            abort()
+                            abortLocked()
                             return
                         }
                     }
@@ -171,44 +173,51 @@ class MediaResponseCacheInterceptor(
                     sink: Buffer,
                     byteCount: Long,
                 ): Long {
-                    try {
-                        val count = super.read(sink, minOf(byteCount, CHUNK_BYTES))
+                    val count =
+                        try {
+                            super.read(sink, minOf(byteCount, CHUNK_BYTES))
+                        } catch (failure: IOException) {
+                            synchronized(lock) { abortLocked() }
+                            release()
+                            throw failure
+                        }
+                    synchronized(lock) {
+                        if (closed) return count
                         if (count > 0) {
                             received += count
                             if (received > MAX_ENTRY_BYTES) {
-                                abort()
+                                abortLocked()
                             } else if (writer != null) {
                                 // Deliver each network packet immediately, but batch the cache's
                                 // encrypted database transactions instead of writing every read.
                                 sink.copyTo(pending, sink.size - count, count)
-                                appendPending()
+                                appendPendingLocked()
                             }
                         }
                         if (count == -1L || received == body.contentLength()) {
                             val complete = body.contentLength() < 0 || received == body.contentLength()
                             if (complete) {
-                                appendPending(flush = true)
+                                appendPendingLocked(flush = true)
                                 writer?.let { active ->
                                     if (bestEffort { active.commit() } == null) bestEffort { active.abort() }
                                 }
                             } else {
-                                abort()
+                                abortLocked()
                             }
                             writer = null
                             pending.clear()
                             release()
                         }
-                        return count
-                    } catch (failure: IOException) {
-                        abort()
-                        release()
-                        throw failure
                     }
+                    return count
                 }
 
                 override fun close() {
                     try {
-                        abort()
+                        synchronized(lock) {
+                            closed = true
+                            abortLocked()
+                        }
                         super.close()
                     } finally {
                         release()

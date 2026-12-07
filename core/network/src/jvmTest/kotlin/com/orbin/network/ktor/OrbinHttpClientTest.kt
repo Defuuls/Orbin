@@ -67,6 +67,57 @@ class OrbinHttpClientTest {
     }
 
     @Test
+    fun `refuses cleartext redirect under https only`() {
+        val seen = mutableListOf<String>()
+        val client =
+            orbinHttpClient(
+                MockEngine { request ->
+                    seen += request.url.toString()
+                    respond(
+                        "",
+                        HttpStatusCode.Found,
+                        headersOf(HttpHeaders.Location, "http://evil.example.org/payload"),
+                    )
+                },
+                { config },
+            )
+
+        val response = runBlocking { client.get("https://a.example.org/start") }
+        assertThat(response.status).isEqualTo(HttpStatusCode.Found)
+        assertThat(seen).containsExactly("https://a.example.org/start")
+    }
+
+    @Test
+    fun `reapplies request policy headers on https redirect`() {
+        val seen = mutableListOf<HttpRequestData>()
+        val client =
+            orbinHttpClient(
+                MockEngine { request ->
+                    seen += request
+                    if (request.url.host == "a.example.org") {
+                        respond(
+                            "",
+                            HttpStatusCode.Found,
+                            headersOf(HttpHeaders.Location, "https://cdn.example.org/1.webm"),
+                        )
+                    } else {
+                        respond("ok")
+                    }
+                },
+                { config },
+            )
+
+        val body = runBlocking { client.get("https://a.example.org/go").bodyAsText() }
+
+        assertThat(body).isEqualTo("ok")
+        assertThat(seen).hasSize(2)
+        val redirectedHeaders = seen[1].headers
+        assertThat(redirectedHeaders["User-Agent"]).isEqualTo("OrbinTest")
+        assertThat(redirectedHeaders["Referer"]).isEqualTo("https://cdn.example.org/")
+        assertThat(redirectedHeaders["Accept"]).contains("video/*")
+    }
+
+    @Test
     fun `clears the pow gate then the terms page and returns the real content`() {
         val site = GatedSite()
         val client = orbinHttpClient(MockEngine { site.handle(this, it) }, { config })

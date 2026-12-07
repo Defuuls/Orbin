@@ -7,7 +7,6 @@ import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSLock
 import platform.Foundation.NSNotificationCenter
-import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSUserDomainMask
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
@@ -58,21 +57,11 @@ fun observeAppLock(listener: (LockState) -> Unit): () -> Unit {
         appLockCollector =
             AppGraph.scope.launch {
                 lock.state.collect { state ->
-                    val snapshot =
-                        appLockListenersLock.let { l ->
-                            l.lock()
-                            try {
-                                appLockListeners.toList()
-                            } finally {
-                                l.unlock()
-                            }
-                        }
-                    snapshot.forEach { it(state) }
+                    notifyAppLockListeners(state)
                 }
             }
-    } else {
-        listener(lock.state.value)
     }
+    listener(lock.state.value)
     return {
         appLockListenersLock.lock()
         try {
@@ -81,6 +70,19 @@ fun observeAppLock(listener: (LockState) -> Unit): () -> Unit {
             appLockListenersLock.unlock()
         }
     }
+}
+
+private fun notifyAppLockListeners(state: LockState) {
+    val snapshot =
+        appLockListenersLock.let { l ->
+            l.lock()
+            try {
+                appLockListeners.toList()
+            } finally {
+                l.unlock()
+            }
+        }
+    snapshot.forEach { it(state) }
 }
 
 /**
@@ -131,6 +133,7 @@ private fun createAppLock(): AppLock {
     // The app lives as long as this controller, so the observers are never removed.
     observe(UIApplicationDidBecomeActiveNotification) {
         lock.onForeground()
+        notifyAppLockListeners(lock.state.value)
         if (!lock.state.value.locked && !lock.state.value.obscured) {
             cloudSyncIfInitialized()?.onForeground()
         }
@@ -138,12 +141,14 @@ private fun createAppLock(): AppLock {
     }
     observe(UIApplicationWillResignActiveNotification) {
         lock.onResignActive()
+        notifyAppLockListeners(lock.state.value)
         cloudSyncIfInitialized()?.onLocked()
     }
     observe(UIApplicationDidEnterBackgroundNotification) {
         com.orbin.domain.privacy.PrivacySession
             .forgetSession()
         lock.onBackground()
+        notifyAppLockListeners(lock.state.value)
         if (lock.state.value.locked) backupIfInitialized()?.cancelPending()
         // Leaving the app is when a background refresh is worth asking for.
         scheduleBackgroundRefresh()
@@ -158,7 +163,7 @@ private fun observe(
     NSNotificationCenter.defaultCenter.addObserverForName(
         name,
         `object` = null,
-        queue = NSOperationQueue.mainQueue,
+        queue = null,
     ) { _ ->
         action()
     }

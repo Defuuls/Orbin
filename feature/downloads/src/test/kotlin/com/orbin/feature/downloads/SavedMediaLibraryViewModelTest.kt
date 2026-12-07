@@ -102,6 +102,41 @@ class SavedMediaLibraryViewModelTest {
             }
         }
 
+    @Test
+    fun stagedFileNamePreservesExtensionWhenTruncatingLongNames() {
+        val longName = "a".repeat(200) + ".webm"
+        val staged = stagedFileName(longName)
+        assertTrue(staged.length <= 150)
+        assertTrue(staged.endsWith(".webm"))
+        assertEquals("a".repeat(145) + ".webm", staged)
+        assertEquals("saved-file", stagedFileName("..."))
+    }
+
+    @Test
+    fun initCleansUpOrphanedPreviewAndViewerDirectories() =
+        runTest {
+            val cache = Files.createTempDirectory("orbin-library-orphan-test").toFile()
+            val orphanPreview = File(cache, "library-previews/old-session").apply { mkdirs() }
+            val orphanViewer = File(cache, "library-viewer/old-session").apply { mkdirs() }
+            File(orphanPreview, "preview.jpg").writeText("old")
+            File(orphanViewer, "clip.webm").writeText("old")
+
+            val model = model(InMemoryMediaLibraryRepository(), LocalFiles(), FakeDownloadRepository(), cache)
+            val store = ViewModelStore().apply { put("library", model) }
+            try {
+                // Allow Dispatchers.IO init cleanup to run.
+                val deadline = System.currentTimeMillis() + 3_000L
+                while ((orphanPreview.exists() || orphanViewer.exists()) && System.currentTimeMillis() < deadline) {
+                    Thread.sleep(20L)
+                }
+                assertFalse(orphanPreview.exists())
+                assertFalse(orphanViewer.exists())
+            } finally {
+                store.clear()
+                cache.deleteRecursively()
+            }
+        }
+
     private fun model(
         library: InMemoryMediaLibraryRepository,
         files: ManagedMediaFiles,

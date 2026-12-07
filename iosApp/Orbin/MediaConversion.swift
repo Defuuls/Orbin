@@ -184,8 +184,8 @@ final class OrbinMediaConverter {
     /// the file's contents, and the codec list refuses every decoder but the ones WebM uses, so
     /// a file that only claims to be WebM cannot reach the rest of the library's parsers.
     static let inputFormat = "matroska"
-    /// Native and library decoder names for VP8, VP9, Opus and Vorbis; a build has one or the other.
-    static let inputCodecs = "vp8,vp9,libvpx,libvpx-vp9,opus,libopus,vorbis,libvorbis"
+    /// Native and library decoder names for VP8, VP9, AV1, Opus and Vorbis; a build has one or the other.
+    static let inputCodecs = "vp8,vp9,libvpx,libvpx-vp9,av1,libdav1d,opus,libopus,vorbis,libvorbis"
 
     static func supportsPinnedArgument(_ value: String) -> Bool {
         !value.isEmpty && !value.contains("\"") &&

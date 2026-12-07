@@ -120,15 +120,37 @@ class SavedMediaLibraryViewModel
                     ?.filter {
                         System.currentTimeMillis() - it.lastModified() > SHARE_LIFETIME_MS
                     }?.forEach { it.deleteRecursively() }
+                cleanupOrphanedCacheDirs("library-previews", keepName = previews.name)
+                cleanupOrphanedCacheDirs("library-viewer", keepName = viewer.name)
+                cleanupOrphanedCacheDirs("library-export")
             }
+        }
+
+        private fun cleanupOrphanedCacheDirs(
+            dirName: String,
+            keepName: String? = null,
+        ) {
+            File(context.cacheDir, dirName)
+                .listFiles()
+                ?.filter { it.name != keepName }
+                ?.forEach { it.deleteRecursively() }
         }
 
         internal fun open(id: String) =
             runBatch("Opening saved file", listOf(id)) { record ->
                 val target = stage(record, viewer)
-                withContext(Dispatchers.Main) {
-                    mutableOpen.value?.file?.delete()
-                    mutableOpen.value = SavedMediaLocalFile(record, target)
+                var assigned = false
+                try {
+                    withContext(Dispatchers.Main) {
+                        mutableOpen.value
+                            ?.file
+                            ?.parentFile
+                            ?.deleteRecursively()
+                        mutableOpen.value = SavedMediaLocalFile(record, target)
+                    }
+                    assigned = true
+                } finally {
+                    if (!assigned) target.parentFile?.deleteRecursively()
                 }
                 true
             }
@@ -136,7 +158,7 @@ class SavedMediaLibraryViewModel
         internal fun close() {
             val previous = mutableOpen.value
             mutableOpen.value = null
-            viewModelScope.launch(Dispatchers.IO) { previous?.file?.delete() }
+            viewModelScope.launch(Dispatchers.IO) { previous?.file?.parentFile?.deleteRecursively() }
         }
 
         internal fun share(ids: List<String>) {
@@ -238,6 +260,7 @@ class SavedMediaLibraryViewModel
                     } catch (
                         cancelled: CancellationException,
                     ) {
+                        image.delete()
                         throw cancelled
                     } catch (_: Exception) {
                         image.delete()
@@ -253,16 +276,15 @@ class SavedMediaLibraryViewModel
             folder: File,
         ): File =
             withContext(Dispatchers.IO) {
-                val name =
-                    record.fileName
-                        .replace(
-                            Regex("[^\\p{L}\\p{N}._ -]"),
-                            "_",
-                        ).take(MAX_STAGED_FILENAME_LENGTH)
-                        .trim('.', ' ')
-                        .ifBlank { "saved-file" }
+                val name = stagedFileName(record.fileName)
                 val target = File(File(folder, UUID.randomUUID().toString()).apply { mkdirs() }, name)
-                check(files.exportFile(record.storageKey, target.absolutePath)) { "Saved file is missing" }
+                var exported = false
+                try {
+                    check(files.exportFile(record.storageKey, target.absolutePath)) { "Saved file is missing" }
+                    exported = true
+                } finally {
+                    if (!exported) target.parentFile?.deleteRecursively()
+                }
                 target
             }
 
@@ -336,3 +358,31 @@ class SavedMediaLibraryViewModel
             const val MAX_STAGED_FILENAME_LENGTH = 150
         }
     }
+
+internal fun stagedFileName(
+    rawFileName: String,
+    maxLength: Int = 150,
+): String {
+    val sanitized =
+        rawFileName
+            .replace(Regex("[^\\p{L}\\p{N}._ -]"), "_")
+            .trim('.', ' ')
+    if (sanitized.isBlank()) return "saved-file"
+    val dotIndex = sanitized.lastIndexOf('.')
+    if (dotIndex > 0) {
+        val ext = sanitized.substring(dotIndex)
+        if (ext.length < maxLength) {
+            val base =
+                sanitized
+                    .substring(0, dotIndex)
+                    .take(maxLength - ext.length)
+                    .trim('.', ' ')
+                    .ifBlank { "saved-file" }
+            return "$base$ext"
+        }
+    }
+    return sanitized
+        .take(maxLength)
+        .trim('.', ' ')
+        .ifBlank { "saved-file" }
+}

@@ -65,16 +65,27 @@ object NativeUiMedia {
         onUpdate: (NativePlaybackState) -> Unit,
     ): NativeUiTask {
         ensureNativeUiAppStarted()
+        val safeUrl =
+            if (needsNoNameLookup(url)) {
+                url.trim()
+            } else {
+                LinkPolicy.sanitize(url)
+            }
         val job =
             AppGraph.scope.launch(Dispatchers.Default) {
+                if (safeUrl == null) {
+                    withContext(Dispatchers.Main) { onUpdate(NativePlaybackState.failed(PLAYBACK_FAILED_MESSAGE)) }
+                    return@launch
+                }
                 val reportOnMain: (NativePlaybackState) -> Unit = { state ->
                     launch(Dispatchers.Main) { onUpdate(state) }
                 }
-                val engine = nativeViewerEngine(nativeViewerMediaKind(url, isVideo = true), supportsWebM)
+                val engine =
+                    nativeViewerEngine(nativeViewerMediaKind(safeUrl, isVideo = true), webMPageSupported = false)
                 val convert = engine == NativeViewerEngine.CONVERTED_VIDEO
                 if (!convert) {
-                    if (SystemMediaPolicy.permits(url)) {
-                        withContext(Dispatchers.Main) { onUpdate(NativePlaybackState.ready(url, engine)) }
+                    if (needsNoNameLookup(safeUrl)) {
+                        withContext(Dispatchers.Main) { onUpdate(NativePlaybackState.ready(safeUrl, engine)) }
                         return@launch
                     }
                     val fetch = StagedStreaming.fetch
@@ -83,16 +94,15 @@ object NativeUiMedia {
                         return@launch
                     }
                     StagedStreaming.gate.withPermit {
-                        holdStagedMedia(url, fetch, ::stageFetchedMedia, ::releaseSavedMedia, ::savedMediaFileUrl) {
+                        holdStagedMedia(safeUrl, fetch, ::stageFetchedMedia, ::releaseSavedMedia, ::savedMediaFileUrl) {
                             reportOnMain(it.toNativePlayback().withEngine(engine))
                         }
                     }
                     return@launch
                 }
-                // WebM on a system whose WebKit cannot decode it (before iOS 17.4): get a local
-                // copy through the app's own client (encrypted DNS), convert it to H.264 MP4 with
-                // the bundled converter, and play that in AVPlayer. Held until cancelled.
-                holdConvertedPlayback(url, reportOnMain)
+                // WebM on iOS/iPadOS: fetch through the app's client (with Referer, User-Agent, and
+                // encrypted DNS), convert to H.264/AAC MP4 via OrbinMediaConverter, and play in AVPlayer.
+                holdConvertedPlayback(safeUrl, reportOnMain)
             }
         return NativeUiTask(job)
     }
@@ -112,8 +122,14 @@ object NativeUiMedia {
         muted: Boolean,
         loop: Boolean,
     ): NativeWebMPlayer? {
-        if (!SystemMediaPolicy.permits(playableUrl)) return null
-        return NativeWebMPlayer(playableUrl, muted, loop)
+        val safeUrl =
+            if (needsNoNameLookup(playableUrl)) {
+                playableUrl.trim()
+            } else {
+                LinkPolicy.sanitize(playableUrl) ?: return null
+            }
+        if (!SystemMediaPolicy.permits(safeUrl)) return null
+        return NativeWebMPlayer(safeUrl, muted, loop)
     }
 
     /**
@@ -408,7 +424,7 @@ object NativeUiPlayback {
             startMuted = nativeViewerStartsMuted(playback.startMuted, sessionMuted),
             loop = playback.loopVideos,
             autoAdvance = settings.fullscreenAutoAdvance,
-            webMPageSupported = supportsWebM,
+            webMPageSupported = false,
         )
     }
 

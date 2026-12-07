@@ -55,7 +55,8 @@ class LynxChanMapper(
         board: BoardId,
         threads: List<LynxChanCatalogThread>,
     ): List<CatalogThread> =
-        threads.map { dto ->
+        threads.mapNotNull { dto ->
+            if (dto.threadId <= 0L) return@mapNotNull null
             val threadId = ThreadId(dto.threadId)
             CatalogThread(
                 key = ThreadKey(site.providerId, board, threadId),
@@ -107,7 +108,7 @@ class LynxChanMapper(
             id = thumb,
             // Catalog previews don't expose the original filename or a full-resolution source; the
             // thumbnail is the only URL available until the thread itself is opened.
-            originalFileName = mediaFileName(thumb),
+            originalFileName = sanitizeFileName(mediaFileName(thumb), "file"),
             extension = mime.toExtension(),
             type = mime.toMediaType(),
             sourceUrl = url,
@@ -119,9 +120,10 @@ class LynxChanMapper(
         board: BoardId,
         response: LynxChanThreadResponse,
     ): Thread {
+        require(response.threadId > 0L) { "Invalid thread id: ${response.threadId}" }
         val threadId = ThreadId(response.threadId)
         val op = mapOriginalPost(board, threadId, response)
-        val replies = response.posts.map { mapReplyPost(board, threadId, it) }
+        val replies = response.posts.mapNotNull { if (it.postId <= 0L) null else mapReplyPost(board, threadId, it) }
         return Thread(
             key = ThreadKey(site.providerId, board, threadId),
             originalPost = op,
@@ -201,7 +203,7 @@ class LynxChanMapper(
         val thumbnail = (file.thumb ?: file.path).toSafeMediaLocation() ?: source
         return MediaAttachment(
             id = source,
-            originalFileName = file.originalName ?: mediaFileName(source),
+            originalFileName = sanitizeFileName(file.originalName, mediaFileName(source).ifBlank { "file" }),
             extension =
                 mediaFileName(source)
                     .substringAfterLast(
@@ -319,4 +321,19 @@ class LynxChanMapper(
         UriParts.parse(location)?.path.orEmpty().substringAfterLast('/').ifBlank {
             location.substringAfterLast('/')
         }
+
+    private fun sanitizeFileName(
+        raw: String?,
+        fallback: String,
+    ): String {
+        val stripped =
+            raw
+                ?.replace('\\', '/')
+                ?.substringAfterLast('/')
+                ?.replace("..", "")
+                ?.filterNot { it.isISOControl() }
+                ?.trim()
+                ?.trimStart('.')
+        return stripped?.takeIf { it.isNotEmpty() } ?: fallback
+    }
 }

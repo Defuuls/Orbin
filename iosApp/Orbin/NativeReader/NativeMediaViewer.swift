@@ -876,50 +876,52 @@ private struct NativeMediaPageView: View {
         ZStack {
             Color.black
 
-            Group {
-                if isVideo && (playback?.readyUrl == nil || playerFailed) {
-                    stagedStatus
-                } else if isVideo, engine == .webmPage, let webmPlayer {
-                    NativeWebMHostView(player: webmPlayer)
-                } else if isVideo, let avPlayback {
-                    ZStack {
-                        NativeVideoSurface(player: avPlayback.player)
-                        if isBuffering {
-                            ProgressView().tint(.white)
+            if !covered {
+                Group {
+                    if isVideo && (playback?.readyUrl == nil || playerFailed) {
+                        stagedStatus
+                    } else if isVideo, engine == .webmPage, let webmPlayer {
+                        NativeWebMHostView(player: webmPlayer)
+                    } else if isVideo, let avPlayback {
+                        ZStack {
+                            NativeVideoSurface(player: avPlayback.player)
+                            if isBuffering {
+                                ProgressView().tint(.white)
+                            }
                         }
-                    }
-                } else if isVideo {
-                    ProgressView().tint(.white)
-                } else if kind == .animatedImage {
-                    if let animatedImage {
-                        NativeAnimatedImageView(image: animatedImage, animate: pageState.isActive && !controls.suspended)
-                    } else if animatedImageFailed {
-                        NativeViewerErrorView(message: "Couldn\u{2019}t load this image.") {
-                            loadAnimatedImage()
+                    } else if isVideo {
+                        ProgressView().tint(.white)
+                    } else if kind == .animatedImage {
+                        if let animatedImage {
+                            NativeAnimatedImageView(image: animatedImage, animate: pageState.isActive && !controls.suspended)
+                        } else if animatedImageFailed {
+                            NativeViewerErrorView(message: "Couldn\u{2019}t load this image.") {
+                                loadAnimatedImage()
+                            }
+                        } else {
+                            ProgressView().tint(.white)
                         }
                     } else {
-                        ProgressView().tint(.white)
-                    }
-                } else {
-                    OrbinRemoteImage(url: item.url) { phase in
-                        switch phase {
-                        case let .success(image):
-                            image
-                                .resizable()
-                                .scaledToFit()
-                        case .failure:
-                            NativeViewerErrorView(message: "Couldn\u{2019}t load this image.") {
-                                imageRetry()
+                        OrbinRemoteImage(url: item.url) { phase in
+                            switch phase {
+                            case let .success(image):
+                                image
+                                    .resizable()
+                                    .scaledToFit()
+                            case .failure:
+                                NativeViewerErrorView(message: "Couldn\u{2019}t load this image.") {
+                                    imageRetry()
+                                }
+                            case .empty:
+                                ProgressView().tint(.white)
                             }
-                        case .empty:
-                            ProgressView().tint(.white)
                         }
+                        .id(imageRetryToken)
                     }
-                    .id(imageRetryToken)
                 }
+                .scaleEffect(scale)
+                .offset(panOffset)
             }
-            .scaleEffect(scale)
-            .offset(panOffset)
 
             if covered {
                 NativeSpoilerCover {
@@ -991,7 +993,13 @@ private struct NativeMediaPageView: View {
             avPlayback?.seek(to: request.seconds)
             webmPlayer?.seek(seconds: request.seconds)
         }
-        .onChange(of: revealed) { _ in applyControls() }
+        .onChange(of: revealed) { isRevealed in
+            if isRevealed && pageState.isActive {
+                activate()
+            } else {
+                applyControls()
+            }
+        }
         .onDisappear {
             deactivate()
         }
@@ -1128,6 +1136,7 @@ private struct NativeMediaPageView: View {
     }
 
     private func activate() {
+        guard !covered else { return }
         if isVideo {
             if playback == nil && playbackTask == nil {
                 startPlayback()

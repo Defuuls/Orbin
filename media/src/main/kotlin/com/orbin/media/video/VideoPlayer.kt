@@ -5,6 +5,7 @@ import android.app.PictureInPictureParams
 import android.content.res.Configuration
 import android.util.Rational
 import android.view.LayoutInflater
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -41,6 +42,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -49,6 +51,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -130,6 +136,12 @@ fun VideoPlayer(
     var isBuffering by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) }
     var controlsVisible by rememberSaveable(url) { mutableStateOf(!autoPlay) }
+    val currentOnControlsToggle by rememberUpdatedState(onControlsToggle)
+    LaunchedEffect(controlsVisible, active) {
+        if (active) {
+            currentOnControlsToggle?.invoke(controlsVisible)
+        }
+    }
     var playbackError by remember(url) { mutableStateOf<String?>(null) }
     var isRateLimited by remember(url) { mutableStateOf(false) }
     var rateLimitCooldownSeconds by remember(url) { mutableLongStateOf(0L) }
@@ -296,12 +308,39 @@ fun VideoPlayer(
 
     // Turning the phone sideways is the fullscreen button.
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val view = LocalView.current
+    val dialogWindow =
+        remember(view) {
+            generateSequence(view.parent) { (it as? View)?.parent }
+                .filterIsInstance<DialogWindowProvider>()
+                .firstOrNull()
+                ?.window
+        }
     if (active && !feedMode) {
         VideoFullscreenEffect(
-            activity = activity,
+            activity = if (dialogWindow == null) activity else null,
             fullscreen = landscape,
             onFullscreenChange = onFullscreenChange,
         )
+        if (dialogWindow != null) {
+            LaunchedEffect(dialogWindow, landscape) {
+                val controller = WindowCompat.getInsetsController(dialogWindow, dialogWindow.decorView)
+                if (landscape) {
+                    controller.systemBarsBehavior =
+                        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    controller.hide(WindowInsetsCompat.Type.systemBars())
+                } else {
+                    controller.show(WindowInsetsCompat.Type.systemBars())
+                }
+            }
+            DisposableEffect(dialogWindow) {
+                onDispose {
+                    WindowCompat
+                        .getInsetsController(dialogWindow, dialogWindow.decorView)
+                        .show(WindowInsetsCompat.Type.systemBars())
+                }
+            }
+        }
     }
 
     LaunchedEffect(exoPlayer, active, isPlaying) {
@@ -328,11 +367,26 @@ fun VideoPlayer(
             object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     isBuffering = playbackState == Player.STATE_BUFFERING
+                    if (playbackState == Player.STATE_READY) {
+                        durationMs = exoPlayer.duration.coerceAtLeast(0L)
+                        positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                        bufferedProgress = (exoPlayer.bufferedPercentage / PERCENT_DIVISOR).coerceIn(0f, 1f)
+                    }
                     if (playbackState == Player.STATE_ENDED &&
                         exoPlayer.repeatMode == Player.REPEAT_MODE_OFF &&
                         currentSession.shouldPlay(currentActive, hasError = false)
                     ) {
                         reportEnded?.invoke()
+                    }
+                }
+
+                override fun onTimelineChanged(
+                    timeline: androidx.media3.common.Timeline,
+                    reason: Int,
+                ) {
+                    val resolvedDuration = exoPlayer.duration
+                    if (resolvedDuration != C.TIME_UNSET) {
+                        durationMs = resolvedDuration.coerceAtLeast(0L)
                     }
                 }
 

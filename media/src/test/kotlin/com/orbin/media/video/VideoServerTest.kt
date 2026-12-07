@@ -432,6 +432,27 @@ class VideoServerTest {
             }
         }
 
+    @Test
+    fun propagatesHttp429FromUpstreamToLocalClient() =
+        runBlocking {
+            upstream.enqueue(
+                MockResponse()
+                    .setResponseCode(429)
+                    .setHeader("Retry-After", "10"),
+            )
+            upstream.start()
+            val local = URL(server.source(upstream.url("/ratelimited.webm").toString()))
+
+            val conn = local.openConnection(Proxy.NO_PROXY) as HttpURLConnection
+            try {
+                conn.connectTimeout = 5_000
+                conn.readTimeout = 5_000
+                assertThat(conn.responseCode).isEqualTo(429)
+            } finally {
+                conn.disconnect()
+            }
+        }
+
     private fun statusOf(
         local: URL,
         path: String,

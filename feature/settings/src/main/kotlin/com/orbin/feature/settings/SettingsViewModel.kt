@@ -444,9 +444,10 @@ class SettingsViewModel
         ) = update {
             _backupStatus.value =
                 runCatching { sink(backupService.exportToJson(appVersionName)) }
+                    .onFailure { if (it is CancellationException) throw it }
                     .fold(
                         onSuccess = { BackupStatus.Exported },
-                        onFailure = { BackupStatus.Failed(it.message ?: "Could not write the backup file") },
+                        onFailure = { BackupStatus.Failed("Could not write the backup file") },
                     )
         }
 
@@ -455,9 +456,10 @@ class SettingsViewModel
                 _backupStatus.value =
                     runCatching { source() }
                         .mapCatching { backupService.importFromJson(it).getOrThrow() }
+                        .onFailure { if (it is CancellationException) throw it }
                         .fold(
                             onSuccess = { BackupStatus.Imported(it) },
-                            onFailure = { BackupStatus.Failed(it.message ?: "That file is not a valid Orbin backup") },
+                            onFailure = { BackupStatus.Failed("That file is not a valid Orbin backup") },
                         )
             }
 
@@ -475,7 +477,7 @@ class SettingsViewModel
                     }
                 }.onFailure { if (it is CancellationException) throw it }.fold(
                     onSuccess = { BackupStatus.Exported },
-                    onFailure = { BackupStatus.Failed(it.message ?: "Could not write the backup file") },
+                    onFailure = { BackupStatus.Failed("Could not write the backup file") },
                 )
         }
 
@@ -491,7 +493,7 @@ class SettingsViewModel
                         }
                     }.onFailure { if (it is CancellationException) throw it }.fold(
                         onSuccess = { BackupStatus.Imported(it) },
-                        onFailure = { BackupStatus.Failed(it.message ?: "That file is not a valid Orbin backup") },
+                        onFailure = { BackupStatus.Failed("That file is not a valid Orbin backup") },
                     )
             }
 
