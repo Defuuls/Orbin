@@ -5,6 +5,8 @@ package com.orbin.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import com.orbin.core.common.concurrent.FanOut
+import com.orbin.core.common.concurrent.FanOutOutcome
 import com.orbin.core.common.dispatchers.Dispatcher
 import com.orbin.core.common.dispatchers.OrbinDispatcher
 import com.orbin.core.common.lock.AppLockController
@@ -27,8 +29,6 @@ import com.orbin.domain.repository.BoardPreferencesRepository
 import com.orbin.domain.repository.BoardRepository
 import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.SettingsRepository
-import com.orbin.domain.sites.SiteFanOut
-import com.orbin.domain.sites.SiteOutcome
 import com.orbin.domain.usecase.ObserveActiveProviderUseCase
 import com.orbin.media.ImagePreloader
 import com.orbin.media.video.VideoPreloader
@@ -439,11 +439,11 @@ class SubscribedFeedViewModel
                 }.launchIn(viewModelScope)
         }
 
-        /** At most [SiteFanOut.MAX_PARALLEL] sites at once; a site that runs out of time says so. */
+        /** At most [FanOut.MAX_PARALLEL] sites at once; a site that runs out of time says so. */
         private suspend fun refreshBoardIndexes(sites: List<ImageBoardProvider>) {
-            SiteFanOut
+            FanOut
                 .run(sites) { provider -> refreshBoardIndex(provider) }
-                .filterIsInstance<SiteOutcome.Failed<ImageBoardProvider>>()
+                .filterIsInstance<FanOutOutcome.Failed<ImageBoardProvider>>()
                 .forEach { failed ->
                     indexResults.value += (failed.site.metadata.id.value to SITE_TIMED_OUT_MESSAGE)
                 }

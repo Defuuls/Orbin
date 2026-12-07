@@ -8,6 +8,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":provider:api"))
+            implementation(project(":core:common"))
             api(libs.ktor.client.core)
             api(libs.kotlinx.serialization.json)
             api(libs.kotlinx.immutable)

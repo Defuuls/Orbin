@@ -3,6 +3,7 @@ package com.orbin.feature.search
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.orbin.core.common.concurrent.FanOut
 import com.orbin.core.common.result.DataError
 import com.orbin.core.common.result.fold
 import com.orbin.core.model.AppSettings
@@ -17,7 +18,6 @@ import com.orbin.domain.repository.BoardRepository
 import com.orbin.domain.repository.SearchRepository
 import com.orbin.domain.repository.SettingsRepository
 import com.orbin.domain.search.searchEachBoard
-import com.orbin.domain.sites.SiteFanOut
 import com.orbin.domain.usecase.ObserveActiveProviderUseCase
 import com.orbin.provider.api.FourchanSearchSession
 import com.orbin.provider.api.ProviderRegistry
@@ -165,7 +165,7 @@ class SearchViewModel
                     val added = sites.filter { refreshed.add(it.metadata.id) }
                     if (added.isNotEmpty()) {
                         viewModelScope.launch {
-                            SiteFanOut.run(added) { provider -> boardRepository.refreshBoards(provider.metadata.id) }
+                            FanOut.run(added) { provider -> boardRepository.refreshBoards(provider.metadata.id) }
                         }
                     }
                 }.launchIn(viewModelScope)

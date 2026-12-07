@@ -1,4 +1,4 @@
-package com.orbin.domain.sites
+package com.orbin.core.common.concurrent
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -13,31 +13,31 @@ import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** What one site's part of a [SiteFanOut] came to. */
-sealed interface SiteOutcome<out S, out R> {
+/** What one item's part of a [FanOut] came to. Items are usually sites, sometimes boards. */
+sealed interface FanOutOutcome<out S, out R> {
     val site: S
 
     data class Done<S, R>(
         override val site: S,
         val value: R,
-    ) : SiteOutcome<S, R>
+    ) : FanOutOutcome<S, R>
 
     /** The site failed or ran out of time; [error] says which. Only these sites need a retry. */
     data class Failed<S>(
         override val site: S,
         val error: Exception,
-    ) : SiteOutcome<S, Nothing>
+    ) : FanOutOutcome<S, Nothing>
 }
 
 /**
- * Asks several sites the same thing at once. At most [MAX_PARALLEL] sites are contacted at a time, so
- * a reader with many sites doesn't open a burst of connections; each site has its own time limit;
- * and one site failing never stops or fails the others. Outcomes come back in the order of the sites
- * given, so a caller can retry just the [SiteOutcome.Failed] ones.
+ * Asks several sites the same thing at once (or several boards, or several addresses on one site).
+ * At most [MAX_PARALLEL] are contacted at a time, so a reader with many sites doesn't open a burst
+ * of connections; each has its own time limit; and one failing never stops or fails the others.
+ * Outcomes come back in the order given, so a caller can retry just the [FanOutOutcome.Failed] ones.
  *
  * Cancelling the caller cancels every site's request.
  */
-object SiteFanOut {
+object FanOut {
     const val MAX_PARALLEL = 4
     val PER_SITE_TIMEOUT: Duration = 20.seconds
 
@@ -49,9 +49,9 @@ object SiteFanOut {
         sites: List<S>,
         maxParallel: Int = MAX_PARALLEL,
         perSiteTimeout: Duration = PER_SITE_TIMEOUT,
-        onOutcome: suspend (index: Int, outcome: SiteOutcome<S, R>) -> Unit = { _, _ -> },
+        onOutcome: suspend (index: Int, outcome: FanOutOutcome<S, R>) -> Unit = { _, _ -> },
         block: suspend (S) -> R,
-    ): List<SiteOutcome<S, R>> {
+    ): List<FanOutOutcome<S, R>> {
         require(maxParallel > 0) { "maxParallel must be positive" }
         val permits = Semaphore(maxParallel)
         val reporting = Mutex()
@@ -71,18 +71,18 @@ object SiteFanOut {
         site: S,
         timeout: Duration,
         block: suspend (S) -> R,
-    ): SiteOutcome<S, R> =
+    ): FanOutOutcome<S, R> =
         try {
             val value = if (timeout.isInfinite()) block(site) else withTimeout(timeout) { block(site) }
-            SiteOutcome.Done(site, value)
+            FanOutOutcome.Done(site, value)
         } catch (timedOut: TimeoutCancellationException) {
             // This site's own limit, not the caller being cancelled: report it like any failure.
-            SiteOutcome.Failed(site, timedOut)
+            FanOutOutcome.Failed(site, timedOut)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (
             @Suppress("TooGenericExceptionCaught") error: Exception,
         ) {
-            SiteOutcome.Failed(site, error)
+            FanOutOutcome.Failed(site, error)
         }
 }

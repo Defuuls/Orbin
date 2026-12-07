@@ -19,6 +19,8 @@ data class VichanSite(
     /** Base URL where thumbnails are served (often the same host as media). */
     val thumbBaseUrl: String,
     val mediaUrlStyle: MediaUrlStyle,
+    /** Where a thread's JSON lives under its board. */
+    val threadPath: ThreadPath,
     val nsfwByDefault: Boolean = false,
     val supportsBoardList: Boolean = true,
     val supportsArchive: Boolean = false,
@@ -38,11 +40,23 @@ data class VichanSite(
                 mediaBaseUrl = "https://i.4cdn.org",
                 thumbBaseUrl = "https://i.4cdn.org",
                 mediaUrlStyle = MediaUrlStyle.FOURCHAN,
+                threadPath = ThreadPath.THREAD,
                 nsfwByDefault = false,
                 supportsBoardList = true,
                 supportsArchive = true,
             )
     }
+}
+
+/** The path segment between a board and a thread's JSON: `/{board}/{segment}/{no}.json`. */
+enum class ThreadPath(
+    val segment: String,
+) {
+    /** 4chan's read-only API: `/g/thread/123.json`. */
+    THREAD("thread"),
+
+    /** vichan and Tinyboard: `/b/res/123.json`, the same path as the thread's page. */
+    RES("res"),
 }
 
 /** Two file-path conventions cover the vast majority of engines in this family. */

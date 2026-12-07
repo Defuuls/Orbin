@@ -36,7 +36,11 @@ class VichanTransportTest {
             }
         val json = Json { ignoreUnknownKeys = true }
         val site = VichanSite.Example
-        return VichanProvider(site, KtorVichanApi(HttpClient(engine), site.apiBaseUrl, json), Dispatchers.Unconfined)
+        return VichanProvider(
+            site,
+            KtorVichanApi(HttpClient(engine), site.apiBaseUrl, json, site.threadPath),
+            Dispatchers.Unconfined,
+        )
     }
 
     private fun MockRequestHandleScope.json(body: String) =

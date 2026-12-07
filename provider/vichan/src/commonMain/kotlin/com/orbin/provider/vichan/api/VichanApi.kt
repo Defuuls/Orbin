@@ -2,6 +2,7 @@ package com.orbin.provider.vichan.api
 
 import com.orbin.provider.common.getBoundedJson
 import com.orbin.provider.common.requireSafeBoardSegment
+import com.orbin.provider.vichan.ThreadPath
 import io.ktor.client.HttpClient
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.builtins.ListSerializer
@@ -39,6 +40,7 @@ class KtorVichanApi(
     private val client: HttpClient,
     private val baseUrl: String,
     private val json: Json,
+    private val threadPath: ThreadPath,
 ) : VichanApi {
     override suspend fun boards(): VichanBoardsResponse = get(VichanBoardsResponse.serializer(), "boards.json")
 
@@ -57,7 +59,7 @@ class KtorVichanApi(
         no: Long,
     ): VichanThreadResponse {
         requireSafeBoardSegment(board)
-        return get(VichanThreadResponse.serializer(), board, "thread", "$no.json")
+        return get(VichanThreadResponse.serializer(), board, threadPath.segment, "$no.json")
     }
 
     private suspend fun <T> get(

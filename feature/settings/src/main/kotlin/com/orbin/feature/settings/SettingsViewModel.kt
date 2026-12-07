@@ -2,6 +2,8 @@ package com.orbin.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.orbin.core.common.concurrent.FanOut
+import com.orbin.core.common.concurrent.FanOutOutcome
 import com.orbin.core.common.network.DnsPrivacyMonitor
 import com.orbin.core.common.result.OrbinResult
 import com.orbin.core.model.AccentTheme
@@ -29,8 +31,6 @@ import com.orbin.domain.repository.ThreadMemoryRepository
 import com.orbin.domain.repository.UpdateRepository
 import com.orbin.domain.repository.VideoCacheRepository
 import com.orbin.domain.repository.WebSearchDataRepository
-import com.orbin.domain.sites.SiteFanOut
-import com.orbin.domain.sites.SiteOutcome
 import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderMetadata
 import com.orbin.provider.api.ProviderRegistry
@@ -106,7 +106,7 @@ class SettingsViewModel
 
         /**
          * Load real site directories only when a reader opens the scope chooser: several sites at once,
-         * at most [SiteFanOut.MAX_PARALLEL] at a time. Sites already loaded are not asked again, so a
+         * at most [FanOut.MAX_PARALLEL] at a time. Sites already loaded are not asked again, so a
          * later visit retries only the ones that failed, and picks up sites added since.
          */
         internal fun loadPlaybackBoards() {
@@ -117,10 +117,10 @@ class SettingsViewModel
                 viewModelScope.launch {
                     // A failed site stays out of the map, so its site and app scopes remain usable
                     // offline and the next visit tries it again.
-                    SiteFanOut
+                    FanOut
                         .run(pending) { provider -> provider.metadata.id to boardScopes(provider) }
                         .forEach { outcome ->
-                            if (outcome is SiteOutcome.Done) loadedBoardScopes.update { it + outcome.value }
+                            if (outcome is FanOutOutcome.Done) loadedBoardScopes.update { it + outcome.value }
                         }
                 }
         }

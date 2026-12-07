@@ -1,7 +1,7 @@
 package com.orbin.domain.search
 
-import com.orbin.domain.sites.SiteFanOut
-import com.orbin.domain.sites.SiteOutcome
+import com.orbin.core.common.concurrent.FanOut
+import com.orbin.core.common.concurrent.FanOutOutcome
 import kotlin.time.Duration
 
 /** What searching several boards found: every board's matches in board order, and what failed. */
@@ -16,7 +16,7 @@ data class BoardSearchOutcome<R>(
 }
 
 /**
- * Searches each board with [search], a few at a time (see [SiteFanOut]), the way Android and iOS
+ * Searches each board with [search], a few at a time (see [FanOut]), the way Android and iOS
  * both search the boards someone follows. A board that fails leaves the others' results; the
  * outcome says how many failed so the screen can decide whether that is an error. Cancellation
  * always propagates. A board search has no time limit of its own: the site's request timeout ends it.
@@ -26,13 +26,13 @@ suspend fun <B, R> searchEachBoard(
     maxConcurrent: Int = MAX_CONCURRENT_BOARD_SEARCHES,
     search: suspend (B) -> List<R>,
 ): BoardSearchOutcome<R> {
-    val perBoard = SiteFanOut.run(boards, maxConcurrent, perSiteTimeout = Duration.INFINITE, block = search)
-    val failures = perBoard.filterIsInstance<SiteOutcome.Failed<B>>().map { it.error }
+    val perBoard = FanOut.run(boards, maxConcurrent, perSiteTimeout = Duration.INFINITE, block = search)
+    val failures = perBoard.filterIsInstance<FanOutOutcome.Failed<B>>().map { it.error }
     return BoardSearchOutcome(
-        results = perBoard.flatMap { (it as? SiteOutcome.Done)?.value.orEmpty() },
+        results = perBoard.flatMap { (it as? FanOutOutcome.Done)?.value.orEmpty() },
         failedBoards = failures.size,
         firstError = failures.firstOrNull(),
     )
 }
 
-const val MAX_CONCURRENT_BOARD_SEARCHES = SiteFanOut.MAX_PARALLEL
+const val MAX_CONCURRENT_BOARD_SEARCHES = FanOut.MAX_PARALLEL

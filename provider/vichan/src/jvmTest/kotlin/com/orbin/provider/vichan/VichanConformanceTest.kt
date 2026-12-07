@@ -16,7 +16,7 @@ class VichanConformanceTest : ProviderConformanceSuite() {
     override fun provider(client: HttpClient): ImageBoardProvider =
         VichanProvider(
             site,
-            KtorVichanApi(client, site.apiBaseUrl, Json { ignoreUnknownKeys = true }),
+            KtorVichanApi(client, site.apiBaseUrl, Json { ignoreUnknownKeys = true }, site.threadPath),
             Dispatchers.Unconfined,
         )
 

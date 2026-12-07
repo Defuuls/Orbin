@@ -2,12 +2,12 @@ package com.orbin.feature.board
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.orbin.core.common.concurrent.FanOut
 import com.orbin.core.model.Board
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.matchesFilterTokens
 import com.orbin.domain.repository.BoardRepository
 import com.orbin.domain.repository.SettingsRepository
-import com.orbin.domain.sites.SiteFanOut
 import com.orbin.provider.api.ProviderMetadata
 import com.orbin.provider.api.ProviderRegistry
 import com.orbin.provider.api.combinePerSite
@@ -56,7 +56,7 @@ class BoardPickerViewModel
 
         fun refresh() {
             val sites = registry.all()
-            viewModelScope.launch { SiteFanOut.run(sites) { site -> boards.refreshBoards(site.metadata.id) } }
+            viewModelScope.launch { FanOut.run(sites) { site -> boards.refreshBoards(site.metadata.id) } }
         }
 
         fun boardWebUrl(

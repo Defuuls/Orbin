@@ -23,7 +23,9 @@ import com.orbin.domain.repository.ThreadArchiveRepository
 import com.orbin.domain.repository.ThreadMemoryRepository
 import com.orbin.domain.repository.ThreadRepository
 import com.orbin.domain.repository.UpdateRepository
+import com.orbin.domain.repository.UserSiteRepository
 import com.orbin.domain.repository.WhatsNewRepository
+import com.orbin.domain.sites.AddSiteUseCase
 import com.orbin.graph.SharedGraph
 import com.orbin.graph.createSharedGraph
 import com.orbin.provider.api.ImageBoardProvider
@@ -128,6 +130,12 @@ object SharedGraphModule {
 
     @Provides
     fun providesProviderRegistry(graph: SharedGraph): ProviderRegistry = graph.providerRegistry
+
+    @Provides
+    fun providesUserSiteRepository(graph: SharedGraph): UserSiteRepository = graph.userSites
+
+    @Provides
+    fun providesAddSiteUseCase(graph: SharedGraph): AddSiteUseCase = graph.addSite
 
     @Provides
     fun provideProviderDiagnostics(graph: SharedGraph): ProviderDiagnostics = graph.providerDiagnostics

@@ -5,7 +5,6 @@ import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.InstrumentedImageBoardProvider
 import com.orbin.provider.api.ProviderDiagnostics
 import com.orbin.provider.api.ProviderRegistry
-import com.orbin.provider.api.UriParts
 import com.orbin.provider.api.UserSite
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -37,11 +36,7 @@ class ProviderRegistryImpl(
 
     private val builtInIds: Set<ProviderId> = builtIn.map { it.metadata.id }.toSet()
 
-    private val builtInHosts: Set<String> =
-        builtIn
-            .mapNotNull {
-                UriParts.parse(it.metadata.baseUrl)?.host?.lowercase()
-            }.toSet()
+    private val builtInHosts: Set<String> = builtIn.flatMap { it.metadata.hosts }.toSet()
 
     private var built: Map<UserSite, ImageBoardProvider> = emptyMap()
 

@@ -1,13 +1,13 @@
 package com.orbin.ios
 
+import com.orbin.core.common.concurrent.FanOut
+import com.orbin.core.common.concurrent.FanOutOutcome
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.Bookmark
 import com.orbin.core.model.CatalogRequest
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
-import com.orbin.domain.sites.SiteFanOut
-import com.orbin.domain.sites.SiteOutcome
 import com.orbin.provider.api.ImageBoardProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -149,14 +149,14 @@ object NativeReaderController {
     }
 
     /**
-     * Loads the sites in [sites], at most [SiteFanOut.MAX_PARALLEL] at a time, each within
+     * Loads the sites in [sites], at most [FanOut.MAX_PARALLEL] at a time, each within
      * [perSiteTimeout], and reports after each one: the rows so far in site order, whether any site
      * is still loading, and which failed and why. Returns all rows.
      */
     private suspend fun <T> loadSites(
         sites: List<ImageBoardProvider>,
         onUpdate: (List<T>, Boolean, String?) -> Unit,
-        perSiteTimeout: Duration = SiteFanOut.PER_SITE_TIMEOUT,
+        perSiteTimeout: Duration = FanOut.PER_SITE_TIMEOUT,
         load: suspend (ImageBoardProvider) -> List<T>,
     ): List<T> {
         if (sites.isEmpty()) {
@@ -165,14 +165,14 @@ object NativeReaderController {
         }
         val results = MutableList<List<T>?>(sites.size) { null }
         val failures = mutableListOf<NativeSiteFailure>()
-        // SiteFanOut reports one site at a time, so these lists need no lock of their own.
-        SiteFanOut.run(
+        // FanOut reports one site at a time, so these lists need no lock of their own.
+        FanOut.run(
             sites,
             perSiteTimeout = perSiteTimeout,
             onOutcome = { index, outcome ->
                 when (outcome) {
-                    is SiteOutcome.Done -> results[index] = outcome.value
-                    is SiteOutcome.Failed ->
+                    is FanOutOutcome.Done -> results[index] = outcome.value
+                    is FanOutOutcome.Failed ->
                         failures +=
                             NativeSiteFailure(
                                 outcome.site.metadata.displayName,

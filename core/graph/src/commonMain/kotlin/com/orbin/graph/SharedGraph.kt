@@ -37,18 +37,25 @@ import com.orbin.domain.repository.ThreadMemoryRepository
 import com.orbin.domain.repository.ThreadRepository
 import com.orbin.domain.repository.UpdateRepository
 import com.orbin.domain.repository.UserSiteRepository
+import com.orbin.domain.sites.AddSiteUseCase
 import com.orbin.domain.usecase.BuildReplyGraphUseCase
 import com.orbin.provider.api.EngineKind
+import com.orbin.provider.api.EngineSignature
 import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.InMemoryProviderDiagnostics
 import com.orbin.provider.api.ProviderDiagnostics
 import com.orbin.provider.api.ProviderRegistry
+import com.orbin.provider.api.SiteDetector
 import com.orbin.provider.api.UserSite
+import com.orbin.provider.common.HttpSiteDetector
 import com.orbin.provider.lynxchan.LynxChanProvider
+import com.orbin.provider.lynxchan.LynxChanSignature
 import com.orbin.provider.lynxchan.LynxChanSite
 import com.orbin.provider.lynxchan.api.KtorLynxChanApi
 import com.orbin.provider.vichan.MediaUrlStyle
+import com.orbin.provider.vichan.ThreadPath
 import com.orbin.provider.vichan.VichanProvider
+import com.orbin.provider.vichan.VichanSignature
 import com.orbin.provider.vichan.VichanSite
 import com.orbin.provider.vichan.api.KtorVichanApi
 import io.ktor.client.HttpClient
@@ -131,6 +138,7 @@ abstract class SharedGraph(
     abstract val boardPreferencesRepository: BoardPreferencesRepository
     abstract val providerRegistry: ProviderRegistry
     abstract val userSites: UserSiteRepository
+    abstract val addSite: AddSiteUseCase
     abstract val updates: UpdateRepository
     abstract val whatsNew: WhatsNewStore
     abstract val threadArchive: ThreadArchiver
@@ -198,6 +206,19 @@ abstract class SharedGraph(
         ProviderRegistryImpl(providers, diagnostics, userSites.sites, scope) { site ->
             userSiteProvider(site, client, json, dispatcher)
         }
+
+    /** Detection asks with its own redirect rules (see [HttpSiteDetector]), on the shared client. */
+    @AppScope
+    @Provides
+    protected fun siteDetector(client: HttpClient): SiteDetector =
+        HttpSiteDetector(HttpSiteDetector.withoutRedirects(client), userSiteSignatures)
+
+    @Provides
+    protected fun addSiteUseCase(
+        registry: ProviderRegistry,
+        userSites: UserSiteRepository,
+        detector: SiteDetector,
+    ): AddSiteUseCase = AddSiteUseCase(registry, userSites, detector)
 
     @AppScope
     @Provides
@@ -335,10 +356,16 @@ fun orbinProviders(
     val vichan = VichanSite.Example
     val lynxChan = LynxChanSite.BbwChan
     return listOf(
-        VichanProvider(vichan, KtorVichanApi(client, vichan.apiBaseUrl, json), dispatcher),
+        VichanProvider(vichan, KtorVichanApi(client, vichan.apiBaseUrl, json, vichan.threadPath), dispatcher),
         LynxChanProvider(lynxChan, KtorLynxChanApi(client, lynxChan.apiBaseUrl, json), dispatcher),
     )
 }
+
+/**
+ * How detection recognises each engine a reader-added site can use. Keep it in step with
+ * [userSiteProvider]: an engine listed here must be one it can build.
+ */
+val userSiteSignatures: List<EngineSignature> = listOf(VichanSignature, LynxChanSignature)
 
 /**
  * The provider for a site the reader added, or null for an engine this build cannot read. Every
@@ -361,8 +388,9 @@ fun userSiteProvider(
                     mediaBaseUrl = site.address.url,
                     thumbBaseUrl = site.address.url,
                     mediaUrlStyle = MediaUrlStyle.VICHAN,
+                    threadPath = ThreadPath.RES,
                 )
-            VichanProvider(vichan, KtorVichanApi(client, vichan.apiBaseUrl, json), dispatcher)
+            VichanProvider(vichan, KtorVichanApi(client, vichan.apiBaseUrl, json, vichan.threadPath), dispatcher)
         }
         EngineKind.LYNXCHAN -> {
             val lynxChan = LynxChanSite(site.id, site.displayName, site.address.url)

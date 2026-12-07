@@ -39,6 +39,7 @@ class VichanProvider(
             engine = EngineKind.VICHAN,
             isNsfwByDefault = site.nsfwByDefault,
             mediaHosts = listOf(site.mediaBaseUrl, site.thumbBaseUrl).mapNotNull { UriParts.parse(it)?.host }.toSet(),
+            apiHosts = setOfNotNull(UriParts.parse(site.apiBaseUrl)?.host),
         )
 
     override val capabilities: ProviderCapabilities =
