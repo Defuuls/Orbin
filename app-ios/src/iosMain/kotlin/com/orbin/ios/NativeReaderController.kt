@@ -6,6 +6,8 @@ import com.orbin.core.model.CatalogRequest
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
+import com.orbin.domain.sites.SiteFanOut
+import com.orbin.domain.sites.SiteOutcome
 import com.orbin.provider.api.ImageBoardProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -15,16 +17,19 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Live iOS bridge connecting SwiftUI/UIKit native reader views in `iosApp` to `AppGraph` repositories
  * and providers without Compose Multiplatform dependencies.
  */
 object NativeReaderController {
+    /** A feed reads several catalogs per site, so each site gets longer than a single request. */
+    private val FEED_SITE_TIMEOUT: Duration = 60.seconds
+
     init {
         AppGraph.scope.launch {
             AppGraph.settingsStore.settings
@@ -78,7 +83,7 @@ object NativeReaderController {
             val settings = AppGraph.settingsStore.settings.first()
             val now = Clock.System.now().toEpochMilliseconds()
             val sites = AppGraph.providers.filter { providerId == null || it.metadata.id.value == providerId }
-            loadSites(sites, onUpdate) { provider ->
+            loadSites(sites, onUpdate, perSiteTimeout = FEED_SITE_TIMEOUT) { provider ->
                 val meta = provider.metadata
                 // The board list says which boards are NSFW or filtered; without it, the feed
                 // treats every board as NSFW while NSFW content is hidden, as the thread reader does.
@@ -144,12 +149,14 @@ object NativeReaderController {
     }
 
     /**
-     * Loads every site in [sites] at once and reports after each one: the rows so far in site
-     * order, whether any site is still loading, and which failed and why. Returns all rows.
+     * Loads the sites in [sites], at most [SiteFanOut.MAX_PARALLEL] at a time, each within
+     * [perSiteTimeout], and reports after each one: the rows so far in site order, whether any site
+     * is still loading, and which failed and why. Returns all rows.
      */
     private suspend fun <T> loadSites(
         sites: List<ImageBoardProvider>,
         onUpdate: (List<T>, Boolean, String?) -> Unit,
+        perSiteTimeout: Duration = SiteFanOut.PER_SITE_TIMEOUT,
         load: suspend (ImageBoardProvider) -> List<T>,
     ): List<T> {
         if (sites.isEmpty()) {
@@ -158,42 +165,27 @@ object NativeReaderController {
         }
         val results = MutableList<List<T>?>(sites.size) { null }
         val failures = mutableListOf<NativeSiteFailure>()
-        val lock = Mutex()
-        coroutineScope {
-            sites.forEachIndexed { index, provider ->
-                launch(Dispatchers.Default) {
-                    val outcome =
-                        try {
-                            Result.success(load(provider))
-                        } catch (cancel: CancellationException) {
-                            throw cancel
-                        } catch (
-                            @Suppress("TooGenericExceptionCaught") failure: Exception,
-                        ) {
-                            Result.failure(failure)
-                        }
-                    val siteRows = outcome.getOrNull()
-                    val siteFailure =
-                        outcome.exceptionOrNull()?.let { failure ->
+        // SiteFanOut reports one site at a time, so these lists need no lock of their own.
+        SiteFanOut.run(
+            sites,
+            perSiteTimeout = perSiteTimeout,
+            onOutcome = { index, outcome ->
+                when (outcome) {
+                    is SiteOutcome.Done -> results[index] = outcome.value
+                    is SiteOutcome.Failed ->
+                        failures +=
                             NativeSiteFailure(
-                                provider.metadata.displayName,
-                                failure.readable(),
-                                failure.browserFailureCause() == BrowserFailureCause.NETWORK,
+                                outcome.site.metadata.displayName,
+                                outcome.error.readable(),
+                                outcome.error.browserFailureCause() == BrowserFailureCause.NETWORK,
                             )
-                        }
-                    val (snapshot, failureSnapshot) =
-                        lock.withLock {
-                            if (siteRows != null) results[index] = siteRows
-                            if (siteFailure != null) failures += siteFailure
-                            results.toList() to failures.toList()
-                        }
-                    val flattened = snapshot.filterNotNull().flatten()
-                    val stillPending = snapshot.count { it != null } + failureSnapshot.size < sites.size
-                    val message = nativeLoadFailureMessage(failureSnapshot, flattened.isNotEmpty())
-                    withContext(Dispatchers.Main) { onUpdate(flattened, stillPending, message) }
                 }
-            }
-        }
+                val rows = results.filterNotNull().flatten()
+                val stillPending = results.count { it != null } + failures.size < sites.size
+                val message = nativeLoadFailureMessage(failures.toList(), rows.isNotEmpty())
+                withContext(Dispatchers.Main) { onUpdate(rows, stillPending, message) }
+            },
+        ) { provider -> withContext(Dispatchers.Default) { load(provider) } }
         return results.filterNotNull().flatten()
     }
 

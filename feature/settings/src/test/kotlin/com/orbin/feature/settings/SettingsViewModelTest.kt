@@ -6,8 +6,10 @@ import com.orbin.core.common.result.DataError
 import com.orbin.core.common.result.OrbinResult
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppUpdateState
+import com.orbin.core.model.Board
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.DohProvider
+import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
@@ -30,6 +32,7 @@ import com.orbin.domain.repository.InMemoryThreadMemoryRepository
 import com.orbin.domain.repository.ThreadMemoryRepository
 import com.orbin.domain.repository.VideoCacheRepository
 import com.orbin.domain.repository.WebSearchDataRepository
+import com.orbin.provider.api.ImageBoardProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -115,6 +118,97 @@ class SettingsViewModelTest {
             val resolved = viewModel.activeProvider.first()
             assertThat(resolved.id.value).isEqualTo("fourchan")
         }
+
+    @Test
+    fun `the site list and active site follow sites being added and removed`() =
+        runTest {
+            val builtIn = FakeImageBoardProvider(id = "fourchan")
+            val added = FakeImageBoardProvider(id = "site:example.org", displayName = "example.org")
+            val registry = FakeProviderRegistry(builtIn)
+            val viewModel =
+                createViewModel(
+                    settings = FakeSettingsRepository(AppSettings.Default.copy(activeProviderId = "site:example.org")),
+                    registry = registry,
+                )
+            assertThat(
+                viewModel.activeProvider
+                    .first()
+                    .id.value,
+            ).isEqualTo("fourchan")
+
+            registry.setSites(listOf(builtIn, added))
+            assertThat(viewModel.providers.value.map { it.id.value })
+                .containsExactly("fourchan", "site:example.org")
+                .inOrder()
+            assertThat(
+                viewModel.activeProvider
+                    .first()
+                    .id.value,
+            ).isEqualTo("site:example.org")
+
+            registry.setSites(listOf(builtIn))
+            assertThat(viewModel.providers.value.map { it.id.value }).containsExactly("fourchan")
+            assertThat(
+                viewModel.activeProvider
+                    .first()
+                    .id.value,
+            ).isEqualTo("fourchan")
+        }
+
+    @Test
+    fun `playback boards load once per site and a later visit retries only the sites that failed`() =
+        runTest {
+            val calls = mutableListOf<String>()
+            var flakyFails = true
+            val steady = BoardsSite("steady", calls) { listOf(Board(BoardId("a"), "A")) }
+            val flaky =
+                BoardsSite("flaky", calls) {
+                    check(!flakyFails) { "offline" }
+                    listOf(Board(BoardId("b"), "B"))
+                }
+            val registry = FakeProviderRegistry(listOf(steady, flaky))
+            val viewModel = createViewModel(registry = registry)
+
+            viewModel.loadPlaybackBoards()
+            assertThat(calls).containsExactly("steady", "flaky")
+            assertThat(viewModel.playbackScopes.value.map { it.scope })
+                .containsExactly(
+                    PlaybackScope(),
+                    PlaybackScope("steady"),
+                    PlaybackScope("flaky"),
+                    PlaybackScope("steady", "a"),
+                ).inOrder()
+
+            flakyFails = false
+            val added = BoardsSite("added", calls) { listOf(Board(BoardId("c"), "C")) }
+            registry.setSites(listOf(steady, flaky, added))
+            viewModel.loadPlaybackBoards()
+            assertThat(calls).containsExactly("steady", "flaky", "flaky", "added").inOrder()
+            assertThat(viewModel.playbackScopes.value.map { it.scope })
+                .containsAtLeast(PlaybackScope("flaky", "b"), PlaybackScope("added", "c"))
+
+            // Every site is loaded: another visit asks no site again.
+            viewModel.loadPlaybackBoards()
+            assertThat(calls).hasSize(4)
+
+            // A removed site leaves the list, with its boards.
+            registry.setSites(listOf(steady))
+            assertThat(viewModel.playbackScopes.value.map { it.scope })
+                .containsExactly(PlaybackScope(), PlaybackScope("steady"), PlaybackScope("steady", "a"))
+                .inOrder()
+        }
+
+    /** A site whose board list comes from [boards], recording each request in [calls]. */
+    private class BoardsSite(
+        id: String,
+        private val calls: MutableList<String>,
+        private val boards: () -> List<Board>,
+    ) : ImageBoardProvider by FakeImageBoardProvider(id = id, displayName = id) {
+        override suspend fun getBoards(): List<Board> {
+            calls += metadata.id.value
+            return boards()
+        }
+    }
 
     @Test
     fun `clearLocalActivity removes persisted reading anchors seen IDs and hidden post choices`() =

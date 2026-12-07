@@ -46,13 +46,14 @@ fun NextSettingsScreen(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val availablePlaybackScopes by viewModel.playbackScopes.collectAsStateWithLifecycle()
+    val sites by viewModel.providers.collectAsStateWithLifecycle()
     val playbackScopes =
-        remember(availablePlaybackScopes, settings.playbackPreferences.overrides) {
+        remember(availablePlaybackScopes, sites, settings.playbackPreferences.overrides) {
             (
                 availablePlaybackScopes +
                     settings.playbackPreferences.overrides.map { override ->
                         val site =
-                            viewModel.providers.firstOrNull { it.id.value == override.scope.providerId }?.displayName
+                            sites.firstOrNull { it.id.value == override.scope.providerId }?.displayName
                                 ?: override.scope.providerId
                         PlaybackScopeChoice(
                             override.scope,
@@ -195,7 +196,7 @@ fun NextSettingsScreen(
             groups = allGroups,
             onBack = onBack,
             onNavigate = onNavigate,
-            enabledSiteCount = viewModel.providers.size,
+            enabledSiteCount = sites.size,
             expandedId = expanded,
             onActivate = { item ->
                 if (item.id == "playbackScope") viewModel.loadPlaybackBoards()

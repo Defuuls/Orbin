@@ -91,6 +91,7 @@ fun BoardGalleryScreen(
     val followed by viewModel.followedBoards.collectAsStateWithLifecycle()
     val favorites by viewModel.favoriteBoards.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val sites by viewModel.sites.collectAsStateWithLifecycle()
     val loadedSource = (uiState as? HomeUiState.Success)?.providerId
     val openBoard: (Board) -> Unit = { board ->
         loadedSource?.let { source -> onOpenBoard(source, board.id.value, board.title) }
@@ -189,12 +190,12 @@ fun BoardGalleryScreen(
                     shape = RoundedCornerShape(16.dp),
                 )
 
-                if (viewModel.sites.size > 1) {
+                if (sites.size > 1) {
                     LazyRow(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(viewModel.sites, key = { it.id }, contentType = { "site-chip" }) { site ->
+                        items(sites, key = { it.id }, contentType = { "site-chip" }) { site ->
                             FilterChip(
                                 selected = site.id == providerId,
                                 onClick = { viewModel.selectSite(site.id) },

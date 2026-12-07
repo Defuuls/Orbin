@@ -360,6 +360,35 @@ class SubscribedFeedViewModelTest {
             assertThat(pending.count { it.second.isActive }).isEqualTo(0)
         }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `the combined feed follows sites being added and removed`() =
+        runTest {
+            val first = catalogProvider(listOf(catalogThread(1L)), providerId = "fourchan")
+            val addedCalls = AtomicInteger()
+            val added = catalogProvider(listOf(catalogThread(2L)), addedCalls, providerId = "site:example.org")
+            val registry = FakeProviderRegistry(first)
+            val viewModel = createViewModel(registry, FakeSettingsRepository(), setOf(healthyBoard))
+
+            viewModel.uiState.test {
+                advanceUntilIdle()
+                val initial = expectMostRecentItem() as SubscribedFeedUiState.Success
+                assertThat(initial.boards.map { it.providerId }).containsExactly("fourchan")
+
+                registry.setSites(listOf(first, added))
+                advanceUntilIdle()
+                val withAdded = expectMostRecentItem() as SubscribedFeedUiState.Success
+                assertThat(withAdded.boards.map { it.providerId }).containsExactly("fourchan", "site:example.org")
+                assertThat(addedCalls.get()).isGreaterThan(0)
+
+                registry.setSites(listOf(first))
+                advanceUntilIdle()
+                val afterRemoval = expectMostRecentItem() as SubscribedFeedUiState.Success
+                assertThat(afterRemoval.boards.map { it.providerId }).containsExactly("fourchan")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
     private fun createViewModel(
         registry: ProviderRegistry,
         settingsRepository: FakeSettingsRepository,

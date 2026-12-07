@@ -52,6 +52,7 @@ import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.SettingsRepository
 import com.orbin.domain.repository.ThreadMemoryRepository
 import com.orbin.provider.api.ProviderRegistry
+import com.orbin.provider.api.combinePerSite
 import com.orbin.uinext.components.NextDestination
 import com.orbin.uinext.screens.ThreadCollectionRow
 import com.orbin.uinext.screens.ThreadCollectionStatus
@@ -63,7 +64,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -89,25 +89,14 @@ internal class ThreadCollectionsViewModel
         boards: BoardRepository,
         providers: ProviderRegistry,
     ) : ViewModel() {
+        /** Every current site's boards by key, following the reader adding and removing sites. */
         private val directory: Flow<Map<Pair<ProviderId, BoardId>, Board>> =
             providers
-                .all()
-                .map { provider ->
+                .combinePerSite { provider ->
                     boards.observeBoards(provider.metadata.id).map { boards ->
                         boards.associateBy { provider.metadata.id to it.id }
                     }
-                }.let { sources ->
-                    if (sources.isEmpty()) {
-                        flowOf(emptyMap())
-                    } else {
-                        combine(sources) {
-                            it.fold(emptyMap()) { all, part ->
-                                all +
-                                    part
-                            }
-                        }
-                    }
-                }
+                }.map { perSite -> perSite.fold(emptyMap()) { all, part -> all + part } }
         val refreshing = statuses.isRefreshing
         val newestFirst =
             settings.settings

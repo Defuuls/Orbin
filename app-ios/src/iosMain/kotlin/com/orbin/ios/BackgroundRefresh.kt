@@ -1,5 +1,6 @@
 package com.orbin.ios
 
+import com.orbin.provider.api.ProviderException
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -39,7 +40,13 @@ private fun backgroundWatch(): WatchedThreads =
         scope = AppGraph.scope,
         now = { Clock.System.now().toEpochMilliseconds() },
         notifier = AppGraph.notifier,
-    ) { key -> AppGraph.providers.first { it.metadata.id == key.provider }.getThread(key.board, key.thread) }
+    ) { key ->
+        // A removed site's bookmark is kept as it is: UnknownSite never marks it deleted.
+        val provider =
+            AppGraph.providers.firstOrNull { it.metadata.id == key.provider }
+                ?: throw ProviderException.UnknownSite(key.provider)
+        provider.getThread(key.board, key.thread)
+    }
 
 /** Asks iOS to wake the app for a refresh; called whenever the app goes to the background. */
 @OptIn(ExperimentalForeignApi::class) // The NSError out-parameter, left null.
