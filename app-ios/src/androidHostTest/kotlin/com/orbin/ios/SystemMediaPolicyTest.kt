@@ -42,11 +42,11 @@ class SystemMediaPolicyTest {
         }
     }
 
-    /** Inline bytes need no lookup, so strict mode has nothing to protect them from. */
+    /** `data:` URLs are not treated as lookup-free and are rejected when system network is off. */
     @Test
-    fun inlineDataAlwaysPlays() {
+    fun dataUrlsAreNotPermittedWhenSystemNetworkIsOff() {
         listOf("data:video/webm;base64,GkXfow==", "DATA:video/mp4;base64,AA", " data:,").forEach { url ->
-            assertTrue(permitsSystemLoad(url, systemNetworkAllowed = false), url)
+            assertFalse(permitsSystemLoad(url, systemNetworkAllowed = false), url)
         }
     }
 

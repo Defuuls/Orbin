@@ -67,8 +67,11 @@ class DeviceMediaStore(
             val protection =
                 mapOf<Any?, Any?>(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication)
             check(manager.createDirectoryAtURL(directory, true, protection, null)) { "Could not create export folder" }
+            directory.setResourceValue(value = true, forKey = NSURLIsExcludedFromBackupKey, error = null)
+            directory.path?.let { manager.setAttributes(protection, it, null) }
             val destination = checkNotNull(freeName(directory, safeName))
             check(manager.copyItemAtPath(path, checkNotNull(destination.path), null)) { "Could not export saved media" }
+            destination.setResourceValue(value = true, forKey = NSURLIsExcludedFromBackupKey, error = null)
             manager.setAttributes(protection, checkNotNull(destination.path), null)
         }
     }
@@ -233,6 +236,9 @@ class DeviceMediaStore(
         bytes: ByteArray,
         path: String,
     ) {
+        val protection =
+            mapOf<Any?, Any?>(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication)
+        NSFileManager.defaultManager.createFileAtPath(path, contents = null, attributes = protection)
         FileSystem.SYSTEM
             .sink(path.toPath())
             .buffer()

@@ -50,14 +50,16 @@ class DeviceOwnerAuthenticator : Authenticator {
         if (evaluated !is OwnerAuth.Passed) {
             return AuthResult.Failed(evaluated.message)
         }
-        when (AppLockGate.confirm(evaluated.context)) {
-            AppLockGate.Status.Verified -> Unit
-            AppLockGate.Status.Missing, AppLockGate.Status.Invalidated, AppLockGate.Status.Failed ->
+        return when (AppLockGate.confirm(evaluated.context)) {
+            AppLockGate.Status.Verified -> AuthResult.Success
+            AppLockGate.Status.Missing -> {
+                // First unlock after upgrade: install the gate so future unlocks verify against Keychain.
                 AppLockGate.install()
+                AuthResult.Success
+            }
+            AppLockGate.Status.Invalidated, AppLockGate.Status.Failed ->
+                AuthResult.Failed(GATE_FAILED_MESSAGE)
         }
-        // The owner already passed Face ID, Touch ID or the passcode. A Keychain failure must not
-        // lock them out of their own app; the next unlock will try to install the gate again.
-        return AuthResult.Success
     }
 
     private suspend fun evaluateOwner(): OwnerAuth =
@@ -188,3 +190,5 @@ private object AppLockGate {
 private const val UNLOCK_REASON = "Unlock Orbin"
 
 private const val FALLBACK_FAILURE = "Unlock was canceled. Try again."
+
+private const val GATE_FAILED_MESSAGE = "Authentication could not be verified. Try again."

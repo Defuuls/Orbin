@@ -14,6 +14,7 @@ fun MediaAttachment.downloadContext(
         mimeType = mediaMimeType(extension),
         width = width,
         height = height,
+        isSpoiler = isSpoiler,
     )
 
 fun mediaMimeType(extension: String): String =
@@ -56,4 +57,5 @@ fun DownloadMediaContext.libraryRecord(
         storageKey = "download-$downloadId",
         width = width,
         height = height,
+        isSpoiler = isSpoiler,
     )

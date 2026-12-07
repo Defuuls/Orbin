@@ -52,7 +52,8 @@ class VichanMapper(
     ): List<CatalogThread> {
         require(SAFE_BOARD_CODE.matches(board.value)) { "Unsafe board code" }
         return pages.flatMap { page ->
-            page.threads.map { op ->
+            page.threads.mapNotNull { op ->
+                if (op.no <= 0L) return@mapNotNull null
                 val threadId = ThreadId(op.no)
                 CatalogThread(
                     key = ThreadKey(site.providerId, board, threadId),
@@ -75,9 +76,10 @@ class VichanMapper(
             )
         }
         val opDto = posts.first()
+        require(opDto.no > 0L) { "Invalid thread id: ${opDto.no}" }
         val threadId = ThreadId(opDto.no)
         val op = mapPost(board, threadId, opDto, isOp = true)
-        val replies = posts.drop(1).map { mapPost(board, threadId, it, isOp = false) }
+        val replies = posts.drop(1).mapNotNull { if (it.no <= 0L) null else mapPost(board, threadId, it, isOp = false) }
         return Thread(
             key = ThreadKey(site.providerId, board, threadId),
             originalPost = op,
@@ -103,6 +105,7 @@ class VichanMapper(
         dto: VichanPost,
         isOp: Boolean,
     ): Post {
+        require(dto.no > 0L) { "Invalid post id: ${dto.no}" }
         val comment = VichanCommentParser.parse(dto.com)
         return Post(
             id = PostId(dto.no),
@@ -170,9 +173,10 @@ class VichanMapper(
     ): MediaAttachment {
         val safeExt = ext.orEmpty()
         val type = mediaType(safeExt)
+        val baseName = sanitizeFileName(filename, tim)
         return MediaAttachment(
             id = tim,
-            originalFileName = (filename ?: tim) + safeExt,
+            originalFileName = baseName + safeExt,
             extension = safeExt.removePrefix("."),
             type = type,
             sourceUrl = fullUrl(board.value, tim, safeExt),
@@ -235,5 +239,20 @@ class VichanMapper(
             tim: String,
             ext: String?,
         ): Boolean = SAFE_TIM.matches(tim) && (ext.isNullOrEmpty() || SAFE_EXT.matches(ext))
+
+        fun sanitizeFileName(
+            raw: String?,
+            fallback: String,
+        ): String {
+            val stripped =
+                raw
+                    ?.replace('\\', '/')
+                    ?.substringAfterLast('/')
+                    ?.replace("..", "")
+                    ?.filterNot { it.isISOControl() }
+                    ?.trim()
+                    ?.trimStart('.')
+            return stripped?.takeIf { it.isNotEmpty() } ?: fallback
+        }
     }
 }

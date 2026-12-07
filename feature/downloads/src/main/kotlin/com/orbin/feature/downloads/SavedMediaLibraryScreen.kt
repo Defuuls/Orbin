@@ -2,6 +2,9 @@ package com.orbin.feature.downloads
 
 import android.content.ClipData
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -164,6 +167,7 @@ private fun LocalSavedMediaViewer(
     var viewerMuted by rememberSaveable(playback.startMuted) {
         mutableStateOf(playback.startMuted && SessionAudio.muted)
     }
+    var chromeVisible by rememberSaveable(uri) { mutableStateOf(true) }
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -177,6 +181,7 @@ private fun LocalSavedMediaViewer(
                         autoPlay = playback.autoplay,
                         muted = viewerMuted,
                         loop = playback.loopVideos,
+                        onControlsToggle = { chromeVisible = it },
                         onMuteIntentChange = {
                             viewerMuted = it
                             SessionAudio.muted = it
@@ -187,6 +192,7 @@ private fun LocalSavedMediaViewer(
                         uri,
                         saved.record.fileName,
                         Modifier.fillMaxSize(),
+                        onTap = { chromeVisible = !chromeVisible },
                     )
                 MediaType.UNKNOWN ->
                     Text(
@@ -195,33 +201,39 @@ private fun LocalSavedMediaViewer(
                         modifier = Modifier.align(Alignment.Center).padding(24.dp),
                     )
             }
-            SyncMediaTopBar(
-                filename = saved.record.fileName,
-                position = "Saved on this device",
-                closeLabel = "Close saved media",
-                onClose = onClose,
+            AnimatedVisibility(
+                visible = chromeVisible,
+                enter = fadeIn(),
+                exit = fadeOut(),
                 modifier = Modifier.align(Alignment.TopCenter),
             ) {
-                if (saved.record.mediaType == MediaType.VIDEO || saved.record.mediaType == MediaType.AUDIO) {
-                    SyncMediaAction(
-                        imageVector =
-                            if (viewerMuted) {
-                                Icons.AutoMirrored.Filled.VolumeOff
-                            } else {
-                                Icons.AutoMirrored.Filled.VolumeUp
+                SyncMediaTopBar(
+                    filename = saved.record.fileName,
+                    position = "Saved on this device",
+                    closeLabel = "Close saved media",
+                    onClose = onClose,
+                ) {
+                    if (saved.record.mediaType == MediaType.VIDEO || saved.record.mediaType == MediaType.AUDIO) {
+                        SyncMediaAction(
+                            imageVector =
+                                if (viewerMuted) {
+                                    Icons.AutoMirrored.Filled.VolumeOff
+                                } else {
+                                    Icons.AutoMirrored.Filled.VolumeUp
+                                },
+                            label = if (viewerMuted) "Unmute" else "Mute",
+                            onClick = {
+                                viewerMuted = !viewerMuted
+                                SessionAudio.muted = viewerMuted
                             },
-                        label = if (viewerMuted) "Unmute" else "Mute",
-                        onClick = {
-                            viewerMuted = !viewerMuted
-                            SessionAudio.muted = viewerMuted
-                        },
+                        )
+                    }
+                    SyncMediaAction(
+                        imageVector = Icons.Filled.Share,
+                        label = "Share",
+                        onClick = onShare,
                     )
                 }
-                SyncMediaAction(
-                    imageVector = Icons.Filled.Share,
-                    label = "Share",
-                    onClick = onShare,
-                )
             }
         }
     }

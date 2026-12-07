@@ -138,11 +138,12 @@ class DiagnosticsRepositoryImpl
             throwable: Throwable,
         ): String {
             val stackTrace =
-                StringWriter()
-                    .also { writer ->
-                        PrintWriter(writer).use(throwable::printStackTrace)
-                    }.toString()
-                    .replace(URL_REGEX, "[url]")
+                redactDiagnostics(
+                    StringWriter()
+                        .also { writer ->
+                            PrintWriter(writer).use(throwable::printStackTrace)
+                        }.toString(),
+                )
 
             return buildString {
                 appendLine("time: ${SimpleDateFormat(TIME_FORMAT, Locale.US).format(Date())}")
@@ -161,7 +162,7 @@ class DiagnosticsRepositoryImpl
                 "${info.versionName} (${info.longVersionCode})"
             }.getOrDefault("unknown")
 
-        private companion object {
+        internal companion object {
             const val PREFS_NAME = "orbin_diagnostics"
             const val KEY_STARTUP_CRASHES = "startup_crashes"
             const val DIAGNOSTICS_DIR = "diagnostics"
@@ -169,6 +170,27 @@ class DiagnosticsRepositoryImpl
             const val SEPARATOR_WIDTH = 40
             const val STARTUP_WINDOW_MILLIS = 10_000L
             const val CRASH_LOOP_THRESHOLD = 2
-            val URL_REGEX = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
+            private val URL_REGEX =
+                Regex(
+                    """(?:https?|wss?|ftps?|file|content|socks(?:4a?|5h?)?)://\S+""",
+                    RegexOption.IGNORE_CASE,
+                )
+            private val PATH_REGEX =
+                Regex(
+                    """(?:/data/(?:user/\d+|data)|/storage/emulated/\d+|/sdcard|/Users/[^/\s]+|/home/[^/\s]+)\S*""",
+                )
+            private val BEARER_REGEX = Regex("""Bearer\s+[A-Za-z0-9\-._~+/]+=*""", RegexOption.IGNORE_CASE)
+            private val AUTH_HEADER_REGEX =
+                Regex(
+                    """\b(Authorization|Cookie|Set-Cookie|X-Auth-Token|Api-Key)\s*[:=]\s*\S+""",
+                    RegexOption.IGNORE_CASE,
+                )
+
+            fun redactDiagnostics(text: String): String =
+                text
+                    .replace(URL_REGEX, "[url]")
+                    .replace(PATH_REGEX, "[path]")
+                    .replace(BEARER_REGEX, "Bearer [redacted]")
+                    .replace(AUTH_HEADER_REGEX) { "${it.groupValues[1]}: [redacted]" }
         }
     }

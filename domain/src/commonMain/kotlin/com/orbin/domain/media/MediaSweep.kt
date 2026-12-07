@@ -22,9 +22,17 @@ data class AllMediaItem(
     val key: ThreadKey,
     val boardTitle: String,
     val threadTitle: String,
+    val postId: Long? = null,
+    val attachmentIndex: Int = 0,
 ) {
     /** Stable across rescans and unique within a scan, so the grid can key its items by it. */
-    val id: String get() = "${key.board.value}/${key.thread.value}/${attachment.id}"
+    val id: String
+        get() =
+            if (postId != null) {
+                "${key.board.value}/${key.thread.value}/$postId/$attachmentIndex/${attachment.id}"
+            } else {
+                "${key.board.value}/${key.thread.value}/${attachment.id}"
+            }
 }
 
 data class AllMediaUiState(
@@ -109,15 +117,22 @@ fun List<Post>.mediaItemsFor(
     hiddenTokens: Set<String>,
 ): List<AllMediaItem> =
     filterNot { post -> post.matchesFilterTokens(hiddenTokens) }
-        .flatMap { post -> post.attachments }
-        .filterNot { attachment -> attachment.isPermanentlyFiltered() }
-        .map { attachment ->
-            AllMediaItem(
-                attachment = attachment,
-                key = target.key,
-                boardTitle = target.boardTitle,
-                threadTitle = target.threadTitle,
-            )
+        .flatMap { post ->
+            post.attachments
+                .mapIndexedNotNull { index, attachment ->
+                    if (attachment.isPermanentlyFiltered()) {
+                        null
+                    } else {
+                        AllMediaItem(
+                            attachment = attachment,
+                            key = target.key,
+                            boardTitle = target.boardTitle,
+                            threadTitle = target.threadTitle,
+                            postId = post.id.value,
+                            attachmentIndex = index,
+                        )
+                    }
+                }
         }
 
 /** A short label for the tile: the subject if the thread has one, otherwise the start of the OP. */

@@ -37,5 +37,19 @@ class MediaLibraryPrivacyTest {
                     fileName = "fight.mp4",
                 ).isCoveredInLibrary(covering.copy(coverNsfwMedia = false, coverViolentMedia = true), safeBoard),
         )
+        assertTrue(
+            record
+                .copy(
+                    fileName = "1700000000.mp4",
+                    isSpoiler = true,
+                ).isCoveredInLibrary(covering.copy(coverNsfwMedia = false, coverViolentMedia = true), safeBoard),
+        )
+        assertFalse(
+            record
+                .copy(
+                    fileName = "1700000000.mp4",
+                    isSpoiler = true,
+                ).isCoveredInLibrary(covering.copy(coverNsfwMedia = false, coverViolentMedia = false), safeBoard),
+        )
     }
 }

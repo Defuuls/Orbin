@@ -8,14 +8,16 @@ import com.orbin.domain.repository.validManagedMediaKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.KeyStore
 import java.util.UUID
 import javax.crypto.Cipher
-import javax.crypto.CipherInputStream
-import javax.crypto.CipherOutputStream
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
@@ -41,7 +43,8 @@ class AndroidManagedMediaFiles internal constructor(
             if (!source.isFile) return@withContext null
             runCatching {
                 DataInputStream(source.inputStream().buffered()).use { input ->
-                    check(input.readInt() == MAGIC) { "Invalid saved media" }
+                    val magic = input.readInt()
+                    check(magic == MAGIC_V1 || magic == MAGIC_V2) { "Invalid saved media" }
                     input.readLong().takeIf { it >= 0 }
                 }
             }.getOrNull()
@@ -62,22 +65,28 @@ class AndroidManagedMediaFiles internal constructor(
                     .getInstance(
                         "AES/GCM/NoPadding",
                     ).apply { init(Cipher.ENCRYPT_MODE, encryptionKey()) }
-            DataOutputStream(pending.outputStream().buffered()).use { output ->
-                output.writeInt(MAGIC)
-                output.writeLong(source.length())
-                output.writeInt(cipher.iv.size)
-                output.write(cipher.iv)
-                CipherOutputStream(output, cipher).use { encrypted ->
-                    source.inputStream().use { it.copyTo(encrypted) }
+            val headerBytes = buildHeader(MAGIC_V2, source.length(), cipher.iv)
+            cipher.updateAAD(headerBytes)
+            pending.outputStream().buffered().use { output ->
+                output.write(headerBytes)
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                source.inputStream().use { input ->
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        val encrypted = cipher.update(buffer, 0, read)
+                        if (encrypted != null && encrypted.isNotEmpty()) {
+                            output.write(encrypted)
+                        }
+                    }
+                }
+                val finalBytes = cipher.doFinal()
+                if (finalBytes != null && finalBytes.isNotEmpty()) {
+                    output.write(finalBytes)
                 }
             }
-            // Same-directory rename is atomic, including replacing an imported record's previous bytes.
-            java.nio.file.Files.move(
-                pending.toPath(),
-                target.toPath(),
-                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-            )
+            // Same-directory rename is atomic when supported, including replacing an imported record's previous bytes.
+            moveReplacing(pending, target)
         } finally {
             pending.delete()
         }
@@ -100,7 +109,8 @@ class AndroidManagedMediaFiles internal constructor(
             val pending = File(parent, ".${UUID.randomUUID()}.part")
             try {
                 DataInputStream(source.inputStream().buffered()).use { input ->
-                    check(input.readInt() == MAGIC) { "Invalid saved media" }
+                    val magic = input.readInt()
+                    check(magic == MAGIC_V1 || magic == MAGIC_V2) { "Invalid saved media" }
                     val expectedSize = input.readLong()
                     val ivSize = input.readInt()
                     check(expectedSize >= 0 && ivSize == GCM_IV_BYTES) { "Invalid saved media header" }
@@ -109,18 +119,30 @@ class AndroidManagedMediaFiles internal constructor(
                         Cipher.getInstance("AES/GCM/NoPadding").apply {
                             init(Cipher.DECRYPT_MODE, encryptionKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
                         }
-                    val written =
-                        CipherInputStream(input, cipher).use { decrypted ->
-                            pending.outputStream().use { decrypted.copyTo(it) }
+                    if (magic == MAGIC_V2) {
+                        cipher.updateAAD(buildHeader(magic, expectedSize, iv))
+                    }
+                    var written = 0L
+                    pending.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            val plain = cipher.update(buffer, 0, read)
+                            if (plain != null && plain.isNotEmpty()) {
+                                output.write(plain)
+                                written += plain.size
+                            }
                         }
+                        val finalBytes = cipher.doFinal()
+                        if (finalBytes != null && finalBytes.isNotEmpty()) {
+                            output.write(finalBytes)
+                            written += finalBytes.size
+                        }
+                    }
                     check(written == expectedSize) { "Saved media length changed" }
                 }
-                java.nio.file.Files.move(
-                    pending.toPath(),
-                    target.toPath(),
-                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                )
+                moveReplacing(pending, target)
                 true
             } finally {
                 pending.delete()
@@ -159,9 +181,47 @@ private fun managedMediaKey(): SecretKey {
     }
 }
 
-private const val MAGIC = 0x4f524d31
+private fun buildHeader(
+    magic: Int,
+    size: Long,
+    iv: ByteArray,
+): ByteArray =
+    ByteArrayOutputStream(HEADER_BYTES).apply {
+        DataOutputStream(this).use { header ->
+            header.writeInt(magic)
+            header.writeLong(size)
+            header.writeInt(iv.size)
+            header.write(iv)
+        }
+    }.toByteArray()
+
+private fun moveReplacing(
+    source: File,
+    target: File,
+) {
+    val sourcePath = source.toPath()
+    val targetPath = target.toPath()
+    try {
+        Files.move(
+            sourcePath,
+            targetPath,
+            StandardCopyOption.ATOMIC_MOVE,
+            StandardCopyOption.REPLACE_EXISTING,
+        )
+    } catch (_: AtomicMoveNotSupportedException) {
+        Files.move(
+            sourcePath,
+            targetPath,
+            StandardCopyOption.REPLACE_EXISTING,
+        )
+    }
+}
+
+private const val MAGIC_V1 = 0x4f524d31
+private const val MAGIC_V2 = 0x4f524d32
 private const val KEY_ALIAS = "orbin-managed-media-v1"
 
 private const val GCM_IV_BYTES = 12
 private const val GCM_TAG_BITS = 128
 private const val MEDIA_KEY_BITS = 256
+private const val HEADER_BYTES = 4 + 8 + 4 + GCM_IV_BYTES

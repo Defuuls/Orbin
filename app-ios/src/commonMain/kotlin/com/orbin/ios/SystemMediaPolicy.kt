@@ -57,16 +57,16 @@ internal fun permitsSystemLoad(
 ): Boolean = systemNetworkAllowed || needsNoNameLookup(url)
 
 /**
- * Whether loading [url] cannot involve a DNS lookup: a `file:` path on the device, or a `data:`
- * URL, which carries its bytes inline. Every other scheme, including an unrecognised one, is
- * treated as needing the network, which is the safe guess.
+ * Whether loading [url] cannot involve a DNS lookup: a `file:` path on the device. Every other
+ * scheme, including `data:` and unrecognised schemes, is treated as needing the network, which is
+ * the safe guess.
  */
 internal fun needsNoNameLookup(url: String): Boolean {
     val trimmed = url.trimStart()
     return LOOKUP_FREE_SCHEMES.any { trimmed.startsWith(it, ignoreCase = true) }
 }
 
-private val LOOKUP_FREE_SCHEMES = listOf("file:", "data:")
+private val LOOKUP_FREE_SCHEMES = listOf("file:")
 
 internal const val STREAMING_BLOCKED_MESSAGE =
     "This video can't be streamed while Strict encrypted DNS is on, because iOS plays video with " +

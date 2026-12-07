@@ -191,9 +191,9 @@ class MainActivity : FragmentActivity() {
         // which is all safe mode needs.
         safeMode = !safeModeDismissed && diagnosticsRepository.isCrashLooping()
         downgradeBlocked = versionGuardRepository.isDowngrade()
-        if (safeMode) {
-            setSecureContent(enabled = true)
-        }
+        // Fail-closed: keep FLAG_SECURE enabled from the very first frame until persisted
+        // settings load and confirm screen security is disabled.
+        setSecureContent(enabled = true)
         if (!pendingRouteConsumed) {
             handleIncomingIntent(intent)
         }

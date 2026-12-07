@@ -36,6 +36,7 @@ internal sealed class DownloadFetchResult {
  */
 internal class DownloadFetcher(
     private val client: OkHttpClient,
+    private val maxDownloadBytes: Long = DEFAULT_MAX_DOWNLOAD_BYTES,
 ) {
     suspend fun fetch(
         url: String,
@@ -114,11 +115,21 @@ internal class DownloadFetcher(
             BodyWriteMode.APPEND,
             -> {
                 val body = response.body
+                val baseBytes = if (mode == BodyWriteMode.APPEND) existing else 0L
+                val remainingBudget = maxDownloadBytes - baseBytes
+                val contentLength = body.contentLength()
+                if (remainingBudget <= 0L || (contentLength >= 0L && contentLength > remainingBudget)) {
+                    dest.delete()
+                    return Step.Done(DownloadFetchResult.Fail(httpCode = code))
+                }
                 try {
-                    writeBody(dest, body, append = mode == BodyWriteMode.APPEND)
+                    writeBody(dest, body, append = mode == BodyWriteMode.APPEND, maxBytes = remainingBudget)
                     Step.Done(DownloadFetchResult.Complete(mimeType = mimeTypeOf(response, body)))
                 } catch (e: CancellationException) {
                     throw e
+                } catch (_: DownloadSizeExceededException) {
+                    dest.delete()
+                    Step.Done(DownloadFetchResult.Fail(httpCode = code))
                 } catch (_: IOException) {
                     Step.Done(DownloadFetchResult.Retry(httpCode = null, retryAfterSeconds = null))
                 }
@@ -142,11 +153,12 @@ internal class DownloadFetcher(
         dest: File,
         body: ResponseBody,
         append: Boolean,
+        maxBytes: Long,
     ) {
         val output: OutputStream = if (append) FileOutputStream(dest, true) else dest.outputStream()
         output.use { stream ->
             body.byteStream().use { input: InputStream ->
-                copyCancellable(input, stream)
+                copyCancellable(input, stream, maxBytes)
                 stream.flush()
             }
         }
@@ -155,12 +167,16 @@ internal class DownloadFetcher(
     private suspend fun copyCancellable(
         input: InputStream,
         output: OutputStream,
+        maxBytes: Long,
     ) {
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var totalRead = 0L
         while (true) {
             currentCoroutineContext().ensureActive()
             val read = input.read(buffer)
             if (read < 0) break
+            totalRead += read
+            if (totalRead > maxBytes) throw DownloadSizeExceededException()
             output.write(buffer, 0, read)
         }
     }
@@ -180,7 +196,10 @@ internal class DownloadFetcher(
         ) : Step()
     }
 
+    private class DownloadSizeExceededException : IOException("Download exceeds maximum allowed size")
+
     private companion object {
+        const val DEFAULT_MAX_DOWNLOAD_BYTES = 1024L * 1024L * 1024L
         const val HEADER_RANGE = "Range"
         const val HEADER_ACCEPT_ENCODING = "Accept-Encoding"
         const val ACCEPT_ENCODING_IDENTITY = "identity"

@@ -14,4 +14,4 @@ fun MediaLibraryRecord.isCoveredInLibrary(
     settings.coverNsfwMedia &&
         (board?.takeIf { it.id.value == boardId }?.isNsfw != false) ||
         settings.coverViolentMedia &&
-        ViolentMediaCover.matches(fileName)
+        (isSpoiler || ViolentMediaCover.matches(fileName))

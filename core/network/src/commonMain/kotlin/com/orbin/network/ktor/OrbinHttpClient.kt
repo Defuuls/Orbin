@@ -9,6 +9,7 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.api.Send
 import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.plugins.plugin
 import io.ktor.client.request.HttpRequest
@@ -76,14 +77,15 @@ fun orbinHttpClient(
     }
 }
 
-/** Refuses cleartext under HTTPS-only and sets the policy's headers on every request. */
+/** Refuses cleartext under HTTPS-only and sets the policy's headers on every request, including redirects. */
 fun requestPolicyPlugin(configProvider: NetworkConfigProvider) =
     createClientPlugin("OrbinRequestPolicy") {
-        onRequest { request, _ ->
+        on(Send) { request ->
             if (!request.attributes.contains(ORIGIN_HOST)) {
                 request.attributes.put(ORIGIN_HOST, request.url.host)
             }
             request.applyPolicy(configProvider)
+            proceed(request)
         }
     }
 

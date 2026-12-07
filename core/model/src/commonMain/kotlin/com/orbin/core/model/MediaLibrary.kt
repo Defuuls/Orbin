@@ -22,6 +22,7 @@ data class MediaLibraryRecord(
     val thumbnailStorageKey: String? = null,
     val width: Int = 0,
     val height: Int = 0,
+    val isSpoiler: Boolean = false,
 )
 
 /** Source identity captured when a download is queued, retained through retries. */
@@ -36,4 +37,5 @@ data class DownloadMediaContext(
     val mimeType: String = "application/octet-stream",
     val width: Int = 0,
     val height: Int = 0,
+    val isSpoiler: Boolean = false,
 )
