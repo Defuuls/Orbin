@@ -601,9 +601,8 @@ class VideoServer internal constructor(
                 }
             } catch (e: IOException) {
                 if (cancelled) return AttemptOutcome(currentAttempt, 0L)
-                if (rateLimited) throw e
                 val nextAttempt = currentAttempt + 1
-                if (nextAttempt > MAX_RETRIES) throw e
+                if (rateLimited || nextAttempt > MAX_RETRIES) throw e
                 val backoff = minOf(RETRY_BASE_DELAY_MS * (1 shl (nextAttempt - 1)), RETRY_MAX_DELAY_MS)
                 AttemptOutcome(nextAttempt, backoff)
             }
@@ -702,6 +701,21 @@ class VideoServer internal constructor(
             }
 
             partFile.parentFile?.mkdirs()
+            val initialWritePos = if (response.code == HTTP_OK && requestedOffset > 0L) 0L else requestedOffset
+            if (streamResponseToPartFile(body, initialWritePos)) {
+                abortForCacheLimit()
+                return
+            }
+            if (totalLength < 0L && !paused && !cancelled) {
+                totalLength = sequentialEnd
+                publishProgress()
+            }
+        }
+
+        private fun streamResponseToPartFile(
+            body: okhttp3.ResponseBody,
+            initialWritePos: Long,
+        ): Boolean {
             var exceededCache = false
             RandomAccessFile(partFile, "rw").use { raf ->
                 synchronized(fileLock) {
@@ -709,7 +723,7 @@ class VideoServer internal constructor(
                         raf.setLength(totalLength)
                     }
                 }
-                var writePos = if (response.code == HTTP_OK && requestedOffset > 0L) 0L else requestedOffset
+                var writePos = initialWritePos
                 val buffer = ByteArray(STREAM_BUFFER_BYTES)
                 val stream = body.byteStream()
                 var lastProgressBytes = writePos
@@ -744,14 +758,7 @@ class VideoServer internal constructor(
                 }
                 publishProgress()
             }
-            if (exceededCache) {
-                abortForCacheLimit()
-                return
-            }
-            if (totalLength < 0L && !paused && !cancelled) {
-                totalLength = sequentialEnd
-                publishProgress()
-            }
+            return exceededCache
         }
 
         private fun abortForCacheLimit() {

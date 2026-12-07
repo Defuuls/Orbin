@@ -139,14 +139,18 @@ class SavedMediaLibraryViewModel
         internal fun open(id: String) =
             runBatch("Opening saved file", listOf(id)) { record ->
                 val target = stage(record, viewer)
+                var assigned = false
                 try {
                     withContext(Dispatchers.Main) {
-                        mutableOpen.value?.file?.parentFile?.deleteRecursively()
+                        mutableOpen.value
+                            ?.file
+                            ?.parentFile
+                            ?.deleteRecursively()
                         mutableOpen.value = SavedMediaLocalFile(record, target)
                     }
-                } catch (t: Throwable) {
-                    target.parentFile?.deleteRecursively()
-                    throw t
+                    assigned = true
+                } finally {
+                    if (!assigned) target.parentFile?.deleteRecursively()
                 }
                 true
             }
@@ -274,11 +278,12 @@ class SavedMediaLibraryViewModel
             withContext(Dispatchers.IO) {
                 val name = stagedFileName(record.fileName)
                 val target = File(File(folder, UUID.randomUUID().toString()).apply { mkdirs() }, name)
+                var exported = false
                 try {
                     check(files.exportFile(record.storageKey, target.absolutePath)) { "Saved file is missing" }
-                } catch (t: Throwable) {
-                    target.parentFile?.deleteRecursively()
-                    throw t
+                    exported = true
+                } finally {
+                    if (!exported) target.parentFile?.deleteRecursively()
                 }
                 target
             }

@@ -80,7 +80,8 @@ object NativeUiMedia {
                 val reportOnMain: (NativePlaybackState) -> Unit = { state ->
                     launch(Dispatchers.Main) { onUpdate(state) }
                 }
-                val engine = nativeViewerEngine(nativeViewerMediaKind(safeUrl, isVideo = true), webMPageSupported = false)
+                val engine =
+                    nativeViewerEngine(nativeViewerMediaKind(safeUrl, isVideo = true), webMPageSupported = false)
                 val convert = engine == NativeViewerEngine.CONVERTED_VIDEO
                 if (!convert) {
                     if (needsNoNameLookup(safeUrl)) {

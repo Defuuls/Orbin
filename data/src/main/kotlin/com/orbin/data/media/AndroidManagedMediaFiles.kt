@@ -186,14 +186,15 @@ private fun buildHeader(
     size: Long,
     iv: ByteArray,
 ): ByteArray =
-    ByteArrayOutputStream(HEADER_BYTES).apply {
-        DataOutputStream(this).use { header ->
-            header.writeInt(magic)
-            header.writeLong(size)
-            header.writeInt(iv.size)
-            header.write(iv)
-        }
-    }.toByteArray()
+    ByteArrayOutputStream(HEADER_BYTES)
+        .apply {
+            DataOutputStream(this).use { header ->
+                header.writeInt(magic)
+                header.writeLong(size)
+                header.writeInt(iv.size)
+                header.write(iv)
+            }
+        }.toByteArray()
 
 private fun moveReplacing(
     source: File,
