@@ -41,14 +41,33 @@ object WebViewBrowsingData {
      *
      * @return false when something could not be deleted.
      */
-    fun deleteStoredFiles(context: Context): Boolean =
-        storedDirectories(context)
+    fun deleteStoredFiles(
+        context: Context,
+        suffix: String? = null,
+    ): Boolean =
+        storedDirectories(context, suffix)
             .map { !it.exists() || it.deleteRecursively() }
             .all { it }
 
-    internal fun storedDirectories(context: Context): List<File> =
-        listOf(
-            File(context.dataDir, "app_webview"),
-            File(context.cacheDir, "WebView"),
-        )
+    /**
+     * Where WebView keeps its files. A process that called `WebView.setDataDirectorySuffix` keeps
+     * them under the same names plus `_<suffix>`; WebView has spelled that cache directory both
+     * `WebView_<suffix>` and `webview_<suffix>`, so both are listed.
+     */
+    internal fun storedDirectories(
+        context: Context,
+        suffix: String? = null,
+    ): List<File> =
+        if (suffix == null) {
+            listOf(
+                File(context.dataDir, "app_webview"),
+                File(context.cacheDir, "WebView"),
+            )
+        } else {
+            listOf(
+                File(context.dataDir, "app_webview_$suffix"),
+                File(context.cacheDir, "WebView_$suffix"),
+                File(context.cacheDir, "webview_$suffix"),
+            )
+        }
 }

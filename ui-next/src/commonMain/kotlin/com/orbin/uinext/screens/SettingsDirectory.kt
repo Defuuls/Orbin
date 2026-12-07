@@ -95,7 +95,7 @@ internal fun settingsSectionId(id: String): String =
         "showImagePosts", "showGifPosts", "showAlbumPosts", "showVideoPosts", "showTextPosts",
         -> "hidden"
         "biometric", "screenPrivacy", "hideNsfwInRecents", "incognitoKeyboard",
-        "openLinksInApp", "incognitoCustomTabs", "dohProvider", "strictDns",
+        "incognitoCustomTabs", "dohProvider", "strictDns",
         "privateSavedFiles", "askBeforePhotos",
         -> "privacy"
         "saveSearchHistory", "saveBrowsingHistory", "historySessionOnly",

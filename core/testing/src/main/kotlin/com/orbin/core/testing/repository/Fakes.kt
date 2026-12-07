@@ -242,10 +242,6 @@ class FakeSettingsRepository(
         update { copy(screenPrivacyEnabled = enabled) }
     }
 
-    override suspend fun setOpenLinksInApp(enabled: Boolean) {
-        update { copy(openLinksInApp = enabled) }
-    }
-
     override suspend fun setDimScreen(enabled: Boolean) {
         update { copy(dimScreen = enabled) }
     }

@@ -8,9 +8,9 @@ Status: approved plan, not started. Supersedes the per-platform parity plan in
 One user interface, written once in Compose Multiplatform, shipped on Android, iPhone and iPad,
 with a new visual identity built from the new app icon. One presentation layer, one design system,
 one navigation graph, and the same behaviour on every platform. Orbin's rules don't change:
-encrypted DNS for every request, Strict DNS gating of the system players, the link rule and the
-hardened in-app browser, App lock and the privacy screen over everything, read-only, and no new
-runtime libraries.
+encrypted DNS for every request, Strict DNS gating of the system players and of links, the link
+rule (links open in the system browser), App lock and the privacy screen over everything,
+read-only, and no new runtime libraries.
 
 ## Decisions
 
@@ -21,7 +21,7 @@ Reviewed section by section (architecture, code, tests, performance) and approve
 | A1 | One shared `:presentation` module: a KMP `ViewModel` per screen (`androidx.lifecycle` 2.11, already a dependency) exposing `StateFlow<ScreenState>` and intents. Replaces the 16 Hilt ViewModels in `feature/*` and the iOS presenters in `app-ios` (`NativeReaderController`, `NativeReaderPresentation`, `NativeSettings`…). |
 | A2 | A new `:ui` Compose Multiplatform module with a new design system and every screen. Both apps switch screen by screen behind a build flag; `ui-next`, `ui-sync` and the SwiftUI reader are deleted at the end. |
 | A3 | `SharedGraph` (manual DI, already exists) is the only composition root on both apps. Hilt goes; Android platform services (WorkManager, notifications) get small factories. Navigation is a small in-house typed navigator in common code (back stack, deep links, iPad and foldable split panes). No navigation library. |
-| A4 | A `:platform` module with narrow `expect`/`actual` interfaces for the native islands: video (ExoPlayer; AVPlayer and the WebM page), the in-app browser, share/Photos, App lock and privacy cover, haptics, notifications. Embedded with `AndroidView`/`UIKitView`. Reuses `NativeUiBridge`, `media` and `SystemMediaPolicy`; the `native-networking` validation keeps covering every Swift and Kotlin entry point. |
+| A4 | A `:platform` module with narrow `expect`/`actual` interfaces for the native islands: video (ExoPlayer; AVPlayer and the WebM page), share/Photos, App lock and privacy cover, haptics, notifications. Embedded with `AndroidView`/`UIKitView`. Reuses `NativeUiBridge`, `media` and `SystemMediaPolicy`; the `native-networking` validation keeps covering every Swift and Kotlin entry point. |
 | C1 | One declarative settings schema in `:presentation` (id, label resource, kind, getter/setter on `SettingsRepository`, section, platform availability) rendered by one Settings screen. Replaces `NextSettingsRegistry`, `AndroidReaderSettingsRows`, `PlaybackSettingsRows`, `ReaderSettings` and the Swift settings sections. |
 | C2 | Structure rules for `:ui` and `:presentation`, enforced by detekt from the first commit: a screen is a stateless `Content(state, onIntent)` plus small components; state lives only in the ViewModel; files stay at or under about 400 lines (`LargeClass`, `LongMethod`, `LongParameterList`). |
 | C3 | One state model: `ScreenState<T>` = `Loading`, `Content(data, refreshing, partialFailures)`, `Empty(reason)` or `Failed(UiError)`. One `UiError` maps `DataError` and `BrowserFailureCause` to user copy in resources, including the encrypted-DNS hint. Shared `LoadingState`, `EmptyState` and `ErrorState(retry)` components. No screen is ever blank without a reason. |
@@ -42,7 +42,7 @@ Reviewed section by section (architecture, code, tests, performance) and approve
 :core:graph     SharedGraph: the only composition root
 :presentation   NEW  ViewModels, ScreenState, UiError, settings schema, navigator
 :ui             NEW  design system (tokens, type, components) and every screen
-:platform       NEW  expect/actual native islands (video, browser, share, lock, haptics, notifications)
+:platform       NEW  expect/actual native islands (video, share, lock, haptics, notifications)
 :app            Android host: Activity, splash, WorkManager, notification channels
 iosApp          iOS host: one UIViewController hosting :ui, lock and privacy windows, app lifecycle
 ```
@@ -122,7 +122,7 @@ a row is open.
 ### Boards, catalog and navigation
 - Today: board directory per site with favourites; star a board from its toolbar; catalog;
   Jump Bar (Home, All, favourites, type any board code and go, ⌘L, open on launch); board about
-  sheet; in-app browser for links; open a board in the browser.
+  sheet; links open in the system browser; open a board in the browser.
 - Backlog: drawer with sections, reorderable favourites, most visited and A–Z search; long-press a
   board to open it on top; reorderable More Actions tiles; swipe from one thread to the next.
 
@@ -189,9 +189,9 @@ Rules settled in recent fixes. Each gets a ViewModel or UI test in the screen th
 - **Loading:** no blank screens: a reason and Try again whenever a load fails, with the
   encrypted-DNS hint for network failures.
 - **Privacy and security:** every request over encrypted DNS; Strict DNS gates the system players;
-  links follow the link rule and the hardened in-app browser; App lock and the privacy screen sit
-  above everything, including sheets, the viewer and the browser; no new runtime libraries or
-  servers; read-only.
+  links follow the link rule and open in the system browser (not at all under Strict DNS); App
+  lock and the privacy screen sit above everything, including sheets and the viewer; no new
+  runtime libraries or servers; read-only.
 
 ## Accessibility and localization
 

@@ -30,7 +30,6 @@ import platform.Foundation.NSData
 import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
 import platform.UIKit.UIColor
-import platform.UIKit.UIModalPresentationFullScreen
 import platform.UIKit.UIView
 import platform.WebKit.WKWebView
 import kotlin.concurrent.AtomicReference
@@ -41,7 +40,7 @@ import kotlin.concurrent.AtomicReference
  * Swift draws; Kotlin fetches. Images and saves go through the app's own client, so they keep its
  * encrypted DNS, identification and download rules. Video goes to the system players only when
  * [SystemMediaPolicy] allows it, and is otherwise fetched here and played from a local copy. Links
- * follow [LinkPolicy] and open in the hardened in-app browser. A repository check
+ * follow [LinkPolicy] and open in the system browser. A repository check
  * (`scripts/validate_repo.py`) keeps networking APIs out of the Swift sources, so a new screen
  * cannot quietly go around this.
  */
@@ -347,22 +346,9 @@ object NativeUiLinks {
     fun open(url: String) {
         ensureNativeUiAppStarted()
         ReaderUriHandler(
-            openLinksInApp = { NativeUiSettings.current.openLinksInApp },
-            inAppAvailable = supportsInAppBrowser,
-            openInApp = ::presentBrowser,
             external = system,
             allowsSystemNetworkFeatures = { NativeUiSettings.current.allowsSystemNetworkFeatures },
         ).openUri(url)
-    }
-
-    private fun presentBrowser(url: String) {
-        val presenter = topViewController() ?: return
-        val controller =
-            InAppBrowserViewController(
-                initialUrl = url,
-                onOpenExternal = { current -> LinkPolicy.sanitize(current)?.let(system::openUri) },
-            ).apply { modalPresentationStyle = UIModalPresentationFullScreen }
-        presenter.presentViewController(controller, animated = true, completion = null)
     }
 }
 

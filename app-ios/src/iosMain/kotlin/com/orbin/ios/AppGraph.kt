@@ -97,6 +97,8 @@ internal object AppGraph {
             retireLegacyIosImageCache()
             NSURLCache.sharedURLCache.removeAllCachedResponses()
         }
+        // The removed in-app browser's logins and site data; once, then never again.
+        scope.launch { retireInAppBrowserData() }
         // Sync was removed; its saved login and pairing data must not linger on the device.
         scope.launch(Dispatchers.Default) {
             deleteLegacySyncKeychainItems()

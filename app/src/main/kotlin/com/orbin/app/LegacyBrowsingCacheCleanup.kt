@@ -29,3 +29,18 @@ internal fun removeLeftoverWebViewData(context: Context) {
         Logger.w(tag = "OrbinApplication") { "Could not remove leftover web view data" }
     }
 }
+
+/**
+ * The in-app browser was removed. It ran in its own process with its own WebView data (suffix
+ * [RETIRED_BROWSER_SUFFIX]), so upgraded installs may still hold its cookies, saved logins and
+ * cache. Nothing creates a WebView with that suffix any more, so the files are deleted as plain
+ * files; once they are gone this does nothing. A failure is logged and retried next launch.
+ */
+internal fun retireInAppBrowserData(context: Context) {
+    if (!WebViewBrowsingData.deleteStoredFiles(context, RETIRED_BROWSER_SUFFIX)) {
+        Logger.w(tag = "OrbinApplication") { "Could not remove the retired browser's web data" }
+    }
+}
+
+/** The data directory suffix the removed in-app browser's process used. */
+internal const val RETIRED_BROWSER_SUFFIX = "browser"

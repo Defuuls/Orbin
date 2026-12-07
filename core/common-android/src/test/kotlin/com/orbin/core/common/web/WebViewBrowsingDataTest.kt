@@ -74,4 +74,32 @@ class WebViewBrowsingDataTest {
 
         assertThat(names).containsExactly("app_webview", "cache/WebView")
     }
+
+    @Test
+    fun `a data directory suffix names that process's own directories, in both cache spellings`() {
+        val names =
+            WebViewBrowsingData
+                .storedDirectories(
+                    context,
+                    "browser",
+                ).map { it.relativeTo(context.dataDir).path }
+
+        assertThat(names).containsExactly("app_webview_browser", "cache/WebView_browser", "cache/webview_browser")
+    }
+
+    @Test
+    fun `deleting a suffixed process's files leaves the unsuffixed ones alone`() {
+        val suffixed = WebViewBrowsingData.storedDirectories(context, "browser")
+        val unsuffixed = WebViewBrowsingData.storedDirectories(context)
+        (suffixed + unsuffixed).forEach { directory ->
+            File(directory, "Default").mkdirs()
+            File(directory, "Default/Cookies").writeText("session")
+        }
+
+        assertThat(WebViewBrowsingData.deleteStoredFiles(context, "browser")).isTrue()
+
+        suffixed.forEach { assertThat(it.exists()).isFalse() }
+        unsuffixed.forEach { assertThat(it.exists()).isTrue() }
+        unsuffixed.forEach { it.deleteRecursively() }
+    }
 }

@@ -628,18 +628,6 @@ internal class Rows(
         hint = strings.get(R.string.settings_screen_privacy_hint),
     )
 
-    /** Where links open; the hint says what the in-app browser does differently. */
-    private fun openLinksInAppRow(
-        settings: AppSettings,
-        vm: SettingsViewModel,
-    ) = toggle(
-        "openLinksInApp",
-        strings.get(R.string.settings_open_links_in_app),
-        settings.openLinksInApp,
-        vm::setOpenLinksInApp,
-        hint = strings.get(R.string.settings_open_links_in_app_hint),
-    )
-
     fun preferences(
         settings: AppSettings,
         vm: SettingsViewModel,
@@ -678,7 +666,6 @@ internal class Rows(
             vm::setBiometricLock,
         ),
         screenPrivacyRow(settings, vm),
-        openLinksInAppRow(settings, vm),
         choice(
             "dohProvider",
             strings.get(R.string.settings_doh_provider),
