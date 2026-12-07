@@ -23,18 +23,69 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class OfflineThreadCopiesTest {
     private val key = ThreadKey(ProviderId("fourchan"), BoardId("g"), ThreadId(100))
 
     @Test
-    fun lastLoadedCopyRetainsRichThreadAndReversibleCoverMetadata() =
+    fun lastLoadedCopyRetainsRichThread() =
         runTest {
             val dao = FakeCopies().apply { owners += key }
             val copies = OfflineThreadCopies(dao, StandardTestDispatcher(testScheduler))
             val thread = richThread(key)
             copies.keep(thread)
             assertEquals(thread, copies.read(key))
+        }
+
+    /**
+     * Copies saved while the app still added its own covers stored the cover in `spoiler` and the
+     * poster's real choice in `sourceSpoiler`. Reading one back must show what the poster chose.
+     */
+    @Test
+    fun legacyAppCoverIsDroppedAndThePostersOwnSpoilerRestored() =
+        runTest {
+            val dao = FakeCopies().apply { owners += key }
+            val copies = OfflineThreadCopies(dao, StandardTestDispatcher(testScheduler))
+            copies.keep(richThread(key))
+            val original = dao.data.getValue(key)
+            assertTrue(original.payload.contains("\"spoiler\":true"))
+
+            dao.data[key] =
+                original.copy(
+                    payload =
+                        original.payload.replace(
+                            "\"spoiler\":true",
+                            "\"spoiler\":true,\"sourceSpoiler\":false,\"coverReasons\":[\"nsfw\",\"violence\"]",
+                        ),
+                )
+            assertEquals(
+                false,
+                copies
+                    .read(key)
+                    ?.originalPost
+                    ?.attachments
+                    ?.single()
+                    ?.isSpoiler,
+            )
+
+            dao.data[key] =
+                original.copy(
+                    payload =
+                        original.payload.replace(
+                            "\"spoiler\":true",
+                            "\"spoiler\":true,\"sourceSpoiler\":true,\"coverReasons\":[\"nsfw\"]",
+                        ),
+                )
+            assertEquals(
+                true,
+                copies
+                    .read(key)
+                    ?.originalPost
+                    ?.attachments
+                    ?.single()
+                    ?.isSpoiler,
+            )
         }
 
     @Test
@@ -137,8 +188,6 @@ class OfflineThreadCopiesTest {
                         999,
                         true,
                         2345,
-                        sourceIsSpoiler = false,
-                        appCoverReasons = setOf("nsfw"),
                     ),
                 ),
                 backlinks = persistentListOf(PostId(101)),

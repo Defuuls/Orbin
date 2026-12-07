@@ -210,19 +210,20 @@ class ThreadViewModelTest {
         }
 
     @Test
-    fun `offline copy applies current NSFW covers before its files enter presentation`() =
+    fun `offline copy shows its media as the poster left it, with no app covers`() =
         runTest {
+            val savedThread = threadWithMixedMedia()
             val viewModel =
                 createViewModel(
                     threadRepository = FailingThreadRepository(),
-                    savedThreadRepository = FakeSavedThreadRepository(mutableMapOf(key to threadWithMixedMedia())),
-                    settingsRepository = FakeSettingsRepository(AppSettings.Default.copy(coverNsfwMedia = true)),
+                    savedThreadRepository = FakeSavedThreadRepository(mutableMapOf(key to savedThread)),
                 )
             viewModel.uiState.test {
                 val saved = awaitSuccess()
                 assertThat(saved.fromSavedCopy).isTrue()
                 assertThat(saved.presentation.attachments).isNotEmpty()
-                assertThat(saved.presentation.attachments.all { it.isSpoiler }).isTrue()
+                assertThat(saved.presentation.attachments.map { it.isSpoiler })
+                    .containsExactlyElementsIn(savedThread.allPosts.flatMap { it.attachments }.map { it.isSpoiler })
             }
         }
 

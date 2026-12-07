@@ -26,8 +26,6 @@ import com.orbin.core.model.ThreadMemory
 import com.orbin.core.model.downloadContext
 import com.orbin.core.model.matchesFilterTokens
 import com.orbin.core.model.nextLiveRefreshDelayMs
-import com.orbin.core.model.withNsfwMediaCovered
-import com.orbin.core.model.withViolentMediaCovered
 import com.orbin.core.reader.ThreadPresentationCache
 import com.orbin.core.reader.knownPostIds
 import com.orbin.core.reader.readerRows
@@ -199,14 +197,7 @@ class ThreadViewModel
 
         private suspend fun stateForFailure(error: DataError): ThreadUiState {
             lastSuccess?.let { return it.copy(refreshFailure = error) }
-            val rawSaved = savedThreadRepository.load(key) ?: return ThreadUiState.Error(error.message, error)
-            val options = settingsRepository.settings.first()
-            // An offline copy has no trusted board classification. Keep its media covered until
-            // current provider metadata is available, while preserving the provider's own spoiler.
-            val saved =
-                rawSaved
-                    .withViolentMediaCovered(options.coverViolentMedia)
-                    .withNsfwMediaCovered(options.coverNsfwMedia)
+            val saved = savedThreadRepository.load(key) ?: return ThreadUiState.Error(error.message, error)
             val presentation =
                 presentationCache.prepareVisible(
                     saved,
@@ -673,13 +664,5 @@ private fun com.orbin.core.model.MediaAttachment.downloadFileName(key: ThreadKey
     return "${key.provider.value}_${key.board.value}_${key.thread.value}_${id}_$cleanName"
 }
 
-internal fun Thread.hidingMatches(
-    tokens: Set<String>,
-    includeHarsh: Boolean = false,
-): Thread =
-    copy(
-        replies =
-            replies
-                .filterNot { reply -> reply.matchesFilterTokens(tokens, includeHarsh) }
-                .toImmutableList(),
-    )
+internal fun Thread.hidingMatches(tokens: Set<String>): Thread =
+    copy(replies = replies.filterNot { reply -> reply.matchesFilterTokens(tokens) }.toImmutableList())

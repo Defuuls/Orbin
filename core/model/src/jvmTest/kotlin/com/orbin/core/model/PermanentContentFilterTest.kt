@@ -6,10 +6,10 @@ import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 
 /**
- * The permanent filter's contract, in two halves that pull against each other: it must catch the
- * content it exists for wherever that content hides (comment, subject, poster name, filename), and
- * it must not catch ordinary words that merely contain one of its terms — because unlike a hidden
- * tag, a reader cannot delete a term that misfires.
+ * The permanent filter's contract, in three parts: it must catch child sexual abuse material
+ * wherever its terms hide (comment, subject, poster name, filename); it must not catch ordinary
+ * words that merely contain one of its terms, because a reader cannot delete a term that misfires;
+ * and it must not touch anything else, because Orbin shows every other kind of content uncensored.
  */
 class PermanentContentFilterTest {
     private fun post(
@@ -41,61 +41,72 @@ class PermanentContentFilterTest {
 
     @Test
     fun `catches a filtered term in the comment`() {
-        assertThat(PermanentContentFilter.matches("check out this gore")).isTrue()
+        assertThat(PermanentContentFilter.matches("selling jailbait pics")).isTrue()
     }
 
     @Test
     fun `is case insensitive`() {
-        assertThat(PermanentContentFilter.matches("REKT compilation")).isTrue()
+        assertThat(PermanentContentFilter.matches("LOLICON dump")).isTrue()
     }
 
     @Test
     fun `treats punctuation and underscores as word boundaries`() {
-        assertThat(PermanentContentFilter.matches("gore.webm")).isTrue()
-        assertThat(PermanentContentFilter.matches("[gore]")).isTrue()
-        assertThat(PermanentContentFilter.matches("gore_clip")).isTrue()
+        assertThat(PermanentContentFilter.matches("cp.webm")).isTrue()
+        assertThat(PermanentContentFilter.matches("[cp]")).isTrue()
+        assertThat(PermanentContentFilter.matches("cp_link")).isTrue()
     }
 
     /**
-     * Digits are not boundaries, which is what stops the two-letter terms from firing inside the
-     * alphanumeric hashes and ids that fill imageboard filenames. The cost is `gore2`.
+     * Digits are not boundaries, which is what stops the two-letter `cp` from firing inside the
+     * alphanumeric hashes and ids that fill imageboard filenames.
      */
     @Test
     fun `does not treat digits as word boundaries`() {
-        assertThat(PermanentContentFilter.matches("gore2")).isFalse()
+        assertThat(PermanentContentFilter.matches("cp2")).isFalse()
         assertThat(PermanentContentFilter.matches("f8a1cp2b9.jpg")).isFalse()
     }
 
     /**
      * The reason this filter matches whole words rather than substrings. Every one of these is an
-     * ordinary word that contains a filtered term, and every one of them would be permanently
-     * unreadable under the substring matching that hidden tags use.
+     * ordinary word that contains a filtered term.
      */
     @Test
     fun `does not catch ordinary words that contain a filtered term`() {
-        val innocent =
-            listOf(
-                "my parent said so",
-                "the current rate",
-                "torrent link",
-                "different approach",
-                "rendering the scene",
-                "categorem",
-                "a scatter plot",
-                "necromancer build",
-                "concatenate the strings",
-            )
-        innocent.forEach { text ->
+        listOf(
+            "my cpu is overheating",
+            "a torpedo hit",
+            "check the pedometer",
+            "encyclopedia entry",
+            "speedometer broke",
+            "pedophilia research funding",
+        ).forEach { text ->
             assertThat(PermanentContentFilter.matches(text)).isFalse()
         }
     }
 
     @Test
     fun `matches a multi-word term however it is spaced`() {
-        assertThat(PermanentContentFilter.matches("self harm")).isTrue()
-        assertThat(PermanentContentFilter.matches("self-harm")).isTrue()
-        assertThat(PermanentContentFilter.matches("selfharm")).isTrue()
-        assertThat(PermanentContentFilter.matches("self_harm")).isTrue()
+        listOf("child porn", "child-porn", "childporn", "child_porn", "cheese  pizza").forEach { text ->
+            assertThat(PermanentContentFilter.matches(text)).isTrue()
+        }
+    }
+
+    /** Orbin is uncensored apart from this one category; the old shock and violence lists are gone. */
+    @Test
+    fun `leaves every other kind of content alone`() {
+        listOf(
+            "gore thread",
+            "rekt compilation",
+            "guro",
+            "beheading video",
+            "self harm",
+            "death metal",
+            "nsfw porn dump",
+            "suicide",
+            "rent is too high",
+        ).forEach { text ->
+            assertThat(PermanentContentFilter.matches(text)).isFalse()
+        }
     }
 
     @Test
@@ -107,19 +118,18 @@ class PermanentContentFilterTest {
 
     @Test
     fun `catches a post by its subject`() {
-        assertThat(post(subject = "gore thread").isPermanentlyFiltered()).isTrue()
+        assertThat(post(subject = "cp thread").isPermanentlyFiltered()).isTrue()
     }
 
     @Test
     fun `catches a post by its poster name`() {
-        assertThat(post(poster = PosterInfo(name = "gorelover")).isPermanentlyFiltered()).isFalse()
-        assertThat(post(poster = PosterInfo(name = "gore lover")).isPermanentlyFiltered()).isTrue()
+        assertThat(post(poster = PosterInfo(name = "pedobear")).isPermanentlyFiltered()).isFalse()
+        assertThat(post(poster = PosterInfo(name = "pedo bear")).isPermanentlyFiltered()).isTrue()
     }
 
-    /** Shock content routinely has an innocuous comment and a descriptive filename. */
     @Test
     fun `catches a post whose comment is clean but whose filename is not`() {
-        val hidden = post(comment = "look at this", fileNames = listOf("rekt-compilation.webm"))
+        val hidden = post(comment = "look at this", fileNames = listOf("jailbait-set.jpg"))
         assertThat(hidden.isPermanentlyFiltered()).isTrue()
     }
 
@@ -127,70 +137,26 @@ class PermanentContentFilterTest {
     fun `leaves an ordinary post alone`() {
         val ordinary =
             post(
-                subject = "Parent thread",
+                subject = "Gore thread",
                 comment = "current torrent prices",
-                fileNames = listOf("cat.jpg"),
+                fileNames = listOf("cat.jpg", "rekt.webm"),
             )
         assertThat(ordinary.isPermanentlyFiltered()).isFalse()
     }
 
     @Test
-    fun `does not filter the standalone word rent unless harsh mode is on`() {
-        assertThat(PermanentContentFilter.matches("rent is too high")).isFalse()
-        assertThat(PermanentContentFilter.matches("rent is too high", includeHarsh = true)).isTrue()
-    }
-
-    @Test
-    fun `filters the broad violence terms only when harsh mode is on`() {
-        listOf("death", "murder", "violence", "gun", "hanging", "suicide").forEach { term ->
-            assertThat(PermanentContentFilter.matches("a thread about $term")).isFalse()
-            assertThat(PermanentContentFilter.matches("a thread about $term", includeHarsh = true)).isTrue()
-        }
-        listOf("rekt", "goro").forEach { term ->
-            assertThat(PermanentContentFilter.matches("a thread about $term")).isTrue()
-        }
-    }
-
-    @Test
-    fun `broad terms also remove ordinary discussion`() {
-        listOf(
-            "best death metal albums",
-            "gun control debate",
-            "hanging out with friends",
-            "murder mystery recommendations",
-            "violence in video games essay",
-            "suicide prevention hotline",
-        ).forEach { text ->
-            assertThat(PermanentContentFilter.matches(text)).isFalse()
-            assertThat(PermanentContentFilter.matches(text, includeHarsh = true)).isTrue()
-        }
-    }
-
-    @Test
-    fun `broad terms do not fire inside longer words`() {
-        listOf(
-            "shotgun shells",
-            "deathmatch server",
-            "gundam model kits",
-            "hangings on the wall",
-        ).forEach { text ->
-            assertThat(PermanentContentFilter.matches(text)).isFalse()
-        }
-    }
-
-    @Test
     fun `catches a board by id, title or description`() {
-        assertThat(board(id = "gore").isPermanentlyFiltered()).isTrue()
-        assertThat(board(title = "Guro").isPermanentlyFiltered()).isTrue()
-        assertThat(board(description = "Photos of beheading videos").isPermanentlyFiltered()).isTrue()
-        assertThat(board(id = "g", title = "Technology").isPermanentlyFiltered()).isFalse()
+        assertThat(board(id = "cp").isPermanentlyFiltered()).isTrue()
+        assertThat(board(title = "Lolicon").isPermanentlyFiltered()).isTrue()
+        assertThat(board(description = "jailbait only").isPermanentlyFiltered()).isTrue()
+        assertThat(board(id = "gore", title = "Gore").isPermanentlyFiltered()).isFalse()
     }
 
     @Test
     fun `applies through matchesFilterTokens even with no reader tokens`() {
-        assertThat(post(comment = "gore").matchesFilterTokens(emptySet())).isTrue()
-        assertThat(board(id = "gore").matchesFilterTokens(emptySet())).isTrue()
-        assertThat(post(comment = "hello").matchesFilterTokens(emptySet())).isFalse()
+        assertThat(post(comment = "cp").matchesFilterTokens(emptySet())).isTrue()
+        assertThat(board(id = "cp").matchesFilterTokens(emptySet())).isTrue()
+        assertThat(post(comment = "gore").matchesFilterTokens(emptySet())).isFalse()
     }
 
     private fun board(

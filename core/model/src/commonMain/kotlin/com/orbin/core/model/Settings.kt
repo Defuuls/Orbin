@@ -228,7 +228,6 @@ data class AppSettings(
     val autoScrollToLastSeen: Boolean = true,
     val showStickyThreads: Boolean = true,
     val collectionNewestFirst: Boolean = true,
-    val coverNsfwMedia: Boolean = false,
     val historySessionOnly: Boolean = false,
     val privateSavedFiles: Boolean = false,
     val askBeforePhotos: Boolean = false,
@@ -236,8 +235,6 @@ data class AppSettings(
     val fullscreenAutoAdvance: Boolean = false,
     val hiddenThreadPatterns: List<String> = emptyList(),
     val postFilterRules: List<PostFilterRule> = emptyList(),
-    /** Spoiler-covers the media of posts labelled as violent; see [ViolentMediaCover]. On by default. */
-    val coverViolentMedia: Boolean = true,
     /**
      * Whether the all-media wall follows its catalog sweep with a slow pass through every thread
      * it found, pulling in the media attached to replies.

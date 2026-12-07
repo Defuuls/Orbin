@@ -23,7 +23,6 @@ class SetupWizardTest {
     @Test
     fun multiStepSetupNavigatesFromSplashToBoardsAndPersistsChoices() {
         var selectedTheme = SetupThemeOption.SYSTEM
-        var coverViolent = true
         var started = false
 
         compose.setContent {
@@ -40,9 +39,7 @@ class SetupWizardTest {
                     setupWizard =
                         OnboardingSetupConfig(
                             theme = selectedTheme,
-                            coverViolentMedia = coverViolent,
                             onThemeChange = { selectedTheme = it },
-                            onCoverViolentMediaChange = { coverViolent = it },
                         ),
                 )
             }
@@ -57,11 +54,10 @@ class SetupWizardTest {
         compose.runOnIdle { assertEquals(SetupThemeOption.AMOLED, selectedTheme) }
         compose.onNodeWithText("Continue").performClick()
 
-        // Step 3: Privacy & content
-        compose.onNodeWithText("Privacy & content").assertExists()
+        // Step 3: Privacy. Orbin adds no content covers or NSFW hiding, so there is nothing to set.
+        compose.onNodeWithText("Privacy").assertExists()
         compose.onNodeWithText("Hide adult (NSFW) boards").assertDoesNotExist()
-        compose.onNodeWithText("Cover violent media").performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(false, coverViolent) }
+        compose.onNodeWithText("Cover violent media").assertDoesNotExist()
         compose.onNodeWithText("Continue").performClick()
 
         // Step 4: Follow boards

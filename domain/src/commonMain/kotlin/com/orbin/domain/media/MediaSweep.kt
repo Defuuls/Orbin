@@ -70,13 +70,11 @@ data class BoardSweep(
  */
 data class ScanSettings(
     val hiddenTokens: Set<String>,
-    val coverViolentMedia: Boolean = true,
 ) {
     // Reader tags are gone, so only the permanent filter applies.
-    constructor(settings: AppSettings) : this(
-        hiddenTokens = emptySet(),
-        coverViolentMedia = settings.coverViolentMedia,
-    )
+    constructor(
+        @Suppress("UNUSED_PARAMETER") settings: AppSettings,
+    ) : this(hiddenTokens = emptySet())
 }
 
 /** The boards a sweep should visit: the reader's board filters, applied as the feed applies them. */

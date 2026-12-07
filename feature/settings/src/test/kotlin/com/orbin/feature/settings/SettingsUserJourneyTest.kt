@@ -73,7 +73,6 @@ class SettingsUserJourneyTest {
     fun everyToggleFlipsOnAndBackOff() {
         launch()
 
-        toggle("Cover violent media") { coverViolentMedia }
         toggle("AMOLED black") { amoled }
         toggle("App lock") { biometricLockEnabled }
     }
@@ -195,6 +194,8 @@ class SettingsUserJourneyTest {
         launch()
 
         listOf(
+            "Cover violent media",
+            "Cover NSFW media until opened",
             "Color scheme",
             "Color theme",
             "Catalog columns",
@@ -208,7 +209,6 @@ class SettingsUserJourneyTest {
             composeRule.onNodeWithText(it).assertDoesNotExist()
         }
         listOf(
-            "Cover violent media",
             "Open comments from chat button",
             "Theme",
             "AMOLED black",

@@ -83,7 +83,6 @@ class BoardViewModel
                 .map {
                     CatalogPresentationSettings(
                         hiddenTokens = emptySet(),
-                        includeHarsh = false,
                         mediaFilter = MediaFilter.ALL,
                         mediaScroll = false,
                         hiddenThreadPatterns = it.hiddenThreadPatterns,
@@ -142,13 +141,8 @@ class BoardViewModel
             catalogVisible.value = visible
         }
 
-        private val mediaCoverPolicy: Flow<Pair<Boolean, Boolean>> =
-            settingsRepository.settings
-                .map { it.coverViolentMedia to it.coverNsfwMedia }
-                .distinctUntilChanged()
-
         val catalog: Flow<PagingData<CatalogThread>> =
-            combine(catalogSort, mediaCoverPolicy) { sort, _ -> sort }
+            catalogSort
                 .flatMapLatest { current ->
                     _catalogRefreshFailure.value = null
                     catalogRepository.catalogStreamWhileVisible(provider, board, current, catalogVisible) {
@@ -286,7 +280,6 @@ class BoardViewModel
 
 internal data class CatalogPresentationSettings(
     val hiddenTokens: Set<String>,
-    val includeHarsh: Boolean,
     val mediaFilter: MediaFilter,
     val mediaScroll: Boolean,
     val hiddenThreadPatterns: List<String> = emptyList(),
@@ -333,7 +326,7 @@ internal fun Flow<PagingData<CatalogThread>>.presentedBy(
             .filter { thread ->
                 withContext(Dispatchers.Default) {
                     (presentation.showStickyThreads || !thread.stats.isSticky) &&
-                        !thread.matchesFilterTokens(presentation.hiddenTokens, presentation.includeHarsh) &&
+                        !thread.matchesFilterTokens(presentation.hiddenTokens) &&
                         (presentation.hiddenThreadPatterns.isEmpty() || !filters.hidesThread(thread))
                 }
             }.map { thread ->

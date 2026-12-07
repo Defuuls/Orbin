@@ -49,10 +49,10 @@ class NextSettingsListTest {
     fun togglingARowWritesItThrough() {
         setContent()
 
-        scrollTo("Cover violent media").performClick()
+        scrollTo("AMOLED black").performClick()
         composeTestRule.waitForIdle()
 
-        assertThat(repository.current.coverViolentMedia).isFalse()
+        assertThat(repository.current.amoled).isTrue()
     }
 
     /** Brings a row into composition — in a lazy list an off-screen row is not there to be found. */

@@ -38,7 +38,6 @@ class SettingsRowsTest {
                 "catalogMode",
                 "sharpPreviews",
                 "accentTheme",
-                "coverViolent",
                 "biometric",
                 "screenPrivacy",
                 "openLinksInApp",
@@ -46,7 +45,6 @@ class SettingsRowsTest {
                 "strictDns",
                 "saveSearchHistory",
                 "saveBrowsingHistory",
-                "coverNsfwMedia",
                 "historySessionOnly",
                 "privateSavedFiles",
                 "askBeforePhotos",
@@ -177,9 +175,8 @@ class SettingsRowsTest {
                 imageCacheCleared = false,
             ).flatMap { it.second }.associateBy { it.id }
 
-        assertTrue(rows.keys.none { "nsfw" in it.lowercase() && it != "coverNsfwMedia" })
-        // On by default, as on Android.
-        assertEquals(ON_LABEL, rows.getValue(SettingIds.COVER_VIOLENT).value)
+        // Orbin adds no content covers or NSFW hiding, so no such row exists.
+        assertTrue(rows.keys.none { "nsfw" in it.lowercase() || "cover" in it.lowercase() })
         val theme = rows.getValue(SettingIds.THEME)
         assertEquals(SettingKind.CHOICE, theme.kind)
         assertEquals(listOf("System", "Light", "Dark"), theme.options)
@@ -220,17 +217,6 @@ class SettingsRowsTest {
         assertEquals(listOf("List", "Grid", "Card"), catalog.options)
         assertEquals("Grid", catalog.value)
         assertEquals(1, catalog.selected)
-    }
-
-    @Test
-    fun theViolentMediaCoverCanBeTurnedOff() {
-        val row =
-            settingsGroups(AppSettings(coverViolentMedia = false), clearArmed = false, imageCacheCleared = false)
-                .flatMap { it.second }
-                .single { it.id == SettingIds.COVER_VIOLENT }
-        assertEquals(OFF_LABEL, row.value)
-        assertEquals(SettingKind.TOGGLE, row.kind)
-        assertEquals(false, row.checked)
     }
 
     @Test

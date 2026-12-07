@@ -7,7 +7,6 @@
     <string name="settings_section_updates">Updates</string>
 
     <!-- Preferences -->
-    <string name="settings_cover_violent">Cover violent media</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_catalog_view">Catalog view</string>
     <string name="settings_sharp_previews">Sharp previews</string>
@@ -61,7 +60,6 @@
     <string name="settings_backup_restored">Restored %1$d boards, %2$d bookmarks and %3$d saved searches</string>
     <string name="settings_backup_restored_skipped">Restored %1$d boards, %2$d bookmarks and %3$d saved searches (skipped %4$d from a provider this build doesn\'t support)</string>
     <string name="settings_accent_theme">Accent color</string>
-    <string name="settings_cover_nsfw">Cover NSFW media until opened</string>
     <string name="settings_private_files">Keep new saved files in Orbin</string>
     <string name="settings_private_files_hint">New saves stay in private app storage. Existing public files stay where they are.</string>
     <string name="settings_ask_photos">Ask before public media saves</string>

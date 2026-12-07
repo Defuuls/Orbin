@@ -83,10 +83,6 @@ class SettingsStore(
         edit { it[Keys.showStickyThreads] = value }
     }
 
-    override suspend fun setCoverNsfwMedia(value: Boolean) {
-        edit { it[Keys.coverNsfwMedia] = value }
-    }
-
     override suspend fun setHistorySessionOnly(value: Boolean) {
         edit { it[Keys.historySessionOnly] = value }
     }
@@ -123,10 +119,6 @@ class SettingsStore(
             val updated = preferences.playbackPreferences().withSettings(scope, settings)
             preferences[Keys.playback] = playbackJson.encodeToString(updated)
         }
-    }
-
-    override suspend fun setCoverViolentMedia(enabled: Boolean) {
-        edit { it[Keys.coverViolentMedia] = enabled }
     }
 
     override suspend fun setDeepMediaScan(enabled: Boolean) {
@@ -346,7 +338,6 @@ class SettingsStore(
             autoScrollToLastSeen = this[Keys.autoScrollToLastSeen] ?: true,
             showStickyThreads = this[Keys.showStickyThreads] ?: true,
             collectionNewestFirst = this[Keys.collectionNewestFirst] ?: true,
-            coverNsfwMedia = this[Keys.coverNsfwMedia] ?: false,
             historySessionOnly = this[Keys.historySessionOnly] ?: false,
             privateSavedFiles = this[Keys.privateSavedFiles] ?: false,
             askBeforePhotos = this[Keys.askBeforePhotos] ?: false,
@@ -355,7 +346,6 @@ class SettingsStore(
             hiddenThreadPatterns = hiddenThreadPatterns(),
             postFilterRules = postFilterRules(),
             playbackPreferences = playbackPreferences(),
-            coverViolentMedia = this[Keys.coverViolentMedia] ?: true,
             deepMediaScan = this[Keys.deepMediaScan] ?: false,
             openThreadComments = this[Keys.openThreadComments] ?: false,
             themeMode = AppThemeMode.entries.firstOrNull { it.name == this[Keys.themeMode] } ?: AppThemeMode.SYSTEM,
@@ -476,7 +466,6 @@ class SettingsStore(
         val autoScrollToLastSeen = booleanPreferencesKey("auto_scroll_to_last_seen")
         val collectionNewestFirst = booleanPreferencesKey("collection_newest_first")
         val showStickyThreads = booleanPreferencesKey("show_sticky_threads")
-        val coverNsfwMedia = booleanPreferencesKey("cover_nsfw_media")
         val historySessionOnly = booleanPreferencesKey("history_session_only")
         val privateSavedFiles = booleanPreferencesKey("private_saved_files")
         val askBeforePhotos = booleanPreferencesKey("ask_before_photos")
@@ -485,7 +474,6 @@ class SettingsStore(
         val hiddenThreadPatterns = stringPreferencesKey("hidden_thread_patterns")
         val postFilterRules = stringPreferencesKey("post_filter_rules")
         val playback = stringPreferencesKey("playback_preferences")
-        val coverViolentMedia = booleanPreferencesKey("cover_violent_media")
         val deepMediaScan = booleanPreferencesKey("deep_media_scan")
         val openThreadComments = booleanPreferencesKey("open_thread_comments")
         val themeMode = stringPreferencesKey("theme_mode")

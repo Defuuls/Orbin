@@ -145,8 +145,6 @@ fun NextFeedScreen(
             mode,
             providerFilter,
             localQuery,
-            settings.coverViolentMedia,
-            settings.coverNsfwMedia,
             favoritesOnly,
             settings.hiddenThreadPatterns,
             settings.showStickyThreads,
@@ -155,9 +153,7 @@ fun NextFeedScreen(
         (uiState as? SubscribedFeedUiState.Success)?.takeIf {
             it.mode == mode &&
                 it.providerFilter == providerFilter &&
-                it.favoritesOnly == favoritesOnly &&
-                it.coverViolentMedia == settings.coverViolentMedia &&
-                it.coverNsfwMedia == settings.coverNsfwMedia
+                it.favoritesOnly == favoritesOnly
         }
     var mapped by remember { mutableStateOf<MappedFeed?>(null) }
     LaunchedEffect(state?.boards, visited, presentationScope) {
@@ -468,8 +464,6 @@ private data class FeedPresentationScope(
     val mode: HomeFeedMode,
     val source: String?,
     val query: String,
-    val coverViolent: Boolean,
-    val coverNsfw: Boolean = false,
     val favoritesOnly: Boolean = false,
     val hiddenThreadPatterns: List<String> = emptyList(),
     val showStickyThreads: Boolean = true,

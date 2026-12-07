@@ -27,7 +27,7 @@ Reviewed section by section (architecture, code, tests, performance) and approve
 | C3 | One state model: `ScreenState<T>` = `Loading`, `Content(data, refreshing, partialFailures)`, `Empty(reason)` or `Failed(UiError)`. One `UiError` maps `DataError` and `BrowserFailureCause` to user copy in resources, including the encrypted-DNS hint. Shared `LoadingState`, `EmptyState` and `ErrorState(retry)` components. No screen is ever blank without a reason. |
 | C4 | Neutral names in new code (`FeedScreen`, `ThreadViewModel`; no `Sync*`, `Apollo*`, `Next*` or `Native*`). Stored setting keys keep their strings. Docs change in the same PR as the code (PR template rule). Old stacks are deleted in Phase 4 against a checklist. |
 | T1 | ViewModel tests live in `:presentation` `commonTest` and run on the JVM and the iOS simulator. Every intent and state transition has a test, using fakes from `core:testing`. No coverage plugin; the test-per-intent rule is the gate. |
-| T2 | Roborazzi screenshots of every `:ui` screen at phone, tablet and foldable sizes, in light, dark and AMOLED, and at the largest font. Realistic fixtures: wide, tall and missing images; covered and spoiler media; videos; very long titles; empty, failed and partial loads. Compose interaction tests for tap-to-play, swipes, the cover reveal, back navigation, and the immersive scroll's vertical and horizontal paging, autoplay rules and cover. A small XCUITest renders the same fixtures on iOS. |
+| T2 | Roborazzi screenshots of every `:ui` screen at phone, tablet and foldable sizes, in light, dark and AMOLED, and at the largest font. Realistic fixtures: wide, tall and missing images; spoiler media; videos; very long titles; empty, failed and partial loads. Compose interaction tests for tap-to-play, swipes, the spoiler reveal, back navigation, and the immersive scroll's vertical and horizontal paging, autoplay rules and spoilers. A small XCUITest renders the same fixtures on iOS. |
 | T3 | Determinism: test dispatchers and fake clocks; event-based waits instead of timeouts; UI assertions only on bundled fixtures (the live first-run test smoke-checks and skips on an outage). Flaky tests are fixed, never skipped or retried. |
 | T4 | Characterization first: before a screen migrates, its existing behaviour tests (feature ViewModel and iOS host tests) are ported to the new ViewModel and pass. The PR template's migration checklist covers behaviours listed, tests ported, both apps on the new screen behind the flag, and screenshots reviewed. |
 | P1 | Performance budgets, measured on an iPhone with ProMotion, an iPad and a mid-range Android phone: at least 99% of frames on time while scrolling (at 120 Hz where supported); cold start to the first shell under 1.5 s; memory on a 1,000-reply thread under 300 MB; in the immersive card scroll, the next video starts within 300 ms of a swipe on Wi-Fi and memory stays flat across 100 swipes. Phase 0 proves them before any migration. |
@@ -86,10 +86,10 @@ layouts of every feed (Home, a board, All, search results, Library).
   images and GIFs, and only when the reader turns that on.
 - **Actions** from the overlay and the same swipe and long-press menus as other layouts: open the
   thread, watch, save, share, hide, save the file.
-- **Orbin's rules apply unchanged:** covered media (spoiler, violent, NSFW cover) shows the cover
-  until revealed and never autoplays; Strict DNS and the system-player policy decide how video
-  plays; the permanent filter and the reader's filters decide what appears; text-only threads
-  show as a full-screen text card.
+- **Orbin's rules apply unchanged:** a poster's spoiler shows the cover until revealed and never
+  autoplays; Strict DNS and the system-player policy decide how video plays; the child-abuse
+  filter and the reader's filters decide what appears; text-only threads show as a full-screen
+  text card.
 - **Built from existing parts:** the feed's `ScreenState` and paging from the Feed ViewModel, the
   media viewer's player and `MediaImage` from `:platform` and `:ui`, and one active player from the
   reuse pool. Only the current item and one item each side are loaded or decoded; data saver and
@@ -154,8 +154,8 @@ a row is open.
 - Today: every `AppSettings` field reachable exactly once (C1); theme (system, light, dark),
   AMOLED, accent; catalog view; sharp previews; App lock and privacy screen; encrypted DNS
   provider and Strict DNS; open links in the app; history and search history switches;
-  session-only history; private saved files; ask before Photos; cover violent media and cover NSFW
-  media; hide NSFW in recents (Android); playback per scope (autoplay, start muted, loop,
+  session-only history; private saved files; ask before Photos; hide NSFW in recents (Android);
+  playback per scope (autoplay, start muted, loop,
   inherit and reset); backup export and import; iCloud and device sync; clear activity, media
   cache and image cache; release notes; update check; app icon, splash and launch screen from
   the new icon.
@@ -173,12 +173,13 @@ a row is open.
 
 Rules settled in recent fixes. Each gets a ViewModel or UI test in the screen that owns it.
 
-- **No NSFW hiding.** It was removed on purpose; the redesign doesn't bring it back. Cover NSFW media
-  stays as an option.
-- **Covers:** spoiler, violent and NSFW covers apply to thumbnails in every layout, to search
-  results (no thumbnail) and to the viewer; covered media never requests its image and never
-  autoplays. The violent cover reads text only (subject, comment, file name) with whole-word
-  labels; bare ambiguous words stay out.
+- **Uncensored.** No NSFW hiding and no app covers (violent or NSFW): both were removed on
+  purpose and the redesign doesn't bring them back. Media shows as the site serves it.
+- **Spoilers:** a poster's own spoiler covers the file in every layout, in search results (no
+  thumbnail) and in the viewer; covered media never requests its image and never autoplays.
+- **Child-abuse filter:** the one filter that cannot be turned off. It reads text only (subject,
+  comment, poster name, file name, board metadata) with whole-word terms, and applies to every
+  surface, saves and downloads included.
 - **Layout:** thumbnails size their box before the image (no card wider than its column), on every
   layout and window class.
 - **Tap targets:** the whole visible thumbnail is the tap target; on Android the inline and

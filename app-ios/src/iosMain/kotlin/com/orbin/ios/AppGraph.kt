@@ -7,12 +7,9 @@ import com.orbin.data.settings.LegacySyncCleanup
 import com.orbin.data.settings.LegacyThemeMigration
 import com.orbin.graph.createSharedGraph
 import com.orbin.network.NetworkConfig
-import com.orbin.provider.api.NsfwMediaCoverProvider
-import com.orbin.provider.api.ViolentMediaCoverProvider
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSBundle
@@ -149,15 +146,10 @@ internal object AppGraph {
     val downloadDao = database.downloadDao()
 
     /**
-     * The sites, with the same violent-media cover Android applies, following the same setting.
-     * Under the native UI tests' launch flag they answer from the bundled fixture instead.
+     * The sites, passed through as they serve their media. Under the native UI tests' launch flag
+     * they answer from the bundled fixture instead.
      */
-    val providers =
-        boardSources(shared.providers.toList(), bundledDirectoryLaunch).map { provider ->
-            NsfwMediaCoverProvider(
-                ViolentMediaCoverProvider(provider) { settingsStore.settings.first().coverViolentMedia },
-            ) { settingsStore.settings.first().coverNsfwMedia }
-        }
+    val providers = boardSources(shared.providers.toList(), bundledDirectoryLaunch)
 
     /** Posts new replies on watched threads, and asks to once the reader first watches one. */
     val notifier = IosThreadNotifier()

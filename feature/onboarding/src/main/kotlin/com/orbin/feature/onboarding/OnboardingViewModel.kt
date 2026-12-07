@@ -195,12 +195,6 @@ class OnboardingViewModel
             }
         }
 
-        fun setCoverViolentMedia(enabled: Boolean) {
-            viewModelScope.launch {
-                settingsRepository.setCoverViolentMedia(enabled)
-            }
-        }
-
         /** Complete only after the followed boards and both settings writes have reached storage. */
         fun complete() {
             if (pendingWrites > 0 || completing || _setupState.value.completed) return

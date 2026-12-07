@@ -40,7 +40,6 @@ import okio.FileSystem
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The shared app settings over a real DataStore file, on the Android host and on iOS. */
@@ -462,7 +461,7 @@ class SettingsStoreTest {
         runTest {
             val dataStore = backgroundScope.dataStore()
             val store = SettingsStore(dataStore)
-            store.setCoverViolentMedia(false)
+            store.setAmoled(true)
             store.setOpenThreadComments(true)
 
             val restored = SettingsStore(dataStore)
@@ -471,7 +470,7 @@ class SettingsStoreTest {
 
             val reset = SettingsStore(dataStore).settings.first()
             assertEquals(false, reset.openThreadComments)
-            assertFalse(reset.coverViolentMedia)
+            assertTrue(reset.amoled)
         }
 
     @Test
@@ -479,12 +478,10 @@ class SettingsStoreTest {
         runTest {
             val store = SettingsStore(backgroundScope.dataStore())
 
-            store.setCoverNsfwMedia(true)
             store.setThemeMode(AppThemeMode.DARK)
             store.setAmoled(true)
 
             val settings = store.settings.first()
-            assertTrue(settings.coverNsfwMedia)
             assertEquals(AppThemeMode.DARK, settings.themeMode)
             assertTrue(settings.amoled)
         }
@@ -494,12 +491,15 @@ class SettingsStoreTest {
         runTest {
             val dataStore = backgroundScope.dataStore()
             dataStore.edit {
+                it[booleanPreferencesKey("amoled")] = true
+                // Left behind by builds that still had app covers; read and ignored.
                 it[booleanPreferencesKey("cover_nsfw_media")] = true
+                it[booleanPreferencesKey("cover_violent_media")] = true
                 it[stringPreferencesKey("theme_mode")] = "LIGHT"
             }
 
             val settings = SettingsStore(dataStore).settings.first()
-            assertTrue(settings.coverNsfwMedia)
+            assertTrue(settings.amoled)
             assertEquals(AppThemeMode.LIGHT, settings.themeMode)
             assertEquals(CatalogMode.GRID, settings.catalogMode)
         }

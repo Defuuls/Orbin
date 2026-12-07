@@ -22,7 +22,6 @@ import com.orbin.core.model.ThreadMemory
 import com.orbin.core.model.allowsPreload
 import com.orbin.core.model.downloadContext
 import com.orbin.core.model.isPermanentlyFiltered
-import com.orbin.core.model.withViolentMediaCovered
 import com.orbin.domain.repository.DownloadRepository
 import com.orbin.domain.repository.InMemoryThreadMemoryRepository
 import com.orbin.domain.repository.SavedThreadRepository
@@ -293,14 +292,7 @@ class GalleryViewModel
             val thread =
                 when (result) {
                     is OrbinResult.Success -> result.data
-                    is OrbinResult.Failure ->
-                        savedThreadRepository.load(threadKey)?.let { saved ->
-                            if (settings.value.coverViolentMedia) {
-                                saved.withViolentMediaCovered()
-                            } else {
-                                saved
-                            }
-                        }
+                    is OrbinResult.Failure -> savedThreadRepository.load(threadKey)
                 }
             if (thread == null) {
                 return retained ?: GalleryContentState.Error(

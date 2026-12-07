@@ -147,8 +147,6 @@ class FakeSettings : SettingsRepository {
 
     override suspend fun setShowStickyThreads(value: Boolean) = settings.update { it.copy(showStickyThreads = value) }
 
-    override suspend fun setCoverNsfwMedia(value: Boolean) = settings.update { it.copy(coverNsfwMedia = value) }
-
     override suspend fun setHistorySessionOnly(value: Boolean) = settings.update { it.copy(historySessionOnly = value) }
 
     override suspend fun setPrivateSavedFiles(value: Boolean) = settings.update { it.copy(privateSavedFiles = value) }
@@ -178,9 +176,6 @@ class FakeSettings : SettingsRepository {
     ) {
         this.settings.update { it.copy(playbackPreferences = it.playbackPreferences.withSettings(scope, settings)) }
     }
-
-    override suspend fun setCoverViolentMedia(enabled: Boolean) =
-        settings.update { it.copy(coverViolentMedia = enabled) }
 
     override suspend fun setDeepMediaScan(enabled: Boolean) = settings.update { it.copy(deepMediaScan = enabled) }
 

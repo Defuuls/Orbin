@@ -49,9 +49,6 @@ suspend fun SettingsRepository.restorePortableSettings(
     setThreadReadingSettings(restored.threadReading)
     if (!preserveLocalPrivacy) {
         beforeEach()
-        beforeEach()
-        setCoverViolentMedia(restored.coverViolentMedia)
-        beforeEach()
         setDeepMediaScan(restored.deepMediaScan)
     }
     beforeEach()

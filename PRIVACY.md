@@ -132,9 +132,17 @@ Crash reports stay on the device unless you export them. A report contains the a
 OS version, the device make and model and the error's stack trace. Web addresses are removed, but
 an error message can still name a board or thread, so read a report before sharing it.
 
-## Children
+## Content and children
 
-Orbin is not directed at children and shows content posted publicly by others on third-party sites.
+Orbin is not directed at children. It shows content posted publicly by others on third-party
+sites as those sites serve it: the app adds no covers, blurs or NSFW hiding of its own, so adult,
+violent and disturbing material appears uncovered. Only a poster's own spoiler covers a file
+until you tap it.
+
+One filter cannot be turned off: posts, files and boards whose text or file names match terms for
+child sexual abuse material are never shown, saved or downloaded. It matches words, not images,
+so it is a floor rather than a guarantee. Report such material to the site that hosts it and to
+the authorities (in the US, NCMEC's CyberTipline).
 
 ## Contact
 

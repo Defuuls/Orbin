@@ -36,8 +36,6 @@ interface SettingsRepository {
 
     suspend fun setShowStickyThreads(value: Boolean)
 
-    suspend fun setCoverNsfwMedia(value: Boolean)
-
     suspend fun setHistorySessionOnly(value: Boolean)
 
     suspend fun setPrivateSavedFiles(value: Boolean)
@@ -57,8 +55,6 @@ interface SettingsRepository {
         scope: PlaybackScope,
         settings: PlaybackSettings?,
     )
-
-    suspend fun setCoverViolentMedia(enabled: Boolean)
 
     suspend fun setDeepMediaScan(enabled: Boolean)
 

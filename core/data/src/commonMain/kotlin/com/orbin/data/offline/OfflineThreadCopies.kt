@@ -212,7 +212,13 @@ private data class StoredMedia(
     val bytes: Long,
     val spoiler: Boolean,
     val duration: Long?,
+    /**
+     * Legacy: copies saved while the app still added its own covers recorded the poster's original
+     * spoiler here and set [spoiler] for the app cover. Reading folds it back, so an old copy shows
+     * exactly what the poster chose. New copies never write it.
+     */
     val sourceSpoiler: Boolean? = null,
+    /** Legacy: the app cover reasons of older copies. Read and ignored. */
     val coverReasons: Set<String> = emptySet(),
 ) {
     fun domain(): MediaAttachment =
@@ -228,10 +234,8 @@ private data class StoredMedia(
             thumbnailWidth,
             thumbnailHeight,
             bytes,
-            spoiler,
+            sourceSpoiler ?: spoiler,
             duration,
-            sourceIsSpoiler = sourceSpoiler,
-            appCoverReasons = coverReasons,
         )
 }
 
@@ -270,8 +274,6 @@ private fun Thread.stored(): StoredThread =
                         file.sizeBytes,
                         file.isSpoiler,
                         file.durationMs,
-                        file.sourceIsSpoiler,
-                        file.appCoverReasons,
                     )
                 },
                 post.repliesTo.map { it.value },

@@ -508,7 +508,7 @@ class ProposalScreenshotTest {
                 ),
             "Privacy and safety" to
                 listOf(
-                    SettingItem("coverViolent", "Cover violent media", "On", checked = true),
+                    SettingItem("screenPrivacy", "Privacy shield", "On", checked = true),
                     SettingItem("biometric", "App lock", "Off", checked = false),
                 ),
             "Data and storage" to

@@ -91,7 +91,6 @@ internal fun settingsSectionId(id: String): String =
         "cardAutoplay", "peekMediaOnLongPress", "sharpPreviews",
         "preloadThumbnails", "preloadImages", "preloadClips", "dataSavingMode",
         -> "media"
-        "coverViolent", "coverNsfwMedia",
         "hiddenThreadPatterns", "postFilterRules",
         "showImagePosts", "showGifPosts", "showAlbumPosts", "showVideoPosts", "showTextPosts",
         -> "hidden"

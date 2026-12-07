@@ -180,8 +180,6 @@ class SettingsViewModel
 
         fun setOpenThreadComments(enabled: Boolean) = update { repository.setOpenThreadComments(enabled) }
 
-        fun setCoverViolentMedia(enabled: Boolean) = update { repository.setCoverViolentMedia(enabled) }
-
         fun setFeedColumns(
             formFactor: FormFactor,
             columns: Int,
@@ -235,8 +233,6 @@ class SettingsViewModel
                     )
             }
         }
-
-        fun setCoverNsfwMedia(enabled: Boolean) = update { repository.setCoverNsfwMedia(enabled) }
 
         fun setHistorySessionOnly(enabled: Boolean) = update { repository.setHistorySessionOnly(enabled) }
 

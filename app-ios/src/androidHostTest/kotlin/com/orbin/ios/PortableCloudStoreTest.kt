@@ -147,7 +147,6 @@ class PortableCloudStoreTest {
             val fixture = Fixture(backgroundScope)
             fixture.settings.setHistorySessionOnly(true)
             fixture.settings.setSaveBrowsingHistory(false)
-            fixture.settings.setCoverViolentMedia(true)
             fixture.settings.setDeepMediaScan(true)
             val first = fixture.store.snapshot().single { it.id.startsWith("preferences/") }
             val remotePrefs =
@@ -155,7 +154,6 @@ class PortableCloudStoreTest {
                     historySessionOnly = false,
                     saveBrowsingHistory = true,
                     accentTheme = AccentTheme.TEAL,
-                    coverViolentMedia = false,
                     deepMediaScan = false,
                 )
             fixture.store.apply(
@@ -163,7 +161,6 @@ class PortableCloudStoreTest {
             )
             assertTrue(fixture.settings.settings.value.historySessionOnly)
             assertFalse(fixture.settings.settings.value.saveBrowsingHistory)
-            assertTrue(fixture.settings.settings.value.coverViolentMedia)
             assertTrue(fixture.settings.settings.value.deepMediaScan)
             assertEquals(AccentTheme.TEAL, fixture.settings.settings.value.accentTheme)
         }

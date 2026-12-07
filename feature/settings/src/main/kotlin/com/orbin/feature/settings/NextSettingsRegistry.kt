@@ -392,14 +392,6 @@ internal class Rows(
     ) = buildList {
         add(
             toggle(
-                "coverNsfwMedia",
-                strings.get(R.string.settings_cover_nsfw),
-                settings.coverNsfwMedia,
-                vm::setCoverNsfwMedia,
-            ),
-        )
-        add(
-            toggle(
                 "privateSavedFiles",
                 strings.get(R.string.settings_private_files),
                 settings.privateSavedFiles,
@@ -653,12 +645,6 @@ internal class Rows(
         vm: SettingsViewModel,
         checkUpdatesOnLaunch: Boolean,
     ) = listOfNotNull(
-        toggle(
-            "coverViolent",
-            strings.get(R.string.settings_cover_violent),
-            settings.coverViolentMedia,
-            vm::setCoverViolentMedia,
-        ),
         choice(
             "themeMode",
             strings.get(R.string.settings_theme),

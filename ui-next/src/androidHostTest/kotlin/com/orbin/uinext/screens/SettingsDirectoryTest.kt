@@ -365,7 +365,6 @@ class SettingsDirectoryTest {
                     SettingItem("preloadNextClip", "Preload next clip", "On"),
                     SettingItem("inheritPlayback", "Use inherited playback", "On"),
                     SettingItem("resetPlayback", "Reset playback", "Reset", SettingKind.ACTION),
-                    SettingItem("coverViolent", "Cover violent media", "On"),
                     SettingItem("biometric", "App lock", "Off"),
                     SettingItem("screenPrivacy", "Privacy shield", "On"),
                     SettingItem("dohProvider", "DNS provider", "System", SettingKind.INFO),
