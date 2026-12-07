@@ -16,6 +16,10 @@ cache** empty those caches. Followed boards, bookmarks, watched threads, saved t
 and settings are removed one at a time where they are listed, or all at once by uninstalling the
 app.
 
+The list of sites you add yourself (Settings > Your sites) stays on the device. It is not part of
+backup exports or iCloud sync, so a restored or second device starts without them. Removing a site
+keeps its bookmarks and history; they open again if you add the site back.
+
 How that data is protected depends on the platform:
 
 - **Android.** The database is encrypted with SQLCipher and settings with an encrypted DataStore,
@@ -54,6 +58,7 @@ below.
 | --- | --- | --- |
 | `boards.4chan.org`, `a.4cdn.org`, `i.4cdn.org` | Browsing 4chan | Your IP address and the board, thread or file requested |
 | `bbw-chan.link` | Browsing BBWChan | The same |
+| A site you add in Settings > Your sites | When you add it, and whenever you browse it | Your IP address and the board, thread or file requested; see below |
 | `find.4chan.org` | Using "All of 4chan" search | Your IP address and your search text; see below |
 | `cloudflare-dns.com`, `dns.google`, `doh.opendns.com`, `dns.nextdns.io` | Looking up site names; only the resolver you chose | The site names looked up |
 | `api.github.com`, `github.com` | Android only: checking for and downloading updates | Your IP address and the request |
@@ -65,6 +70,13 @@ below.
   Cookies those sites set are kept in memory on both platforms, for the life of the process. At
   each launch iOS also deletes any cookies an earlier version, or the system's video player,
   stored on disk.
+- **Sites you add.** Orbin chooses no sites for you beyond the ones in the table. A site you add
+  in Settings > Your sites is contacted only after you type its address. To find out how to read
+  it, Orbin asks it for at most two board lists (`/boards.json` and `/boards.js?json=1`), over
+  HTTPS, for no more than 15 seconds and 2 MB, and follows no redirect to another site. After that
+  the site receives the same requests as any board you browse, under its own privacy policy. Only
+  `https` addresses with a public site name are accepted: IP addresses, `localhost`, local and
+  private names, and `.onion` addresses are refused.
 - **"All of 4chan" search.** This search loads `find.4chan.org` in a system web view, because the
   site requires a browser check. That page, and the verification service it embeds (Cloudflare),
   load as they would in a browser: with the web view's own identification rather than Orbin's,

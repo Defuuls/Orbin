@@ -58,6 +58,11 @@ These are deliberate trade-offs, stated so nobody has to discover them.
   App lock on, and can be sized to zero.
 - **iOS saved files are visible in the Files app** if "Keep new saved files in Orbin" is turned
   off. It is on by default, as on Android.
+- **Sites you add are checked by name, not by address.** Orbin refuses IP addresses, local and
+  private names and `.onion` addresses when a site is added, and talks to added sites over HTTPS
+  only. It does not check what address a name resolves to, so a public name that points at a
+  private network address is not caught; HTTPS certificate checks still apply. Detection reads at
+  most 2 MB per answer for at most 15 seconds and does not follow redirects to another host.
 - **iOS bundles a prebuilt FFmpeg** to convert WebM for Photos. It is pinned by checksum, limited
   to WebM's container and codecs, and reviewed on the schedule in
   `iosApp/Packages/OrbinFFmpegNative/README.md`.
