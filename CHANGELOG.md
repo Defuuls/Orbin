@@ -6,6 +6,22 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [242-Aurichalcite] - 2026-12-07
+
+### Changed
+- iOS/iPadOS: routed all WebM and remote video playback through AppGraph.client (with Referer, User-Agent, cookies, and encrypted DNS) into OrbinMediaConverter and native AVPlayer instead of WKWebView or raw AVPlayer network requests.
+- Cleanup: removed 83 files and over 6,800 lines of dead code, unused Android XML resources, and stale Gradle dependencies across Android, iOS, core, and ui-next (#1070).
+- Performance: enabled SQLite WAL mode and incremental vacuum for the media cache, bounded image prefetching, added Compose pager keys/contentTypes, and moved SwiftUI/KMP startup, mapping, and image decoding work off the main thread (#1071).
+
+### Security
+- iOS: made AppLockGate fail closed on Invalidated/Failed, synchronized the background privacy overlay to eliminate the app-switcher snapshot race, excluded media exports from iCloud backups with pre-configured file protection, enforced LinkPolicy sanitization and Ktor redirect policy validation, and gated media prefetching behind spoiler covers (#1072).
+- Android: replaced CipherInputStream/CipherOutputStream with explicit AES-GCM tag verification and header AAD binding, added mid-stream byte caps in DownloadFetcher and VideoServer, enabled FLAG_SECURE from the first frame, sanitized backup/update snackbar errors, extended diagnostics redaction, and validated provider mapper IDs and filenames (#1072).
+
+### Fixed
+- iOS: fixed media viewer transport controls, WebM pause/seek, Slider scrubbing, gesture latching, inline text spoilers, collapsed branch labels, Home-Screen Quick Actions, and library refresh callbacks (#1068, #1069).
+- Android: synced VideoPlayer controls with GalleryScreen chrome, populated durationMs when autoPlay is disabled, propagated upstream HTTP 429 through VideoServer, scoped SavedMediaLibrary dialog fullscreen flags, preserved extensions on long filenames, persisted violent-media cover state, and disambiguated AllMediaItem grid keys (#1072).
+
+
 ## [241-Augite] - 2026-12-06
 
 ### Changed
@@ -3595,7 +3611,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v241-Augite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v242-Aurichalcite...HEAD
+[242-Aurichalcite]: https://github.com/Defuuls/Orbin/compare/v241-Augite...v242-Aurichalcite
 [241-Augite]: https://github.com/Defuuls/Orbin/compare/v240-Atacamite...v241-Augite
 [240-Atacamite]: https://github.com/Defuuls/Orbin/compare/v239-Astrophyllite...v240-Atacamite
 [239-Astrophyllite]: https://github.com/Defuuls/Orbin/compare/v238-Arsenopyrite...v239-Astrophyllite
