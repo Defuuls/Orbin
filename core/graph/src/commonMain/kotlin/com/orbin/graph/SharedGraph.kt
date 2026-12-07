@@ -19,6 +19,7 @@ import com.orbin.data.repository.UpdateRepositoryImpl
 import com.orbin.data.settings.BoardPreferencesStore
 import com.orbin.data.settings.SettingsRepositoryImpl
 import com.orbin.data.settings.SettingsStore
+import com.orbin.data.settings.UserSitesStore
 import com.orbin.data.whatsnew.WhatsNewStore
 import com.orbin.domain.repository.BoardPreferencesRepository
 import com.orbin.domain.repository.BoardRepository
@@ -35,14 +36,18 @@ import com.orbin.domain.repository.SettingsRepository
 import com.orbin.domain.repository.ThreadMemoryRepository
 import com.orbin.domain.repository.ThreadRepository
 import com.orbin.domain.repository.UpdateRepository
+import com.orbin.domain.repository.UserSiteRepository
 import com.orbin.domain.usecase.BuildReplyGraphUseCase
+import com.orbin.provider.api.EngineKind
 import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.InMemoryProviderDiagnostics
 import com.orbin.provider.api.ProviderDiagnostics
 import com.orbin.provider.api.ProviderRegistry
+import com.orbin.provider.api.UserSite
 import com.orbin.provider.lynxchan.LynxChanProvider
 import com.orbin.provider.lynxchan.LynxChanSite
 import com.orbin.provider.lynxchan.api.KtorLynxChanApi
+import com.orbin.provider.vichan.MediaUrlStyle
 import com.orbin.provider.vichan.VichanProvider
 import com.orbin.provider.vichan.VichanSite
 import com.orbin.provider.vichan.api.KtorVichanApi
@@ -90,6 +95,7 @@ val OrbinJson: Json =
  */
 @AppScope
 @Component
+@Suppress("TooManyFunctions") // One provider function per shared binding, as in Android's SharedGraphModule.
 abstract class SharedGraph(
     @get:Provides protected val client: HttpClient,
     @get:Provides protected val database: OrbinDatabase,
@@ -124,6 +130,7 @@ abstract class SharedGraph(
     abstract val settings: SettingsRepository
     abstract val boardPreferencesRepository: BoardPreferencesRepository
     abstract val providerRegistry: ProviderRegistry
+    abstract val userSites: UserSiteRepository
     abstract val updates: UpdateRepository
     abstract val whatsNew: WhatsNewStore
     abstract val threadArchive: ThreadArchiver
@@ -174,10 +181,23 @@ abstract class SharedGraph(
 
     @AppScope
     @Provides
+    protected fun userSiteRepository(preferences: DataStore<Preferences>): UserSiteRepository =
+        UserSitesStore(preferences)
+
+    @AppScope
+    @Provides
     protected fun providerRegistry(
         providers: Set<ImageBoardProvider>,
         diagnostics: ProviderDiagnostics,
-    ): ProviderRegistry = ProviderRegistryImpl(providers, diagnostics)
+        userSites: UserSiteRepository,
+        scope: CoroutineScope,
+        client: HttpClient,
+        json: Json,
+        dispatcher: CoroutineDispatcher,
+    ): ProviderRegistry =
+        ProviderRegistryImpl(providers, diagnostics, userSites.sites, scope) { site ->
+            userSiteProvider(site, client, json, dispatcher)
+        }
 
     @AppScope
     @Provides
@@ -319,6 +339,37 @@ fun orbinProviders(
         LynxChanProvider(lynxChan, KtorLynxChanApi(client, lynxChan.apiBaseUrl, json), dispatcher),
     )
 }
+
+/**
+ * The provider for a site the reader added, or null for an engine this build cannot read. Every
+ * URL is the site's own root: the engines serve their JSON and files from the site itself.
+ */
+fun userSiteProvider(
+    site: UserSite,
+    client: HttpClient,
+    json: Json = OrbinJson,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+): ImageBoardProvider? =
+    when (site.engine) {
+        EngineKind.VICHAN -> {
+            val vichan =
+                VichanSite(
+                    providerId = site.id,
+                    displayName = site.displayName,
+                    siteUrl = site.address.url,
+                    apiBaseUrl = site.address.url + "/",
+                    mediaBaseUrl = site.address.url,
+                    thumbBaseUrl = site.address.url,
+                    mediaUrlStyle = MediaUrlStyle.VICHAN,
+                )
+            VichanProvider(vichan, KtorVichanApi(client, vichan.apiBaseUrl, json), dispatcher)
+        }
+        EngineKind.LYNXCHAN -> {
+            val lynxChan = LynxChanSite(site.id, site.displayName, site.address.url)
+            LynxChanProvider(lynxChan, KtorLynxChanApi(client, lynxChan.apiBaseUrl, json), dispatcher)
+        }
+        EngineKind.GENERIC, EngineKind.TINYIB, EngineKind.FOURCHAN, EngineKind.WAKABA -> null
+    }
 
 /** Makes the graph; kotlin-inject generates the `actual` for each target. */
 @KmpComponentCreate

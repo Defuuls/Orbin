@@ -28,6 +28,7 @@ fun ProviderException.toDataError(): DataError =
         is ProviderException.Http -> DataError.Server(code, this)
         is ProviderException.NotFound -> DataError.NotFound(message ?: "Not found", this)
         is ProviderException.Blocked -> DataError.NotFound(ProviderException.Blocked.MESSAGE, this)
+        is ProviderException.UnknownSite -> DataError.NotFound(message ?: "Unknown site", this)
         is ProviderException.Parse -> DataError.Parse(this)
         is ProviderException.RateLimited -> DataError.RateLimited(retryAfterSeconds)
         is ProviderException.Unsupported -> DataError.Unknown(this)

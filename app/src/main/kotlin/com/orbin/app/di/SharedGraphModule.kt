@@ -28,8 +28,8 @@ import com.orbin.graph.SharedGraph
 import com.orbin.graph.createSharedGraph
 import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderDiagnostics
-import com.orbin.provider.api.ProviderException
 import com.orbin.provider.api.ProviderRegistry
+import com.orbin.provider.api.require
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -91,8 +91,8 @@ object SharedGraphModule {
         providers: ProviderRegistry,
     ): BookmarkStatusRefresher =
         BookmarkStatusRefresher(bookmarks, fetch = { key ->
-            val provider = providers.get(key.provider) ?: throw ProviderException.Unsupported("Unknown provider")
-            provider.getThread(key.board, key.thread)
+            // A removed site's bookmark is kept as it is: UnknownSite never marks it deleted.
+            providers.require(key.provider).getThread(key.board, key.thread)
         })
 
     @Provides

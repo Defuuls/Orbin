@@ -52,13 +52,13 @@ class BoardPickerViewModelTest {
 
     private fun registry(): ProviderRegistry =
         object : ProviderRegistry {
-            private val providers =
+            private val sites =
                 listOf(FakeImageBoardProvider("fourchan", "4chan"), FakeImageBoardProvider("bbwchan", "BBWChan"))
 
-            override fun all(): List<ImageBoardProvider> = providers
+            override fun all(): List<ImageBoardProvider> = sites
 
-            override fun get(id: ProviderId): ImageBoardProvider? = providers.firstOrNull { it.metadata.id == id }
+            override fun get(id: ProviderId): ImageBoardProvider? = sites.firstOrNull { it.metadata.id == id }
 
-            override fun default(): ImageBoardProvider = providers.first()
+            override fun default(): ImageBoardProvider = sites.first()
         }
 }

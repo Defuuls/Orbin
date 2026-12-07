@@ -13,6 +13,7 @@ import com.orbin.core.model.ProviderId
 import com.orbin.domain.filter.ContentPolicy
 import com.orbin.domain.repository.CatalogRepository
 import com.orbin.provider.api.ProviderRegistry
+import com.orbin.provider.api.require
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -114,7 +115,7 @@ private class CatalogSession(
     private suspend fun fetchVisible(): List<CatalogThread> {
         if (!visible.value) throw CatalogHidden()
         return withContext(Dispatchers.Default) {
-            val provider = registry.get(request.provider) ?: error("Unknown provider")
+            val provider = registry.require(request.provider)
             ContentPolicy.visibleCatalog(provider.getCatalog(request))
         }
     }

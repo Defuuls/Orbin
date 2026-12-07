@@ -24,7 +24,6 @@ import com.orbin.domain.usecase.ObserveActiveProviderUseCase
 import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderException
 import com.orbin.provider.api.ProviderRegistry
-import com.orbin.provider.api.require
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -85,10 +84,11 @@ class AllMediaViewModel
         /** Set when the wall was opened from a board's catalog: sweep that board alone. */
         private val onlyBoard: String? = savedStateHandle.get<String>("board")
 
-        // A drill-in belongs to its source, even if a different source is selected elsewhere.
+        // A drill-in belongs to its source, even if a different source is selected elsewhere. A source
+        // the reader has since removed falls back to the active one rather than failing to open.
         private val pinnedProvider =
             savedStateHandle.get<String>("provider")?.takeIf(String::isNotBlank)?.let {
-                providerRegistry.require(ProviderId(it))
+                providerRegistry.get(ProviderId(it))
             }
 
         private val activeProvider: StateFlow<ImageBoardProvider> =
