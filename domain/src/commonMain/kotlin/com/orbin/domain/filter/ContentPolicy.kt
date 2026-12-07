@@ -5,6 +5,7 @@ import com.orbin.core.model.CatalogThread
 import com.orbin.core.model.Thread
 import com.orbin.core.model.isPermanentlyFiltered
 import com.orbin.core.model.matchesFilterTokens
+import com.orbin.provider.api.ProviderException
 import kotlinx.collections.immutable.toImmutableList
 
 /**
@@ -27,5 +28,5 @@ object ContentPolicy {
         }
 
     /** What a reader sees in place of a thread the filter catches. */
-    const val BLOCKED_THREAD_MESSAGE = "This thread is caught by the built-in content filter."
+    const val BLOCKED_THREAD_MESSAGE = ProviderException.Blocked.MESSAGE
 }

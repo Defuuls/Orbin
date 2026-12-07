@@ -10,8 +10,9 @@ import com.orbin.provider.api.ProviderRegistry
  * [ProviderRegistry] backed by a set of providers.
  *
  * Every provider is wrapped once at this seam with contract validation and privacy-safe timing
- * diagnostics, so features and repositories get the same behavior without engine-specific
- * instrumentation code. Media is passed through as the site serves it: the app adds no covers.
+ * diagnostics, then with the built-in content filter ([ContentPolicyProvider]), so features and
+ * repositories get the same behavior for every engine. Media is otherwise passed through as the site
+ * serves it: the app adds no covers.
  */
 class ProviderRegistryImpl(
     providers: Set<ImageBoardProvider>,
@@ -19,7 +20,7 @@ class ProviderRegistryImpl(
 ) : ProviderRegistry {
     private val providers: List<ImageBoardProvider> =
         providers
-            .map { InstrumentedImageBoardProvider(it, diagnostics) }
+            .map { ContentPolicyProvider(InstrumentedImageBoardProvider(it, diagnostics)) }
             .sortedBy { it.metadata.displayName }
 
     private val byId: Map<ProviderId, ImageBoardProvider> =

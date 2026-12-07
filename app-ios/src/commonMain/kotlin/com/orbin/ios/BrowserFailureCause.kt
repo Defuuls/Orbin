@@ -59,7 +59,7 @@ internal fun Throwable.readable(): String = message?.takeIf { it.isNotBlank() } 
 internal fun Throwable.browserFailureCause(): BrowserFailureCause =
     when (this) {
         is ProviderException.Network -> BrowserFailureCause.NETWORK
-        is ProviderException.NotFound -> BrowserFailureCause.NOT_FOUND
+        is ProviderException.NotFound, is ProviderException.Blocked -> BrowserFailureCause.NOT_FOUND
         is ProviderException.Http ->
             if (code == HttpStatusCode.NotFound.value) BrowserFailureCause.NOT_FOUND else BrowserFailureCause.SERVER
         is ProviderException.RateLimited -> BrowserFailureCause.SERVER

@@ -34,6 +34,16 @@ sealed class ProviderException(
         cause: Throwable? = null,
     ) : ProviderException(message, cause)
 
+    /**
+     * The thread exists but its opening post is caught by the built-in content filter, so the app
+     * will not show it. Raised by the app's filtering layer, never by an engine.
+     */
+    class Blocked : ProviderException(MESSAGE) {
+        companion object {
+            const val MESSAGE = "This thread is caught by the built-in content filter."
+        }
+    }
+
     /** The provider was asked to do something it does not support. */
     class Unsupported(
         operation: String,
