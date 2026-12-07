@@ -42,6 +42,7 @@ jobs:
 
   measure:
     name: Measure ${{ matrix.case }}
+    # Keep this event list identical to the `if:` on `macrobenchmark` below.
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -159,7 +160,13 @@ jobs:
 
   macrobenchmark:
     name: Macrobenchmark metrics
-    if: always()
+    # Same events as `measure`, which runs only on pull_request and workflow_dispatch. On a push to
+    # main the matrix is skipped on purpose, so this job is skipped too and the run stays green;
+    # without this guard the requirement step below failed every push. `always()` is still needed
+    # for the events that measure: it keeps this job running when a matrix case fails or is
+    # cancelled, so the step below turns that into a red run instead of a silent skip.
+    # Keep this event list identical to the `if:` on `measure` (job-level `if:` cannot read env).
+    if: always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request')
     needs: measure
     runs-on: ubuntu-latest
     timeout-minutes: 10
