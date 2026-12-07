@@ -23,7 +23,11 @@ object GoldenText {
         if (expected != actual) {
             val expectedLines = expected.lines()
             val actualLines = actual.lines()
-            val first = expectedLines.indices.firstOrNull { it >= actualLines.size || expectedLines[it] != actualLines[it] }
+            val first =
+                expectedLines.indices.firstOrNull {
+                    it >= actualLines.size ||
+                        expectedLines[it] != actualLines[it]
+                }
             throw AssertionError(
                 "Output differs from $path at line ${(first ?: expectedLines.size) + 1}:\n" +
                     "expected: ${first?.let(expectedLines::getOrNull)}\n" +

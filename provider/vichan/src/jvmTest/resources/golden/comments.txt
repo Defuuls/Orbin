@@ -83,10 +83,10 @@ IN  <a href="#bottom">jump</a>
 OUT [Link(url=#bottom, children=[Text(text=jump)])]
 
 IN  <a href="./res/1.html">dot relative</a>
-OUT [Link(url=./res/1.html, children=[Text(text=dot relative)])]
+OUT [Text(text=dot relative)]
 
 IN  <a href="?page=2">query relative</a>
-OUT [Link(url=?page=2, children=[Text(text=query relative)])]
+OUT [Text(text=query relative)]
 
 IN  <a href="res/1.html">bare relative</a>
 OUT [Text(text=bare relative)]

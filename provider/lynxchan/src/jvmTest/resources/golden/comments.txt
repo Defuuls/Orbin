@@ -80,7 +80,7 @@ IN  <a href="/tech/res/1.html">thread</a>
 OUT [Link(url=/tech/res/1.html, children=[Text(text=thread)])]
 
 IN  <a href="#bottom">jump</a>
-OUT [Text(text=jump)]
+OUT [Link(url=#bottom, children=[Text(text=jump)])]
 
 IN  <a href="./res/1.html">dot relative</a>
 OUT [Text(text=dot relative)]

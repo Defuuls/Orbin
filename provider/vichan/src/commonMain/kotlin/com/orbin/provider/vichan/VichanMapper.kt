@@ -12,6 +12,7 @@ import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.ThreadStats
+import com.orbin.provider.common.HtmlText
 import com.orbin.provider.vichan.api.VichanBoard
 import com.orbin.provider.vichan.api.VichanBoardsResponse
 import com.orbin.provider.vichan.api.VichanCatalogPage
@@ -36,8 +37,8 @@ class VichanMapper(
         if (!SAFE_BOARD_CODE.matches(dto.board)) return null
         return Board(
             id = BoardId(dto.board),
-            title = VichanCommentParser.decodeEntities(dto.title),
-            description = VichanCommentParser.decodeEntities(dto.metaDescription),
+            title = HtmlText.decodeEntities(dto.title),
+            description = HtmlText.decodeEntities(dto.metaDescription),
             isNsfw = dto.workSafe == 0,
             pageCount = dto.pages,
             bumpLimit = dto.bumpLimit,
@@ -112,11 +113,11 @@ class VichanMapper(
             board = board,
             threadId = threadId,
             isOriginalPost = isOp,
-            subject = dto.sub?.takeIf { it.isNotBlank() }?.let(VichanCommentParser::decodeEntities),
+            subject = dto.sub?.takeIf { it.isNotBlank() }?.let(HtmlText::decodeEntities),
             comment = comment,
             poster =
                 PosterInfo(
-                    name = dto.name?.takeIf { it.isNotBlank() }?.let(VichanCommentParser::decodeEntities),
+                    name = dto.name?.takeIf { it.isNotBlank() }?.let(HtmlText::decodeEntities),
                     tripcode = dto.trip,
                     posterId = dto.id,
                     capcode = dto.capcode,

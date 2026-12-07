@@ -10,6 +10,7 @@ kotlin {
             api(project(":provider:api"))
             api(libs.ktor.client.core)
             api(libs.kotlinx.serialization.json)
+            api(libs.kotlinx.immutable)
             implementation(libs.kotlinx.coroutines.core)
         }
         jvmTest.dependencies {
