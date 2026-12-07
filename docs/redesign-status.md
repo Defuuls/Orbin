@@ -1,5 +1,7 @@
 # Interface redesign: status and handoff
 
+> **Superseded** by [redesign-plan.md](redesign-plan.md): one Compose Multiplatform GUI on Android, iPhone and iPad. Kept for history.
+
 The plan: Android keeps the same interaction model as Sync for Reddit, and iOS keeps the same
 interaction model as Apollo for Reddit. Both apps are discontinued. Gestures, navigation and
 settings layout match them; names, icons, artwork and themes are Orbin's own. Orbin's policies
