@@ -176,12 +176,16 @@ private fun PostRow(
  */
 private const val PREPARE_AHEAD = 2
 
-/** A file on a settled page: its video plays over its thumbnail, anything else shows full size. */
+/**
+ * A file on a settled page: its video plays over its thumbnail, anything else shows full size.
+ * With [prepareVideo] off, a video shows only its thumbnail and nothing is prepared for it.
+ */
 @Composable
 private fun MediaPage(
     media: SpikeMedia,
     active: Boolean,
     host: SpikeHost,
+    prepareVideo: Boolean = true,
 ) {
     Box(modifier = Modifier.fillMaxSize().background(Orbin.colors.ground), contentAlignment = Alignment.Center) {
         SpikeImage(
@@ -191,7 +195,7 @@ private fun MediaPage(
             modifier = Modifier.fillMaxSize(),
             full = true,
         )
-        if (media.isVideo) {
+        if (media.isVideo && prepareVideo) {
             host.video.Content(
                 url = media.url,
                 active = active,
@@ -299,13 +303,18 @@ private fun ImmersivePage(
     Box(modifier = Modifier.fillMaxSize()) {
         HorizontalPager(
             state = pager,
-            // Only the thread on screen prepares its neighbouring files; the threads around it
-            // keep just the file they show, so the number of players stays small.
+            // Only the thread on screen composes its neighbouring files and prepares video; the
+            // threads around it show just a thumbnail, so few players and conversions exist.
             beyondViewportPageCount = if (onScreen) PREPARE_AHEAD else 0,
             key = { files[it].id },
             modifier = Modifier.fillMaxSize(),
         ) { file ->
-            MediaPage(files[file], active = onScreen && file == pager.settledPage, host = host)
+            MediaPage(
+                files[file],
+                active = onScreen && file == pager.settledPage,
+                host = host,
+                prepareVideo = onScreen,
+            )
         }
         Column(
             modifier =

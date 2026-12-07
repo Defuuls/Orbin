@@ -57,6 +57,19 @@ class SpikeAppTest {
     }
 
     @Test
+    fun immersiveScrollPreparesVideoOnlyInTheThreadOnScreen() {
+        launch()
+        composeRule.runOnIdle { state.open(SpikeScreen.Immersive) }
+        composeRule.waitForIdle()
+
+        // Thread 1 is on screen and opens with a video (1000); thread 2, composed next to it,
+        // also opens with one (2000) but must show only its thumbnail.
+        assertThat(video.prepared).contains("https://fixture.invalid/1000/file.mp4")
+        assertThat(video.activated).containsExactly("https://fixture.invalid/1000/file.mp4")
+        assertThat(video.prepared).doesNotContain("https://fixture.invalid/2000/file.mp4")
+    }
+
+    @Test
     fun openingAVideoPlaysOnlyThatOneAndTimesIt() {
         launch()
         composeRule.onNodeWithText("Fixture thread 1").performClick()

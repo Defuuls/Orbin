@@ -20,11 +20,13 @@ import coil3.serviceLoaderEnabled
 import com.orbin.ui.spike.SpikeApp
 import com.orbin.ui.spike.SpikeHost
 import com.orbin.ui.spike.SpikeMetrics
+import com.orbin.ui.spike.SpikePreparationGate
 import com.orbin.ui.spike.SpikeState
 import com.orbin.ui.spike.SpikeVideo
 import com.orbin.ui.spike.spikeLiveSource
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
+import kotlinx.coroutines.awaitCancellation
 import platform.AVFoundation.AVLayerVideoGravityResizeAspect
 import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerLayer
@@ -82,7 +84,12 @@ private fun spikeImageLoader(): ImageLoader {
         .build()
 }
 
-/** AVPlayer in a UIKit island, fed by the app's own playback preparation (WebM is converted). */
+/**
+ * AVPlayer in a UIKit island, fed by the app's own playback preparation (WebM is converted).
+ * Off-screen videos take turns through [preparationGate]; the one on screen never waits.
+ */
+private val preparationGate = SpikePreparationGate()
+
 private object AvPlayerVideo : SpikeVideo {
     @OptIn(ExperimentalForeignApi::class)
     @Composable
@@ -95,16 +102,27 @@ private object AvPlayerVideo : SpikeVideo {
     ) {
         var readyUrl by remember(url) { mutableStateOf<String?>(null) }
         val currentOnReady by rememberUpdatedState(onReady)
-        DisposableEffect(url) {
+        val currentActive by rememberUpdatedState(active)
+        LaunchedEffect(url) {
+            // Off screen, wait for the one preparation slot, so WebM conversions never pile up.
+            val turn = preparationGate.awaitTurn { currentActive }
             val task =
                 NativeUiMedia.preparePlayback(url) { state ->
+                    if (state.failed) turn.release()
                     val ready = state.readyUrl
                     if (ready != null && readyUrl == null) {
                         readyUrl = ready
+                        turn.release()
                         currentOnReady()
                     }
                 }
-            onDispose { task.cancel() }
+            try {
+                awaitCancellation()
+            } finally {
+                // Cancelling the task stops a conversion still running and deletes its files.
+                task.cancel()
+                turn.release()
+            }
         }
         val playable = readyUrl?.let { NSURL.URLWithString(it) } ?: return
         val loop = remember(playable) { LoopingPlayer(playable) }
