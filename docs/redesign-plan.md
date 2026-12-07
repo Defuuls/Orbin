@@ -99,6 +99,121 @@ layouts of every feed (Home, a board, All, search results, Library).
 - **Accessibility:** every gesture also has a button (next, previous, pause), VoiceOver and
   TalkBack read the overlay, and Reduce Motion turns off auto-advance and transitions.
 
+## Feature inventory
+
+Every feature below exists in the new GUI, once, on every platform. "Today" means it ships now on at
+least one platform; "Backlog" means it was planned in the earlier parity plan and is built once here
+instead of twice. The Phase 2 PR for each screen ticks its rows; nothing is deleted in Phase 4 while
+a row is open.
+
+### Feed (Home, boards, All)
+- Today: card, compact and grid layouts; Home from followed **and starred** boards; All; sort
+  (recent, most replies, most media); pull to refresh; sites loading in parallel, shown as each
+  answers; per-site failure messages with Try again and the encrypted-DNS hint; Choose Boards on an
+  empty Home; hide and unhide threads; hide read threads; watched, saved and unread marks; post
+  swipes (sequential and edge sets from `SwipeSettings`, up to 3 ordered actions, vibration) and
+  swipe left to hide; long-press menu led by the swipe actions; long-press to peek media; hide
+  the bars on scroll; tap the tab to scroll to top; back opens the drawer (option); dim screen;
+  tap anywhere on a video thumbnail to play it.
+- New: the immersive card scroll (above).
+- Backlog: muted autoplay in cards (Always, Wi-Fi only, Never); mark read on scroll; sticky, closed
+  and archived icons; board icons on rows; share a post as an image.
+
+### Boards, catalog and navigation
+- Today: board directory per site with favourites; star a board from its toolbar; catalog;
+  Jump Bar (Home, All, favourites, type any board code and go, ⌘L, open on launch); board about
+  sheet; in-app browser for links; open a board in the browser.
+- Backlog: drawer with sections, reorderable favourites, most visited and A–Z search; long-press a
+  board to open it on top; reorderable More Actions tiles; swipe from one thread to the next.
+
+### Thread
+- Today: nested replies with depth colours and collapse; jump to last seen; new-since-last-visit
+  marks; rich bodies (greentext, quote links that jump in the thread, spoilers, web links); text
+  select mode; in-thread search; watch, save, share, save page; reply swipes; inline media and
+  inline video players; Files layout.
+- Backlog: jump button (tap for the next reply, long-press for the previous, position setting);
+  auto-collapse per board; "N new" banner with highlighted replies; anchored branch collapse;
+  quote previews and backlinks; OP badge; OP-only and new-only filters; volume-key navigation;
+  live refresh interval.
+
+### Media viewer
+- Today: pager through every file of a thread; images with zoom; video and WebM (system player or
+  staged local copy under Strict DNS; WebM page or converted MP4); mute and unmute that keeps
+  playing; loop; playback speed and hold for 2x; scrubbing; save (private saves, ask before
+  Photos, the Downloads list); share the file; covers with reveal; retry with backoff; close
+  button always visible; swipe to dismiss.
+- Backlog: swipe-up details panel; tinted background; one-finger zoom; zoomable video; preload
+  choices for thumbnails, images and clips; smart rotation lock; save WebM or GIF as MP4 or GIF.
+
+### Library, search and downloads
+- Today: Watched, Saved and History from bookmarks and reading history; downloads and the saved
+  media library with covers; board search and web search with filters; saved searches; search
+  history (setting).
+
+### Settings, privacy and app
+- Today: every `AppSettings` field reachable exactly once (C1); theme (system, light, dark),
+  AMOLED, accent; catalog view; sharp previews; App lock and privacy screen; encrypted DNS
+  provider and Strict DNS; open links in the app; history and search history switches;
+  session-only history; private saved files; ask before Photos; cover violent media and cover NSFW
+  media; hide NSFW in recents (Android); playback per scope (autoplay, start muted, loop,
+  inherit and reset); backup export and import; iCloud and device sync; clear activity, media
+  cache and image cache; release notes; update check; app icon, splash and launch screen from
+  the new icon.
+- Backlog: timed night mode and dark mode by schedule or brightness; custom colour picker; save and
+  share themes; in-app text size and per-element fonts (open-licence fonts only); OP and poster-ID
+  colours; an icon picker with Orbin-original icons only; notification icon and favicon on the new
+  mark.
+
+### First run
+- A fresh install opens on an empty Home that offers Choose Boards; starring or following a board
+  fills it; the choice survives a cold start. Theme and privacy choices are offered once, without
+  blocking reading.
+
+## Behaviour that must carry over
+
+Rules settled in recent fixes. Each gets a ViewModel or UI test in the screen that owns it.
+
+- **No NSFW hiding.** It was removed on purpose; the redesign doesn't bring it back. Cover NSFW media
+  stays as an option.
+- **Covers:** spoiler, violent and NSFW covers apply to thumbnails in every layout, to search
+  results (no thumbnail) and to the viewer; covered media never requests its image and never
+  autoplays. The violent cover reads text only (subject, comment, file name) with whole-word
+  labels; bare ambiguous words stay out.
+- **Layout:** thumbnails size their box before the image (no card wider than its column), on every
+  layout and window class.
+- **Tap targets:** the whole visible thumbnail is the tap target; on Android the inline and
+  full-screen video take taps under the system bars.
+- **Playback:** unmuting keeps the video playing; play always resumes a video the system paused; one
+  active player.
+- **Loading:** no blank screens: a reason and Try again whenever a load fails, with the
+  encrypted-DNS hint for network failures.
+- **Privacy and security:** every request over encrypted DNS; Strict DNS gates the system players;
+  links follow the link rule and the hardened in-app browser; App lock and the privacy screen sit
+  above everything, including sheets, the viewer and the browser; no new runtime libraries or
+  servers; read-only.
+
+## Accessibility and localization
+
+- Dynamic Type and Android font scale up to the largest sizes without clipping (screenshot tests
+  at the largest size); minimum 44 pt / 48 dp touch targets.
+- VoiceOver and TalkBack labels and actions for every control, including swipe actions exposed as
+  accessibility actions and every gesture also available as a button.
+- Contrast at WCAG AA in all three themes, checked in screenshot review; Reduce Motion respected.
+- All copy in Compose resources, ready for translation; right-to-left layout supported by the
+  components.
+
+## Delivery process
+
+- One PR per step, on the session branch, with the PR template's migration checklist. Merge
+  commits; no force pushes.
+- Every PR keeps CI green on both platforms, including both iOS app jobs. A flaky test is fixed, not
+  retried.
+- The per-destination build flag keeps the old screen one switch away until Phase 4.
+- Releases use the existing flow unchanged: queue `release/next.toml` → Cut Release opens
+  `release/prep-v<tag>` → merge → signed APK and TestFlight. One release per completed phase, or
+  per screen in Phase 2.
+- Docs change in the same PR as the code; this plan is updated as phases complete.
+
 ## Phases
 
 Each phase ends with its exit criteria met, a green CI including both iOS jobs, and a release.
