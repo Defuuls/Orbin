@@ -9,5 +9,11 @@ kotlin {
         commonMain.dependencies {
             api(project(":provider:api"))
         }
+        jvmMain.dependencies {
+            api(libs.junit)
+            api(libs.truth)
+            api(libs.kotlinx.coroutines.test)
+            api(libs.ktor.client.mock)
+        }
     }
 }
