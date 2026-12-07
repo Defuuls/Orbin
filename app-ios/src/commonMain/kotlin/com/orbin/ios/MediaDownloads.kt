@@ -5,6 +5,7 @@ import com.orbin.core.model.DownloadMediaContext
 import com.orbin.core.model.DownloadRecord
 import com.orbin.core.model.DownloadStatus
 import com.orbin.core.model.MediaAttachment
+import com.orbin.core.model.PRIVATE_SAVED_FILES_BY_DEFAULT
 import com.orbin.core.model.PermanentContentFilter
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.allowsSystemNetworkFeatures
@@ -172,7 +173,8 @@ class MediaDownloads(
         val mediaContextJson = Json.encodeToString(file.downloadContext(thread, postId))
         scope.launch {
             // Resolve persisted policy before enqueueing any transfer or public-storage side effect.
-            val savePrivately = privateTarget ?: mediaSettings?.first()?.privateSavedFiles ?: false
+            val savePrivately =
+                privateTarget ?: mediaSettings?.first()?.privateSavedFiles ?: PRIVATE_SAVED_FILES_BY_DEFAULT
             val job =
                 enqueueMutex.withLock {
                     val existing =

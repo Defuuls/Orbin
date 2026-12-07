@@ -52,7 +52,8 @@ These are deliberate trade-offs, stated so nobody has to discover them.
   the lock does not protect stored data.
 - **Android's streaming video cache is not encrypted.** It is emptied when leaving the app with
   App lock on, and can be sized to zero.
-- **iOS saved files are visible in the Files app** unless private saved files is on.
+- **iOS saved files are visible in the Files app** if "Keep new saved files in Orbin" is turned
+  off. It is on by default, as on Android.
 - **iOS bundles a prebuilt FFmpeg** to convert WebM for Photos. It is pinned by checksum, limited
   to WebM's container and codecs, and reviewed on the schedule in
   `iosApp/Packages/OrbinFFmpegNative/README.md`.

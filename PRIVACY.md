@@ -15,8 +15,8 @@ time from Settings (Clear local activity, Clear image cache), or by uninstalling
 How that data is protected depends on the platform:
 
 - **Android.** The database is encrypted with SQLCipher and settings with an encrypted DataStore,
-  both keyed from a hardware-backed Android Keystore key. Files you save privately and crash
-  reports are stored encrypted. The **streaming video cache is not encrypted**: recently watched
+  both keyed from a hardware-backed Android Keystore key. Files you save privately (the default;
+  see "Keep new saved files in Orbin" in Settings) and crash reports are stored encrypted. The **streaming video cache is not encrypted**: recently watched
   videos are kept as ordinary files in the app's private cache (300 MB by default; you can set the
   size, including to zero, in Settings). With App lock on, that cache is emptied each time you
   leave the app, except for a video that is open at that moment.
@@ -24,9 +24,11 @@ How that data is protected depends on the platform:
   (`CompleteUntilFirstUserAuthentication`) and excluded from iCloud backup. Settings live in a
   DataStore file in the same directory; the app does not encrypt that file itself. Crash reports
   are written to files with complete Data Protection (`NSFileProtectionComplete`) and are also
-  excluded from backup. Files you save, and threads saved as pages, are in Orbin's folder in the
-  Files app unless you turn on private saved files, so they can be opened there without going
-  through App lock.
+  excluded from backup. Files you save, and threads saved as pages, stay in Orbin's private
+  storage by default. If you turn off "Keep new saved files in Orbin", new ones go to Orbin's
+  folder in the Files app, where they can be opened without going through App lock. With App
+  lock on, the system's web cache, where recently loaded media can wait on disk, is emptied each
+  time you leave the app.
 
 Optional app lock: Android gates a Keystore key with strong biometrics or the device credential;
 iOS asks for Face ID, Touch ID or the passcode and then reads a this-device-only Keychain item

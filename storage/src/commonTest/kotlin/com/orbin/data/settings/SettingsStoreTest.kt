@@ -40,6 +40,7 @@ import okio.FileSystem
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The shared app settings over a real DataStore file, on the Android host and on iOS. */
@@ -80,6 +81,18 @@ class SettingsStoreTest {
             assertEquals(listOf("example.*"), restored.hiddenThreadPatterns)
             assertEquals(rules, restored.postFilterRules)
             assertTrue(LegacyThemeMigration.COLOR_THEME !in dataStore.data.first())
+        }
+
+    @Test
+    fun newSavesArePrivateUntilTheReaderTurnsThatOff() =
+        runTest {
+            val dataStore = backgroundScope.dataStore()
+            val store = SettingsStore(dataStore)
+            assertTrue(store.settings.first().privateSavedFiles)
+
+            store.setPrivateSavedFiles(false)
+
+            assertFalse(SettingsStore(dataStore).settings.first().privateSavedFiles)
         }
 
     @Test
