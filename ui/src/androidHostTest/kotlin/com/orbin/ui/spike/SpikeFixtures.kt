@@ -7,17 +7,26 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import coil3.ImageLoader
 
-/** A video that shows its first frame the moment it becomes active, and counts activations. */
+/**
+ * A video that is prepared as soon as it is composed, shows its first frame the moment it
+ * becomes active, and counts activations.
+ */
 internal class FakeVideo : SpikeVideo {
     val activated = mutableListOf<String>()
+    val prepared = mutableListOf<String>()
 
     @Composable
     override fun Content(
         url: String,
         active: Boolean,
+        onReady: () -> Unit,
         onFirstFrame: () -> Unit,
         modifier: Modifier,
     ) {
+        LaunchedEffect(url) {
+            prepared += url
+            onReady()
+        }
         LaunchedEffect(url, active) {
             if (active) {
                 activated += url

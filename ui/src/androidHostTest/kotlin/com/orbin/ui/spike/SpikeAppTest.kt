@@ -68,7 +68,10 @@ class SpikeAppTest {
 
         assertThat(state.current).isInstanceOf(SpikeScreen.Viewer::class.java)
         assertThat(video.activated).containsExactly("https://fixture.invalid/1000/file.mp4")
-        assertThat(metrics.report("test", 60f).swipeLatenciesMs).hasSize(1)
+        assertThat(video.prepared).contains("https://fixture.invalid/1000/file.mp4")
+        // The fake prepares on composition, so the swipe carries a preparation split.
+        val swipe = metrics.report("test", 60f).swipes.single()
+        assertThat(swipe.waitMs).isNotNull()
     }
 
     @Test

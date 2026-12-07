@@ -111,18 +111,114 @@ class SpikeMetricsTest {
     }
 
     @Test
+    fun aVideoPreparedBeforeItsPageSettlesWaitedForNothing() {
+        metrics.videoReady("v1")
+        metrics.swipeSettled("v1")
+        clock += 40.milliseconds
+        metrics.videoFirstFrame("v1")
+
+        assertEquals(listOf(SwipeTiming(totalMs = 40, waitMs = 0)), metrics.report("test", 60f).swipes)
+    }
+
+    @Test
+    fun preparationFinishingAfterSettlingIsTimedAsTheWait() {
+        metrics.swipeSettled("v1")
+        clock += 450.milliseconds
+        metrics.videoReady("v1")
+        clock += 30.milliseconds
+        metrics.videoFirstFrame("v1")
+
+        assertEquals(listOf(SwipeTiming(totalMs = 480, waitMs = 450)), metrics.report("test", 60f).swipes)
+    }
+
+    @Test
+    fun aVideoPreparedAgainAfterSettlingCountsAsAWaitDespiteAnEarlierPreparation() {
+        // Prepared once, then its page was disposed; coming back it has to prepare again.
+        metrics.videoReady("v1")
+        metrics.swipeSettled("v1")
+        clock += 200.milliseconds
+        metrics.videoReady("v1")
+        clock += 20.milliseconds
+        metrics.videoReady("v1")
+        metrics.videoFirstFrame("v1")
+
+        assertEquals(listOf(SwipeTiming(totalMs = 220, waitMs = 200)), metrics.report("test", 60f).swipes)
+    }
+
+    @Test
+    fun anotherVideosPreparationDoesNotTimeThePendingSwipe() {
+        metrics.swipeSettled("v1")
+        clock += 100.milliseconds
+        metrics.videoReady("v2")
+        clock += 50.milliseconds
+        metrics.videoFirstFrame("v1")
+
+        assertEquals(listOf(SwipeTiming(totalMs = 150, waitMs = null)), metrics.report("test", 60f).swipes)
+    }
+
+    @Test
+    fun aHostThatNeverReportsPreparationShowsNoSplit() {
+        metrics.swipeSettled("v1")
+        clock += 70.milliseconds
+        metrics.videoFirstFrame("v1")
+
+        val text = metrics.report("test", 60f).asText()
+        assertTrue("  Preparation split: not reported on this platform" in text, text)
+    }
+
+    @Test
+    fun theSplitSeparatesPreparedSwipesFromWaitedOnes() {
+        val text =
+            report(
+                timings =
+                    listOf(
+                        SwipeTiming(totalMs = 10, waitMs = 0),
+                        SwipeTiming(totalMs = 30, waitMs = 0),
+                        SwipeTiming(totalMs = 20, waitMs = 0),
+                        SwipeTiming(totalMs = 600, waitMs = 560),
+                        SwipeTiming(totalMs = 90, waitMs = null),
+                    ),
+            ).asText()
+
+        assertTrue("  Prepared before settling: 3 swipes, median 20 ms, p90 20 ms" in text, text)
+        assertTrue(
+            "  Waited for download or conversion: 1 swipes, median wait 560 ms, then median 40 ms to the frame" in text,
+            text,
+        )
+        assertTrue("  Not reported: 1 swipes" in text, text)
+    }
+
+    @Test
     fun memoryKeepsThePeakAndIgnoresFailedReads() {
         metrics.threadMemory(100)
         metrics.threadMemory(300)
         metrics.threadMemory(200)
         metrics.swipeMemory(0)
+        repeat(SpikeBudgets.MEMORY_WARMUP_SWIPES) { metrics.swipeMemory(500) }
         metrics.swipeMemory(1_000)
         metrics.swipeMemory(1_050)
 
         val report = metrics.report("test", 60f)
         assertEquals(300L, report.peakThreadMemoryBytes)
-        assertEquals(listOf(1_000L, 1_050L), report.swipeMemoryBytes)
+        assertEquals(SpikeBudgets.MEMORY_WARMUP_SWIPES + 2, report.swipeMemoryBytes.size)
         assertEquals(0.05, report.memoryGrowth!!, 1e-9)
+    }
+
+    @Test
+    fun memoryGrowthDuringTheWarmUpIsNotCounted() {
+        val warmup = List(SpikeBudgets.MEMORY_WARMUP_SWIPES) { 100L + it * 50 }
+        val report = report(swipes = emptyList(), memory = warmup + listOf(2_000L, 2_100L, 2_150L))
+
+        assertEquals(0.075, report.memoryGrowth!!, 1e-9)
+        assertTrue("Memory over 23 swipes, after 20 to warm up: 7.5% growth (pass)" in report.asText())
+    }
+
+    @Test
+    fun tooFewSwipesPastTheWarmUpIsNotRun() {
+        val report = report(swipes = emptyList(), memory = List(SpikeBudgets.MEMORY_WARMUP_SWIPES + 1) { 100L })
+
+        assertNull(report.memoryGrowth)
+        assertTrue("after 20 to warm up: not run" in report.asText())
     }
 
     @Test
@@ -140,7 +236,8 @@ class SpikeMetricsTest {
         assertNull(report(swipes = emptyList()).swipeMedianMs)
         assertTrue("Feed scroll: 100.0% on time over 0 frames (not run)" in text, text)
         assertTrue("over 0 swipes (not run)" in text, text)
-        assertTrue("Memory over 0 swipes: not run" in text, text)
+        assertTrue("Memory over 0 swipes, after 20 to warm up: not run" in text, text)
+        assertTrue("Preparation split" !in text && "Prepared before" !in text, text)
         assertTrue("Peak memory in a long thread: not run" in text, text)
         assertTrue("First frame after opening: not measured" in text, text)
     }
@@ -150,7 +247,7 @@ class SpikeMetricsTest {
         val report =
             report(
                 swipes = listOf(100, 200, 350),
-                memory = listOf(100, 120),
+                memory = List(SpikeBudgets.MEMORY_WARMUP_SWIPES) { 50L } + listOf(100L, 120L),
                 peak = SpikeBudgets.THREAD_MEMORY_BYTES + 1,
                 feedShare = 0.995,
                 threadShare = 0.98,
@@ -165,7 +262,8 @@ class SpikeMetricsTest {
     }
 
     private fun report(
-        swipes: List<Long>,
+        swipes: List<Long> = emptyList(),
+        timings: List<SwipeTiming> = swipes.map { SwipeTiming(totalMs = it, waitMs = null) },
         memory: List<Long> = emptyList(),
         peak: Long = 0,
         feedShare: Double = 1.0,
@@ -178,12 +276,12 @@ class SpikeMetricsTest {
         onTime =
             SpikeScenario.entries.associateWith { scenario ->
                 when (scenario) {
-                    SpikeScenario.FEED -> feedShare to if (swipes.isEmpty()) 0 else 500
+                    SpikeScenario.FEED -> feedShare to if (timings.isEmpty()) 0 else 500
                     SpikeScenario.THREAD -> threadShare to 500
                     else -> 1.0 to 0
                 }
             },
-        swipeLatenciesMs = swipes,
+        swipes = timings,
         swipeMemoryBytes = memory,
         peakThreadMemoryBytes = peak,
     )

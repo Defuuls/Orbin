@@ -170,6 +170,12 @@ private fun PostRow(
     }
 }
 
+/**
+ * Pages composed, and so prepared, on each side of the one on screen. Two, so a quick second
+ * swipe still lands on a prepared video.
+ */
+private const val PREPARE_AHEAD = 2
+
 /** A file on a settled page: its video plays over its thumbnail, anything else shows full size. */
 @Composable
 private fun MediaPage(
@@ -189,6 +195,7 @@ private fun MediaPage(
             host.video.Content(
                 url = media.url,
                 active = active,
+                onReady = { host.metrics.videoReady(media.id) },
                 onFirstFrame = { host.metrics.videoFirstFrame(media.id) },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -221,7 +228,7 @@ internal fun ViewerScreen(
     TrackSwipes(pager, host) { screen.media.getOrNull(pager.settledPage) }
     HorizontalPager(
         state = pager,
-        beyondViewportPageCount = 1,
+        beyondViewportPageCount = PREPARE_AHEAD,
         key = { screen.media[it].id },
         modifier = Modifier.fillMaxSize(),
     ) { page ->
@@ -253,7 +260,7 @@ internal fun ImmersiveScreen(
         }
         VerticalPager(
             state = pager,
-            beyondViewportPageCount = 1,
+            beyondViewportPageCount = PREPARE_AHEAD,
             key = { threads[it].id },
             modifier = Modifier.fillMaxSize(),
         ) { page ->
@@ -292,7 +299,9 @@ private fun ImmersivePage(
     Box(modifier = Modifier.fillMaxSize()) {
         HorizontalPager(
             state = pager,
-            beyondViewportPageCount = 1,
+            // Only the thread on screen prepares its neighbouring files; the threads around it
+            // keep just the file they show, so the number of players stays small.
+            beyondViewportPageCount = if (onScreen) PREPARE_AHEAD else 0,
             key = { files[it].id },
             modifier = Modifier.fillMaxSize(),
         ) { file ->

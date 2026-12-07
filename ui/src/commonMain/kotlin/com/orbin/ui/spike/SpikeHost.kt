@@ -21,12 +21,16 @@ class SpikeHost(
 interface SpikeVideo {
     /**
      * Plays [url] silently on a loop while [active]; an inactive one may prepare but must not
-     * play. [onFirstFrame] is called once each time the video is active with a frame on screen.
+     * play. [onReady] is called each time this content finishes preparing the video (downloaded
+     * or converted as the platform needs), whether or not it is active; a platform that cannot
+     * tell never calls it, and the report then shows no preparation split. [onFirstFrame] is
+     * called once each time the video is active with a frame on screen.
      */
     @Composable
     fun Content(
         url: String,
         active: Boolean,
+        onReady: () -> Unit,
         onFirstFrame: () -> Unit,
         modifier: Modifier,
     )

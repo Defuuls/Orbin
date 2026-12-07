@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -39,7 +40,9 @@ import platform.UIKit.UIDevice
 import platform.UIKit.UIView
 import platform.UIKit.UIViewController
 
-private const val IMAGE_MEMORY_SHARE = 0.25
+// A fixed cap, so memory after the warm-up swipes stays flat unless something leaks. A share of
+// RAM would let the cache grow to gigabytes on a current iPhone.
+private const val IMAGE_MEMORY_BYTES = 128 * 1024 * 1024
 
 /**
  * The redesign spike (Phase 0) on iOS, opened from a hidden gesture in Settings. Images go
@@ -74,7 +77,7 @@ private fun spikeImageLoader(): ImageLoader {
         .Builder(context)
         .serviceLoaderEnabled(false)
         .components { add(KtorNetworkFetcherFactory(httpClient = { AppGraph.client })) }
-        .memoryCache { MemoryCache.Builder().maxSizePercent(context, IMAGE_MEMORY_SHARE).build() }
+        .memoryCache { MemoryCache.Builder().maxSizeBytes(IMAGE_MEMORY_BYTES.toLong()).build() }
         .diskCache(null)
         .build()
 }
@@ -86,12 +89,21 @@ private object AvPlayerVideo : SpikeVideo {
     override fun Content(
         url: String,
         active: Boolean,
+        onReady: () -> Unit,
         onFirstFrame: () -> Unit,
         modifier: Modifier,
     ) {
         var readyUrl by remember(url) { mutableStateOf<String?>(null) }
+        val currentOnReady by rememberUpdatedState(onReady)
         DisposableEffect(url) {
-            val task = NativeUiMedia.preparePlayback(url) { state -> state.readyUrl?.let { readyUrl = it } }
+            val task =
+                NativeUiMedia.preparePlayback(url) { state ->
+                    val ready = state.readyUrl
+                    if (ready != null && readyUrl == null) {
+                        readyUrl = ready
+                        currentOnReady()
+                    }
+                }
             onDispose { task.cancel() }
         }
         val playable = readyUrl?.let { NSURL.URLWithString(it) } ?: return

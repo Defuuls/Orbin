@@ -56,11 +56,16 @@ class SpikeActivity : ComponentActivity() {
     }
 }
 
+/**
+ * The app's inline loop. It prepares only while active, so it never reports [onReady] and the
+ * report shows no preparation split on Android.
+ */
 private object InlineLoopVideo : SpikeVideo {
     @Composable
     override fun Content(
         url: String,
         active: Boolean,
+        onReady: () -> Unit,
         onFirstFrame: () -> Unit,
         modifier: Modifier,
     ) {

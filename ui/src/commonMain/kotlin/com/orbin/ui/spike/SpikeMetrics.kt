@@ -57,7 +57,24 @@ object SpikeBudgets {
     const val SWIPE_TO_VIDEO_MS = 300L
     const val THREAD_MEMORY_BYTES = 300L * 1024 * 1024
     const val FLAT_MEMORY_GROWTH = 0.10
+
+    /**
+     * Swipes before memory growth is measured. Caches fill to their caps over the first swipes by
+     * design; growth after that is what would show a leak.
+     */
+    const val MEMORY_WARMUP_SWIPES = 20
 }
+
+/**
+ * One timed swipe. [totalMs] runs from the page settling to its video's first frame. [waitMs] is
+ * the part of it spent waiting for the platform to prepare the video (download or conversion):
+ * 0 when it was prepared before the page settled, null when the platform does not report it.
+ * What is left, [totalMs] minus [waitMs], is the player and the UI putting the frame on screen.
+ */
+data class SwipeTiming(
+    val totalMs: Long,
+    val waitMs: Long?,
+)
 
 /**
  * Everything the spike measures, kept in plain Kotlin so the arithmetic is tested and identical on
@@ -66,16 +83,18 @@ object SpikeBudgets {
  *
  * Swipe latency runs from the page settling to the first frame of that page's video. A video
  * that was already showing a frame when its page settled (preloaded, or the callbacks arrived in
- * the other order) counts as zero, never as a missed swipe.
+ * the other order) counts as zero, never as a missed swipe. A host that reports [videoReady]
+ * also splits each swipe into waiting for preparation and the rest; see [SwipeTiming].
  */
 class SpikeMetrics(
     private val clock: TimeSource = TimeSource.Monotonic,
 ) {
     private val opened = clock.markNow()
     private val records = SpikeScenario.entries.associateWith { FrameRecord() }
-    private val swipeLatenciesMs = ArrayList<Long>()
+    private val swipes = ArrayList<SwipeTiming>()
     private val swipeMemoryBytes = ArrayList<Long>()
-    private var pendingSwipe: Pair<String, TimeMark>? = null
+    private val everReady = HashSet<String>()
+    private var pendingSwipe: PendingSwipe? = null
     private var earlyFrame: String? = null
     private var peakThreadMemory = 0L
 
@@ -104,19 +123,39 @@ class SpikeMetrics(
         pendingSwipe = null
         when {
             videoId == null -> Unit
-            videoId == early -> swipeLatenciesMs += 0
-            else -> pendingSwipe = videoId to clock.markNow()
+            videoId == early -> swipes += SwipeTiming(totalMs = 0, waitMs = 0)
+            else -> pendingSwipe = PendingSwipe(videoId, clock.markNow(), readyBeforeSettling = videoId in everReady)
+        }
+    }
+
+    /**
+     * [videoId] is prepared and can play. Hosts call this each time they finish preparing it,
+     * including again after a page was disposed and composed anew, so a repeat preparation after
+     * the page settled is timed as a wait rather than taken for one done ahead.
+     */
+    fun videoReady(videoId: String) {
+        everReady += videoId
+        val pending = pendingSwipe ?: return
+        if (pending.videoId == videoId && pending.readyAfterMs == null) {
+            pending.readyAfterMs = pending.settled.elapsedNow().inWholeMilliseconds
         }
     }
 
     /** [videoId]'s first frame is on screen while its page is the settled one. */
     fun videoFirstFrame(videoId: String) {
         val pending = pendingSwipe
-        if (pending == null || pending.first != videoId) {
+        if (pending == null || pending.videoId != videoId) {
             earlyFrame = videoId
             return
         }
-        swipeLatenciesMs += pending.second.elapsedNow().inWholeMilliseconds
+        val total = pending.settled.elapsedNow().inWholeMilliseconds
+        val wait =
+            when {
+                pending.readyAfterMs != null -> pending.readyAfterMs
+                pending.readyBeforeSettling -> 0L
+                else -> null
+            }
+        swipes += SwipeTiming(totalMs = total, waitMs = wait?.coerceAtMost(total))
         pendingSwipe = null
     }
 
@@ -140,10 +179,18 @@ class SpikeMetrics(
             firstFrameMs = firstFrameMs,
             contentReadyMs = contentReadyMs,
             onTime = records.mapValues { (_, record) -> record.onTimeShare(refreshHz) to record.frames },
-            swipeLatenciesMs = swipeLatenciesMs.toList(),
+            swipes = swipes.toList(),
             swipeMemoryBytes = swipeMemoryBytes.toList(),
             peakThreadMemoryBytes = peakThreadMemory,
         )
+
+    private class PendingSwipe(
+        val videoId: String,
+        val settled: TimeMark,
+        val readyBeforeSettling: Boolean,
+    ) {
+        var readyAfterMs: Long? = null
+    }
 }
 
 /** One run's results and whether each budget passed. */
@@ -153,22 +200,27 @@ data class SpikeReport(
     val firstFrameMs: Long?,
     val contentReadyMs: Long?,
     val onTime: Map<SpikeScenario, Pair<Double, Int>>,
-    val swipeLatenciesMs: List<Long>,
+    val swipes: List<SwipeTiming>,
     val swipeMemoryBytes: List<Long>,
     val peakThreadMemoryBytes: Long,
 ) {
+    val swipeLatenciesMs: List<Long> get() = swipes.map { it.totalMs }
+
     /** Median swipe-to-first-frame; null with no timed swipes. */
-    val swipeMedianMs: Long? get() = swipeLatenciesMs.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
+    val swipeMedianMs: Long? get() = median(swipeLatenciesMs)
 
     /** 90th percentile swipe-to-first-frame. */
-    val swipeP90Ms: Long? get() =
-        swipeLatenciesMs.sorted().let { if (it.isEmpty()) null else it[((it.size - 1) * P90).toInt()] }
+    val swipeP90Ms: Long? get() = p90(swipeLatenciesMs)
 
-    /** Memory growth from the first swipe to the last, as a share of the first; null under two. */
+    /**
+     * Memory growth after the warm-up swipes, from the first measured swipe to the last, as a
+     * share of the first; null until there are two swipes past the warm-up.
+     */
     val memoryGrowth: Double? get() {
-        if (swipeMemoryBytes.size < 2) return null
-        val first = swipeMemoryBytes.first()
-        return (swipeMemoryBytes.last() - first).toDouble() / first
+        val measured = swipeMemoryBytes.drop(SpikeBudgets.MEMORY_WARMUP_SWIPES)
+        if (measured.size < 2) return null
+        val first = measured.first()
+        return (measured.last() - first).toDouble() / first
     }
 
     fun asText(): String =
@@ -182,6 +234,7 @@ data class SpikeReport(
                 appendLine("${scenario.label}: ${percent(share)} on time over $frames frames ($verdict)")
             }
             appendLine(swipeLine())
+            swipeSplitLines().forEach(::appendLine)
             appendLine(memoryLine())
             appendLine(peakLine())
         }
@@ -194,6 +247,27 @@ data class SpikeReport(
             "over ${swipeLatenciesMs.size} swipes ($verdict)"
     }
 
+    /**
+     * Where the swipe time went: swipes whose video was prepared before settling show the
+     * player and UI alone; the rest show the wait for preparation and the time after it.
+     */
+    private fun swipeSplitLines(): List<String> {
+        if (swipes.isEmpty()) return emptyList()
+        if (swipes.all { it.waitMs == null }) return listOf("  Preparation split: not reported on this platform")
+        val ahead = swipes.filter { it.waitMs == 0L }.map { it.totalMs }
+        val waited = swipes.filter { (it.waitMs ?: 0L) > 0L }
+        val unknown = swipes.count { it.waitMs == null }
+        return buildList {
+            add("  Prepared before settling: ${ahead.size} swipes, median ${ms(median(ahead))}, p90 ${ms(p90(ahead))}")
+            add(
+                "  Waited for download or conversion: ${waited.size} swipes, " +
+                    "median wait ${ms(median(waited.mapNotNull { it.waitMs }))}, " +
+                    "then median ${ms(median(waited.map { it.totalMs - (it.waitMs ?: 0L) }))} to the frame",
+            )
+            if (unknown > 0) add("  Not reported: $unknown swipes")
+        }
+    }
+
     private fun memoryLine(): String {
         val growth = memoryGrowth
         val result =
@@ -202,7 +276,8 @@ data class SpikeReport(
             } else {
                 "${percent(growth)} growth (${verdict(growth <= SpikeBudgets.FLAT_MEMORY_GROWTH)})"
             }
-        return "Memory over ${swipeMemoryBytes.size} swipes: $result"
+        val warmup = SpikeBudgets.MEMORY_WARMUP_SWIPES
+        return "Memory over ${swipeMemoryBytes.size} swipes, after $warmup to warm up: $result"
     }
 
     private fun peakLine(): String {
@@ -217,6 +292,13 @@ data class SpikeReport(
     }
 
     private fun Long?.asMs() = this?.let { "$it ms" } ?: "not measured"
+
+    private fun ms(value: Long?) = value?.let { "$it ms" } ?: "-"
+
+    private fun median(values: List<Long>): Long? = values.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
+
+    private fun p90(values: List<Long>): Long? =
+        values.sorted().let { if (it.isEmpty()) null else it[((it.size - 1) * P90).toInt()] }
 
     private fun verdict(pass: Boolean) = if (pass) "pass" else "FAIL"
 
