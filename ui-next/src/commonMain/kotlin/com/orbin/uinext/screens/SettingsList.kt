@@ -826,7 +826,7 @@ internal fun settingsRowIcon(id: String): ImageVector =
         "autoplay", "startMuted", "loopVideos",
         "preloadNextClip", "inheritPlayback", "resetPlayback",
         -> ReaderIcons.Play
-        "coverNsfwMedia", "coverViolent", "hiddenThreadPatterns", "postFilterRules" -> ReaderIcons.Hide
+        "hiddenThreadPatterns", "postFilterRules" -> ReaderIcons.Hide
         "biometric" -> ReaderIcons.Lock
         "screenPrivacy", "privacy", "strictDns" -> ReaderIcons.Shield
         "openLinksInApp", "dohProvider", "contact", "showSavedMediaTab" -> ReaderIcons.Globe

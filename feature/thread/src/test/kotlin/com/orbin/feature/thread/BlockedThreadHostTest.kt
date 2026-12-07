@@ -80,7 +80,7 @@ class BlockedThreadHostTest {
                 }
             }
         val key = ThreadKey(ProviderId("site"), BoardId("g"), ThreadId(1))
-        val blocked = Thread(key, Post(PostId(1), key.board, key.thread, isOriginalPost = true, subject = "gore"))
+        val blocked = Thread(key, Post(PostId(1), key.board, key.thread, isOriginalPost = true, subject = "cp"))
         val reader =
             ThreadViewModel(
                 savedStateHandle =

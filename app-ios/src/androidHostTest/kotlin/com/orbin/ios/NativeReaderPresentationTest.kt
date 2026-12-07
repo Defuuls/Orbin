@@ -17,7 +17,6 @@ import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.ThreadMemory
 import com.orbin.core.model.ThreadStats
-import com.orbin.core.model.withViolentMediaCovered
 import com.orbin.provider.api.EngineKind
 import com.orbin.provider.api.ProviderMetadata
 import kotlinx.collections.immutable.persistentListOf
@@ -147,7 +146,7 @@ class NativeReaderPresentationTest {
     }
 
     @Test
-    fun aViolentLabelCoversTheFeedThumbnailAndEveryFileInTheThread() {
+    fun onlyThePostersOwnSpoilerCoversAFeedThumbnailOrAThreadFile() {
         val file =
             MediaAttachment(
                 "f",
@@ -157,39 +156,32 @@ class NativeReaderPresentationTest {
                 "https://i.site.org/g/1.mp4",
                 "https://i.site.org/g/1s.jpg",
             )
-        val labelled =
+        val spoiler = file.copy(isSpoiler = true)
+        // A subject that the old violent-media cover caught: the app no longer adds covers.
+        val violent =
             thread(1, subject = "Street fight compilation", comment = "")
                 .let { it.copy(originalPost = it.originalPost.copy(attachments = persistentListOf(file))) }
-        val plain =
+        val spoilered =
             thread(2, subject = "Keyboards", comment = "")
-                .let { it.copy(originalPost = it.originalPost.copy(attachments = persistentListOf(file))) }
+                .let { it.copy(originalPost = it.originalPost.copy(attachments = persistentListOf(spoiler))) }
 
-        // The provider wrapper applies the cover; the native rows only report it.
         val rows =
             nativeFeedRecords(
                 meta,
                 Board(BoardId("g"), "G"),
-                listOf(labelled.withViolentMediaCovered(), plain.withViolentMediaCovered()),
+                listOf(violent, spoilered),
                 emptyMap(),
                 AppSettings(),
                 now,
             )
-        assertEquals(listOf(true, false), rows.map { it.isCovered })
-        assertTrue(assertNotNull(rows[0].video).isSpoiler)
+        assertEquals(listOf(false, true), rows.map { it.isCovered })
 
         val key = ThreadKey(ProviderId("site"), BoardId("g"), ThreadId(1))
         val op = post(1).copy(subject = "Fight thread", attachments = persistentListOf(file))
-        val reply = post(2, 1).copy(attachments = persistentListOf(file))
-        val loaded = Thread(key, op, persistentListOf(reply)).withViolentMediaCovered()
+        val reply = post(2, 1).copy(attachments = persistentListOf(spoiler))
+        val loaded = Thread(key, op, persistentListOf(reply))
         val posts = nativePostRecords(key, loaded.allPosts, ThreadMemory(key), now)
-        assertEquals(listOf(true, true), posts.map { it.isCovered })
-        val uncovered = Thread(key, op.copy(subject = "Cars"), persistentListOf(reply)).withViolentMediaCovered(false)
-        assertEquals(
-            listOf(false, false),
-            nativePostRecords(key, uncovered.allPosts, ThreadMemory(key), now).map {
-                it.isCovered
-            },
-        )
+        assertEquals(listOf(false, true), posts.map { it.isCovered })
     }
 
     @Test

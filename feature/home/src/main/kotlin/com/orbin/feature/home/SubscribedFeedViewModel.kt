@@ -80,8 +80,6 @@ sealed interface SubscribedFeedUiState {
         val favoritesOnly: Boolean = false,
         /** The published request token coalesces repeated end-of-page callbacks. */
         val discoveryLimit: Int = 0,
-        val coverViolentMedia: Boolean = true,
-        val coverNsfwMedia: Boolean = false,
         /** Preserves a source outage even when healthy catalogs contain no eligible videos. */
         val errorMessage: String? = null,
     ) : SubscribedFeedUiState
@@ -287,7 +285,7 @@ class SubscribedFeedViewModel
          */
         private val loadSettings: Flow<FeedLoadSettings> =
             settingsRepository.settings
-                .map(AppSettings::toFeedLoadSettings)
+                .map { FeedLoadSettings }
                 .distinctUntilChanged()
 
         /** Threads already present in reading history, for "already read" title styling in the feed. */
@@ -323,8 +321,6 @@ class SubscribedFeedViewModel
                                 providerFilter = selection.providerFilter,
                                 favoritesOnly = selection.favoritesOnly,
                                 discoveryLimit = selection.discoveryLimit,
-                                coverViolentMedia = selection.settings.coverViolentMedia,
-                                coverNsfwMedia = selection.settings.coverNsfwMedia,
                             ),
                         )
                     } else {
@@ -337,8 +333,6 @@ class SubscribedFeedViewModel
                                         providerFilter = selection.providerFilter,
                                         favoritesOnly = selection.favoritesOnly,
                                         discoveryLimit = selection.discoveryLimit,
-                                        coverViolentMedia = selection.settings.coverViolentMedia,
-                                        coverNsfwMedia = selection.settings.coverNsfwMedia,
                                     )
                                 else -> merged
                             }
@@ -500,17 +494,12 @@ class SubscribedFeedViewModel
         }
     }
 
-/** The settings that shape the feed; everything else about it is fixed. */
-internal data class FeedLoadSettings(
-    val coverViolentMedia: Boolean,
-    val coverNsfwMedia: Boolean = false,
-)
-
-private fun AppSettings.toFeedLoadSettings(): FeedLoadSettings =
-    FeedLoadSettings(
-        coverViolentMedia = coverViolentMedia,
-        coverNsfwMedia = coverNsfwMedia,
-    )
+/**
+ * The settings that change what a loaded feed contains, and so key its caches. None do today: the
+ * app shows media as each site serves it. The seam stays so a future content-shaping setting has
+ * one place to join the cache key rather than being threaded through the loader again.
+ */
+internal data object FeedLoadSettings
 
 private data class FeedSelection(
     val mode: HomeFeedMode,

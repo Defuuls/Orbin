@@ -15,41 +15,15 @@ class MediaLibraryPrivacyTest {
         assertTrue(record.isVisibleInLibrary(adultBoard))
         assertTrue(record.isVisibleInLibrary(null))
         assertTrue(record.isVisibleInLibrary(safeBoard.copy(id = BoardId("x"))))
-        assertFalse(record.copy(fileName = "gore.jpg").isVisibleInLibrary(safeBoard))
-        assertFalse(record.isVisibleInLibrary(safeBoard.copy(title = "gore")))
+        assertTrue(record.copy(fileName = "gore.jpg").isVisibleInLibrary(safeBoard))
+        assertFalse(record.copy(fileName = "cp.jpg").isVisibleInLibrary(safeBoard))
+        assertFalse(record.isVisibleInLibrary(safeBoard.copy(title = "jailbait")))
     }
 
     @Test
-    fun coversTrackCurrentPolicyWithoutConvertingThemIntoPermanentHiding() {
-        val covering =
-            AppSettings.Default.copy(
-                coverNsfwMedia = true,
-                coverViolentMedia = false,
-            )
-        assertTrue(record.isVisibleInLibrary(adultBoard))
-        assertTrue(record.isCoveredInLibrary(covering, adultBoard))
-        assertTrue(record.isCoveredInLibrary(covering, null))
-        assertFalse(record.isCoveredInLibrary(covering, safeBoard))
-        assertFalse(record.isCoveredInLibrary(covering.copy(coverNsfwMedia = false), adultBoard))
-        assertTrue(
-            record
-                .copy(
-                    fileName = "fight.mp4",
-                ).isCoveredInLibrary(covering.copy(coverNsfwMedia = false, coverViolentMedia = true), safeBoard),
-        )
-        assertTrue(
-            record
-                .copy(
-                    fileName = "1700000000.mp4",
-                    isSpoiler = true,
-                ).isCoveredInLibrary(covering.copy(coverNsfwMedia = false, coverViolentMedia = true), safeBoard),
-        )
-        assertFalse(
-            record
-                .copy(
-                    fileName = "1700000000.mp4",
-                    isSpoiler = true,
-                ).isCoveredInLibrary(covering.copy(coverNsfwMedia = false, coverViolentMedia = false), safeBoard),
-        )
+    fun onlyThePostersOwnSpoilerCoversASavedFile() {
+        assertFalse(record.isCoveredInLibrary())
+        assertFalse(record.copy(fileName = "fight.mp4").isCoveredInLibrary())
+        assertTrue(record.copy(isSpoiler = true).isCoveredInLibrary())
     }
 }

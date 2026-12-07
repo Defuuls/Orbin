@@ -333,7 +333,6 @@ class BoardViewModelTest {
         mediaScroll: Boolean = true,
     ) = CatalogPresentationSettings(
         hiddenTokens = emptySet(),
-        includeHarsh = false,
         mediaFilter = filter,
         mediaScroll = mediaScroll,
     )

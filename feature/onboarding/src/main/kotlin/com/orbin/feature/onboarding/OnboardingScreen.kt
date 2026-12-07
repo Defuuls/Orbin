@@ -69,7 +69,6 @@ fun OnboardingScreen(
                             settings.amoled -> SetupThemeOption.AMOLED
                             else -> SetupThemeOption.DARK
                         },
-                    coverViolentMedia = settings.coverViolentMedia,
                     onThemeChange = { option ->
                         when (option) {
                             SetupThemeOption.SYSTEM -> viewModel.setTheme(AppThemeMode.SYSTEM, false)
@@ -78,7 +77,6 @@ fun OnboardingScreen(
                             SetupThemeOption.AMOLED -> viewModel.setTheme(AppThemeMode.DARK, true)
                         }
                     },
-                    onCoverViolentMediaChange = viewModel::setCoverViolentMedia,
                 ),
         )
     }

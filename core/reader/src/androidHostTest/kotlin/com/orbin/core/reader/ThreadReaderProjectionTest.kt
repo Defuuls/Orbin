@@ -47,7 +47,7 @@ class ThreadReaderProjectionTest {
     @Test
     fun aTemporaryUserRevealCannotRestorePostsRemovedByPermanentPolicy() =
         runTest {
-            val thread = Thread(key, post(1, "Opening"), persistentListOf(post(2, "gore"), post(3)))
+            val thread = Thread(key, post(1, "Opening"), persistentListOf(post(2, "cp"), post(3)))
             val index = assertNotNull(ThreadPresentationCache().prepareVisible(thread))
             val rows = index.readerRows(nested = true, revealedPostIds = setOf(2))
 

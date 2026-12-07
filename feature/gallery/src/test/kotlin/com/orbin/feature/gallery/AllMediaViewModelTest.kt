@@ -183,7 +183,7 @@ class AllMediaViewModelTest {
             val clean = catalogThread(tech, 1L, image("keep"))
             val filthy =
                 catalogThread(tech, 2L, image("drop")).let { thread ->
-                    thread.copy(originalPost = thread.originalPost.copy(subject = "gore thread"))
+                    thread.copy(originalPost = thread.originalPost.copy(subject = "cp thread"))
                 }
             val viewModel =
                 createViewModel(
@@ -275,7 +275,7 @@ class AllMediaViewModelTest {
         runTest {
             val filthy =
                 catalogThread(tech, 1L, image("op")).let { thread ->
-                    thread.copy(originalPost = thread.originalPost.copy(subject = "gore thread"))
+                    thread.copy(originalPost = thread.originalPost.copy(subject = "cp thread"))
                 }
             val viewModel =
                 createViewModel(

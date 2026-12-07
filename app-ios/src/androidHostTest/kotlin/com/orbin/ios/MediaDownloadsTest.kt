@@ -89,8 +89,8 @@ class MediaDownloadsTest {
             val downloads =
                 MediaDownloads(FakeDownloadDao(), { _, _, _, _ -> }, { _, _ -> byteArrayOf() }, backgroundScope)
 
-            assertFalse(downloads.save(file("gore.jpg"), thread, null))
-            assertFalse(downloads.save(file("cat.jpg"), thread, "bestgore compilation"))
+            assertFalse(downloads.save(file("cp.jpg"), thread, null))
+            assertFalse(downloads.save(file("cat.jpg"), thread, "jailbait compilation"))
             assertFalse(downloads.save(file("cat.jpg", url = "http://i.example/cat.jpg"), thread, null))
         }
 

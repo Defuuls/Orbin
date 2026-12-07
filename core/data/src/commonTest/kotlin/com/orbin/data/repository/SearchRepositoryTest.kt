@@ -167,7 +167,7 @@ class SearchRepositoryTest {
             val blockedResult =
                 SearchResult(
                     key = ThreadKey(providerId, BoardId("g"), ThreadId(2L)),
-                    title = "illegal content gore",
+                    title = "illegal content cp",
                     snippet = "violent text",
                     matchedPost = PostId(2L),
                 )

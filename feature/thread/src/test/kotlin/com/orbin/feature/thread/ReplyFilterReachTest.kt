@@ -16,33 +16,27 @@ import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 
 /**
- * The everyday-shock-words setting reaches the replies a reader is actually looking at.
- *
- * It was wired to the board catalog alone, so turning it on filtered the catalog you browsed and
- * left the thread you opened from it untouched — which is where the words are read. A setting that
- * works on one of the three surfaces it names reads as broken rather than as scoped.
+ * Filtering reaches the replies a reader is actually looking at, not only the catalog: the
+ * permanent child-abuse filter removes a reply, the reader's own keywords remove theirs, and
+ * nothing else is hidden — Orbin is otherwise uncensored.
  */
-class HarshFilterReachTest {
+class ReplyFilterReachTest {
     @Test
-    fun `an opted-in reader loses the harsh reply`() {
-        val filtered = thread().hidingMatches(tokens = emptySet(), includeHarsh = true)
-        assertThat(filtered.replies.map { it.id.value }).containsExactly(2L)
+    fun `the permanent filter removes a reply even with no reader keywords`() {
+        val filtered = thread().hidingMatches(tokens = emptySet())
+        assertThat(filtered.replies.map { it.id.value }).doesNotContain(3L)
     }
 
     @Test
-    fun `a reader who has not opted in keeps it`() {
-        // The always-on filter is unchanged by the setting: this reply is ordinary discussion, and
-        // only the opt-in list of everyday words catches it.
-        val filtered = thread().hidingMatches(tokens = emptySet(), includeHarsh = false)
+    fun `violent or shocking discussion is not filtered`() {
+        val filtered = thread().hidingMatches(tokens = emptySet())
         assertThat(filtered.replies.map { it.id.value }).containsExactly(1L, 2L)
     }
 
     @Test
-    fun `the reader's own hidden keywords still apply either way`() {
-        listOf(true, false).forEach { harsh ->
-            val filtered = thread().hidingMatches(tokens = setOf("kettles"), includeHarsh = harsh)
-            assertThat(filtered.replies.map { it.id.value }).doesNotContain(2L)
-        }
+    fun `the reader's own hidden keywords still apply`() {
+        val filtered = thread().hidingMatches(tokens = setOf("kettles"))
+        assertThat(filtered.replies.map { it.id.value }).containsExactly(1L)
     }
 
     private fun thread(): Thread {
@@ -52,11 +46,11 @@ class HarshFilterReachTest {
             originalPost = post(id = 0, comment = "A thread about kettles"),
             replies =
                 listOf(
-                    // Caught only when the reader has opted in.
-                    post(id = 1, comment = "a thread about murder"),
+                    post(id = 1, comment = "a thread about murder and gore"),
                     post(id = 2, comment = "more on kettles"),
+                    post(id = 3, comment = "trading cp links"),
                 ).toImmutableList(),
-            stats = ThreadStats(replyCount = 2, imageCount = 0),
+            stats = ThreadStats(replyCount = 3, imageCount = 0),
         )
     }
 

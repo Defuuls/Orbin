@@ -91,7 +91,7 @@ class OrbinAppTest {
         awaitText("Choose your theme")
         composeTestRule.onNodeWithText("Continue").performClick()
 
-        awaitText("Privacy & content")
+        awaitText("Privacy")
         composeTestRule.onNodeWithText("Continue").performClick()
 
         awaitText("Welcome to Orbin")

@@ -78,7 +78,7 @@ class FourchanWebSearchTest {
         assertFalse(hit.isVisibleInOrbin(AppSettings.Default, emptyList()))
         assertTrue(hit.isVisibleInOrbin(AppSettings.Default, listOf(safe)))
         assertTrue(hit.isVisibleInOrbin(AppSettings.Default, listOf(safe.copy(isNsfw = true))))
-        assertFalse(hit.copy(comment = "gore video").isVisibleInOrbin(AppSettings.Default, listOf(safe)))
+        assertFalse(hit.copy(comment = "cp video").isVisibleInOrbin(AppSettings.Default, listOf(safe)))
         assertFalse(hit.isVisibleInOrbin(AppSettings.Default.copy(hiddenThreadPatterns = listOf("Te.t")), listOf(safe)))
     }
 

@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -33,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +47,6 @@ import com.orbin.uinext.components.OrbinTextButton
 import com.orbin.uinext.components.OrbinWordmark
 import com.orbin.uinext.components.ReaderHairline
 import com.orbin.uinext.components.ReaderIcons
-import com.orbin.uinext.components.ReaderSettingsSwitch
 import com.orbin.uinext.components.reader
 import com.orbin.uinext.components.withReaderFont
 import com.orbin.uinext.tokens.NextSpace
@@ -78,9 +75,7 @@ internal enum class OnboardingStep {
 /** Optional multi-step setup configuration for first-run / new-install flows. */
 data class OnboardingSetupConfig(
     val theme: SetupThemeOption,
-    val coverViolentMedia: Boolean,
     val onThemeChange: (SetupThemeOption) -> Unit,
-    val onCoverViolentMediaChange: (Boolean) -> Unit,
 )
 
 private val SplashGround: Color
@@ -408,8 +403,6 @@ private fun ThemeOptionCard(
 
 @Composable
 internal fun PrivacySetupStep(
-    coverViolentMedia: Boolean,
-    onCoverViolentMediaChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     onContinue: () -> Unit,
     modifier: Modifier = Modifier,
@@ -426,7 +419,7 @@ internal fun PrivacySetupStep(
         SetupHeader(
             step = 3,
             totalSteps = 4,
-            title = "Privacy & content",
+            title = "Privacy",
             subtitle = "Set your defaults — you can adjust these anytime in Settings.",
         )
         Column(
@@ -437,12 +430,6 @@ internal fun PrivacySetupStep(
                     .padding(horizontal = NextSpace.gutter, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            SetupToggleCard(
-                title = "Cover violent media",
-                subtitle = "Blur thumbnails in posts flagged for violence until tapped",
-                checked = coverViolentMedia,
-                onCheckedChange = onCoverViolentMediaChange,
-            )
             OrbinCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
@@ -469,43 +456,6 @@ internal fun PrivacySetupStep(
             nextLabel = "Continue",
             onNext = onContinue,
         )
-    }
-}
-
-@Composable
-private fun SetupToggleCard(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    OrbinCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = MIN_TOUCH_TARGET)
-                    .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = OrbinType.rowTitle.withReaderFont().copy(fontWeight = FontWeight.SemiBold),
-                    color = reader.ink,
-                )
-                Text(
-                    text = subtitle,
-                    style = OrbinType.meta.withReaderFont(),
-                    color = reader.inkMuted,
-                )
-            }
-            Box(Modifier.clearAndSetSemantics {}) {
-                ReaderSettingsSwitch(checked)
-            }
-        }
     }
 }
 

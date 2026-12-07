@@ -19,7 +19,6 @@ import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderCapabilities
 import com.orbin.provider.api.ProviderException
 import com.orbin.provider.api.ProviderMetadata
-import com.orbin.provider.api.ViolentMediaCoverProvider
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +30,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,7 +43,7 @@ import com.orbin.core.model.Thread as ImageThread
 
 class HomeFeedCatalogThreadingTest {
     @Test
-    fun `post-network cover processing and permanent filters leave the controller thread responsive`() =
+    fun `post-network provider processing and permanent filters leave the controller thread responsive`() =
         runBlocking {
             val controllerThread = AtomicReference<Thread>()
             val workerThread = AtomicReference<Thread>()
@@ -55,27 +55,25 @@ class HomeFeedCatalogThreadingTest {
                 Executors
                     .newSingleThreadExecutor { Thread(it, "home-content-worker").also(workerThread::set) }
                     .asCoroutineDispatcher()
-            val coverEntered = CountDownLatch(1)
-            val releaseCover = CountDownLatch(1)
-            val coverThread = AtomicReference<Thread>()
+            val processingEntered = CountDownLatch(1)
+            val releaseProcessing = CountDownLatch(1)
+            val processingThread = AtomicReference<Thread>()
             val filterThreads = ConcurrentLinkedQueue<Thread>()
-            val decorated =
-                ViolentMediaCoverProvider(rawProvider(filterThreads)) {
-                    coverThread.set(Thread.currentThread())
-                    coverEntered.countDown()
-                    check(releaseCover.await(10, TimeUnit.SECONDS)) { "Test did not release cover processing" }
-                    true
-                }
+            val raw = rawProvider(filterThreads)
+            // Stands in for any decorator that does slow, blocking work after the network returns.
             val provider =
-                object : ImageBoardProvider by decorated {
+                object : ImageBoardProvider by raw {
                     override suspend fun getCatalog(request: CatalogRequest): List<CatalogThread> =
-                        decorated.getCatalog(request).also {
+                        raw.getCatalog(request).also {
+                            processingThread.set(Thread.currentThread())
+                            processingEntered.countDown()
+                            check(releaseProcessing.await(10, TimeUnit.SECONDS)) { "Test did not release processing" }
                             // Subsequent comment reads belong to SubscribedFeedLoader's permanent
                             // filter, after all provider decorators have returned.
                             filterThreads.clear()
                         }
                 }
-            val settings = FeedLoadSettings(coverViolentMedia = true)
+            val settings = FeedLoadSettings
             val inputs =
                 FeedInputs(
                     "fourchan",
@@ -101,12 +99,12 @@ class HomeFeedCatalogThreadingTest {
                         }
                 }
             try {
-                assertTrue("Provider's post-network cover phase must start", coverEntered.await(5, TimeUnit.SECONDS))
+                assertTrue("Provider's post-network phase must start", processingEntered.await(5, TimeUnit.SECONDS))
                 val heartbeat = async(controller) { Thread.currentThread() }
                 assertSame(controllerThread.get(), withTimeout(5_000) { heartbeat.await() })
-                releaseCover.countDown()
+                releaseProcessing.countDown()
                 val loaded = withTimeout(5_000) { result.await() } as SubscribedFeedUiState.Success
-                assertSame(workerThread.get(), coverThread.get())
+                assertSame(workerThread.get(), processingThread.get())
                 assertTrue("Permanent content filtering must read the post", filterThreads.isNotEmpty())
                 filterThreads.forEach { assertSame(workerThread.get(), it) }
                 val thread =
@@ -115,13 +113,14 @@ class HomeFeedCatalogThreadingTest {
                         .threads
                         .single()
                 assertEquals(1L, thread.key.thread.value)
-                assertTrue(
+                // The app adds no cover of its own.
+                assertFalse(
                     thread.originalPost.attachments
                         .single()
                         .isSpoiler,
                 )
             } finally {
-                releaseCover.countDown()
+                releaseProcessing.countDown()
                 result.cancelAndJoin()
                 controller.close()
                 worker.close()
@@ -137,7 +136,7 @@ class HomeFeedCatalogThreadingTest {
 
             override suspend fun getCatalog(request: CatalogRequest): List<CatalogThread> =
                 withContext(Dispatchers.IO) {
-                    listOf(thread(request, 1, "fight", readers), thread(request, 2, "gore", readers))
+                    listOf(thread(request, 1, "fight", readers), thread(request, 2, "cp", readers))
                 }
 
             override suspend fun getThread(

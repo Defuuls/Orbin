@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -89,16 +90,13 @@ class SavedMediaLibraryViewModel
                                 providers.map { id -> boards.observeBoards(ProviderId(id)) },
                             ) { lists -> providers.zip(lists.toList()).toMap() }
                         }
-                    combine(directory, settings.settings) { byProvider, policy ->
+                    directory.map { byProvider ->
                         val visible =
                             records.filter { record ->
                                 val board = byProvider[record.providerId]?.firstOrNull { it.id.value == record.boardId }
                                 record.isVisibleInLibrary(board)
                             }
-                        visible.map { record ->
-                            val board = byProvider[record.providerId]?.firstOrNull { it.id.value == record.boardId }
-                            LibraryEntry(record, record.isCoveredInLibrary(policy, board))
-                        }
+                        visible.map { record -> LibraryEntry(record, record.isCoveredInLibrary()) }
                     }
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

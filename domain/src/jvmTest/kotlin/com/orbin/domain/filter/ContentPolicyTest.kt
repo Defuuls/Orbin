@@ -33,7 +33,7 @@ class ContentPolicyTest {
 
     @Test
     fun `filtered boards are left out`() {
-        val boards = listOf(Board(BoardId("g"), "Technology"), Board(BoardId("x"), "Gore"))
+        val boards = listOf(Board(BoardId("g"), "Technology"), Board(BoardId("x"), "cp"))
         assertThat(ContentPolicy.visibleBoards(boards).map { it.id.value }).containsExactly("g")
     }
 
@@ -42,17 +42,17 @@ class ContentPolicyTest {
         val threads =
             listOf(
                 CatalogThread(key, post(1, "hello", op = true), ThreadStats()),
-                CatalogThread(key.copy(thread = ThreadId(2)), post(2, "gore video", op = true), ThreadStats()),
+                CatalogThread(key.copy(thread = ThreadId(2)), post(2, "cp video", op = true), ThreadStats()),
             )
         assertThat(ContentPolicy.visibleCatalog(threads).map { it.originalPost.id.value }).containsExactly(1L)
     }
 
     @Test
     fun `a filtered thread is not shown and filtered replies are hidden`() {
-        val thread = Thread(key, post(1, "hello", op = true), persistentListOf(post(2, "gore"), post(3, "fine")))
+        val thread = Thread(key, post(1, "hello", op = true), persistentListOf(post(2, "cp"), post(3, "fine")))
         assertThat(ContentPolicy.visibleThread(thread)?.replies?.map { it.id.value }).containsExactly(3L)
 
-        val caught = Thread(key, post(1, "gore", op = true), persistentListOf())
+        val caught = Thread(key, post(1, "cp", op = true), persistentListOf())
         assertThat(ContentPolicy.visibleThread(caught)).isNull()
     }
 }

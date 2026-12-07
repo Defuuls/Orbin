@@ -177,8 +177,7 @@ abstract class SharedGraph(
     protected fun providerRegistry(
         providers: Set<ImageBoardProvider>,
         diagnostics: ProviderDiagnostics,
-        settings: SettingsRepository,
-    ): ProviderRegistry = ProviderRegistryImpl(providers, diagnostics, settings)
+    ): ProviderRegistry = ProviderRegistryImpl(providers, diagnostics)
 
     @AppScope
     @Provides

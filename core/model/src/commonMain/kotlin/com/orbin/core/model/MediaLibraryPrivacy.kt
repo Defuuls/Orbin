@@ -7,11 +7,5 @@ fun MediaLibraryRecord.isVisibleInLibrary(board: Board?): Boolean {
         known?.isPermanentlyFiltered() != true
 }
 
-fun MediaLibraryRecord.isCoveredInLibrary(
-    settings: AppSettings,
-    board: Board?,
-): Boolean =
-    settings.coverNsfwMedia &&
-        (board?.takeIf { it.id.value == boardId }?.isNsfw != false) ||
-        settings.coverViolentMedia &&
-        (isSpoiler || ViolentMediaCover.matches(fileName))
+/** Only the poster's own spoiler covers a saved file; the app adds no covers of its own. */
+fun MediaLibraryRecord.isCoveredInLibrary(): Boolean = isSpoiler

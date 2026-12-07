@@ -27,8 +27,7 @@ import kotlinx.coroutines.launch
 
 /**
  * The settings iOS has, read and written through the same `SettingsStore` (`:storage`) and keys as
- * Android's: hiding NSFW boards, covering violent media, the theme and true black, and clearing
- * what the app keeps.
+ * Android's: the theme and true black, privacy, playback, and clearing what the app keeps.
  */
 @Suppress("TooManyFunctions")
 class ReaderSettings(
@@ -96,8 +95,6 @@ class ReaderSettings(
         return true
     }
 
-    fun setCoverViolentMedia(cover: Boolean): Job = scope.launch { repository.setCoverViolentMedia(cover) }
-
     fun setOpenThreadComments(enabled: Boolean): Job = scope.launch { repository.setOpenThreadComments(enabled) }
 
     fun setCatalogMode(mode: CatalogMode): Job = scope.launch { repository.setCatalogMode(mode) }
@@ -147,9 +144,6 @@ class ReaderSettings(
     ): Boolean {
         val work: suspend () -> Unit =
             when (id) {
-                "coverNsfwMedia" -> {
-                    { repository.setCoverNsfwMedia(!settings.coverNsfwMedia) }
-                }
                 "historySessionOnly" -> {
                     { repository.setHistorySessionOnly(!settings.historySessionOnly) }
                 }
@@ -234,7 +228,6 @@ class ReaderSettings(
 internal object SettingIds {
     const val PRIVACY = "privacy"
     const val CONTACT = "contact"
-    const val COVER_VIOLENT = "coverViolent"
     const val OPEN_THREAD_COMMENTS = "openThreadComments"
     const val THEME = "themeMode"
     const val AMOLED = "amoled"
@@ -287,7 +280,6 @@ internal fun settingsGroups(
 
 private fun appearanceAndPrivacyRows(settings: AppSettings): List<SettingItem> =
     listOfNotNull(
-        toggle(SettingIds.COVER_VIOLENT, "Cover violent media", settings.coverViolentMedia),
         SettingItem(
             id = SettingIds.THEME,
             label = "Theme",
@@ -376,7 +368,6 @@ private fun appearanceAndSessionRows(settings: AppSettings): List<SettingItem> =
                 selected = settings.accentTheme.ordinal,
             ),
         )
-        add(toggle("coverNsfwMedia", "Cover NSFW media until opened", settings.coverNsfwMedia))
         add(
             toggle(
                 "historySessionOnly",
@@ -535,8 +526,6 @@ private fun settingsSections(groups: List<Pair<String, List<SettingItem>>>): Lis
         )
     val privacyIds =
         setOf(
-            SettingIds.COVER_VIOLENT,
-            "coverNsfwMedia",
             SettingIds.APP_LOCK,
             SettingIds.SCREEN_PRIVACY,
             SettingIds.DOH_PROVIDER,
