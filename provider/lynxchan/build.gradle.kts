@@ -15,6 +15,7 @@ kotlin {
             implementation(libs.kotlinx.immutable)
         }
         jvmTest.dependencies {
+            implementation(project(":provider:testing"))
             implementation(libs.junit)
             implementation(libs.truth)
             implementation(libs.kotlinx.coroutines.test)

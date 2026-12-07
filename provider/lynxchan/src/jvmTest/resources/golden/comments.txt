@@ -1,0 +1,152 @@
+IN  
+OUT []
+
+IN  plain text
+OUT [Text(text=plain text)]
+
+IN  Tom &amp; Jerry &gt;&gt; 5 &#039;q&#039; &#39;r&#39; &quot;s&quot; &apos;t&apos; a&nbsp;b
+OUT [Text(text=Tom & Jerry >> 5 'q' 'r' "s" 't' a b)]
+
+IN  &amp &unknown; &#xZZ; &#99999999; &#0; &#x1F; &#x1F600; &#9;&#10;&#13;
+OUT [Text(text=&amp &unknown; &#xZZ;    😀 	\n\r)]
+
+IN  line one<br>line two<br/>three<BR />four
+OUT [Text(text=line one), LineBreak, Text(text=line two), LineBreak, Text(text=three), LineBreak, Text(text=four)]
+
+IN  a\nb\r\nc
+OUT [Text(text=a), LineBreak, Text(text=b), LineBreak, Text(text=c)]
+
+IN  rule<hr>after<wbr>word
+OUT [Text(text=rule), LineBreak, Text(text=after), Text(text=word)]
+
+IN  <span class="quote">&gt;implying</span>
+OUT [Text(text=>implying)]
+
+IN  <span class="greenText">&gt;green</span>
+OUT [Styled(style=GREENTEXT, children=[Text(text=>green)])]
+
+IN  <span class="heading">Head</span> <span class="redText">Red</span>
+OUT [Text(text=Head), Text(text= ), Styled(style=HEADING, children=[Text(text=Red)])]
+
+IN  <span class="spoiler">hidden</span> <s>struck or spoiler</s>
+OUT [Styled(style=SPOILER, children=[Text(text=hidden)]), Text(text= ), Styled(style=STRIKETHROUGH, children=[Text(text=struck or spoiler)])]
+
+IN  <strong>b1</strong><b>b2</b><em>i1</em><i>i2</i><u>u</u><strike>x</strike><del>d</del>
+OUT [Styled(style=BOLD, children=[Text(text=b1)]), Styled(style=BOLD, children=[Text(text=b2)]), Styled(style=ITALIC, children=[Text(text=i1)]), Styled(style=ITALIC, children=[Text(text=i2)]), Styled(style=UNDERLINE, children=[Text(text=u)]), Styled(style=STRIKETHROUGH, children=[Text(text=x)]), Styled(style=STRIKETHROUGH, children=[Text(text=d)])]
+
+IN  <pre>code</pre> <code>inline</code>
+OUT [Styled(style=CODE, children=[Text(text=code)]), Text(text= ), Styled(style=CODE, children=[Text(text=inline)])]
+
+IN  <blockquote>block</blockquote>
+OUT [Text(text=block)]
+
+IN  <a href="#p123" class="quotelink">&gt;&gt;123</a>
+OUT [QuoteLink(target=PostId(value=123), board=null, isOp=false, isDead=false)]
+
+IN  <a href="/g/thread/100#p200" class="quotelink">&gt;&gt;&gt;/g/200</a>
+OUT [QuoteLink(target=PostId(value=200), board=BoardId(value=g), isOp=false, isDead=false)]
+
+IN  <a href="/b/res/100.html#200" class="quoteLink">&gt;&gt;200</a>
+OUT [QuoteLink(target=PostId(value=200), board=null, isOp=false, isDead=false)]
+
+IN  <a href="/g/res/100.html#q300" class="quoteLink">&gt;&gt;&gt;/g/300</a>
+OUT [QuoteLink(target=PostId(value=300), board=BoardId(value=g), isOp=false, isDead=false)]
+
+IN  <span class="deadlink">&gt;&gt;404</span>
+OUT [Text(text=>>404)]
+
+IN  <a class="quotelink">&gt;&gt;55</a>
+OUT [QuoteLink(target=PostId(value=55), board=null, isOp=false, isDead=false)]
+
+IN  <a href="javascript:alert(1)" class="quotelink">&gt;&gt;66</a>
+OUT [QuoteLink(target=PostId(value=66), board=null, isOp=false, isDead=false)]
+
+IN  <a href="https://example.org/page?x=1">https://example.org/page</a>
+OUT [Link(url=https://example.org/page?x=1, children=[Text(text=https://example.org/page)])]
+
+IN  <a href="http://example.org">insecure</a>
+OUT [Link(url=http://example.org, children=[Text(text=insecure)])]
+
+IN  <a href='https://single.example/'>single</a>
+OUT [Link(url=https://single.example/, children=[Text(text=single)])]
+
+IN  <a href=https://bare.example/x>bare</a>
+OUT [Link(url=https://bare.example/x, children=[Text(text=bare)])]
+
+IN  <a href="/tech/">&gt;&gt;&gt;/tech/</a>
+OUT [Link(url=https://site.example/tech/, children=[Text(text=>>>/tech/)])]
+
+IN  <a href="/tech/res/1.html">thread</a>
+OUT [Link(url=/tech/res/1.html, children=[Text(text=thread)])]
+
+IN  <a href="#bottom">jump</a>
+OUT [Text(text=jump)]
+
+IN  <a href="./res/1.html">dot relative</a>
+OUT [Text(text=dot relative)]
+
+IN  <a href="?page=2">query relative</a>
+OUT [Text(text=query relative)]
+
+IN  <a href="res/1.html">bare relative</a>
+OUT [Text(text=bare relative)]
+
+IN  <a href="//evil.example/x">protocol relative</a>
+OUT [Text(text=protocol relative)]
+
+IN  <a href="javascript:alert(1)">js</a>
+OUT [Text(text=js)]
+
+IN  <a href=" JaVaScRiPt:alert(1)">js mixed</a>
+OUT [Text(text=js mixed)]
+
+IN  <a href="data:text/html,x">data</a>
+OUT [Text(text=data)]
+
+IN  <a href="intent://x">intent</a>
+OUT [Text(text=intent)]
+
+IN  <a href="mailto:a@b.example">mail</a>
+OUT [Text(text=mail)]
+
+IN  <a href="ftp://files.example/x">ftp</a>
+OUT [Text(text=ftp)]
+
+IN  <a href="https://exa mple.org">space</a>
+OUT [Text(text=space)]
+
+IN  <a href="">empty</a>
+OUT [Text(text=empty)]
+
+IN  <a>no href</a>
+OUT [Text(text=no href)]
+
+IN  <font color=red>red</font> <div class="x">div</div>
+OUT [Text(text=red), Text(text= ), Text(text=div)]
+
+IN  </span>stray close<span>unclosed
+OUT [Text(text=stray close), Text(text=unclosed)]
+
+IN  a < b and c > d
+OUT [Text(text=a ), Styled(style=BOLD, children=[Text(text= d)])]
+
+IN  <span class="quote"
+OUT [Text(text=<span class="quote")]
+
+IN  <span title="class=quote" class="spoiler">attr order</span>
+OUT [Styled(style=SPOILER, children=[Text(text=attr order)])]
+
+IN  <span data-class="quote">not a class</span>
+OUT [Text(text=not a class)]
+
+IN  <b><i><u>nested</u></i></b>
+OUT [Styled(style=BOLD, children=[Styled(style=ITALIC, children=[Styled(style=UNDERLINE, children=[Text(text=nested)])])])]
+
+IN  <span class="quote"><a href="#p1" class="quotelink">&gt;&gt;1</a> text</span>
+OUT [QuoteLink(target=PostId(value=1), board=null, isOp=false, isDead=false), Text(text= text)]
+
+IN  <a href="https://example.org/&amp;x">entity in href</a>
+OUT [Link(url=https://example.org/&x, children=[Text(text=entity in href)])]
+
+IN  <b><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i>deep</i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></b>
+OUT [Styled(style=BOLD, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Styled(style=ITALIC, children=[Text(text=deep)])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])]
