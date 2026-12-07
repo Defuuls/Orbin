@@ -27,10 +27,10 @@ Reviewed section by section (architecture, code, tests, performance) and approve
 | C3 | One state model: `ScreenState<T>` = `Loading`, `Content(data, refreshing, partialFailures)`, `Empty(reason)` or `Failed(UiError)`. One `UiError` maps `DataError` and `BrowserFailureCause` to user copy in resources, including the encrypted-DNS hint. Shared `LoadingState`, `EmptyState` and `ErrorState(retry)` components. No screen is ever blank without a reason. |
 | C4 | Neutral names in new code (`FeedScreen`, `ThreadViewModel`; no `Sync*`, `Apollo*`, `Next*` or `Native*`). Stored setting keys keep their strings. Docs change in the same PR as the code (PR template rule). Old stacks are deleted in Phase 4 against a checklist. |
 | T1 | ViewModel tests live in `:presentation` `commonTest` and run on the JVM and the iOS simulator. Every intent and state transition has a test, using fakes from `core:testing`. No coverage plugin; the test-per-intent rule is the gate. |
-| T2 | Roborazzi screenshots of every `:ui` screen at phone, tablet and foldable sizes, in light, dark and AMOLED, and at the largest font. Realistic fixtures: wide, tall and missing images; covered and spoiler media; videos; very long titles; empty, failed and partial loads. Compose interaction tests for tap-to-play, swipes, the cover reveal and back navigation. A small XCUITest renders the same fixtures on iOS. |
+| T2 | Roborazzi screenshots of every `:ui` screen at phone, tablet and foldable sizes, in light, dark and AMOLED, and at the largest font. Realistic fixtures: wide, tall and missing images; covered and spoiler media; videos; very long titles; empty, failed and partial loads. Compose interaction tests for tap-to-play, swipes, the cover reveal, back navigation, and the immersive scroll's vertical and horizontal paging, autoplay rules and cover. A small XCUITest renders the same fixtures on iOS. |
 | T3 | Determinism: test dispatchers and fake clocks; event-based waits instead of timeouts; UI assertions only on bundled fixtures (the live first-run test smoke-checks and skips on an outage). Flaky tests are fixed, never skipped or retried. |
 | T4 | Characterization first: before a screen migrates, its existing behaviour tests (feature ViewModel and iOS host tests) are ported to the new ViewModel and pass. The PR template's migration checklist covers behaviours listed, tests ported, both apps on the new screen behind the flag, and screenshots reviewed. |
-| P1 | Performance budgets, measured on an iPhone with ProMotion, an iPad and a mid-range Android phone: at least 99% of frames on time while scrolling (at 120 Hz where supported); cold start to the first shell under 1.5 s; memory on a 1,000-reply thread under 300 MB. Phase 0 proves them before any migration. |
+| P1 | Performance budgets, measured on an iPhone with ProMotion, an iPad and a mid-range Android phone: at least 99% of frames on time while scrolling (at 120 Hz where supported); cold start to the first shell under 1.5 s; memory on a 1,000-reply thread under 300 MB; in the immersive card scroll, the next video starts within 300 ms of a swipe on Wi-Fi and memory stays flat across 100 swipes. Phase 0 proves them before any migration. |
 | P2 | One image pipeline: Coil 3 (already multiplatform) in `:ui` on both platforms, through the app's encrypted-DNS client (`coil-network-ktor3` on iOS, OkHttp with DoH on Android). Decode is sized to the view; cache limits are set per device class; sharp previews follow `shouldLoadSharpPreview`; covered media never requests its image. One `MediaImage` component sizes its box first and lays the image over it. |
 | P3 | List rules: lazy lists with stable keys and `contentType`; UI state built off the main thread (reusing `core:reader`); immutable state (`kotlinx.immutable`); at most one active video player, from a reuse pool; the Compose compiler stability report in CI. |
 | P4 | One static iOS framework with release optimizations; size tracked per release (budget: no more than +15% over today). Android baseline profiles regenerated for the new journeys (`ReaderJourneys`). iOS startup measured in the simulator job. iOS CI time cut by moving logic tests to the JVM and caching the Kotlin/Native compiler. |
@@ -70,12 +70,43 @@ only to show focus and the active item.
 - **Adaptive layouts:** compact (phone), medium (foldable, small tablet) and expanded (iPad,
   tablet) window classes. Expanded uses a sidebar with list and detail side by side.
 
+## Immersive card scroll
+
+A full-screen feed mode, like reels and stories, offered next to the card, compact and grid
+layouts of every feed (Home, a board, All, search results, Library).
+
+- **One post per screen, media edge to edge.** The title, board, reply count and actions sit in
+  an overlay along the bottom, and fade on tap.
+- **Swipe up and down between threads** (reels); **swipe left and right between the files of the
+  thread on screen** (stories), with a segmented progress bar at the top for threads with
+  several files.
+- **Video** plays muted on arrival when the autoplay setting allows it (Always, Wi-Fi only,
+  Never), loops, and pauses when it leaves the screen; tap to pause, hold for 2x, tap the speaker
+  to unmute. Images show sized to fit, with pinch to zoom. Stories advance on their own only for
+  images and GIFs, and only when the reader turns that on.
+- **Actions** from the overlay and the same swipe and long-press menus as other layouts: open the
+  thread, watch, save, share, hide, save the file.
+- **Orbin's rules apply unchanged:** covered media (spoiler, violent, NSFW cover) shows the cover
+  until revealed and never autoplays; Strict DNS and the system-player policy decide how video
+  plays; the permanent filter and the reader's filters decide what appears; text-only threads
+  show as a full-screen text card.
+- **Built from existing parts:** the feed's `ScreenState` and paging from the Feed ViewModel, the
+  media viewer's player and `MediaImage` from `:platform` and `:ui`, and one active player from the
+  reuse pool. Only the current item and one item each side are loaded or decoded; data saver and
+  metered networks load only the current item.
+- **iPad and foldables:** the immersive column stays phone-shaped and centred, with the thread's
+  replies in a side panel in the expanded layout.
+- **Accessibility:** every gesture also has a button (next, previous, pause), VoiceOver and
+  TalkBack read the overlay, and Reduce Motion turns off auto-advance and transitions.
+
 ## Phases
 
 Each phase ends with its exit criteria met, a green CI including both iOS jobs, and a release.
 
 ### Phase 0: spike and budgets (gate)
-- Prototype Feed, Thread and the media viewer in `:ui` with real fixtures, hosted in both apps.
+- Prototype Feed, Thread, the media viewer and the immersive card scroll in `:ui` with real
+  fixtures, hosted in both apps. The immersive scroll is the heaviest case: full-screen video
+  pages swiped quickly, with preloading.
 - The iOS video viewer as a `UIKitView` inside a Compose pager: gestures, hold-for-2x, mute and
   unmute, the lock window above it.
 - Coil 3 on iOS through the encrypted-DNS client; the `native-networking` check extended to it.
@@ -95,11 +126,12 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
 1. **Feed** (Home and board feeds; card, compact and grid layouts)
 2. **Thread** (nesting, swipes, jump button, new replies, quotes)
 3. **Media viewer** (pager, video, covers, save and share)
-4. **Boards and catalog**
-5. **Search**
-6. **Library** (watched, saved, history, downloads)
-7. **Settings** (the declarative schema)
-8. **Onboarding and first run** (fixes the iOS first run left by #999)
+4. **Immersive card scroll** (built on the Feed ViewModel and the media viewer's player)
+5. **Boards and catalog**
+6. **Search**
+7. **Library** (watched, saved, history, downloads)
+8. **Settings** (the declarative schema)
+9. **Onboarding and first run** (fixes the iOS first run left by #999)
 
 For every screen: characterization tests ported (T4), a ViewModel with a test per intent (T1),
 screenshots and interaction tests (T2), budgets re-measured, then the flag flipped on both apps and
