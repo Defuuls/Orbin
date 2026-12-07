@@ -125,6 +125,9 @@ dependencies {
     baselineProfile(project(":benchmark"))
 
     debugImplementation(libs.compose.ui.tooling)
+    // The redesign spike (Phase 0): its own launcher entry in debug builds only.
+    debugImplementation(project(":ui"))
+    debugImplementation(project(":provider:api"))
 
     testImplementation(project(":core:testing"))
     testImplementation(libs.junit)

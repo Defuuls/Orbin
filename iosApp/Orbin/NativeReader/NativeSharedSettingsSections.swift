@@ -62,6 +62,11 @@ struct NativeSharedRowView: View {
                 Spacer()
                 Text(row.value).foregroundStyle(.secondary)
             }
+            .contentShape(Rectangle())
+            // The redesign spike (Phase 0): seven taps on the version row. Never merged.
+            .onTapGesture(count: 7) {
+                if row.id == "version" { nativePresentSpike() }
+            }
         }
     }
 

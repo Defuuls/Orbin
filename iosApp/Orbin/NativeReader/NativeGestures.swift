@@ -132,22 +132,27 @@ struct NativeContextMenuItems: View {
     }
 }
 
-/// The system share sheet for [items], on the topmost presented screen.
-func nativePresentShare(_ items: [Any]) {
+/// The topmost screen that can present another one now, or nil while one is coming or going.
+func nativeTopPresenter() -> UIViewController? {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     let activeScene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
     let normalWindows = activeScene?.windows.filter { $0.windowLevel == .normal } ?? []
     guard let root = (normalWindows.first(where: { $0.isKeyWindow }) ?? normalWindows.first)?.rootViewController
-    else { return }
+    else { return nil }
     var presenter = root
     while let presented = presenter.presentedViewController {
         presenter = presented
     }
     guard !presenter.isBeingDismissed,
           presenter.presentedViewController == nil,
-          let sourceView = presenter.view,
-          sourceView.window != nil
-    else { return }
+          presenter.view?.window != nil
+    else { return nil }
+    return presenter
+}
+
+/// The system share sheet for [items], on the topmost presented screen.
+func nativePresentShare(_ items: [Any]) {
+    guard let presenter = nativeTopPresenter(), let sourceView = presenter.view else { return }
     let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
     if let popover = sheet.popoverPresentationController {
         popover.sourceView = sourceView

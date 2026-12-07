@@ -90,6 +90,41 @@ class ValidateRepoTest(unittest.TestCase):
         self.assertIn(f"{viewer} uses system-player-url 2x, but 1x is allowed", validate_repo.failures[0])
         self.assertIn("MediaConversion.swift no longer uses system-player-url", validate_repo.failures[1])
 
+    def test_image_loader_client_refuses_an_ios_loader_with_coils_default_client(self) -> None:
+        sources = {
+            "app-ios/src/iosMain/kotlin/a/Loader.kt": "ImageLoader.Builder(context).components { }.build()",
+            "ui/src/commonMain/kotlin/b/Two.kt": (
+                "ImageLoader\n    .Builder(c)\n    .serviceLoaderEnabled(false)\n"
+                "ImageLoader.Builder(c).build()"
+            ),
+        }
+
+        validate_repo.check_image_loader_clients(sources)
+
+        self.assertEqual(2, len(validate_repo.failures))
+        self.assertIn("a/Loader.kt builds 1 image loader(s) but turns the service loader off 0x", validate_repo.failures[0])
+        self.assertIn("b/Two.kt builds 2 image loader(s) but turns the service loader off 1x", validate_repo.failures[1])
+
+    def test_image_loader_client_accepts_switched_off_loaders_and_ignores_tests_and_other_modules(self) -> None:
+        sources = {
+            "app-ios/src/iosMain/kotlin/a/Loader.kt": "ImageLoader.Builder(c).serviceLoaderEnabled( false ).build()",
+            "app-ios/src/iosTest/kotlin/a/Fake.kt": "ImageLoader.Builder(c).build()",
+            "ui/src/androidHostTest/kotlin/b/Fake.kt": "ImageLoader.Builder(c).build()",
+            "ui/src/test/kotlin/b/Fake.kt": "ImageLoader.Builder(c).build()",
+            "media/src/main/kotlin/c/Android.kt": "ImageLoader.Builder(c).build()",
+            "app-ios/src/iosMain/kotlin/a/Note.swift": "ImageLoader.Builder(c).build()",
+            "app-ios/src/iosMain/kotlin/a/Other.kt": "val loader: ImageLoader = shared",
+        }
+
+        validate_repo.check_image_loader_clients(sources)
+
+        self.assertEqual([], validate_repo.failures)
+
+    def test_image_loader_client_passes_on_the_current_tree(self) -> None:
+        validate_repo.check_image_loader_clients()
+
+        self.assertEqual([], validate_repo.failures)
+
     def test_native_networking_passes_on_the_current_tree(self) -> None:
         validate_repo.check_native_networking()
 

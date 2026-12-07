@@ -31,6 +31,8 @@ import com.orbin.media.R
  * that thumbnail, so if the two scale differently (a cropped thumbnail under a fitted video) the
  * video shrinks inside the tile and the still thumbnail shows around it, looking like a frozen
  * part of the frame.
+ *
+ * [onFirstFrame] runs once each time the loop is [active] with a frame on screen.
  */
 @Suppress("UnsafeOptInUsageError")
 @Composable
@@ -39,6 +41,7 @@ fun InlineLoop(
     modifier: Modifier = Modifier,
     active: Boolean = true,
     contentScale: ContentScale = ContentScale.Fit,
+    onFirstFrame: () -> Unit = {},
 ) {
     val resizeMode = inlineLoopResizeMode(contentScale)
     val context = LocalContext.current
@@ -47,6 +50,11 @@ fun InlineLoop(
     val owner = remember(video) { Any() }
     val player by video.player.collectAsState()
     val hasFirstFrame by video.hasFirstFrame.collectAsState()
+    val currentOnFirstFrame by rememberUpdatedState(onFirstFrame)
+
+    LaunchedEffect(video, active, hasFirstFrame, player) {
+        if (active && hasFirstFrame && player != null) currentOnFirstFrame()
+    }
 
     LaunchedEffect(video, active) {
         if (active) {

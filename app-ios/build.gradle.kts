@@ -1,5 +1,6 @@
 plugins {
-    alias(libs.plugins.orbin.kmp.android)
+    // The redesign spike (Phase 0) draws with Compose inside OrbinKit, so its size can be measured.
+    alias(libs.plugins.orbin.kmp.compose)
     alias(libs.plugins.kotlin.serialization)
 }
 
@@ -41,6 +42,9 @@ kotlin {
             implementation(libs.kotlinx.immutable)
         }
         iosMain.dependencies {
+            // The redesign spike (Phase 0): Compose and Coil inside OrbinKit, to measure their size.
+            implementation(project(":ui"))
+            implementation(libs.coil.network.ktor3)
             implementation(libs.ktor.client.darwin)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.room.runtime)

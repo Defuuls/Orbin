@@ -70,5 +70,6 @@ include(":feature:gallery")
 include(":feature:downloads")
 include(":feature:onboarding")
 
+include(":ui")
 include(":ui-next")
 include(":ui-sync")

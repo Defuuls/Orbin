@@ -395,6 +395,40 @@ def check_native_networking(sources: dict[str, str] | None = None) -> None:
             fail("native-networking", f"{rel} no longer uses {rule}: remove its allowlist entry")
 
 
+# Kotlin that ships in the iOS app. Coil's Ktor module registers itself through a service loader
+# with a default client, which resolves names with the system's plain DNS; every image loader here
+# turns that off and adds the app's own client explicitly.
+IOS_KOTLIN_ROOTS = ("app-ios/src/", "ui/src/")
+IMAGE_LOADER_BUILDER = re.compile(r"\bImageLoader\s*\.\s*Builder\s*\(")
+SERVICE_LOADER_OFF = re.compile(r"\bserviceLoaderEnabled\s*\(\s*false\s*\)")
+
+
+def is_test_source(rel: str) -> bool:
+    """`<module>/src/<set>/...` in a test source set (`test` or `<name>Test`), which never ships."""
+    parts = rel.split("/")
+    return len(parts) > 2 and (parts[2] == "test" or parts[2].endswith("Test"))
+
+
+def check_image_loader_clients(sources: dict[str, str] | None = None) -> None:
+    """Each image loader that iOS ships keeps Coil's default network client switched off."""
+    if sources is None:
+        tracked = subprocess.check_output(
+            ["git", "ls-files", *(f"{root}*.kt" for root in IOS_KOTLIN_ROOTS)], cwd=ROOT, text=True
+        )
+        sources = {rel: read(rel) for rel in tracked.splitlines()}
+    for rel, text in sorted(sources.items()):
+        if not rel.startswith(IOS_KOTLIN_ROOTS) or not rel.endswith(".kt") or is_test_source(rel):
+            continue
+        builders = len(IMAGE_LOADER_BUILDER.findall(text))
+        switched_off = len(SERVICE_LOADER_OFF.findall(text))
+        if builders > switched_off:
+            fail(
+                "image-loader-client",
+                f"{rel} builds {builders} image loader(s) but turns the service loader off {switched_off}x: "
+                "call serviceLoaderEnabled(false) and add the app's client with KtorNetworkFetcherFactory",
+            )
+
+
 MIRROR_FILE = "gradle/maven-central-mirror.txt"
 # Each Gradle settings file whose repositories must try the mirror before Maven Central.
 MIRROR_SETTINGS = ("settings.gradle.kts", "build-logic/settings.gradle.kts")
@@ -475,6 +509,7 @@ def main() -> int:
     check_tracked_hygiene()
     check_privacy_hosts()
     check_native_networking()
+    check_image_loader_clients()
     check_maven_mirror()
 
     for note in notes:
