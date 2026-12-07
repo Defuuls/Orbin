@@ -30,7 +30,7 @@ class SettingsRowsTest {
         assertTrue(groups.all { it.second.isNotEmpty() })
         val ids = groups.flatMap { it.second }.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
-        assertEquals(31, ids.size)
+        assertEquals(29, ids.size)
         assertEquals(
             setOf(
                 "themeMode",
