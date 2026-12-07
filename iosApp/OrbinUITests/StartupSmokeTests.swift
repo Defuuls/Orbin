@@ -382,7 +382,7 @@ final class StartupSmokeTests: XCTestCase {
             let continueButton = app.buttons.matching(NSPredicate(format: "label == %@", "Continue")).firstMatch
             waitUntilHittable([continueButton], description: "The appearance setup Continue button")
             continueButton.tap()
-            let privacyStep = labeled("Privacy & content")
+            let privacyStep = labeled("Privacy")
             waitUntilExists([privacyStep], description: "The privacy setup step")
             waitUntilHittable([continueButton], description: "The privacy setup Continue button")
             continueButton.tap()
