@@ -1,23 +1,28 @@
-# Orbin 241 - Augite
+# Orbin 242 - Aurichalcite
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 241
-codename = "Augite"
-version_code = 259
+number = 242
+codename = "Aurichalcite"
+version_code = 260
 
-highlight = "Restored iOS media playback, faster startup and scrolling, a slimmer iOS binary without Compose/Skia, and shared cache hardening."
+highlight = "Native iOS/iPadOS video and WebM playback via Ktor + AVPlayer, cross-platform performance optimizations, dead code cleanup, and security/media hardening."
 
 summary = [
-  "bump Orbin to 241-Augite / versionCode 259",
-  "restore iOS media playback, speed up the iOS app, drop Compose/Skia from app-ios, and harden shared media/cache layers (#1065)",
+  "bump Orbin to 242-Aurichalcite / versionCode 260",
+  "harden iOS/Android security, crypto, storage, and native media playback (#1068, #1069, #1070, #1071, #1072)",
 ]
 
 [changelog]
 Changed = [
-  "iOS: removed unused Compose Multiplatform, Skiko/Skia, ui-next, and Coil3 dependencies from the iOS binary, replacing the in-app browser with a native UIKit WKWebView controller.",
-  "iOS: moved CloudSync off the main actor, cached entitlement checks, deferred background refresh registration, isolated playback progress updates to the transport bar, and offloaded reader/download I/O from the main thread.",
+  "iOS/iPadOS: routed all WebM and remote video playback through AppGraph.client (with Referer, User-Agent, cookies, and encrypted DNS) into OrbinMediaConverter and native AVPlayer instead of WKWebView or raw AVPlayer network requests.",
+  "Cleanup: removed 83 files and over 6,800 lines of dead code, unused Android XML resources, and stale Gradle dependencies across Android, iOS, core, and ui-next (#1070).",
+  "Performance: enabled SQLite WAL mode and incremental vacuum for the media cache, bounded image prefetching, added Compose pager keys/contentTypes, and moved SwiftUI/KMP startup, mapping, and image decoding work off the main thread (#1071).",
+]
+Security = [
+  "iOS: made AppLockGate fail closed on Invalidated/Failed, synchronized the background privacy overlay to eliminate the app-switcher snapshot race, excluded media exports from iCloud backups with pre-configured file protection, enforced LinkPolicy sanitization and Ktor redirect policy validation, and gated media prefetching behind spoiler covers (#1072).",
+  "Android: replaced CipherInputStream/CipherOutputStream with explicit AES-GCM tag verification and header AAD binding, added mid-stream byte caps in DownloadFetcher and VideoServer, enabled FLAG_SECURE from the first frame, sanitized backup/update snackbar errors, extended diagnostics redaction, and validated provider mapper IDs and filenames (#1072).",
 ]
 Fixed = [
-  "iOS: restored reliable AVPlayer and WebM playback, buffering UI, audio-only WebM conversion, auto-advance/end handling, spoiler cover preservation on cache misses, and viewer gesture/dismissal behavior.",
-  "Shared/Cache: made violent media covers reversible, clamped media progress/sweep bars, preserved revealed library items across list updates, and hardened SQLite media cache clear/startup and single-flight request locking.",
+  "iOS: fixed media viewer transport controls, WebM pause/seek, Slider scrubbing, gesture latching, inline text spoilers, collapsed branch labels, Home-Screen Quick Actions, and library refresh callbacks (#1068, #1069).",
+  "Android: synced VideoPlayer controls with GalleryScreen chrome, populated durationMs when autoPlay is disabled, propagated upstream HTTP 429 through VideoServer, scoped SavedMediaLibrary dialog fullscreen flags, preserved extensions on long filenames, persisted violent-media cover state, and disambiguated AllMediaItem grid keys (#1072).",
 ]
