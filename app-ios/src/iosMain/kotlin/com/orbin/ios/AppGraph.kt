@@ -13,13 +13,17 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSBundle
+import platform.Foundation.NSDate
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSHTTPCookieStorage
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLCache
 import platform.Foundation.NSURLRequestReloadIgnoringLocalCacheData
+import platform.Foundation.NSURLSessionConfiguration
 import platform.Foundation.NSUserDomainMask
+import platform.Foundation.distantPast
 
 /**
  * Everything the app is built from, made once per process: the screens (`MainViewController`) and
@@ -55,11 +59,15 @@ internal object AppGraph {
      * Catalogs, threads and board lists always come from the site: iOS's URL cache otherwise served
      * them for up to a minute, so pulling to refresh showed the same page again. Sensitive response
      * and media bodies are no longer persisted in the system URL cache.
+     *
+     * Cookies sites set live in memory for the life of the process, as on Android: an ephemeral
+     * session's cookie store is never written to disk, unlike the shared one.
      */
     val client =
         iosHttpClient(
             Darwin.create {
                 configureSession {
+                    setHTTPCookieStorage(NSURLSessionConfiguration.ephemeralSessionConfiguration.HTTPCookieStorage)
                     setURLCache(null)
                     setRequestCachePolicy(NSURLRequestReloadIgnoringLocalCacheData)
                 }
@@ -96,6 +104,8 @@ internal object AppGraph {
         scope.launch(Dispatchers.IO) {
             retireLegacyIosImageCache()
             NSURLCache.sharedURLCache.removeAllCachedResponses()
+            // Cookies earlier versions kept on disk, and any the system players set since.
+            NSHTTPCookieStorage.sharedHTTPCookieStorage.removeCookiesSinceDate(NSDate.distantPast)
         }
         // The removed in-app browser's logins and site data; once, then never again.
         scope.launch { retireInAppBrowserData() }

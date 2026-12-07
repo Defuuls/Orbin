@@ -94,7 +94,7 @@ fun requestPolicyPlugin(configProvider: NetworkConfigProvider) =
  * front of every response, so the providers can read them like any other site. Mirrors Android's
  * `PowBlockInterceptor`: mine and submit the challenge, accept the terms if redirected to them,
  * then repeat the original request, at most [PowBlock.MAX_ROUNDS] times. The clearance cookies are
- * kept by the engine's cookie store (NSHTTPCookieStorage on iOS).
+ * kept by the engine's cookie store, in memory on both platforms.
  */
 fun HttpClient.installPowBlockGate(configProvider: NetworkConfigProvider) {
     val gates = PowGates()

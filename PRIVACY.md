@@ -9,8 +9,12 @@ platforms differ, it says so.
 ## What stays on your device
 
 Your followed boards, bookmarks and watched threads, reading history and read positions, saved
-threads and pages, downloads and settings are stored on your device. You can delete them at any
-time from Settings (Clear local activity, Clear image cache), or by uninstalling the app.
+threads and pages, downloads and settings are stored on your device. In Settings, **Clear local
+activity** deletes your reading history and read positions, the list of downloads, cached images
+and, on Android, recent searches (iOS keeps none); **Clear image cache** and **Clear video
+cache** empty those caches. Followed boards, bookmarks, watched threads, saved threads and files,
+and settings are removed one at a time where they are listed, or all at once by uninstalling the
+app.
 
 How that data is protected depends on the platform:
 
@@ -29,6 +33,10 @@ How that data is protected depends on the platform:
   folder in the Files app, where they can be opened without going through App lock. With App
   lock on, the system's web cache, where recently loaded media can wait on disk, is emptied each
   time you leave the app.
+
+Optional screen privacy shield: Android hides the app's preview in recent apps and blocks
+screenshots and screen recording; iOS hides the preview in the app switcher (iOS does not let an
+app block screenshots).
 
 Optional app lock: Android gates a Keystore key with strong biometrics or the device credential;
 iOS asks for Face ID, Touch ID or the passcode and then reads a this-device-only Keychain item
@@ -54,8 +62,9 @@ below.
 
 - **The imageboards you browse.** Opening a board, thread or file requests it from that site, as a
   browser would. Those sites see your IP address and the request, under their own privacy policies.
-  Session cookies those sites set are kept in memory on Android and in the system cookie store on
-  iOS for the life of the process.
+  Cookies those sites set are kept in memory on both platforms, for the life of the process. At
+  each launch iOS also deletes any cookies an earlier version, or the system's video player,
+  stored on disk.
 - **"All of 4chan" search.** This search loads `find.4chan.org` in a system web view, because the
   site requires a browser check. That page, and the verification service it embeds (Cloudflare),
   load as they would in a browser: with the web view's own identification rather than Orbin's,
