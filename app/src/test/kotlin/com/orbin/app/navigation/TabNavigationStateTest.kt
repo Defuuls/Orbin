@@ -127,6 +127,18 @@ class TabNavigationStateTest {
     }
 
     @Test
+    fun theYourSitesLinkOpensItsPageOverSettingsWithSettingsStillSelected() {
+        val nav = controller()
+        nav.openPrimaryDestination(NextDestination.SETTINGS)
+        nav.openSettingsLink("sites")
+        val sites = nav.currentDestination!!
+        assertThat(sites.hasRoute(Route.Sites::class)).isTrue()
+        assertThat(sites.primaryNavigationDestination()).isEqualTo(NextDestination.SETTINGS)
+        nav.popBackStack()
+        assertThat(nav.currentDestination!!.hasRoute(Route.Settings::class)).isTrue()
+    }
+
+    @Test
     fun theWatchedShortcutOpensLibraryOnWatched() {
         val nav = controller()
         nav.navigateToTab(Route.BoardGallery)
@@ -196,6 +208,7 @@ class TabNavigationStateTest {
                     composable<Route.Saved> {}
                     composable<Route.History> {}
                     composable<Route.Settings> {}
+                    composable<Route.Sites> {}
                     composable<Route.Downloads> {}
                     composable<Route.Thread> {}
                     composable<Route.Board> {}

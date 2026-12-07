@@ -34,7 +34,7 @@ internal fun NavDestination.primaryNavigationDestination(): NextDestination? =
     when {
         hasRoute(Route.NextFeed::class) -> NextDestination.FEED
         hasRoute(Route.BoardGallery::class) -> NextDestination.BOARDS
-        hasRoute(Route.Settings::class) -> NextDestination.SETTINGS
+        hasRoute(Route.Settings::class) || hasRoute(Route.Sites::class) -> NextDestination.SETTINGS
         else -> librarySection()?.destination
     }
 
@@ -74,6 +74,7 @@ internal fun NavHostController.openSettingsLink(
 ) {
     when (link) {
         "boards", "favorites" -> navigateToTab(Route.BoardGallery)
+        "sites" -> navigate(Route.Sites)
         "history" -> navigate(Route.History)
         "watched" -> openLibrary(LibrarySection.WATCHED, memory)
         "downloads" -> openLibrary(LibrarySection.DOWNLOADS, memory)

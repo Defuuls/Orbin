@@ -303,6 +303,7 @@ class SettingsDirectoryTest {
         }
         listOf(
             "Enabled sites" to "boards",
+            "Your sites" to "sites",
             "Followed boards" to "favorites",
             "View browsing history" to "history",
             "Downloads" to "downloads",
@@ -311,11 +312,12 @@ class SettingsDirectoryTest {
             composeRule.onNodeWithTag("settings-list").performScrollToNode(hasText(label))
             val shortcut = composeRule.onNodeWithText(label)
             if (destination == "boards") shortcut.assert(hasText("2"))
+            if (destination == "sites") shortcut.assert(hasText("Add a site by its address"))
             if (destination == "favorites") shortcut.assert(hasText("Choose boards for Home"))
             shortcut.performClick()
             assertEquals(destination, visited.last())
         }
-        assertEquals(5, visited.size)
+        assertEquals(6, visited.size)
         composeRule.onNodeWithText("Choose boards for Following").assertDoesNotExist()
     }
 

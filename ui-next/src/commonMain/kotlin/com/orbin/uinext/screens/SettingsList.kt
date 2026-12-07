@@ -822,7 +822,7 @@ internal fun settingsRowIcon(id: String): ImageVector =
         "boards", "catalogMode", "feedColumns", "syncViewMode" -> ReaderIcons.Boards
         "favorites" -> ReaderIcons.Heart
         "openThreadComments" -> ReaderIcons.Chat
-        "playbackScope" -> ReaderIcons.Globe
+        "playbackScope", "sites" -> ReaderIcons.Globe
         "autoplay", "startMuted", "loopVideos",
         "preloadNextClip", "inheritPlayback", "resetPlayback",
         -> ReaderIcons.Play
@@ -845,9 +845,24 @@ internal fun settingsRowIcon(id: String): ImageVector =
 
 @Composable
 private fun settingsRowTint(id: String): Color =
-    when (if (id in setOf("boards", "favorites", "history", "downloads", "help")) id else settingsSectionId(id)) {
+    when (
+        if (id in
+            setOf("boards", "sites", "favorites", "history", "downloads", "help")
+        ) {
+            id
+        } else {
+            settingsSectionId(id)
+        }
+    ) {
         "theme", "threads" -> settingsStyle.accent
-        "boards", "feedLayout", "favorites", "backup" -> if (next.dark) Color(0xFF60A5FA) else Color(0xFF2563EB)
+        "boards", "sites", "feedLayout", "favorites", "backup" ->
+            if (next.dark) {
+                Color(
+                    0xFF60A5FA,
+                )
+            } else {
+                Color(0xFF2563EB)
+            }
         "media" -> if (next.dark) Color(0xFFF472B6) else Color(0xFFDB2777)
         "hidden" -> if (next.dark) Color(0xFFFB923C) else Color(0xFFEA580C)
         "privacy" -> if (next.dark) Color(0xFF34D399) else Color(0xFF059669)

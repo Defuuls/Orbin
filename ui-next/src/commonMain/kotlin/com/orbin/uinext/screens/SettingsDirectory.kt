@@ -27,6 +27,8 @@ import com.orbin.uinext.resources.reader_settings_section_threads
 import com.orbin.uinext.resources.reader_settings_sites_summary
 import com.orbin.uinext.resources.reader_settings_storage_summary
 import com.orbin.uinext.resources.reader_settings_view_history
+import com.orbin.uinext.resources.reader_settings_your_sites
+import com.orbin.uinext.resources.reader_settings_your_sites_summary
 import org.jetbrains.compose.resources.stringResource
 
 internal val SETTINGS_SECTION_ORDER =
@@ -113,7 +115,7 @@ internal fun settingsSectionId(id: String): String =
 
 internal fun settingsSectionDestinations(id: String): List<String> =
     when (id) {
-        "boards" -> listOf("boards", "favorites")
+        "boards" -> listOf("boards", "sites", "favorites")
         "history" -> listOf("history")
         "storage" -> listOf("downloads")
         "about" -> listOf("help")
@@ -145,6 +147,7 @@ internal fun settingsDestinationLabel(id: String): String =
         when (id) {
             "boards" -> Res.string.reader_settings_enabled_sites
             "favorites" -> Res.string.reader_settings_favorite_boards
+            "sites" -> Res.string.reader_settings_your_sites
             "history" -> Res.string.reader_settings_view_history
             "downloads" -> Res.string.reader_settings_downloads
             "help" -> Res.string.reader_settings_help
@@ -158,6 +161,7 @@ internal fun settingsDirectorySummary(id: String): String =
         when (id) {
             "boards" -> Res.string.reader_settings_sites_summary
             "favorites" -> Res.string.reader_settings_followed_summary
+            "sites" -> Res.string.reader_settings_your_sites_summary
             "history" -> Res.string.reader_settings_history_summary
             "downloads" -> Res.string.reader_settings_storage_summary
             "help" -> Res.string.reader_settings_help_summary

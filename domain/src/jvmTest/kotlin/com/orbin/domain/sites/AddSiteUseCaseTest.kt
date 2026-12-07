@@ -1,77 +1,23 @@
 package com.orbin.domain.sites
 
 import com.google.common.truth.Truth.assertThat
-import com.orbin.core.model.Board
-import com.orbin.core.model.BoardId
-import com.orbin.core.model.CatalogRequest
-import com.orbin.core.model.CatalogThread
-import com.orbin.core.model.ProviderId
-import com.orbin.core.model.Thread
-import com.orbin.core.model.ThreadId
-import com.orbin.domain.repository.UserSiteRepository
 import com.orbin.provider.api.EngineKind
-import com.orbin.provider.api.ImageBoardProvider
-import com.orbin.provider.api.ProviderCapabilities
-import com.orbin.provider.api.ProviderMetadata
 import com.orbin.provider.api.ProviderRegistry
 import com.orbin.provider.api.SiteAddress
 import com.orbin.provider.api.SiteDetection
 import com.orbin.provider.api.SiteDetector
 import com.orbin.provider.api.UserSite
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 class AddSiteUseCaseTest {
-    private class Site(
-        id: String,
-        baseUrl: String,
-        apiHosts: Set<String> = emptySet(),
-    ) : ImageBoardProvider {
-        override val metadata = ProviderMetadata(ProviderId(id), id, baseUrl, apiHosts = apiHosts)
-        override val capabilities = ProviderCapabilities()
-
-        override suspend fun getBoards(): List<Board> = emptyList()
-
-        override suspend fun getCatalog(request: CatalogRequest): List<CatalogThread> = emptyList()
-
-        override suspend fun getThread(
-            board: BoardId,
-            thread: ThreadId,
-        ): Thread = error("not needed")
-    }
-
-    private class Registry(
-        val sites: List<ImageBoardProvider>,
-    ) : ProviderRegistry {
-        override fun all() = sites
-
-        override fun get(id: ProviderId) = sites.firstOrNull { it.metadata.id == id }
-
-        override fun default() = sites.first()
-    }
-
-    private class Store : UserSiteRepository {
-        override val sites = MutableStateFlow<List<UserSite>>(emptyList())
-
-        override suspend fun add(site: UserSite): Boolean {
-            if (sites.value.any { it.id == site.id }) return false
-            sites.value += site
-            return true
-        }
-
-        override suspend fun remove(id: ProviderId) {
-            sites.value = sites.value.filterNot { it.id == id }
-        }
-    }
-
-    private val builtIn = Site("fourchan", "https://boards.4chan.org", apiHosts = setOf("a.4cdn.org"))
-    private val store = Store()
+    private val builtIn = FakeSite("fourchan", "https://boards.4chan.org", apiHosts = setOf("a.4cdn.org"))
+    private val store = FakeUserSites()
     private val detected = mutableListOf<String>()
 
     private fun useCase(
         detection: SiteDetection,
-        registry: ProviderRegistry = Registry(listOf(builtIn)),
+        registry: ProviderRegistry = FakeRegistry(listOf(builtIn)),
     ) = AddSiteUseCase(
         registry,
         store,
@@ -80,8 +26,6 @@ class AddSiteUseCaseTest {
             detection
         },
     )
-
-    private fun address(host: String) = (SiteAddress.parse(host) as SiteAddress.Parsed.Valid).address
 
     @Test
     fun `a site with one engine is saved with it`() =
@@ -151,8 +95,8 @@ class AddSiteUseCaseTest {
     @Test
     fun `a site already in the list is refused without contacting it again`() =
         runTest {
-            val existing = Site("site:example.org", "https://example.org")
-            val addSite = useCase(SiteDetection.Found(EngineKind.VICHAN), Registry(listOf(builtIn, existing)))
+            val existing = FakeSite("site:example.org", "https://example.org")
+            val addSite = useCase(SiteDetection.Found(EngineKind.VICHAN), FakeRegistry(listOf(builtIn, existing)))
 
             assertThat(addSite("example.org")).isEqualTo(AddSiteResult.AlreadyAdded)
             assertThat(detected).isEmpty()
@@ -170,8 +114,8 @@ class AddSiteUseCaseTest {
     @Test
     fun `a reader-added site's host does not count as built in`() =
         runTest {
-            val existing = Site("site:other.org", "https://other.org")
-            val addSite = useCase(SiteDetection.Found(EngineKind.VICHAN), Registry(listOf(builtIn, existing)))
+            val existing = FakeSite("site:other.org", "https://other.org")
+            val addSite = useCase(SiteDetection.Found(EngineKind.VICHAN), FakeRegistry(listOf(builtIn, existing)))
 
             assertThat(addSite("example.org")).isInstanceOf(AddSiteResult.Added::class.java)
         }
