@@ -334,7 +334,7 @@ class GalleryViewModelTest {
             val original = thread()
             val filtered =
                 original.copy(
-                    replies = persistentListOf(original.replies.first().copy(subject = "gore")),
+                    replies = persistentListOf(original.replies.first().copy(subject = "cp")),
                 )
             val viewModel =
                 createViewModel(

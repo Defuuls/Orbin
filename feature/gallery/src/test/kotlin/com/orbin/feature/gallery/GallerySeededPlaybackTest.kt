@@ -191,7 +191,7 @@ class GallerySeededPlaybackTest {
     fun anAuthoritativePermanentFilterRemovesTheSeedForThreadPostOrAttachment() =
         runTest {
             val base = thread(emptyList())
-            val filteredThread = base.copy(originalPost = base.originalPost.copy(subject = "gore"))
+            val filteredThread = base.copy(originalPost = base.originalPost.copy(subject = "cp"))
             val selectedReply =
                 Post(
                     id = PostId(92L),
@@ -200,13 +200,13 @@ class GallerySeededPlaybackTest {
                     isOriginalPost = false,
                     attachments = persistentListOf(selected),
                 )
-            val filteredPost = base.copy(replies = persistentListOf(selectedReply.copy(subject = "gore")))
+            val filteredPost = base.copy(replies = persistentListOf(selectedReply.copy(subject = "cp")))
             val filteredAttachment =
                 base.copy(
                     replies =
                         persistentListOf(
                             selectedReply.copy(
-                                attachments = persistentListOf(selected.copy(originalFileName = "gore.webm")),
+                                attachments = persistentListOf(selected.copy(originalFileName = "cp.webm")),
                             ),
                         ),
                 )

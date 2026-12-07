@@ -436,7 +436,7 @@ class HomeDiscoveryViewModelTest {
     fun `known permanently filtered follows are never revived as unknown fallback boards`() =
         runTest {
             val requested = mutableListOf<BoardId>()
-            val blocked = Board(BoardId("g"), "gore")
+            val blocked = Board(BoardId("g"), "cp")
             val vm =
                 viewModel(
                     listOf(blocked),
@@ -579,7 +579,7 @@ class HomeDiscoveryViewModelTest {
             val requested = mutableListOf<BoardId>()
             val vm =
                 viewModel(
-                    listOf(board("safe"), board("adult").copy(isNsfw = true), Board(BoardId("blocked"), "gore")),
+                    listOf(board("safe"), board("adult").copy(isNsfw = true), Board(BoardId("blocked"), "cp")),
                     settings = settings,
                     provider = provider { requested += it.board },
                 )

@@ -120,7 +120,7 @@ class BoardRepositoryImplTest {
     @Test
     fun `refresh does not return boards the permanent filter catches`() =
         runTest {
-            coEvery { provider.getBoards() } returns listOf(board("g"), board("gore"), board("v"))
+            coEvery { provider.getBoards() } returns listOf(board("g"), board("cp"), board("v"))
 
             val result = repository.refreshBoards(providerId)
 
