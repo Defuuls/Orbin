@@ -247,28 +247,84 @@ class ValidateRepoTest(unittest.TestCase):
             validate_repo.failures,
         )
 
-    def test_maven_mirror_allows_an_exclusive_portal_before_the_mirror(self) -> None:
-        # Portal-only groups resolve only from exclusiveContent, so that portal is not a Maven
-        # Central fallback and may precede the mirror. The general portal still follows it.
-        exclusive = self.GOOD_SETTINGS.replace(
+    MIRROR_ORDER_FAILURE = (
+        "[maven-mirror] settings.gradle.kts:8 lists Maven Central or the plugin portal without the mirror before it"
+    )
+
+    def settings_with_exclusive_portal(self, filter_body: str | None) -> str:
+        """Plugin repositories: exclusiveContent, then the mirror, then the general portal."""
+        lines = [
+            "        exclusiveContent {\n",
+            "            forRepository { gradlePluginPortal() }\n",
+        ]
+        if filter_body is not None:
+            lines.append("            filter {\n")
+            lines.append(filter_body)
+            lines.append("            }\n")
+        lines.append('        maven(m) { name = "MavenCentralMirror" }\n')
+        lines.append("        gradlePluginPortal()\n")
+        return self.GOOD_SETTINGS.replace(
             '        maven(m) { name = "MavenCentralMirror" }\n        gradlePluginPortal()\n',
-            "        exclusiveContent {\n"
-            "            forRepository {\n"
-            "                gradlePluginPortal()\n"
-            "            }\n"
-            "            filter {\n"
-            '                includeGroup("org.example.portal-only")\n'
-            "            }\n"
-            "        }\n"
-            '        maven(m) { name = "MavenCentralMirror" }\n'
-            "        gradlePluginPortal()\n",
+            "".join(lines),
         )
+
+    def test_maven_mirror_allows_an_exclusive_portal_before_the_mirror(self) -> None:
+        # includeGroup("...") is an exact group, so that portal is not a Maven Central fallback
+        # and may precede the mirror. The general portal still follows it.
+        exclusive = self.settings_with_exclusive_portal('                includeGroup("org.example.portal-only")\n')
 
         validate_repo.check_maven_mirror(
             self.mirror_files(**{"settings.gradle.kts": exclusive, "build-logic/settings.gradle.kts": exclusive})
         )
 
         self.assertEqual([], validate_repo.failures)
+
+    def test_maven_mirror_allows_an_exclusive_module_before_the_mirror(self) -> None:
+        settings = self.settings_with_exclusive_portal(
+            '                includeModule("org.example", "portal-only")\n'
+        )
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+
+        self.assertEqual([], validate_repo.failures)
+
+    def test_maven_mirror_rejects_exclusive_content_without_a_filter(self) -> None:
+        settings = self.settings_with_exclusive_portal(None)
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+
+        self.assertEqual([self.MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_rejects_exclusive_content_with_an_empty_filter(self) -> None:
+        settings = self.settings_with_exclusive_portal("")
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+
+        self.assertEqual([self.MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_rejects_exclusive_content_with_a_catch_all_regex(self) -> None:
+        settings = self.settings_with_exclusive_portal('                includeGroupByRegex(".*")\n')
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+
+        self.assertEqual([self.MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_rejects_exclusive_content_with_a_wildcard_or_broad_prefix(self) -> None:
+        for filter_body in (
+            '                includeGroup("org.*")\n',
+            '                includeGroup("")\n',
+            '                includeModule("org.example", "")\n',
+            '                includeModuleByRegex(".*", ".*")\n',
+            '                includeGroupAndSubgroups("")\n',
+            '                includeGroupAndSubgroups("org")\n',
+            '                includeGroupAndSubgroups("com")\n',
+            '                includeGroup("org.example.portal-only")\n                includeGroupByRegex(".*")\n',
+        ):
+            with self.subTest(filter_body=filter_body):
+                validate_repo.failures.clear()
+                settings = self.settings_with_exclusive_portal(filter_body)
+                validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+                self.assertEqual([self.MIRROR_ORDER_FAILURE], validate_repo.failures)
 
     def test_maven_mirror_exclusive_content_does_not_hide_a_portal_before_the_mirror(self) -> None:
         hidden = self.GOOD_SETTINGS.replace(
