@@ -102,13 +102,13 @@ class SearchRepositoryTest {
     }
 
     private class TestRegistry(
-        private val providers: Map<ProviderId, ImageBoardProvider> = emptyMap(),
+        private val sites: Map<ProviderId, ImageBoardProvider> = emptyMap(),
     ) : ProviderRegistry {
-        override fun all(): List<ImageBoardProvider> = providers.values.toList()
+        override fun all(): List<ImageBoardProvider> = sites.values.toList()
 
-        override fun get(id: ProviderId): ImageBoardProvider? = providers[id]
+        override fun get(id: ProviderId): ImageBoardProvider? = sites[id]
 
-        override fun default(): ImageBoardProvider = providers.values.firstOrNull() ?: error("No providers")
+        override fun default(): ImageBoardProvider = sites.values.firstOrNull() ?: error("No sites")
     }
 
     @Test

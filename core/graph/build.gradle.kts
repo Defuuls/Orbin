@@ -19,6 +19,7 @@ kotlin {
             api(project(":provider:api"))
             implementation(project(":provider:vichan"))
             implementation(project(":provider:lynxchan"))
+            implementation(project(":provider:common"))
             api(libs.ktor.client.core)
             api(libs.kotlinx.serialization.json)
             api(libs.kotlinx.coroutines.core)
@@ -29,6 +30,7 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock)
         }
     }
 }

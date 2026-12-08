@@ -7,6 +7,7 @@ import com.orbin.data.settings.LegacySyncCleanup
 import com.orbin.data.settings.LegacyThemeMigration
 import com.orbin.graph.createSharedGraph
 import com.orbin.network.NetworkConfig
+import com.orbin.provider.api.ImageBoardProvider
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -132,6 +133,9 @@ internal object AppGraph {
     val boardPreferences = shared.boardPreferences
     val bookmarks = shared.bookmarks
     val history = shared.history
+    val userSites = shared.userSites
+    val addSite = shared.addSite
+    val providerRegistry = shared.providerRegistry
     val threadMemory = shared.threadMemory
     val mediaLibrary = shared.mediaLibrary
     val savedThreads = shared.savedThreads
@@ -158,10 +162,12 @@ internal object AppGraph {
     val downloadDao = database.downloadDao()
 
     /**
-     * The sites, passed through as they serve their media. Under the native UI tests' launch flag
-     * they answer from the bundled fixture instead.
+     * The sites right now, read from the shared registry on each use so a site the reader adds or
+     * removes shows up at once, and so every request passes the registry's built-in content filter.
+     * Under the native UI tests' launch flag they answer from the bundled fixture instead.
      */
-    val providers = boardSources(shared.providers.toList(), bundledDirectoryLaunch)
+    val providers: List<ImageBoardProvider>
+        get() = boardSources(shared.providerRegistry.all(), bundledDirectoryLaunch)
 
     /** Posts new replies on watched threads, and asks to once the reader first watches one. */
     val notifier = IosThreadNotifier()

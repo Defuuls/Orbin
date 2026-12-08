@@ -12,6 +12,7 @@ import com.orbin.data.util.runCatchingProvider
 import com.orbin.domain.filter.ContentPolicy
 import com.orbin.domain.repository.BoardRepository
 import com.orbin.provider.api.ProviderRegistry
+import com.orbin.provider.api.require
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -56,8 +57,7 @@ class BoardRepositoryImpl(
         withContext(ioDispatcher) {
             val result =
                 runCatchingProvider {
-                    registry.get(provider)?.getBoards()
-                        ?: error("Unknown provider: ${provider.value}")
+                    registry.require(provider).getBoards()
                 }
             result
                 .onSuccess { boards ->

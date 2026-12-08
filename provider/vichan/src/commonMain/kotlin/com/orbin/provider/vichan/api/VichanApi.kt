@@ -1,16 +1,9 @@
 package com.orbin.provider.vichan.api
 
-import com.orbin.provider.api.ProviderException
+import com.orbin.provider.common.getBoundedJson
+import com.orbin.provider.common.requireSafeBoardSegment
+import com.orbin.provider.vichan.ThreadPath
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.ResponseException
-import io.ktor.client.plugins.expectSuccess
-import io.ktor.client.request.prepareGet
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.appendPathSegments
-import io.ktor.http.isSuccess
-import io.ktor.http.takeFrom
-import io.ktor.utils.io.readBuffer
-import kotlinx.io.readByteArray
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -47,16 +40,17 @@ class KtorVichanApi(
     private val client: HttpClient,
     private val baseUrl: String,
     private val json: Json,
+    private val threadPath: ThreadPath,
 ) : VichanApi {
     override suspend fun boards(): VichanBoardsResponse = get(VichanBoardsResponse.serializer(), "boards.json")
 
     override suspend fun catalog(board: String): List<VichanCatalogPage> {
-        requireSafeSegment(board)
+        requireSafeBoardSegment(board)
         return get(ListSerializer(VichanCatalogPage.serializer()), board, "catalog.json")
     }
 
     override suspend fun archive(board: String): List<Long> {
-        requireSafeSegment(board)
+        requireSafeBoardSegment(board)
         return get(ListSerializer(Long.serializer()), board, "archive.json")
     }
 
@@ -64,40 +58,12 @@ class KtorVichanApi(
         board: String,
         no: Long,
     ): VichanThreadResponse {
-        requireSafeSegment(board)
-        return get(VichanThreadResponse.serializer(), board, "thread", "$no.json")
+        requireSafeBoardSegment(board)
+        return get(VichanThreadResponse.serializer(), board, threadPath.segment, "$no.json")
     }
 
     private suspend fun <T> get(
         deserializer: DeserializationStrategy<T>,
         vararg path: String,
-    ): T =
-        client
-            .prepareGet {
-                // Keep both success and error bodies out of Ktor's unbounded saved-response path.
-                expectSuccess = false
-                url {
-                    takeFrom(baseUrl)
-                    appendPathSegments(*path)
-                }
-            }.execute { response ->
-                if (!response.status.isSuccess()) throw ResponseException(response, "")
-                val channel = response.bodyAsChannel()
-                val bytes = channel.readBuffer(MAX_JSON_BYTES.toLong() + 1).readByteArray()
-                if (bytes.size > MAX_JSON_BYTES) {
-                    channel.cancel(null)
-                    throw ProviderException.Parse("Response exceeded maximum allowed size")
-                }
-                json.decodeFromString(deserializer, bytes.decodeToString())
-            }
-
-    private fun requireSafeSegment(board: String) {
-        require(board.isNotEmpty() && board.all { it.isLetterOrDigit() || it == '_' || it == '-' }) {
-            "Invalid board code"
-        }
-    }
-
-    private companion object {
-        const val MAX_JSON_BYTES = 16 * 1024 * 1024
-    }
+    ): T = client.getBoundedJson(json, deserializer, baseUrl, path.toList())
 }

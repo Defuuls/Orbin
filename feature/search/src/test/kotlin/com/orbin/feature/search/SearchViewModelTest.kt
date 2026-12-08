@@ -330,6 +330,24 @@ class SearchViewModelTest {
             assertThat(model.webSearchBrowser(mockk(relaxed = true)) { _, _ -> error("web view created") }).isNull()
         }
 
+    @Test
+    fun `followed boards to search follow sites being added and removed`() =
+        runTest {
+            val builtIn = fourchan()
+            val added =
+                com.orbin.core.testing.repository
+                    .FakeImageBoardProvider(id = "site:example.org", displayName = "example.org")
+            val registry = FakeProviderRegistry(builtIn)
+            val model = createViewModel(FakeSearchRepository(), registry = registry)
+            assertThat(model.searchableBoards.value).hasSize(1)
+
+            registry.setSites(listOf(builtIn, added))
+            assertThat(model.searchableBoards.value.map { it.id.value }).containsExactly("g", "g")
+
+            registry.setSites(listOf(builtIn))
+            assertThat(model.searchableBoards.value).hasSize(1)
+        }
+
     private fun fourchan(): ImageBoardProvider =
         object : ImageBoardProvider by com.orbin.core.testing.repository
             .FakeImageBoardProvider() {

@@ -5,6 +5,8 @@ package com.orbin.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import com.orbin.core.common.concurrent.FanOut
+import com.orbin.core.common.concurrent.FanOutOutcome
 import com.orbin.core.common.dispatchers.Dispatcher
 import com.orbin.core.common.dispatchers.OrbinDispatcher
 import com.orbin.core.common.lock.AppLockController
@@ -20,6 +22,7 @@ import com.orbin.core.model.HistoryEntry
 import com.orbin.core.model.HomeFeedMode
 import com.orbin.core.model.PlaybackPreferences
 import com.orbin.core.model.PlaybackSettings
+import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadKey
 import com.orbin.domain.feed.SubscribedFeedLoader
 import com.orbin.domain.repository.BoardPreferencesRepository
@@ -40,9 +43,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -53,6 +53,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
@@ -106,7 +107,7 @@ data class SubscribedBoardFeed(
 class SubscribedFeedViewModel
     @Inject
     constructor(
-        registry: ProviderRegistry,
+        private val registry: ProviderRegistry,
         observeActiveProvider: ObserveActiveProviderUseCase,
         private val boardRepository: BoardRepository,
         private val boardPreferencesRepository: BoardPreferencesRepository,
@@ -119,7 +120,9 @@ class SubscribedFeedViewModel
         networkMonitor: NetworkMonitor = StaticNetworkMonitor(),
     ) : ViewModel() {
         private val feedLoader = SubscribedFeedLoader()
-        private val providers = registry.all()
+
+        /** The sites right now; [ProviderRegistry.providers] drives the feed when they change. */
+        private val providers: List<ImageBoardProvider> get() = registry.all()
         private val catalogs = HomeFeedCatalogLoader(workDispatcher)
         private val _feedMode = MutableStateFlow(HomeFeedMode.FOLLOWING)
         val feedMode: StateFlow<HomeFeedMode> = _feedMode.asStateFlow()
@@ -296,62 +299,67 @@ class SubscribedFeedViewModel
 
         val uiState: StateFlow<SubscribedFeedUiState> =
             combine(
-                _feedMode,
-                providerFilter,
-                discoveryLimit,
-                loadSettings,
-                favoritesSelection,
-            ) { mode, source, limit, options, favorites ->
-                FeedSelection(mode, source, limit, options, favorites)
-            }.flatMapLatest { selection ->
-                // Privacy changes replace every source together before old cached rows can
-                // be mixed with a source that has already applied the new policy.
-                val policyChanged = catalogs.prepare(selection.settings)
-                val selected =
-                    providers.filter {
-                        selection.providerFilter == null ||
-                            it.metadata.id.value == selection.providerFilter
-                    }
-                val content: Flow<SubscribedFeedUiState> =
-                    if (selected.isEmpty()) {
-                        flowOf(
-                            SubscribedFeedUiState.Success(
-                                persistentListOf(),
-                                mode = selection.mode,
-                                providerFilter = selection.providerFilter,
-                                favoritesOnly = selection.favoritesOnly,
-                                discoveryLimit = selection.discoveryLimit,
-                            ),
-                        )
-                    } else {
-                        val quota = (selection.discoveryLimit + selected.size - 1) / selected.size
-                        combine(selected.map { observeProviderFeed(it, selection, quota) }) { states ->
-                            when (val merged = mergeProviderFeeds(states.toList())) {
-                                is SubscribedFeedUiState.Success ->
-                                    merged.copy(
-                                        mode = selection.mode,
-                                        providerFilter = selection.providerFilter,
-                                        favoritesOnly = selection.favoritesOnly,
-                                        discoveryLimit = selection.discoveryLimit,
-                                    )
-                                else -> merged
+                combine(
+                    _feedMode,
+                    providerFilter,
+                    discoveryLimit,
+                    loadSettings,
+                    favoritesSelection,
+                ) { mode, source, limit, options, favorites ->
+                    FeedSelection(mode, source, limit, options, favorites)
+                },
+                // Adding or removing a site rebuilds the feed over the new list of sites.
+                registry.providers,
+            ) { selection, sites -> selection to sites }
+                .flatMapLatest { (selection, sites) ->
+                    // Privacy changes replace every source together before old cached rows can
+                    // be mixed with a source that has already applied the new policy.
+                    val policyChanged = catalogs.prepare(selection.settings)
+                    val selected =
+                        sites.filter {
+                            selection.providerFilter == null ||
+                                it.metadata.id.value == selection.providerFilter
+                        }
+                    val content: Flow<SubscribedFeedUiState> =
+                        if (selected.isEmpty()) {
+                            flowOf(
+                                SubscribedFeedUiState.Success(
+                                    persistentListOf(),
+                                    mode = selection.mode,
+                                    providerFilter = selection.providerFilter,
+                                    favoritesOnly = selection.favoritesOnly,
+                                    discoveryLimit = selection.discoveryLimit,
+                                ),
+                            )
+                        } else {
+                            val quota = (selection.discoveryLimit + selected.size - 1) / selected.size
+                            combine(selected.map { observeProviderFeed(it, selection, quota) }) { states ->
+                                when (val merged = mergeProviderFeeds(states.toList())) {
+                                    is SubscribedFeedUiState.Success ->
+                                        merged.copy(
+                                            mode = selection.mode,
+                                            providerFilter = selection.providerFilter,
+                                            favoritesOnly = selection.favoritesOnly,
+                                            discoveryLimit = selection.discoveryLimit,
+                                        )
+                                    else -> merged
+                                }
                             }
                         }
+                    content.onStart {
+                        if (policyChanged) emit(SubscribedFeedUiState.Loading)
                     }
-                content.onStart {
-                    if (policyChanged) emit(SubscribedFeedUiState.Loading)
-                }
-            }.onEach { state ->
-                if (state !is SubscribedFeedUiState.Loading &&
-                    (state !is SubscribedFeedUiState.Success || !state.isLoadingMore)
-                ) {
-                    _isRefreshing.value = false
-                }
-            }.stateIn(
-                viewModelScope,
-                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-                SubscribedFeedUiState.Loading,
-            )
+                }.onEach { state ->
+                    if (state !is SubscribedFeedUiState.Loading &&
+                        (state !is SubscribedFeedUiState.Success || !state.isLoadingMore)
+                    ) {
+                        _isRefreshing.value = false
+                    }
+                }.stateIn(
+                    viewModelScope,
+                    SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                    SubscribedFeedUiState.Loading,
+                )
 
         /** Cache and failures stay source-scoped even when two sites reuse a board code. */
         private fun observeProviderFeed(
@@ -422,9 +430,23 @@ class SubscribedFeedViewModel
         val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
         init {
-            providers.forEach { provider ->
-                viewModelScope.launch { refreshBoardIndex(provider) }
-            }
+            // Each site's board index loads once: those present now, then any the reader adds.
+            val indexed = mutableSetOf<ProviderId>()
+            registry.providers
+                .onEach { sites ->
+                    val added = sites.filter { indexed.add(it.metadata.id) }
+                    if (added.isNotEmpty()) viewModelScope.launch { refreshBoardIndexes(added) }
+                }.launchIn(viewModelScope)
+        }
+
+        /** At most [FanOut.MAX_PARALLEL] sites at once; a site that runs out of time says so. */
+        private suspend fun refreshBoardIndexes(sites: List<ImageBoardProvider>) {
+            FanOut
+                .run(sites) { provider -> refreshBoardIndex(provider) }
+                .filterIsInstance<FanOutOutcome.Failed<ImageBoardProvider>>()
+                .forEach { failed ->
+                    indexResults.value += (failed.site.metadata.id.value to SITE_TIMED_OUT_MESSAGE)
+                }
         }
 
         private suspend fun refreshBoardIndex(provider: ImageBoardProvider) {
@@ -452,11 +474,7 @@ class SubscribedFeedViewModel
             _isRefreshing.value = true
             viewModelScope.launch {
                 try {
-                    coroutineScope {
-                        targets
-                            .map { provider -> async { refreshBoardIndex(provider) } }
-                            .awaitAll()
-                    }
+                    refreshBoardIndexes(targets)
                 } finally {
                     // Always trigger the catalog pass. If board-index refresh failed, the existing
                     // board list can still refresh and stale content remains available on failure.
@@ -491,6 +509,7 @@ class SubscribedFeedViewModel
             const val STOP_TIMEOUT_MS = 5_000L
             const val FEED_PREFETCH_MAX_PX = 480
             const val DISCOVERY_PAGE_SIZE = 8
+            const val SITE_TIMED_OUT_MESSAGE = "This site took too long to answer. Try again."
         }
     }
 

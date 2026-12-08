@@ -118,6 +118,10 @@ sealed interface Route {
     @Serializable
     data object Settings : Route
 
+    /** "Your sites", opened from Settings: add a site by its address, or remove one. */
+    @Serializable
+    data object Sites : Route
+
     @Serializable
     data object Onboarding : Route
 }

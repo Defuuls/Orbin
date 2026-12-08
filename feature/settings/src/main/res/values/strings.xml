@@ -71,4 +71,21 @@
     <string name="settings_sticky">Show pinned threads</string>
     <string name="settings_hidden_threads">Hidden thread filters</string>
     <string name="settings_hidden_posts">Hidden post filters</string>
+    <string name="sites_title">Your sites</string>
+    <string name="sites_back">Back</string>
+    <string name="sites_intro">Add an image board by its address. Orbin looks at the site to find out how to read it. The sites you add stay on this device and aren\'t included in backups.</string>
+    <string name="sites_address_label">Site address</string>
+    <string name="sites_address_hint">example.org</string>
+    <string name="sites_add">Add</string>
+    <string name="sites_adding">Looking at the site…</string>
+    <string name="sites_choose_engine">This site answers as more than one kind of board. Which one is it?</string>
+    <string name="sites_cancel">Cancel</string>
+    <string name="sites_added_section">Added sites</string>
+    <string name="sites_none">No sites added yet.</string>
+    <string name="sites_unreadable">This version of Orbin can\'t read this site</string>
+    <string name="sites_remove">Remove</string>
+    <string name="sites_remove_description">Remove %1$s</string>
+    <string name="sites_removed_section">Removed sites</string>
+    <string name="sites_removed_hint">Your saved threads from these sites are kept. Add a site again to open them.</string>
+    <string name="sites_add_again">Add again</string>
 </resources>

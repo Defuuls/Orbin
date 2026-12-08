@@ -122,4 +122,16 @@ class VichanCommentParserTest {
         val links = VichanCommentParser.parse("check https://example.org/a and www.example.com.").externalLinks
         assertThat(links).containsExactly("https://example.org/a", "https://www.example.com")
     }
+
+    @Test
+    fun `page-relative links are shown as text rather than followed`() {
+        // The shared link rule (since the engines PR): only absolute http(s), site paths and anchors.
+        for (href in listOf("./res/1.html", "?page=2")) {
+            val nodes = VichanCommentParser.parse("""<a href="$href">x</a>""").nodes
+            assertThat(nodes).containsExactly(PostNode.Text("x"))
+        }
+        assertThat(
+            VichanCommentParser.parse("""<a href="#bottom">x</a>""").nodes.single(),
+        ).isInstanceOf(PostNode.Link::class.java)
+    }
 }

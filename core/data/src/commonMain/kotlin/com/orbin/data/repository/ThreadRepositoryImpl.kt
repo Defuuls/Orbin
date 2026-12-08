@@ -12,6 +12,7 @@ import com.orbin.domain.repository.ThreadRepository
 import com.orbin.domain.usecase.BuildReplyGraphUseCase
 import com.orbin.provider.api.EngineKind
 import com.orbin.provider.api.ProviderRegistry
+import com.orbin.provider.api.require
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -92,8 +93,7 @@ class ThreadRepositoryImpl(
             val result =
                 runCatchingProvider {
                     val loaded =
-                        registry.get(provider)?.getThread(board, thread)
-                            ?: error("Unknown provider: ${provider.value}")
+                        registry.require(provider).getThread(board, thread)
                     val enriched = buildReplyGraph(loaded)
 
                     cacheMutex.withLock {

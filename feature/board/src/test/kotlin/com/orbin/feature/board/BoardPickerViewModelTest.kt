@@ -9,6 +9,7 @@ import com.orbin.core.model.ProviderId
 import com.orbin.core.testing.MainDispatcherRule
 import com.orbin.core.testing.repository.FakeBoardRepository
 import com.orbin.core.testing.repository.FakeImageBoardProvider
+import com.orbin.core.testing.repository.FakeProviderRegistry
 import com.orbin.core.testing.repository.FakeSettingsRepository
 import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderRegistry
@@ -50,15 +51,32 @@ class BoardPickerViewModelTest {
         assertThat(viewModel.boardWebUrl("missing", "g")).isNull()
     }
 
+    @Test
+    fun boardChoicesFollowSitesBeingAddedAndRemoved() =
+        runTest {
+            val builtIn = FakeImageBoardProvider("fourchan", "4chan")
+            val added = FakeImageBoardProvider("site:example.org", "example.org")
+            val registry = FakeProviderRegistry(builtIn)
+            val viewModel = BoardPickerViewModel(FakeBoardRepository(), registry, FakeSettingsRepository())
+            viewModel.options.filter { it.isNotEmpty() }.test {
+                assertThat(awaitItem().map { it.providerId }).containsExactly("fourchan")
+                registry.setSites(listOf(builtIn, added))
+                assertThat(awaitItem().map { it.providerId }).containsExactly("fourchan", "site:example.org")
+                registry.setSites(listOf(builtIn))
+                assertThat(awaitItem().map { it.providerId }).containsExactly("fourchan")
+            }
+            assertThat(viewModel.boardWebUrl("site:example.org", "g")).isNull()
+        }
+
     private fun registry(): ProviderRegistry =
         object : ProviderRegistry {
-            private val providers =
+            private val sites =
                 listOf(FakeImageBoardProvider("fourchan", "4chan"), FakeImageBoardProvider("bbwchan", "BBWChan"))
 
-            override fun all(): List<ImageBoardProvider> = providers
+            override fun all(): List<ImageBoardProvider> = sites
 
-            override fun get(id: ProviderId): ImageBoardProvider? = providers.firstOrNull { it.metadata.id == id }
+            override fun get(id: ProviderId): ImageBoardProvider? = sites.firstOrNull { it.metadata.id == id }
 
-            override fun default(): ImageBoardProvider = providers.first()
+            override fun default(): ImageBoardProvider = sites.first()
         }
 }

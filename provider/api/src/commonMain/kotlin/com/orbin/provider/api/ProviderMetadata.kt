@@ -16,7 +16,13 @@ data class ProviderMetadata(
     val isNsfwByDefault: Boolean = false,
     /** HTTPS hosts other than [baseUrl]'s that serve this provider's media and thumbnails. */
     val mediaHosts: Set<String> = emptySet(),
+    /** HTTPS hosts other than [baseUrl]'s that serve this provider's API, such as 4chan's JSON host. */
+    val apiHosts: Set<String> = emptySet(),
 ) {
+    /** Every host this provider uses, lowercase: its site, media and API hosts. */
+    val hosts: Set<String>
+        get() = (listOfNotNull(UriParts.parse(baseUrl)?.host) + mediaHosts + apiHosts).map { it.lowercase() }.toSet()
+
     /**
      * Whether [url] is an https URL on this provider's own site or media hosts. Used to drop URLs
      * that came from outside the provider, such as an imported backup, before the app fetches them.

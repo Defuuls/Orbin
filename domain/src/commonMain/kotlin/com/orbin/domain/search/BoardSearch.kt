@@ -1,11 +1,8 @@
 package com.orbin.domain.search
 
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
+import com.orbin.core.common.concurrent.FanOut
+import com.orbin.core.common.concurrent.FanOutOutcome
+import kotlin.time.Duration
 
 /** What searching several boards found: every board's matches in board order, and what failed. */
 data class BoardSearchOutcome<R>(
@@ -19,37 +16,23 @@ data class BoardSearchOutcome<R>(
 }
 
 /**
- * Searches each board with [search], a few at a time, the way Android and iOS both search the
- * boards someone follows. A board that fails leaves the others' results; the outcome says how
- * many failed so the screen can decide whether that is an error. Cancellation always propagates.
+ * Searches each board with [search], a few at a time (see [FanOut]), the way Android and iOS
+ * both search the boards someone follows. A board that fails leaves the others' results; the
+ * outcome says how many failed so the screen can decide whether that is an error. Cancellation
+ * always propagates. A board search has no time limit of its own: the site's request timeout ends it.
  */
 suspend fun <B, R> searchEachBoard(
     boards: List<B>,
     maxConcurrent: Int = MAX_CONCURRENT_BOARD_SEARCHES,
     search: suspend (B) -> List<R>,
 ): BoardSearchOutcome<R> {
-    val gate = Semaphore(maxConcurrent)
-    val perBoard =
-        coroutineScope {
-            boards.map { board -> async { gate.withPermit { attempt { search(board) } } } }.awaitAll()
-        }
-    val failures = perBoard.mapNotNull { it.exceptionOrNull() }
+    val perBoard = FanOut.run(boards, maxConcurrent, perSiteTimeout = Duration.INFINITE, block = search)
+    val failures = perBoard.filterIsInstance<FanOutOutcome.Failed<B>>().map { it.error }
     return BoardSearchOutcome(
-        results = perBoard.flatMap { it.getOrNull().orEmpty() },
+        results = perBoard.flatMap { (it as? FanOutOutcome.Done)?.value.orEmpty() },
         failedBoards = failures.size,
         firstError = failures.firstOrNull(),
     )
 }
 
-private suspend fun <R> attempt(block: suspend () -> R): Result<R> =
-    try {
-        Result.success(block())
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (
-        @Suppress("TooGenericExceptionCaught") error: Exception,
-    ) {
-        Result.failure(error)
-    }
-
-const val MAX_CONCURRENT_BOARD_SEARCHES = 4
+const val MAX_CONCURRENT_BOARD_SEARCHES = FanOut.MAX_PARALLEL

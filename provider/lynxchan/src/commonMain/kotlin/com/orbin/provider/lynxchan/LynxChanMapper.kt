@@ -13,6 +13,7 @@ import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.ThreadStats
 import com.orbin.provider.api.UriParts
+import com.orbin.provider.common.HtmlText
 import com.orbin.provider.lynxchan.api.LynxChanBoard
 import com.orbin.provider.lynxchan.api.LynxChanBoardsResponse
 import com.orbin.provider.lynxchan.api.LynxChanCatalogThread
@@ -45,8 +46,8 @@ class LynxChanMapper(
         if (!SAFE_BOARD_CODE.matches(dto.boardUri)) return null
         return Board(
             id = BoardId(dto.boardUri),
-            title = LynxChanCommentParser.decodeEntities(dto.boardName),
-            description = LynxChanCommentParser.decodeEntities(dto.boardDescription),
+            title = HtmlText.decodeEntities(dto.boardName),
+            description = HtmlText.decodeEntities(dto.boardDescription),
             isNsfw = site.nsfwByDefault,
         )
     }
@@ -85,7 +86,7 @@ class LynxChanMapper(
             board = board,
             threadId = threadId,
             isOriginalPost = true,
-            subject = dto.subject?.takeIf { it.isNotBlank() }?.let(LynxChanCommentParser::decodeEntities),
+            subject = dto.subject?.takeIf { it.isNotBlank() }?.let(HtmlText::decodeEntities),
             comment = comment,
             createdAtMillis = dto.creation.parseIsoOrNull() ?: dto.lastBump.parseIsoOrZero(),
             attachments = mapCatalogAttachments(dto),
@@ -156,11 +157,11 @@ class LynxChanMapper(
             board = board,
             threadId = threadId,
             isOriginalPost = true,
-            subject = response.subject?.takeIf { it.isNotBlank() }?.let(LynxChanCommentParser::decodeEntities),
+            subject = response.subject?.takeIf { it.isNotBlank() }?.let(HtmlText::decodeEntities),
             comment = comment,
             poster =
                 PosterInfo(
-                    name = response.name?.takeIf { it.isNotBlank() }?.let(LynxChanCommentParser::decodeEntities),
+                    name = response.name?.takeIf { it.isNotBlank() }?.let(HtmlText::decodeEntities),
                     posterId = response.id,
                     capcode = response.signedRole,
                 ),
@@ -182,11 +183,11 @@ class LynxChanMapper(
             board = board,
             threadId = threadId,
             isOriginalPost = false,
-            subject = dto.subject?.takeIf { it.isNotBlank() }?.let(LynxChanCommentParser::decodeEntities),
+            subject = dto.subject?.takeIf { it.isNotBlank() }?.let(HtmlText::decodeEntities),
             comment = comment,
             poster =
                 PosterInfo(
-                    name = dto.name?.takeIf { it.isNotBlank() }?.let(LynxChanCommentParser::decodeEntities),
+                    name = dto.name?.takeIf { it.isNotBlank() }?.let(HtmlText::decodeEntities),
                     posterId = dto.id,
                     capcode = dto.signedRole,
                 ),

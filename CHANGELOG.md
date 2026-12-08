@@ -6,6 +6,11 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+- Sites: Settings > Your sites on Android and iOS adds an image board by its address. Orbin looks at the site to tell vichan from LynxChan, asks you to pick when it can't tell, and refuses addresses it won't contact (anything but HTTPS, IP addresses, local and private names, `.onion`) and sites already built in. The list stays on the device and is not backed up.
+- Sites: removing a site keeps its bookmarks and history, and the page offers to add it again.
+- Sites: the feed, home, search, board picker and Settings follow the site list as it changes, and load several sites at once, at most four at a time, each with its own time limit, retrying only the ones that failed.
+
 ### Removed
 - iOS: the "Save search history" setting, which did nothing because iOS keeps no recent searches.
 - Links: the in-app browser is removed on Android and iOS, with its "Open links in the app" setting. Links open in the system browser (Custom Tabs on Android, honouring incognito custom tabs; the default browser on iOS), and still not at all under Strict DNS. The cookies, logins and cache the old browser kept are deleted the first time the updated app starts.

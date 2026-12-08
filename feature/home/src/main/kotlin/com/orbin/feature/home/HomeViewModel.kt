@@ -53,7 +53,7 @@ internal data class BoardFollowState(
 class HomeViewModel
     @Inject
     constructor(
-        registry: ProviderRegistry,
+        private val registry: ProviderRegistry,
         observeActiveProvider: ObserveActiveProviderUseCase,
         private val boardRepository: BoardRepository,
         private val boardPreferencesRepository: BoardPreferencesRepository,
@@ -63,21 +63,22 @@ class HomeViewModel
             observeActiveProvider()
                 .stateIn(viewModelScope, SharingStarted.Eagerly, registry.default())
 
-        /** Registered metadata for validating pasted links without guessing a source. */
-        internal val threadLinkProviders = registry.all().map { it.metadata }
+        /** The current sites' metadata, for validating pasted links without guessing a source. */
+        internal val threadLinkProviders get() = registry.all().map { it.metadata }
 
-        internal val sites =
-            registry.all().map {
-                FeedSiteOption(
-                    it.metadata.id.value,
-                    sourceLabel(it.metadata.displayName),
-                )
-            }
+        /** The site chips, following the reader adding and removing sites. */
+        internal val sites: StateFlow<List<FeedSiteOption>> =
+            registry.providers
+                .map { providers -> providers.toSiteOptions() }
+                .stateIn(viewModelScope, SharingStarted.Eagerly, registry.all().toSiteOptions())
 
         fun selectSite(id: String) {
-            if (sites.none { it.id == id }) return
+            if (registry.get(ProviderId(id)) == null) return
             viewModelScope.launch { settingsRepository.setActiveProviderId(ProviderId(id)) }
         }
+
+        private fun List<ImageBoardProvider>.toSiteOptions(): List<FeedSiteOption> =
+            map { FeedSiteOption(it.metadata.id.value, sourceLabel(it.metadata.displayName)) }
 
         /** Only explicit subscriptions select Follow; favorites remain an independent preference. */
         internal val followedBoards: StateFlow<BoardFollowState> =

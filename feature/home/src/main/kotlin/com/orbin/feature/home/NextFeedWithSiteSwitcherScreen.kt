@@ -37,6 +37,7 @@ fun NextFeedWithSiteSwitcherScreen(
     val switcherViewModel: FeedSiteSwitcherViewModel = hiltViewModel()
     val activeProviderId by switcherViewModel.activeProviderId.collectAsStateWithLifecycle()
     val favoritesOnly by switcherViewModel.favoritesOnly.collectAsStateWithLifecycle()
+    val sites by switcherViewModel.sites.collectAsStateWithLifecycle()
     NextFeedScreen(
         onOpenThread = onOpenThread,
         onOpenThreadVideos = onOpenThreadVideos,
@@ -58,7 +59,7 @@ fun NextFeedWithSiteSwitcherScreen(
         favoritesOnly = favoritesOnly,
         sourceLabels =
             listOf(stringResource(R.string.feed_all_sites), stringResource(R.string.feed_favorites)) +
-                switcherViewModel.sites.map { it.label },
+                sites.map { it.label },
         selectedSource =
             if (favoritesOnly) {
                 1
@@ -67,13 +68,13 @@ fun NextFeedWithSiteSwitcherScreen(
             ) {
                 0
             } else {
-                switcherViewModel.sites.indexOfFirst { it.id == activeProviderId } + 2
+                sites.indexOfFirst { it.id == activeProviderId } + 2
             },
         onSelectSource = { index ->
             if (index == 1) {
                 switcherViewModel.selectFavorites()
             } else {
-                switcherViewModel.selectSite(switcherViewModel.sites.getOrNull(index - 2)?.id)
+                switcherViewModel.selectSite(sites.getOrNull(index - 2)?.id)
             }
         },
     )

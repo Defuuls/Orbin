@@ -75,6 +75,7 @@ class OnboardingViewModel
         private val _selectedProvider = MutableStateFlow<ImageBoardProvider>(registry.default())
         val selectedProvider: StateFlow<ImageBoardProvider> = _selectedProvider.asStateFlow()
 
+        // A list taken once is enough here: sites can't be added or removed during onboarding.
         val providers: ImmutableList<ImageBoardProvider> = registry.all().toImmutableList()
 
         private val _boards = MutableStateFlow<OnboardingBoardsState>(OnboardingBoardsState.Loading)

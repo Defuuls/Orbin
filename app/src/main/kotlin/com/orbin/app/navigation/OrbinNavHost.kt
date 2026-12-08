@@ -34,6 +34,7 @@ import com.orbin.feature.home.WatchedBadgeViewModel
 import com.orbin.feature.onboarding.OnboardingScreen
 import com.orbin.feature.search.NextSearchScreen
 import com.orbin.feature.settings.NextSettingsScreen
+import com.orbin.feature.settings.sites.SitesScreen
 import com.orbin.feature.thread.NextThreadScreen
 import com.orbin.uinext.components.LibrarySection
 import com.orbin.uinext.components.LocalOrbinNavigationAtSide
@@ -502,6 +503,10 @@ fun OrbinNavHost(
                 onBack = { navController.navigateUp() },
                 onNavigate = { link -> navController.openSettingsLink(link, library, uriHandler::openUri) },
             )
+        }
+
+        composable<Route.Sites> {
+            SitesScreen(onBack = { navController.navigateUp() })
         }
 
         composable<Route.Onboarding> {

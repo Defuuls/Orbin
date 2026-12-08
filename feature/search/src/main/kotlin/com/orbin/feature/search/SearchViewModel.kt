@@ -3,6 +3,7 @@ package com.orbin.feature.search
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.orbin.core.common.concurrent.FanOut
 import com.orbin.core.common.result.DataError
 import com.orbin.core.common.result.fold
 import com.orbin.core.model.AppSettings
@@ -20,6 +21,7 @@ import com.orbin.domain.search.searchEachBoard
 import com.orbin.domain.usecase.ObserveActiveProviderUseCase
 import com.orbin.provider.api.FourchanSearchSession
 import com.orbin.provider.api.ProviderRegistry
+import com.orbin.provider.api.combinePerSite
 import com.orbin.provider.api.isVisibleInOrbin
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
@@ -33,7 +35,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -52,14 +56,14 @@ class SearchViewModel
         private val boardRepository: BoardRepository,
         boardPreferencesRepository: BoardPreferencesRepository,
         private val settingsRepository: SettingsRepository,
-        registry: ProviderRegistry,
+        private val registry: ProviderRegistry,
         @Suppress("UNUSED_PARAMETER") observeActiveProvider: ObserveActiveProviderUseCase,
     ) : ViewModel() {
-        private val providers = registry.all()
-
+        // Web search is only offered for a built-in site, which is never added or removed, so the
+        // list at start is enough here.
         internal val webSearchProvider =
             com.orbin.provider.api
-                .fourchanWebSearchProvider(providers.map { it.metadata })
+                .fourchanWebSearchProvider(registry.all().map { it.metadata })
         internal val webSearchSettings =
             settingsRepository.settings
                 .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings.Default)
@@ -128,8 +132,8 @@ class SearchViewModel
         // A board code alone is ambiguous: both sites can have /g/. Keep the provider attached
         // until the request is issued, independent of the source selected in the Boards tab.
         private val searchBoards: StateFlow<List<SearchBoard>> =
-            combine(
-                providers.map { provider ->
+            registry
+                .combinePerSite { provider ->
                     combine(
                         boardRepository.observeBoards(provider.metadata.id),
                         boardPreferencesRepository.observeSubscribedBoards(provider.metadata.id),
@@ -141,8 +145,7 @@ class SearchViewModel
                             .sortedBy { it.id.value }
                             .map { SearchBoard(provider.metadata.id, it) }
                     }
-                },
-            ) { perSite -> perSite.flatMap { it } }
+                }.map { perSite -> perSite.flatten() }
                 .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
         /** Explicit subscriptions across sites, with the same safety filters as Home. */
@@ -155,9 +158,17 @@ class SearchViewModel
         val state: StateFlow<SearchUiState> = _state.asStateFlow()
 
         init {
-            providers.forEach { provider ->
-                viewModelScope.launch { boardRepository.refreshBoards(provider.metadata.id) }
-            }
+            // Each site's board list loads once: those present now, then any the reader adds.
+            val refreshed = mutableSetOf<ProviderId>()
+            registry.providers
+                .onEach { sites ->
+                    val added = sites.filter { refreshed.add(it.metadata.id) }
+                    if (added.isNotEmpty()) {
+                        viewModelScope.launch {
+                            FanOut.run(added) { provider -> boardRepository.refreshBoards(provider.metadata.id) }
+                        }
+                    }
+                }.launchIn(viewModelScope)
         }
 
         private var searchJob: Job? = null

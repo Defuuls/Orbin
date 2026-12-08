@@ -1,5 +1,7 @@
 package com.orbin.provider.api
 
+import com.orbin.core.model.ProviderId
+
 /**
  * Typed failures a provider may raise. Providers throw these from their suspend functions; the
  * data layer catches them and maps to the app's `Result` type. Using a sealed hierarchy means
@@ -33,6 +35,24 @@ sealed class ProviderException(
         message: String,
         cause: Throwable? = null,
     ) : ProviderException(message, cause)
+
+    /**
+     * The thread exists but its opening post is caught by the built-in content filter, so the app
+     * will not show it. Raised by the app's filtering layer, never by an engine.
+     */
+    class Blocked : ProviderException(MESSAGE) {
+        companion object {
+            const val MESSAGE = "This thread is caught by the built-in content filter."
+        }
+    }
+
+    /**
+     * No site with [id] is in the list: the reader removed it, or the data came from elsewhere.
+     * Bookmarks and history for it are kept and work again once the site is added back.
+     */
+    class UnknownSite(
+        val id: ProviderId,
+    ) : ProviderException("This site isn't in your list. Add it again to open this.")
 
     /** The provider was asked to do something it does not support. */
     class Unsupported(

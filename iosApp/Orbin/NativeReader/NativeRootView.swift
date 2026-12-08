@@ -1573,6 +1573,14 @@ private struct NativeSettingsView: View {
 
             Section {
                 NavigationLink {
+                    NativeSitesSettingsPage()
+                } label: {
+                    nativeSettingLabel("Your Sites", icon: "globe", color: .blue)
+                }
+            }
+
+            Section {
+                NavigationLink {
                     gesturesSettingsPage
                 } label: {
                     nativeSettingLabel("Gestures", icon: "hand.draw.fill", color: .blue)

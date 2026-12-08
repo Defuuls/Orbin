@@ -34,6 +34,8 @@ import com.orbin.provider.api.ProviderMetadata
 import com.orbin.provider.api.ProviderRegistry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -59,15 +61,28 @@ class FakeImageBoardProvider(
     override suspend fun search(query: SearchQuery): List<SearchResult> = searchResults
 }
 
-/** [ProviderRegistry] wrapping a single [provider]. */
+/**
+ * [ProviderRegistry] over a changeable list of sites, a single one by default. [setSites] stands in
+ * for the reader adding or removing a site, so tests can check that a screen follows the live list.
+ */
 class FakeProviderRegistry(
-    private val provider: ImageBoardProvider = FakeImageBoardProvider(),
+    initial: List<ImageBoardProvider>,
 ) : ProviderRegistry {
-    override fun all(): List<ImageBoardProvider> = listOf(provider)
+    constructor(provider: ImageBoardProvider = FakeImageBoardProvider()) : this(listOf(provider))
 
-    override fun get(id: ProviderId): ImageBoardProvider? = provider.takeIf { it.metadata.id == id }
+    private val state = MutableStateFlow(initial)
 
-    override fun default(): ImageBoardProvider = provider
+    override val providers: StateFlow<List<ImageBoardProvider>> = state.asStateFlow()
+
+    fun setSites(sites: List<ImageBoardProvider>) {
+        state.value = sites
+    }
+
+    override fun all(): List<ImageBoardProvider> = state.value
+
+    override fun get(id: ProviderId): ImageBoardProvider? = state.value.firstOrNull { it.metadata.id == id }
+
+    override fun default(): ImageBoardProvider = state.value.first()
 }
 
 /** In-memory [SearchRepository] returning preset [results] and recording queries. */

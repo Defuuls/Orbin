@@ -23,13 +23,15 @@ import com.orbin.domain.repository.ThreadArchiveRepository
 import com.orbin.domain.repository.ThreadMemoryRepository
 import com.orbin.domain.repository.ThreadRepository
 import com.orbin.domain.repository.UpdateRepository
+import com.orbin.domain.repository.UserSiteRepository
 import com.orbin.domain.repository.WhatsNewRepository
+import com.orbin.domain.sites.AddSiteUseCase
 import com.orbin.graph.SharedGraph
 import com.orbin.graph.createSharedGraph
 import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderDiagnostics
-import com.orbin.provider.api.ProviderException
 import com.orbin.provider.api.ProviderRegistry
+import com.orbin.provider.api.require
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -91,8 +93,8 @@ object SharedGraphModule {
         providers: ProviderRegistry,
     ): BookmarkStatusRefresher =
         BookmarkStatusRefresher(bookmarks, fetch = { key ->
-            val provider = providers.get(key.provider) ?: throw ProviderException.Unsupported("Unknown provider")
-            provider.getThread(key.board, key.thread)
+            // A removed site's bookmark is kept as it is: UnknownSite never marks it deleted.
+            providers.require(key.provider).getThread(key.board, key.thread)
         })
 
     @Provides
@@ -128,6 +130,12 @@ object SharedGraphModule {
 
     @Provides
     fun providesProviderRegistry(graph: SharedGraph): ProviderRegistry = graph.providerRegistry
+
+    @Provides
+    fun providesUserSiteRepository(graph: SharedGraph): UserSiteRepository = graph.userSites
+
+    @Provides
+    fun providesAddSiteUseCase(graph: SharedGraph): AddSiteUseCase = graph.addSite
 
     @Provides
     fun provideProviderDiagnostics(graph: SharedGraph): ProviderDiagnostics = graph.providerDiagnostics

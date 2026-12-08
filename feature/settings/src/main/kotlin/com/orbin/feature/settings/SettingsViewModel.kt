@@ -2,6 +2,8 @@ package com.orbin.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.orbin.core.common.concurrent.FanOut
+import com.orbin.core.common.concurrent.FanOutOutcome
 import com.orbin.core.common.network.DnsPrivacyMonitor
 import com.orbin.core.common.result.OrbinResult
 import com.orbin.core.model.AccentTheme
@@ -29,6 +31,7 @@ import com.orbin.domain.repository.ThreadMemoryRepository
 import com.orbin.domain.repository.UpdateRepository
 import com.orbin.domain.repository.VideoCacheRepository
 import com.orbin.domain.repository.WebSearchDataRepository
+import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderMetadata
 import com.orbin.provider.api.ProviderRegistry
 import com.orbin.uinext.screens.SettingFilterRule
@@ -36,13 +39,16 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -74,44 +80,58 @@ class SettingsViewModel
         private val _updateCheck = MutableStateFlow<UpdateCheckState>(UpdateCheckState.Idle)
         private val _imageCacheUsageBytes = MutableStateFlow(0L)
         private val _videoCacheUsageBytes = MutableStateFlow(0L)
-        private val mutablePlaybackScopes =
-            MutableStateFlow(
-                listOf(PlaybackScopeChoice(PlaybackScope(), "App defaults")) +
-                    registry.all().map {
-                        PlaybackScopeChoice(
-                            PlaybackScope(it.metadata.id.value),
-                            it.metadata.displayName,
-                        )
-                    },
-            )
-        internal val playbackScopes = mutablePlaybackScopes.asStateFlow()
-        private var playbackBoardsLoaded = false
 
-        /** Load real provider directories only when a reader opens the scope chooser. */
-        internal fun loadPlaybackBoards() {
-            if (playbackBoardsLoaded) return
-            playbackBoardsLoaded = true
-            update {
-                registry.all().forEach { provider ->
-                    try {
-                        val choices =
-                            provider.getBoards().map { board ->
-                                PlaybackScopeChoice(
-                                    PlaybackScope(provider.metadata.id.value, board.id.value),
-                                    "${provider.metadata.displayName} · /${board.id.value}/",
-                                )
-                            }
-                        mutablePlaybackScopes.value += choices
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        // Site and app scopes remain usable offline; a later visit can retry.
-                        playbackBoardsLoaded = false
-                    }
-                }
-                mutablePlaybackScopes.value = mutablePlaybackScopes.value.distinctBy { it.scope }
-            }
+        /** Each site's boards as playback scopes, once loaded; see [loadPlaybackBoards]. */
+        private val loadedBoardScopes = MutableStateFlow<Map<ProviderId, List<PlaybackScopeChoice>>>(emptyMap())
+        private var playbackBoardsJob: Job? = null
+
+        /**
+         * App defaults, then each current site, then the boards of the sites loaded so far. A site the
+         * reader removes leaves the list (its saved playback settings are kept).
+         */
+        internal val playbackScopes: StateFlow<List<PlaybackScopeChoice>> =
+            combine(registry.providers, loadedBoardScopes) { sites, boards -> playbackScopes(sites, boards) }
+                .stateIn(viewModelScope, SharingStarted.Eagerly, playbackScopes(registry.all(), emptyMap()))
+
+        private fun playbackScopes(
+            sites: List<ImageBoardProvider>,
+            boards: Map<ProviderId, List<PlaybackScopeChoice>>,
+        ): List<PlaybackScopeChoice> {
+            val siteScopes =
+                sites.map { PlaybackScopeChoice(PlaybackScope(it.metadata.id.value), it.metadata.displayName) }
+            val boardScopes = sites.flatMap { boards[it.metadata.id].orEmpty() }
+            return (listOf(PlaybackScopeChoice(PlaybackScope(), "App defaults")) + siteScopes + boardScopes)
+                .distinctBy { it.scope }
         }
+
+        /**
+         * Load real site directories only when a reader opens the scope chooser: several sites at once,
+         * at most [FanOut.MAX_PARALLEL] at a time. Sites already loaded are not asked again, so a
+         * later visit retries only the ones that failed, and picks up sites added since.
+         */
+        internal fun loadPlaybackBoards() {
+            if (playbackBoardsJob?.isActive == true) return
+            val pending = registry.all().filter { it.metadata.id !in loadedBoardScopes.value }
+            if (pending.isEmpty()) return
+            playbackBoardsJob =
+                viewModelScope.launch {
+                    // A failed site stays out of the map, so its site and app scopes remain usable
+                    // offline and the next visit tries it again.
+                    FanOut
+                        .run(pending) { provider -> provider.metadata.id to boardScopes(provider) }
+                        .forEach { outcome ->
+                            if (outcome is FanOutOutcome.Done) loadedBoardScopes.update { it + outcome.value }
+                        }
+                }
+        }
+
+        private suspend fun boardScopes(provider: ImageBoardProvider): List<PlaybackScopeChoice> =
+            provider.getBoards().map { board ->
+                PlaybackScopeChoice(
+                    PlaybackScope(provider.metadata.id.value, board.id.value),
+                    "${provider.metadata.displayName} · /${board.id.value}/",
+                )
+            }
 
         fun setPlaybackSettings(
             scope: PlaybackScope,
@@ -155,17 +175,23 @@ class SettingsViewModel
             repository.settings
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AppSettings.Default)
 
-        /** All registered providers the user can pick as active, in display order. */
-        val providers: ImmutableList<ProviderMetadata> = registry.all().map { it.metadata }.toImmutableList()
+        /** The sites the reader can pick as active, in display order, following added and removed sites. */
+        val providers: StateFlow<ImmutableList<ProviderMetadata>> =
+            registry.providers
+                .map { sites -> sites.map { it.metadata }.toImmutableList() }
+                .stateIn(
+                    viewModelScope,
+                    SharingStarted.Eagerly,
+                    registry.all().map { it.metadata }.toImmutableList(),
+                )
 
         private val defaultProviderMetadata: ProviderMetadata = registry.default().metadata
 
-        /** The provider currently selected as active, resolved against [providers]. */
+        /** The site currently selected as active, or the default one if it isn't in the list (any more). */
         val activeProvider: StateFlow<ProviderMetadata> =
-            settings
-                .map { appSettings ->
-                    providers.firstOrNull { it.id.value == appSettings.activeProviderId } ?: defaultProviderMetadata
-                }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), defaultProviderMetadata)
+            combine(settings, providers) { appSettings, sites ->
+                sites.firstOrNull { it.id.value == appSettings.activeProviderId } ?: defaultProviderMetadata
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), defaultProviderMetadata)
 
         init {
             refreshImageCacheUsage()

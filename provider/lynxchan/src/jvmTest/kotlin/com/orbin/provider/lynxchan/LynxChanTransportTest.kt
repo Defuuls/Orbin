@@ -4,7 +4,6 @@ import com.google.common.truth.Truth.assertThat
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.CatalogRequest
 import com.orbin.core.model.ThreadId
-import com.orbin.provider.api.ProviderException
 import com.orbin.provider.lynxchan.api.KtorLynxChanApi
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -15,17 +14,15 @@ import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import io.ktor.utils.io.ByteReadChannel
-import io.ktor.utils.io.InternalAPI
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
-import kotlinx.io.Source
 import kotlinx.serialization.json.Json
 import org.junit.Test
-import java.io.IOException
 
-/** The Ktor transport: request URLs, decoding, and HTTP/IO failures mapped to [ProviderException]. */
+/**
+ * The engine's request URLs. Decoding and every failure mapping are checked by the shared
+ * conformance suite (see the engine's ConformanceTest).
+ */
 class LynxChanTransportTest {
     private val requested = mutableListOf<String>()
 
@@ -80,117 +77,5 @@ class LynxChanTransportTest {
                     "https://bbw-chan.link/b/catalog.json",
                     "https://bbw-chan.link/b/res/5.json",
                 ).inOrder()
-        }
-
-    @Test
-    fun `a 404 becomes NotFound`() =
-        runTest {
-            val error = runCatching { provider { respond("", HttpStatusCode.NotFound) }.getBoards() }.exceptionOrNull()
-            assertThat(error).isInstanceOf(ProviderException.NotFound::class.java)
-        }
-
-    @Test
-    fun `a 429 carries Retry-After seconds`() =
-        runTest {
-            val error =
-                runCatching {
-                    provider {
-                        respond(
-                            "",
-                            HttpStatusCode.TooManyRequests,
-                            headersOf(HttpHeaders.RetryAfter, "30"),
-                        )
-                    }.getBoards()
-                }.exceptionOrNull()
-            assertThat((error as ProviderException.RateLimited).retryAfterSeconds).isEqualTo(30L)
-        }
-
-    @Test
-    fun `other statuses become Http with the code`() =
-        runTest {
-            val error =
-                runCatching {
-                    provider {
-                        respond(
-                            "",
-                            HttpStatusCode.BadGateway,
-                        )
-                    }.getBoards()
-                }.exceptionOrNull()
-            assertThat((error as ProviderException.Http).code).isEqualTo(502)
-        }
-
-    @Test
-    fun `malformed JSON becomes Parse`() =
-        runTest {
-            val error = runCatching { provider { json("{") }.getBoards() }.exceptionOrNull()
-            assertThat(error).isInstanceOf(ProviderException.Parse::class.java)
-        }
-
-    @Test
-    fun `a transport failure becomes Network`() =
-        runTest {
-            val error = runCatching { provider { throw IOException("connection reset") }.getBoards() }.exceptionOrNull()
-            assertThat(error).isInstanceOf(ProviderException.Network::class.java)
-        }
-
-    @Test
-    fun `oversized JSON is rejected before waiting for the rest of the body`() =
-        runTest {
-            val prefixBytes = ByteArray(16 * 1024 * 1024 + 1) { ' '.code.toByte() }
-            """{"status":"ok","data":{"boards":[]}}""".encodeToByteArray().copyInto(prefixBytes)
-            val prefix = ByteReadChannel(prefixBytes)
-            val body =
-                object : ByteReadChannel by prefix {
-                    override val isClosedForRead: Boolean = false
-
-                    override suspend fun awaitContent(min: Int): Boolean {
-                        if (prefix.awaitContent(min)) return true
-                        // The server keeps the connection open after the oversized prefix.
-                        awaitCancellation()
-                    }
-                }
-            val error =
-                runCatching {
-                    provider {
-                        respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
-                    }.getBoards()
-                }.exceptionOrNull()
-
-            assertThat(error).isInstanceOf(ProviderException.Parse::class.java)
-        }
-
-    @OptIn(InternalAPI::class)
-    @Test
-    fun `HTTP errors are classified without reading their bodies`() =
-        runTest {
-            val body =
-                object : ByteReadChannel by ByteReadChannel.Empty {
-                    override val isClosedForRead: Boolean = false
-
-                    override val readBuffer: Source
-                        get() = error("Error response body must not be buffered")
-
-                    override suspend fun awaitContent(min: Int): Boolean = error("Error response body must not be read")
-                }
-            val error =
-                runCatching {
-                    provider { respond(body, HttpStatusCode.NotFound) }.getBoards()
-                }.exceptionOrNull()
-
-            assertThat(error).isInstanceOf(ProviderException.NotFound::class.java)
-        }
-
-    @Test
-    fun `rejects invalid board segments`() =
-        runTest {
-            val p = provider { json("[]") }
-            for (bad in listOf("", "../etc", "a/b", "b?x=1")) {
-                val error =
-                    runCatching {
-                        p.getCatalog(CatalogRequest(p.metadata.id, BoardId(bad)))
-                    }.exceptionOrNull()
-                assertThat(error).isInstanceOf(IllegalArgumentException::class.java)
-            }
         }
 }

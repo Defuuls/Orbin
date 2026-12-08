@@ -2,6 +2,7 @@ package com.orbin.feature.board
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.orbin.core.common.concurrent.FanOut
 import com.orbin.core.model.Board
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.matchesFilterTokens
@@ -9,6 +10,7 @@ import com.orbin.domain.repository.BoardRepository
 import com.orbin.domain.repository.SettingsRepository
 import com.orbin.provider.api.ProviderMetadata
 import com.orbin.provider.api.ProviderRegistry
+import com.orbin.provider.api.combinePerSite
 import com.orbin.uinext.components.ReaderBoardOption
 import com.orbin.uinext.components.sourceLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,18 +27,17 @@ class BoardPickerViewModel
     @Inject
     constructor(
         private val boards: BoardRepository,
-        providers: ProviderRegistry,
+        private val registry: ProviderRegistry,
         settings: SettingsRepository,
     ) : ViewModel() {
-        private val sites = providers.all()
+        /** Every current site's cached boards, following the reader adding and removing sites. */
         private val cachedBoards =
-            combine(
-                sites.map { site ->
+            registry
+                .combinePerSite { site ->
                     boards.observeBoards(site.metadata.id).map { entries ->
                         entries.map { SiteBoard(site.metadata, it) }
                     }
-                },
-            ) { entries -> entries.flatMap { it } }
+                }.map { entries -> entries.flatten() }
 
         val options =
             cachedBoards
@@ -54,14 +55,15 @@ class BoardPickerViewModel
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
         fun refresh() {
-            sites.forEach { site -> viewModelScope.launch { boards.refreshBoards(site.metadata.id) } }
+            val sites = registry.all()
+            viewModelScope.launch { FanOut.run(sites) { site -> boards.refreshBoards(site.metadata.id) } }
         }
 
         fun boardWebUrl(
             providerId: String,
             boardId: String,
         ): String? {
-            val site = sites.firstOrNull { it.metadata.id == ProviderId(providerId) } ?: return null
+            val site = registry.get(ProviderId(providerId)) ?: return null
             val root = if (providerId == "fourchan") "https://boards.4chan.org" else site.metadata.baseUrl.trimEnd('/')
             return "$root/$boardId/"
         }

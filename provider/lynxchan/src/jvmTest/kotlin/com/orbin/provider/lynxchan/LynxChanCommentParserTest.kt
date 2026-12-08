@@ -127,4 +127,11 @@ class LynxChanCommentParserTest {
         val links = parse(html).externalLinks
         assertThat(links).containsExactly("https://example.org", "https://example.com")
     }
+
+    @Test
+    fun `same-page anchors are links`() {
+        // The shared link rule (since the engines PR) allows `#…` anchors, which LynxChan used to drop.
+        val link = parse("""<a href="#bottom">jump</a>""").nodes.single() as PostNode.Link
+        assertThat(link.url).isEqualTo("#bottom")
+    }
 }
