@@ -80,6 +80,87 @@ def fail(errors: list[str], message: str) -> None:
     errors.append(message)
 
 
+# Compose UI, including the Compose half of navigationevent. runtime-annotation is not UI.
+COMPOSE_UI_PREFIXES = (
+    "androidx.compose.",
+    "androidx.navigationevent.compose.",
+    "org.jetbrains.compose.ui.",
+    "org.jetbrains.compose.foundation.",
+    "org.jetbrains.compose.material.",
+    "org.jetbrains.compose.animation.",
+    "org.jetbrains.compose.runtime.",
+)
+
+# Repository and data implementations, and concrete engines. Domain contracts stay allowed.
+DATA_IMPLEMENTATION_PREFIXES = (
+    "com.orbin.data.",
+    "com.orbin.core.data.",
+    "com.orbin.storage.",
+    "com.orbin.network.",
+    "com.orbin.provider.vichan.",
+    "com.orbin.provider.lynxchan.",
+    "com.orbin.provider.common.",
+    "com.orbin.provider.testing.",
+)
+
+# :presentation may depend on domain and the shared model/common core, including the provider SPI.
+# :core:network is not allowed: presentation never opens a connection. :core:reader and the UI
+# modules are not allowed either; those are reached from :ui later, not from ViewModels.
+PRESENTATION_ALLOWED_DEPS = {
+    ":domain",
+    ":core:model",
+    ":core:common",
+    ":provider:api",
+}
+
+# Source imports presentation must not take, even when the Gradle edge is already forbidden.
+PRESENTATION_UI_IMPORTS = (
+    "com.orbin.core.ui.",
+    "com.orbin.uinext.",
+    "com.orbin.uisync.",
+    "com.orbin.core.designsystem.",
+    "com.orbin.feature.",
+    "com.orbin.core.reader.",
+)
+
+# A future :ui may depend on :presentation, not on data, repositories or engines.
+UI_FORBIDDEN_IMPORTS = DATA_IMPLEMENTATION_PREFIXES + ("com.orbin.domain.repository.", "com.orbin.provider.")
+
+
+def check_presentation(
+    module: str,
+    deps: set[str],
+    imports: list[tuple[str, str]],
+    errors: list[str],
+) -> None:
+    """`:presentation` depends only on domain and core, and never imports Compose UI or data code."""
+    for dep in sorted(deps):
+        if dep not in PRESENTATION_ALLOWED_DEPS:
+            fail(errors, f"{module} has forbidden dependency {dep}")
+    for path, imported in imports:
+        if imported.startswith(COMPOSE_UI_PREFIXES):
+            fail(errors, f"{path} imports Compose UI, which {module} must not: import {imported}")
+        if imported.startswith(DATA_IMPLEMENTATION_PREFIXES):
+            fail(errors, f"{path} imports a data or repository implementation: import {imported}")
+        if imported.startswith(PRESENTATION_UI_IMPORTS):
+            fail(errors, f"{path} imports a UI or feature package, which {module} must not: import {imported}")
+
+
+def check_ui_module(
+    module: str,
+    deps: set[str],
+    imports: list[tuple[str, str]],
+    errors: list[str],
+) -> None:
+    """`:ui` may not import data, repository or provider modules directly."""
+    for dep in sorted(deps):
+        if dep in {":data", ":core:data", ":storage", ":network"} or dep.startswith(":provider:"):
+            fail(errors, f"{module} has forbidden dependency {dep}")
+    for path, imported in imports:
+        if imported.startswith(UI_FORBIDDEN_IMPORTS):
+            fail(errors, f"{path} imports data, a repository or a provider: import {imported}")
+
+
 def check_core_model_purity(errors: list[str]) -> None:
     """Prevent Android/infrastructure imports from slipping into the pure core model source tree."""
     forbidden_prefixes = (
@@ -219,6 +300,17 @@ def main() -> int:
 
     # Prevent Android/infrastructure imports from slipping into the pure core model source tree.
     check_core_model_purity(errors)
+
+    # :presentation is the shared ViewModel layer. It sits on domain and core, never on Compose UI
+    # or on a repository / data / engine implementation. :ui (when it exists) may not reach past it.
+    if ":presentation" in deps:
+        presentation_imports = [
+            (str(path.relative_to(ROOT)), imported) for path, imported in source_imports(":presentation")
+        ]
+        check_presentation(":presentation", deps[":presentation"], presentation_imports, errors)
+    for module in sorted(m for m in modules if m == ":ui" or m.startswith(":ui:")):
+        ui_imports = [(str(path.relative_to(ROOT)), imported) for path, imported in source_imports(module)]
+        check_ui_module(module, deps.get(module, set()), ui_imports, errors)
 
     if errors:
         print("Architecture validation failed:")

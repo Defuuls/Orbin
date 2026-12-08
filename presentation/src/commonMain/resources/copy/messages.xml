@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<messages>
+    <message id="error_offline_title">No connection</message>
+    <message id="error_offline_detail">Orbin couldn't reach the site.</message>
+    <message id="error_network_dns_hint">Orbin only connects over encrypted DNS. If this network or a VPN blocks it, pick another encrypted DNS provider in Settings, or switch networks.</message>
+    <message id="error_timeout_title">Timed out</message>
+    <message id="error_timeout_detail">The site took too long to answer.</message>
+    <message id="error_not_found_title">Not found</message>
+    <message id="error_not_found_detail">This board or thread is no longer available.</message>
+    <message id="error_rate_limited_title">Too many requests</message>
+    <message id="error_rate_limited_detail">The site asked Orbin to wait before trying again.</message>
+    <message id="error_server_title">Server error</message>
+    <message id="error_server_detail">The site couldn't complete the request. Try again.</message>
+    <message id="error_parse_title">Couldn't read the response</message>
+    <message id="error_parse_detail">The site answered in a way Orbin couldn't read.</message>
+    <message id="error_unknown_title">Couldn't load</message>
+    <message id="error_unknown_detail">Something went wrong. Try again.</message>
+    <message id="error_blocked_title">Not shown</message>
+    <message id="error_blocked_detail">This thread is caught by the built-in content filter.</message>
+    <message id="error_unknown_site_title">Site removed</message>
+    <message id="error_unknown_site_detail">This site isn't in your list. Add it again to open this. Bookmarks and history are kept.</message>
+    <message id="error_unsupported_title">Not available</message>
+    <message id="error_unsupported_detail">This site can't do that.</message>
+    <message id="error_unrecognized_link_title">Can't open this link</message>
+    <message id="error_unrecognized_link_detail">Orbin doesn't recognize this link.</message>
+    <message id="empty_no_sites">No sites to read yet.</message>
+</messages>

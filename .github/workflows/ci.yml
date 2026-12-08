@@ -116,6 +116,7 @@ jobs:
       - name: Compile shared modules for iOS
         run: >-
           ./gradlew compileKotlinIosArm64 compileKotlinIosSimulatorArm64
+          :presentation:compileTestKotlinIosArm64 :presentation:compileTestKotlinIosSimulatorArm64
           -Pkotlin.native.enableKlibsCrossCompilation=true
           -Porbin.warningsAsErrors=true
 
