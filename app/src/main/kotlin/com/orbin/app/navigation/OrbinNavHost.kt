@@ -306,20 +306,6 @@ fun OrbinNavHost(
 
         composable<Route.Board> { backStackEntry ->
             val boardRoute = backStackEntry.toRoute<Route.Board>()
-            if (ScreenFlags.FEED) {
-                val wiring = rememberFeedWiring()
-                FeedDestination(
-                    target = boardFeedTarget(boardRoute.provider, boardRoute.board),
-                    sites = wiring.sites,
-                    reader = wiring.reader,
-                    onOpenThread = openThread,
-                    onPlay = { provider, board, thread, attachment ->
-                        navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
-                    },
-                    onChooseBoards = { navController.navigateToTab(Route.BoardGallery) },
-                )
-                return@composable
-            }
             if (ScreenFlags.CATALOG && !twoPaneBoardDetail) {
                 val browse = LocalUriHandler.current
                 CatalogRoute(
@@ -331,6 +317,20 @@ fun OrbinNavHost(
                     onBrowse = browse::openUri,
                     onBack = { navController.navigateUp() },
                     savedState = backStackEntry.savedStateHandle,
+                )
+                return@composable
+            }
+            if (!ScreenFlags.CATALOG && ScreenFlags.FEED) {
+                val wiring = rememberFeedWiring()
+                FeedDestination(
+                    target = boardFeedTarget(boardRoute.provider, boardRoute.board),
+                    sites = wiring.sites,
+                    reader = wiring.reader,
+                    onOpenThread = openThread,
+                    onPlay = { provider, board, thread, attachment ->
+                        navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
+                    },
+                    onChooseBoards = { navController.navigateToTab(Route.BoardGallery) },
                 )
                 return@composable
             }
