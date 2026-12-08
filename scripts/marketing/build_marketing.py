@@ -1,20 +1,25 @@
-"""Render the Violet marketing PNGs with the same Chromium pipeline as the design sheets.
+"""Render Orbin marketing PNGs with the same Chromium pipeline as the design sheets.
 
-Usage: python3 scripts/build_marketing.py
+Usage: python3 scripts/marketing/build_marketing.py
 
-Writes docs/assets/orbin-hero-screenshot.png (1200×720) and
-docs/assets/orbin-thread-screenshot.png (1200×760). Needs screens.py and
-base.css beside this file. The canvases match the retired screenshot SVGs.
+Dimensions come from the current docs/assets SVGs in the Orbin repo:
+  orbin-hero-screenshot.svg   1200 x 720  (HEAD / v242, commit 55bfc7d1)
+  orbin-thread-screenshot.svg 1200 x 760  (unchanged since added in 5881b978)
+
+Generated HTML is written to build/marketing/, which is gitignored.
 """
 import pathlib
+import shutil
 import subprocess
 
 from screens import feed_list, thread, image_viewer, phone
 
-HERE = pathlib.Path(__file__).parent
-OUT = HERE.parent / "docs" / "assets"
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+OUT = ROOT / "docs" / "assets"
+HTML_DIR = ROOT / "build" / "marketing"
 CSS = (HERE / "base.css").read_text()
-ICON = "../docs/assets/orbin-app-icon.png"
+ICON = ROOT / "docs" / "assets" / "orbin-app-icon.png"
 
 HERO_W, HERO_H = 1200, 720
 THREAD_W, THREAD_H = 1200, 760
@@ -52,7 +57,11 @@ def write_page(name, w, h, extra_css, body_html):
         f"<style>{CSS}\n{extra_css}</style></head>"
         f"{body_html}</html>"
     )
-    path = HERE / f"{name}.html"
+    HTML_DIR.mkdir(parents=True, exist_ok=True)
+    icon = HTML_DIR / "orbin-app-icon.png"
+    if not icon.exists():
+        shutil.copyfile(ICON, icon)
+    path = HTML_DIR / f"{name}.html"
     path.write_text(html)
     return path
 
@@ -101,7 +110,7 @@ def build_hero():
         "<body class='pg-dark'><div class='hero'>"
         "<div class='glow'></div>"
         "<div class='brand'>"
-        f"<img class='mark' src='{ICON}' width='72' height='72' alt='Orbin'>"
+        "<img class='mark' src='orbin-app-icon.png' width='72' height='72' alt='Orbin'>"
         "<div class='word'>Orbin</div>"
         "<div class='tag'>A fast, quiet reader<br>for image boards</div>"
         "</div>"
