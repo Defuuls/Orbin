@@ -1,6 +1,7 @@
 package com.orbin.ui.media
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -26,11 +28,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.ui_gif
 import com.orbin.ui.resources.ui_play
-import com.orbin.ui.resources.ui_spoiler
 import com.orbin.ui.resources.ui_spoiler_action
 import com.orbin.ui.resources.ui_try_again
 import com.orbin.ui.theme.LocalScheme
@@ -103,18 +104,16 @@ private fun SpoilerCover() {
     Box(
         Modifier
             .fillMaxSize()
-            .background(scheme.surface)
+            .background(scheme.raised)
             .semantics { contentDescription = action }
             .testTag(MediaTags.SPOILER),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(
-            text = stringResource(Res.string.ui_spoiler),
-            style =
-                LocalTextRoles.current.caption.copy(
-                    color = scheme.text,
-                    letterSpacing = OrbinMetrics.EMPHASIS_TRACKING.sp,
-                ),
+        Image(
+            imageVector = OrbinIcons.EyeOff,
+            contentDescription = null,
+            modifier = Modifier.size(OrbinMetrics.ICON.dp),
+            colorFilter = ColorFilter.tint(scheme.muted),
         )
     }
 }

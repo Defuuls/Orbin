@@ -2,7 +2,7 @@
 <resources>
     <string name="ui_try_again">Try again</string>
     <string name="ui_spoiler">Spoiler</string>
-    <string name="ui_spoiler_action">Show spoiler</string>
+    <string name="ui_spoiler_action">Spoiler, double-tap to reveal</string>
     <string name="ui_play">Play</string>
     <string name="ui_gif">GIF</string>
     <string name="ui_new">NEW</string>

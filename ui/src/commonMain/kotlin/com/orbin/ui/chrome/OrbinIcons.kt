@@ -183,6 +183,35 @@ object OrbinIcons {
             close()
         }
 
+    /**
+     * Arrow leaving the corner of a closed box. This is open-in-browser and links.
+     * [Share] is the open tray, not this mark.
+     */
+    val OpenExternal =
+        icon("OpenExternal") {
+            moveTo(14f, 4f)
+            lineTo(20f, 4f)
+            lineTo(20f, 10f)
+            lineTo(18f, 10f)
+            lineTo(18f, 7.4f)
+            lineTo(11f, 14.4f)
+            lineTo(9.6f, 13f)
+            lineTo(16.6f, 6f)
+            lineTo(14f, 6f)
+            close()
+            moveTo(6f, 6f)
+            lineTo(12f, 6f)
+            lineTo(12f, 8f)
+            lineTo(8f, 8f)
+            lineTo(8f, 16f)
+            lineTo(16f, 16f)
+            lineTo(16f, 12f)
+            lineTo(18f, 12f)
+            lineTo(18f, 18f)
+            lineTo(6f, 18f)
+            close()
+        }
+
     /** Framed picture: a sun and a mountain. The same mark as the Card row in the layout sheet. */
     val Image =
         icon("Image", evenOdd = true) {
@@ -192,6 +221,32 @@ object OrbinIcons {
             lineTo(15.5f, 10.5f)
             lineTo(18.6f, 15.4f)
             lineTo(18.6f, 17.6f)
+            close()
+        }
+
+    /**
+     * Outlined speech bubble with a tail at the bottom left. The stroke matches the Image frame,
+     * so the mark stays open at 24 dp and at 16 dp.
+     */
+    val Chat =
+        icon("Chat", evenOdd = true) {
+            val stroke = 1.8f
+            moveTo(5.3f, 3.5f)
+            lineTo(18.7f, 3.5f)
+            lineTo(20.5f, 5.3f)
+            lineTo(20.5f, 13.7f)
+            lineTo(18.7f, 15.5f)
+            lineTo(10.2f, 15.5f)
+            lineTo(6.2f, 20.2f)
+            lineTo(8.2f, 15.5f)
+            lineTo(5.3f, 15.5f)
+            lineTo(3.5f, 13.7f)
+            lineTo(3.5f, 5.3f)
+            close()
+            moveTo(3.5f + stroke, 3.5f + stroke)
+            lineTo(3.5f + stroke, 15.5f - stroke)
+            lineTo(20.5f - stroke, 15.5f - stroke)
+            lineTo(20.5f - stroke, 3.5f + stroke)
             close()
         }
 

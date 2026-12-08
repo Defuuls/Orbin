@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEventDispatcher
@@ -49,7 +51,9 @@ class ChromeTest {
     fun sharedIconsAreNamedPreviousShareAndImage() {
         assertEquals("Previous", OrbinIcons.Previous.name)
         assertEquals("Share", OrbinIcons.Share.name)
+        assertEquals("OpenExternal", OrbinIcons.OpenExternal.name)
         assertEquals("Image", OrbinIcons.Image.name)
+        assertEquals("Chat", OrbinIcons.Chat.name)
     }
 
     @Test
@@ -126,6 +130,40 @@ class ChromeTest {
         assertEquals((tabs.right - tabs.left).value, (hairlineBounds.right - hairlineBounds.left).value, 0.5f)
         val hairlineImage = hairline.captureToImage()
         assertEquals(HAIRLINE, hairlineImage.argb(hairlineImage.width / 2, 0))
+    }
+
+    @Test
+    fun everyTabIsDisplayedWithARealWidth() {
+        val specs =
+            listOf(
+                OrbinTabSpec("posts", "Posts"),
+                OrbinTabSpec("catalog", "Catalog"),
+                OrbinTabSpec("archive", "Archive"),
+                OrbinTabSpec("media", "Most media"),
+                OrbinTabSpec("long", "A very long board name"),
+            )
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                OrbinTabs(
+                    tabs = specs,
+                    selectedId = "catalog",
+                    onSelect = {},
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        specs.forEach { tab ->
+            val node = composeRule.onNodeWithTag(ChromeTags.tab(tab.id))
+            node.performScrollTo()
+            node.assertIsDisplayed()
+            val width = node.getUnclippedBoundsInRoot().let { it.right - it.left }.value
+            assertTrue(width > 0f, "${tab.id} laid out at $width")
+            val line =
+                composeRule
+                    .onNodeWithTag(ChromeTags.tabUnderline(tab.id), useUnmergedTree = true)
+                    .getUnclippedBoundsInRoot()
+            assertTrue((line.right - line.left).value > 0f, "${tab.id} underline collapsed")
+        }
     }
 
     @Test
@@ -240,13 +278,14 @@ class ChromeTest {
                 Column {
                     OrbinTopBar(
                         title = "A title long enough that it must ellipsize beside the icon buttons",
-                        back = BarAction(OrbinIcons.Back, "Back") {},
+                        back = BarAction(OrbinIcons.Back, "Back", tag = "back") {},
                         actions =
                             listOf(
-                                BarAction(OrbinIcons.Search, "Search") {},
-                                BarAction(OrbinIcons.Refresh, "Refresh", secondary = true) {},
+                                BarAction(OrbinIcons.Search, "Search", tag = "search") {},
+                                BarAction(OrbinIcons.Refresh, "Refresh", secondary = true, tag = "refresh") {},
                             ),
-                        overflow = listOf(BarAction(OrbinIcons.Sort, "Sort") {}),
+                        overflow = listOf(BarAction(OrbinIcons.Sort, "Sort", tag = "sort") {}),
+                        overflowTag = "overflow",
                         insets = WindowInsets(top = OrbinMetrics.TOP_INSET_ANDROID.dp),
                     )
                 }
@@ -260,6 +299,9 @@ class ChromeTest {
         composeRule.onNodeWithContentDescription("Search").assertExists()
         composeRule.onNodeWithContentDescription("Refresh").assertExists()
         composeRule.onNodeWithContentDescription("More").assertExists()
+        listOf("back", "search", "refresh", "overflow").forEach { tag ->
+            composeRule.onNodeWithTag(tag).assertExists()
+        }
         composeRule.onNodeWithContentDescription("Refresh").captureToImage().readsAs(MUTED, not = VIOLET_MARK)
     }
 }

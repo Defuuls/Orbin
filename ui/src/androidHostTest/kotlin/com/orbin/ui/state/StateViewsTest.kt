@@ -1,0 +1,61 @@
+package com.orbin.ui.state
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import com.orbin.ui.chrome.OrbinIcons
+import com.orbin.ui.theme.OrbinTheme
+import com.orbin.ui.tokens.AppearancePreference
+import com.orbin.ui.tokens.OrbinMetrics
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "en-rUS-mdpi")
+class StateViewsTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun stateIconIsA56CircleAroundA24Glyph() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                StateIcon(OrbinIcons.HomeEmpty)
+            }
+        }
+        val circle = composeRule.onNodeWithTag(StateTags.ICON).getUnclippedBoundsInRoot()
+        assertEquals(OrbinMetrics.STATE_ICON.toFloat(), (circle.bottom - circle.top).value, 0.5f)
+        assertEquals(OrbinMetrics.STATE_ICON.toFloat(), (circle.right - circle.left).value, 0.5f)
+        val glyph = composeRule.onNodeWithTag(StateTags.GLYPH, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(OrbinMetrics.ICON_DEFAULT.toFloat(), (glyph.bottom - glyph.top).value, 0.5f)
+        assertEquals(OrbinMetrics.ICON_DEFAULT.toFloat(), (glyph.right - glyph.left).value, 0.5f)
+        composeRule.onNodeWithTag(StateTags.ICON).assertIsDisplayed()
+    }
+
+    @Test
+    fun errorStateShowsTheTitleAndTheBody() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                ErrorState(
+                    title = "Couldn't load",
+                    body = "This did not load.",
+                    onRetry = {},
+                    icon = OrbinIcons.HomeEmpty,
+                )
+            }
+        }
+        composeRule.onNodeWithText("Couldn't load").assertIsDisplayed()
+        composeRule.onNodeWithText("This did not load.").assertIsDisplayed()
+        composeRule.onNodeWithText("Try again").assertIsDisplayed()
+        val circle = composeRule.onNodeWithTag(StateTags.ICON).getUnclippedBoundsInRoot()
+        assertEquals(OrbinMetrics.STATE_ICON.toFloat(), (circle.bottom - circle.top).value, 0.5f)
+    }
+}

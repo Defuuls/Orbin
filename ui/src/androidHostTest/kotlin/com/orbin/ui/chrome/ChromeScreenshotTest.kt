@@ -1,18 +1,24 @@
 package com.orbin.ui.chrome
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.orbin.ui.state.StateIcon
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
@@ -93,7 +99,17 @@ private fun ChromeSample() {
         Row {
             OrbinIconButton(icon = OrbinIcons.Previous, label = "Previous", onClick = {})
             OrbinIconButton(icon = OrbinIcons.Share, label = "Share", onClick = {})
+            OrbinIconButton(icon = OrbinIcons.OpenExternal, label = "Open", onClick = {})
             OrbinIconButton(icon = OrbinIcons.Image, label = "Image", onClick = {})
+            OrbinIconButton(icon = OrbinIcons.Chat, label = "Chat", onClick = {})
+            Box(Modifier.size(OrbinMetrics.ICON_BUTTON.dp), contentAlignment = Alignment.Center) {
+                Image(
+                    imageVector = OrbinIcons.Chat,
+                    contentDescription = "Chat at 16",
+                    modifier = Modifier.size(OrbinMetrics.ICON.dp),
+                    colorFilter = ColorFilter.tint(scheme.text),
+                )
+            }
         }
         StateIcon(OrbinIcons.HomeEmpty, Modifier.padding(OrbinMetrics.SCREEN.dp))
         OrbinBottomNav(selected = OrbinTab.Home, onSelect = {}, insets = WindowInsets(0.dp))

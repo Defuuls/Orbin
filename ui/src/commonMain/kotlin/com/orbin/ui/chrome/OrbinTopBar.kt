@@ -44,6 +44,7 @@ data class BarAction(
     val icon: ImageVector,
     val label: String,
     val secondary: Boolean = false,
+    val tag: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -86,6 +87,7 @@ fun OrbinTopBar(
     back: BarAction? = null,
     actions: List<BarAction> = emptyList(),
     overflow: List<BarAction> = emptyList(),
+    overflowTag: String? = null,
     insets: WindowInsets = WindowInsets.statusBars,
 ) {
     val scheme = LocalScheme.current
@@ -104,6 +106,7 @@ fun OrbinTopBar(
                     label = back.label,
                     onClick = back.onClick,
                     tint = iconTint(back.secondary),
+                    modifier = Modifier.tagged(back.tag),
                 )
             } else {
                 Spacer(Modifier.width(OrbinMetrics.SCREEN.dp))
@@ -122,6 +125,7 @@ fun OrbinTopBar(
                     label = action.label,
                     onClick = action.onClick,
                     tint = iconTint(action.secondary),
+                    modifier = Modifier.tagged(action.tag),
                 )
             }
             if (overflow.isNotEmpty()) {
@@ -131,6 +135,7 @@ fun OrbinTopBar(
                         label = more,
                         onClick = { menu = true },
                         tint = scheme.text,
+                        modifier = Modifier.tagged(overflowTag),
                     )
                     if (menu) {
                         Popup(alignment = Alignment.TopEnd, onDismissRequest = { menu = false }) {
@@ -144,6 +149,7 @@ fun OrbinTopBar(
                                         text = item.label,
                                         modifier =
                                             Modifier
+                                                .tagged(item.tag)
                                                 .clickable {
                                                     menu = false
                                                     item.onClick()
@@ -164,6 +170,8 @@ fun OrbinTopBar(
 @Composable
 fun backAction(onClick: () -> Unit): BarAction =
     BarAction(OrbinIcons.Back, stringResource(Res.string.ui_back), onClick = onClick)
+
+private fun Modifier.tagged(tag: String?): Modifier = if (tag == null) this else testTag(tag)
 
 @Composable
 private fun iconTint(secondary: Boolean) = if (secondary) LocalScheme.current.muted else LocalScheme.current.text
