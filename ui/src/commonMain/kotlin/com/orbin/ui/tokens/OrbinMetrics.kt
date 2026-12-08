@@ -25,6 +25,10 @@ object OrbinMetrics {
     const val ICON = 16
 
     const val THUMB_RADIUS = 8
+
+    /** List-row thumbnail: a fixed square, centre-cropped, with a tighter corner than cards. */
+    const val LIST_THUMB_SIZE = 64
+    const val LIST_THUMB_RADIUS = 4
     const val CONTROL_RADIUS = 16
     const val CARD_RADIUS = 20
     const val SHEET_RADIUS = 28
@@ -82,6 +86,8 @@ object OrbinMetrics {
             ROOM,
             ICON,
             THUMB_RADIUS,
+            LIST_THUMB_SIZE,
+            LIST_THUMB_RADIUS,
             CONTROL_RADIUS,
             CARD_RADIUS,
             SHEET_RADIUS,

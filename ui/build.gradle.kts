@@ -3,8 +3,8 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
-// New design system and, later, every screen. Depends on Compose only until :presentation exists.
-// It must not take a project dependency on data, providers, or :core:model.
+// New design system and, later, every screen. Compose only until a screen needs presentation state.
+// The only allowed project dependencies then are :presentation and :domain.
 kotlin {
     android {
         namespace = "com.orbin.ui"

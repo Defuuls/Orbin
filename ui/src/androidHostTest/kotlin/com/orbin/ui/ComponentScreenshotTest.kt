@@ -33,6 +33,7 @@ import com.orbin.ui.scrim.CaptionScrim
 import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.SkeletonState
+import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.Accents
 import com.orbin.ui.tokens.AppearancePreference
@@ -48,89 +49,151 @@ import org.robolectric.annotation.GraphicsMode
 /** One golden per component, in each appearance, font scale, and layout direction. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "en-rUS-w390dp-h2400dp-mdpi")
+@Config(sdk = [35], qualifiers = "en-rUS-w390dp-h4800dp-mdpi")
 class ComponentScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    @Test fun lightDefaultLtr() =
+    @Test fun lightDefaultLtrFeed() =
         capture(
-            "light_default_ltr",
+            "light_default_ltr_feed",
             AppearancePreference.Light,
             DEFAULT_SCALE,
             LayoutDirection.Ltr,
+            states = false,
         )
 
-    @Test fun lightDefaultRtl() =
+    @Test fun lightDefaultLtrStates() =
         capture(
-            "light_default_rtl",
+            "light_default_ltr_states",
+            AppearancePreference.Light,
+            DEFAULT_SCALE,
+            LayoutDirection.Ltr,
+            states = true,
+        )
+
+    @Test fun lightDefaultRtlFeed() =
+        capture(
+            "light_default_rtl_feed",
             AppearancePreference.Light,
             DEFAULT_SCALE,
             LayoutDirection.Rtl,
+            states = false,
         )
 
-    @Test fun lightLargeLtr() = capture("light_large_ltr", AppearancePreference.Light, LARGE_SCALE, LayoutDirection.Ltr)
-
-    @Test fun lightLargeRtl() = capture("light_large_rtl", AppearancePreference.Light, LARGE_SCALE, LayoutDirection.Rtl)
-
-    @Test fun darkDefaultLtr() =
+    @Test fun lightDefaultRtlStates() =
         capture(
-            "dark_default_ltr",
-            AppearancePreference.Dark,
-            DEFAULT_SCALE,
-            LayoutDirection.Ltr,
-        )
-
-    @Test fun darkDefaultRtl() =
-        capture(
-            "dark_default_rtl",
-            AppearancePreference.Dark,
+            "light_default_rtl_states",
+            AppearancePreference.Light,
             DEFAULT_SCALE,
             LayoutDirection.Rtl,
+            states = true,
         )
 
-    @Test fun darkLargeLtr() = capture("dark_large_ltr", AppearancePreference.Dark, LARGE_SCALE, LayoutDirection.Ltr)
+    @Test fun lightLargeLtrFeed() =
+        capture("light_large_ltr_feed", AppearancePreference.Light, LARGE_SCALE, LayoutDirection.Ltr, states = false)
 
-    @Test fun darkLargeRtl() = capture("dark_large_rtl", AppearancePreference.Dark, LARGE_SCALE, LayoutDirection.Rtl)
+    @Test fun lightLargeLtrStates() =
+        capture("light_large_ltr_states", AppearancePreference.Light, LARGE_SCALE, LayoutDirection.Ltr, states = true)
 
-    @Test fun amoledDefaultLtr() =
-        capture("amoled_default_ltr", AppearancePreference.Amoled, DEFAULT_SCALE, LayoutDirection.Ltr)
+    @Test fun lightLargeRtlFeed() =
+        capture("light_large_rtl_feed", AppearancePreference.Light, LARGE_SCALE, LayoutDirection.Rtl, states = false)
 
-    @Test fun amoledDefaultRtl() =
-        capture("amoled_default_rtl", AppearancePreference.Amoled, DEFAULT_SCALE, LayoutDirection.Rtl)
+    @Test fun lightLargeRtlStates() =
+        capture("light_large_rtl_states", AppearancePreference.Light, LARGE_SCALE, LayoutDirection.Rtl, states = true)
 
-    @Test fun amoledLargeLtr() =
+    @Test fun darkDefaultLtrFeed() =
+        capture("dark_default_ltr_feed", AppearancePreference.Dark, DEFAULT_SCALE, LayoutDirection.Ltr, states = false)
+
+    @Test fun darkDefaultLtrStates() =
+        capture("dark_default_ltr_states", AppearancePreference.Dark, DEFAULT_SCALE, LayoutDirection.Ltr, states = true)
+
+    @Test fun darkDefaultRtlFeed() =
+        capture("dark_default_rtl_feed", AppearancePreference.Dark, DEFAULT_SCALE, LayoutDirection.Rtl, states = false)
+
+    @Test fun darkDefaultRtlStates() =
+        capture("dark_default_rtl_states", AppearancePreference.Dark, DEFAULT_SCALE, LayoutDirection.Rtl, states = true)
+
+    @Test fun darkLargeLtrFeed() =
+        capture("dark_large_ltr_feed", AppearancePreference.Dark, LARGE_SCALE, LayoutDirection.Ltr, states = false)
+
+    @Test fun darkLargeLtrStates() =
+        capture("dark_large_ltr_states", AppearancePreference.Dark, LARGE_SCALE, LayoutDirection.Ltr, states = true)
+
+    @Test fun darkLargeRtlFeed() =
+        capture("dark_large_rtl_feed", AppearancePreference.Dark, LARGE_SCALE, LayoutDirection.Rtl, states = false)
+
+    @Test fun darkLargeRtlStates() =
+        capture("dark_large_rtl_states", AppearancePreference.Dark, LARGE_SCALE, LayoutDirection.Rtl, states = true)
+
+    @Test fun amoledDefaultLtrFeed() =
         capture(
-            "amoled_large_ltr",
+            "amoled_default_ltr_feed",
             AppearancePreference.Amoled,
-            LARGE_SCALE,
+            DEFAULT_SCALE,
             LayoutDirection.Ltr,
+            states = false,
         )
 
-    @Test fun amoledLargeRtl() =
+    @Test fun amoledDefaultLtrStates() =
         capture(
-            "amoled_large_rtl",
+            "amoled_default_ltr_states",
             AppearancePreference.Amoled,
-            LARGE_SCALE,
-            LayoutDirection.Rtl,
+            DEFAULT_SCALE,
+            LayoutDirection.Ltr,
+            states = true,
         )
+
+    @Test fun amoledDefaultRtlFeed() =
+        capture(
+            "amoled_default_rtl_feed",
+            AppearancePreference.Amoled,
+            DEFAULT_SCALE,
+            LayoutDirection.Rtl,
+            states = false,
+        )
+
+    @Test fun amoledDefaultRtlStates() =
+        capture(
+            "amoled_default_rtl_states",
+            AppearancePreference.Amoled,
+            DEFAULT_SCALE,
+            LayoutDirection.Rtl,
+            states = true,
+        )
+
+    @Test fun amoledLargeLtrFeed() =
+        capture("amoled_large_ltr_feed", AppearancePreference.Amoled, LARGE_SCALE, LayoutDirection.Ltr, states = false)
+
+    @Test fun amoledLargeLtrStates() =
+        capture("amoled_large_ltr_states", AppearancePreference.Amoled, LARGE_SCALE, LayoutDirection.Ltr, states = true)
+
+    @Test fun amoledLargeRtlFeed() =
+        capture("amoled_large_rtl_feed", AppearancePreference.Amoled, LARGE_SCALE, LayoutDirection.Rtl, states = false)
+
+    @Test fun amoledLargeRtlStates() =
+        capture("amoled_large_rtl_states", AppearancePreference.Amoled, LARGE_SCALE, LayoutDirection.Rtl, states = true)
 
     private fun capture(
         name: String,
         preference: AppearancePreference,
         textScale: Float,
         direction: LayoutDirection,
+        states: Boolean,
     ) {
         composeRule.setContent {
             androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 OrbinTheme(preference = preference, textScale = textScale) {
-                    Column(Modifier.width(COLUMN_WIDTH.dp)) {
-                        MediaColumn()
-                        PostRowFixture()
-                        PostCardFixture()
-                        ReplyColumn()
-                        StatesColumn()
-                        ScrimColumn()
+                    Column(Modifier.width(COLUMN_WIDTH.dp).background(LocalScheme.current.ground)) {
+                        if (states) {
+                            ReplyColumn()
+                            StatesColumn()
+                            ScrimColumn()
+                        } else {
+                            MediaColumn()
+                            PostRowFixture()
+                            PostCardFixture()
+                        }
                     }
                 }
             }
@@ -214,7 +277,7 @@ private fun ScrimOn(backing: Color) {
 }
 
 private val swatch =
-    MediaRenderer {
+    MediaRenderer { _, _ ->
         Box(Modifier.fillMaxSize().background(Accents.Violet.mark))
     }
 

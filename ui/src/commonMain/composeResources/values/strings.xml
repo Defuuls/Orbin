@@ -6,6 +6,7 @@
     <string name="ui_play">Play</string>
     <string name="ui_gif">GIF</string>
     <string name="ui_new">NEW</string>
+    <string name="ui_new_reply">New reply</string>
     <string name="ui_op">OP</string>
     <string name="ui_loading">Loading</string>
     <string name="ui_empty_title">Nothing here</string>

@@ -19,10 +19,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.ui_gif
@@ -32,6 +34,7 @@ import com.orbin.ui.resources.ui_spoiler_action
 import com.orbin.ui.resources.ui_try_again
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
@@ -48,10 +51,12 @@ fun MediaImage(
     modifier: Modifier = Modifier,
     failed: Boolean = false,
     onClick: () -> Unit = {},
+    cornerRadius: Dp = OrbinMetrics.THUMB_RADIUS.dp,
+    contentScale: ContentScale = ContentScale.Crop,
     renderer: MediaRenderer = LocalMediaRenderer.current,
 ) {
     val scheme = LocalScheme.current
-    val shape = RoundedCornerShape(OrbinMetrics.THUMB_RADIUS.dp)
+    val shape = RoundedCornerShape(cornerRadius)
     val covered = media.spoiler && !revealed
     val action =
         when {
@@ -61,6 +66,7 @@ fun MediaImage(
         }
     BoxWithConstraints(
         modifier
+            .touchTarget()
             .clip(shape)
             .background(scheme.surface)
             .clickable(role = Role.Button, onClick = action),
@@ -80,7 +86,7 @@ fun MediaImage(
                 failed -> FailedMedia()
                 mediaRequestAllowed(media.spoiler, revealed) -> {
                     Box(Modifier.fillMaxSize().testTag(MediaTags.REQUEST)) {
-                        renderer.Render(media)
+                        renderer.Render(media, contentScale)
                     }
                     KindBadge(media.kind, Modifier.align(Alignment.TopEnd))
                 }

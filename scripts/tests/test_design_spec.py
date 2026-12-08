@@ -418,7 +418,18 @@ class CurrentDesignTest(unittest.TestCase):
 
     def test_motion_durations(self) -> None:
         motion = {name: value for name, value in Spec().measures().items() if name.startswith("motion.")}
-        self.assertEqual(motion, {"motion.swift": 100, "motion.standard": 200, "motion.emphasized": 300, "motion.settle": 450})
+        self.assertEqual(
+            motion,
+            {
+                "motion.swift": 100,
+                "motion.standard": 200,
+                "motion.emphasized": 300,
+                "motion.settle": 450,
+                "motion.viewerOpen": 220,
+                "motion.viewerClose": 180,
+                "motion.viewerReducedCrossfade": 120,
+            },
+        )
 
 
 if __name__ == "__main__":

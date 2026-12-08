@@ -1,9 +1,12 @@
 package com.orbin.ui.theme
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
@@ -48,8 +51,9 @@ fun OrbinTheme(
         LocalDensitySet provides densitySet,
         LocalReduceMotion provides reduceMotion,
         LocalDensity provides Density(base.density, combinedTextScale(base.fontScale, textScale)),
-        content = content,
-    )
+    ) {
+        Box(Modifier.background(scheme.ground), content = { content() })
+    }
 }
 
 val LocalScheme =

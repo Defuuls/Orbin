@@ -1,0 +1,4 @@
+Inter font software copyright 2016 The Inter Project Authors.
+Licensed under the SIL Open Font License, Version 1.1. See inter_OFL.txt.
+The file shipped in :ui is a Latin subset of InterVariable with the weight axis kept.
+No other outline edits were made. Noto is not bundled; CJK and emoji use platform fonts.

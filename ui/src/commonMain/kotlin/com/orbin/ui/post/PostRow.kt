@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.orbin.ui.media.LocalMediaRenderer
@@ -27,11 +28,18 @@ import com.orbin.ui.resources.ui_saved
 import com.orbin.ui.resources.ui_watched
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Compact list row. The thumbnail slot is fixed, so the image cannot change the row height. */
+object PostTags {
+    const val ROW = "post-row"
+    const val THUMB = "post-thumb"
+    const val CARD = "post-card"
+}
+
+/** Compact list row. The thumbnail is a fixed square, so the source aspect cannot change it. */
 @Composable
 fun PostRow(
     post: PostSummary,
@@ -47,7 +55,9 @@ fun PostRow(
     val density = OrbinMetrics.compact
     Column(
         modifier
+            .testTag(PostTags.ROW)
             .fillMaxWidth()
+            .touchTarget()
             .clickable(role = Role.Button, onClick = onClick)
             .background(scheme.ground),
     ) {
@@ -63,7 +73,11 @@ fun PostRow(
                     onRetry = onRetryMedia,
                     failed = mediaFailed,
                     onClick = onClick,
-                    modifier = Modifier.size(density.thumbnail.dp),
+                    modifier =
+                        Modifier
+                            .size(OrbinMetrics.LIST_THUMB_SIZE.dp)
+                            .testTag(PostTags.THUMB),
+                    cornerRadius = OrbinMetrics.LIST_THUMB_RADIUS.dp,
                     renderer = renderer,
                 )
                 Box(Modifier.width(density.gap.dp))

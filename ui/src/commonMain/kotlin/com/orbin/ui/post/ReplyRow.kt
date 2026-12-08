@@ -15,9 +15,12 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.ui_new
+import com.orbin.ui.resources.ui_new_reply
 import com.orbin.ui.resources.ui_op
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
@@ -43,6 +46,7 @@ fun ReplyRow(
     val density = OrbinMetrics.compact
     val ground = scheme.surface
     val fresh = stringResource(Res.string.ui_new)
+    val newReply = stringResource(Res.string.ui_new_reply)
     val op = stringResource(Res.string.ui_op)
     Column(modifier.fillMaxWidth().background(ground)) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(ground)) {
@@ -81,7 +85,10 @@ fun ReplyRow(
                     if (reply.fresh) {
                         BasicText(
                             text = fresh,
-                            modifier = Modifier.testTag(ReplyTags.FRESH),
+                            modifier =
+                                Modifier
+                                    .testTag(ReplyTags.FRESH)
+                                    .semantics { contentDescription = newReply },
                             style = roles.caption.copy(color = scheme.live),
                         )
                     }

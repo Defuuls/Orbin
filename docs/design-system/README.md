@@ -106,17 +106,20 @@ Compact is the default. A phone shows about seven threads: a 64dp thumbnail, tig
 | Token | Value | Use |
 | --- | --- | --- |
 | `motion.swift` | 100ms | Small feedback |
-| `motion.standard` | 200ms | Ordinary transitions, and every transition when Reduce Motion is on |
+| `motion.standard` | 200ms | Ordinary transitions, and the usual Reduce Motion crossfade |
 | `motion.emphasized` | 300ms | Emphasized transitions |
 | `motion.settle` | 450ms | Long transitions |
+| `motion.viewerOpen` | 220ms | Media viewer open, decelerate |
+| `motion.viewerClose` | 180ms | Media viewer close, accelerate |
+| `motion.viewerReducedCrossfade` | 120ms | Viewer open and close when Reduce Motion is on |
 
-Standard easing is cubic-bezier(0.2, 0, 0, 1). Emphasized easing is cubic-bezier(0.05, 0.7, 0.1, 1). Swipes use a spring. Reduce Motion turns every transition, including swipe springs, into a linear crossfade at `motion.standard`. It also turns off auto-advance in the immersive scroll.
+Standard easing is cubic-bezier(0.2, 0, 0, 1). Decelerate, also the emphasized curve, is cubic-bezier(0.05, 0.7, 0.1, 1). Accelerate is cubic-bezier(0.3, 0, 0.8, 0.15). The viewer opens on decelerate and closes on accelerate. Swipes use a spring. Reduce Motion turns ordinary transitions, including swipe springs, into a linear crossfade at `motion.standard`. The viewer open and close instead become a linear crossfade at `motion.viewerReducedCrossfade`. Reduce Motion also turns off auto-advance in the immersive scroll.
 
 ## Components
 
 `MediaImage` sizes its box from the reported width and height before the bytes arrive, so the layout does not jump. A spoiler draws a cover and does not request the image until the reader taps. Video shows a play mark. GIF shows a GIF mark. A failed load shows Try again.
 
-`PostRow` is the compact list row: 64dp thumbnail, title, board, tabular reply count and time, hairline divider. `PostCard` is the card form and uses the card density tokens. `ReplyRow` is flat. Depth is an accent-colored edge, not a deep indent. The original poster is marked OP in the live color. A new reply has a thin live-colored edge and a visible NEW label that screen readers announce.
+`PostRow` is the compact list row. Its thumbnail is a fixed `LIST_THUMB_SIZE` square (64dp), centre-cropped, with `LIST_THUMB_RADIUS` (4dp) corners. A spoiler uses that same square and does not request the image until the tap. The title, board, tabular reply count and time sit beside it, with a hairline under the row. `PostCard` is the card form and uses the card density tokens. `ReplyRow` is flat. Depth is an accent-colored edge, not a deep indent. The original poster is marked OP in the live color. A new reply has a thin live-colored edge and a visible NEW label that screen readers announce.
 
 `SkeletonState`, `EmptyState`, and `ErrorState` are the shared state views. ErrorState includes Try again. `CaptionScrim` puts light text on the solid scrim so the caption meets the contrast table on bright and dark media.
 
