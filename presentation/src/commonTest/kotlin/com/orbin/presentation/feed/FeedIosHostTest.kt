@@ -30,13 +30,11 @@ class FeedIosHostTest {
             var choseBoards = 0
             val watching =
                 launch {
-                    model.effects.collect { effect ->
-                        effect.iosNavigation()?.deliver(
-                            onOpen = { _, _, _, title -> opened += title },
-                            onPlay = { _, _, _, url -> played += url },
-                            onChooseBoards = { choseBoards += 1 },
-                        )
-                    }
+                    model.collectIosNavigation(
+                        onOpen = { _, _, _, title -> opened += title },
+                        onPlay = { _, _, _, url -> played += url },
+                        onChooseBoards = { choseBoards += 1 },
+                    )
                 }
             advanceUntilIdle()
             val id =
@@ -54,6 +52,14 @@ class FeedIosHostTest {
             assertEquals(1, choseBoards)
             watching.cancel()
         }
+
+    @Test
+    fun deletingTheControllerCollectorFailsThisTest() {
+        assertTrue(
+            feedViewControllerCollects(),
+            "FeedViewController.kt must call collectIosNavigation",
+        )
+    }
 
     @Test
     fun switchingSizeTwiceKeepsOneLiveViewModel() =

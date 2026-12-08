@@ -511,7 +511,7 @@ struct NativeRootView: View {
 
     @ViewBuilder
     private func postsFeedView(selectedThreadId: Binding<String?>?) -> some View {
-        if FeedHostKt.newFeedScreenEnabled().boolValue {
+        if FeedHostKt.newFeedScreenEnabled() {
             sharedFeed()
         } else {
             NativeFeedListView(

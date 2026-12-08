@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -65,6 +67,7 @@ import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
+/** Stand-in for the shared top bar. Layout and refresh use color.text. */
 @Composable
 internal fun FeedTopBar(
     content: FeedContent,
@@ -106,8 +109,8 @@ internal fun FeedTopBar(
 }
 
 /**
- * Local stand-in for [com.orbin.ui.chrome.OrbinTabs]. The selected label is text, and the
- * underline is the 2 dp violet icon colour. Switch back to OrbinTabs when that component matches.
+ * Stand-in for the shared tabs. The selected label is color.text, and the underline is the
+ * 2 dp violet icon colour drawn on the label itself so it keeps the label's width.
  */
 @Composable
 private fun FeedSortTabs(
@@ -125,8 +128,9 @@ private fun FeedSortTabs(
             .testTag(FeedTags.SORT)
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(start = OrbinMetrics.SCREEN.dp)
+            .padding(horizontal = OrbinMetrics.SCREEN.dp)
             .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.SCREEN.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FeedSortTab(RECENT, stringResource(Res.string.feed_recent), selected == RECENT) {
@@ -150,34 +154,32 @@ private fun FeedSortTab(
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
+    val underline = scheme.accent.mark
     Box(
         Modifier
-            .wrapContentWidth(unbounded = true)
             .testTag(FeedTags.tab(id))
             .height(OrbinMetrics.ICON_BUTTON.dp)
             .clickable(role = Role.Tab, onClick = onClick)
-            .semantics { this.selected = selected }
-            .padding(horizontal = OrbinMetrics.INSET.dp, vertical = OrbinMetrics.EDGE.dp),
+            .semantics { this.selected = selected },
         contentAlignment = Alignment.Center,
     ) {
-        Column(
-            Modifier.height(OrbinMetrics.TABS.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            BasicText(
-                text = label,
-                modifier = Modifier.weight(1f),
-                style = roles.label.copy(color = if (selected) scheme.text else scheme.muted),
-                maxLines = 1,
-                softWrap = false,
-            )
-            Box(
+        BasicText(
+            text = label,
+            modifier =
                 Modifier
-                    .fillMaxWidth()
-                    .height(OrbinMetrics.TAB_INDICATOR.dp)
-                    .background(if (selected) scheme.accent.mark else scheme.ground),
-            )
-        }
+                    .drawBehind {
+                        if (!selected) return@drawBehind
+                        val thickness = OrbinMetrics.TAB_INDICATOR.dp.toPx()
+                        drawRect(
+                            color = underline,
+                            topLeft = Offset(0f, size.height - thickness),
+                            size = Size(size.width, thickness),
+                        )
+                    }.padding(bottom = OrbinMetrics.TAB_INDICATOR.dp),
+            style = roles.label.copy(color = if (selected) scheme.text else scheme.muted),
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
@@ -185,6 +187,7 @@ private const val RECENT = "recent"
 private const val REPLIES = "replies"
 private const val MEDIA = "media"
 
+/** Stand-in for the shared new-count pill. Stays in the feed until the chrome follow-up replaces it. */
 @Composable
 internal fun NewPill(
     count: Int,
@@ -249,6 +252,7 @@ internal fun ChooseBoardsButton(onClick: () -> Unit) {
     ChromeButton(stringResource(Res.string.feed_choose_boards), FeedTags.CHOOSE, onClick)
 }
 
+/** Stand-in for the shared actions menu. */
 @Composable
 internal fun FeedMenu(
     post: FeedPost,
@@ -300,6 +304,7 @@ internal fun HiddenRow(
     }
 }
 
+/** Stand-in for the shared text button. The label stays violetText. */
 @Composable
 internal fun ChromeButton(
     label: String,

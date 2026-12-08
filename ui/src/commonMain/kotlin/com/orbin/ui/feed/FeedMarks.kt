@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.feed.FeedLayout
 
-/** Glyphs the feed draws until the shared chrome set is on main. */
+/** Stand-in glyphs until the shared icon set is on main. */
 internal object FeedGlyph {
     val image: ImageVector =
         glyph("FeedImage", evenOdd = true) {

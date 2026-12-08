@@ -49,6 +49,20 @@ fun FeedEffect.iosNavigation(): IosFeedNavigation? =
         FeedEffect.Immersive -> null
     }
 
+/**
+ * The only iOS collector. The posts-tab controller calls this, and the host test calls it too,
+ * so the test cannot pass with a collector of its own after the controller call is deleted.
+ */
+suspend fun FeedViewModel.collectIosNavigation(
+    onOpen: (String, String, String, String) -> Unit,
+    onPlay: (String, String, String, String) -> Unit,
+    onChooseBoards: () -> Unit,
+) {
+    effects.collect { effect ->
+        effect.iosNavigation()?.deliver(onOpen, onPlay, onChooseBoards)
+    }
+}
+
 /** Invokes the Swift callback for this navigation. A no-op body fails the host test. */
 fun IosFeedNavigation.deliver(
     onOpen: (String, String, String, String) -> Unit,

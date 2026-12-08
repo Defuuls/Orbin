@@ -57,6 +57,7 @@ import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
+/** Stand-in for the shared layout sheet. The close mark uses color.text. */
 @Composable
 internal fun LayoutSheet(
     content: FeedContent,
@@ -185,6 +186,7 @@ private fun LayoutChoice(
     }
 }
 
+/** Stand-in for the shared icon button. The glyph defaults to color.text. */
 @Composable
 internal fun FeedIconButton(
     icon: ImageVector,
@@ -205,7 +207,7 @@ internal fun FeedIconButton(
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier.size(OrbinMetrics.ICON_DEFAULT.dp),
-            colorFilter = ColorFilter.tint(tint ?: scheme.accent.mark),
+            colorFilter = ColorFilter.tint(tint ?: scheme.text),
         )
     }
 }

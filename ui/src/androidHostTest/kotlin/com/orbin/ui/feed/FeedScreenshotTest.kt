@@ -27,7 +27,6 @@ import com.orbin.presentation.feed.FeedPost
 import com.orbin.presentation.feed.FeedSortChoice
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.media.MediaRenderer
-import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
 import kotlinx.collections.immutable.persistentListOf
@@ -165,7 +164,7 @@ class FeedScreenshotTest {
                 Box(
                     Modifier
                         .width(PHONE.dp)
-                        .background(LocalScheme.current.ground),
+                        .background(MID_TONE),
                 ) {
                     FeedCaptionScrim(caption = LONG_CAPTION)
                 }
@@ -266,6 +265,9 @@ private fun post(
     )
 
 private const val PHONE = 390
+
+/** Mid gray so the scrim band and the 24 dp fade read on Light, Dark, and AMOLED. */
+private val MID_TONE = Color(0xFF8C8378)
 private const val LARGE = 2f
 private const val LONG_CAPTION =
     "A caption long enough to wrap onto several lines when the font scale is at its largest, so the scrim grows with it."

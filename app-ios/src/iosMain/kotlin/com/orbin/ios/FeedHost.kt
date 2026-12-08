@@ -10,7 +10,10 @@ import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
 import platform.UIKit.UIViewController
 
-/** False until the shared feed is released. Swift keeps the existing reader while this is false. */
+/**
+ * False until the shared feed is released. Swift keeps the existing reader while this is false.
+ * This becomes ScreenFlags.FEED once #1104 is on main.
+ */
 fun newFeedScreenEnabled(): Boolean = DestinationFlags.FEED
 
 /**

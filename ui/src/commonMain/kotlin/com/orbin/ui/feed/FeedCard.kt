@@ -221,6 +221,7 @@ private fun CardCounts(post: FeedPost) {
     }
 }
 
+/** Stand-in for the shared count mark. */
 @Composable
 private fun CountMark(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -234,6 +235,7 @@ private fun CountMark(
     )
 }
 
+/** Stand-in for the shared media badge. */
 @Composable
 private fun MediaBadge(
     label: String,

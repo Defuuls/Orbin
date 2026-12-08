@@ -5,8 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.window.ComposeUIViewController
 import com.orbin.presentation.feed.FeedViewModel
-import com.orbin.presentation.feed.deliver
-import com.orbin.presentation.feed.iosNavigation
+import com.orbin.presentation.feed.collectIosNavigation
 import com.orbin.ui.theme.OrbinTheme
 import platform.UIKit.UIViewController
 
@@ -23,9 +22,7 @@ fun feedViewController(
     ComposeUIViewController {
         val state by model.state.collectAsState()
         LaunchedEffect(model) {
-            model.effects.collect { effect ->
-                effect.iosNavigation()?.deliver(onOpen, onPlay, onChooseBoards)
-            }
+            model.collectIosNavigation(onOpen, onPlay, onChooseBoards)
         }
         OrbinTheme {
             FeedScreen(state = state, onIntent = model::onIntent)

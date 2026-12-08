@@ -6,6 +6,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -24,13 +26,20 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.feed.FeedIntent
 import com.orbin.presentation.feed.FeedMediaKind
@@ -46,7 +55,6 @@ import com.orbin.ui.resources.feed_save
 import com.orbin.ui.resources.feed_unsave
 import com.orbin.ui.resources.feed_unwatch
 import com.orbin.ui.resources.feed_watch
-import com.orbin.ui.resources.ui_meta_dot
 import com.orbin.ui.resources.ui_play
 import com.orbin.ui.resources.ui_replies
 import com.orbin.ui.theme.LocalScheme
@@ -73,12 +81,18 @@ object FeedTags {
     const val CARD_ITEM = "feed-card-item"
     const val SHEET = "feed-layout-sheet"
     const val BOARD = "feed-board"
+    const val REPLIES = "feed-replies"
+    const val AGE = "feed-age"
     const val NEW = "feed-new"
+    const val META = "feed-meta"
 
     fun tab(id: String) = "feed-tab-$id"
 
     fun sheetIcon(layout: String) = "feed-sheet-icon-$layout"
 }
+
+/** Line count reported by a meta piece, so a test can fail when one piece wraps. */
+internal val FeedLineCount = SemanticsPropertyKey<Int>("FeedLineCount")
 
 @Composable
 internal fun FeedList(
@@ -205,6 +219,7 @@ private fun FeedTile(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FeedCopy(
     post: FeedPost,
@@ -212,32 +227,54 @@ private fun FeedCopy(
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
-    val dot = stringResource(Res.string.ui_meta_dot)
-    val replies = ltrIsolate(pluralStringResource(Res.plurals.ui_replies, post.replies, post.replies))
-    val rest = dot + replies + dot + ageLabel(post.age, post.ageCount)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
         BasicText(text = post.title, style = roles.title.copy(color = scheme.text))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BasicText(
-                text = ltrIsolate(post.board),
-                modifier = Modifier.testTag(FeedTags.BOARD),
-                style = roles.meta.copy(color = scheme.accentText),
+        FlowRow(
+            Modifier.fillMaxWidth().testTag(FeedTags.META),
+            horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+            verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+        ) {
+            MetaPiece(ltrIsolate(post.board), scheme.accentText, FeedTags.BOARD, figures = false)
+            MetaPiece(
+                ltrIsolate(pluralStringResource(Res.plurals.ui_replies, post.replies, post.replies)),
+                scheme.muted,
+                FeedTags.REPLIES,
+                figures = true,
             )
-            BasicText(text = rest, style = roles.figures.copy(color = scheme.muted))
+            MetaPiece(ltrIsolate(ageLabel(post.age, post.ageCount)), scheme.muted, FeedTags.AGE, figures = true)
             if (post.unread > 0) {
-                Box(Modifier.weight(1f))
-                BasicText(
-                    text = ltrIsolate(stringResource(Res.string.feed_new_mark, post.unread)),
-                    modifier = Modifier.testTag(FeedTags.NEW),
-                    style =
-                        roles.meta.copy(
-                            color = scheme.live,
-                            fontFeatureSettings = TABULAR_FIGURES,
-                        ),
+                MetaPiece(
+                    ltrIsolate(stringResource(Res.string.feed_new_mark, post.unread)),
+                    scheme.live,
+                    FeedTags.NEW,
+                    figures = true,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun MetaPiece(
+    text: String,
+    color: Color,
+    tag: String,
+    figures: Boolean,
+) {
+    val role = LocalTextRoles.current.meta
+    var lines by remember(text) { mutableIntStateOf(1) }
+    BasicText(
+        text = text,
+        modifier =
+            Modifier
+                .testTag(tag)
+                .semantics { set(FeedLineCount, lines) },
+        style = role.copy(color = color, fontFeatureSettings = if (figures) TABULAR_FIGURES else null),
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+        onTextLayout = { lines = it.lineCount },
+    )
 }
 
 private fun revealed(

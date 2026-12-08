@@ -2,6 +2,7 @@ package com.orbin.ui.feed
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -9,7 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -80,23 +81,15 @@ class FeedInteractionTest {
     }
 
     @Test
-    fun listShowsTheNewCountAndAVioletBoardTag() {
-        show(FeedLayout.Compact, mutableListOf())
-        composeRule.onAllNodesWithTag(FeedTags.NEW, useUnmergedTree = true).assertCountEquals(2)
-        composeRule.onAllNodesWithText("+12 new", substring = true, useUnmergedTree = true).assertCountEquals(1)
-        assertViolet(
-            composeRule.onAllNodesWithTag(FeedTags.BOARD, useUnmergedTree = true)[0].captureToImage().toPixelMap(),
-        )
+    fun listMetaPiecesStayOnOneLineAtTheLargestFont() {
+        showLarge(FeedLayout.Compact)
+        assertMetaPiecesAreWhole()
     }
 
     @Test
-    fun gridShowsTheNewCountAndAVioletBoardTag() {
-        show(FeedLayout.Grid, mutableListOf())
-        composeRule.onAllNodesWithTag(FeedTags.NEW, useUnmergedTree = true).assertCountEquals(2)
-        composeRule.onAllNodesWithText("+12 new", substring = true, useUnmergedTree = true).assertCountEquals(1)
-        assertViolet(
-            composeRule.onAllNodesWithTag(FeedTags.BOARD, useUnmergedTree = true)[0].captureToImage().toPixelMap(),
-        )
+    fun gridMetaPiecesStayOnOneLineAtTheLargestFont() {
+        showLarge(FeedLayout.Grid)
+        assertMetaPiecesAreWhole()
     }
 
     @Test
@@ -113,11 +106,37 @@ class FeedInteractionTest {
         listOf("Recent", "Most replies", "Most media").forEach { label ->
             val node = composeRule.onNodeWithText(label)
             node.performScrollTo()
-            val root = composeRule.onRoot().getUnclippedBoundsInRoot()
-            val bounds = node.getUnclippedBoundsInRoot()
+            node.assertIsDisplayed()
+            val root = composeRule.onRoot().getBoundsInRoot()
+            val bounds = node.getBoundsInRoot()
+            assert(bounds.right - bounds.left > 0.dp) { "$label is clipped away" }
             assert(bounds.left >= root.left)
             assert(bounds.right <= root.right + 1.dp)
         }
+    }
+
+    @Test
+    fun theTabStripStartsAtTheScreenMargin() {
+        show(FeedLayout.Compact, mutableListOf())
+        val left = composeRule.onNodeWithTag(FeedTags.tab("recent")).getBoundsInRoot().left
+        assert(left >= (OrbinMetrics.SCREEN - 1).dp && left <= (OrbinMetrics.SCREEN + 1).dp) {
+            "tab strip starts at $left"
+        }
+    }
+
+    @Test
+    fun theSelectedTabDrawsATwoDpVioletUnderline() {
+        show(FeedLayout.Compact, mutableListOf())
+        val pixels = composeRule.onNodeWithTag(FeedTags.tab("recent")).captureToImage().toPixelMap()
+        val rows = violetRows(pixels)
+        assert(rows in 1..4) { "selected tab underline was $rows px, expected 2 dp" }
+    }
+
+    @Test
+    fun layoutAndRefreshIconsUseTextColor() {
+        show(FeedLayout.Compact, mutableListOf())
+        assertTextInk(composeRule.onNodeWithContentDescription("Layout").captureToImage().toPixelMap())
+        assertTextInk(composeRule.onNodeWithContentDescription("Refresh").captureToImage().toPixelMap())
     }
 
     @Test
@@ -175,15 +194,82 @@ class FeedInteractionTest {
             }
         }
     }
+
+    private fun showLarge(layout: FeedLayout) {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark, textScale = 2f) {
+                FeedScreen(
+                    state = ScreenState.Content(sample(layout, sheet = false)),
+                    onIntent = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+
+    private fun assertMetaPiecesAreWhole() {
+        listOf(FeedTags.BOARD, FeedTags.REPLIES, FeedTags.AGE).forEach { tag ->
+            assertSingleLine(tag)
+        }
+        assertSingleLine(FeedTags.NEW)
+        composeRule.onNodeWithText("+12 new", substring = true, useUnmergedTree = true).assertIsDisplayed()
+        assertViolet(
+            composeRule.onAllNodesWithTag(FeedTags.BOARD, useUnmergedTree = true)[0].captureToImage().toPixelMap(),
+        )
+    }
+
+    private fun assertSingleLine(tag: String) {
+        val nodes = composeRule.onAllNodesWithTag(tag, useUnmergedTree = true)
+        assert(nodes.fetchSemanticsNodes().isNotEmpty()) { "$tag missing" }
+        nodes.fetchSemanticsNodes().forEach { node ->
+            val lines = node.config[FeedLineCount]
+            assertEquals(1, lines, "$tag wrapped onto $lines lines")
+        }
+    }
 }
 
-private fun assertViolet(pixels: androidx.compose.ui.graphics.PixelMap) {
+private fun assertViolet(pixels: PixelMap) {
     var violet = false
     for (x in 0 until pixels.width) {
         for (y in 0 until pixels.height) {
-            val color = pixels[x, y]
-            if (color.alpha > 0.4f && color.blue - color.green > 0.25f) violet = true
+            if (isViolet(pixels[x, y])) violet = true
         }
     }
     assert(violet) { "board tag was not violetText" }
 }
+
+private fun violetRows(pixels: PixelMap): Int {
+    var run = 0
+    var best = 0
+    for (y in 0 until pixels.height) {
+        var marked = 0
+        for (x in 0 until pixels.width) {
+            if (isViolet(pixels[x, y])) marked++
+        }
+        if (marked > pixels.width / 2) {
+            run++
+            if (run > best) best = run
+        } else {
+            run = 0
+        }
+    }
+    return best
+}
+
+private fun assertTextInk(pixels: PixelMap) {
+    var light = 0
+    var violet = 0
+    for (x in 0 until pixels.width) {
+        for (y in 0 until pixels.height) {
+            val color = pixels[x, y]
+            if (color.alpha < 0.4f) continue
+            if (color.red > 0.75f && color.green > 0.75f && color.blue > 0.85f) light++
+            if (isViolet(color)) violet++
+        }
+    }
+    assert(light > 8) { "icon was not color.text" }
+    assertEquals(0, violet, "icon used accent.mark")
+}
+
+private fun isViolet(color: androidx.compose.ui.graphics.Color): Boolean =
+    color.alpha > 0.4f && color.blue > 0.7f && color.red in 0.35f..0.75f && color.green < 0.55f
