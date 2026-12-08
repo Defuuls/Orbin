@@ -48,3 +48,16 @@ fun FeedEffect.iosNavigation(): IosFeedNavigation? =
         FeedEffect.ChooseBoards -> IosFeedNavigation.ChooseBoards
         FeedEffect.Immersive -> null
     }
+
+/** Invokes the Swift callback for this navigation. A no-op body fails the host test. */
+fun IosFeedNavigation.deliver(
+    onOpen: (String, String, String, String) -> Unit,
+    onPlay: (String, String, String, String) -> Unit,
+    onChooseBoards: () -> Unit,
+) {
+    when (this) {
+        is IosFeedNavigation.Open -> onOpen(provider, board, thread, title)
+        is IosFeedNavigation.Play -> onPlay(provider, board, thread, url)
+        IosFeedNavigation.ChooseBoards -> onChooseBoards()
+    }
+}

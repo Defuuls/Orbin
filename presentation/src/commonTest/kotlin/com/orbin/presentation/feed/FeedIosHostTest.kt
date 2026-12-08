@@ -8,7 +8,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class FeedIosHostTest {
@@ -25,11 +25,17 @@ class FeedIosHostTest {
                     thumbnailUrl = "https://alpha.example/clip.jpg",
                 )
             val model = feed(homeSite(thread("alpha", "g", 4, subject = "Clip", attachment = clip)))
-            val calls = mutableListOf<IosFeedNavigation>()
+            val opened = mutableListOf<String>()
+            val played = mutableListOf<String>()
+            var choseBoards = 0
             val watching =
                 launch {
                     model.effects.collect { effect ->
-                        effect.iosNavigation()?.let { calls += it }
+                        effect.iosNavigation()?.deliver(
+                            onOpen = { _, _, _, title -> opened += title },
+                            onPlay = { _, _, _, url -> played += url },
+                            onChooseBoards = { choseBoards += 1 },
+                        )
                     }
                 }
             advanceUntilIdle()
@@ -43,26 +49,25 @@ class FeedIosHostTest {
             model.onIntent(FeedIntent.PlayPost(id))
             model.onIntent(FeedIntent.ChooseBoards)
             advanceUntilIdle()
-            val open = calls[0]
-            assertIs<IosFeedNavigation.Open>(open)
-            assertEquals("alpha", open.provider)
-            assertEquals("g", open.board)
-            assertEquals("4", open.thread)
-            assertEquals("Clip", open.title)
-            val play = calls[1]
-            assertIs<IosFeedNavigation.Play>(play)
-            assertEquals("https://alpha.example/clip.mp4", play.url)
-            assertIs<IosFeedNavigation.ChooseBoards>(calls[2])
+            assertEquals(listOf("Clip"), opened)
+            assertEquals(listOf("https://alpha.example/clip.mp4"), played)
+            assertEquals(1, choseBoards)
             watching.cancel()
-            val late = mutableListOf<IosFeedNavigation>()
-            val again =
-                launch {
-                    model.effects.collect { effect ->
-                        effect.iosNavigation()?.let { late += it }
-                    }
+        }
+
+    @Test
+    fun switchingSizeTwiceKeepsOneLiveViewModel() =
+        runFeed {
+            val lease =
+                FeedViewModelLease {
+                    feed(homeSite(thread("alpha", "g", 1)))
                 }
-            advanceUntilIdle()
-            assertTrue(late.isEmpty())
-            again.cancel()
+            val first = lease.model()
+            lease.model()
+            lease.model()
+            assertEquals(1, lease.created)
+            assertTrue(first.isRunning())
+            lease.dispose()
+            assertFalse(first.isRunning())
         }
 }

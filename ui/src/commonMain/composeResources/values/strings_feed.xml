@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feed_home">Home</string>
+    <string name="feed_starred">Starred</string>
+    <string name="feed_all">All</string>
+    <string name="feed_list">List</string>
+    <string name="feed_grid">Grid</string>
+    <string name="feed_card">Card</string>
+    <string name="feed_recent">Recent</string>
+    <string name="feed_replies">Replies</string>
+    <string name="feed_most_replies">Most replies</string>
+    <string name="feed_most_media">Most media</string>
+    <string name="feed_compact">Compact</string>
+    <string name="feed_layout_for">Layout for /%1$s/</string>
+    <string name="feed_layout_for_home">Layout for Home</string>
+    <string name="feed_layout_for_named">Layout for %1$s</string>
+    <string name="feed_layout_action">Layout</string>
+    <string name="feed_layout_footer">Each board remembers its own layout.</string>
+    <string name="feed_new_mark">+%1$d new</string>
+    <string name="feed_refresh">Refresh</string>
+    <string name="feed_refreshing">Refreshing</string>
+    <string name="feed_hide">Hide</string>
+    <string name="feed_watch">Watch</string>
+    <string name="feed_unwatch">Stop watching</string>
+    <string name="feed_save">Save</string>
+    <string name="feed_unsave">Remove save</string>
+    <string name="feed_open">Open</string>
+    <string name="feed_actions">Actions</string>
+    <string name="feed_choose_boards">Choose boards</string>
+    <string name="feed_show_hidden">Show hidden</string>
+    <string name="feed_hide_read">Hide read</string>
+    <string name="feed_show_read">Show read</string>
+    <string name="feed_scroll_top">Scroll to top</string>
+    <string name="feed_age_now">now</string>
+    <string name="feed_age_minutes">%1$dm</string>
+    <string name="feed_age_hours">%1$dh</string>
+    <string name="feed_age_days">%1$dd</string>
+    <plurals name="feed_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <plurals name="feed_new_count">
+        <item quantity="one">%1$d new</item>
+        <item quantity="other">%1$d new</item>
+    </plurals>
+    <string name="feed_show_new">Show new</string>
+    <string name="feed_close">Close</string>
+</resources>

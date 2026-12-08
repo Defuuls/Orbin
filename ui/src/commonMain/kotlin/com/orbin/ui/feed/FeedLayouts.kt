@@ -1,13 +1,20 @@
 package com.orbin.ui.feed
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -17,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -30,8 +38,7 @@ import com.orbin.presentation.feed.FeedPost
 import com.orbin.ui.media.LocalMediaRenderer
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaRenderer
-import com.orbin.ui.post.PostCopy
-import com.orbin.ui.post.PostRow
+import com.orbin.ui.post.PostTags
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.feed_hide
 import com.orbin.ui.resources.feed_save
@@ -41,6 +48,7 @@ import com.orbin.ui.resources.feed_watch
 import com.orbin.ui.resources.ui_play
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
@@ -59,6 +67,10 @@ object FeedTags {
     const val SORT = "feed-sort"
     const val CARD_ITEM = "feed-card-item"
     const val SHEET = "feed-layout-sheet"
+
+    fun tab(id: String) = "feed-tab-$id"
+
+    fun sheetIcon(layout: String) = "feed-sheet-icon-$layout"
 }
 
 @Composable
@@ -84,19 +96,44 @@ private fun FeedListRow(
     onIntent: (FeedIntent) -> Unit,
     renderer: MediaRenderer,
 ) {
+    val scheme = LocalScheme.current
     val open = revealed(post, revealed)
     val actions = rowActions(post, onIntent)
-    PostRow(
-        post = post.toSummary(open),
-        mediaRevealed = open,
-        onClick = { onIntent(FeedIntent.OpenPost(post.id)) },
-        onLongClick = { onIntent(FeedIntent.OpenMenu(post.id)) },
-        onRevealMedia = { onIntent(FeedIntent.RevealMedia(post.id)) },
-        onRetryMedia = { onIntent(FeedIntent.Refresh) },
-        onMediaClick = { onIntent(mediaIntent(post, open)) },
-        modifier = Modifier.semantics { customActions = actions },
-        renderer = renderer,
-    )
+    val density = OrbinMetrics.compact
+    Column(
+        Modifier
+            .testTag(PostTags.ROW)
+            .fillMaxWidth()
+            .touchTarget()
+            .heightIn(min = OrbinMetrics.ROW_LIST_MIN.dp)
+            .combinedClickable(
+                role = Role.Button,
+                onClick = { onIntent(FeedIntent.OpenPost(post.id)) },
+                onLongClick = { onIntent(FeedIntent.OpenMenu(post.id)) },
+            ).semantics { customActions = actions }
+            .background(scheme.ground),
+    ) {
+        Row(
+            Modifier.padding(horizontal = density.paddingX.dp, vertical = density.paddingY.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            post.media?.let { media ->
+                MediaImage(
+                    media = media.toVisual(open),
+                    revealed = open,
+                    onReveal = { onIntent(FeedIntent.RevealMedia(post.id)) },
+                    onRetry = { onIntent(FeedIntent.Refresh) },
+                    onClick = { onIntent(mediaIntent(post, open)) },
+                    modifier = Modifier.size(OrbinMetrics.LIST_THUMB_SIZE.dp).testTag(PostTags.THUMB),
+                    cornerRadius = OrbinMetrics.LIST_THUMB_RADIUS.dp,
+                    renderer = renderer,
+                )
+                Box(Modifier.width(density.gap.dp))
+            }
+            FeedCopy(post, Modifier.weight(1f))
+        }
+        Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(scheme.hairline))
+    }
 }
 
 @Composable
@@ -158,10 +195,23 @@ private fun FeedTile(
                 renderer = renderer,
             )
         }
-        PostCopy(post.toSummary(open), Modifier.padding(top = OrbinMetrics.TIGHT.dp))
+        FeedCopy(post, Modifier.padding(top = OrbinMetrics.TIGHT.dp))
         if (post.media == null) {
             BasicText(text = post.board, style = LocalTextRoles.current.meta.copy(color = scheme.muted))
         }
+    }
+}
+
+@Composable
+private fun FeedCopy(
+    post: FeedPost,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
+        BasicText(text = post.title, style = roles.title.copy(color = scheme.text))
+        BasicText(text = feedMeta(post), style = roles.figures.copy(color = scheme.muted))
     }
 }
 

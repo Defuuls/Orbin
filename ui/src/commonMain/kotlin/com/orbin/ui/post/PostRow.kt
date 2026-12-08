@@ -1,9 +1,7 @@
 package com.orbin.ui.post
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,7 +41,6 @@ object PostTags {
 }
 
 /** Compact list row. The thumbnail is a fixed square, so the source aspect cannot change it. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PostRow(
     post: PostSummary,
@@ -52,26 +49,18 @@ fun PostRow(
     onRevealMedia: () -> Unit,
     onRetryMedia: () -> Unit,
     modifier: Modifier = Modifier,
-    onLongClick: (() -> Unit)? = null,
-    onMediaClick: () -> Unit = onClick,
     mediaFailed: Boolean = false,
     renderer: MediaRenderer = LocalMediaRenderer.current,
 ) {
     val scheme = LocalScheme.current
     val density = OrbinMetrics.compact
-    val activate =
-        if (onLongClick == null) {
-            Modifier.clickable(role = Role.Button, onClick = onClick)
-        } else {
-            Modifier.combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
-        }
     Column(
         modifier
             .testTag(PostTags.ROW)
             .fillMaxWidth()
             .touchTarget()
             .heightIn(min = OrbinMetrics.ROW_LIST_MIN.dp)
-            .then(activate)
+            .clickable(role = Role.Button, onClick = onClick)
             .background(scheme.ground),
     ) {
         Row(
@@ -85,7 +74,7 @@ fun PostRow(
                     onReveal = onRevealMedia,
                     onRetry = onRetryMedia,
                     failed = mediaFailed,
-                    onClick = onMediaClick,
+                    onClick = onClick,
                     modifier =
                         Modifier
                             .size(OrbinMetrics.LIST_THUMB_SIZE.dp)

@@ -2,13 +2,17 @@ package com.orbin.ui.feed
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -17,6 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.feed.FeedContent
 import com.orbin.presentation.feed.FeedHeading
@@ -24,11 +32,6 @@ import com.orbin.presentation.feed.FeedIntent
 import com.orbin.presentation.feed.FeedPost
 import com.orbin.presentation.feed.FeedSortChoice
 import com.orbin.presentation.state.PartialFailure
-import com.orbin.ui.chrome.BarAction
-import com.orbin.ui.chrome.OrbinIcons
-import com.orbin.ui.chrome.OrbinTabSpec
-import com.orbin.ui.chrome.OrbinTabs
-import com.orbin.ui.chrome.OrbinTopBar
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.feed_actions
 import com.orbin.ui.resources.feed_all
@@ -74,14 +77,23 @@ internal fun FeedTopBar(
     val layout = stringResource(Res.string.feed_layout_action)
     val refresh = stringResource(Res.string.feed_refresh)
     Column(Modifier.fillMaxWidth().background(scheme.ground)) {
-        OrbinTopBar(
-            title = title,
-            actions =
-                listOf(
-                    BarAction(OrbinIcons.Layout, layout) { onIntent(FeedIntent.OpenLayout) },
-                    BarAction(OrbinIcons.Refresh, refresh) { onIntent(FeedIntent.Refresh) },
-                ),
-        )
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = OrbinMetrics.TOP_BAR.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = title,
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .padding(horizontal = OrbinMetrics.SCREEN.dp)
+                        .semantics { heading() },
+                style = roles.header.copy(color = scheme.text),
+                maxLines = 1,
+            )
+            FeedIconButton(FeedGlyph.grid, layout, { onIntent(FeedIntent.OpenLayout) })
+            FeedIconButton(FeedGlyph.refresh, refresh, { onIntent(FeedIntent.Refresh) })
+        }
         if (refreshing) {
             BasicText(
                 text = stringResource(Res.string.feed_refreshing),
@@ -89,29 +101,82 @@ internal fun FeedTopBar(
                 style = roles.meta.copy(color = scheme.muted),
             )
         }
-        OrbinTabs(
-            tabs =
-                listOf(
-                    OrbinTabSpec(RECENT, stringResource(Res.string.feed_recent)),
-                    OrbinTabSpec(REPLIES, stringResource(Res.string.feed_most_replies)),
-                    OrbinTabSpec(MEDIA, stringResource(Res.string.feed_most_media)),
-                ),
-            selectedId =
-                when (content.sort) {
-                    FeedSortChoice.Recent -> RECENT
-                    FeedSortChoice.Replies -> REPLIES
-                    FeedSortChoice.Media -> MEDIA
-                },
-            onSelect = { id ->
-                val sort =
-                    when (id) {
-                        REPLIES -> FeedSortChoice.Replies
-                        MEDIA -> FeedSortChoice.Media
-                        else -> FeedSortChoice.Recent
-                    }
-                onIntent(FeedIntent.SetSort(sort))
-            },
-        )
+        FeedSortTabs(content, onIntent)
+    }
+}
+
+/**
+ * Local stand-in for [com.orbin.ui.chrome.OrbinTabs]. The selected label is text, and the
+ * underline is the 2 dp violet icon colour. Switch back to OrbinTabs when that component matches.
+ */
+@Composable
+private fun FeedSortTabs(
+    content: FeedContent,
+    onIntent: (FeedIntent) -> Unit,
+) {
+    val selected =
+        when (content.sort) {
+            FeedSortChoice.Recent -> RECENT
+            FeedSortChoice.Replies -> REPLIES
+            FeedSortChoice.Media -> MEDIA
+        }
+    Row(
+        Modifier
+            .testTag(FeedTags.SORT)
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FeedSortTab(RECENT, stringResource(Res.string.feed_recent), selected == RECENT) {
+            onIntent(FeedIntent.SetSort(FeedSortChoice.Recent))
+        }
+        FeedSortTab(REPLIES, stringResource(Res.string.feed_most_replies), selected == REPLIES) {
+            onIntent(FeedIntent.SetSort(FeedSortChoice.Replies))
+        }
+        FeedSortTab(MEDIA, stringResource(Res.string.feed_most_media), selected == MEDIA) {
+            onIntent(FeedIntent.SetSort(FeedSortChoice.Media))
+        }
+    }
+}
+
+@Composable
+private fun FeedSortTab(
+    id: String,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    Box(
+        Modifier
+            .testTag(FeedTags.tab(id))
+            .height(OrbinMetrics.ICON_BUTTON.dp)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = OrbinMetrics.INSET.dp, vertical = OrbinMetrics.EDGE.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.height(OrbinMetrics.TABS.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            BasicText(
+                text = label,
+                modifier = Modifier.weight(1f),
+                style = roles.label.copy(color = if (selected) scheme.text else scheme.muted),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(OrbinMetrics.TAB_INDICATOR.dp)
+                    .background(if (selected) scheme.accent.mark else scheme.ground),
+            )
+        }
     }
 }
 

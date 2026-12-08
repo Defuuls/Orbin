@@ -11,7 +11,10 @@ import com.orbin.presentation.state.ScreenState
 import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderRegistry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -45,6 +48,8 @@ class FeedViewModel(
     private var generation = 0
     private var shownTarget: FeedTarget? = null
 
+    private val screenJob = SupervisorJob(viewModelScope.coroutineContext[Job])
+    private val screenScope = CoroutineScope(viewModelScope.coroutineContext + screenJob)
     private val stateFlow = MutableStateFlow<ScreenState<FeedContent>>(ScreenState.Loading)
     override val state: StateFlow<ScreenState<FeedContent>> = stateFlow.asStateFlow()
 
@@ -54,16 +59,11 @@ class FeedViewModel(
      * Each effect is received once. A collector that starts after the screen comes back
      * does not see an effect the previous collector already took.
      */
-    val effects: Flow<FeedEffect> =
-        flow {
-            while (true) {
-                emit(effectChannel.receive())
-            }
-        }
+    val effects: Flow<FeedEffect> = effectChannel.receiveAsFlow()
 
     init {
-        viewModelScope.launch { observe() }
-        viewModelScope.launch { reload() }
+        screenScope.launch { observe() }
+        screenScope.launch { reload() }
     }
 
     override fun onIntent(intent: FeedIntent) {
@@ -77,7 +77,7 @@ class FeedViewModel(
             is FeedIntent.PlayPost -> post?.let { emit(FeedEffect.Play(it)) }
             FeedIntent.ChooseBoards -> emit(FeedEffect.ChooseBoards)
             is FeedIntent.SetLayout ->
-                viewModelScope.launch { reader.setSurfaceLayout(target.value.surfaceKey(), intent.layout) }
+                screenScope.launch { reader.setSurfaceLayout(target.value.surfaceKey(), intent.layout) }
             FeedIntent.OpenImmersive -> emit(FeedEffect.Immersive)
             is FeedIntent.SetWatched -> post?.let { watch(it, intent.watched) }
             is FeedIntent.SetSaved -> post?.let { save(it, intent.saved) }
@@ -89,6 +89,13 @@ class FeedViewModel(
     private fun emit(effect: FeedEffect) {
         effectChannel.trySend(effect)
     }
+
+    /** Cancels this screen's scope when the iOS host drops it. */
+    fun close() {
+        screenJob.cancel()
+    }
+
+    internal fun isRunning(): Boolean = screenJob.isActive
 
     private suspend fun observe() {
         combine(load, reader.snapshot(), session) { loaded, snapshot, current ->
@@ -161,7 +168,7 @@ class FeedViewModel(
 
     private fun retry(id: ProviderId) {
         val site = sites.get(id) ?: return
-        viewModelScope.launch {
+        screenScope.launch {
             val catalog =
                 try {
                     loadSite(site, target.value, reader, cache[id])
@@ -181,7 +188,7 @@ class FeedViewModel(
         post: FeedPost,
         watched: Boolean,
     ) {
-        viewModelScope.launch { reader.setWatched(post.key, post.title, watched, now()) }
+        screenScope.launch { reader.setWatched(post.key, post.title, watched, now()) }
     }
 
     private fun save(
@@ -189,7 +196,7 @@ class FeedViewModel(
         saved: Boolean,
     ) {
         val thread = threads[post.id] ?: return
-        viewModelScope.launch { reader.setSaved(thread, saved) }
+        screenScope.launch { reader.setSaved(thread, saved) }
     }
 
     private companion object {

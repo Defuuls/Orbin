@@ -37,7 +37,6 @@ import com.orbin.presentation.feed.FeedIntent
 import com.orbin.presentation.feed.FeedMedia
 import com.orbin.presentation.feed.FeedMediaKind
 import com.orbin.presentation.feed.FeedPost
-import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.media.LocalMediaRenderer
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaKind
@@ -171,7 +170,7 @@ private fun CardMeta(post: FeedPost) {
     val meta = LocalTextRoles.current.meta
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         BasicText(
-            text = post.board,
+            text = ltrIsolate(post.board),
             style =
                 meta.copy(
                     color = scheme.accentText,
@@ -187,7 +186,7 @@ private fun CardMeta(post: FeedPost) {
         Spacer(Modifier.weight(1f))
         if (post.unread > 0) {
             BasicText(
-                text = stringResource(Res.string.feed_new_mark, post.unread),
+                text = ltrIsolate(stringResource(Res.string.feed_new_mark, post.unread)),
                 style =
                     meta.copy(
                         color = scheme.live,
@@ -206,13 +205,19 @@ private fun CardCounts(post: FeedPost) {
     val scheme = LocalScheme.current
     val style = LocalTextRoles.current.figures.copy(color = scheme.muted)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        CountMark(FeedReplyMark, scheme.muted)
+        CountMark(FeedGlyph.reply, scheme.muted)
         Spacer(Modifier.width(OrbinMetrics.EDGE.dp))
-        BasicText(text = pluralStringResource(Res.plurals.ui_replies, post.replies, post.replies), style = style)
+        BasicText(
+            text = ltrIsolate(pluralStringResource(Res.plurals.ui_replies, post.replies, post.replies)),
+            style = style,
+        )
         Spacer(Modifier.width(FeedCardMetrics.countGap.dp))
-        CountMark(OrbinIcons.Image, scheme.muted)
+        CountMark(FeedGlyph.image, scheme.muted)
         Spacer(Modifier.width(OrbinMetrics.EDGE.dp))
-        BasicText(text = pluralStringResource(Res.plurals.feed_files, post.images, post.images), style = style)
+        BasicText(
+            text = ltrIsolate(pluralStringResource(Res.plurals.feed_files, post.images, post.images)),
+            style = style,
+        )
     }
 }
 

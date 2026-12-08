@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.dp
 import com.orbin.presentation.feed.FeedIntent
 import com.orbin.presentation.feed.FeedLayout
 import com.orbin.presentation.state.ScreenState
-import com.orbin.ui.chrome.ChromeTags
 import com.orbin.ui.media.MediaTags
 import com.orbin.ui.post.PostTags
 import com.orbin.ui.theme.OrbinTheme
@@ -70,7 +69,7 @@ class FeedInteractionTest {
     fun sortTabHitAreaIsAtLeastTheTouchTarget() {
         show(FeedLayout.Card, mutableListOf())
         composeRule
-            .onNodeWithTag(ChromeTags.tab("recent"))
+            .onNodeWithTag(FeedTags.tab("recent"))
             .assertHeightIsAtLeast(OrbinMetrics.TOUCH_ANDROID.dp)
     }
 

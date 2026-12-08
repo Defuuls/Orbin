@@ -144,18 +144,45 @@ private struct SharedPlayback: Identifiable, Hashable {
     var id: String { "\(provider)/\(board)/\(thread)/\(url)" }
 }
 
+/// Holds the one feed controller for the posts tab. Recreating the Swift view does not build another ViewModel.
+private final class IosFeedHostBox {
+    private let host = FeedHostKt.openIosFeedHost()
+
+    func controller(
+        onOpen: @escaping (String, String, String, String) -> Void,
+        onPlay: @escaping (String, String, String, String) -> Void,
+        onChooseBoards: @escaping () -> Void
+    ) -> UIViewController {
+        host?.controller(onOpen: onOpen, onPlay: onPlay, onChooseBoards: onChooseBoards) ?? UIViewController()
+    }
+
+    func bind(
+        onOpen: @escaping (String, String, String, String) -> Void,
+        onPlay: @escaping (String, String, String, String) -> Void,
+        onChooseBoards: @escaping () -> Void
+    ) {
+        host?.bind(onOpen: onOpen, onPlay: onPlay, onChooseBoards: onChooseBoards)
+    }
+
+    deinit {
+        host?.dispose()
+    }
+}
+
 /// The shared feed controller. Shown in the posts tab only while the feed flag is on.
 private struct SharedFeedPane: UIViewControllerRepresentable {
+    var host: IosFeedHostBox
     var onOpen: (String, String, String, String) -> Void
     var onPlay: (String, String, String, String) -> Void
     var onChooseBoards: () -> Void
 
     func makeUIViewController(context: Context) -> UIViewController {
-        FeedHostKt.newFeedController(onOpen: onOpen, onPlay: onPlay, onChooseBoards: onChooseBoards)
-            ?? UIViewController()
+        host.controller(onOpen: onOpen, onPlay: onPlay, onChooseBoards: onChooseBoards)
     }
 
-    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {
+        host.bind(onOpen: onOpen, onPlay: onPlay, onChooseBoards: onChooseBoards)
+    }
 }
 
 struct NativeRootView: View {
@@ -164,6 +191,7 @@ struct NativeRootView: View {
     @State private var selectedThreadId: String?
     @State private var sharedThread: SharedOpenedThread?
     @State private var sharedPlayback: SharedPlayback?
+    @State private var feedHost = IosFeedHostBox()
     @State private var selectedTab: NativeTab = .posts
     @State private var showJumpBar: Bool = false
     @State private var activeBoardTitle: String = "Home"
@@ -487,21 +515,21 @@ struct NativeRootView: View {
             sharedFeed()
         } else {
             NativeFeedListView(
-            boardTitle: activeBoardTitle,
-            posts: cachedVisiblePosts,
-            isFavoriteBoard: activeBoardIsFavorite,
-            commentTheme: commentTheme,
-            compactMode: $compactMode,
-            sortOrder: $sortOrder,
-            selectedPostId: selectedThreadId,
-            onTapTitle: { showJumpBar = true },
-            onRefresh: { refreshFeed() },
-            loading: feedLoading,
-            failure: feedFailure,
-            onToggleFavorite: { toggleActiveFavorite() },
-            onExecuteAction: { postId, action in
-                executePostAction(postId: postId, action: action.name)
-            }
+                boardTitle: activeBoardTitle,
+                posts: cachedVisiblePosts,
+                isFavoriteBoard: activeBoardIsFavorite,
+                commentTheme: commentTheme,
+                compactMode: $compactMode,
+                sortOrder: $sortOrder,
+                selectedPostId: selectedThreadId,
+                onTapTitle: { showJumpBar = true },
+                onRefresh: { refreshFeed() },
+                loading: feedLoading,
+                failure: feedFailure,
+                onToggleFavorite: { toggleActiveFavorite() },
+                onExecuteAction: { postId, action in
+                    executePostAction(postId: postId, action: action.name)
+                }
             )
         }
     }
@@ -511,19 +539,22 @@ struct NativeRootView: View {
     private func sharedFeed() -> some View {
         let pane =
             SharedFeedPane(
+                host: feedHost,
                 onOpen: { provider, board, thread, title in
+                    guard let threadId = Int64(thread), threadId > 0 else { return }
                     sharedThread = SharedOpenedThread(
                         provider: provider,
                         board: board,
-                        thread: Int64(thread) ?? 0,
+                        thread: threadId,
                         title: title
                     )
                 },
                 onPlay: { provider, board, thread, url in
+                    guard let threadId = Int64(thread), threadId > 0 else { return }
                     sharedPlayback = SharedPlayback(
                         provider: provider,
                         board: board,
-                        thread: Int64(thread) ?? 0,
+                        thread: threadId,
                         url: url
                     )
                 },

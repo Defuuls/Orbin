@@ -104,21 +104,13 @@ class FeedScreenshotTest {
 
     @Test fun gridRtl() = capture("grid_rtl", AppearancePreference.Dark, 1f, FeedLayout.Grid, sheet = false, rtl = true)
 
-    @Test fun layoutSheetDark() = capture("sheet_dark", AppearancePreference.Dark, 1f, FeedLayout.Card, sheet = true)
+    @Test fun layoutSheetDark() = captureSheet("sheet_dark", AppearancePreference.Dark, 1f)
 
-    @Test fun layoutSheetLight() = capture("sheet_light", AppearancePreference.Light, 1f, FeedLayout.Card, sheet = true)
+    @Test fun layoutSheetLight() = captureSheet("sheet_light", AppearancePreference.Light, 1f)
 
-    @Test fun layoutSheetAmoled() =
-        capture(
-            "sheet_amoled",
-            AppearancePreference.Amoled,
-            1f,
-            FeedLayout.Card,
-            sheet = true,
-        )
+    @Test fun layoutSheetAmoled() = captureSheet("sheet_amoled", AppearancePreference.Amoled, 1f)
 
-    @Test fun layoutSheetDarkLarge() =
-        capture("sheet_dark_large", AppearancePreference.Dark, LARGE, FeedLayout.Card, sheet = true)
+    @Test fun layoutSheetDarkLarge() = captureSheet("sheet_dark_large", AppearancePreference.Dark, LARGE)
 
     @Test fun captionScrimLargeDark() = scrim("scrim_dark_large", AppearancePreference.Dark)
 
@@ -146,6 +138,24 @@ class FeedScreenshotTest {
                         renderer = swatch,
                     )
                 }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/feed_$name.png")
+    }
+
+    private fun captureSheet(
+        name: String,
+        preference: AppearancePreference,
+        scale: Float,
+    ) {
+        composeRule.setContent {
+            OrbinTheme(preference = preference, textScale = scale) {
+                FeedSheetPanel(
+                    content = sample(FeedLayout.Card, sheet = true),
+                    onIntent = {},
+                    modifier = Modifier.width(PHONE.dp),
+                )
             }
         }
         composeRule.waitForIdle()

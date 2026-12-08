@@ -14,6 +14,9 @@ import com.orbin.ui.resources.feed_age_days
 import com.orbin.ui.resources.feed_age_hours
 import com.orbin.ui.resources.feed_age_minutes
 import com.orbin.ui.resources.feed_age_now
+import com.orbin.ui.resources.ui_meta_dot
+import com.orbin.ui.resources.ui_replies
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -24,8 +27,6 @@ internal fun FeedPost.toSummary(revealed: Boolean): PostSummary =
         replies = replies,
         time = ageLabel(age, ageCount),
         media = media?.toVisual(revealed),
-        saved = saved,
-        watched = watched,
     )
 
 internal fun FeedMedia.toVisual(revealed: Boolean): MediaVisual =
@@ -42,6 +43,13 @@ internal fun FeedMedia.toVisual(revealed: Boolean): MediaVisual =
         description = description,
         model = if (mediaRequestAllowed(spoiler, revealed)) thumbnailUrl else null,
     )
+
+@Composable
+internal fun feedMeta(post: FeedPost): String {
+    val dot = stringResource(Res.string.ui_meta_dot)
+    val replies = ltrIsolate(pluralStringResource(Res.plurals.ui_replies, post.replies, post.replies))
+    return listOf(ltrIsolate(post.board), replies, ageLabel(post.age, post.ageCount)).joinToString(dot)
+}
 
 @Composable
 internal fun ageLabel(
