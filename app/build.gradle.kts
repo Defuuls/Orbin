@@ -41,6 +41,9 @@ android {
                     kotlin.directories.add("src/benchmark/kotlin")
                     res.directories.add("src/benchmark/res")
                 }
+                // The fixture calls the redesigned feed and thread entry points. Only these
+                // variants compile that source, so the shipping app does not take this edge.
+                project.dependencies.add("${name}Implementation", project(":ui"))
             }
         }
     }

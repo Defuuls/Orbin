@@ -33,6 +33,14 @@ final class DevicePerfTests: XCTestCase {
 
     func testLongThread() throws {
         try collect(journey: "thread", measured: 3, name: "m5")
+        let data = try Data(contentsOf: resultDirectory.appendingPathComponent("m5.json"))
+        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let runs = object?["runs"] as? [[String: Any]] ?? []
+        XCTAssertEqual(runs.count, 3)
+        for run in runs {
+            XCTAssertNil(run["error"])
+            XCTAssertEqual(run["reachedEnd"] as? Bool, true)
+        }
     }
 
     /// One unmeasured warm-up, then the measured runs. Each run is a fresh process.

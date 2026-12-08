@@ -1,3 +1,5 @@
+import AVFoundation
+import CoreVideo
 import Foundation
 import QuartzCore
 import os.signpost
@@ -7,10 +9,11 @@ enum DevicePerfPlayers {
     static var live = 0
 }
 
-/// `VideoFirstFrame` runs from the play request to the first rendered frame.
+/// `VideoFirstFrame` runs from the play request to the first frame presented while playing.
 ///
 /// Prepared and unprepared intervals use different signpost names so a run can report them apart.
-/// `cancel` drops an interval that never rendered, without recording a sample.
+/// `cancel` drops an interval that never presented a frame, without recording a sample.
+/// `isReadyForDisplay` is not the end event: a prepared layer reports ready before a frame is shown.
 enum VideoFirstFrameSignpost {
     static let log = OSLog(subsystem: "io.github.defuuls.orbin.perf", category: "Video")
     private static var open = false
@@ -56,6 +59,43 @@ enum VideoFirstFrameSignpost {
     static func reset() {
         open = false
         samples.removeAll()
+    }
+}
+
+/// Shared end event with Android's playing `VideoFrameMetadataListener`: a new pixel buffer
+/// while `timeControlStatus == .playing`. A prepared layer's `isReadyForDisplay` is not used.
+final class PresentedFrameWatch: NSObject {
+    private var link: CADisplayLink?
+    private let player: AVPlayer
+    private let output: AVPlayerItemVideoOutput
+    private let onPresented: () -> Void
+    private var finished = false
+
+    init(player: AVPlayer, item: AVPlayerItem, onPresented: @escaping () -> Void) {
+        self.player = player
+        self.onPresented = onPresented
+        output = AVPlayerItemVideoOutput(pixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        ])
+        super.init()
+        item.add(output)
+        let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func cancel() {
+        link?.invalidate()
+        link = nil
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        guard !finished, player.timeControlStatus == .playing else { return }
+        let time = output.itemTime(forHostTime: link.timestamp)
+        guard output.hasNewPixelBuffer(forItemTime: time) else { return }
+        finished = true
+        cancel()
+        onPresented()
     }
 }
 

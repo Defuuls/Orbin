@@ -48,6 +48,21 @@ class VideoFirstFrameLogTest {
     }
 
     @Test
+    fun aPausedPreloadFrameDoesNotCloseThePlayingClip() {
+        val log = VideoFirstFrameLog()
+        log.onPlayRequested("playing", prepared = true, nowNs = 0L)
+        log.markArmed()
+
+        assertThat(log.onPresented("preload", 1_000_000L)).isNull()
+        val close = log.onPresented("playing", 2_000_000L)
+
+        assertThat(close).isNotNull()
+        assertThat(close!!.section).isEqualTo(PREPARED_SECTION)
+        assertThat(log.samples().single().clipId).isEqualTo("playing")
+        assertThat(log.samples().single().durationMs).isEqualTo(2.0)
+    }
+
+    @Test
     fun preparedIdsAreIndependentOfTheInterval() {
         val log = VideoFirstFrameLog()
 

@@ -43,12 +43,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Set up JDK and Gradle
-        uses: ./.github/actions/setup-jdk-gradle
+      # Before the JDK. This deletes AGENT_TOOLSDIRECTORY, which is where setup-java
+      # installs Temurin. Doing it afterwards removes JAVA_HOME and sdkmanager exits
+      # immediately (the `yes` pipe breaks, and the real error was hidden by /dev/null).
       - name: Free disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
           df -h
+      - name: Set up JDK and Gradle
+        uses: ./.github/actions/setup-jdk-gradle
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -66,16 +69,23 @@ jobs:
       - name: Install system image
         if: steps.sysimg-cache.outputs.cache-hit != 'true'
         run: |
+          # `yes` dies with SIGPIPE once sdkmanager closes stdin. With pipefail that
+          # status fails the step even when the install worked ("yes: Broken pipe").
+          # `(yes || true)` keeps the pipeline status as sdkmanager's own status.
+          set +o pipefail
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$SDKMANAGER" --licenses >/dev/null
           PACKAGES="system-images;android-35;google_apis;x86_64 platforms;android-35 emulator"
           for attempt in 1 2 3; do
-            if (set +o pipefail; yes | "$SDKMANAGER" --install $PACKAGES > /dev/null); then
+            if (yes || true) | "$SDKMANAGER" --install $PACKAGES; then
+              "$SDKMANAGER" --list_installed | grep -F "system-images;android-35;google_apis;x86_64"
               exit 0
             fi
             echo "sdkmanager attempt $attempt failed; clearing partial downloads" >&2
             rm -rf "$ANDROID_HOME/.temp" "$HOME/.android/cache"
             sleep $((attempt * 15))
           done
+          echo "sdkmanager did not install system-images;android-35;google_apis;x86_64" >&2
           exit 1
       - name: Prepare a fresh isolated case
         run: |

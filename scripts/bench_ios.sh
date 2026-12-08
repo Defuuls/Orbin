@@ -15,6 +15,10 @@ fi
 
 scripts/gen_bench_clips.sh
 xcodegen --spec iosApp/project.yml
+# This process is the only one that exports the variable. The Orbin target's
+# post-build script bundles feed.json and the clips only when it is set, when
+# the OrbinPerf scheme or target is building, and never for a Release archive.
+export ORBIN_BUNDLE_DEVICE_PERF=1
 rm -rf /tmp/orbin-device-perf-results /tmp/orbin-device-perf.xcresult
 mkdir -p /tmp/orbin-device-perf-results
 

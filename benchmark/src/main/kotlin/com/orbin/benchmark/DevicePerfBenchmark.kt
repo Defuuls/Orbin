@@ -125,17 +125,16 @@ class DevicePerfBenchmark {
             setupBlock = { threadWarmed = prepare(JOURNEY_THREAD, threadWarmed) },
         ) {
             var peak = totalPssKb()
-            var previous = -1
-            var stalled = 0
-            repeat(MAX_THREAD_FLINGS) {
-                flingScreen()
-                peak = maxOf(peak, totalPssKb())
-                val index = threadIndex(statusText())
-                if (index <= previous) stalled += 1 else stalled = 0
-                previous = index
-                if (index >= THREAD_SETTLED_INDEX || stalled >= STALL_LIMIT) return@repeat
+            val index = flingToThreadEnd { peak = maxOf(peak, totalPssKb()) }
+            check(index >= THREAD_SETTLED_INDEX) {
+                "Thread scroll stopped at $index before item $THREAD_SETTLED_INDEX"
             }
-            runs.put(JSONObject().put("peakPssKb", peak).put("players", playersIn(statusText())))
+            runs.put(
+                JSONObject()
+                    .put("peakPssKb", peak)
+                    .put("players", playersIn(statusText()))
+                    .put("reachedEnd", true),
+            )
         }
         writeSidecar("m5", runs)
     }
@@ -215,16 +214,18 @@ class DevicePerfBenchmark {
         device.waitForIdle(IDLE_MS)
     }
 
-    private fun MacrobenchmarkScope.flingToThreadEnd() {
-        var previous = -1
+    private fun MacrobenchmarkScope.flingToThreadEnd(onStep: () -> Unit = {}): Int {
+        var index = -1
         var stalled = 0
         repeat(MAX_THREAD_FLINGS) {
             flingScreen()
-            val index = threadIndex(statusText())
-            if (index <= previous) stalled += 1 else stalled = 0
-            previous = index
-            if (index >= THREAD_SETTLED_INDEX || stalled >= STALL_LIMIT) return
+            onStep()
+            val next = threadIndex(statusText())
+            if (next <= index) stalled += 1 else stalled = 0
+            index = next
+            if (index >= THREAD_SETTLED_INDEX || stalled >= STALL_LIMIT) return index
         }
+        return index
     }
 
     private fun MacrobenchmarkScope.waitFor(snippet: String): Boolean =
@@ -261,8 +262,8 @@ class DevicePerfBenchmark {
         const val PAGE_END = 0.3
         const val IDLE_MS = 1_000L
         const val WAIT_MS = 15_000L
-        const val MAX_THREAD_FLINGS = 40
-        const val THREAD_SETTLED_INDEX = 900
+        const val MAX_THREAD_FLINGS = 400
+        const val THREAD_SETTLED_INDEX = 1000
         const val STALL_LIMIT = 2
         val PSS_PATTERN = Regex("""TOTAL(?: PSS)?:\s+(\d+)""")
     }

@@ -130,6 +130,17 @@ targets:
       - name: Bundle device perf clips
         basedOnDependencyAnalysis: false
         script: |
+          # Shipping Release archives (ACTION=install) never include the clips.
+          # bench_ios.sh exports ORBIN_BUNDLE_DEVICE_PERF=1. The OrbinPerf scheme
+          # pre-action leaves a marker, and an OrbinPerf target is accepted too.
+          allow=0
+          if [ "${ORBIN_BUNDLE_DEVICE_PERF:-}" = "1" ]; then allow=1; fi
+          if [ "${SCHEME_NAME:-}" = "OrbinPerf" ] || [ "${TARGET_NAME:-}" = "OrbinPerf" ]; then allow=1; fi
+          if [ -f "$SRCROOT/build/orbin-bundle-device-perf" ]; then allow=1; fi
+          if [ "${ACTION:-}" = "install" ]; then allow=0; fi
+          if [ "$allow" != "1" ]; then
+            exit 0
+          fi
           CLIPS="$SRCROOT/../fixtures/device-perf/clips"
           DEST="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/DevicePerfClips"
           if [ -d "$CLIPS" ]; then
@@ -190,6 +201,11 @@ targets:
 schemes:
   Orbin:
     build:
+      preActions:
+        - name: Keep device perf clips out of the shipping app
+          settingsTarget: Orbin
+          script: |
+            rm -f "${PROJECT_DIR}/build/orbin-bundle-device-perf"
       targets:
         Orbin: all
     run:
@@ -205,6 +221,12 @@ schemes:
       config: Release
   OrbinPerf:
     build:
+      preActions:
+        - name: Allow device perf clips
+          settingsTarget: Orbin
+          script: |
+            mkdir -p "${PROJECT_DIR}/build"
+            touch "${PROJECT_DIR}/build/orbin-bundle-device-perf"
       targets:
         Orbin: all
         OrbinPerfTests: [test]

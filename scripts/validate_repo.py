@@ -402,6 +402,7 @@ ALLOWED_TOP_LEVEL_MARKDOWN = frozenset({
 ALLOWED_CAPS_MARKDOWN = frozenset({
     "CHANGELOG.md",
     "CONTRIBUTING.md",
+    "DEVICE_BENCHMARKS.md",
     "IMPLEMENTATION.md",
     "PRIVACY.md",
     "README.md",

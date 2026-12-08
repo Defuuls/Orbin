@@ -1,15 +1,19 @@
 package com.orbin.media.video
 
-import android.os.Looper
 import android.os.Trace
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * One play-request to first-frame interval per clip.
+ * One play-request to first presented frame per clip.
  *
  * The section name is `VideoFirstFrame` when the player was already prepared, and
- * `VideoFirstFrameUnprepared` otherwise. Macrobenchmark reads those sections. Nothing here is drawn.
+ * `VideoFirstFrameUnprepared` otherwise. Sections are async: the play request and the
+ * presented frame are different messages, and a synchronous section must not span them.
+ * Macrobenchmark reads those sections. Nothing here is drawn.
+ *
+ * [onPresented] is the shared end event: the first frame released while that player is
+ * actually playing. A paused preload can render a frame earlier; that frame is ignored.
  */
 object VideoFirstFrameTrace {
     private val log = VideoFirstFrameLog()
@@ -19,23 +23,19 @@ object VideoFirstFrameTrace {
         clipId: String?,
         prepared: Boolean,
     ) {
-        if (Looper.myLooper() != Looper.getMainLooper()) return
         val request = log.onPlayRequested(clipId, prepared, System.nanoTime())
-        if (request.endPrevious) {
-            Trace.endSection()
+        if (request.endPrevious && request.previousSection != null) {
+            Trace.endAsyncSection(request.previousSection, request.previousCookie)
         }
         val section = request.section ?: return
-        if (Trace.isEnabled()) {
-            Trace.beginSection(section)
-            log.markArmed()
-        }
+        Trace.beginAsyncSection(section, request.cookie)
+        log.markArmed()
     }
 
-    fun onFirstFrame() {
-        if (Looper.myLooper() != Looper.getMainLooper()) return
-        if (log.onFirstFrame(System.nanoTime()) && Trace.isEnabled()) {
-            Trace.endSection()
-        }
+    /** Closes the open section only when [clipId] is the clip that opened it. */
+    fun onPresented(clipId: String) {
+        val close = log.onPresented(clipId, System.nanoTime()) ?: return
+        Trace.endAsyncSection(close.section, close.cookie)
     }
 
     fun markPrepared(clipId: String) {
@@ -71,6 +71,8 @@ internal class VideoFirstFrameLog {
     private var openClip: String? = null
     private var openPrepared = false
     private var openSection: String? = null
+    private var openCookie = 0
+    private var nextCookie = 1
     private var armed = false
     private var startedAtNs = 0L
 
@@ -87,16 +89,47 @@ internal class VideoFirstFrameLog {
         nowNs: Long,
     ): PlayRequest {
         if (clipId == null || clipId in completed || openClip == clipId) {
-            return PlayRequest(endPrevious = false, section = null)
+            return PlayRequest(
+                endPrevious = false,
+                previousSection = null,
+                previousCookie = 0,
+                section = null,
+                cookie = 0,
+            )
         }
         val endPrevious = armed
+        val previousSection = openSection
+        val previousCookie = openCookie
         openClip = clipId
         openPrepared = prepared
         startedAtNs = nowNs
         armed = false
         val section = if (prepared) PREPARED_SECTION else UNPREPARED_SECTION
         openSection = section
-        return PlayRequest(endPrevious = endPrevious, section = section)
+        openCookie = nextCookie
+        nextCookie += 1
+        return PlayRequest(
+            endPrevious = endPrevious,
+            previousSection = previousSection,
+            previousCookie = previousCookie,
+            section = section,
+            cookie = openCookie,
+        )
+    }
+
+    /**
+     * Closes the open clip when [clipId] is that clip. A frame from a paused preload,
+     * which has a different id, does not close it.
+     */
+    fun onPresented(
+        clipId: String,
+        nowNs: Long,
+    ): FrameClose? {
+        if (openClip != clipId) return null
+        val section = openSection ?: return null
+        val cookie = openCookie
+        if (!onFirstFrame(nowNs)) return null
+        return FrameClose(section, cookie)
     }
 
     fun markArmed() {
@@ -125,7 +158,15 @@ internal class VideoFirstFrameLog {
 
 internal data class PlayRequest(
     val endPrevious: Boolean,
+    val previousSection: String?,
+    val previousCookie: Int,
     val section: String?,
+    val cookie: Int,
+)
+
+internal data class FrameClose(
+    val section: String,
+    val cookie: Int,
 )
 
 internal const val PREPARED_SECTION = "VideoFirstFrame"

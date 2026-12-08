@@ -15,9 +15,14 @@ from pathlib import Path
 
 COLD_START_MS = 1500
 FRAME_SHARE = 0.99
+FRAME_RUNS = 5
+MIN_FRAMES_PER_RUN = 100
 VIDEO_P90_MS = 300
+VIDEO_CLIPS = 500
+VIDEO_PREPARED_SHARE = 0.95
 MEMORY_GROWTH = 0.10
 MEMORY_GROWTH_MB = 20
+MEMORY_RUNS = 3
 THREAD_MB = 300
 
 
@@ -100,15 +105,39 @@ def find_record(records: list[dict], name: str) -> dict | None:
     return None
 
 
+def finite(values: list[float]) -> bool:
+    return all(math.isfinite(value) for value in values)
+
+
 def frame_share(samples: list[float]) -> tuple[int, int]:
     on_time = sum(1 for sample in samples if sample <= 0)
     return on_time, len(samples)
 
 
-def judge_frames(verdict: Verdict, metric: str, test: str, on_time: int, total: int) -> None:
-    if total <= 0:
-        verdict.add(metric, test, "pooled on time", "no frames", ">= 99%", False)
+def judge_frames(
+    verdict: Verdict,
+    metric: str,
+    test: str,
+    runs: list[tuple[int, int]],
+    samples: list[float] | None = None,
+) -> None:
+    """[runs] is (on time, total) for each measured iteration. One frame is not a run."""
+    if samples is not None and not finite(samples):
+        verdict.add(metric, test, "pooled on time", "non-finite sample", ">= 99%", False)
         return
+    short = [total for _, total in runs if total < MIN_FRAMES_PER_RUN]
+    if len(runs) != FRAME_RUNS or short:
+        verdict.add(
+            metric,
+            test,
+            "pooled on time",
+            f"{len(runs)} runs",
+            f"{FRAME_RUNS} runs, >= {MIN_FRAMES_PER_RUN} frames each",
+            False,
+        )
+        return
+    on_time = sum(count for count, _ in runs)
+    total = sum(count for _, count in runs)
     share = on_time / total
     verdict.add(
         metric,
@@ -121,16 +150,29 @@ def judge_frames(verdict: Verdict, metric: str, test: str, on_time: int, total: 
 
 
 def judge_cold(verdict: Verdict, test: str, samples: list[float]) -> None:
-    if len(samples) < 10:
-        verdict.add("M1", test, "median of 10", f"{len(samples)} samples", "< 1500 ms", False)
+    if len(samples) < 10 or not finite(samples):
+        detail = "non-finite sample" if samples and not finite(samples) else f"{len(samples)} samples"
+        verdict.add("M1", test, "median of 10", detail, "< 1500 ms", False)
         return
     value = median(samples)
     verdict.add("M1", test, f"median of {len(samples)}", f"{value:.1f} ms", "< 1500 ms", value < COLD_START_MS)
 
 
 def judge_video(verdict: Verdict, test: str, prepared: list[float], unprepared: int) -> None:
-    if not prepared:
-        verdict.add("M3", test, "P90 prepared", f"0 prepared, {unprepared} unprepared", "<= 300 ms", False)
+    """Fail when any clip is unprepared, or when fewer than 95% of the 500 clips are prepared."""
+    if not finite(prepared):
+        verdict.add("M3", test, "P90 prepared", "non-finite sample", "<= 300 ms and >= 95% prepared", False)
+        return
+    share = len(prepared) / VIDEO_CLIPS
+    if not prepared or unprepared or share < VIDEO_PREPARED_SHARE:
+        verdict.add(
+            "M3",
+            test,
+            "P90 prepared",
+            f"{len(prepared)} prepared, {unprepared} unprepared",
+            "<= 300 ms, 0 unprepared, >= 95% of 500",
+            False,
+        )
         return
     value = percentile(prepared, 90)
     verdict.add(
@@ -138,15 +180,17 @@ def judge_video(verdict: Verdict, test: str, prepared: list[float], unprepared: 
         test,
         f"P90 of {len(prepared)}",
         f"{value:.1f} ms ({unprepared} unprepared)",
-        "<= 300 ms",
+        "<= 300 ms, 0 unprepared, >= 95% of 500",
         value <= VIDEO_P90_MS,
     )
 
 
 def judge_growth(verdict: Verdict, test: str, deltas: list[tuple[float, float]]) -> None:
     """deltas are (growth fraction, growth megabytes) per run."""
-    if len(deltas) < 3:
-        verdict.add("M4", test, "median of 3", f"{len(deltas)} runs", "<= 10% and <= 20 MB", False)
+    numbers = [part for item in deltas for part in item]
+    if len(deltas) != MEMORY_RUNS or not finite(numbers):
+        detail = "non-finite sample" if deltas and not finite(numbers) else f"{len(deltas)} runs"
+        verdict.add("M4", test, "median of 3", detail, "<= 10% and <= 20 MB", False)
         return
     growth = median([item[0] for item in deltas])
     megabytes = median([item[1] for item in deltas])
@@ -161,9 +205,11 @@ def judge_growth(verdict: Verdict, test: str, deltas: list[tuple[float, float]])
 
 
 def judge_peak(verdict: Verdict, test: str, peaks_mb: list[float]) -> None:
-    if len(peaks_mb) < 3:
-        verdict.add("M5", test, "max peak of 3", f"{len(peaks_mb)} runs", "< 300 MB", False)
+    if len(peaks_mb) != MEMORY_RUNS or not finite(peaks_mb):
+        detail = "non-finite sample" if peaks_mb and not finite(peaks_mb) else f"{len(peaks_mb)} runs"
+        verdict.add("M5", test, "max peak of 3", detail, "< 300 MB", False)
         return
+    # max() of finite numbers does not depend on sample order. Non-finite values are rejected above.
     peak = max(peaks_mb)
     verdict.add("M5", test, f"max of {len(peaks_mb)}", f"{peak:.1f} MB", "< 300 MB", peak < THREAD_MB)
 
@@ -174,17 +220,42 @@ def judge_android(benchmark_dir: Path, sidecar_dir: Path) -> Verdict:
     cold = find_record(records, "coldStart")
     judge_cold(verdict, "coldStart", metric_runs(cold or {}, "metrics", "timeToInitialDisplayMs"))
     immersive = find_record(records, "immersiveFrames") or {}
-    on_time, total = frame_share(metric_runs(immersive, "sampledMetrics", "frameOverrunMs"))
-    judge_frames(verdict, "M2a", "immersiveFrames", on_time, total)
+    judge_frame_metric(verdict, "M2a", "immersiveFrames", nested_samples(immersive, "sampledMetrics", "frameOverrunMs"))
     feed = find_record(records, "feedFrames") or {}
-    on_time, total = frame_share(metric_runs(feed, "sampledMetrics", "frameOverrunMs"))
-    judge_frames(verdict, "M2b", "feedFrames", on_time, total)
-    prepared = metric_runs(immersive, "sampledMetrics", "videoFirstFrameMs")
-    unprepared = len(metric_runs(immersive, "sampledMetrics", "videoFirstFrameUnpreparedMs"))
-    judge_video(verdict, "immersiveFrames", prepared, unprepared)
+    judge_frame_metric(verdict, "M2b", "feedFrames", nested_samples(feed, "sampledMetrics", "frameOverrunMs"))
+    prepared_runs = nested_samples(immersive, "sampledMetrics", "videoFirstFrameMs")
+    unprepared_runs = nested_samples(immersive, "sampledMetrics", "videoFirstFrameUnpreparedMs")
+    judge_video(
+        verdict,
+        "immersiveFrames",
+        [sample for run in prepared_runs for sample in run],
+        sum(len(run) for run in unprepared_runs),
+    )
     judge_growth(verdict, "immersiveMemory", android_growth(sidecar_dir / "m4.json"))
-    judge_peak(verdict, "longThread", android_peaks(sidecar_dir / "m5.json"))
+    peaks, note = android_peaks(sidecar_dir / "m5.json")
+    if note:
+        verdict.add("M5", "longThread", "max peak of 3", note, "< 300 MB", False)
+    else:
+        judge_peak(verdict, "longThread", peaks)
     return verdict
+
+
+def judge_frame_metric(verdict: Verdict, metric: str, test: str, runs: list[list[float]]) -> None:
+    samples = [sample for run in runs for sample in run]
+    totals = [frame_share(run) for run in runs]
+    judge_frames(verdict, metric, test, totals, samples)
+
+
+def nested_samples(record: dict, group: str, name: str) -> list[list[float]]:
+    metric = record.get(group, {}).get(name, {})
+    if not isinstance(metric, dict):
+        return []
+    runs = metric.get("runs", [])
+    if not isinstance(runs, list) or not runs:
+        return []
+    if isinstance(runs[0], list):
+        return [[float(value) for value in row] for row in runs]
+    return [[float(value) for value in runs]]
 
 
 def android_growth(path: Path) -> list[tuple[float, float]]:
@@ -200,58 +271,101 @@ def android_growth(path: Path) -> list[tuple[float, float]]:
     return deltas
 
 
-def android_peaks(path: Path) -> list[float]:
+def android_peaks(path: Path) -> tuple[list[float], str | None]:
     if not path.is_file():
-        return []
-    return [float(run["peakPssKb"]) / 1024 for run in load_json(path).get("runs", [])]
+        return [], "missing"
+    runs = [run for run in load_json(path).get("runs", []) if isinstance(run, dict)]
+    note = run_note(runs, MEMORY_RUNS, require_end=True)
+    if note:
+        return [], note
+    return [float(run["peakPssKb"]) / 1024 for run in runs], None
+
+
+def run_note(runs: list[dict], expected: int, require_end: bool = False) -> str | None:
+    if len(runs) != expected:
+        return f"{len(runs)} runs"
+    errors = sum(1 for run in runs if "error" in run)
+    if errors:
+        return f"{errors} errors"
+    if require_end and any(run.get("reachedEnd") is not True for run in runs):
+        return "did not reach the end"
+    return None
 
 
 def judge_ios(result_dir: Path, cold_samples: list[float]) -> Verdict:
     verdict = Verdict()
     judge_cold(verdict, "testColdStart", cold_samples)
     immersive = ios_runs(result_dir / "m2a.json")
-    on_time = sum(int(run.get("onTime", 0)) for run in immersive)
-    late = sum(int(run.get("late", 0)) for run in immersive)
-    judge_frames(verdict, "M2a", "testImmersiveFrames", on_time, on_time + late)
+    judge_ios_frames(verdict, "M2a", "testImmersiveFrames", immersive)
     feed = ios_runs(result_dir / "m2b.json")
-    on_time = sum(int(run.get("onTime", 0)) for run in feed)
-    late = sum(int(run.get("late", 0)) for run in feed)
-    judge_frames(verdict, "M2b", "testFeedFrames", on_time, on_time + late)
-    prepared = [
-        float(sample["ms"])
-        for run in immersive
-        for sample in run.get("samples", [])
-        if sample.get("prepared") is True
-    ]
-    unprepared = sum(
-        1 for run in immersive for sample in run.get("samples", []) if sample.get("prepared") is False
-    )
-    judge_video(verdict, "testImmersiveFrames", prepared, unprepared)
-    judge_growth(verdict, "testImmersiveMemory", ios_growth(result_dir / "m4.json"))
-    judge_peak(verdict, "testLongThread", ios_peaks(result_dir / "m5.json"))
+    judge_ios_frames(verdict, "M2b", "testFeedFrames", feed)
+    note = run_note(immersive, FRAME_RUNS)
+    if note:
+        verdict.add("M3", "testImmersiveFrames", "P90 prepared", note, "<= 300 ms, 0 unprepared, >= 95% of 500", False)
+    else:
+        prepared = [
+            float(sample["ms"])
+            for run in immersive
+            for sample in run.get("samples", [])
+            if isinstance(sample, dict) and sample.get("prepared") is True
+        ]
+        unprepared = sum(
+            1
+            for run in immersive
+            for sample in run.get("samples", [])
+            if isinstance(sample, dict) and sample.get("prepared") is False
+        )
+        judge_video(verdict, "testImmersiveFrames", prepared, unprepared)
+    growth, growth_note = ios_growth(result_dir / "m4.json")
+    if growth_note:
+        verdict.add("M4", "testImmersiveMemory", "median of 3", growth_note, "<= 10% and <= 20 MB", False)
+    else:
+        judge_growth(verdict, "testImmersiveMemory", growth)
+    peaks, peak_note = ios_peaks(result_dir / "m5.json")
+    if peak_note:
+        verdict.add("M5", "testLongThread", "max peak of 3", peak_note, "< 300 MB", False)
+    else:
+        judge_peak(verdict, "testLongThread", peaks)
     return verdict
+
+
+def judge_ios_frames(verdict: Verdict, metric: str, test: str, runs: list[dict]) -> None:
+    note = run_note(runs, FRAME_RUNS)
+    if note:
+        verdict.add(metric, test, "pooled on time", note, f"{FRAME_RUNS} runs, >= {MIN_FRAMES_PER_RUN} frames each", False)
+        return
+    totals = [(int(run.get("onTime", 0)), int(run.get("onTime", 0)) + int(run.get("late", 0))) for run in runs]
+    judge_frames(verdict, metric, test, totals)
 
 
 def ios_runs(path: Path) -> list[dict]:
     if not path.is_file():
         return []
     runs = load_json(path).get("runs", [])
-    return [run for run in runs if isinstance(run, dict) and "error" not in run]
+    return [run for run in runs if isinstance(run, dict)]
 
 
-def ios_growth(path: Path) -> list[tuple[float, float]]:
+def ios_growth(path: Path) -> tuple[list[tuple[float, float]], str | None]:
+    runs = ios_runs(path)
+    note = run_note(runs, MEMORY_RUNS)
+    if note:
+        return [], note
     deltas = []
-    for run in ios_runs(path):
+    for run in runs:
         start = float(run.get("swipe5Bytes", 0))
         end = float(run.get("swipe100Bytes", 0))
         if start <= 0:
             continue
         deltas.append(((end - start) / start, (end - start) / (1024 * 1024)))
-    return deltas
+    return deltas, None
 
 
-def ios_peaks(path: Path) -> list[float]:
-    return [float(run.get("peakBytes", 0)) / (1024 * 1024) for run in ios_runs(path)]
+def ios_peaks(path: Path) -> tuple[list[float], str | None]:
+    runs = ios_runs(path)
+    note = run_note(runs, MEMORY_RUNS, require_end=True)
+    if note:
+        return [], note
+    return [float(run.get("peakBytes", 0)) / (1024 * 1024) for run in runs], None
 
 
 def launch_samples(document: object) -> list[float]:

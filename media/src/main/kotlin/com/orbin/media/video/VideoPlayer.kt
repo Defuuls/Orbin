@@ -65,6 +65,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.ui.PlayerView
 import co.touchlab.kermit.Logger
@@ -113,8 +114,9 @@ fun VideoPlayer(
     /** Pinch to zoom into the picture and drag to pan while zoomed, as in the image viewer. */
     zoomable: Boolean = false,
     /**
-     * When set, records a `VideoFirstFrame` trace from the play request to the first rendered
-     * frame. Null in every production call, so startup timing is unchanged.
+     * When set, records a `VideoFirstFrame` trace from the play request until the first frame
+     * presented while this player is playing. A paused preload does not close it. Null in every
+     * production call, so startup timing is unchanged.
      */
     perfClipId: String? = null,
 ) {
@@ -379,14 +381,21 @@ fun VideoPlayer(
         }
     }
 
+    val presentedClip by rememberUpdatedState(perfClipId)
     DisposableEffect(exoPlayer, url) {
         VideoFirstFrameTrace.playerCreated()
+        // onRenderedFirstFrame also runs for a paused preload. The end event is the first
+        // frame this player releases while it is actually playing.
+        val presentedFrame =
+            VideoFrameMetadataListener { _, _, _, _ ->
+                val clip = presentedClip
+                if (clip != null && exoPlayer.isPlaying) {
+                    VideoFirstFrameTrace.onPresented(clip)
+                }
+            }
+        exoPlayer.setVideoFrameMetadataListener(presentedFrame)
         val listener =
             object : Player.Listener {
-                override fun onRenderedFirstFrame() {
-                    VideoFirstFrameTrace.onFirstFrame()
-                }
-
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     isBuffering = playbackState == Player.STATE_BUFFERING
                     if (playbackState == Player.STATE_READY) {
@@ -453,6 +462,7 @@ fun VideoPlayer(
             PlaybackPositions.unregister(url, captureHandoff)
             activity?.disableAutomaticVideoPip()
             PlaybackPositions.remember(url, exoPlayer.currentPosition, exoPlayer.duration)
+            exoPlayer.clearVideoFrameMetadataListener(presentedFrame)
             exoPlayer.removeListener(listener)
             VideoFirstFrameTrace.playerReleased()
             // Off the frame that disposed the tile: release() waits on the playback thread.

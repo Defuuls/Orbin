@@ -56,6 +56,7 @@ final class DevicePerfController: UIViewController {
     private var started = false
     private var playbacks: [NativeAVPlayback] = []
     private var readyObservation: NSKeyValueObservation?
+    private var presentationWatch: PresentedFrameWatch?
     private var layer: AVPlayerLayer?
     private var swipe5Bytes: UInt64 = 0
     private var swipe100Bytes: UInt64 = 0
@@ -83,23 +84,30 @@ final class DevicePerfController: UIViewController {
     }
 
     private func runFeed() {
-        guard devicePerfItems() != nil else {
+        guard let items = devicePerfItems(), let root = devicePerfBundleRoot() else {
             finish(devicePerfJSON(journey: "feed", error: "missing-clips"))
             return
         }
         let scroll = makeScroll()
         var y: CGFloat = 0
         let rowHeight: CGFloat = 240
-        for item in devicePerfItems() ?? [] {
-            let label = UILabel(frame: CGRect(x: 16, y: y, width: view.bounds.width - 32, height: rowHeight))
-            label.text = item.title
-            label.numberOfLines = 0
-            scroll.addSubview(label)
+        let width = view.bounds.width
+        for item in items {
+            let row = UIImageView(frame: CGRect(x: 0, y: y, width: width, height: rowHeight))
+            row.contentMode = .scaleAspectFill
+            row.clipsToBounds = true
+            row.backgroundColor = .black
+            row.isAccessibilityElement = true
+            row.accessibilityLabel = item.title
+            if let url = clipURL(named: item.file, root: root) {
+                row.image = clipThumbnail(url)
+            }
+            scroll.addSubview(row)
             y += rowHeight
         }
-        scroll.contentSize = CGSize(width: view.bounds.width, height: y)
+        scroll.contentSize = CGSize(width: width, height: y)
         pace.start()
-        fling(scroll, remaining: 100, untilEnd: false) {
+        fling(scroll, remaining: 100) {
             self.finish(devicePerfJSON(journey: "feed", pace: self.pace))
         }
     }
@@ -130,18 +138,23 @@ final class DevicePerfController: UIViewController {
         scroll.contentSize = CGSize(width: view.bounds.width, height: y)
         var peak = physicalFootprintBytes()
         pace.start()
-        fling(scroll, remaining: 40, untilEnd: true, each: {
+        flingUntilEnd(scroll, each: {
             peak = max(peak, physicalFootprintBytes())
-        }) {
+        }) { reached in
             peak = max(peak, physicalFootprintBytes())
-            self.finish(
-                devicePerfJSON(
-                    journey: "thread",
-                    pace: self.pace,
-                    peakBytes: peak,
-                    players: DevicePerfPlayers.live
+            if reached {
+                self.finish(
+                    devicePerfJSON(
+                        journey: "thread",
+                        pace: self.pace,
+                        peakBytes: peak,
+                        players: DevicePerfPlayers.live,
+                        reachedEnd: true
+                    )
                 )
-            )
+            } else {
+                self.finish(devicePerfJSON(journey: "thread", error: "did-not-reach-end", peakBytes: peak))
+            }
         }
     }
 
@@ -188,7 +201,7 @@ final class DevicePerfController: UIViewController {
             guard let self else { return }
             self.animatePage {
                 playback.apply(play: true, muted: true, loop: true, rate: 1)
-                self.watchFirstFrame(playerLayer) {
+                self.watchPresentedFrame(playback.player) {
                     let swipe = index + 1
                     if sampleMemory && swipe == 5 { self.swipe5Bytes = physicalFootprintBytes() }
                     if sampleMemory && swipe == items.count { self.swipe100Bytes = physicalFootprintBytes() }
@@ -225,29 +238,30 @@ final class DevicePerfController: UIViewController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { fire(item.status == .readyToPlay) }
     }
 
-    private func watchFirstFrame(_ playerLayer: AVPlayerLayer, then: @escaping () -> Void) {
+    /// Ends on the first pixel buffer presented while the player is playing, the same event Android records.
+    private func watchPresentedFrame(_ player: AVPlayer, then: @escaping () -> Void) {
         var finished = false
-        let fire: () -> Void = {
+        let fire: (Bool) -> Void = { presented in
             guard !finished else { return }
             finished = true
-            self.readyObservation?.invalidate()
+            self.presentationWatch?.cancel()
+            self.presentationWatch = nil
+            if presented {
+                VideoFirstFrameSignpost.end()
+            } else {
+                VideoFirstFrameSignpost.cancel()
+            }
             then()
         }
-        if playerLayer.isReadyForDisplay {
-            VideoFirstFrameSignpost.end()
-            fire()
+        guard let item = player.currentItem else {
+            fire(false)
             return
         }
-        readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.new]) { playerLayer, _ in
-            guard playerLayer.isReadyForDisplay else { return }
-            DispatchQueue.main.async {
-                VideoFirstFrameSignpost.end()
-                fire()
-            }
+        presentationWatch = PresentedFrameWatch(player: player, item: item) {
+            fire(true)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-            if !playerLayer.isReadyForDisplay { VideoFirstFrameSignpost.cancel() }
-            fire()
+            fire(false)
         }
     }
 
@@ -271,6 +285,8 @@ final class DevicePerfController: UIViewController {
     }
 
     private func releasePlaybacks() {
+        presentationWatch?.cancel()
+        presentationWatch = nil
         for playback in playbacks { playback.stop() }
         playbacks.removeAll()
     }
@@ -278,7 +294,6 @@ final class DevicePerfController: UIViewController {
     private func fling(
         _ scroll: UIScrollView,
         remaining: Int,
-        untilEnd: Bool,
         each: (() -> Void)? = nil,
         done: @escaping () -> Void
     ) {
@@ -288,18 +303,47 @@ final class DevicePerfController: UIViewController {
         }
         let maxY = max(0, scroll.contentSize.height - scroll.bounds.height)
         let y = min(scroll.contentOffset.y + scroll.bounds.height * 0.8, maxY)
-        let stalled = y <= scroll.contentOffset.y + 1
         UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut]) {
             scroll.contentOffset = CGPoint(x: 0, y: y)
         } completion: { _ in
             each?()
-            if untilEnd && stalled {
-                done()
-            } else {
-                self.fling(scroll, remaining: remaining - 1, untilEnd: untilEnd, each: each, done: done)
-            }
+            self.fling(scroll, remaining: remaining - 1, each: each, done: done)
         }
     }
+
+    /// Covers every reply. Stops at the bottom, or after enough flings to get there, and reports which.
+    private func flingUntilEnd(
+        _ scroll: UIScrollView,
+        each: (() -> Void)? = nil,
+        done: @escaping (Bool) -> Void
+    ) {
+        func step(_ remaining: Int) {
+            let maxY = max(0, scroll.contentSize.height - scroll.bounds.height)
+            if scroll.contentOffset.y >= maxY - 1 || remaining == 0 {
+                done(scroll.contentOffset.y >= maxY - 1)
+                return
+            }
+            let y = min(scroll.contentOffset.y + scroll.bounds.height * 0.8, maxY)
+            UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut]) {
+                scroll.contentOffset = CGPoint(x: 0, y: y)
+            } completion: { _ in
+                each?()
+                step(remaining - 1)
+            }
+        }
+        step(400)
+    }
+}
+
+private func clipThumbnail(_ url: URL) -> UIImage? {
+    let asset = AVAsset(url: url)
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.appliesPreferredTrackTransform = true
+    generator.maximumSize = CGSize(width: 640, height: 360)
+    guard let image = try? generator.copyCGImage(at: CMTime(seconds: 0.1, preferredTimescale: 600), actualTime: nil) else {
+        return nil
+    }
+    return UIImage(cgImage: image)
 }
 
 private func devicePerfBundleRoot() -> URL? {
@@ -310,7 +354,7 @@ private func devicePerfBundleRoot() -> URL? {
 private func devicePerfItems() -> [(id: String, title: String, file: String)]? {
     guard let root = devicePerfBundleRoot() else { return nil }
     let url = root.appendingPathComponent("feed.json")
-    guard let data = try? Data(contentsOf: url),
+    guard let data = FileManager.default.contents(atPath: url.path),
           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
           let items = json["items"] as? [[String: Any]] else { return nil }
     return items.compactMap { item in
@@ -345,6 +389,7 @@ private func devicePerfJSON(
     swipe100Bytes: UInt64 = 0,
     peakBytes: UInt64 = 0,
     players: Int = 0,
+    reachedEnd: Bool = false,
     error: String? = nil
 ) -> String {
     var object: [String: Any] = [
@@ -356,6 +401,7 @@ private func devicePerfJSON(
         "swipe100Bytes": swipe100Bytes,
         "peakBytes": peakBytes,
         "players": players,
+        "reachedEnd": reachedEnd,
         "samples": samples.map { ["ms": $0.ms, "prepared": $0.prepared] },
     ]
     if let error { object["error"] = error }
