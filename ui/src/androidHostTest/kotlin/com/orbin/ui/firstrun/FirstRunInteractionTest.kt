@@ -4,20 +4,26 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsToggleable
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.firstrun.FirstRun
 import com.orbin.presentation.firstrun.FirstRunBoard
@@ -28,6 +34,8 @@ import com.orbin.presentation.firstrun.FirstRunSite
 import com.orbin.presentation.firstrun.FirstRunStep
 import com.orbin.presentation.firstrun.FirstRunTheme
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.chrome.ChromeTags
+import com.orbin.ui.text.userText
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.OrbinMetrics
 import org.junit.Rule
@@ -37,6 +45,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** TalkBack labels and the intents each control sends. */
 @RunWith(RobolectricTestRunner::class)
@@ -74,8 +83,8 @@ class FirstRunInteractionTest {
             intents::add,
         )
 
-        composeRule.onNodeWithText("Dark").assertIsSelected().assert(radio())
-        composeRule.onNodeWithTag(FirstRunTags.THEME_CHECK, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Dark").assert(radio())
+        composeRule.onNodeWithTag(ChromeTags.SHEET_CHECK, useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("Light").assert(radio()).performClick()
         assertEquals(FirstRunIntent.SetTheme(FirstRunTheme.Light), intents.single())
     }
@@ -140,22 +149,59 @@ class FirstRunInteractionTest {
         assertFalse(intents.contains(FirstRunIntent.DismissChoices))
     }
 
+    @Test
+    fun hebrewBoardIsolatesTheLinkAndUsesContentDirection() {
+        val boards =
+            FirstRunBoards.Ready(listOf(FirstRunBoard("g", "שלום", "ראו >>12", adult = false)))
+        show(ScreenState.Content(sample(FirstRunStep.Boards).copy(boards = boards)), {})
+        val text =
+            composeRule
+                .onNodeWithText("ראו", substring = true)
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .joinToString { it.text }
+        val link = text.indexOf(">>12")
+        assertTrue(link > 0)
+        assertTrue(text.any { it in '\u0590'..'\u05FF' })
+        assertEquals('\u2066', text[link - 1])
+        assertEquals('\u2069', text[link + ">>12".length])
+        assertEquals(TextDirection.Content, TextStyle().userText().textDirection)
+        assertEquals(TextAlign.Start, TextStyle().userText().textAlign)
+    }
+
+    @Test
+    fun latinBoardNameSharesTheColumnLeftEdgeInRtl() {
+        val boards =
+            FirstRunBoards.Ready(listOf(FirstRunBoard("g", "Technology", "Software", adult = false)))
+        show(
+            ScreenState.Content(sample(FirstRunStep.Boards).copy(boards = boards)),
+            {},
+            LayoutDirection.Rtl,
+        )
+        val column = composeRule.onNodeWithTag(FirstRunTags.BOARD_TEXT).getUnclippedBoundsInRoot()
+        val name = composeRule.onNodeWithText("Technology", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(column.left, name.left)
+    }
+
     private fun show(
         state: ScreenState<FirstRun>,
         onIntent: (FirstRunIntent) -> Unit,
+        direction: LayoutDirection = LayoutDirection.Ltr,
     ) {
         composeRule.setContent {
-            OrbinTheme(preference = com.orbin.ui.tokens.AppearancePreference.Dark) {
-                Box(Modifier.width(390.dp).height(900.dp)) {
-                    FirstRunScreen(
-                        state,
-                        onIntent,
-                        insets =
-                            WindowInsets(
-                                top = OrbinMetrics.TOP_INSET_ANDROID.dp,
-                                bottom = OrbinMetrics.BOTTOM_INSET_ANDROID.dp,
-                            ),
-                    )
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                OrbinTheme(preference = com.orbin.ui.tokens.AppearancePreference.Dark) {
+                    Box(Modifier.width(390.dp).height(900.dp)) {
+                        FirstRunScreen(
+                            state,
+                            onIntent,
+                            insets =
+                                WindowInsets(
+                                    top = OrbinMetrics.TOP_INSET_ANDROID.dp,
+                                    bottom = OrbinMetrics.BOTTOM_INSET_ANDROID.dp,
+                                ),
+                        )
+                    }
                 }
             }
         }

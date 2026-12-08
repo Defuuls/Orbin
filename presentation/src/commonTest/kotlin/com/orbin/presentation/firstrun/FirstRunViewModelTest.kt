@@ -7,8 +7,8 @@ import com.orbin.domain.repository.BoardRepository
 import com.orbin.domain.repository.SettingsRepository
 import com.orbin.presentation.FakeSite
 import com.orbin.presentation.FakeSiteRegistry
-import com.orbin.presentation.RedesignFlags
 import com.orbin.presentation.copy.MessageKey
+import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.runOnMain
 import com.orbin.presentation.state.ScreenState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,7 +27,7 @@ class FirstRunViewModelTest {
 
     @Test
     fun theOnboardingFlagStaysOff() {
-        assertFalse(RedesignFlags.ONBOARDING)
+        assertFalse(ScreenFlags.ONBOARDING)
     }
 
     @Test

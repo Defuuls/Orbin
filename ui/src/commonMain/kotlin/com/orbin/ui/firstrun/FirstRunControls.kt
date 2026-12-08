@@ -5,8 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -44,8 +41,8 @@ internal object FirstRunTags {
     const val NOT_NOW = "first-run-not-now"
     const val THEME = "first-run-theme"
     const val PRIVACY = "first-run-privacy"
-    const val THEME_CHECK = "first-run-theme-check"
     const val BACK = "first-run-back"
+    const val BOARD_TEXT = "first-run-board-text"
     const val CARD = "first-run-card"
 }
 
@@ -94,44 +91,6 @@ internal fun FirstRunRingedButton(
 }
 
 @Composable
-internal fun FirstRunPill(
-    label: String,
-    onClick: () -> Unit,
-    filled: Boolean,
-    modifier: Modifier = Modifier,
-    height: Int = OrbinMetrics.BUTTON_OUTLINED,
-) {
-    val scheme = LocalScheme.current
-    val roles = LocalTextRoles.current
-    val shape = RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp)
-    Box(
-        modifier.touchTarget().clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .height(height.dp)
-                .clip(shape)
-                .then(
-                    if (filled) {
-                        Modifier.background(scheme.accent.fill)
-                    } else {
-                        Modifier
-                            .border(BorderStroke(OrbinMetrics.FOCUS_RING.dp, scheme.hairline), shape)
-                            .background(Color.Transparent)
-                    },
-                ).padding(horizontal = OrbinMetrics.INSET.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(
-                text = label,
-                style = roles.label.copy(color = if (filled) scheme.accent.onFill else scheme.text),
-            )
-        }
-    }
-}
-
-@Composable
 internal fun FirstRunButton(
     label: String,
     onClick: () -> Unit,
@@ -156,16 +115,6 @@ internal fun FirstRunButton(
     ) {
         BasicText(text = label, style = roles.label.copy(color = foreground))
     }
-}
-
-@Composable
-internal fun FirstRunHairline() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(OrbinMetrics.DIVIDER.dp)
-            .background(LocalScheme.current.hairline),
-    )
 }
 
 @Composable

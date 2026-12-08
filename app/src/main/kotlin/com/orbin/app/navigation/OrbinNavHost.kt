@@ -44,7 +44,7 @@ import com.orbin.feature.search.NextSearchScreen
 import com.orbin.feature.settings.NextSettingsScreen
 import com.orbin.feature.settings.sites.SitesScreen
 import com.orbin.feature.thread.NextThreadScreen
-import com.orbin.presentation.RedesignFlags
+import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.provider.api.ProviderRegistry
 import com.orbin.ui.firstrun.FirstRunBound
 import com.orbin.uinext.components.LibrarySection
@@ -534,7 +534,7 @@ fun OrbinNavHost(
                     }
                 }
             }
-            if (RedesignFlags.ONBOARDING) {
+            if (ScreenFlags.ONBOARDING) {
                 val deps = firstRunDependencies()
                 // The step lives on this ViewModel, so a configuration change keeps the picker.
                 val model =

@@ -4,9 +4,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.orbin.presentation.copy.MessageKey
@@ -43,6 +46,8 @@ class FirstRunScreenshotTest {
 
     @Test fun homeLight() = capture("home_light", AppearancePreference.Light, DEFAULT, home())
 
+    @Test fun homeDarkRtl() = capture("home_dark_rtl", AppearancePreference.Dark, DEFAULT, home(), LayoutDirection.Rtl)
+
     @Test fun homeDarkLarge() = capture("home_dark_large", AppearancePreference.Dark, LARGE, home())
 
     @Test fun homeAmoledLarge() = capture("home_amoled_large", AppearancePreference.Amoled, LARGE, home())
@@ -78,19 +83,22 @@ class FirstRunScreenshotTest {
         preference: AppearancePreference,
         textScale: Float,
         state: ScreenState<FirstRun>,
+        direction: LayoutDirection = LayoutDirection.Ltr,
     ) {
         composeRule.setContent {
             OrbinTheme(preference = preference, textScale = textScale) {
-                Box(Modifier.width(PHONE.dp).height(PHONE_HEIGHT.dp)) {
-                    FirstRunScreen(
-                        state,
-                        onIntent = {},
-                        insets =
-                            WindowInsets(
-                                top = OrbinMetrics.TOP_INSET_ANDROID.dp,
-                                bottom = OrbinMetrics.BOTTOM_INSET_ANDROID.dp,
-                            ),
-                    )
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                    Box(Modifier.width(PHONE.dp).height(PHONE_HEIGHT.dp)) {
+                        FirstRunScreen(
+                            state,
+                            onIntent = {},
+                            insets =
+                                WindowInsets(
+                                    top = OrbinMetrics.TOP_INSET_ANDROID.dp,
+                                    bottom = OrbinMetrics.BOTTOM_INSET_ANDROID.dp,
+                                ),
+                        )
+                    }
                 }
             }
         }
