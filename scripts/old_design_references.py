@@ -30,6 +30,7 @@ EXEMPT = frozenset(
         "scripts/old_ui_import_allowlist.txt",
         "scripts/old_design_references.py",
         "scripts/tests/test_old_design_references.py",
+        "scripts/ui_next_color_literal_baseline.txt",
     }
 )
 # git ls-files includes iosApp/ and app-ios/. Colours and the old names are read from
