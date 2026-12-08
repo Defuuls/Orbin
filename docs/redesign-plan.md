@@ -283,7 +283,8 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
    - [x] Your sites: one add at a time, engine choice, remove keeps bookmarks and history and offers Add again, unreadable sites stay listed. The sentences live in Compose resources. `SiteListMessages` remains for the flag-off screens until Phase 4
    - [x] ViewModel intents covered in `:presentation` `commonTest`, including clear-cache, backup, DNS warning, and playback reset
    - [x] Roborazzi screenshots in dark, AMOLED, and light, and again at 2× text
-   - [x] Both hosts wire the screen behind `ScreenFlag`, which stays off
+   - [x] Both hosts wire the screen behind `ScreenFlags.SETTINGS`, which stays off
+   - [x] Clear download history is Android-only until downloads use a shared store
 
 9. **Onboarding and first run** (fixes the iOS first run left by #999)
 

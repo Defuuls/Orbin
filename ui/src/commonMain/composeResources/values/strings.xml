@@ -192,6 +192,7 @@
     <string name="settings_engine_other">Other</string>
     <string name="settings_deep_scan">Deep media scan</string>
     <string name="settings_clear_activity">Clear activity</string>
+    <string name="settings_clear_downloads">Clear download history</string>
     <string name="settings_clear_media">Clear media cache</string>
     <string name="settings_clear_images">Clear image cache</string>
     <string name="settings_clear_video">Clear video cache</string>

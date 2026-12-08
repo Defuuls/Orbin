@@ -30,6 +30,7 @@ import com.orbin.ui.resources.settings_catalog
 import com.orbin.ui.resources.settings_catalog_sort
 import com.orbin.ui.resources.settings_check_updates
 import com.orbin.ui.resources.settings_clear_activity
+import com.orbin.ui.resources.settings_clear_downloads
 import com.orbin.ui.resources.settings_clear_failed
 import com.orbin.ui.resources.settings_clear_images
 import com.orbin.ui.resources.settings_clear_media
@@ -403,6 +404,7 @@ internal object SettingsCopyText {
             SettingsCopy.ENGINE_OTHER to Res.string.settings_engine_other,
             SettingsCopy.DEEP_SCAN to Res.string.settings_deep_scan,
             SettingsCopy.CLEAR_ACTIVITY to Res.string.settings_clear_activity,
+            SettingsCopy.CLEAR_DOWNLOADS to Res.string.settings_clear_downloads,
             SettingsCopy.CLEAR_MEDIA to Res.string.settings_clear_media,
             SettingsCopy.CLEAR_IMAGES to Res.string.settings_clear_images,
             SettingsCopy.CLEAR_VIDEO to Res.string.settings_clear_video,

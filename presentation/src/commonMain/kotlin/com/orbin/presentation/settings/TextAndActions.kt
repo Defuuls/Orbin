@@ -78,6 +78,12 @@ internal fun actionRows(): List<ActionSpec> =
             SettingsCopy.CLEAR_ACTIVITY,
         ),
         ActionSpec(
+            "clearDownloadHistory",
+            SettingsSection.DATA,
+            SettingsCopy.CLEAR_DOWNLOADS,
+            SettingPlatform.ANDROID,
+        ),
+        ActionSpec(
             "clearMediaCache",
             SettingsSection.DATA,
             SettingsCopy.CLEAR_MEDIA,

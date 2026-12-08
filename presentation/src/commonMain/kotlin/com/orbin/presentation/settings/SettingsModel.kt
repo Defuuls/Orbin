@@ -200,6 +200,7 @@ enum class SettingsCopy {
     ENGINE_OTHER,
     DEEP_SCAN,
     CLEAR_ACTIVITY,
+    CLEAR_DOWNLOADS,
     CLEAR_MEDIA,
     CLEAR_IMAGES,
     CLEAR_VIDEO,

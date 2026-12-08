@@ -276,7 +276,15 @@ class SettingsViewModel(
     }
 
     private companion object {
-        val CONFIRM = setOf("clearActivity", "clearMediaCache", "clearImageCache", "clearVideoCache", "cloudSyncDelete")
+        val CONFIRM =
+            setOf(
+                "clearActivity",
+                "clearDownloadHistory",
+                "clearMediaCache",
+                "clearImageCache",
+                "clearVideoCache",
+                "cloudSyncDelete",
+            )
     }
 }
 

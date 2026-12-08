@@ -3,8 +3,7 @@ package com.orbin.ios
 import com.orbin.core.model.DownloadMediaContext
 import com.orbin.core.model.DownloadRecord
 import com.orbin.domain.repository.DownloadRepository
-import com.orbin.presentation.flag.AppScreen
-import com.orbin.presentation.flag.ScreenFlag
+import com.orbin.presentation.ScreenFlags
 import com.orbin.presentation.settings.BackupImportCounts
 import com.orbin.presentation.settings.DeviceSyncState
 import com.orbin.presentation.settings.SettingPlatform
@@ -21,7 +20,7 @@ private var settingsModel: SettingsViewModel? = null
 
 /** The per-destination flag. Off keeps the existing settings screen. */
 @Suppress("unused")
-fun settingsRedesignEnabled(): Boolean = ScreenFlag.enabled(AppScreen.SETTINGS)
+fun settingsRedesignEnabled(): Boolean = ScreenFlags.SETTINGS
 
 /** Compose settings. The host calls this only when [settingsRedesignEnabled] is true. */
 @Suppress("unused")

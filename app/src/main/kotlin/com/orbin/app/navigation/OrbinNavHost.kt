@@ -492,9 +492,7 @@ fun OrbinNavHost(
         }
 
         composable<Route.Settings> {
-            if (com.orbin.presentation.flag.ScreenFlag
-                    .enabled(com.orbin.presentation.flag.AppScreen.SETTINGS)
-            ) {
+            if (com.orbin.presentation.ScreenFlags.SETTINGS) {
                 val graph = settingsGraph()
                 com.orbin.app.settings
                     .SettingsRoute(graph, onBack = { navController.navigateUp() })

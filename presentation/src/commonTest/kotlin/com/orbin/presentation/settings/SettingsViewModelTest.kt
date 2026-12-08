@@ -12,8 +12,7 @@ import com.orbin.core.model.UpdateStatus
 import com.orbin.domain.repository.InMemoryThreadMemoryRepository
 import com.orbin.domain.sites.AddSiteUseCase
 import com.orbin.presentation.FakeSiteRegistry
-import com.orbin.presentation.flag.AppScreen
-import com.orbin.presentation.flag.ScreenFlag
+import com.orbin.presentation.ScreenFlags
 import com.orbin.presentation.runOnMain
 import com.orbin.presentation.state.ScreenState
 import com.orbin.provider.api.EngineKind
@@ -69,7 +68,7 @@ class SettingsViewModelTest {
                 harness.history.entries.value
                     .isEmpty(),
             )
-            assertTrue(harness.downloads.historyCleared)
+            assertFalse(harness.downloads.historyCleared)
         }
 
     @Test
@@ -297,6 +296,14 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun clearDownloadHistoryStaysAndroidOnly() {
+        val android = SettingsCatalog.ids(SettingPlatform.ANDROID)
+        val ios = SettingsCatalog.ids(SettingPlatform.IOS)
+        assertTrue("clearDownloadHistory" in android)
+        assertFalse("clearDownloadHistory" in ios)
+    }
+
+    @Test
     fun everyStoredFieldExceptFirstRunIsReachable() {
         val descriptor = AppSettings.serializer().descriptor
         val names = (0 until descriptor.elementsCount).map { descriptor.getElementName(it) }.toSet()
@@ -383,7 +390,7 @@ class SettingsViewModelTest {
 
     @Test
     fun theFlagStaysOff() {
-        AppScreen.entries.forEach { screen -> assertFalse(ScreenFlag.enabled(screen)) }
+        assertFalse(ScreenFlags.SETTINGS)
     }
 
     @Test

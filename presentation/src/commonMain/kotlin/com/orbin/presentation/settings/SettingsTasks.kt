@@ -22,6 +22,7 @@ internal class SettingsTasks(
     ) {
         when (id) {
             "clearActivity" -> clearActivity()
+            "clearDownloadHistory" -> clearDownloadHistory()
             "clearMediaCache" -> clearCaches(images = true, videos = true)
             "clearImageCache" -> clearCaches(images = true, videos = false)
             "clearVideoCache" -> clearCaches(images = false, videos = true)
@@ -46,7 +47,6 @@ internal class SettingsTasks(
                     { stores.history.clear() },
                     { stores.memory.clear() },
                     { stores.search.clearRecentQueries() },
-                    { stores.downloads.clearHistory() },
                     { services.clearWebSearchData() },
                     { services.clearImageCache() },
                     { services.clearVideoCache() },
@@ -54,6 +54,11 @@ internal class SettingsTasks(
             )
         notice(if (ok) SettingsCopy.CLEARED else SettingsCopy.CLEAR_FAILED)
         refreshCaches()
+    }
+
+    private suspend fun clearDownloadHistory() {
+        val ok = runSteps(listOf { stores.downloads.clearHistory() })
+        notice(if (ok) SettingsCopy.CLEARED else SettingsCopy.CLEAR_FAILED)
     }
 
     private suspend fun clearCaches(
