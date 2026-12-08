@@ -1,21 +1,29 @@
 package com.orbin.ui.settings
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -27,6 +35,7 @@ import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.SettingsPage
 import com.orbin.presentation.settings.SettingsSection
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.chrome.OrbinTopBar
 import com.orbin.ui.chrome.backAction
 import com.orbin.ui.state.ErrorState
@@ -74,10 +83,7 @@ private fun SettingsBody(
     val roles = LocalTextRoles.current
     val query = settingsText(SettingsCopy.SEARCH)
     Column(Modifier.fillMaxSize()) {
-        BasicTextField(
-            value = page.query,
-            onValueChange = { onIntent(SettingsIntent.Query(it)) },
-            textStyle = roles.body.copy(color = scheme.text),
+        Row(
             modifier =
                 Modifier
                     .padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp)
@@ -86,9 +92,40 @@ private fun SettingsBody(
                     .heightIn(min = OrbinMetrics.SETTINGS_SEARCH.dp)
                     .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
                     .background(scheme.surface)
-                    .padding(horizontal = OrbinMetrics.INSET.dp, vertical = OrbinMetrics.TIGHT.dp)
-                    .semantics { contentDescription = query },
-        )
+                    .padding(horizontal = OrbinMetrics.INSET.dp, vertical = OrbinMetrics.TIGHT.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                imageVector = OrbinIcons.Search,
+                contentDescription = null,
+                modifier = Modifier.size(OrbinMetrics.ICON_SMALL.dp),
+                colorFilter = ColorFilter.tint(scheme.muted),
+            )
+            BasicTextField(
+                value = page.query,
+                onValueChange = { onIntent(SettingsIntent.Query(it)) },
+                textStyle = roles.body.copy(color = scheme.text),
+                singleLine = true,
+                cursorBrush = SolidColor(scheme.text),
+                modifier =
+                    Modifier
+                        .padding(start = OrbinMetrics.TIGHT.dp)
+                        .weight(1f)
+                        .semantics { contentDescription = query },
+                decorationBox = { inner ->
+                    Box {
+                        if (page.query.isEmpty()) {
+                            BasicText(
+                                query,
+                                modifier = Modifier.clearAndSetSemantics {},
+                                style = roles.body.copy(color = scheme.muted),
+                            )
+                        }
+                        inner()
+                    }
+                },
+            )
+        }
         page.notice?.let { notice ->
             BasicText(
                 noticeText(notice),

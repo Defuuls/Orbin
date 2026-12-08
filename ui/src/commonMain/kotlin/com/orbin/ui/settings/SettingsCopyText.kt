@@ -58,7 +58,6 @@ import com.orbin.ui.resources.settings_dns_hint
 import com.orbin.ui.resources.settings_dns_provider
 import com.orbin.ui.resources.settings_dns_strict
 import com.orbin.ui.resources.settings_download_organization
-import com.orbin.ui.resources.settings_dynamic_color
 import com.orbin.ui.resources.settings_engine_fourchan
 import com.orbin.ui.resources.settings_engine_lynxchan
 import com.orbin.ui.resources.settings_engine_other
@@ -238,7 +237,6 @@ internal object SettingsCopyText {
             SettingsCopy.CATALOG to Res.string.settings_catalog,
             SettingsCopy.SHARP_PREVIEWS to Res.string.settings_sharp_previews,
             SettingsCopy.ACCENT to Res.string.settings_accent,
-            SettingsCopy.DYNAMIC_COLOR to Res.string.settings_dynamic_color,
             SettingsCopy.FEED_LAYOUT to Res.string.settings_feed_layout,
             SettingsCopy.NAVIGATION_STYLE to Res.string.settings_navigation_style,
             SettingsCopy.FAB_ACTION to Res.string.settings_fab_action,

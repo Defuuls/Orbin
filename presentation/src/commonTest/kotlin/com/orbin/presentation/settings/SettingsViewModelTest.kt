@@ -308,7 +308,9 @@ class SettingsViewModelTest {
         val descriptor = AppSettings.serializer().descriptor
         val names = (0 until descriptor.elementsCount).map { descriptor.getElementName(it) }.toSet()
         assertEquals(emptySet(), names - SETTINGS_EXCLUDED_FIELDS - SettingsCatalog.coveredFields())
-        assertEquals(setOf("onboardingCompleted"), names - SettingsCatalog.coveredFields())
+        assertEquals(SETTINGS_EXCLUDED_FIELDS, names - SettingsCatalog.coveredFields())
+        assertFalse("dynamicColor" in SettingsCatalog.ids(SettingPlatform.ANDROID))
+        assertFalse("dynamicColor" in SettingsCatalog.ids(SettingPlatform.IOS))
     }
 
     @Test

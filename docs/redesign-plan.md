@@ -277,7 +277,7 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
    Settings screen (this step, flag still off):
 
    - [x] Declarative schema in `:presentation` (`SettingsCatalog`): id, label resource, kind, getter/setter, section, platform
-   - [x] Every stored `AppSettings` field is reachable from that schema, except `onboardingCompleted` (first run, step 9)
+   - [x] Every stored `AppSettings` field is reachable from that schema, except `onboardingCompleted` (first run, step 9) and `syncDynamicColor` (stored, not edited; the redesigned theme stays Violet)
    - [x] Rows are at least 52 dp. The switch is 48×28 and uses `switchOffThumb` / `switchOffTrack` / `switchOffRing`. Off dims only the switch. Disabled fades the whole row to 38%
    - [x] Updates (`checkUpdates`, `updateOnLaunch`) stay Android-only. Search history and hide-NSFW-in-recents stay Android-only. iCloud sync stays iOS-only
    - [x] Your sites: one add at a time, engine choice, remove keeps bookmarks and history and offers Add again, unreadable sites stay listed. The sentences live in Compose resources. `SiteListMessages` remains for the flag-off screens until Phase 4
@@ -285,6 +285,7 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
    - [x] Roborazzi screenshots in dark, AMOLED, and light, and again at 2× text
    - [x] Both hosts wire the screen behind `ScreenFlags.SETTINGS`, which stays off
    - [x] Clear download history is Android-only until downloads use a shared store
+   - [x] Dynamic color is not a row. Wallpaper colour does not replace Violet (`redesignedAccent`)
 
 9. **Onboarding and first run** (fixes the iOS first run left by #999)
 

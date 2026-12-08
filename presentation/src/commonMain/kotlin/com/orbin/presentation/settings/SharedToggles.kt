@@ -18,15 +18,6 @@ private fun appearanceToggles(): List<ToggleSpec> =
             write = { setAmoled(it) },
         ),
         toggle(
-            "dynamicColor",
-            SettingsSection.APPEARANCE,
-            SettingsCopy.DYNAMIC_COLOR,
-            "syncDynamicColor",
-            SettingPlatform.ANDROID,
-            read = { it.syncDynamicColor },
-            write = { setSyncDynamicColor(it) },
-        ),
-        toggle(
             "hideBarsOnScroll",
             SettingsSection.APPEARANCE,
             SettingsCopy.HIDE_BARS,

@@ -7,6 +7,7 @@ import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.SettingsPage
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.theme.OrbinTheme
+import com.orbin.ui.theme.redesignedAccent
 import kotlinx.coroutines.flow.StateFlow
 import platform.UIKit.UIViewController
 
@@ -18,7 +19,13 @@ fun settingsViewController(
 ): UIViewController =
     ComposeUIViewController {
         val current by state.collectAsState()
-        OrbinTheme {
+        val dynamicColor =
+            (current as? ScreenState.Content)
+                ?.data
+                ?.snapshot
+                ?.settings
+                ?.syncDynamicColor == true
+        OrbinTheme(accent = redesignedAccent(dynamicColor)) {
             SettingsScreen(current, onIntent, onBack)
         }
     }

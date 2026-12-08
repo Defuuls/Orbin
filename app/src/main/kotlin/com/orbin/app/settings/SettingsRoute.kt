@@ -8,8 +8,10 @@ import com.orbin.app.BuildConfig
 import com.orbin.presentation.settings.SettingPlatform
 import com.orbin.presentation.settings.SettingsStores
 import com.orbin.presentation.settings.SettingsViewModel
+import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.settings.SettingsScreen
 import com.orbin.ui.theme.OrbinTheme
+import com.orbin.ui.theme.redesignedAccent
 
 @Composable
 fun SettingsRoute(
@@ -27,7 +29,13 @@ fun SettingsRoute(
             )
         }
     val state by model.state.collectAsStateWithLifecycle()
-    OrbinTheme {
+    val dynamicColor =
+        (state as? ScreenState.Content)
+            ?.data
+            ?.snapshot
+            ?.settings
+            ?.syncDynamicColor == true
+    OrbinTheme(accent = redesignedAccent(dynamicColor)) {
         SettingsScreen(state, model::onIntent, onBack)
     }
 }

@@ -40,7 +40,6 @@
     <string name="settings_catalog">Catalog view</string>
     <string name="settings_sharp_previews">Sharp previews</string>
     <string name="settings_accent">Accent</string>
-    <string name="settings_dynamic_color">Dynamic color</string>
     <string name="settings_feed_layout">Feed layout</string>
     <string name="settings_navigation_style">Navigation style</string>
     <string name="settings_fab_action">Floating button</string>

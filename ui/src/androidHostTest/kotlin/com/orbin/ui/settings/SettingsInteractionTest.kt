@@ -3,6 +3,7 @@ package com.orbin.ui.settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -22,7 +23,10 @@ import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.SettingsPage
 import com.orbin.presentation.settings.SettingsSnapshot
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.OrbinTheme
+import com.orbin.ui.theme.redesignedAccent
+import com.orbin.ui.tokens.Accents
 import com.orbin.ui.tokens.OrbinMetrics
 import org.junit.Rule
 import org.junit.Test
@@ -68,6 +72,35 @@ class SettingsInteractionTest {
         composeRule.onNodeWithText("Dark").performClick()
         assertEquals(SettingsIntent.OpenChoice("themeMode"), intents[0])
         assertEquals(SettingsIntent.Choose("themeMode", AppThemeMode.DARK.ordinal), intents[1])
+    }
+
+    @Test
+    fun dynamicColorLeavesTheAccentViolet() {
+        var accentId = ""
+        var fill: Color? = null
+        val snapshot =
+            SettingsSnapshot(
+                settings = AppSettings(syncDynamicColor = true),
+                device = SettingPlatform.ANDROID,
+            )
+        composeRule.setContent {
+            OrbinTheme(accent = redesignedAccent(snapshot.settings.syncDynamicColor)) {
+                val accent = LocalScheme.current.accent
+                accentId = accent.id
+                fill = accent.fill
+                SettingsScreen(
+                    ScreenState.Content(
+                        SettingsPage(snapshot = snapshot, rows = SettingsCatalog.rows(snapshot)),
+                    ),
+                    onIntent = {},
+                    onBack = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        assertEquals(Accents.Violet.id, accentId)
+        assertEquals(Accents.Violet.fill, fill)
+        composeRule.onNodeWithText("Dynamic color").assertDoesNotExist()
     }
 
     @Test

@@ -46,7 +46,6 @@ enum class SettingsCopy {
     CATALOG,
     SHARP_PREVIEWS,
     ACCENT,
-    DYNAMIC_COLOR,
     FEED_LAYOUT,
     NAVIGATION_STYLE,
     FAB_ACTION,
@@ -356,5 +355,9 @@ data class ActionSpec(
     val detail: (SettingsSnapshot) -> String = { "" },
 )
 
-/** Fields the first-run flow owns. Settings does not offer a second switch for them. */
-val SETTINGS_EXCLUDED_FIELDS = setOf("onboardingCompleted")
+/**
+ * Fields the redesigned settings screen does not edit.
+ * [onboardingCompleted] belongs to first run. [syncDynamicColor] stays stored so the old screen
+ * is unchanged while the flag is off. The redesigned theme ignores it and stays Violet.
+ */
+val SETTINGS_EXCLUDED_FIELDS = setOf("onboardingCompleted", "syncDynamicColor")
