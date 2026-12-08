@@ -42,6 +42,23 @@ import com.orbin.ui.tokens.OrbinMetrics
 internal const val SETTINGS_SWITCH = "settings-switch"
 internal const val ROW_TAG = "settings-row"
 
+/** Label, summary, and a leading icon when a switch is off. The switch itself stays at full strength. */
+internal const val OFF_SWITCH_COPY_ALPHA = 0.6f
+
+/** Opacity of the copy next to a switch. Disabled is the whole row, and is never the same as off. */
+internal fun settingsCopyAlpha(
+    enabled: Boolean,
+    switchOn: Boolean,
+): Float =
+    when {
+        !enabled -> OrbinMetrics.DISABLED_ROW_ALPHA
+        switchOn -> 1f
+        else -> OFF_SWITCH_COPY_ALPHA
+    }
+
+/** Opacity of the switch graphic. Off does not dim it; disabled does. */
+internal fun settingsControlAlpha(enabled: Boolean): Float = if (enabled) 1f else OrbinMetrics.DISABLED_ROW_ALPHA
+
 @Composable
 internal fun SettingsSectionTitle(title: String) {
     val scheme = LocalScheme.current
@@ -104,11 +121,12 @@ private fun SwitchRow(
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
+    val copyAlpha = if (row.enabled) settingsCopyAlpha(enabled = true, switchOn = checked) else 1f
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = OrbinMetrics.ROW_SETTINGS_MIN.dp)
-            .alpha(if (row.enabled) 1f else OrbinMetrics.DISABLED_ROW_ALPHA)
+            .alpha(settingsControlAlpha(row.enabled))
             .toggleable(
                 value = checked,
                 enabled = row.enabled,
@@ -121,7 +139,7 @@ private fun SwitchRow(
         LabelBlock(
             label,
             hint,
-            Modifier.weight(1f),
+            Modifier.weight(1f).alpha(copyAlpha),
             roles.label.copy(color = scheme.text),
             roles.meta.copy(color = scheme.muted),
         )

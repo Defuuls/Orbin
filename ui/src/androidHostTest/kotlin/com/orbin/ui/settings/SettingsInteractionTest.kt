@@ -31,6 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -68,6 +69,20 @@ class SettingsInteractionTest {
         composeRule.onNodeWithText("Dark").performClick()
         assertEquals(SettingsIntent.OpenChoice("themeMode"), intents[0])
         assertEquals(SettingsIntent.Choose("themeMode", AppThemeMode.DARK.ordinal), intents[1])
+    }
+
+    @Test
+    fun anOffSwitchDimsTheCopyAndNotTheControl() {
+        assertEquals(OFF_SWITCH_COPY_ALPHA, settingsCopyAlpha(enabled = true, switchOn = false))
+        assertEquals(0.6f, OFF_SWITCH_COPY_ALPHA)
+        assertEquals(OrbinMetrics.DISABLED_ROW_ALPHA, settingsCopyAlpha(enabled = false, switchOn = false))
+        assertEquals(0.38f, OrbinMetrics.DISABLED_ROW_ALPHA)
+        assertEquals(1f, settingsControlAlpha(enabled = true))
+        assertEquals(OrbinMetrics.DISABLED_ROW_ALPHA, settingsControlAlpha(enabled = false))
+        assertNotEquals(
+            settingsCopyAlpha(enabled = true, switchOn = false),
+            settingsCopyAlpha(enabled = false, switchOn = false),
+        )
     }
 
     @Test

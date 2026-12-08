@@ -35,7 +35,7 @@ object SettingsSwitchTags {
 
 /**
  * Off: flat track, 1.5 dp ring, dimmed thumb. On: violet fill, white thumb, no ring.
- * The label is not part of this graphic, so turning the switch off does not fade the row.
+ * This graphic stays at full strength when the switch is off. The row fades the label separately.
  */
 @Composable
 fun SettingsSwitch(

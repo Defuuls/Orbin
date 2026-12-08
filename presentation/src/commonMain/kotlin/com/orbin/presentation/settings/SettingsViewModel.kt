@@ -8,6 +8,7 @@ import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.ProviderId
 import com.orbin.domain.sites.SiteListModel
 import com.orbin.domain.sites.keptThreadKeys
+import com.orbin.presentation.ScreenFlags
 import com.orbin.presentation.ScreenViewModel
 import com.orbin.presentation.state.PartialFailure
 import com.orbin.presentation.state.ScreenState
@@ -34,11 +35,12 @@ class SettingsViewModel(
     private val services: SettingsServices = object : SettingsServices {},
     private val device: SettingPlatform = SettingPlatform.ANDROID,
     private val versionName: String = "",
+    redesign: Boolean = ScreenFlags.SETTINGS,
 ) : ScreenViewModel<SettingsPage, SettingsIntent>(sites) {
     private val chrome = MutableStateFlow(Chrome())
     private val pages = MutableStateFlow<ScreenState<SettingsPage>>(ScreenState.Loading)
     private var boardJob: Job? = null
-    private val tasks by lazy { SettingsTasks(stores, services, versionName, chrome, ::refreshCaches) }
+    private val tasks by lazy { SettingsTasks(stores, services, versionName, chrome, ::refreshCaches, redesign) }
 
     private val siteModel =
         SiteListModel(

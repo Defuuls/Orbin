@@ -17,6 +17,7 @@ internal class SettingsTasks(
     private val versionName: String,
     private val chrome: MutableStateFlow<Chrome>,
     private val refreshCaches: suspend () -> Unit,
+    private val redesign: Boolean = ScreenFlags.SETTINGS,
 ) {
     suspend fun run(
         id: String,
@@ -130,7 +131,7 @@ internal class SettingsTasks(
             return
         }
         val settings = stores.repository.settings.first()
-        val text = ThemeText.capture(settings, name, ScreenFlags.SETTINGS)
+        val text = ThemeText.capture(settings, name, redesign)
         stores.repository.setSavedThemes(ThemeText.withSaved(settings.savedThemes, text, name))
         notice(SettingsCopy.THEME_SAVED)
     }
@@ -141,11 +142,10 @@ internal class SettingsTasks(
             chrome.value.themeName
                 .trim()
                 .ifEmpty { "Theme" }
-        detail(SettingsCopy.SHARE_THEME, ThemeText.capture(settings, name, ScreenFlags.SETTINGS))
+        detail(SettingsCopy.SHARE_THEME, ThemeText.capture(settings, name, redesign))
     }
 
     private suspend fun importTheme() {
-        val redesign = ScreenFlags.SETTINGS
         val parsed = ThemeText.parse(chrome.value.importText, redesign) ?: return notice(SettingsCopy.THEME_INVALID)
         val repo = stores.repository
         repo.applyImportedTheme(parsed, redesign)

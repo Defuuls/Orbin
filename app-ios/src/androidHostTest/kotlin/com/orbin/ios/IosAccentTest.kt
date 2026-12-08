@@ -18,5 +18,8 @@ class IosAccentTest {
         assertEquals(violet, violetAccentArgb())
         assertNotEquals(violet, iosAccentArgb(redesign = false, accentName = "TEAL", customColorArgb = custom))
         assertEquals(custom, iosAccentArgb(redesign = false, accentName = "TEAL", customColorArgb = custom))
+        val teal = iosAccentArgb(redesign = false, accentName = "TEAL", customColorArgb = 0)
+        assertEquals(0xFF2DD4BF.toInt(), teal)
+        assertNotEquals(0, teal)
     }
 }

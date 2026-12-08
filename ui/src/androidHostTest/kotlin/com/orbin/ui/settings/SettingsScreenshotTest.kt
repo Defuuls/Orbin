@@ -1,7 +1,9 @@
 package com.orbin.ui.settings
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -10,8 +12,12 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.orbin.core.model.AccentTheme
 import com.orbin.core.model.AppSettings
 import com.orbin.presentation.settings.SettingPlatform
+import com.orbin.presentation.settings.SettingRow
+import com.orbin.presentation.settings.SettingValue
 import com.orbin.presentation.settings.SettingsCatalog
+import com.orbin.presentation.settings.SettingsCopy
 import com.orbin.presentation.settings.SettingsPage
+import com.orbin.presentation.settings.SettingsSection
 import com.orbin.presentation.settings.SettingsSnapshot
 import com.orbin.presentation.settings.SiteRow
 import com.orbin.presentation.state.ScreenState
@@ -26,7 +32,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-mdpi")
+@Config(sdk = [35], qualifiers = "en-rUS-w390dp-h12000dp-mdpi")
 class SettingsScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -43,15 +49,23 @@ class SettingsScreenshotTest {
 
     @Test fun lightLarge() = capture("light_large", AppearancePreference.Light, LARGE)
 
+    @Test fun switchDark() = captureSwitches("switch_dark", AppearancePreference.Dark)
+
+    @Test fun switchAmoled() = captureSwitches("switch_amoled", AppearancePreference.Amoled)
+
+    @Test fun switchLight() = captureSwitches("switch_light", AppearancePreference.Light)
+
     private fun capture(
         name: String,
         preference: AppearancePreference,
         textScale: Float,
     ) {
         val page = previewPage()
+        val blocks = page.rows.size + page.sites.size + page.removedHosts.size + SECTIONS
+        val row = if (textScale > 1f) LARGE_ROW else ROW
         composeRule.setContent {
             OrbinTheme(preference = preference, textScale = textScale) {
-                Box(Modifier.size(390.dp, 844.dp)) {
+                Box(Modifier.size(WIDTH.dp, (CHROME + blocks * row).dp)) {
                     SettingsScreen(ScreenState.Content(page), onIntent = {})
                 }
             }
@@ -59,7 +73,34 @@ class SettingsScreenshotTest {
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/settings_$name.png")
     }
+
+    private fun captureSwitches(
+        name: String,
+        preference: AppearancePreference,
+    ) {
+        composeRule.setContent {
+            OrbinTheme(preference = preference) {
+                Column(Modifier.width(WIDTH.dp)) {
+                    SettingsRows(switchRow("off", on = false), "AMOLED black", "Black ground", { _ -> }, "", "")
+                    SettingsRows(switchRow("on", on = true), "Peek media", "Hold a thumbnail", { _ -> }, "", "")
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/settings_$name.png")
+    }
 }
+
+private fun switchRow(
+    id: String,
+    on: Boolean,
+) = SettingRow(
+    id = id,
+    section = SettingsSection.APPEARANCE,
+    label = SettingsCopy.AMOLED,
+    enabled = true,
+    value = SettingValue.Switch(on),
+)
 
 private fun previewPage(): SettingsPage {
     val snapshot =
@@ -87,3 +128,8 @@ private fun previewPage(): SettingsPage {
 }
 
 private const val LARGE = 2f
+private const val WIDTH = 390
+private const val CHROME = 160
+private const val ROW = 54
+private const val LARGE_ROW = 66
+private const val SECTIONS = 14

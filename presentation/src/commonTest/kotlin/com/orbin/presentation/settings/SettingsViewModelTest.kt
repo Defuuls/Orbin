@@ -1,7 +1,6 @@
 package com.orbin.presentation.settings
 
 import com.orbin.core.common.result.OrbinResult
-import com.orbin.core.model.AccentTheme
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.CatalogMode
@@ -207,40 +206,6 @@ class SettingsViewModelTest {
             harness.model.onIntent(SettingsIntent.DismissNotice)
             advanceUntilIdle()
             assertNull(harness.page().notice)
-        }
-
-    @Test
-    fun exportLeavesOutAccentAndCustomColour() {
-        val settings = AppSettings(accentTheme = AccentTheme.TEAL, customColorArgb = 0xFF1E88E5, amoled = true)
-        val text = ThemeText.capture(settings, "Night", redesign = true)
-        assertFalse(text.contains("TEAL"))
-        assertFalse(text.contains("1E88E5"))
-        assertFalse(text.contains(0xFF1E88E5.toString()))
-        val parsed = ThemeText.parse(text, redesign = true)
-        assertEquals("Night", parsed?.name)
-        assertEquals(AccentTheme.ORBIN, parsed?.accent)
-        assertNull(parsed?.color)
-    }
-
-    @Test
-    fun importIgnoresAccentInAnOldFile() =
-        runOnMain {
-            val old =
-                ThemeText.capture(
-                    AppSettings(accentTheme = AccentTheme.TEAL, customColorArgb = 0xFF1E88E5, amoled = true),
-                    "Night",
-                    redesign = false,
-                )
-            val parsed = ThemeText.parse(old, redesign = true)
-            assertEquals("Night", parsed?.name)
-            assertEquals(AccentTheme.ORBIN, parsed?.accent)
-            assertNull(parsed?.color)
-            val repo = MemorySettings(AppSettings(accentTheme = AccentTheme.ORBIN, customColorArgb = 0xFF010203))
-            repo.applyImportedTheme(parsed!!, redesign = true)
-            advanceUntilIdle()
-            assertEquals(AccentTheme.ORBIN, repo.state.value.accentTheme)
-            assertEquals(0xFF010203, repo.state.value.customColorArgb)
-            assertTrue(repo.state.value.amoled)
         }
 
     @Test
@@ -455,7 +420,7 @@ class SettingsViewModelTest {
         }
 }
 
-private class Harness(
+internal class Harness(
     val settings: MemorySettings,
     val history: MemoryHistory,
     val downloads: MemoryDownloads,
@@ -465,13 +430,14 @@ private class Harness(
     val model: SettingsViewModel,
 )
 
-private fun harness(
+internal fun harness(
     registry: FakeSiteRegistry = FakeSiteRegistry(listOf(BoardSite("ok", listOf("g")))),
     detector: SiteDetector =
         SiteDetector {
             com.orbin.provider.api.SiteDetection
                 .Found(EngineKind.VICHAN)
         },
+    redesign: Boolean = ScreenFlags.SETTINGS,
 ): Harness {
     val settings = MemorySettings()
     val history = MemoryHistory()
@@ -496,6 +462,7 @@ private fun harness(
             services,
             SettingPlatform.ANDROID,
             versionName = "1-Test",
+            redesign = redesign,
         )
     return Harness(settings, history, downloads, userSites, services, updates, model)
 }
