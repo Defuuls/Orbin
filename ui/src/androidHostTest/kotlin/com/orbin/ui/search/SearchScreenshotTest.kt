@@ -202,21 +202,34 @@ private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.assertInkCent
     image: androidx.compose.ui.graphics.PixelMap,
     ink: Color,
 ) {
-    var top = image.height
-    var bottom = -1
-    for (y in 0 until image.height) {
-        for (x in 0 until image.width) {
-            if (image[x, y].near(ink)) {
-                if (y < top) top = y
-                if (y > bottom) bottom = y
-            }
-        }
-    }
-    assertTrue(top <= bottom, "text ink was not drawn")
-    val textCenter = (top + bottom) / 2f
+    val rows = image.inkRows(ink)
+    assertTrue(rows != null, "text ink was not drawn")
+    val textCenter = (rows.first + rows.last) / 2f
     val fieldCenter = (image.height - 1) / 2f
     val delta = with(density) { kotlin.math.abs(textCenter - fieldCenter).toDp() }
     assertTrue(delta.value <= 1f, "textCenter=$textCenter fieldCenter=$fieldCenter delta=${delta.value}")
+}
+
+private fun androidx.compose.ui.graphics.PixelMap.inkRows(ink: Color): IntRange? {
+    var top = height
+    var bottom = -1
+    for (y in 0 until height) {
+        if (rowHasInk(y, ink)) {
+            if (y < top) top = y
+            bottom = y
+        }
+    }
+    return if (top <= bottom) top..bottom else null
+}
+
+private fun androidx.compose.ui.graphics.PixelMap.rowHasInk(
+    y: Int,
+    ink: Color,
+): Boolean {
+    for (x in 0 until width) {
+        if (this[x, y].near(ink)) return true
+    }
+    return false
 }
 
 private fun Color.near(ink: Color): Boolean {

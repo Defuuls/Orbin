@@ -22,6 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -32,6 +33,17 @@ import kotlin.test.assertTrue
 class SearchDirectionTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun searchStringsDoNotContainABackslash() {
+        val file =
+            listOf(
+                File("src/commonMain/composeResources/values/strings_search.xml"),
+                File("ui/src/commonMain/composeResources/values/strings_search.xml"),
+            ).first { it.isFile }
+        val text = file.readText()
+        assertFalse(text.contains('\\'), text)
+    }
 
     @Test
     fun userTextFollowsItsOwnDirectionAndStartsAtTheStart() {
