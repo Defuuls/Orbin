@@ -8,6 +8,7 @@
     <string name="catalog_unstar">Unstar board</string>
     <string name="catalog_about">About this board</string>
     <string name="catalog_no_match">No threads match that search.</string>
+    <string name="catalog_no_match_body">Try another word.</string>
     <string name="catalog_sort">Sort</string>
     <string name="catalog_sort_newest">Newest</string>
     <string name="catalog_sort_latest">Latest</string>

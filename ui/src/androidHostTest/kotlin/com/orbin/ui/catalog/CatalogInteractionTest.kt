@@ -166,6 +166,7 @@ class CatalogInteractionTest {
             }
         }
         assertIconLinesUpWith("No threads match that search.")
+        composeRule.onNodeWithText("Try another word.").assertIsDisplayed()
     }
 
     @Test

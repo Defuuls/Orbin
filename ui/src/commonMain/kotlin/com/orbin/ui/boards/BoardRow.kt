@@ -51,8 +51,10 @@ import com.orbin.ui.text.isolateEmbeds
 import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.theme.TextRoles
 import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
+import com.orbin.ui.tokens.UiScheme
 import org.jetbrains.compose.resources.stringResource
 
 object BoardTags {
@@ -118,11 +120,86 @@ fun BoardDirectoryRow(
     val code = row.board.id.value
     val description = "$open /$code/, ${row.board.title}, ${row.siteName}"
     Column(Modifier.fillMaxWidth().background(scheme.surface)) {
+        if (LocalDensity.current.fontScale >= TITLE_WRAP_FROM) {
+            StackedBoardRow(row, onIntent, scheme, roles, description, code)
+        } else {
+            CompactBoardRow(row, onIntent, scheme, roles, description, code)
+        }
+        Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(scheme.hairline))
+    }
+}
+
+@Composable
+private fun CompactBoardRow(
+    row: BoardRow,
+    onIntent: (BoardsIntent) -> Unit,
+    scheme: UiScheme,
+    roles: TextRoles,
+    description: String,
+    code: String,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = OrbinMetrics.ROW_GENERIC_MIN.dp)
+            .padding(start = OrbinMetrics.EDGE.dp, end = OrbinMetrics.SCREEN.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Row(
             Modifier
-                .fillMaxWidth()
+                .weight(1f)
                 .heightIn(min = OrbinMetrics.ROW_GENERIC_MIN.dp)
-                .padding(start = OrbinMetrics.EDGE.dp, end = OrbinMetrics.SCREEN.dp),
+                .touchTarget()
+                .testTag(BoardTags.row(row.providerId.value, code))
+                .semantics { contentDescription = description }
+                .clickable(role = Role.Button) {
+                    onIntent(BoardsIntent.Open(row.providerId, row.board.id, row.board.title))
+                }.padding(horizontal = OrbinMetrics.INSET.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BoardCodeTile(code)
+            Box(Modifier.width(OrbinMetrics.INSET.dp))
+            Column(
+                Modifier.weight(1f).testTag(BoardTags.column(row.providerId.value, code)),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                BasicText(
+                    text = "/$code/",
+                    style = roles.title.copy(color = scheme.text),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                BoardMeta(row)
+            }
+        }
+        BoardAction(
+            label = stringResource(if (row.favorite) Res.string.boards_unfavorite else Res.string.boards_favorite),
+            mark = if (row.favorite) "★" else "☆",
+            tag = BoardTags.favorite(row.providerId.value, code),
+            tint = if (row.favorite) scheme.accentText else scheme.muted,
+            onClick = { onIntent(BoardsIntent.ToggleFavorite(row.providerId, row.board.id)) },
+        )
+        FollowButton(
+            followed = row.followed,
+            tag = BoardTags.follow(row.providerId.value, code),
+            onClick = { onIntent(BoardsIntent.ToggleFollow(row.providerId, row.board.id)) },
+        )
+    }
+}
+
+@Composable
+private fun StackedBoardRow(
+    row: BoardRow,
+    onIntent: (BoardsIntent) -> Unit,
+    scheme: UiScheme,
+    roles: TextRoles,
+    description: String,
+    code: String,
+) {
+    val textStart = (OrbinMetrics.INSET + OrbinMetrics.LEADING_ICON + OrbinMetrics.INSET).dp
+    Column(Modifier.fillMaxWidth().padding(start = OrbinMetrics.EDGE.dp, end = OrbinMetrics.SCREEN.dp)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = OrbinMetrics.ROW_GENERIC_MIN.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -152,6 +229,12 @@ fun BoardDirectoryRow(
                     BoardMeta(row)
                 }
             }
+        }
+        Row(
+            Modifier.padding(start = textStart),
+            horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             BoardAction(
                 label = stringResource(if (row.favorite) Res.string.boards_unfavorite else Res.string.boards_favorite),
                 mark = if (row.favorite) "★" else "☆",
@@ -165,7 +248,6 @@ fun BoardDirectoryRow(
                 onClick = { onIntent(BoardsIntent.ToggleFollow(row.providerId, row.board.id)) },
             )
         }
-        Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(scheme.hairline))
     }
 }
 
@@ -287,6 +369,7 @@ private fun FollowLabel(
         modifier = if (shown) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
         maxLines = 1,
         softWrap = false,
+        overflow = TextOverflow.Ellipsis,
         style = style,
     )
 }

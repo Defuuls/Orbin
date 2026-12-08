@@ -50,6 +50,7 @@ import com.orbin.ui.resources.catalog_closed
 import com.orbin.ui.resources.catalog_empty_body
 import com.orbin.ui.resources.catalog_files
 import com.orbin.ui.resources.catalog_no_match
+import com.orbin.ui.resources.catalog_no_match_body
 import com.orbin.ui.resources.catalog_search
 import com.orbin.ui.resources.catalog_spoiler
 import com.orbin.ui.resources.catalog_sticky
@@ -81,12 +82,14 @@ fun CatalogGrid(
     if (rows.isEmpty()) {
         val title =
             if (noMatch) stringResource(Res.string.catalog_no_match) else stringResource(Res.string.catalog_empty_body)
+        val body =
+            if (noMatch) stringResource(Res.string.catalog_no_match_body) else stringResource(Res.string.catalog_search)
         Column(modifier.fillMaxWidth()) {
             StateIcon(
                 if (noMatch) OrbinIcons.Search else OrbinIcons.Boards,
                 Modifier.padding(start = OrbinMetrics.SECTION.dp, top = OrbinMetrics.SECTION.dp),
             )
-            EmptyState(title, stringResource(Res.string.catalog_search))
+            EmptyState(title, body)
         }
         return
     }
@@ -203,27 +206,21 @@ private fun CatalogTitle(
     query: String,
     style: TextStyle,
 ) {
-    val highlight = if (query.isBlank()) null else title.highlighting(query, LocalScheme.current.accentText)
-    if (highlight == null || highlight.spanStyles.isEmpty()) {
-        BasicText(
-            text = title,
-            modifier = Modifier.fillMaxWidth(),
-            style = style,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    } else {
-        BasicText(
-            text = highlight,
-            modifier = Modifier.fillMaxWidth(),
-            style = style,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    val color = LocalScheme.current.accentText
+    val text =
+        remember(title, query, color) {
+            title.highlighting(query, color)
+        }
+    BasicText(
+        text = text,
+        modifier = Modifier.fillMaxWidth(),
+        style = style,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
-private fun String.highlighting(
+internal fun String.highlighting(
     query: String,
     match: Color,
 ): AnnotatedString {
@@ -246,13 +243,14 @@ private fun String.highlighting(
 private fun String.terms(): List<String> = trim().split(HIGHLIGHT_SPACE).filter { it.isNotEmpty() }
 
 private fun String.occurrences(term: String): List<IntRange> {
+    if (term.isEmpty()) return emptyList()
     val found = ArrayList<IntRange>()
     var start = 0
     while (start < length) {
         val index = indexOf(term, start, ignoreCase = true)
         if (index < 0) return found
         found += index until index + term.length
-        start = index + term.length
+        start = index + 1
     }
     return found
 }

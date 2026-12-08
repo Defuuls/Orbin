@@ -25,6 +25,7 @@ import com.orbin.presentation.state.UiError
 import com.orbin.ui.state.StateTags
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
+import com.orbin.ui.tokens.OrbinMetrics
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,6 +79,36 @@ class BoardsInteractionTest {
     fun boardTitleStaysOneLineBelowLargeText() {
         showTitle(LONG_TITLE, scale = 1.2f)
         assertEquals(1, lineCount(LONG_TITLE))
+    }
+
+    @Test
+    fun technologyStaysOneWordWhenTextIsJustLarge() {
+        showTitle(SINGLE_WORD, scale = 1.3f)
+        assertWholeWord(SINGLE_WORD)
+        assertActionsSitUnder(SINGLE_WORD)
+    }
+
+    @Test
+    fun technologyStaysOneWordAtTwiceTheFontScale() {
+        showTitle(SINGLE_WORD, scale = 2f)
+        assertWholeWord(SINGLE_WORD)
+        assertActionsSitUnder(SINGLE_WORD)
+    }
+
+    @Test
+    fun fontScaleOnePointThreeWrapsAndStacks() {
+        showTitle(LONG_TITLE, scale = 1.3f)
+        assertEquals(2, lineCount(LONG_TITLE))
+        assertActionsSitUnder(LONG_TITLE)
+    }
+
+    @Test
+    fun belowLargeTextTheActionsStayBesideTheTitle() {
+        showTitle(SINGLE_WORD, scale = 1.2f)
+        val title = composeRule.onNodeWithText(SINGLE_WORD, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val star = composeRule.onNodeWithContentDescription("Favorite").getUnclippedBoundsInRoot()
+        assertTrue(star.left.value + 0.5f >= title.right.value)
+        assertTrue(star.top.value < title.bottom.value)
     }
 
     @Test
@@ -183,12 +214,31 @@ private fun BoardsInteractionTest.showTitle(
     }
 }
 
-private fun BoardsInteractionTest.lineCount(label: String): Int {
+private fun BoardsInteractionTest.lineCount(label: String): Int = textLayout(label).lineCount
+
+private fun BoardsInteractionTest.textLayout(label: String): TextLayoutResult {
     val layouts = mutableListOf<TextLayoutResult>()
     composeRule
         .onNodeWithText(label, useUnmergedTree = true)
         .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-    return layouts.single().lineCount
+    return layouts.single()
+}
+
+private fun BoardsInteractionTest.assertWholeWord(label: String) {
+    val layout = textLayout(label)
+    assertEquals(label, layout.layoutInput.text.text)
+    assertEquals(1, layout.lineCount)
+    assertEquals(label.length, layout.getLineEnd(0))
+}
+
+private fun BoardsInteractionTest.assertActionsSitUnder(title: String) {
+    val label = composeRule.onNodeWithText(title, useUnmergedTree = true).getUnclippedBoundsInRoot()
+    val star = composeRule.onNodeWithContentDescription("Favorite").getUnclippedBoundsInRoot()
+    val follow = composeRule.onNodeWithContentDescription("Follow").getUnclippedBoundsInRoot()
+    assertTrue(star.top.value + 0.5f >= label.bottom.value, title)
+    assertTrue(follow.top.value + 0.5f >= label.bottom.value, title)
+    assertEquals(label.left.value, star.left.value, 0.5f, title)
+    assertEquals(OrbinMetrics.TIGHT.toFloat(), follow.left.value - star.right.value, 0.5f, title)
 }
 
 private fun BoardsInteractionTest.assertIconLinesUpWith(title: String) {
@@ -236,3 +286,4 @@ private fun sample(followed: Boolean = false) =
     )
 
 private const val LONG_TITLE = "Favorites example title that wraps onto a second line"
+private const val SINGLE_WORD = "Technology"
