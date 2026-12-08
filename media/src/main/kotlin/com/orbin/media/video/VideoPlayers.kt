@@ -150,13 +150,12 @@ object VideoPlayers {
     /**
      * Who gives up a slot when none are free.
      *
-     * Importance has two classes, taken from the spec and nothing else. A surface that may be
-     * heard outranks every silent surface. A silent surface contributes only how much of it is
-     * on screen. That fraction orders holders inside one class, so the least important of a tie
-     * can be named, and any one of a tie may be the one taken. It does not let one holder take
-     * another that a surface still wants: a nearer fraction is still the same kind of interest.
-     * A wanted player is taken only when the request may be heard and the holder may not.
-     * A player nobody wants may be taken by any request, including one that is less important.
+     * A surface that may be heard outranks every silent surface, so a heard request takes a
+     * silent holder and a silent request never takes a heard one. Between two silent surfaces
+     * the spec ranks by on-screen fraction: the request takes the least important wanted player
+     * only when [silentFractionTakes] says it covers at least [PlaybackBudgets.silentTakeoverRatio]
+     * times as much of the screen. When several holders share that lowest rank, any one of them
+     * may be taken. A player nobody wants may be taken by any request.
      */
     private fun victimFor(priority: Float): VideoLease? {
         val unwanted = leases.filter { !it.wanted }
@@ -174,7 +173,13 @@ object VideoPlayers {
     private fun wantedYieldsTo(
         request: Float,
         holder: Float,
-    ): Boolean = priorityMayBeHeard(request) && !priorityMayBeHeard(holder)
+    ): Boolean {
+        val requestHeard = priorityMayBeHeard(request)
+        val holderHeard = priorityMayBeHeard(holder)
+        if (requestHeard && !holderHeard) return true
+        if (!requestHeard && holderHeard) return false
+        return silentFractionTakes(shownFractionOf(request), shownFractionOf(holder))
+    }
 
     private fun enqueueRelease(player: ExoPlayer) {
         releaseLock.withLock {

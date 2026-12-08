@@ -217,28 +217,47 @@ class PlaybackFailureSpecTest {
     }
 
     @Test
-    fun takeoverTieNearTieAndAudibleAgainstSilent() {
-        val tied = holdSilent(shown = 0.5f, count = PlaybackBudgets.POOL_CEILING)
-        assertThat(request(interestRank(audible = false, shownFraction = 0.5f))).isNull()
-        assertThat(tied.map { it.evicted }).containsExactly(false, false, false, false)
-        tied.forEach { it.lease.release() }
+    fun silentTakeoverRatioMatchesTheSpecCases() {
+        assertThat(PlaybackBudgets.silentTakeoverRatio).isEqualTo(2.0)
 
-        val near = holdSilent(shown = 0.5f, count = 1) + holdSilent(shown = 0.9f, count = 3)
+        val exact = poolWithLeast(0.20f)
+        val tookExact = request(0.40f)
+        assertThat(tookExact).isNotNull()
+        assertThat(exact.victim.evicted).isTrue()
+        releaseAll(exact, tookExact)
+
+        val under = poolWithLeast(0.20f)
+        assertThat(request(0.39f)).isNull()
+        assertThat(under.victim.evicted).isFalse()
+        releaseAll(under, null)
+
+        val near = poolWithLeast(0.50f)
         assertThat(request(0.51f)).isNull()
-        assertThat(near.map { it.evicted }).doesNotContain(true)
-        near.forEach { it.lease.release() }
+        assertThat(near.victim.evicted).isFalse()
+        releaseAll(near, null)
 
-        val wide = holdSilent(shown = 0.1f, count = 1) + holdSilent(shown = 0.2f, count = 3)
-        assertThat(request(interestRank(audible = false, shownFraction = 1f))).isNull()
-        assertThat(wide.map { it.evicted }).doesNotContain(true)
-        wide.forEach { it.lease.release() }
+        val sliver = poolWithLeast(0.05f)
+        val tookFull = request(1f)
+        assertThat(tookFull).isNotNull()
+        assertThat(sliver.victim.evicted).isTrue()
+        releaseAll(sliver, tookFull)
+
+        val zero = poolWithLeast(0f)
+        val tookVisible = request(0.01f)
+        assertThat(tookVisible).isNotNull()
+        assertThat(zero.victim.evicted).isTrue()
+        releaseAll(zero, tookVisible)
 
         val silent = holdSilent(shown = 1f, count = PlaybackBudgets.POOL_CEILING)
-        val taken = request(interestRank(audible = true, shownFraction = 0f))
-        assertThat(taken).isNotNull()
+        val heard = request(interestRank(audible = true, shownFraction = 0f))
+        assertThat(heard).isNotNull()
         assertThat(silent.count { it.evicted }).isEqualTo(1)
-        taken?.release()
-        silent.forEach { if (!it.evicted) it.lease.release() }
+        releaseHeld(silent, heard)
+
+        val audible = holdAudible(count = PlaybackBudgets.POOL_CEILING)
+        assertThat(request(1f)).isNull()
+        assertThat(audible.map { it.evicted }).doesNotContain(true)
+        audible.forEach { it.lease.release() }
     }
 
     @Test
@@ -295,6 +314,45 @@ class PlaybackFailureSpecTest {
             held
         }
 
+    private fun poolWithLeast(shown: Float): SilentPool {
+        val victim = holdSilent(shown = shown, count = 1).single()
+        val others = holdSilent(shown = 0.95f, count = PlaybackBudgets.POOL_CEILING - 1)
+        return SilentPool(victim, others)
+    }
+
+    private fun holdAudible(count: Int): List<HeldLease> =
+        List(count) {
+            val held = HeldLease()
+            held.lease =
+                checkNotNull(
+                    VideoPlayers.acquire(
+                        context,
+                        VideoPlayers.defaultMediaSourceFactory(context),
+                        priority = interestRank(audible = true, shownFraction = 1f),
+                        muted = false,
+                        onEvicted = { held.evicted = true },
+                    ),
+                )
+            held
+        }
+
+    private fun releaseAll(
+        pool: SilentPool,
+        taken: VideoLease?,
+    ) {
+        taken?.release()
+        if (!pool.victim.evicted) pool.victim.lease.release()
+        pool.others.forEach { if (!it.evicted) it.lease.release() }
+    }
+
+    private fun releaseHeld(
+        held: List<HeldLease>,
+        taken: VideoLease?,
+    ) {
+        taken?.release()
+        held.forEach { if (!it.evicted) it.lease.release() }
+    }
+
     private fun request(priority: Float): VideoLease? =
         VideoPlayers.acquire(
             context,
@@ -308,6 +366,11 @@ class PlaybackFailureSpecTest {
         lateinit var lease: VideoLease
         var evicted: Boolean = false
     }
+
+    private class SilentPool(
+        val victim: HeldLease,
+        val others: List<HeldLease>,
+    )
 }
 
 internal class ManualPlaybackClock : PlaybackClock {

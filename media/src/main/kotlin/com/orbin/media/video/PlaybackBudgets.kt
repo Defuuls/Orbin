@@ -30,6 +30,16 @@ internal object PlaybackBudgets {
     const val SILENT_FRACTION_CEILING = 1f
 
     /**
+     * From the takeover rule in the video playback spec (player pool): a silent request
+     * takes a silent player a surface still wants only when its on-screen fraction is at
+     * least this many times the holder's. Twice is wide enough that similarly visible
+     * tiles do not flicker the decoder between them. Compare with multiplication
+     * (`request >= holder * silentTakeoverRatio`); a holder at 0 yields to anything visible
+     * and is not used as a divisor.
+     */
+    val silentTakeoverRatio = 2.0
+
+    /**
      * The handoff grace is at least the viewer open token.
      * Reduced motion shortens the crossfade, not this grace.
      */
@@ -39,7 +49,7 @@ internal object PlaybackBudgets {
 /**
  * Silent rank is the on-screen fraction, at most [PlaybackBudgets.SILENT_FRACTION_CEILING].
  * Heard rank sits a full fraction-span above that ceiling, so every heard request outranks
- * every silent one. A larger fraction inside one class is not a higher class.
+ * every silent one. Inside one class, takeover uses [PlaybackBudgets.silentTakeoverRatio].
  */
 internal fun interestRank(
     audible: Boolean,
@@ -52,3 +62,21 @@ internal fun interestRank(
 
 /** Heard interest is strictly above every silent fraction. */
 internal fun priorityMayBeHeard(priority: Float): Boolean = priority > PlaybackBudgets.SILENT_FRACTION_CEILING
+
+/** On-screen fraction stored in [interestRank]. */
+internal fun shownFractionOf(priority: Float): Float {
+    val ceiling = PlaybackBudgets.SILENT_FRACTION_CEILING
+    return if (priorityMayBeHeard(priority)) priority - ceiling - ceiling else priority
+}
+
+/**
+ * Whether a silent request covers enough more of the screen than a silent holder.
+ * A holder at 0 is taken by any visible request. The comparison multiplies, so 0 is never a divisor.
+ */
+internal fun silentFractionTakes(
+    requestShown: Float,
+    holderShown: Float,
+): Boolean {
+    if (holderShown <= 0f) return requestShown > 0f
+    return requestShown >= holderShown * PlaybackBudgets.silentTakeoverRatio
+}
