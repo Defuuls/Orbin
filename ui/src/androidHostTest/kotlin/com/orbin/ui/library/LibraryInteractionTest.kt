@@ -244,14 +244,23 @@ class LibraryInteractionTest {
         }
         composeRule.waitForIdle()
         assertUserText("Sunset on the roof")
-        val title = composeRule.onNodeWithText("Sunset on the roof", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val column =
-            composeRule
-                .onAllNodesWithTag(LibraryTags.TITLE_COLUMN, useUnmergedTree = true)
-                .get(0)
-                .getUnclippedBoundsInRoot()
-        assertEquals(column.left, title.left)
+        val columns = composeRule.onAllNodesWithTag(LibraryTags.TITLE_COLUMN, useUnmergedTree = true)
+        val latinColumn = columns[0].getUnclippedBoundsInRoot()
+        val latin = composeRule.onNodeWithText("Sunset on the roof", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(latinColumn.left, latin.left)
         assertUserText("غروب على السطح")
+        val arabicColumn = columns[1].getUnclippedBoundsInRoot()
+        val arabic = composeRule.onNodeWithText("غروب على السطح", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(arabicColumn.right, arabic.right)
+        val hebrewColumn = columns[2].getUnclippedBoundsInRoot()
+        val hebrewLine =
+            composeRule
+                .onNodeWithText(
+                    "דיון",
+                    substring = true,
+                    useUnmergedTree = true,
+                ).getUnclippedBoundsInRoot()
+        assertEquals(hebrewColumn.right, hebrewLine.right)
         assertUserText("דיון")
         assertUserText("مثال")
         assertUserText("דנה")

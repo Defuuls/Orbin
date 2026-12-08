@@ -166,7 +166,7 @@ internal fun LibraryTransferRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.INSET.dp),
     ) {
-        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
             OrbinUserText(
                 text = userParagraph(row.fileName),
                 modifier = Modifier.fillMaxWidth(),
@@ -239,7 +239,7 @@ internal fun LibraryFileRow(
             modifier = Modifier.size(OrbinMetrics.LIST_THUMB_SIZE.dp),
             cornerRadius = OrbinMetrics.LIST_THUMB_RADIUS.dp,
         )
-        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
             OrbinUserText(
                 text = userParagraph(row.fileName),
                 modifier = Modifier.fillMaxWidth(),
