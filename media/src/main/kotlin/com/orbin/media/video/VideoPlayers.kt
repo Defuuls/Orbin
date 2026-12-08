@@ -1,3 +1,5 @@
+@file:Suppress("ReturnCount")
+
 package com.orbin.media.video
 
 import android.content.Context
@@ -5,26 +7,64 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.extractor.DefaultExtractorsFactory
+import com.orbin.media.di.VideoMediaDataSource
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+import java.util.ArrayDeque
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
- * Bounded app-wide pool of [ExoPlayer] instances, translated from NekoSurf's `VideoPlayers` (PR #89).
- *
- * At most [MAX_PLAYERS] players exist at once. Holders acquire a [VideoLease] with a [priority]
- * (e.g. visible fraction `0..1` for inline cards, `2` for fullscreen). When all slots are full,
- * the lowest-priority lease is evicted if it is unwanted or sufficiently less wanted than the
- * requester.
+ * At most [PlaybackBudgets.POOL_CEILING] players exist at once.
+ * One of them may advance its playhead. Releasing a player returns before its decoder is torn down.
  */
-@Suppress("UnsafeOptInUsageError")
 object VideoPlayers {
-    const val MAX_PLAYERS = 4
-    private const val TAKE_OVER_MARGIN = 0.25f
-
     private val lock = Any()
-    private val leases = mutableListOf<VideoLease>()
+    private val leases = ArrayList<VideoLease>()
+    private val waiting = ArrayList<() -> Unit>()
+    private val releases = ArrayDeque<ExoPlayer>()
+    private val releaseLock = ReentrantLock()
+    private val releaseReady = releaseLock.newCondition()
+    private var reserved = 0
+
+    @Suppress("UnsafeOptInUsageError")
+    internal var playerFactory: (Context, DefaultMediaSourceFactory, Boolean) -> ExoPlayer =
+        { context, sources, muted -> newPlayer(context, sources, muted) }
+
+    internal var mediaSources: ((Context) -> DefaultMediaSourceFactory)? = null
+
+    internal var deliverOnMain: ((() -> Unit) -> Unit) = { block ->
+        val main = runCatching { Looper.getMainLooper() }.getOrNull()
+        if (main == null || Looper.myLooper() == main) {
+            block()
+        } else {
+            Handler(main).post(block)
+        }
+    }
+
+    init {
+        Thread(
+            {
+                while (!Thread.currentThread().isInterrupted) {
+                    val player =
+                        releaseLock.withLock {
+                            while (releases.isEmpty()) releaseReady.await()
+                            releases.removeFirst()
+                        }
+                    runCatching { player.release() }
+                }
+            },
+            "orbin-player-release",
+        ).apply {
+            isDaemon = true
+            start()
+        }
+    }
 
     fun acquire(
         context: Context,
@@ -33,119 +73,158 @@ object VideoPlayers {
         muted: Boolean,
         onEvicted: () -> Unit,
     ): VideoLease? {
-        val victim: VideoLease?
-        synchronized(lock) {
-            if (leases.size >= MAX_PLAYERS) {
-                victim = victimForLocked(priority) ?: return null
-                leases.remove(victim)
-            } else {
-                victim = null
+        val victim =
+            synchronized(lock) {
+                if (leases.size + reserved < PlaybackBudgets.POOL_CEILING) {
+                    reserved += 1
+                    null
+                } else {
+                    val chosen = victimFor(priority) ?: return null
+                    leases.remove(chosen)
+                    reserved += 1
+                    chosen
+                }
             }
+        if (victim != null) {
+            deliverOnMain(victim.onEvicted)
+            enqueueRelease(victim.player)
         }
-        victim?.evict()
-
-        val loadControl =
-            DefaultLoadControl
-                .Builder()
-                .setBufferDurationsMs(
-                    MIN_BUFFER_MS,
-                    MAX_BUFFER_MS,
-                    BUFFER_FOR_PLAYBACK_MS,
-                    BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
-                ).build()
-        val player =
-            ExoPlayer
-                .Builder(context.applicationContext)
-                .setMediaSourceFactory(mediaSourceFactory)
-                .setLoadControl(loadControl)
-                .setAudioAttributes(
-                    AudioAttributes
-                        .Builder()
-                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                        .setUsage(C.USAGE_MEDIA)
-                        .build(),
-                    !muted,
-                ).build()
-        val lease =
-            VideoLease(
-                player = player,
-                onEvicted = onEvicted,
-                initialPriority = priority,
-            )
+        val player = playerFactory(context, mediaSourceFactory, muted)
+        val lease = VideoLease(player, priority, wanted = true, onEvicted = onEvicted)
         synchronized(lock) {
+            reserved -= 1
             leases.add(lease)
         }
         return lease
     }
 
     fun release(lease: VideoLease) {
-        val removed =
+        synchronized(lock) { leases.remove(lease) }
+        enqueueRelease(lease.player)
+        notifyWaiting()
+    }
+
+    fun defaultMediaSourceFactory(context: Context): DefaultMediaSourceFactory {
+        mediaSources?.let { return it(context) }
+        return runCatching { factoryFromGraph(context) }.getOrElse { DefaultMediaSourceFactory(context) }
+    }
+
+    internal fun listen(listener: () -> Unit) {
+        synchronized(lock) { waiting.add(listener) }
+    }
+
+    internal fun heldCount(): Int = synchronized(lock) { leases.size + reserved }
+
+    internal fun claimActive(lease: VideoLease) {
+        synchronized(lock) {
+            leases.forEach { other ->
+                if (other !== lease) other.player.playWhenReady = false
+            }
+        }
+    }
+
+    internal fun resetForTests() {
+        val held =
             synchronized(lock) {
-                leases.remove(lease)
+                val copy = leases.toList()
+                leases.clear()
+                waiting.clear()
+                reserved = 0
+                copy
             }
-        if (removed) {
-            runCatching {
-                OffFrameRelease.Main.retire(lease.player)
-            }
+        held.forEach { enqueueRelease(it.player) }
+    }
+
+    internal fun onWantedCleared() {
+        notifyWaiting()
+    }
+
+    private fun notifyWaiting() {
+        val listeners = synchronized(lock) { waiting.toList() }
+        if (listeners.isEmpty()) return
+        deliverOnMain {
+            listeners.forEach { listener -> listener() }
         }
     }
 
-    private fun victimForLocked(priority: Float): VideoLease? {
-        var victim: VideoLease? = null
-        for (lease in leases) {
-            if (victim == null || lease.priority < victim.priority) {
-                victim = lease
-            }
-        }
-        if (victim != null && victim.wanted && victim.priority > priority - TAKE_OVER_MARGIN) {
-            return null
-        }
-        return victim
+    private fun victimFor(priority: Float): VideoLease? {
+        val unwanted = leases.filter { !it.wanted }
+        if (unwanted.isNotEmpty()) return unwanted.minBy { it.priority }
+        val least = leases.minOfOrNull { it.priority } ?: return null
+        val tied = leases.filter { it.priority == least }
+        val candidate = tied.first()
+        if (!candidate.wanted) return candidate
+        val gap = priority - candidate.priority
+        if (gap < PlaybackBudgets.CLEAR_IMPORTANCE_MARGIN) return null
+        return candidate
     }
 
-    fun defaultMediaSourceFactory(context: Context): DefaultMediaSourceFactory =
-        DefaultMediaSourceFactory(context.videoMediaDataSourceFactory(), DefaultExtractorsFactory())
+    private fun enqueueRelease(player: ExoPlayer) {
+        releaseLock.withLock {
+            if (releases.size >= MAX_PENDING_RELEASES) releases.removeFirst()
+            releases.addLast(player)
+            releaseReady.signalAll()
+        }
+    }
 
-    private const val MIN_BUFFER_MS = 1_500
-    private const val MAX_BUFFER_MS = 8_000
-    private const val BUFFER_FOR_PLAYBACK_MS = 500
-    private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 1_000
+    @Suppress("UnsafeOptInUsageError")
+    private fun newPlayer(
+        context: Context,
+        sources: DefaultMediaSourceFactory,
+        muted: Boolean,
+    ): ExoPlayer =
+        ExoPlayer
+            .Builder(context)
+            .setMediaSourceFactory(sources)
+            .build()
+            .also { player ->
+                player.volume = if (muted) 0f else 1f
+                player.setAudioAttributes(mediaAudio(), !muted)
+            }
+
+    @Suppress("UnsafeOptInUsageError")
+    private fun factoryFromGraph(context: Context): DefaultMediaSourceFactory {
+        val dataSource =
+            EntryPointAccessors
+                .fromApplication(context.applicationContext, PlayerSourcePoint::class.java)
+                .videoDataSourceFactory()
+        return DefaultMediaSourceFactory(context).setDataSourceFactory(dataSource)
+    }
+
+    @Suppress("UnsafeOptInUsageError")
+    private fun mediaAudio(): AudioAttributes =
+        AudioAttributes
+            .Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+
+    private const val MAX_PENDING_RELEASES = 16
 }
 
 class VideoLease internal constructor(
     val player: ExoPlayer,
-    private val onEvicted: () -> Unit,
-    initialPriority: Float,
+    priority: Float,
+    wanted: Boolean,
+    internal val onEvicted: () -> Unit,
 ) {
-    @Volatile
-    var priority: Float = initialPriority
+    var priority: Float = priority
+        internal set
 
-    @Volatile
-    var wanted: Boolean = true
-
-    @Volatile
-    private var released: Boolean = false
+    var wanted: Boolean = wanted
+        set(value) {
+            field = value
+            if (!value) VideoPlayers.onWantedCleared()
+        }
 
     fun release() {
-        if (released) return
-        released = true
         VideoPlayers.release(this)
     }
+}
 
-    internal fun evict() {
-        if (released) return
-        released = true
-        val retire = {
-            runCatching { onEvicted() }
-            runCatching {
-                OffFrameRelease.Main.retire(player)
-            }
-            Unit
-        }
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            retire()
-        } else {
-            Handler(Looper.getMainLooper()).post(retire)
-        }
-    }
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+internal interface PlayerSourcePoint {
+    @VideoMediaDataSource
+    fun videoDataSourceFactory(): DataSource.Factory
 }

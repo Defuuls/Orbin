@@ -1,0 +1,292 @@
+package com.orbin.media.video
+
+import android.content.Context
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.google.common.truth.Truth.assertThat
+import com.orbin.ui.tokens.OrbinMotion
+import com.orbin.ui.tokens.viewerMotionSpec
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.lang.reflect.InvocationHandler
+import java.lang.reflect.Method
+import java.lang.reflect.Proxy
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * A late first frame recovers only an internal fault that has not been shown.
+ * Once Couldn't play and Retry are on screen, that frame leaves the notice in place.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class PlaybackFailureSpecTest {
+    private val clock = ManualPlaybackClock()
+    private val freshRequests = AtomicInteger()
+    private lateinit var context: Context
+
+    @Before
+    fun setUp() {
+        context = RuntimeEnvironment.getApplication()
+        freshRequests.set(0)
+        MediaVideo.clockFactory = { clock }
+        MediaVideo.freshRequests = { freshRequests.incrementAndGet() }
+        VideoPlayers.mediaSources = { DefaultMediaSourceFactory(it) }
+        VideoPlayers.playerFactory = { _, _, _ -> standInPlayer() }
+        VideoPlayers.deliverOnMain = { action -> action() }
+    }
+
+    @After
+    fun tearDown() {
+        MediaVideo.resetForTests()
+        VideoPlayers.resetForTests()
+        MediaVideo.freshRequests = {}
+        MediaVideo.clockFactory = { HandlerPlaybackClockFactory() }
+    }
+
+    @Test
+    fun lateFirstFrameAfterInternalFailureMovesToPlaying() {
+        val video = MediaVideo.obtain("https://cdn.example/internal.mp4")
+        video.want(context, owner = "card")
+        video.noteDecoderFault()
+
+        assertThat(video.failed.value).isTrue()
+        assertThat(video.readerMessage.value).isNull()
+        assertThat(video.hasFirstFrame.value).isFalse()
+
+        video.noteFirstFrame()
+        video.drainPresentQueue()
+
+        assertThat(video.failed.value).isFalse()
+        assertThat(video.hasFirstFrame.value).isTrue()
+        assertThat(video.isPlaying.value).isTrue()
+        assertThat(video.readerMessage.value).isNull()
+        assertThat(freshRequests.get()).isEqualTo(0)
+    }
+
+    @Test
+    fun lateFirstFrameDoesNotClearVisibleCouldntPlayOnlyRetryDoes() {
+        val video = MediaVideo.obtain("https://cdn.example/stalled.mp4")
+        video.want(context, owner = "viewer")
+        val failedPlayer = video.currentPlayer
+        clock.advance(PlaybackBudgets.FIRST_FRAME_TIMEOUT_MS)
+
+        assertThat(video.readerMessage.value).isEqualTo(PlaybackBudgets.COULDNT_PLAY)
+        assertThat(video.failed.value).isTrue()
+
+        video.noteFirstFrame()
+
+        assertThat(video.readerMessage.value).isEqualTo(PlaybackBudgets.COULDNT_PLAY)
+        assertThat(video.failed.value).isTrue()
+        assertThat(video.isPlaying.value).isFalse()
+        assertThat(video.hasFirstFrame.value).isFalse()
+        assertThat(freshRequests.get()).isEqualTo(0)
+
+        video.retry(context)
+
+        assertThat(freshRequests.get()).isEqualTo(1)
+        assertThat(video.readerMessage.value).isNull()
+        assertThat(video.failed.value).isFalse()
+        assertThat(video.requestGeneration).isEqualTo(1)
+        assertThat(video.currentPlayer).isNotSameInstanceAs(failedPlayer)
+
+        video.retry(context)
+
+        assertThat(freshRequests.get()).isEqualTo(1)
+    }
+
+    @Test
+    fun spec01_twoRequestsShareOnePlaybackUntilTheLastRelease() {
+        val first = MediaVideo.obtain("https://cdn.example/shared.mp4", muted = true)
+        val second = MediaVideo.obtain("https://cdn.example/shared.mp4", muted = false)
+        val other = MediaVideo.obtain("https://cdn.example/other.mp4")
+
+        assertThat(second).isSameInstanceAs(first)
+        assertThat(other).isNotSameInstanceAs(first)
+        first.release("one")
+        second.release("two")
+        val fresh = MediaVideo.obtain("https://cdn.example/shared.mp4")
+
+        assertThat(fresh).isNotSameInstanceAs(first)
+        assertThat(fresh.positionMs.value).isEqualTo(0L)
+    }
+
+    @Test
+    fun spec02_secondRequestDoesNotChangeMuteRateOrLoop() {
+        val first = MediaVideo.obtain("https://cdn.example/settings.mp4", muted = true)
+        first.muted = false
+        first.rate = 1.5f
+        first.loop = false
+        val second = MediaVideo.obtain("https://cdn.example/settings.mp4", muted = true)
+
+        assertThat(second.muted).isFalse()
+        assertThat(second.rate).isEqualTo(1.5f)
+        assertThat(second.loop).isFalse()
+    }
+
+    @Test
+    fun spec03_and_spec52_handoffWithinViewerOpenKeepsThePlayer() {
+        val video = MediaVideo.obtain("https://cdn.example/handoff.mp4")
+        video.want(context, owner = "inline")
+        val player = video.currentPlayer
+        video.unwant("inline")
+        clock.advance(PlaybackBudgets.handoffGraceMs() - 1)
+        video.want(context, owner = "viewer", audible = true)
+
+        assertThat(video.currentPlayer).isSameInstanceAs(player)
+        assertThat(PlaybackBudgets.handoffGraceMs()).isEqualTo(OrbinMotion.viewerOpen.toLong())
+        assertThat(OrbinMotion.viewerReducedCrossfade).isEqualTo(120)
+        assertThat(PlaybackBudgets.handoffGraceMs()).isGreaterThan(OrbinMotion.viewerReducedCrossfade.toLong())
+        viewerMotionSpec<Float>(opening = false, reduceMotion = true)
+    }
+
+    @Test
+    fun spec41_and_spec53_firstFrameTimeoutFromOpeningNotWhileWaiting() {
+        val video = MediaVideo.obtain("https://cdn.example/opening.mp4")
+        video.want(context, owner = "viewer")
+        clock.advance(PlaybackBudgets.FIRST_FRAME_TIMEOUT_MS)
+
+        assertThat(video.readerMessage.value).isEqualTo(PlaybackBudgets.COULDNT_PLAY)
+        assertThat(freshRequests.get()).isEqualTo(0)
+
+        repeat(PlaybackBudgets.POOL_CEILING) { index ->
+            VideoPlayers.acquire(
+                context,
+                VideoPlayers.defaultMediaSourceFactory(context),
+                priority = 1f,
+                muted = true,
+                onEvicted = {},
+            )
+        }
+        val waiting = MediaVideo.obtain("https://cdn.example/waiting.mp4")
+        waiting.want(context, owner = "queued", shownFraction = 1f)
+        clock.advance(PlaybackBudgets.FIRST_FRAME_TIMEOUT_MS * 4)
+
+        assertThat(waiting.readerMessage.value).isNull()
+        assertThat(waiting.failed.value).isFalse()
+        assertThat(waiting.currentPlayer).isNull()
+    }
+
+    @Test
+    fun spec42_stallTimeoutRunsOnlyAfterTheFirstFrame() {
+        val video = MediaVideo.obtain("https://cdn.example/stall.mp4")
+        video.want(context, owner = "viewer")
+        video.noteBytesStopped()
+        clock.advance(PlaybackBudgets.FIRST_FRAME_TIMEOUT_MS - 1)
+
+        assertThat(video.readerMessage.value).isNull()
+
+        video.noteFirstFrame()
+        video.noteBytesStopped()
+        clock.advance(PlaybackBudgets.STALL_TIMEOUT_MS - 1)
+        assertThat(video.readerMessage.value).isNull()
+        clock.advance(1)
+
+        assertThat(video.readerMessage.value).isEqualTo(PlaybackBudgets.COULDNT_PLAY)
+        assertThat(freshRequests.get()).isEqualTo(0)
+    }
+
+    @Test
+    fun spec11_releaseReturnsBeforeDecoderTeardownAndCeilingIsFour() {
+        VideoPlayers.playerFactory = { _, _, _ ->
+            standInPlayer(onRelease = { Thread.sleep(200) })
+        }
+        val held = mutableListOf<VideoLease>()
+        repeat(PlaybackBudgets.POOL_CEILING) {
+            held +=
+                checkNotNull(
+                    VideoPlayers.acquire(
+                        context,
+                        VideoPlayers.defaultMediaSourceFactory(context),
+                        priority = 1f,
+                        muted = true,
+                        onEvicted = {},
+                    ),
+                )
+        }
+        assertThat(
+            VideoPlayers.acquire(
+                context,
+                VideoPlayers.defaultMediaSourceFactory(context),
+                priority = 1f,
+                muted = true,
+                onEvicted = {},
+            ),
+        ).isNull()
+        val started = System.nanoTime()
+        held.forEach { it.release() }
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+        assertThat(elapsedMs).isLessThan(200L)
+        assertThat(VideoPlayers.heldCount()).isEqualTo(0)
+        assertThat(PlaybackBudgets.POOL_CEILING).isEqualTo(4)
+    }
+}
+
+internal class ManualPlaybackClock : PlaybackClock {
+    private var now = 0L
+    private val tasks = mutableListOf<Scheduled>()
+
+    override fun schedule(
+        delayMs: Long,
+        action: () -> Unit,
+    ): () -> Unit {
+        val task = Scheduled(now + delayMs, action)
+        tasks.add(task)
+        return { tasks.remove(task) }
+    }
+
+    fun advance(ms: Long) {
+        now += ms
+        val due = tasks.filter { it.atMs <= now }.toList()
+        tasks.removeAll(due.toSet())
+        due.forEach { it.action() }
+    }
+
+    private data class Scheduled(
+        val atMs: Long,
+        val action: () -> Unit,
+    )
+}
+
+private class HandlerPlaybackClockFactory : PlaybackClock {
+    override fun schedule(
+        delayMs: Long,
+        action: () -> Unit,
+    ): () -> Unit = {}
+}
+
+private fun standInPlayer(onRelease: () -> Unit = {}): ExoPlayer {
+    val handler =
+        InvocationHandler { proxy, method, args ->
+            when (method.name) {
+                "release" -> {
+                    onRelease()
+                    null
+                }
+                "hashCode" -> System.identityHashCode(proxy)
+                "equals" -> proxy === args?.firstOrNull()
+                "toString" -> "stand-in"
+                else -> defaultValue(method)
+            }
+        }
+    return Proxy.newProxyInstance(
+        ExoPlayer::class.java.classLoader,
+        arrayOf(ExoPlayer::class.java),
+        handler,
+    ) as ExoPlayer
+}
+
+private fun defaultValue(method: Method): Any? =
+    when (method.returnType) {
+        java.lang.Boolean.TYPE -> false
+        java.lang.Integer.TYPE -> 0
+        java.lang.Long.TYPE -> 0L
+        java.lang.Float.TYPE -> 0f
+        java.lang.Double.TYPE -> 0.0
+        Void.TYPE -> null
+        else -> null
+    }

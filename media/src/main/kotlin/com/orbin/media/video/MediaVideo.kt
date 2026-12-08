@@ -1,105 +1,93 @@
 package com.orbin.media.video
 
 import android.content.Context
-import androidx.media3.common.MediaItem
+import android.os.Handler
+import android.os.Looper
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import com.orbin.media.di.VideoMediaEntryPoint
-import dagger.hilt.android.EntryPointAccessors
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import kotlin.math.max
 
 /**
- * One video shared by every surface that displays it (inline card and fullscreen viewer),
- * translated from NekoSurf's `MediaVideo` (PR #89).
- *
- * Opening a video fullscreen continues the exact same playback and [VideoServer] stream without
- * reloading from scratch, and closing returns control smoothly within a 250ms grace window.
+ * One shared playback for a source. Surfaces express interest; they do not own the decoder.
+ * A late first frame recovers an internal fault that is not on screen yet. It does not dismiss
+ * **Couldn't play**. Retry is the only way out of that notice, and it starts one fresh request.
  */
 class MediaVideo private constructor(
     val source: String,
     initialMuted: Boolean,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var refs: Int = 0
-
-    // Owner -> whether owner wants audio (fullscreen = true, inline = false).
-    private val demands = mutableMapOf<Any, Boolean>()
-    private val shown = mutableMapOf<Any, Float>()
-
-    @Volatile
-    var muted: Boolean = initialMuted
-        set(value) {
-            field = value
-            applyVolume()
-        }
-
-    @Volatile
-    var rate: Float = 1f
-        set(value) {
-            field = value
-            lease?.player?.setPlaybackSpeed(value)
-        }
-
-    @Volatile
-    var loop: Boolean = true
-        set(value) {
-            field = value
-            lease?.player?.repeatMode = repeatModeFor(value)
-        }
-
-    private var userPaused: Boolean = false
+    private var afterClock: () -> Unit = {}
+    private val runtime =
+        PlaybackRuntime(
+            initialMuted = initialMuted,
+            schedule = { delay, action ->
+                clock.schedule(delay) {
+                    action()
+                    afterClock()
+                }
+            },
+            freshRequest = { freshRequests(source) },
+        )
     private var lease: VideoLease? = null
-    private var pauseTimer: Job? = null
-    private var progressJob: Job? = null
-    private var resumeAtMs: Long = 0L
-    private var scrubbing: Boolean = false
-    private var playingBeforeScrub: Boolean = false
-    private var lastServer: VideoServer? = null
+    private var clock: PlaybackClock = clockFactory()
+    private val presentQueue = ArrayDeque<() -> Unit>()
 
-    private val _isPlaying = MutableStateFlow(false)
-    val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
-
-    private val _isBuffering = MutableStateFlow(false)
-    val isBuffering: StateFlow<Boolean> = _isBuffering.asStateFlow()
-
-    private val _hasFirstFrame = MutableStateFlow(false)
-    val hasFirstFrame: StateFlow<Boolean> = _hasFirstFrame.asStateFlow()
-
-    private val _failed = MutableStateFlow(false)
-    val failed: StateFlow<Boolean> = _failed.asStateFlow()
-
-    private val _positionMs = MutableStateFlow(0L)
-    val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
-
-    private val _durationMs = MutableStateFlow(0L)
-    val durationMs: StateFlow<Long> = _durationMs.asStateFlow()
-
-    private val _scrubPositionMs = MutableStateFlow<Long?>(null)
-    val scrubPositionMs: StateFlow<Long?> = _scrubPositionMs.asStateFlow()
-
-    private val _player = MutableStateFlow<Player?>(null)
-    val player: StateFlow<Player?> = _player.asStateFlow()
-
-    val currentPlayer: Player? get() = lease?.player
-
-    val priority: Float
-        get() {
-            var maxPriority = 0f
-            for ((owner, wantsAudio) in demands) {
-                val weight = if (wantsAudio) 2f else (shown[owner] ?: 1f)
-                maxPriority = max(maxPriority, weight)
+    init {
+        afterClock = {
+            if (
+                runtime.phase == PlaybackRuntime.Phase.SUSPENDED ||
+                runtime.phase == PlaybackRuntime.Phase.COULDNT_PLAY
+            ) {
+                dropPlayer()
             }
-            return maxPriority
+            publish()
         }
+    }
+
+    private val playingFlow = MutableStateFlow(false)
+    private val bufferingFlow = MutableStateFlow(false)
+    private val firstFrameFlow = MutableStateFlow(false)
+    private val failedFlow = MutableStateFlow(false)
+    private val positionFlow = MutableStateFlow(0L)
+    private val durationFlow = MutableStateFlow(0L)
+    private val scrubFlow = MutableStateFlow<Long?>(null)
+    private val playerFlow = MutableStateFlow<Player?>(null)
+    private val messageFlow = MutableStateFlow<String?>(null)
+
+    var muted: Boolean
+        get() = runtime.muted
+        set(value) {
+            runtime.muted = value
+            applyTransport()
+        }
+
+    var rate: Float
+        get() = runtime.rate
+        set(value) {
+            runtime.rate = value
+            applyTransport()
+        }
+
+    var loop: Boolean
+        get() = runtime.loop
+        set(value) {
+            runtime.loop = value
+            applyTransport()
+        }
+
+    val isPlaying: StateFlow<Boolean> = playingFlow
+    val isBuffering: StateFlow<Boolean> = bufferingFlow
+    val hasFirstFrame: StateFlow<Boolean> = firstFrameFlow
+    val failed: StateFlow<Boolean> = failedFlow
+    val positionMs: StateFlow<Long> = positionFlow
+    val durationMs: StateFlow<Long> = durationFlow
+    val scrubPositionMs: StateFlow<Long?> = scrubFlow
+    val player: StateFlow<Player?> = playerFlow
+    val readerMessage: StateFlow<String?> = messageFlow
+    val currentPlayer: Player? get() = lease?.player
+    val priority: Float get() = runtime.rank()
+    val requestGeneration: Int get() = runtime.requestGeneration
 
     fun want(
         context: Context,
@@ -107,239 +95,235 @@ class MediaVideo private constructor(
         audible: Boolean = false,
         shownFraction: Float = 1f,
     ) {
-        val wasAudible = demands[owner]
-        demands[owner] = audible
-        shown[owner] = shownFraction.coerceIn(0f, 1f)
-        if (wasAudible == null) {
-            userPaused = false
+        slotContext = context
+        when (runtime.want(owner, audible, shownFraction)) {
+            PlaybackRuntime.PlayerAsk.OPEN -> openPlayer(context)
+            PlaybackRuntime.PlayerAsk.HOLD -> applyTransport()
+            PlaybackRuntime.PlayerAsk.NONE -> Unit
         }
-        pauseTimer?.cancel()
-        pauseTimer = null
-        sync(context)
+        publish()
     }
 
     fun unwant(owner: Any) {
-        shown.remove(owner)
-        if (demands.remove(owner) == null) return
-        if (demands.isEmpty()) {
-            pauseTimer?.cancel()
-            pauseTimer =
-                scope.launch {
-                    delay(PAUSE_GRACE_MS)
-                    if (demands.isEmpty()) {
-                        releaseLease()
-                        lastServer?.unwatch(source)
-                    }
-                }
-        } else {
-            applyVolume()
-            lease?.priority = priority
-        }
+        runtime.positionMs = lease?.player?.currentPosition ?: runtime.positionMs
+        runtime.unwant(owner)
+        publish()
     }
 
     fun togglePlay(context: Context) {
-        val player = lease?.player
-        if (_isPlaying.value) {
-            userPaused = true
-            player?.pause()
-            return
+        runtime.toggle()
+        if (runtime.phase == PlaybackRuntime.Phase.PLAYING || runtime.phase == PlaybackRuntime.Phase.OPENING) {
+            if (lease == null) openPlayer(context)
         }
-        userPaused = false
-        if (player != null) {
-            if (player.playbackState == Player.STATE_ENDED) {
-                player.seekTo(0L)
-            }
-            player.play()
-        } else {
-            sync(context)
-        }
+        applyTransport()
+        publish()
     }
 
     fun startScrub() {
-        val player = lease?.player ?: return
-        scrubbing = true
-        playingBeforeScrub = _isPlaying.value
-        player.pause()
+        runtime.positionMs = lease?.player?.currentPosition ?: runtime.positionMs
+        runtime.beginScrub()
+        applyTransport()
+        publish()
     }
 
     fun scrubTo(targetMs: Long) {
-        val duration = _durationMs.value
-        val clamped =
-            if (duration > 0L) {
-                targetMs.coerceIn(0L, duration)
-            } else {
-                targetMs.coerceAtLeast(0L)
-            }
-        _scrubPositionMs.value = clamped
-        lease?.player?.seekTo(clamped)
+        runtime.durationMs = lease?.player?.duration?.takeIf { it > 0L } ?: runtime.durationMs
+        runtime.scrubTo(targetMs)
+        publish()
     }
 
     fun endScrub() {
-        scrubbing = false
-        _scrubPositionMs.value = null
-        if (playingBeforeScrub && !userPaused) {
-            lease?.player?.play()
-        }
+        runtime.endScrub()
+        lease?.player?.seekTo(runtime.positionMs)
+        applyTransport()
+        publish()
     }
 
     fun prefetch(context: Context) {
-        if (!source.startsWith("http")) return
-        val server = serverFor(context)
-        lastServer = server
-        scope.launch { server.prefetch(source) }
+        if (!source.startsWith("http://") && !source.startsWith("https://")) return
+        prefetchAction(context, source)
     }
 
     fun release(owner: Any) {
-        unwant(owner)
-        val lastOwner =
-            synchronized(allVideos) {
-                refs--
-                if (refs <= 0) {
-                    if (allVideos[source] === this) {
-                        allVideos.remove(source)
-                    }
-                    true
-                } else {
-                    false
-                }
-            }
-        if (lastOwner) {
-            scope.cancel()
-            pauseTimer?.cancel()
-            releaseLease()
-            lastServer?.unwatch(source)
-        }
-    }
-
-    private fun sync(context: Context) {
-        if (demands.isEmpty() || userPaused) return
-        val existing = lease
-        if (existing != null) {
-            existing.wanted = true
-            existing.priority = priority
-            applyVolume()
-            if (!existing.player.isPlaying && !scrubbing) {
-                existing.player.play()
-            }
+        if (!runtime.release(owner)) {
+            publish()
             return
         }
-        val appContext = context.applicationContext
-        val server = serverFor(appContext)
-        lastServer = server
-        val newLease =
-            VideoPlayers.acquire(
-                context = appContext,
-                mediaSourceFactory = VideoPlayers.defaultMediaSourceFactory(appContext),
-                priority = priority,
-                muted = !anyAudible() && muted,
-                onEvicted = {
-                    resumeAtMs = lease?.player?.currentPosition?.coerceAtLeast(0L) ?: resumeAtMs
-                    progressJob?.cancel()
-                    lease = null
-                    _player.value = null
-                    _isPlaying.value = false
-                    _isBuffering.value = false
-                },
-            ) ?: return
+        dropPlayer()
+        publish()
+        forget(source, this)
+    }
 
-        lease = newLease
-        val player = newLease.player
-        _player.value = player
-        player.repeatMode = repeatModeFor(loop)
-        player.setPlaybackSpeed(rate)
-        applyVolume()
-        player.addListener(
-            object : Player.Listener {
-                override fun onIsPlayingChanged(playing: Boolean) {
-                    _isPlaying.value = playing
-                }
+    /** Leaves a visible failure by cancelling in-flight work and starting one fresh request. */
+    fun retry(context: Context) {
+        val generation = runtime.requestGeneration
+        runtime.retry()
+        if (runtime.requestGeneration == generation) return
+        dropPlayer()
+        if (runtime.phase == PlaybackRuntime.Phase.OPENING) openPlayer(context)
+        publish()
+    }
 
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    _isBuffering.value = playbackState == Player.STATE_BUFFERING
-                    if (playbackState == Player.STATE_READY) {
-                        val d = player.duration.coerceAtLeast(0L)
-                        if (d > 0L) _durationMs.value = d
-                    }
-                }
+    internal fun noteDecoderFault() {
+        runtime.internalFault()
+        publish()
+        enqueuePresent()
+    }
 
-                override fun onRenderedFirstFrame() {
-                    _hasFirstFrame.value = true
-                    _failed.value = false
-                }
+    internal fun noteFirstFrame() {
+        runtime.firstFrame()
+        applyTransport()
+        publish()
+    }
 
-                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    _isBuffering.value = false
-                    _failed.value = true
-                }
-            },
-        )
-        progressJob?.cancel()
-        progressJob =
-            scope.launch {
-                while (true) {
-                    if (!scrubbing && _isPlaying.value) {
-                        _positionMs.value = player.currentPosition.coerceAtLeast(0L)
-                    }
-                    delay(PROGRESS_POLL_INTERVAL_MS)
-                }
-            }
+    internal fun noteBytesStopped() {
+        runtime.bytesStopped()
+        publish()
+    }
 
-        scope.launch {
-            val isHttp = source.startsWith("http")
-            val resolvedUri = if (isHttp) server.source(source) else source
-            if (lease !== newLease) {
-                if (isHttp) server.unwatch(source)
-                return@launch
-            }
-            player.setMediaItem(MediaItem.fromUri(resolvedUri))
-            if (resumeAtMs > 0L) {
-                player.seekTo(resumeAtMs)
-            }
-            player.prepare()
-            player.playWhenReady = !userPaused && demands.isNotEmpty()
+    internal fun drainPresentQueue() {
+        while (presentQueue.isNotEmpty()) presentQueue.removeFirst().invoke()
+    }
+
+    private fun enqueuePresent() {
+        presentQueue.add {
+            runtime.presentHiddenFault()
+            publish()
         }
     }
 
-    private fun releaseLease() {
-        progressJob?.cancel()
-        progressJob = null
-        val current = lease ?: return
-        resumeAtMs = current.player.currentPosition.coerceAtLeast(0L)
+    private fun openPlayer(context: Context) {
+        if (lease != null) {
+            runtime.playerGranted()
+            applyTransport()
+            return
+        }
+        val granted =
+            VideoPlayers.acquire(
+                context = context,
+                mediaSourceFactory = VideoPlayers.defaultMediaSourceFactory(context),
+                priority = runtime.rank(),
+                muted = muted,
+                onEvicted = {
+                    lease = null
+                    runtime.evict()
+                    publish()
+                },
+            )
+        if (granted == null) {
+            runtime.playerRefused()
+            VideoPlayers.listen(::onSlotFreed)
+            return
+        }
+        lease = granted
+        granted.player.addListener(listener)
+        runtime.playerGranted()
+        applyTransport()
+    }
+
+    private fun onSlotFreed() {
+        if (runtime.phase != PlaybackRuntime.Phase.WAITING) return
+        val host = slotContext ?: return
+        openPlayer(host)
+        publish()
+    }
+
+    private var slotContext: Context? = null
+
+    private fun dropPlayer() {
+        val held = lease ?: return
+        held.player.removeListener(listener)
         lease = null
-        _player.value = null
-        _isPlaying.value = false
-        _isBuffering.value = false
-        current.release()
+        VideoPlayers.release(held)
     }
 
-    private fun anyAudible(): Boolean = demands.values.any { it }
-
-    private fun applyVolume() {
-        val player = lease?.player ?: return
-        val shouldMute = muted && !anyAudible()
-        player.volume = if (shouldMute) 0f else 1f
-        player.setAudioAttributes(player.audioAttributes, !shouldMute)
+    private fun applyTransport() {
+        val held = lease ?: return
+        val playing = runtime.phase == PlaybackRuntime.Phase.PLAYING
+        if (playing) VideoPlayers.claimActive(held)
+        held.player.playWhenReady = playing
+        held.player.volume = if (runtime.anyAudible()) 1f else 0f
+        held.priority = runtime.rank()
     }
 
-    private fun serverFor(context: Context): VideoServer =
-        EntryPointAccessors.fromApplication(context.applicationContext, VideoMediaEntryPoint::class.java).videoServer()
+    private val listener =
+        object : Player.Listener {
+            override fun onRenderedFirstFrame() = noteFirstFrame()
+
+            override fun onPlayerError(error: PlaybackException) = noteDecoderFault()
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                when (playbackState) {
+                    Player.STATE_BUFFERING -> runtime.bytesStopped()
+                    Player.STATE_READY -> runtime.bytesResumed()
+                    Player.STATE_ENDED -> runtime.ended()
+                }
+                publish()
+            }
+        }
+
+    private fun publish() {
+        playingFlow.value = runtime.phase == PlaybackRuntime.Phase.PLAYING
+        bufferingFlow.value = runtime.phase == PlaybackRuntime.Phase.BUFFERING
+        firstFrameFlow.value = runtime.hasFirstFrame
+        failedFlow.value = runtime.failed
+        positionFlow.value = runtime.positionMs
+        durationFlow.value = runtime.durationMs
+        scrubFlow.value = runtime.scrubMs
+        playerFlow.value = lease?.player
+        messageFlow.value = runtime.message
+    }
 
     companion object {
-        private const val PAUSE_GRACE_MS = 250L
-        private const val PROGRESS_POLL_INTERVAL_MS = 50L
-        private val allVideos = mutableMapOf<String, MediaVideo>()
+        private val all = HashMap<String, MediaVideo>()
+        internal var clockFactory: () -> PlaybackClock = { HandlerPlaybackClock() }
+        internal var freshRequests: (String) -> Unit = {}
+        internal var prefetchAction: (Context, String) -> Unit = { _, _ -> }
 
         fun obtain(
             source: String,
             muted: Boolean = true,
-        ): MediaVideo =
-            synchronized(allVideos) {
-                val video =
-                    allVideos.getOrPut(source) {
-                        MediaVideo(source = source, initialMuted = muted)
-                    }
-                video.refs++
-                video
+        ): MediaVideo {
+            val existing = all[source]
+            if (existing != null) {
+                existing.runtime.obtain()
+                return existing
             }
+            val created = MediaVideo(source, muted)
+            created.runtime.obtain()
+            all[source] = created
+            return created
+        }
+
+        internal fun resetForTests() {
+            all.clear()
+        }
+
+        private fun forget(
+            source: String,
+            video: MediaVideo,
+        ) {
+            if (all[source] === video) all.remove(source)
+        }
+    }
+}
+
+internal fun interface PlaybackClock {
+    fun schedule(
+        delayMs: Long,
+        action: () -> Unit,
+    ): () -> Unit
+}
+
+private class HandlerPlaybackClock : PlaybackClock {
+    private val handler = Handler(Looper.getMainLooper())
+
+    override fun schedule(
+        delayMs: Long,
+        action: () -> Unit,
+    ): () -> Unit {
+        val runnable = Runnable { action() }
+        handler.postDelayed(runnable, delayMs)
+        return { handler.removeCallbacks(runnable) }
     }
 }
