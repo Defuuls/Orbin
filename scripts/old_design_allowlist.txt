@@ -116,9 +116,7 @@ media/src/main/kotlin/com/orbin/media/share/MediaFileShare.kt
 media/src/main/kotlin/com/orbin/media/video/MediaVideo.kt
 media/src/main/kotlin/com/orbin/media/video/VideoPlayback.kt
 media/src/main/kotlin/com/orbin/media/video/VideoPlayer.kt
-media/src/main/kotlin/com/orbin/media/video/VideoPlayers.kt
 media/src/main/kotlin/com/orbin/media/video/VideoServer.kt
-media/src/test/kotlin/com/orbin/media/di/VideoMediaModuleTest.kt
 network/build.gradle.kts
 network/src/main/kotlin/com/orbin/network/ConnectivityNetworkMonitor.kt
 network/src/main/kotlin/com/orbin/network/StrictDnsStore.kt
