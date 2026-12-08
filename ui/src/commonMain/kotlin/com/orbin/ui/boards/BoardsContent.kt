@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.orbin.presentation.boards.BoardsData
 import com.orbin.presentation.boards.BoardsIntent
 import com.orbin.presentation.state.ScreenState
-import com.orbin.ui.copy.asString
+import com.orbin.presentation.state.UiError
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.boards_empty_body
 import com.orbin.ui.resources.boards_no_match
@@ -65,14 +65,14 @@ fun BoardsContent(
             ScreenState.Loading -> SkeletonState()
             is ScreenState.Empty ->
                 MarkedStatus(
-                    title = state.reason.asString(),
+                    title = state.reason.text(),
                     body = stringResource(Res.string.boards_empty_body),
                     mark = LocalMark.Boards,
                 )
             is ScreenState.Failed ->
                 MarkedStatus(
-                    title = state.error.title.asString(),
-                    body = state.error.detail.asString(),
+                    title = state.error.title.text(),
+                    body = state.error.detail.text(),
                     mark = LocalMark.Offline,
                     onRetry = { onIntent(BoardsIntent.Retry) },
                 )
@@ -163,7 +163,7 @@ private fun BoardSections(
     LazyColumn(Modifier.fillMaxSize()) {
         state.partialFailures.forEach { failure ->
             item(key = "fail-${failure.siteId.value}") {
-                SiteFailure(failure.siteName, failure.error.asString()) { onIntent(BoardsIntent.Retry) }
+                SiteFailure(failure.siteName, failure.error.notice()) { onIntent(BoardsIntent.Retry) }
             }
         }
         if (data.noMatch) {
@@ -196,4 +196,10 @@ private fun SiteFailure(
         onRetry = onRetry,
         modifier = Modifier.testTag(BoardTags.RETRY),
     )
+}
+
+private fun UiError.notice(): String {
+    val hint = hint?.text()
+    val body = "${title.text()} ${detail.text()}"
+    return if (hint == null) body else "$body $hint"
 }

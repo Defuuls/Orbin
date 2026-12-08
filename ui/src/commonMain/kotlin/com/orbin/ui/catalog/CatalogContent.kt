@@ -44,13 +44,13 @@ import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.boards.LocalMark
 import com.orbin.ui.boards.MarkedStatus
-import com.orbin.ui.copy.asString
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.boards_open_browser
 import com.orbin.ui.resources.catalog_about
 import com.orbin.ui.resources.catalog_back
 import com.orbin.ui.resources.catalog_close_about
 import com.orbin.ui.resources.catalog_close_sort
+import com.orbin.ui.resources.catalog_empty_body
 import com.orbin.ui.resources.catalog_empty_title
 import com.orbin.ui.resources.catalog_search
 import com.orbin.ui.resources.catalog_sort
@@ -72,7 +72,6 @@ import com.orbin.ui.resources.catalog_tab_replies
 import com.orbin.ui.resources.catalog_threads
 import com.orbin.ui.resources.catalog_threads_joiner
 import com.orbin.ui.resources.catalog_unstar
-import com.orbin.ui.resources.empty_no_threads
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.touchTarget
@@ -88,6 +87,7 @@ object CatalogTags {
     const val STAR = "catalog-star"
     const val MORE = "catalog-more"
     const val SORT = "catalog-sort"
+    const val ROW = "catalog-tab-row"
     const val SHEET = "catalog-sort-sheet"
     const val ABOUT = "catalog-about"
     const val SKELETON = "catalog-skeleton"
@@ -125,13 +125,13 @@ fun CatalogContent(
                 is ScreenState.Empty ->
                     MarkedStatus(
                         title = stringResource(Res.string.catalog_empty_title),
-                        body = stringResource(Res.string.empty_no_threads),
+                        body = stringResource(Res.string.catalog_empty_body),
                         mark = LocalMark.Boards,
                     )
                 is ScreenState.Failed ->
                     MarkedStatus(
-                        title = state.error.title.asString(),
-                        body = state.error.detail.asString(),
+                        title = state.error.title.text(),
+                        body = state.error.detail.text(),
                         mark = LocalMark.Offline,
                         onRetry = { onIntent(CatalogIntent.Retry) },
                     )
@@ -229,16 +229,18 @@ private fun SortTabs(
     onIntent: (CatalogIntent) -> Unit,
 ) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .height(CatalogMetrics.tabHit.dp)
-            .horizontalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth().height(CatalogMetrics.tabHit.dp).testTag(CatalogTags.ROW),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        data.sorts.forEach { sort ->
-            val label = sort.readerLabel()
-            SortTab(label, data.sort == sort, CatalogTags.tab(sort.name)) {
-                onIntent(CatalogIntent.SetSort(sort))
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            data.sorts.forEach { sort ->
+                val label = sort.readerLabel()
+                SortTab(label, data.sort == sort, CatalogTags.tab(sort.name)) {
+                    onIntent(CatalogIntent.SetSort(sort))
+                }
             }
         }
         SortButton { onIntent(CatalogIntent.ToggleSort) }

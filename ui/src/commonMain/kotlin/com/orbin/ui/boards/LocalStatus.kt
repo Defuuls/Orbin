@@ -21,6 +21,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.orbin.ui.resources.Res
@@ -89,7 +92,7 @@ private fun MarkedIcon(
         Canvas(Modifier.size(OrbinMetrics.ICON_DEFAULT.dp)) {
             when (mark) {
                 LocalMark.Boards -> boards(color)
-                LocalMark.Offline -> offline(color)
+                LocalMark.Offline -> offline(color, scheme.raised)
             }
         }
     }
@@ -111,37 +114,37 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.boards(color: Color
     )
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.offline(color: Color) {
-    drawCircle(
-        color,
-        radius = size.minDimension * CLOUD_LEFT,
-        center =
-            Offset(
-                size.width * CLOUD_LEFT_X,
-                size.height * CLOUD_Y,
-            ),
-    )
-    drawCircle(
-        color,
-        radius = size.minDimension * CLOUD_RIGHT,
-        center =
-            Offset(
-                size.width * CLOUD_RIGHT_X,
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.offline(
+    color: Color,
+    cut: Color,
+) {
+    val stroke = OUTLINE.toPx()
+    val path =
+        Path().apply {
+            moveTo(size.width * CLOUD_LEFT, size.height * CLOUD_BASE)
+            cubicTo(
+                size.width * CLOUD_LEFT,
                 size.height * CLOUD_TOP,
-            ),
-    )
-    drawRoundRect(
-        color,
-        topLeft = Offset(size.width * CLOUD_BASE_X, size.height * CLOUD_Y),
-        size = Size(size.width * CLOUD_BASE_W, size.height * CLOUD_BASE_H),
-        cornerRadius = CornerRadius(size.minDimension * CORNER),
-    )
-    drawLine(
-        color = color,
-        start = Offset(size.width * SLASH_START, size.height * SLASH_START),
-        end = Offset(size.width * SLASH_END, size.height * SLASH_END),
-        strokeWidth = size.minDimension * SLASH_STROKE,
-    )
+                size.width * CLOUD_RIGHT_CTRL,
+                size.height * CLOUD_PEAK,
+                size.width * CLOUD_RIGHT,
+                size.height * CLOUD_BASE,
+            )
+            cubicTo(
+                size.width * CLOUD_RIGHT_CTRL,
+                size.height * CLOUD_BOTTOM,
+                size.width * CLOUD_BOTTOM_LEFT,
+                size.height * CLOUD_BOTTOM,
+                size.width * CLOUD_LEFT,
+                size.height * CLOUD_BASE,
+            )
+            close()
+        }
+    drawPath(path, color, style = Stroke(width = stroke, cap = StrokeCap.Round))
+    val start = Offset(size.width * SLASH_START_X, size.height * SLASH_START_Y)
+    val end = Offset(size.width * SLASH_END_X, size.height * SLASH_END_Y)
+    drawLine(cut, start, end, strokeWidth = stroke * GAP_WIDTHS, cap = StrokeCap.Round)
+    drawLine(color, start, end, strokeWidth = stroke, cap = StrokeCap.Round)
 }
 
 private const val CORNER = 0.08f
@@ -150,15 +153,17 @@ private const val BOARD_TOP = 0.18f
 private const val BOARD_SECOND = 0.54f
 private const val BOARD_WIDTH = 0.68f
 private const val BOARD_HEIGHT = 0.26f
-private const val CLOUD_LEFT = 0.18f
-private const val CLOUD_RIGHT = 0.24f
-private const val CLOUD_LEFT_X = 0.38f
-private const val CLOUD_RIGHT_X = 0.58f
-private const val CLOUD_Y = 0.5f
+private val OUTLINE = 2.dp
+private const val GAP_WIDTHS = 3f
+private const val CLOUD_LEFT = 0.22f
 private const val CLOUD_TOP = 0.4f
-private const val CLOUD_BASE_X = 0.18f
-private const val CLOUD_BASE_W = 0.64f
-private const val CLOUD_BASE_H = 0.26f
-private const val SLASH_START = 0.22f
-private const val SLASH_END = 0.8f
-private const val SLASH_STROKE = 0.1f
+private const val CLOUD_RIGHT_CTRL = 0.7f
+private const val CLOUD_PEAK = 0.28f
+private const val CLOUD_RIGHT = 0.78f
+private const val CLOUD_BASE = 0.62f
+private const val CLOUD_BOTTOM = 0.78f
+private const val CLOUD_BOTTOM_LEFT = 0.3f
+private const val SLASH_START_X = 0.28f
+private const val SLASH_START_Y = 0.3f
+private const val SLASH_END_X = 0.74f
+private const val SLASH_END_Y = 0.78f

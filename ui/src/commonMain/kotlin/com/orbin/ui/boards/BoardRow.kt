@@ -108,7 +108,7 @@ fun BoardDirectoryRow(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = OrbinMetrics.ROW_GENERIC_MIN.dp)
-                .padding(horizontal = OrbinMetrics.EDGE.dp),
+                .padding(start = OrbinMetrics.EDGE.dp, end = OrbinMetrics.SCREEN.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(

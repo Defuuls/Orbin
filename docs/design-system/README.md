@@ -27,7 +27,6 @@ Eight-digit values are Android `#AARRGGBB`. `color.scrim` is black at 86% opacit
 | `color.positive` | `#065F46` | `#6EE7B7` | `#6EE7B7` | Success |
 | `color.onMedia` | `#F3F1FF` | `#F3F1FF` | `#F3F1FF` | Caption text on the scrim |
 | `color.scrim` | `#DB000000` | `#DB000000` | `#DB000000` | Caption band over media |
-| `color.badge` | `#B3000000` | `#B3000000` | `#B3000000` | Media badge ground. Phase 2 spec, black at 70% |
 | `color.hairline` | `#D9D4EE` | `#3A3468` | `#2A2448` | Thin dividers |
 | `color.immersive` | `#000000` | `#000000` | `#000000` | Immersive scroll and the media viewer, in every theme |
 | `color.switchOffThumb` | `#8F89AD` | `#B9B3D9` | `#B9B3D9` | Dimmed thumb of an off switch |

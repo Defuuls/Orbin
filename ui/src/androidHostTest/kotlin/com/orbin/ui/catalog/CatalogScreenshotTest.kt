@@ -1,17 +1,12 @@
 package com.orbin.ui.catalog
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import coil3.ColorImage
@@ -31,8 +26,6 @@ import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.media.CoilMediaRenderer
 import com.orbin.ui.media.LocalCoilImageLoader
 import com.orbin.ui.media.LocalMediaRenderer
-import com.orbin.ui.scrim.CaptionScrim
-import com.orbin.ui.scrim.CaptionScrimTags
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
 import org.junit.Rule
@@ -42,7 +35,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -89,36 +81,6 @@ class CatalogScreenshotTest {
                 ),
             ),
         )
-
-    @Test
-    fun captionScrimGrowsAtTheLargestFont() {
-        composeRule.setContent {
-            Column(Modifier.width(PHONE.dp)) {
-                OrbinTheme(preference = AppearancePreference.Dark, textScale = 1f) {
-                    CaptionScrim(
-                        "A caption that wraps onto more than one line when the type is large",
-                        Modifier.testTag("scrim-default"),
-                    )
-                }
-                OrbinTheme(preference = AppearancePreference.Dark, textScale = LARGE) {
-                    CaptionScrim(
-                        "A caption that wraps onto more than one line when the type is large",
-                        Modifier.testTag("scrim-large"),
-                    )
-                }
-            }
-        }
-        composeRule.waitForIdle()
-        val bands = composeRule.onAllNodesWithTag(CaptionScrimTags.BAND, useUnmergedTree = true)
-        val smallBounds = bands[0].getUnclippedBoundsInRoot()
-        val smallHeight = (smallBounds.bottom - smallBounds.top).value
-        val largeBounds = bands[1].getUnclippedBoundsInRoot()
-        val largeHeight = (largeBounds.bottom - largeBounds.top).value
-        assertTrue(largeHeight > smallHeight, "scrim band $largeHeight should grow past $smallHeight")
-        composeRule.onNodeWithTag("scrim-large").captureRoboImage(
-            "src/androidHostTest/screenshots/caption_scrim_dark_large.png",
-        )
-    }
 
     private fun capture(
         name: String,

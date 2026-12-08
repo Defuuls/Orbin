@@ -8,12 +8,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import coil3.ColorImage
 import coil3.EventListener
@@ -115,19 +117,19 @@ class CatalogInteractionTest {
                 CatalogContent("/wsg/", ScreenState.Content(sample()), onIntent = {})
             }
         }
+        composeRule.onNodeWithContentDescription("Sort").assertIsDisplayed()
+        val row = composeRule.onNodeWithTag(CatalogTags.ROW).getUnclippedBoundsInRoot()
         listOf(
             CatalogSort.BUMP_ORDER,
             CatalogSort.REPLY_COUNT,
             CatalogSort.IMAGE_COUNT,
             CatalogSort.CREATION_DATE,
         ).forEach { sort ->
-            val bounds =
-                composeRule
-                    .onNodeWithTag(CatalogTags.tab(sort.name), useUnmergedTree = true)
-                    .getUnclippedBoundsInRoot()
-            assertTrue((bounds.right - bounds.left).value > 0f, sort.name)
+            val node = composeRule.onNodeWithTag(CatalogTags.tab(sort.name), useUnmergedTree = true)
+            node.performScrollTo().assertIsDisplayed()
+            val bounds = node.getUnclippedBoundsInRoot()
+            assertTrue(bounds.left >= row.left && bounds.right <= row.right, sort.name)
         }
-        composeRule.onNodeWithContentDescription("Sort").assertExists()
     }
 
     @Test

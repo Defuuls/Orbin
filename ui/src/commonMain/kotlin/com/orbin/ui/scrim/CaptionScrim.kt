@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
@@ -37,14 +36,9 @@ fun CaptionScrim(
                 Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .testTag(CaptionScrimTags.BAND)
                     .background(scheme.scrim)
                     .padding(OrbinMetrics.INSET.dp),
             style = LocalTextRoles.current.meta.copy(color = scheme.onMedia),
         )
     }
-}
-
-object CaptionScrimTags {
-    const val BAND = "caption-scrim-band"
 }

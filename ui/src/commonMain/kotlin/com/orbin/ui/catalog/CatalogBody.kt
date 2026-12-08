@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -46,11 +47,11 @@ import com.orbin.ui.media.MediaKind
 import com.orbin.ui.media.MediaVisual
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.catalog_closed
+import com.orbin.ui.resources.catalog_empty_body
 import com.orbin.ui.resources.catalog_files
 import com.orbin.ui.resources.catalog_no_match
 import com.orbin.ui.resources.catalog_search
 import com.orbin.ui.resources.catalog_sticky
-import com.orbin.ui.resources.empty_no_threads
 import com.orbin.ui.resources.ui_gif
 import com.orbin.ui.resources.ui_replies
 import com.orbin.ui.resources.ui_spoiler
@@ -74,7 +75,7 @@ fun CatalogGrid(
     val metrics = CatalogMetrics
     if (rows.isEmpty()) {
         val title =
-            if (noMatch) stringResource(Res.string.catalog_no_match) else stringResource(Res.string.empty_no_threads)
+            if (noMatch) stringResource(Res.string.catalog_no_match) else stringResource(Res.string.catalog_empty_body)
         EmptyState(title, stringResource(Res.string.catalog_search), modifier)
         return
     }
@@ -237,7 +238,7 @@ private fun Badge(
     Row(
         modifier
             .clip(RoundedCornerShape(CatalogMetrics.badgeRadius.dp))
-            .background(scheme.badge)
+            .background(badgeFill)
             .padding(horizontal = CatalogMetrics.badgeInset.dp, vertical = CatalogMetrics.badgeInset.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
@@ -324,3 +325,7 @@ private const val LOCK_BODY = 0.6f
 
 private const val SKELETON_BARS = 3
 private const val HALF = 0.6f
+
+// Stand-in for the shared badge token. Delete this when chrome lands it.
+private const val BADGE_ALPHA = 0.7f
+private val badgeFill = Color.Black.copy(alpha = BADGE_ALPHA)

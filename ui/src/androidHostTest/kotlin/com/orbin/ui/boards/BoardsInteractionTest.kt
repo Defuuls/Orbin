@@ -36,7 +36,7 @@ class BoardsInteractionTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun openFavoriteAndBrowserAreButtons() {
+    fun openFavoriteAndFollowAreButtons() {
         val intents = mutableListOf<BoardsIntent>()
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {

@@ -40,17 +40,6 @@ class ContrastTest {
     }
 
     @Test
-    fun mediaBadgeIsBlackAtSeventyPercentOnEveryTheme() {
-        listOf(PaletteMode.Light, PaletteMode.Dark, PaletteMode.Amoled).forEach { mode ->
-            val badge = schemeFor(mode, Accents.Violet, immersive = false).badge
-            assertEquals(0f, badge.red)
-            assertEquals(0f, badge.green)
-            assertEquals(0f, badge.blue)
-            assertTrue(abs(badge.alpha - MEDIA_BADGE_ALPHA) < BADGE_ALPHA_STEP)
-        }
-    }
-
-    @Test
     fun blackOnWhiteIsTheKnownRatio() {
         val ratio = contrastRatio(Color.Black, Color.White)
         assertTrue(abs(ratio - KNOWN_BLACK_WHITE) < RATIO_TOLERANCE)
@@ -295,8 +284,6 @@ private const val ACCELERATE_Y1 = 0f
 private const val ACCELERATE_X2 = 0.8f
 private const val ACCELERATE_Y2 = 0.15f
 private const val CURVE_SAMPLE = 0.4f
-private const val MEDIA_BADGE_ALPHA = 0.7f
-private const val BADGE_ALPHA_STEP = 1f / 255f
 private const val KNOWN_BLACK_WHITE = 21.0
 private const val RATIO_TOLERANCE = 0.05
 private const val MARK_MINIMUM = 3.0
