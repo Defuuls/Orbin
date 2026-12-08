@@ -1,6 +1,7 @@
 package com.orbin.ios
 
 import com.orbin.presentation.RedesignFlags
+import com.orbin.presentation.firstrun.FirstRunViewModel
 import com.orbin.ui.firstrun.makeFirstRunController
 import platform.UIKit.UIViewController
 
@@ -13,9 +14,12 @@ fun redesignOnboardingEnabled(): Boolean = RedesignFlags.ONBOARDING
  */
 fun firstRunViewController(onLeave: () -> Unit): UIViewController =
     makeFirstRunController(
-        registry = AppGraph.providerRegistry,
-        boards = AppGraph.boardRepository,
-        preferences = AppGraph.boardPreferences,
-        settings = AppGraph.settingsStore,
+        model =
+            FirstRunViewModel(
+                AppGraph.providerRegistry,
+                AppGraph.boardRepository,
+                AppGraph.boardPreferences,
+                AppGraph.settingsStore,
+            ),
         onLeave = onLeave,
     )

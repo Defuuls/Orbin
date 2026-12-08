@@ -532,13 +532,16 @@ fun OrbinNavHost(
             }
             if (RedesignFlags.ONBOARDING) {
                 val deps = firstRunDependencies()
-                FirstRunBound(
-                    registry = deps.registry,
-                    boards = deps.boards,
-                    preferences = deps.preferences,
-                    settings = deps.settings,
-                    onLeave = leave,
-                )
+                val model =
+                    androidx.compose.runtime.remember(deps) {
+                        com.orbin.presentation.firstrun.FirstRunViewModel(
+                            deps.registry,
+                            deps.boards,
+                            deps.preferences,
+                            deps.settings,
+                        )
+                    }
+                FirstRunBound(model = model, onLeave = leave)
             } else {
                 OnboardingScreen(onFinish = leave)
             }

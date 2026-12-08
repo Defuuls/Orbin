@@ -9,18 +9,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewModelScope
-import com.orbin.domain.repository.BoardPreferencesRepository
-import com.orbin.domain.repository.BoardRepository
-import com.orbin.domain.repository.SettingsRepository
 import com.orbin.presentation.firstrun.FirstRun
 import com.orbin.presentation.firstrun.FirstRunIntent
 import com.orbin.presentation.firstrun.FirstRunStep
 import com.orbin.presentation.firstrun.FirstRunViewModel
 import com.orbin.presentation.state.ScreenState
-import com.orbin.provider.api.ProviderRegistry
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.first_run_boards_title
 import com.orbin.ui.resources.first_run_empty_title
@@ -82,17 +77,10 @@ fun FirstRunScreen(
  */
 @Composable
 fun FirstRunBound(
-    registry: ProviderRegistry,
-    boards: BoardRepository,
-    preferences: BoardPreferencesRepository,
-    settings: SettingsRepository,
+    model: FirstRunViewModel,
     onLeave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val model =
-        remember(registry, boards, preferences, settings) {
-            FirstRunViewModel(registry, boards, preferences, settings)
-        }
     DisposableEffect(model) { onDispose { model.viewModelScope.cancel() } }
     val state by model.state.collectAsState()
     val data = (state as? ScreenState.Content)?.data
