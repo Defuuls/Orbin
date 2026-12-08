@@ -215,15 +215,20 @@ private fun switchRow(
 /** Opacity of the first graphics layer drawn over this node, or 1 when the row does not fade it. */
 private fun androidx.compose.ui.test.SemanticsNodeInteraction.renderedAlpha(): Float {
     val node = fetchSemanticsNode()
-    var layout: Any? = node.javaClass.getMethod("getLayoutNode\$ui").invoke(node)
+    var layout: Any? = node.invokeNoArg { it.startsWith("getLayoutNode$") }
     while (layout != null) {
         val modifier = layout.javaClass.getMethod("getModifier").invoke(layout) as Modifier
         val alpha = modifier.graphicsLayerAlpha()
         if (alpha != null) return alpha
-        layout = layout.javaClass.getMethod("getParent\$ui").invoke(layout)
+        layout = layout.invokeNoArg { it.startsWith("getParent$") }
     }
     return 1f
 }
+
+private fun Any.invokeNoArg(match: (String) -> Boolean): Any? =
+    javaClass.methods
+        .firstOrNull { it.parameterCount == 0 && match(it.name) }
+        ?.invoke(this)
 
 private fun Modifier.graphicsLayerAlpha(): Float? {
     var found: Float? = null
@@ -231,7 +236,9 @@ private fun Modifier.graphicsLayerAlpha(): Float? {
         val type = element.javaClass
         val name = type.name
         if (name.endsWith("GraphicsLayerElement") || name.endsWith("SimpleGraphicsLayerModifier")) {
-            found = type.getMethod("getAlpha").invoke(element) as Float
+            val alpha = type.getMethod("getAlpha")
+            alpha.isAccessible = true
+            found = alpha.invoke(element) as Float
         }
     }
     return found
