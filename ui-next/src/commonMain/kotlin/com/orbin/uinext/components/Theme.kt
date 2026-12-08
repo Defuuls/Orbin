@@ -50,8 +50,12 @@ data class NextPalette(
     val accent: Color,
     /** Soft accent fill for chips / selected rows — M3 `primaryContainer`. */
     val accentSoft: Color,
-    /** Text/icons on solid [accent] fill — M3 `onPrimary`. */
+    /** Text/icons on solid [accentFill] — M3 `onPrimary`. White on the violet fill. */
     val onAccent: Color,
+    /** Filled buttons, the switch track, and the picker swatch. */
+    val accentFill: Color,
+    /** Non-text marks: indicators, the nav pill, and rings. */
+    val accentMark: Color,
     /** Tonal container for selected indicators — M3 `primaryContainer`. */
     val accentContainer: Color,
     /** Text/icons inside [accentContainer] — M3 `onPrimaryContainer`. */
@@ -188,8 +192,8 @@ internal fun materialColorScheme(
     return base.copy(
         primary = palette.accent,
         onPrimary = palette.onAccent,
-        primaryContainer = palette.accentContainer,
-        onPrimaryContainer = palette.onAccentContainer,
+        primaryContainer = palette.accentFill,
+        onPrimaryContainer = Color.White,
         inversePrimary = palette.accentSoft,
         secondary = palette.accent,
         onSecondary = palette.onAccent,

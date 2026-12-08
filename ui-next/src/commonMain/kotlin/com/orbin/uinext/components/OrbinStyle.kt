@@ -378,7 +378,7 @@ private fun OrbinNavigationTab(
             Icon(
                 imageVector = orbinBottomIcon(destination, selected),
                 contentDescription = null,
-                tint = if (selected) colors.accent else colors.inkMuted,
+                tint = if (selected) colors.accentMark else colors.inkMuted,
                 modifier = Modifier.size(21.dp),
             )
             if (badge > 0) {
@@ -389,7 +389,7 @@ private fun OrbinNavigationTab(
                         .align(Alignment.TopEnd)
                         .offset(x = 8.dp, y = (-4).dp)
                         .heightIn(min = 16.dp)
-                        .background(colors.accent, CircleShape)
+                        .background(colors.accentFill, CircleShape)
                         .padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {

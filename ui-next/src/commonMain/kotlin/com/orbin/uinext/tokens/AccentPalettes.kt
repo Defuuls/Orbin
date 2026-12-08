@@ -134,6 +134,8 @@ internal fun accentedReaderColors(
         inkMuted = muted,
         accent = accent,
         onAccent = if (dark) Color.Black else Color.White,
+        accentFill = accent,
+        accentMark = spec.secondary,
         author = if (dark) accent else text,
         subject = text,
         quoteLink = accent,

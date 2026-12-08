@@ -164,7 +164,7 @@ private fun BoxScope.FastScrollHandle(
                     .fillMaxHeight()
                     .width(6.dp)
                     .clip(RoundedCornerShape(3.dp))
-                    .background(colors.accent),
+                    .background(colors.accentMark),
             )
         }
     }

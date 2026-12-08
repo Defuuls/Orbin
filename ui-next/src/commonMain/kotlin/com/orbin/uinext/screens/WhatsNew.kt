@@ -282,8 +282,8 @@ private fun UpdateThemeMigrationCard(config: UpdateThemeConfig) {
                                 .weight(1f)
                                 .heightIn(min = MIN_TOUCH_TARGET)
                                 .clip(shape)
-                                .background(if (selected) reader.accent else Color.Transparent)
-                                .border(1.dp, if (selected) reader.accent else reader.hairline, shape)
+                                .background(if (selected) reader.accentFill else Color.Transparent)
+                                .border(1.dp, if (selected) reader.accentFill else reader.hairline, shape)
                                 .selectable(selected = selected, role = Role.RadioButton) {
                                     config.onThemeChange(option)
                                 }.padding(horizontal = 6.dp, vertical = 8.dp),

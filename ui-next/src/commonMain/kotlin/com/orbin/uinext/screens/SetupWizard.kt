@@ -505,7 +505,7 @@ internal fun SetupStepIndicator(
                         .weight(1f)
                         .height(4.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(if (index <= step) reader.accent else reader.hairline),
+                        .background(if (index <= step) reader.accentMark else reader.hairline),
             )
         }
     }

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.orbin.core.designsystem.theme.VioletRoles
 import com.orbin.uinext.components.NextAccentTheme
 
 /*
@@ -35,10 +36,14 @@ data class ReaderColors(
     val inkMuted: Color,
     /** Row and post dividers. */
     val hairline: Color,
-    /** Progress bar and text buttons. */
+    /** Accent text: links, selected labels, tinted-pill text, and checkmarks. Never the fill. */
     val accent: Color,
-    /** Text on an accent-filled control. */
+    /** White content on [accentFill]. */
     val onAccent: Color,
+    /** Filled buttons, the switch track, and the picker swatch. `#7C3AED` in every theme. */
+    val accentFill: Color,
+    /** Non-text marks: indicators, the nav pill, and rings. `#8B5CF6`. */
+    val accentMark: Color,
     /** Quoted (greentext) lines. */
     val quote: Color,
     /** Post author name. */
@@ -65,8 +70,10 @@ val ReaderLightColors =
         inkSecondary = Color(0xFF696F83),
         inkMuted = Color(0xFF696F83),
         hairline = Color(0x0F000000),
-        accent = Color(0xFF7C3AED),
-        onAccent = Color(0xFFFFFFFF),
+        accent = VioletRoles.textOnLight,
+        onAccent = VioletRoles.onFill,
+        accentFill = VioletRoles.fill,
+        accentMark = VioletRoles.mark,
         quote = Color(0xFF2E7D32),
         author = Color(0xFF14161F),
         subject = Color(0xFF14161F),
@@ -87,10 +94,12 @@ val ReaderDarkColors =
         inkSecondary = Color(0xFF8A8FA8),
         inkMuted = Color(0xFF8A8FA8),
         hairline = Color(0x12FFFFFF),
-        accent = Color(0xFFA78BFA),
-        onAccent = Color(0xFF0E0B24),
+        accent = VioletRoles.textOnDark,
+        onAccent = VioletRoles.onFill,
+        accentFill = VioletRoles.fill,
+        accentMark = VioletRoles.mark,
         quote = Color(0xFF34D399),
-        author = Color(0xFFA78BFA),
+        author = VioletRoles.textOnDark,
         subject = Color(0xFFE8EAF0),
         quoteLink = Color(0xFF7DD3FC),
         error = Color(0xFFF472B6),
@@ -109,10 +118,12 @@ val ReaderAmoledColors =
         inkSecondary = Color(0xFF8C8C93),
         inkMuted = Color(0xFF8C8C93),
         hairline = Color(0x14FFFFFF),
-        accent = Color(0xFFA78BFA),
-        onAccent = Color(0xFF0E0B24),
+        accent = VioletRoles.textOnDark,
+        onAccent = VioletRoles.onFill,
+        accentFill = VioletRoles.fill,
+        accentMark = VioletRoles.mark,
         quote = Color(0xFF34D399),
-        author = Color(0xFFA78BFA),
+        author = VioletRoles.textOnDark,
         subject = Color(0xFFECECEF),
         quoteLink = Color(0xFF7DD3FC),
         error = Color(0xFFF472B6),

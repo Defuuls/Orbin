@@ -62,6 +62,8 @@ private fun ReaderColors.asNextPalette(
         accent = accent,
         accentSoft = selected,
         onAccent = onAccent,
+        accentFill = accentFill,
+        accentMark = accentMark,
         accentContainer = selected,
         onAccentContainer = ink,
         destructive = error,
@@ -95,9 +97,19 @@ fun NextPalette.withCustomAccent(accent: Color?): NextPalette =
     if (accent == null) {
         this
     } else {
-        copy(customAccent = accent, accent = accent, onAccent = inkOn(accent))
+        copy(
+            customAccent = accent,
+            accent = accent,
+            onAccent = inkOn(accent),
+            accentFill = accent,
+            accentMark = accent,
+        )
     }
 
 /** The reader colors with the palette's picked accent, when there is one. */
 internal fun ReaderColors.withCustomAccent(accent: Color?): ReaderColors =
-    if (accent == null) this else copy(accent = accent, onAccent = inkOn(accent))
+    if (accent == null) {
+        this
+    } else {
+        copy(accent = accent, onAccent = inkOn(accent), accentFill = accent, accentMark = accent)
+    }

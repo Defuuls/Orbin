@@ -187,6 +187,14 @@ class SettingsStoreTest {
         }
 
     @Test
+    fun aStoredOrbinAccentRestoresToTheVioletDefault() =
+        runTest {
+            val dataStore = backgroundScope.dataStore()
+            dataStore.edit { it[stringPreferencesKey("accent_theme")] = "ORBIN" }
+            assertEquals(AccentTheme.ORBIN, SettingsStore(dataStore).settings.first().accentTheme)
+            assertEquals(AccentTheme.ORBIN, storedAccentTheme("ORBIN"))
+        }
+
     fun aSavedOrangeAccentStaysTheOptInOrangePalette() =
         runTest {
             val dataStore = backgroundScope.dataStore()
