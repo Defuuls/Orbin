@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -44,6 +45,7 @@ import com.orbin.ui.resources.library_title
 import com.orbin.ui.resources.library_transfers
 import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.SkeletonState
+import com.orbin.ui.state.StateIcon
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
@@ -225,7 +227,10 @@ private fun LibraryLists(
 @Composable
 private fun LibraryTabEmpty(tab: LibraryTab) {
     val (title, body) = emptyCopy(tab)
-    EmptyState(title = title, body = body, icon = OrbinIcons.Library)
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        StateIcon(OrbinIcons.Library)
+        EmptyState(title = title, body = body)
+    }
 }
 
 @Composable

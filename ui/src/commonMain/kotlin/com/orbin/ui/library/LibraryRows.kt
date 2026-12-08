@@ -299,9 +299,9 @@ internal fun LibraryFileRow(
                 text = time,
                 modifier = Modifier.fillMaxWidth().testTag(LibraryTags.TIME),
                 style = LocalTextRoles.current.figures.copy(color = scheme.muted),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                softWrap = true,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         OrbinIconButton(
