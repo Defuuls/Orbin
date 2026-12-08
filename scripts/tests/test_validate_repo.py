@@ -383,6 +383,52 @@ class ValidateRepoTest(unittest.TestCase):
         validate_repo.check_emulator_options()
         self.assertEqual(validate_repo.failures, [])
 
+    def test_image_refs_resolve_with_exact_case(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            assets = root / "docs" / "assets"
+            assets.mkdir(parents=True)
+            (assets / "Hero.png").write_bytes(b"png")
+            (root / "README.md").write_text("placeholder\n", encoding="utf-8")
+
+            ok = "![Hero](docs/assets/Hero.png)\n<img src=\"docs/assets/Hero.png\" alt=\"Hero\">\n"
+            self.assertEqual([], validate_repo.image_reference_errors("README.md", ok, root))
+
+            wrong_case = "![Hero](docs/assets/hero.png)\n"
+            errors = validate_repo.image_reference_errors("README.md", wrong_case, root)
+            self.assertEqual(["README.md:1 -> docs/assets/hero.png does not resolve to a file"], errors)
+
+            missing = "![Gone](docs/assets/missing.png)\n"
+            errors = validate_repo.image_reference_errors("README.md", missing, root)
+            self.assertEqual(["README.md:1 -> docs/assets/missing.png does not resolve to a file"], errors)
+
+            prose = "The file docs/assets/hero.png is mentioned, but not as an image.\n"
+            self.assertEqual([], validate_repo.image_reference_errors("README.md", prose, root))
+
+    def test_site_image_src_resolves_through_the_copied_asset(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            site = root / "site"
+            site.mkdir()
+            assets = root / "docs" / "assets"
+            assets.mkdir(parents=True)
+            (assets / "Thread.png").write_bytes(b"png")
+            (site / "index.html").write_text("<img src=\"assets/Thread.png\" alt=\"Thread\">\n", encoding="utf-8")
+            published = {"assets/Thread.png": "docs/assets/Thread.png"}
+
+            self.assertEqual(
+                [],
+                validate_repo.image_reference_errors("site/index.html", (site / "index.html").read_text(), root, published),
+            )
+
+            wrong = "<img src=\"assets/thread.png\" width=\"1200\" height=\"760\" alt=\"Thread\">\n"
+            errors = validate_repo.image_reference_errors("site/index.html", wrong, root, published)
+            self.assertEqual(["site/index.html:1 -> assets/thread.png does not resolve to a file"], errors)
+
+    def test_repository_images_resolve(self) -> None:
+        validate_repo.check_image_references()
+        self.assertEqual([], validate_repo.failures)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,8 @@
 # Gradle
 .gradle/
 build/
+# HTML pages written by scripts/marketing/build_marketing.py
+/build/marketing/
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/**/build/
 
@@ -40,9 +42,23 @@ Thumbs.db
 **/test-results/
 **/screenshots/diff/
 
-# Secrets
+# Secrets and signing material
 secrets.properties
 *.env
+*.pem
+*.p8
+*.p12
+*.mobileprovision
+key.properties
+**/key.properties
+*.cer
+*.certSigningRequest
+*.xcuserstate
+xcuserdata/
+*.ipa
+*.dSYM.zip
+DerivedData/
+google-services.json
 _site/
 
 # Python

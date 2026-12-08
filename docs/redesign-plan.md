@@ -151,7 +151,7 @@ a row is open.
   oldest, mark read, remove, clear after confirmation, permanent filter).
 - [x] Downloads and the saved media library with covers. A poster's spoiler stays covered and does
   not request the image until the tap. Saved files follow the saved-files setting.
-- [x] Shared screen behind `ScreenFlags.library`, default off, on Android and iOS. The flag is not
+- [x] Shared screen behind `ScreenFlags.LIBRARY`, default off, on Android and iOS. The flag is not
   flipped in this PR.
 - [ ] Turn the flag on and release.
 
@@ -172,10 +172,10 @@ a row is open.
   the old Android and iOS copies, and the behaviour to carry over are in
   [redesign-handoff.md](redesign-handoff.md). `SiteListMessages` is still hardcoded English;
   step 8 moves that copy into resources.
-- Backlog: timed night mode and dark mode by schedule or brightness; custom colour picker; save and
-  share themes; in-app text size and per-element fonts (open-licence fonts only); OP and poster-ID
-  colours; an icon picker with Orbin-original icons only; notification icon and favicon on the new
-  mark.
+- Backlog: timed night mode and dark mode by schedule or brightness; in-app text size;
+  OP and poster-ID colours; an icon picker with Orbin-original icons only. The custom colour
+  picker, saved and shared themes, and per-element fonts are dropped. The notification icon
+  and the website favicon already use the hexagon ring.
 
 ### First run
 - A fresh install opens on an empty Home that offers Choose Boards; starring or following a board
@@ -278,7 +278,7 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
 5. **Boards and catalog**
 6. **Search**
 7. **Library** (watched, saved, history, downloads) — screen, ViewModel, characterization,
-   screenshots and both hosts are in; `ScreenFlags.library` stays off until release.
+   screenshots and both hosts are in; `ScreenFlags.LIBRARY` stays off until release.
 8. **Settings** (the declarative schema), including Your sites
    ([redesign-handoff.md](redesign-handoff.md); `SiteListMessages` moves into resources here)
 9. **Onboarding and first run** (fixes the iOS first run left by #999)
@@ -298,24 +298,49 @@ released.
 - Remove `ui-sync`, `ui-next`, the `feature/*` screens and Hilt ViewModels, the SwiftUI reader
   (`iosApp/Orbin/NativeReader`), the iOS presenters in `app-ios`, and the build flag.
 - Remove dead resources and update docs (`ios.md`, `brand.md`, `launcher-icons.md`, this plan).
-- Move the notification icon and site favicon to the new mark.
+- The notification icon and the website favicon are already the hexagon ring. The two quote-chevron SVGs stay until `docs/brand.md` stops linking them.
 - **Exit:** no `Sync*`, `Apollo*`, `Next*` or `Native*` screen code left; app size and startup
   within P4 budgets; release.
 
 ## Deletion checklist (Phase 4)
 
-- [ ] `ui-sync` module
-- [ ] `ui-next` module (anything still needed moved into `:ui` first)
+- [ ] `ui-sync` module, including `theme/ReaderTheme.kt`
+- [ ] `ui-next` module (anything still needed moved into `:ui` first), including `tokens/AccentPalettes.kt`, `tokens/Tokens.kt`, `tokens/ReaderTokens.kt`, `components/OrbinStyle.kt`, `components/OrbinLogoMark.kt`, `components/OrbinAdaptiveNavigation.kt`, `components/ReaderMediaControls.kt`, `components/ReaderMediaToolbar.kt`, `screens/SettingsList.kt`, `screens/SetupWizard.kt`, `screens/WhatsNew.kt`
 - [ ] `feature/*` screens, ViewModels and their Hilt modules; Hilt itself
-- [ ] `iosApp/Orbin/NativeReader/*` Swift screens
-- [ ] `app-ios` iOS presenters (`NativeReaderController`, `NativeReaderPresentation`, `NativeSettings`, `NativeJumpBar`, `NativeLoads`…)
+- [ ] `feature/settings/.../ColorPickerDialog.kt` (opened from `NextSettingsScreen`)
+- [ ] `iosApp/Orbin/NativeReader/*` Swift screens, including `NativeSitesSettingsPage.swift`
+- [ ] `app-ios` iOS presenters (`NativeReaderController`, `NativeReaderPresentation`, `NativeSettings`, `NativeJumpBar`, `NativeLoads`, `NativeSites`…) and the `NativeSites*` host test
 - [ ] Settings registries (`NextSettingsRegistry`, `AndroidReaderSettingsRows`, `PlaybackSettingsRows`, `ReaderSettings`)
-- [ ] Your sites on Android (`feature/settings/.../sites/`, including its Hilt ViewModel) and on
-  iOS (`NativeSitesSettingsPage.swift` and the `NativeSites` bridge). The file list is in
+- [ ] Your sites on Android (`feature/settings/.../sites/`, its Hilt ViewModel, and `Route.Sites`)
+  and on iOS (`NativeSitesSettingsPage.swift` and the `NativeSites` bridge). The file list is in
   [redesign-handoff.md](redesign-handoff.md).
 - [ ] The per-screen build flag
+- [ ] `app/src/release/generated/baselineProfiles/` (regenerate after the old screens go)
+- [ ] Reader window chrome still on `#0B1021` in `app/src/main/res/values-night/colors.xml` (splash and the icon tile are already `#0E0B24`)
+- [ ] `docs/assets/orbin-icon-mark.svg` and `orbin-icon-mark-small.svg` once `docs/brand.md` no longer links them
 - [ ] Unused resources, strings and fixtures
-- [ ] Docs describing the old stacks
+- [ ] Docs describing the old stacks (`docs/brand.md`, `docs/design-system/`, `docs/launcher-icons.md`, `docs/audit-2026-11.md`, `ios.md`, this plan)
+
+### Old-design check
+
+`scripts/old_design_references.py` reads `scripts/old_design_allowlist.txt`, one file per line:
+the files that still contain a banned reference. It also reads `scripts/old_ui_import_allowlist.txt`,
+the files outside `ui-next/` and `ui-sync/` that still import those modules (Kotlin, Swift, or a
+Gradle project dependency). A folder does not cover the files inside it. The check fails when a
+file that is not listed contains a reference or an import, and when a listed file no longer
+contains one, so each list can only shrink.
+
+Banned references: the old orange ramp (`#FFF7ED`, `#FFEDD5`, `#FED7AA`, `#FDBA74`, `#FB923C`,
+`#F97316`, `#EA580C`, `#C2410C`, `#9A3412`, `#7C2D12`, `#431407`), including Android
+`0xAARRGGBB` literals and `#RRGGBBAA` (`#FB923CFF`);
+`AccentPalettes`; `Midnight Electric`; `NekoSurf`; `OPTIC-26`; the old mark file names and the
+`>>` chevron path; Hilt; kotlin-inject. kotlin-inject stays banned.
+
+Some listed files stay for attribution rather than because Phase 4 deletes them: `CHANGELOG.md`,
+`Settings.kt` (the cache-size note), the FFmpeg package notes, and `MediaVideo.kt`,
+`VideoServer.kt` and `VideoPlayers.kt`. The upgrade migrations and `PostComment.QUOTE_TEXT` do
+not contain a banned token, so they are not listed. Remove a line once its file no longer
+contains a banned reference.
 
 ## Risks
 

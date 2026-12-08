@@ -16,7 +16,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE_URL = "https://github.com/Defuuls/Orbin"
-HERO_SVG = "docs/assets/orbin-hero-screenshot.svg"
+MARKETING_IMAGES = (
+    "docs/assets/orbin-hero-screenshot.png",
+    "docs/assets/orbin-thread-screenshot.png",
+)
+MARKETING_BUILD = "scripts/marketing/build_marketing.py"
+IMAGE_MARKDOWN = re.compile(r"!\[[^\]]*\]\(([^)\s]+)")
+IMAGE_TAG = re.compile(r"""<img\b[^>]*?\bsrc\s*=\s*(["'])([^"']+)\1""", re.IGNORECASE)
 
 failures: list[str] = []
 notes: list[str] = []
@@ -78,17 +84,6 @@ def check_version_consistency(version_name: str) -> None:
     home = read("docs/wiki/Home.md")
     if codename and f"**v{number} — {codename}**" not in home:
         fail("version", f"docs/wiki/Home.md current-release row is not 'v{number} — {codename}'")
-
-    if not (ROOT / HERO_SVG).exists():
-        fail("version", f"{HERO_SVG} is missing")
-    else:
-        svg = read(HERO_SVG)
-        if f'data-release-version="{version_name}"' not in svg:
-            fail("version", f"{HERO_SVG} data-release-version does not match {version_name}")
-        if codename and f">{number} · {codename}</text>" not in svg:
-            fail("version", f"{HERO_SVG} visible release label is not '{number} · {codename}'")
-        if codename and f"illustration of Orbin {number} {codename} showing" not in svg:
-            fail("version", f"{HERO_SVG} accessibility description does not name {number} {codename}")
 
     changelog = read("CHANGELOG.md")
     if not re.search(rf"^## \[{re.escape(version_name)}\] - \d{{4}}-\d{{2}}-\d{{2}}$", changelog, re.M):
@@ -183,9 +178,84 @@ def check_relative_links() -> None:
                     fail("links", f"{rel}:{number} -> {target} does not exist")
 
 
+def image_refs(text: str) -> list[tuple[int, str]]:
+    """Markdown image destinations and HTML img src values, with their line numbers."""
+    found: list[tuple[int, str]] = []
+    for number, line in enumerate(text.splitlines(), 1):
+        for match in IMAGE_MARKDOWN.finditer(line):
+            found.append((number, match.group(1).split("#", 1)[0].strip()))
+        for match in IMAGE_TAG.finditer(line):
+            found.append((number, match.group(2).split("#", 1)[0].strip()))
+    return found
+
+
+def exact_case_file(base: Path, relative: str) -> bool:
+    """True when `relative` is a file under `base` and every component matches on-disk case."""
+    current = base
+    if not current.is_dir():
+        return False
+    for part in Path(relative).parts:
+        if part in ("", "."):
+            continue
+        if part == "..":
+            current = current.parent
+            continue
+        try:
+            entries = list(current.iterdir())
+        except OSError:
+            return False
+        match = next((entry for entry in entries if entry.name == part), None)
+        if match is None:
+            return False
+        current = match
+    return current.is_file()
+
+
+def image_reference_errors(
+    rel: str,
+    text: str,
+    root: Path,
+    published: dict[str, str] | None = None,
+) -> list[str]:
+    """Image refs that do not name an existing file with the same case.
+
+    `published` maps a reference as written (for example `assets/hero.png` in the
+    site template) to a repo-relative file the site build copies into that place.
+    The map key must match the reference exactly, including case.
+    """
+    base = (root / rel).parent
+    aliases = published or {}
+    problems: list[str] = []
+    for number, target in image_refs(text):
+        if not target or target.startswith(("#", "http://", "https://", "data:", "mailto:")):
+            continue
+        if exact_case_file(base, target):
+            continue
+        alias = aliases.get(target)
+        if alias and exact_case_file(root, alias):
+            continue
+        problems.append(f"{rel}:{number} -> {target} does not resolve to a file")
+    return problems
+
+
+def site_asset_sources() -> dict[str, str]:
+    """`assets/<name>` in site/index.html, copied from docs/assets by build_site.py."""
+    import build_site
+
+    return {f"assets/{path.name}": path.relative_to(ROOT).as_posix() for path in build_site.MARKETING}
+
+
+def check_image_references() -> None:
+    """README and site images must resolve to files, with the path's exact case."""
+    published = site_asset_sources()
+    for rel in ("README.md", "site/index.html"):
+        for problem in image_reference_errors(rel, read(rel), ROOT, published):
+            fail("images", problem)
+
+
 def check_release_tooling() -> None:
     """Keep the manifest-driven cutter honest about every synchronized release artifact."""
-    for required in ("scripts/prepare_release.py", ".github/workflows/cut-release.yml", HERO_SVG):
+    for required in ("scripts/prepare_release.py", ".github/workflows/cut-release.yml"):
         if not (ROOT / required).exists():
             fail("release-tooling", f"{required} is missing; the release cutter is incomplete")
             return
@@ -196,17 +266,32 @@ def check_release_tooling() -> None:
     for expected in ("orbin.versionCode", "orbin.versionName", "gradle.properties", "CHANGELOG.md"):
         if expected not in script:
             fail("release-tooling", f"prepare_release.py never references {expected}")
-    for doc in ("README.md", "docs/wiki/Home.md", HERO_SVG):
+    for doc in ("README.md", "docs/wiki/Home.md"):
         if doc not in script:
             fail("release-tooling", f"prepare_release.py does not update {doc}")
     if "What's new in" not in script:
         fail("release-tooling", "prepare_release.py no longer maintains the README release highlight")
+    site_builder = read("scripts/build_site.py")
+    for image in MARKETING_IMAGES:
+        if not exact_case_file(ROOT, image):
+            fail("release-tooling", f"{image} is missing")
+        if image not in script:
+            fail("release-tooling", f"prepare_release.py does not reference {image}")
+        if Path(image).name not in site_builder:
+            fail("release-tooling", f"build_site.py does not publish {image}")
+    if not exact_case_file(ROOT, MARKETING_BUILD):
+        fail("release-tooling", f"{MARKETING_BUILD} is missing")
+    if (ROOT / "scripts/build_marketing.py").exists():
+        fail("release-tooling", "scripts/build_marketing.py moved to scripts/marketing/build_marketing.py")
 
     workflow = read(".github/workflows/cut-release.yml")
     code = "\n".join(line for line in workflow.splitlines() if not line.lstrip().startswith("#"))
     for expected in ("release/next.toml", "scripts/prepare_release.py", "scripts/validate_repo.py", "release.yml"):
         if expected not in code:
             fail("release-tooling", f"cut-release.yml never references {expected}")
+    for image in MARKETING_IMAGES:
+        if image not in code:
+            fail("release-tooling", f"cut-release.yml never references {image}")
 
     stale = sorted(p.name for p in (ROOT / ".github/workflows").glob("cut-[0-9]*.yml"))
     if stale:
@@ -542,6 +627,7 @@ def main() -> int:
         check_version_consistency(version_name)
     check_changelog_links(tags, args.fix_links)
     check_relative_links()
+    check_image_references()
     check_release_tooling()
     check_emulator_options()
     check_tracked_hygiene()

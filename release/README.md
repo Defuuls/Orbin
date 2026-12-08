@@ -74,15 +74,17 @@ full Orbin release updates these together:
 - `README.md` — current release label and GitHub Release link, plus the one-line
   `**What's new in <number>:**` highlight when the manifest sets `highlight`
 - `docs/wiki/Home.md` — current release row and release date
-- `docs/assets/orbin-hero-screenshot.svg` — the hero's machine-readable release marker, visible
-  version/codename badge, and accessible description
 
-The hero SVG deliberately carries stable `data-release-version` and `id="release-label"` markers so
-the release cutter edits only the release-specific text; the illustrated UI itself remains a normal
-design asset and is not regenerated on every release.
+The README and the website also publish two static Violet marketing images. The cutter checks
+that they exist and does not rewrite them:
 
-The release verifier and `scripts/validate_repo.py` both check that the README, Wiki home, and hero
-SVG agree with `gradle.properties`. A stale version badge therefore blocks release publication
+- `docs/assets/orbin-hero-screenshot.png` — hero for the README and the website
+- `docs/assets/orbin-thread-screenshot.png` — thread image on the website
+
+Regenerate both from the repository root with `python3 scripts/marketing/build_marketing.py`.
+
+The release verifier and `scripts/validate_repo.py` both check that the README and Wiki home
+agree with `gradle.properties`. A stale version badge therefore blocks release publication
 instead of silently shipping mismatched documentation. The same now holds for the README highlight:
 `validate_repo.py` fails when a `What's new in <number>` line names anything but the current
 release, and `prepare_release.py verify` fails when it disagrees with the manifest or lingers after
@@ -109,7 +111,7 @@ pushing a branch, opening a PR, or dispatching a build.
 - **Codenames are never reused across either product line.** The cutter refuses a codename matching
   any existing tag; check `git tag --list` before writing one down.
 - **A multi-word codename is hyphenated in the tag and versionName but displayed with spaces**, so
-  `Sirius B` becomes `v48-Sirius-B` while the README/SVG display `48 — Sirius B` / `48 · Sirius B`.
+  `Sirius B` becomes `v48-Sirius-B` while the README displays `48 — Sirius B`.
 - **The release title is derived from the tag, never typed** — see the "Derive the release name"
   step in [`release.yml`](../.github/workflows/release.yml).
 
