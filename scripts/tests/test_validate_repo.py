@@ -386,6 +386,50 @@ class ValidateRepoTest(unittest.TestCase):
 
         self.assertEqual([], validate_repo.failures)
 
+    MIRROR_FIXTURES = Path(__file__).resolve().parent / "mirror_fixtures"
+    # QA's settings fixtures insert into the root pluginManagement repositories block, which opens on line 7.
+    FIXTURE_MIRROR_ORDER_FAILURE = (
+        "[maven-mirror] settings.gradle.kts:7 lists Maven Central or the plugin portal without the mirror before it"
+    )
+
+    def check_mirror_fixture(self, case: str) -> None:
+        folder = self.MIRROR_FIXTURES / case
+        validate_repo.check_maven_mirror(
+            self.mirror_files(
+                **{
+                    "settings.gradle.kts": (folder / "settings.gradle.kts").read_text(),
+                    "build-logic/settings.gradle.kts": (folder / "build-logic-settings.gradle.kts").read_text(),
+                }
+            )
+        )
+
+    def test_maven_mirror_accepts_raw_strings_char_literals_and_nested_comments(self) -> None:
+        # Triple-quoted literals, braces inside strings and char literals, and nested block comments
+        # are still a specific exclusive filter. QA cases E06, G02, G03, and G06.
+        for case in ("E06", "G02", "G03", "G06"):
+            with self.subTest(case=case):
+                validate_repo.failures.clear()
+                self.check_mirror_fixture(case)
+                self.assertEqual([], validate_repo.failures)
+
+    def test_maven_mirror_rejects_interpolation_and_decoded_star_escapes(self) -> None:
+        # `$all`, `${all}`, and `\u002E\u002A` (which decodes to `.*`) are not specific literals.
+        # QA cases E08, E09, and E12.
+        for case in ("E08", "E09", "E12"):
+            with self.subTest(case=case):
+                validate_repo.failures.clear()
+                self.check_mirror_fixture(case)
+                self.assertEqual([self.FIXTURE_MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_sees_a_portal_past_strings_and_comments(self) -> None:
+        # A `}` inside a raw string, a character literal, or a line comment does not end the
+        # repositories block, and a mirror name inside a raw string is not the mirror. QA cases G01, G04, and G05.
+        for case in ("G01", "G04", "G05"):
+            with self.subTest(case=case):
+                validate_repo.failures.clear()
+                self.check_mirror_fixture(case)
+                self.assertEqual([self.FIXTURE_MIRROR_ORDER_FAILURE], validate_repo.failures)
+
     def test_kotlin_boolean_direct_return_must_not_use_bool_value(self) -> None:
         validate_repo.check_kotlin_boolean_bool_value(
             {
