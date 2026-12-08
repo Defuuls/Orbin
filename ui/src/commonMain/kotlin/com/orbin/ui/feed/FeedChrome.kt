@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -110,8 +110,10 @@ internal fun FeedTopBar(
 }
 
 /**
- * Stand-in for the shared tabs. The selected label is color.text, and the underline is the
- * 2 dp violet icon colour drawn on the label itself so it keeps the label's width.
+ * Stand-in for the shared tabs. Labels are 16 dp apart and the first starts at 16 dp.
+ * Each hit rect has 8 dp of padding on a side and meets the next edge to edge.
+ * A label under 32 dp grows equally on both sides until the hit rect is 48 dp.
+ * The underline is the label width. Swap for OrbinTabs from #1108, which uses this geometry.
  */
 @Composable
 private fun FeedSortTabs(
@@ -129,9 +131,8 @@ private fun FeedSortTabs(
             .testTag(FeedTags.SORT)
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = OrbinMetrics.SCREEN.dp)
+            .padding(horizontal = OrbinMetrics.TIGHT.dp)
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.SCREEN.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FeedSortTab(RECENT, stringResource(Res.string.feed_recent), selected == RECENT) {
@@ -147,7 +148,7 @@ private fun FeedSortTabs(
 }
 
 @Composable
-private fun FeedSortTab(
+internal fun FeedSortTab(
     id: String,
     label: String,
     selected: Boolean,
@@ -156,33 +157,44 @@ private fun FeedSortTab(
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     val underline = scheme.accent.mark
-    Box(
-        Modifier
-            .testTag(FeedTags.tab(id))
-            .height(OrbinMetrics.ICON_BUTTON.dp)
-            .widthIn(min = OrbinMetrics.TOUCH_ANDROID.dp)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .semantics { this.selected = selected }
-            .padding(horizontal = OrbinMetrics.INSET.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(
-            text = label,
-            modifier =
-                Modifier
-                    .drawBehind {
-                        if (!selected) return@drawBehind
-                        val thickness = OrbinMetrics.TAB_INDICATOR.dp.toPx()
-                        drawRect(
-                            color = underline,
-                            topLeft = Offset(0f, size.height - thickness),
-                            size = Size(size.width, thickness),
-                        )
-                    }.padding(bottom = OrbinMetrics.TAB_INDICATOR.dp),
-            style = roles.label.copy(color = if (selected) scheme.text else scheme.muted),
-            maxLines = 1,
-            softWrap = false,
-        )
+    Layout(
+        content = {
+            BasicText(
+                text = label,
+                modifier =
+                    Modifier
+                        .drawBehind {
+                            if (!selected) return@drawBehind
+                            val thickness = OrbinMetrics.TAB_INDICATOR.dp.toPx()
+                            drawRect(
+                                color = underline,
+                                topLeft = Offset(0f, size.height - thickness),
+                                size = Size(size.width, thickness),
+                            )
+                        }.padding(bottom = OrbinMetrics.TAB_INDICATOR.dp),
+                style = roles.label.copy(color = if (selected) scheme.text else scheme.muted),
+                maxLines = 1,
+                softWrap = false,
+            )
+        },
+        modifier =
+            Modifier
+                .testTag(FeedTags.tab(id))
+                .height(OrbinMetrics.ICON_BUTTON.dp)
+                .clickable(role = Role.Tab, onClick = onClick)
+                .semantics { this.selected = selected },
+    ) { measurables, constraints ->
+        val text = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val side = OrbinMetrics.TIGHT.dp.roundToPx()
+        val minHit = OrbinMetrics.TOUCH_ANDROID.dp.roundToPx()
+        val width = maxOf(text.width + side * 2, minHit).coerceIn(constraints.minWidth, constraints.maxWidth)
+        val height =
+            OrbinMetrics.ICON_BUTTON.dp
+                .roundToPx()
+                .coerceIn(constraints.minHeight, constraints.maxHeight)
+        layout(width, height) {
+            text.placeRelative((width - text.width) / 2, (height - text.height) / 2)
+        }
     }
 }
 

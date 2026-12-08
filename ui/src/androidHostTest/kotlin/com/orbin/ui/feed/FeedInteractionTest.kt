@@ -1,6 +1,8 @@
 package com.orbin.ui.feed
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
@@ -10,7 +12,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
@@ -127,23 +128,47 @@ class FeedInteractionTest {
     }
 
     @Test
-    fun theTabStripStartsAtTheScreenMargin() {
+    fun theFirstLabelStartsAtTheScreenMargin() {
         show(FeedLayout.Compact, mutableListOf())
-        val left = composeRule.onNodeWithTag(FeedTags.tab("recent")).getBoundsInRoot().left
-        assert(left >= (OrbinMetrics.SCREEN - 1).dp && left <= (OrbinMetrics.SCREEN + 1).dp) {
-            "tab strip starts at $left"
+        val left = composeRule.onNodeWithText("Recent", useUnmergedTree = true).getBoundsInRoot().left
+        assertNear(left, OrbinMetrics.SCREEN.dp, "first label")
+    }
+
+    @Test
+    fun normalTabLabelsAreSixteenApartAndHitsMeet() {
+        show(FeedLayout.Compact, mutableListOf())
+        val recent = composeRule.onNodeWithText("Recent", useUnmergedTree = true).getBoundsInRoot()
+        val replies = composeRule.onNodeWithText("Most replies", useUnmergedTree = true).getBoundsInRoot()
+        assertNear(replies.left - recent.right, OrbinMetrics.SCREEN.dp, "label gap")
+        val hitRecent = composeRule.onNodeWithTag(FeedTags.tab("recent")).getBoundsInRoot()
+        val hitReplies = composeRule.onNodeWithTag(FeedTags.tab("replies")).getBoundsInRoot()
+        val hitMedia = composeRule.onNodeWithTag(FeedTags.tab("media")).getBoundsInRoot()
+        assertNear(hitReplies.left - hitRecent.right, 0.dp, "hit join")
+        assertNear(hitMedia.left - hitReplies.right, 0.dp, "hit join")
+        listOf(hitRecent, hitReplies, hitMedia).forEach { hit ->
+            assert(hit.right - hit.left >= OrbinMetrics.TOUCH_ANDROID.dp) { "hit was ${hit.right - hit.left}" }
         }
     }
 
     @Test
-    fun eachTabHitWidthIsAtLeastTheTouchTarget() {
-        show(FeedLayout.Compact, mutableListOf())
-        listOf("recent", "replies", "media").forEach { id ->
-            composeRule
-                .onNodeWithTag(FeedTags.tab(id))
-                .performScrollTo()
-                .assertWidthIsAtLeast(OrbinMetrics.TOUCH_ANDROID.dp)
+    fun aShortLabelHitGrowsToTheTouchTarget() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                Row(Modifier.padding(horizontal = OrbinMetrics.TIGHT.dp)) {
+                    FeedSortTab("short", "No", selected = false) {}
+                    FeedSortTab("next", "Recent", selected = false) {}
+                }
+            }
         }
+        val label = composeRule.onNodeWithText("No", useUnmergedTree = true).getBoundsInRoot()
+        val hit = composeRule.onNodeWithTag(FeedTags.tab("short")).getBoundsInRoot()
+        val next = composeRule.onNodeWithTag(FeedTags.tab("next")).getBoundsInRoot()
+        assert(label.right - label.left < OrbinMetrics.BLOCK.dp) { "fixture label was not narrow" }
+        assertNear(hit.right - hit.left, OrbinMetrics.TOUCH_ANDROID.dp, "short hit")
+        assertNear(next.left - hit.right, 0.dp, "short hit join")
+        val extra = ((hit.right - hit.left) - (label.right - label.left)) / 2 - OrbinMetrics.TIGHT.dp
+        val nextLabel = composeRule.onNodeWithText("Recent", useUnmergedTree = true).getBoundsInRoot()
+        assertNear(nextLabel.left - label.right, OrbinMetrics.SCREEN.dp + extra, "grown gap")
     }
 
     @Test
@@ -384,6 +409,15 @@ private fun assertTextInk(pixels: PixelMap) {
     }
     assert(light > 8) { "icon was not color.text" }
     assertEquals(0, violet, "icon used accent.mark")
+}
+
+private fun assertNear(
+    actual: androidx.compose.ui.unit.Dp,
+    expected: androidx.compose.ui.unit.Dp,
+    what: String,
+) {
+    val delta = kotlin.math.abs(actual.value - expected.value)
+    assert(delta <= 1f) { "$what was $actual, expected $expected" }
 }
 
 private fun isViolet(color: androidx.compose.ui.graphics.Color): Boolean =
