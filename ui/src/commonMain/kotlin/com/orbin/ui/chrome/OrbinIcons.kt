@@ -3,6 +3,7 @@
 package com.orbin.ui.chrome
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
@@ -145,6 +146,55 @@ object OrbinIcons {
 
     val Collapse = icon("Collapse") { chevron(left = false) }
 
+    /** Up chevron, the Collapse mark turned upward. */
+    val Previous =
+        icon("Previous") {
+            moveTo(8f, 15f)
+            lineTo(12f, 11f)
+            lineTo(16f, 15f)
+            lineTo(17.4f, 13.6f)
+            lineTo(12f, 8.2f)
+            lineTo(6.6f, 13.6f)
+            close()
+        }
+
+    /**
+     * The share tray: an open box with an arrow leaving through the top.
+     * An arrow leaving the corner of a closed box is the external-link mark, not this one.
+     */
+    val Share =
+        icon("Share") {
+            moveTo(12f, 3f)
+            lineTo(16.5f, 7.5f)
+            lineTo(13.1f, 7.5f)
+            lineTo(13.1f, 14f)
+            lineTo(10.9f, 14f)
+            lineTo(10.9f, 7.5f)
+            lineTo(7.5f, 7.5f)
+            close()
+            moveTo(5f, 10f)
+            lineTo(7f, 10f)
+            lineTo(7f, 18.5f)
+            lineTo(17f, 18.5f)
+            lineTo(17f, 10f)
+            lineTo(19f, 10f)
+            lineTo(19f, 20.5f)
+            lineTo(5f, 20.5f)
+            close()
+        }
+
+    /** Framed picture: a sun and a mountain. The same mark as the Card row in the layout sheet. */
+    val Image =
+        icon("Image", evenOdd = true) {
+            frame(3.5f, 4.5f, 17f, 15f, 1.8f)
+            circle(9f, 9.5f, 1.6f)
+            moveTo(7.4f, 17.6f)
+            lineTo(15.5f, 10.5f)
+            lineTo(18.6f, 15.4f)
+            lineTo(18.6f, 17.6f)
+            close()
+        }
+
     val Check =
         icon("Check") {
             moveTo(5f, 12.5f)
@@ -215,6 +265,7 @@ private fun androidx.compose.ui.graphics.vector.PathBuilder.house() {
 private fun icon(
     name: String,
     size: androidx.compose.ui.unit.Dp = 24.dp,
+    evenOdd: Boolean = false,
     block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit,
 ): ImageVector =
     ImageVector
@@ -225,8 +276,44 @@ private fun icon(
             viewportWidth = 24f,
             viewportHeight = 24f,
         ).apply {
-            path(fill = SolidColor(Color.Black), pathBuilder = block)
+            path(
+                fill = SolidColor(Color.Black),
+                pathFillType = if (evenOdd) PathFillType.EvenOdd else PathFillType.NonZero,
+                pathBuilder = block,
+            )
         }.build()
+
+private fun androidx.compose.ui.graphics.vector.PathBuilder.frame(
+    x: Float,
+    y: Float,
+    width: Float,
+    height: Float,
+    stroke: Float,
+) {
+    moveTo(x, y)
+    lineTo(x + width, y)
+    lineTo(x + width, y + height)
+    lineTo(x, y + height)
+    close()
+    moveTo(x + stroke, y + stroke)
+    lineTo(x + stroke, y + height - stroke)
+    lineTo(x + width - stroke, y + height - stroke)
+    lineTo(x + width - stroke, y + stroke)
+    close()
+}
+
+private fun androidx.compose.ui.graphics.vector.PathBuilder.circle(
+    cx: Float,
+    cy: Float,
+    radius: Float,
+) {
+    moveTo(cx, cy - radius)
+    curveTo(cx + radius * 0.55f, cy - radius, cx + radius, cy - radius * 0.55f, cx + radius, cy)
+    curveTo(cx + radius, cy + radius * 0.55f, cx + radius * 0.55f, cy + radius, cx, cy + radius)
+    curveTo(cx - radius * 0.55f, cy + radius, cx - radius, cy + radius * 0.55f, cx - radius, cy)
+    curveTo(cx - radius, cy - radius * 0.55f, cx - radius * 0.55f, cy - radius, cx, cy - radius)
+    close()
+}
 
 private fun androidx.compose.ui.graphics.vector.PathBuilder.chevron(left: Boolean) {
     if (left) {

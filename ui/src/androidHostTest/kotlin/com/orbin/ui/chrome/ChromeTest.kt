@@ -46,6 +46,13 @@ class ChromeTest {
     val composeRule = createComposeRule()
 
     @Test
+    fun sharedIconsAreNamedPreviousShareAndImage() {
+        assertEquals("Previous", OrbinIcons.Previous.name)
+        assertEquals("Share", OrbinIcons.Share.name)
+        assertEquals("Image", OrbinIcons.Image.name)
+    }
+
+    @Test
     fun iconButtonCarriesItsLabelAndA48Target() {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {

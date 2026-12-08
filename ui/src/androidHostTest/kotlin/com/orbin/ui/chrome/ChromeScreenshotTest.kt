@@ -2,6 +2,7 @@ package com.orbin.ui.chrome
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -88,6 +89,11 @@ private fun ChromeSample() {
             OrbinSheetRow(label = "Dark", selected = true, onClick = {}, icon = OrbinIcons.Layout)
             OrbinSheetRow(label = "Light", selected = false, onClick = {})
             OrbinSheetRow(label = "AMOLED", selected = false, onClick = {}, icon = OrbinIcons.Watch)
+        }
+        Row {
+            OrbinIconButton(icon = OrbinIcons.Previous, label = "Previous", onClick = {})
+            OrbinIconButton(icon = OrbinIcons.Share, label = "Share", onClick = {})
+            OrbinIconButton(icon = OrbinIcons.Image, label = "Image", onClick = {})
         }
         StateIcon(OrbinIcons.HomeEmpty, Modifier.padding(OrbinMetrics.SCREEN.dp))
         OrbinBottomNav(selected = OrbinTab.Home, onSelect = {}, insets = WindowInsets(0.dp))
