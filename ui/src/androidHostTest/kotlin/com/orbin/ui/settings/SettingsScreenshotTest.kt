@@ -55,6 +55,8 @@ class SettingsScreenshotTest {
 
     @Test fun switchLight() = captureSwitches("switch_light", AppearancePreference.Light)
 
+    @Test fun disabledDark() = captureDisabled("disabled_dark")
+
     private fun capture(
         name: String,
         preference: AppearancePreference,
@@ -89,16 +91,36 @@ class SettingsScreenshotTest {
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/settings_$name.png")
     }
+
+    private fun captureDisabled(name: String) {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                Column(Modifier.width(WIDTH.dp)) {
+                    SettingsRows(
+                        switchRow("disabled", on = false, enabled = false),
+                        "Mark read on scroll",
+                        "Turn on browsing history to mark threads read as you scroll.",
+                        { _ -> },
+                        "",
+                        "",
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/settings_$name.png")
+    }
 }
 
 private fun switchRow(
     id: String,
     on: Boolean,
+    enabled: Boolean = true,
 ) = SettingRow(
     id = id,
     section = SettingsSection.APPEARANCE,
     label = SettingsCopy.AMOLED,
-    enabled = true,
+    enabled = enabled,
     value = SettingValue.Switch(on),
 )
 

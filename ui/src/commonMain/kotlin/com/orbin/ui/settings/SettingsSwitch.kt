@@ -77,8 +77,8 @@ fun SettingsSwitch(
 }
 
 /**
- * Settings row. Off dims only the switch. Disabled fades the label and the switch together,
- * which is the state a reader can tell from off.
+ * Settings row. Off dims the label and summary; the switch stays at full contrast.
+ * Disabled fades the label and the switch together, which is the state a reader can tell from off.
  */
 @Composable
 fun SettingsSwitchRow(

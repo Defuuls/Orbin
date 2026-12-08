@@ -1,8 +1,11 @@
 package com.orbin.ui.settings
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -17,12 +20,17 @@ import androidx.compose.ui.unit.dp
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.presentation.settings.SettingPlatform
+import com.orbin.presentation.settings.SettingRow
+import com.orbin.presentation.settings.SettingValue
 import com.orbin.presentation.settings.SettingsCatalog
+import com.orbin.presentation.settings.SettingsCopy
 import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.SettingsPage
+import com.orbin.presentation.settings.SettingsSection
 import com.orbin.presentation.settings.SettingsSnapshot
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.theme.OrbinTheme
+import com.orbin.ui.tokens.AppearancePreference
 import com.orbin.ui.tokens.OrbinMetrics
 import org.junit.Rule
 import org.junit.Test
@@ -83,6 +91,32 @@ class SettingsInteractionTest {
             settingsCopyAlpha(enabled = true, switchOn = false),
             settingsCopyAlpha(enabled = false, switchOn = false),
         )
+    }
+
+    @Test
+    fun anOffRowDimsTheLabelAndSummaryAndLeavesTheSwitch() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                Column(Modifier.width(390.dp)) {
+                    SettingsRows(switchRow("off", on = false), "AMOLED black", "Black ground", { _ -> }, "", "")
+                    SettingsRows(switchRow("on", on = true), "Peek media", "Hold a thumbnail", { _ -> }, "", "")
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        assertEquals(
+            OFF_SWITCH_COPY_ALPHA,
+            composeRule.onNodeWithText("AMOLED black", useUnmergedTree = true).renderedAlpha(),
+        )
+        assertEquals(
+            OFF_SWITCH_COPY_ALPHA,
+            composeRule.onNodeWithText("Black ground", useUnmergedTree = true).renderedAlpha(),
+        )
+        assertEquals(1f, composeRule.onNodeWithText("Peek media", useUnmergedTree = true).renderedAlpha())
+        assertEquals(1f, composeRule.onNodeWithText("Hold a thumbnail", useUnmergedTree = true).renderedAlpha())
+        val switches = composeRule.onAllNodesWithTag(SettingsSwitchTags.SWITCH, useUnmergedTree = true)
+        assertEquals(1f, switches[0].renderedAlpha())
+        assertEquals(1f, switches[1].renderedAlpha())
     }
 
     @Test
@@ -165,6 +199,42 @@ class SettingsInteractionTest {
             }
         }
     }
+}
+
+private fun switchRow(
+    id: String,
+    on: Boolean,
+) = SettingRow(
+    id = id,
+    section = SettingsSection.APPEARANCE,
+    label = SettingsCopy.AMOLED,
+    enabled = true,
+    value = SettingValue.Switch(on),
+)
+
+/** Opacity of the first graphics layer drawn over this node, or 1 when the row does not fade it. */
+private fun androidx.compose.ui.test.SemanticsNodeInteraction.renderedAlpha(): Float {
+    val node = fetchSemanticsNode()
+    var layout: Any? = node.javaClass.getMethod("getLayoutNode\$ui").invoke(node)
+    while (layout != null) {
+        val modifier = layout.javaClass.getMethod("getModifier").invoke(layout) as Modifier
+        val alpha = modifier.graphicsLayerAlpha()
+        if (alpha != null) return alpha
+        layout = layout.javaClass.getMethod("getParent\$ui").invoke(layout)
+    }
+    return 1f
+}
+
+private fun Modifier.graphicsLayerAlpha(): Float? {
+    var found: Float? = null
+    foldIn(Unit) { _, element ->
+        val type = element.javaClass
+        val name = type.name
+        if (name.endsWith("GraphicsLayerElement") || name.endsWith("SimpleGraphicsLayerModifier")) {
+            found = type.getMethod("getAlpha").invoke(element) as Float
+        }
+    }
+    return found
 }
 
 private fun reduce(

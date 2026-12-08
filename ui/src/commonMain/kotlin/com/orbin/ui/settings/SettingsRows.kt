@@ -42,7 +42,7 @@ import com.orbin.ui.tokens.OrbinMetrics
 internal const val SETTINGS_SWITCH = "settings-switch"
 internal const val ROW_TAG = "settings-row"
 
-/** Label, summary, and a leading icon when a switch is off. The switch itself stays at full strength. */
+/** Label and summary when a switch is off. The switch itself stays at full strength. */
 internal const val OFF_SWITCH_COPY_ALPHA = 0.6f
 
 /** Opacity of the copy next to a switch. Disabled is the whole row, and is never the same as off. */
