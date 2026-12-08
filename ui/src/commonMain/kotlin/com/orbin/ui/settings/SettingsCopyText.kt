@@ -14,7 +14,6 @@ import com.orbin.ui.resources.settings_appearance
 import com.orbin.ui.resources.settings_ask_photos
 import com.orbin.ui.resources.settings_auto_scroll
 import com.orbin.ui.resources.settings_autoplay
-import com.orbin.ui.resources.settings_back
 import com.orbin.ui.resources.settings_back_opens_drawer
 import com.orbin.ui.resources.settings_backup
 import com.orbin.ui.resources.settings_backup_exported
@@ -210,6 +209,7 @@ import com.orbin.ui.resources.settings_version
 import com.orbin.ui.resources.settings_video_cache_limit
 import com.orbin.ui.resources.settings_volume_keys
 import com.orbin.ui.resources.settings_your_sites
+import com.orbin.ui.resources.ui_back
 import org.jetbrains.compose.resources.StringResource
 
 /** Reader-facing sentences. Every [SettingsCopy] has one entry. */
@@ -217,7 +217,7 @@ internal object SettingsCopyText {
     private val part0: Map<SettingsCopy, StringResource> =
         mapOf(
             SettingsCopy.TITLE to Res.string.settings_title,
-            SettingsCopy.BACK to Res.string.settings_back,
+            SettingsCopy.BACK to Res.string.ui_back,
             SettingsCopy.SEARCH to Res.string.settings_search,
             SettingsCopy.APPEARANCE to Res.string.settings_appearance,
             SettingsCopy.READING to Res.string.settings_reading,

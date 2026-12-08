@@ -3,6 +3,8 @@ package com.orbin.presentation.settings
 import com.orbin.core.common.result.OrbinResult
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.UpdateStatus
+import com.orbin.domain.repository.SettingsRepository
+import com.orbin.presentation.ScreenFlags
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -128,7 +130,7 @@ internal class SettingsTasks(
             return
         }
         val settings = stores.repository.settings.first()
-        val text = ThemeText.capture(settings, name)
+        val text = ThemeText.capture(settings, name, ScreenFlags.SETTINGS)
         stores.repository.setSavedThemes(ThemeText.withSaved(settings.savedThemes, text, name))
         notice(SettingsCopy.THEME_SAVED)
     }
@@ -139,16 +141,14 @@ internal class SettingsTasks(
             chrome.value.themeName
                 .trim()
                 .ifEmpty { "Theme" }
-        detail(SettingsCopy.SHARE_THEME, ThemeText.capture(settings, name))
+        detail(SettingsCopy.SHARE_THEME, ThemeText.capture(settings, name, ScreenFlags.SETTINGS))
     }
 
     private suspend fun importTheme() {
-        val parsed = ThemeText.parse(chrome.value.importText) ?: return notice(SettingsCopy.THEME_INVALID)
+        val redesign = ScreenFlags.SETTINGS
+        val parsed = ThemeText.parse(chrome.value.importText, redesign) ?: return notice(SettingsCopy.THEME_INVALID)
         val repo = stores.repository
-        repo.setAmoled(parsed.amoled)
-        repo.setAccentTheme(parsed.accent)
-        repo.setCustomColor(parsed.color)
-        repo.setReaderFonts(parsed.fonts)
+        repo.applyImportedTheme(parsed, redesign)
         val settings = repo.settings.first()
         val text = chrome.value.importText.trim()
         repo.setSavedThemes(ThemeText.withSaved(settings.savedThemes, text, parsed.name))
@@ -179,4 +179,17 @@ internal class SettingsTasks(
         }
         return ok
     }
+}
+
+/** Accent and custom colour stay stored while the redesign is on. Old files are still accepted. */
+internal suspend fun SettingsRepository.applyImportedTheme(
+    parsed: ThemeText.Parsed,
+    redesign: Boolean,
+) {
+    setAmoled(parsed.amoled)
+    if (!redesign) {
+        setAccentTheme(parsed.accent)
+        setCustomColor(parsed.color)
+    }
+    setReaderFonts(parsed.fonts)
 }

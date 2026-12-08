@@ -1,6 +1,6 @@
 @file:Suppress("MagicNumber")
 
-package com.orbin.ui.chrome
+package com.orbin.ui.settings
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
  * Original 24-grid icons drawn for this design system. They are not imported from an icon
  * library. [HomeEmpty] is the 28 dp glyph used inside [StateIcon].
  */
-object OrbinIcons {
+internal object SettingsIcons {
     val Back = icon("Back") { chevron(left = true) }
 
     val Refresh =

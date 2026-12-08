@@ -285,7 +285,7 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
    - [x] Roborazzi screenshots in dark, AMOLED, and light, and again at 2× text
    - [x] Both hosts wire the screen behind `ScreenFlags.SETTINGS`, which stays off
    - [x] Clear download history is Android-only until downloads use a shared store
-   - [x] Dynamic color, Accent, and Custom color are not rows. Wallpaper colour, the saved accent, and a custom colour do not replace Violet (`redesignedAccent`)
+   - [x] Dynamic color, Accent, and Custom color are not rows. Wallpaper colour, the saved accent, and a custom colour do not replace Violet. The hosts apply the violet token while the flag is on
    - [x] Settings is a root tab: the 4-tab bottom bar stays, and the root top bar has no Back button. The 48 back icon is for a page inside Settings
 
 9. **Onboarding and first run** (fixes the iOS first run left by #999)

@@ -1,4 +1,4 @@
-package com.orbin.ui.chrome
+package com.orbin.ui.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,7 +25,7 @@ import com.orbin.ui.tokens.OrbinMetrics
  * The icon is drawn in [tint], which defaults to the icon colour.
  */
 @Composable
-fun OrbinIconButton(
+internal fun SettingsIconButton(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,

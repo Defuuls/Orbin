@@ -16,7 +16,6 @@ import com.orbin.presentation.settings.SettingsSnapshot
 import com.orbin.presentation.settings.SiteRow
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.theme.OrbinTheme
-import com.orbin.ui.theme.redesignedAccent
 import com.orbin.ui.tokens.AppearancePreference
 import org.junit.Rule
 import org.junit.Test
@@ -51,16 +50,7 @@ class SettingsScreenshotTest {
     ) {
         val page = previewPage()
         composeRule.setContent {
-            OrbinTheme(
-                preference = preference,
-                textScale = textScale,
-                accent =
-                    redesignedAccent(
-                        page.snapshot.settings.syncDynamicColor,
-                        page.snapshot.settings.accentTheme.name,
-                        page.snapshot.settings.customColorArgb,
-                    ),
-            ) {
+            OrbinTheme(preference = preference, textScale = textScale) {
                 Box(Modifier.size(390.dp, 844.dp)) {
                     SettingsScreen(ScreenState.Content(page), onIntent = {})
                 }

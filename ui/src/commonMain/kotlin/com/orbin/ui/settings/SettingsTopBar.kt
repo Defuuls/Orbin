@@ -1,4 +1,4 @@
-package com.orbin.ui.chrome
+package com.orbin.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,13 +36,13 @@ import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
 /** One icon action in a top bar or its overflow menu. [label] is required. */
-data class BarAction(
+internal data class SettingsBarAction(
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
     val label: String,
     val onClick: () -> Unit,
 )
 
-object ChromeTags {
+internal object SettingsBarTags {
     const val TOP_BAR = "orbin-top-bar"
     const val TITLE = "orbin-top-title"
     const val BOTTOM_NAV = "orbin-bottom-nav"
@@ -61,43 +61,43 @@ object ChromeTags {
  * At most two trailing icon buttons, then an optional overflow menu. No text buttons.
  */
 @Composable
-fun OrbinTopBar(
+internal fun SettingsTopBar(
     title: String,
     modifier: Modifier = Modifier,
-    back: BarAction? = null,
-    actions: List<BarAction> = emptyList(),
-    overflow: List<BarAction> = emptyList(),
+    back: SettingsBarAction? = null,
+    actions: List<SettingsBarAction> = emptyList(),
+    overflow: List<SettingsBarAction> = emptyList(),
     insets: WindowInsets = WindowInsets.statusBars,
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(Res.string.ui_more)
-    Column(modifier.fillMaxWidth().background(scheme.ground).testTag(ChromeTags.TOP_BAR)) {
+    Column(modifier.fillMaxWidth().background(scheme.ground).testTag(SettingsBarTags.TOP_BAR)) {
         Spacer(Modifier.windowInsetsTopHeight(insets))
         Row(
             Modifier.fillMaxWidth().heightIn(min = OrbinMetrics.TOP_BAR.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (back != null) {
-                OrbinIconButton(icon = back.icon, label = back.label, onClick = back.onClick)
+                SettingsIconButton(icon = back.icon, label = back.label, onClick = back.onClick)
             } else {
                 Spacer(Modifier.width(OrbinMetrics.SCREEN.dp))
             }
             BasicText(
                 text = title,
-                modifier = Modifier.weight(1f).testTag(ChromeTags.TITLE),
+                modifier = Modifier.weight(1f).testTag(SettingsBarTags.TITLE),
                 style = roles.header.copy(color = scheme.text),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 softWrap = false,
             )
             actions.take(TRAILING_LIMIT).forEach { action ->
-                OrbinIconButton(icon = action.icon, label = action.label, onClick = action.onClick)
+                SettingsIconButton(icon = action.icon, label = action.label, onClick = action.onClick)
             }
             if (overflow.isNotEmpty()) {
                 Box {
-                    OrbinIconButton(icon = OrbinIcons.Overflow, label = more, onClick = { menu = true })
+                    SettingsIconButton(icon = SettingsIcons.Overflow, label = more, onClick = { menu = true })
                     if (menu) {
                         Popup(alignment = Alignment.TopEnd, onDismissRequest = { menu = false }) {
                             Column(
@@ -128,6 +128,7 @@ fun OrbinTopBar(
 
 /** Default back action. Callers pass their own [onClick]; the label stays "Back". */
 @Composable
-fun backAction(onClick: () -> Unit): BarAction = BarAction(OrbinIcons.Back, stringResource(Res.string.ui_back), onClick)
+internal fun settingsBackAction(onClick: () -> Unit): SettingsBarAction =
+    SettingsBarAction(SettingsIcons.Back, stringResource(Res.string.ui_back), onClick)
 
 private const val TRAILING_LIMIT = 2

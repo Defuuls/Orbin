@@ -37,9 +37,6 @@ import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.SettingsPage
 import com.orbin.presentation.settings.SettingsSection
 import com.orbin.presentation.state.ScreenState
-import com.orbin.ui.chrome.OrbinIcons
-import com.orbin.ui.chrome.OrbinTopBar
-import com.orbin.ui.chrome.backAction
 import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.SkeletonState
 import com.orbin.ui.theme.LocalScheme
@@ -58,9 +55,9 @@ fun SettingsScreen(
 ) {
     val scheme = LocalScheme.current
     Column(modifier.fillMaxSize().background(scheme.ground).testTag(SETTINGS_SCREEN)) {
-        OrbinTopBar(
+        SettingsTopBar(
             title = settingsText(SettingsCopy.TITLE),
-            back = onBack?.let { backAction(it) },
+            back = onBack?.let { settingsBackAction(it) },
         )
         when (state) {
             ScreenState.Loading -> SkeletonState()
@@ -99,7 +96,7 @@ private fun SettingsBody(
         ) {
             val queryState = rememberSyncedField(page.query) { onIntent(SettingsIntent.Query(it)) }
             Image(
-                imageVector = OrbinIcons.Search,
+                imageVector = SettingsIcons.Search,
                 contentDescription = null,
                 modifier = Modifier.size(OrbinMetrics.ICON_SMALL.dp),
                 colorFilter = ColorFilter.tint(scheme.muted),

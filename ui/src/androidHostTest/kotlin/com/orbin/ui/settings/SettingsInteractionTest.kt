@@ -3,7 +3,6 @@ package com.orbin.ui.settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -15,7 +14,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
-import com.orbin.core.model.AccentTheme
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.presentation.settings.SettingPlatform
@@ -24,10 +22,7 @@ import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.SettingsPage
 import com.orbin.presentation.settings.SettingsSnapshot
 import com.orbin.presentation.state.ScreenState
-import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.OrbinTheme
-import com.orbin.ui.theme.redesignedAccent
-import com.orbin.ui.tokens.Accents
 import com.orbin.ui.tokens.OrbinMetrics
 import org.junit.Rule
 import org.junit.Test
@@ -76,40 +71,14 @@ class SettingsInteractionTest {
     }
 
     @Test
-    fun savedColorDoesNotReplaceViolet() {
-        val cases =
-            listOf(
-                AppSettings(syncDynamicColor = true, accentTheme = AccentTheme.ORBIN),
-                AppSettings(syncDynamicColor = true, accentTheme = AccentTheme.TEAL),
-                AppSettings(syncDynamicColor = false, accentTheme = AccentTheme.TEAL, customColorArgb = 0xFF1E88E5),
-                AppSettings(syncDynamicColor = true, customColorArgb = 0xFFFF00AA),
+    fun colorRowsStayOffTheRedesignedScreen() {
+        val snapshot =
+            SettingsSnapshot(
+                settings = AppSettings(syncDynamicColor = true, customColorArgb = 0xFF1E88E5),
+                device = SettingPlatform.ANDROID,
             )
-        cases.forEach { settings ->
-            assertEquals(
-                Accents.Violet,
-                redesignedAccent(
-                    settings.syncDynamicColor,
-                    settings.accentTheme.name,
-                    settings.customColorArgb,
-                ),
-            )
-        }
-        val settings = cases[2]
-        val snapshot = SettingsSnapshot(settings = settings, device = SettingPlatform.ANDROID)
-        var accentId = ""
-        var fill: Color? = null
         composeRule.setContent {
-            OrbinTheme(
-                accent =
-                    redesignedAccent(
-                        snapshot.settings.syncDynamicColor,
-                        snapshot.settings.accentTheme.name,
-                        snapshot.settings.customColorArgb,
-                    ),
-            ) {
-                val accent = LocalScheme.current.accent
-                accentId = accent.id
-                fill = accent.fill
+            OrbinTheme {
                 SettingsScreen(
                     ScreenState.Content(
                         SettingsPage(snapshot = snapshot, rows = SettingsCatalog.rows(snapshot)),
@@ -119,8 +88,6 @@ class SettingsInteractionTest {
             }
         }
         composeRule.waitForIdle()
-        assertEquals(Accents.Violet.id, accentId)
-        assertEquals(Accents.Violet.fill, fill)
         composeRule.onNodeWithText("Dynamic color").assertDoesNotExist()
         composeRule.onNodeWithText("Accent").assertDoesNotExist()
         composeRule.onNodeWithText("Custom color").assertDoesNotExist()

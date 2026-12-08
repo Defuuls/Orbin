@@ -20,17 +20,6 @@ import com.orbin.ui.tokens.combinedTextScale
 import com.orbin.ui.tokens.resolvePaletteMode
 import com.orbin.ui.tokens.schemeFor
 
-/**
- * Violet is the only accent. [dynamicColor], [savedAccent], and [customColor] are the stored
- * wallpaper, accent, and custom-colour preferences. None of them is applied or cleared.
- */
-@Suppress("UNUSED_PARAMETER", "UnusedParameter")
-fun redesignedAccent(
-    dynamicColor: Boolean,
-    savedAccent: String,
-    customColor: Long?,
-): AccentChoice = Accents.Violet
-
 enum class DensityChoice {
     Compact,
     Card,
