@@ -89,8 +89,17 @@ internal fun FirstRunBoardPicker(
                     )
                 is FirstRunBoards.Ready ->
                     if (boards.boards.isEmpty()) {
-                        Column(Modifier.fillMaxWidth()) {
-                            StateIcon(OrbinIcons.Boards)
+                        Column(
+                            Modifier.fillMaxWidth().testTag(FirstRunTags.BOARDS_EMPTY),
+                            horizontalAlignment = Alignment.Start,
+                        ) {
+                            StateIcon(
+                                OrbinIcons.Boards,
+                                Modifier.padding(
+                                    start = OrbinMetrics.SECTION.dp,
+                                    top = OrbinMetrics.SECTION.dp,
+                                ),
+                            )
                             EmptyState(
                                 title = stringResource(Res.string.first_run_no_boards_title),
                                 body = stringResource(Res.string.first_run_no_boards_body),

@@ -37,6 +37,7 @@ import com.orbin.presentation.firstrun.FirstRunStep
 import com.orbin.presentation.firstrun.FirstRunTheme
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.chrome.ChromeTags
+import com.orbin.ui.state.StateTags
 import com.orbin.ui.text.userText
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.OrbinMetrics
@@ -187,8 +188,8 @@ class FirstRunInteractionTest {
         composeRule.onNodeWithText("Couldn't save your theme. Try again.").assertExists()
         composeRule.onNodeWithText("Dark").assertExists()
         val retry = composeRule.onNodeWithTag(FirstRunTags.SAVE_RETRY).getUnclippedBoundsInRoot()
-        assertTrue(retry.width >= OrbinMetrics.TOUCH_ANDROID.dp)
-        assertTrue(retry.height >= OrbinMetrics.TOUCH_ANDROID.dp)
+        assertTrue(retry.right - retry.left >= OrbinMetrics.TOUCH_ANDROID.dp)
+        assertTrue(retry.bottom - retry.top >= OrbinMetrics.TOUCH_ANDROID.dp)
         composeRule.onNodeWithTag(FirstRunTags.SAVE_RETRY).performClick()
         assertEquals(FirstRunIntent.RetrySave, intents.single())
     }
@@ -219,6 +220,26 @@ class FirstRunInteractionTest {
         val adult = composeRule.onNodeWithTag(FirstRunTags.ADULT, useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue(adult.top < description.bottom, "Adult tag dropped below the description")
         assertTrue(adult.left > description.left, "Adult tag did not follow the description")
+    }
+
+    @Test
+    fun emptyBoardsIconSharesTheTitleStart() {
+        show(emptyBoardList(), {})
+        val icon = composeRule.onNodeWithTag(StateTags.ICON).getUnclippedBoundsInRoot()
+        val title = composeRule.onNodeWithText("No boards to follow").getUnclippedBoundsInRoot()
+        val column = composeRule.onNodeWithTag(FirstRunTags.BOARDS_EMPTY).getUnclippedBoundsInRoot()
+        assertEquals(title.left, icon.left)
+        assertEquals(column.top + OrbinMetrics.SECTION.dp, icon.top)
+    }
+
+    @Test
+    fun emptyBoardsIconSharesTheTitleStartInRtl() {
+        show(emptyBoardList(), {}, LayoutDirection.Rtl)
+        val icon = composeRule.onNodeWithTag(StateTags.ICON).getUnclippedBoundsInRoot()
+        val title = composeRule.onNodeWithText("No boards to follow").getUnclippedBoundsInRoot()
+        val column = composeRule.onNodeWithTag(FirstRunTags.BOARDS_EMPTY).getUnclippedBoundsInRoot()
+        assertEquals(title.right, icon.right)
+        assertEquals(column.top + OrbinMetrics.SECTION.dp, icon.top)
     }
 
     @Test
@@ -264,6 +285,9 @@ class FirstRunInteractionTest {
         }
     }
 }
+
+private fun emptyBoardList() =
+    ScreenState.Content(sample(FirstRunStep.Boards).copy(boards = FirstRunBoards.Ready(emptyList())))
 
 private fun sample(step: FirstRunStep) =
     FirstRun(

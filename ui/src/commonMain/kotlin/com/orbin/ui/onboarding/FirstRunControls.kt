@@ -56,6 +56,7 @@ internal object FirstRunTags {
 
     const val SAVE_RETRY = "first-run-save-retry"
     const val SAVE_DISMISS = "first-run-save-dismiss"
+    const val BOARDS_EMPTY = "first-run-boards-empty"
 }
 
 @Composable
