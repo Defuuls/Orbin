@@ -17,16 +17,16 @@ import javax.inject.Singleton
 
 /**
  * Loopback byte stream and on-disk video cache for one process.
- * Players open 127.0.0.1. Origin bytes are fetched with the app's video client.
+ * Players open 127.0.0.1. Origin bytes are fetched with the app's video HTTP stack.
  */
 @Singleton
 class VideoServer internal constructor(
-    cacheDirProvider: () -> File,
-    client: OkHttpClient,
+    cacheFolder: () -> File,
+    originCalls: OkHttpClient,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val disk = VideoDisk(cacheDirProvider)
-    private val catalog = VideoCatalog(disk, client, ::maxCacheBytes, clock)
+    private val disk = VideoDisk(cacheFolder)
+    private val catalog = VideoCatalog(disk, originCalls, ::maxCacheBytes, clock)
     private val token = newToken()
     private val streams =
         object : LoopbackStreams {
@@ -38,10 +38,10 @@ class VideoServer internal constructor(
     @Inject
     constructor(
         @ApplicationContext context: Context,
-        @VideoOkHttp client: OkHttpClient,
+        @VideoOkHttp originCalls: OkHttpClient,
     ) : this(
-        cacheDirProvider = { File(context.cacheDir, CACHE_DIRECTORY).apply { mkdirs() } },
-        client = client,
+        cacheFolder = { File(context.cacheDir, CACHE_DIRECTORY).apply { mkdirs() } },
+        originCalls = originCalls,
     )
 
     init {
@@ -135,7 +135,7 @@ class VideoServer internal constructor(
     private fun loopback(url: String): String = "http://127.0.0.1:${host.port}/$token/${videoStreamId(url)}"
 
     private companion object {
-        const val CACHE_DIRECTORY = "orbin_video_cache"
+        const val CACHE_DIRECTORY = "loopback-video"
         const val POLL_MS = 20L
         const val TOKEN_BYTES = 16
 

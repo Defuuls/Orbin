@@ -16,7 +16,7 @@ internal const val MAX_WAITING_PREFETCHES = 6
  */
 internal class VideoCatalog(
     private val disk: VideoDisk,
-    private val client: okhttp3.OkHttpClient,
+    private val originCalls: okhttp3.OkHttpClient,
     private val ceiling: () -> Long,
     private val clock: () -> Long,
 ) : LoopbackStreams {
@@ -196,7 +196,7 @@ internal class VideoCatalog(
                 id = id,
                 disk = disk,
                 extension = ext,
-                client = client,
+                originCalls = originCalls,
                 ceilingBytes = ceiling,
                 clock = clock,
             ) { onSession(url) }

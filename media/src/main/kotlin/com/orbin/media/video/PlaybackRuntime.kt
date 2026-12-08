@@ -7,6 +7,7 @@ package com.orbin.media.video
  * window moves the playback to Playing. Once **Couldn't play** is on screen, a late frame
  * does not clear it. Only Retry does, and it asks for one fresh request.
  */
+@Suppress("TooManyFunctions")
 internal class PlaybackRuntime(
     initialMuted: Boolean,
     private val schedule: (Long, () -> Unit) -> (() -> Unit),
@@ -27,6 +28,7 @@ internal class PlaybackRuntime(
     var rememberedMs: Long = 0
     var playerHeld: Boolean = false
     var requestGeneration: Int = 0
+    var loadingIndicator: Boolean = false
     var playingBeforeScrub: Boolean = false
     var scrubbing: Boolean = false
 
@@ -34,6 +36,7 @@ internal class PlaybackRuntime(
     private val seenOwners = HashSet<Any>()
     private var obtainCount: Int = 0
     private var cancelOpening: (() -> Unit)? = null
+    private var cancelIndicator: (() -> Unit)? = null
     private var cancelStall: (() -> Unit)? = null
     private var cancelGrace: (() -> Unit)? = null
     private var stallArmed: Boolean = false
@@ -104,8 +107,7 @@ internal class PlaybackRuntime(
     fun playerRefused() {
         if (playerHeld || phase == Phase.COULDNT_PLAY) return
         phase = Phase.WAITING
-        cancelOpening?.invoke()
-        cancelOpening = null
+        cancelOpeningClocks()
     }
 
     fun firstFrame() {
@@ -113,8 +115,8 @@ internal class PlaybackRuntime(
         hasFirstFrame = true
         failed = false
         message = null
-        cancelOpening?.invoke()
-        cancelOpening = null
+        loadingIndicator = false
+        cancelOpeningClocks()
         cancelStall?.invoke()
         cancelStall = null
         stallArmed = false
@@ -146,9 +148,9 @@ internal class PlaybackRuntime(
         message = PlaybackBudgets.COULDNT_PLAY
         phase = Phase.COULDNT_PLAY
         playerHeld = false
-        cancelOpening?.invoke()
+        loadingIndicator = false
+        cancelOpeningClocks()
         cancelStall?.invoke()
-        cancelOpening = null
         cancelStall = null
     }
 
@@ -163,7 +165,7 @@ internal class PlaybackRuntime(
         stallArmed = true
         cancelStall?.invoke()
         cancelStall =
-            schedule(PlaybackBudgets.STALL_TIMEOUT_MS) {
+            schedule(PlaybackBudgets.stallTimeout) {
                 if (stallArmed && hasFirstFrame && phase == Phase.BUFFERING) showCouldntPlay()
             }
     }
@@ -265,21 +267,35 @@ internal class PlaybackRuntime(
     fun interested(): Boolean = interests.isNotEmpty()
 
     private fun armOpening() {
-        cancelOpening?.invoke()
+        cancelOpeningClocks()
         if (hasFirstFrame) return
+        loadingIndicator = false
+        cancelIndicator =
+            schedule(PlaybackBudgets.loadingIndicatorDelay) {
+                if (!hasFirstFrame && (phase == Phase.OPENING || phase == Phase.BUFFERING)) {
+                    loadingIndicator = true
+                }
+            }
         cancelOpening =
-            schedule(PlaybackBudgets.FIRST_FRAME_TIMEOUT_MS) {
+            schedule(PlaybackBudgets.firstFrameTimeout) {
                 if (!hasFirstFrame && (phase == Phase.OPENING || phase == Phase.BUFFERING)) {
                     showCouldntPlay()
                 }
             }
     }
 
+    private fun cancelOpeningClocks() {
+        cancelIndicator?.invoke()
+        cancelOpening?.invoke()
+        cancelIndicator = null
+        cancelOpening = null
+    }
+
     private fun destroy() {
         phase = Phase.DESTROYED
         playerHeld = false
         interests.clear()
-        cancelOpening?.invoke()
+        cancelOpeningClocks()
         cancelStall?.invoke()
         cancelGrace?.invoke()
     }

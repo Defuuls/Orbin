@@ -48,7 +48,7 @@ internal class TransferSession(
     val id: String,
     private val disk: VideoDisk,
     private val extension: String,
-    private val client: OkHttpClient,
+    private val originCalls: OkHttpClient,
     private val ceilingBytes: () -> Long,
     private val clock: () -> Long,
     private val onUpdate: () -> Unit,
@@ -210,7 +210,7 @@ internal class TransferSession(
     private fun fetchForwardOnce(startedAt: Long): Attempt {
         val offset = lock.withLock { prefix }
         val request = rangeRequest(offset)
-        val call = client.newCall(request)
+        val call = originCalls.newCall(request)
         track(call)
         val headersArrived = java.util.concurrent.CountDownLatch(1)
         val watchdog =
@@ -368,7 +368,7 @@ internal class TransferSession(
     }
 
     private fun runSide(position: Long) {
-        val call = client.newCall(rangeRequest(position))
+        val call = originCalls.newCall(rangeRequest(position))
         track(call)
         try {
             call.execute().use { response ->

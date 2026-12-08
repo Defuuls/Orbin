@@ -73,7 +73,7 @@ class PlaybackFailureSpecTest {
         val video = MediaVideo.obtain("https://cdn.example/stalled.mp4")
         video.want(context, owner = "viewer")
         val failedPlayer = video.currentPlayer
-        clock.advance(PlaybackBudgets.FIRST_FRAME_TIMEOUT_MS)
+        clock.advance(PlaybackBudgets.firstFrameTimeout)
 
         assertThat(video.readerMessage.value).isEqualTo(PlaybackBudgets.COULDNT_PLAY)
         assertThat(video.failed.value).isTrue()
@@ -145,49 +145,100 @@ class PlaybackFailureSpecTest {
     }
 
     @Test
-    fun spec41_and_spec53_firstFrameTimeoutFromOpeningNotWhileWaiting() {
+    fun spec41_indicatorAt300msAndCouldntPlayAt3s() {
+        assertThat(PlaybackBudgets.loadingIndicatorDelay).isEqualTo(300L)
+        assertThat(PlaybackBudgets.firstFrameTimeout).isEqualTo(3_000L)
         val video = MediaVideo.obtain("https://cdn.example/opening.mp4")
         video.want(context, owner = "viewer")
-        clock.advance(PlaybackBudgets.FIRST_FRAME_TIMEOUT_MS)
 
+        clock.advance(299)
+        assertThat(video.loadingIndicator.value).isFalse()
+        assertThat(video.readerMessage.value).isNull()
+
+        clock.advance(1)
+        assertThat(video.loadingIndicator.value).isTrue()
+        assertThat(video.failed.value).isFalse()
+        assertThat(video.readerMessage.value).isNull()
+
+        clock.advance(2_699)
+        assertThat(video.readerMessage.value).isNull()
+        assertThat(video.failed.value).isFalse()
+
+        clock.advance(1)
         assertThat(video.readerMessage.value).isEqualTo(PlaybackBudgets.COULDNT_PLAY)
         assertThat(freshRequests.get()).isEqualTo(0)
+    }
 
-        repeat(PlaybackBudgets.POOL_CEILING) { index ->
+    @Test
+    fun spec53_openingFailsAt3sAndWaitingDoesNotStartTheClock() {
+        assertThat(PlaybackBudgets.firstFrameTimeout).isEqualTo(3_000L)
+        val opening = MediaVideo.obtain("https://cdn.example/stays-opening.mp4")
+        opening.want(context, owner = "viewer")
+        clock.advance(2_999)
+        assertThat(opening.readerMessage.value).isNull()
+        clock.advance(1)
+        assertThat(opening.readerMessage.value).isEqualTo(PlaybackBudgets.COULDNT_PLAY)
+
+        repeat(PlaybackBudgets.POOL_CEILING) {
             VideoPlayers.acquire(
                 context,
                 VideoPlayers.defaultMediaSourceFactory(context),
-                priority = 1f,
+                priority = interestRank(audible = false, shownFraction = 1f),
                 muted = true,
                 onEvicted = {},
             )
         }
         val waiting = MediaVideo.obtain("https://cdn.example/waiting.mp4")
         waiting.want(context, owner = "queued", shownFraction = 1f)
-        clock.advance(PlaybackBudgets.FIRST_FRAME_TIMEOUT_MS * 4)
-
+        clock.advance(3_000)
+        assertThat(waiting.loadingIndicator.value).isFalse()
         assertThat(waiting.readerMessage.value).isNull()
         assertThat(waiting.failed.value).isFalse()
         assertThat(waiting.currentPlayer).isNull()
     }
 
     @Test
-    fun spec42_stallTimeoutRunsOnlyAfterTheFirstFrame() {
+    fun spec42_stallTimeoutIs5sAndOnlyAfterTheFirstFrame() {
+        assertThat(PlaybackBudgets.stallTimeout).isEqualTo(5_000L)
         val video = MediaVideo.obtain("https://cdn.example/stall.mp4")
         video.want(context, owner = "viewer")
         video.noteBytesStopped()
-        clock.advance(PlaybackBudgets.FIRST_FRAME_TIMEOUT_MS - 1)
-
+        clock.advance(2_999)
         assertThat(video.readerMessage.value).isNull()
 
         video.noteFirstFrame()
         video.noteBytesStopped()
-        clock.advance(PlaybackBudgets.STALL_TIMEOUT_MS - 1)
+        clock.advance(4_999)
         assertThat(video.readerMessage.value).isNull()
         clock.advance(1)
 
         assertThat(video.readerMessage.value).isEqualTo(PlaybackBudgets.COULDNT_PLAY)
         assertThat(freshRequests.get()).isEqualTo(0)
+    }
+
+    @Test
+    fun takeoverTieNearTieAndAudibleAgainstSilent() {
+        val tied = holdSilent(shown = 0.5f, count = PlaybackBudgets.POOL_CEILING)
+        assertThat(request(interestRank(audible = false, shownFraction = 0.5f))).isNull()
+        assertThat(tied.map { it.evicted }).containsExactly(false, false, false, false)
+        tied.forEach { it.lease.release() }
+
+        val near = holdSilent(shown = 0.5f, count = 1) + holdSilent(shown = 0.9f, count = 3)
+        assertThat(request(0.51f)).isNull()
+        assertThat(near.map { it.evicted }).doesNotContain(true)
+        near.forEach { it.lease.release() }
+
+        val wide = holdSilent(shown = 0.1f, count = 1) + holdSilent(shown = 0.2f, count = 3)
+        assertThat(request(interestRank(audible = false, shownFraction = 1f))).isNull()
+        assertThat(wide.map { it.evicted }).doesNotContain(true)
+        wide.forEach { it.lease.release() }
+
+        val silent = holdSilent(shown = 1f, count = PlaybackBudgets.POOL_CEILING)
+        val taken = request(interestRank(audible = true, shownFraction = 0f))
+        assertThat(taken).isNotNull()
+        assertThat(silent.count { it.evicted }).isEqualTo(1)
+        taken?.release()
+        silent.forEach { if (!it.evicted) it.lease.release() }
     }
 
     @Test
@@ -223,6 +274,39 @@ class PlaybackFailureSpecTest {
         assertThat(elapsedMs).isLessThan(200L)
         assertThat(VideoPlayers.heldCount()).isEqualTo(0)
         assertThat(PlaybackBudgets.POOL_CEILING).isEqualTo(4)
+    }
+
+    private fun holdSilent(
+        shown: Float,
+        count: Int,
+    ): List<HeldLease> =
+        List(count) {
+            val held = HeldLease()
+            held.lease =
+                checkNotNull(
+                    VideoPlayers.acquire(
+                        context,
+                        VideoPlayers.defaultMediaSourceFactory(context),
+                        priority = interestRank(audible = false, shownFraction = shown),
+                        muted = true,
+                        onEvicted = { held.evicted = true },
+                    ),
+                )
+            held
+        }
+
+    private fun request(priority: Float): VideoLease? =
+        VideoPlayers.acquire(
+            context,
+            VideoPlayers.defaultMediaSourceFactory(context),
+            priority = priority,
+            muted = true,
+            onEvicted = {},
+        )
+
+    private class HeldLease {
+        lateinit var lease: VideoLease
+        var evicted: Boolean = false
     }
 }
 

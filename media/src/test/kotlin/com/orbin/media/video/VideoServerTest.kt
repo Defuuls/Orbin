@@ -35,8 +35,8 @@ class VideoServerTest {
         cacheDir = tempFolder.newFolder("video_cache")
         server =
             VideoServer(
-                cacheDirProvider = { cacheDir },
-                client = OkHttpClient.Builder().proxy(Proxy.NO_PROXY).build(),
+                cacheFolder = { cacheDir },
+                originCalls = OkHttpClient.Builder().proxy(Proxy.NO_PROXY).build(),
             )
     }
 
@@ -283,8 +283,8 @@ class VideoServerTest {
             val url = upstream.url("/same.webm").toString()
             val other =
                 VideoServer(
-                    cacheDirProvider = { tempFolder.newFolder("other_cache") },
-                    client = OkHttpClient.Builder().proxy(Proxy.NO_PROXY).build(),
+                    cacheFolder = { tempFolder.newFolder("other_cache") },
+                    originCalls = OkHttpClient.Builder().proxy(Proxy.NO_PROXY).build(),
                 )
             try {
                 val first = URL(server.source(url)).path.trimStart('/').split('/')

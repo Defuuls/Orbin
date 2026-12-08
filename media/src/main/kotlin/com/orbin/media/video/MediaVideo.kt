@@ -54,6 +54,7 @@ class MediaVideo private constructor(
     private val scrubFlow = MutableStateFlow<Long?>(null)
     private val playerFlow = MutableStateFlow<Player?>(null)
     private val messageFlow = MutableStateFlow<String?>(null)
+    private val loadingFlow = MutableStateFlow(false)
 
     var muted: Boolean
         get() = runtime.muted
@@ -85,6 +86,7 @@ class MediaVideo private constructor(
     val scrubPositionMs: StateFlow<Long?> = scrubFlow
     val player: StateFlow<Player?> = playerFlow
     val readerMessage: StateFlow<String?> = messageFlow
+    val loadingIndicator: StateFlow<Boolean> = loadingFlow
     val currentPlayer: Player? get() = lease?.player
     val priority: Float get() = runtime.rank()
     val requestGeneration: Int get() = runtime.requestGeneration
@@ -272,6 +274,7 @@ class MediaVideo private constructor(
         scrubFlow.value = runtime.scrubMs
         playerFlow.value = lease?.player
         messageFlow.value = runtime.message
+        loadingFlow.value = runtime.loadingIndicator
     }
 
     companion object {

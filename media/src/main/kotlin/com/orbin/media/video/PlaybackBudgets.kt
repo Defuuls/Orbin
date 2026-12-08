@@ -3,24 +3,31 @@ package com.orbin.media.video
 import com.orbin.ui.tokens.OrbinMotion
 
 /** Reader-visible copy. Timeouts and the handoff grace are named so tests can pin them. */
+@Suppress("MayBeConst")
 internal object PlaybackBudgets {
     const val COULDNT_PLAY = "Couldn't play"
     const val VIDEO_UNAVAILABLE = "Video unavailable"
     const val RATE_LIMITED = "Video rate limited. Try again later."
 
-    /** Derived from the 300 ms swipe-to-first-frame budget. Not a ten-second watchdog. */
-    const val FIRST_FRAME_TIMEOUT_MS = 300L
+    /**
+     * Display only. The swipe budget: a loading indicator may appear once opening has lasted
+     * this long. It does not fail playback.
+     */
+    val loadingIndicatorDelay = 300L
 
-    /** Stall after the first frame. QA sets the production value; tests drive a clock. */
-    const val STALL_TIMEOUT_MS = 2_000L
+    /** Couldn't play, measured from entering Opening and kept running through Buffering. */
+    val firstFrameTimeout = 3_000L
 
-    /** A wanted player is taken only when the new request is clearly more important. */
-    const val CLEAR_IMPORTANCE_MARGIN = 0.25f
+    /** Couldn't play after the first frame, measured from the last byte. */
+    val stallTimeout = 5_000L
 
     const val POOL_CEILING = 4
 
-    /** Audible interest outranks any silent fraction. */
-    const val AUDIBLE_RANK = 2f
+    /**
+     * A silent surface contributes only its on-screen fraction, and the spec bounds that
+     * fraction to 0..1. Heard interest is stored strictly above this ceiling.
+     */
+    const val SILENT_FRACTION_CEILING = 1f
 
     /**
      * The handoff grace is at least the viewer open token.
@@ -29,10 +36,19 @@ internal object PlaybackBudgets {
     fun handoffGraceMs(): Long = OrbinMotion.viewerOpen.toLong()
 }
 
+/**
+ * Silent rank is the on-screen fraction, at most [PlaybackBudgets.SILENT_FRACTION_CEILING].
+ * Heard rank sits a full fraction-span above that ceiling, so every heard request outranks
+ * every silent one. A larger fraction inside one class is not a higher class.
+ */
 internal fun interestRank(
     audible: Boolean,
     shownFraction: Float,
 ): Float {
-    val fraction = shownFraction.coerceIn(0f, 1f)
-    return if (audible) PlaybackBudgets.AUDIBLE_RANK + fraction else fraction
+    val fraction = shownFraction.coerceIn(0f, PlaybackBudgets.SILENT_FRACTION_CEILING)
+    val ceiling = PlaybackBudgets.SILENT_FRACTION_CEILING
+    return if (audible) ceiling + ceiling + fraction else fraction
 }
+
+/** Heard interest is strictly above every silent fraction. */
+internal fun priorityMayBeHeard(priority: Float): Boolean = priority > PlaybackBudgets.SILENT_FRACTION_CEILING

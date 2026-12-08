@@ -86,7 +86,7 @@ internal class LoopbackHost(
                     connections.decrementAndGet()
                     runCatching { socket.close() }
                 }
-            }, "orbin-video-client").apply { isDaemon = true }.start()
+            }, "orbin-loopback-connection").apply { isDaemon = true }.start()
         }
     }
 

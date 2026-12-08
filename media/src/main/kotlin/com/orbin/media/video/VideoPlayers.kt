@@ -147,17 +147,34 @@ object VideoPlayers {
         }
     }
 
+    /**
+     * Who gives up a slot when none are free.
+     *
+     * Importance has two classes, taken from the spec and nothing else. A surface that may be
+     * heard outranks every silent surface. A silent surface contributes only how much of it is
+     * on screen. That fraction orders holders inside one class, so the least important of a tie
+     * can be named, and any one of a tie may be the one taken. It does not let one holder take
+     * another that a surface still wants: a nearer fraction is still the same kind of interest.
+     * A wanted player is taken only when the request may be heard and the holder may not.
+     * A player nobody wants may be taken by any request, including one that is less important.
+     */
     private fun victimFor(priority: Float): VideoLease? {
         val unwanted = leases.filter { !it.wanted }
-        if (unwanted.isNotEmpty()) return unwanted.minBy { it.priority }
-        val least = leases.minOfOrNull { it.priority } ?: return null
-        val tied = leases.filter { it.priority == least }
-        val candidate = tied.first()
-        if (!candidate.wanted) return candidate
-        val gap = priority - candidate.priority
-        if (gap < PlaybackBudgets.CLEAR_IMPORTANCE_MARGIN) return null
-        return candidate
+        if (unwanted.isNotEmpty()) return leastOf(unwanted)
+        val least = leastOf(leases) ?: return null
+        if (!wantedYieldsTo(priority, least.priority)) return null
+        return least
     }
+
+    private fun leastOf(candidates: List<VideoLease>): VideoLease? {
+        val lowest = candidates.minOfOrNull { it.priority } ?: return null
+        return candidates.first { it.priority == lowest }
+    }
+
+    private fun wantedYieldsTo(
+        request: Float,
+        holder: Float,
+    ): Boolean = priorityMayBeHeard(request) && !priorityMayBeHeard(holder)
 
     private fun enqueueRelease(player: ExoPlayer) {
         releaseLock.withLock {
