@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -80,6 +81,7 @@ import com.orbin.uinext.components.mediaPlaybackSpeed
 import com.orbin.uinext.tokens.OrbinType
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /**
@@ -131,6 +133,7 @@ fun VideoPlayer(
                 EntryPointAccessors.fromApplication(appContext, VideoMediaEntryPoint::class.java).videoServer()
             }.getOrNull()
         }
+    val retryScope = rememberCoroutineScope()
     var isMuted by rememberSaveable(url, muted) { mutableStateOf(muted) }
     LaunchedEffect(muted) { isMuted = muted }
     var isBuffering by remember { mutableStateOf(false) }
@@ -643,9 +646,13 @@ fun VideoPlayer(
                             label = stringResource(R.string.media_retry),
                             accent = true,
                             onClick = {
-                                if (isRateLimited) RetryAfterTracker.clear()
-                                autoRetries = 0
-                                loadAttempt++
+                                retryScope.launch {
+                                    if (isRateLimited) RetryAfterTracker.clear()
+                                    autoRetries = 0
+                                    val remote = url.startsWith("https://") || url.startsWith("http://")
+                                    if (remote) videoServer?.retry(url)
+                                    loadAttempt++
+                                }
                             },
                         )
                     }

@@ -6,6 +6,13 @@ import kotlin.test.assertTrue
 
 class WebMNavigationPolicyTest {
     @Test
+    fun `acceptance 32 a file outside the staged folder does not load`() {
+        val staged = "file:///private/app/Orbin/MediaExport/uuid/orbin-player.html"
+        assertTrue(shouldAllowWebMNavigation(staged, staged))
+        assertFalse(shouldAllowWebMNavigation("file:///tmp/other.webm", staged))
+    }
+
+    @Test
     fun ownedPlaybackAllowsOnlyTheExactGeneratedDocument() {
         val document = "file:///private/app/Orbin/MediaExport/uuid/orbin-player.html"
         assertTrue(shouldAllowWebMNavigation(document, document))
