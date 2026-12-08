@@ -76,7 +76,7 @@ private fun InlineLine(
     val text =
         buildAnnotatedString {
             val ink = LineInk(scheme.text, scheme.positive, scheme.muted, scheme.accentText)
-            line.forEach { run -> appendRun(post, run, ink, onIntent) }
+            line.forEach { run -> appendRun(post, run, ink, scheme.live, onIntent) }
         }
     val described =
         if (dead.isEmpty()) {
@@ -98,6 +98,7 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendRun(
     post: ThreadPost,
     run: ThreadRun,
     ink: LineInk,
+    cyan: Color,
     onIntent: (ThreadIntent) -> Unit,
 ) {
     when (run) {
@@ -106,7 +107,7 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendRun(
         is ThreadRun.Quote -> appendQuote(run, ink.accent, ink.muted, onIntent)
         is ThreadRun.Web ->
             withLink(
-                LinkAnnotation.Clickable("web-${run.url}", TextLinkStyles(SpanStyle(color = ink.accent))) {
+                LinkAnnotation.Clickable("web-${run.url}", TextLinkStyles(SpanStyle(color = cyan))) {
                     onIntent(ThreadIntent.OpenLink(run.url))
                 },
             ) { append(run.label) }

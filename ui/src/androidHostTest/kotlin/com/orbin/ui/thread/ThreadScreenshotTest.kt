@@ -110,6 +110,9 @@ private fun fixture(): ThreadContent =
                             ThreadRun.Quote(postId = 1, label = ">>1", reachable = true),
                             ThreadRun.Break,
                             ThreadRun.Words("> greentext stays green", ThreadStyle.Green),
+                            ThreadRun.Break,
+                            ThreadRun.Words("See ", ThreadStyle.Plain),
+                            ThreadRun.Web(url = "https://example.test/kettles", label = "https://example.test/kettles"),
                         ),
                     plain = ">>1 greentext",
                     media = listOf(media(index = 1, spoiler = true)),
@@ -145,6 +148,7 @@ private fun deep(): ThreadContent =
                 reply(id = 1, depth = 0, fresh = false, text = "Opening.", opening = true),
                 reply(id = 2, depth = 1, fresh = false, text = "Level one."),
                 reply(id = 3, depth = 2, fresh = false, text = "Level two."),
+                reply(id = 4, depth = 3, fresh = false, text = "Level three."),
                 reply(id = 5, depth = 4, fresh = false, text = "Level four."),
                 reply(id = 20, depth = 20, fresh = false, text = "Level twenty.", parentId = 19),
             ),
@@ -204,7 +208,7 @@ private const val SCREEN = 390
 /** Own window so the depth-20 chain, including its last row, is fully on screen at 2×. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "en-rUS-w320dp-h1600dp-mdpi")
+@Config(sdk = [35], qualifiers = "en-rUS-w320dp-h2000dp-mdpi")
 class ThreadDepthScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()

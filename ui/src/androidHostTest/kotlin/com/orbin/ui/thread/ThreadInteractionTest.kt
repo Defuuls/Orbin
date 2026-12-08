@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -55,7 +56,11 @@ class ThreadInteractionTest {
         composeRule.onNodeWithTag(ThreadTags.rail(2)).assertLeftPositionInRootIsEqualTo(16.dp)
         composeRule.onNodeWithTag(ThreadTags.fresh(2)).assertWidthIsEqualTo(2.dp)
         composeRule.onNodeWithTag(ThreadTags.quote(2, 1)).performClick()
-        composeRule.onNodeWithTag(ThreadTags.JUMP_NEXT).assertHeightIsAtLeast(48.dp).performClick()
+        composeRule
+            .onNodeWithTag(ThreadTags.JUMP_NEXT)
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
+            .performClick()
         composeRule.onNodeWithTag(ThreadTags.JUMP_PREVIOUS).performClick()
         composeRule.onNodeWithTag(ThreadTags.action(2, ThreadAction.Collapse.name)).performClick()
         composeRule.onNodeWithTag(ThreadTags.media(1, 0)).performClick()

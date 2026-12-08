@@ -72,6 +72,7 @@ kotlin {
             api(libs.lifecycle.viewmodel.savedstate)
             api(libs.androidx.navigationevent)
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.datetime)
             implementation(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {

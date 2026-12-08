@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -433,8 +434,8 @@ class ThreadViewModelTest {
             assertEquals(1, posts.first { it.id == 3L }.depth)
             assertTrue(posts.first { it.id == 1L }.originalPoster)
             assertTrue(posts.first { it.id == 1L }.opening)
-            assertEquals("1970-01-01 00:00", formatLibraryTime(0, 0))
-            assertEquals("1970-01-01 05:00", formatLibraryTime(0, 5 * 60 * 60 * 1000))
+            assertEquals("1970-01-01 00:00", formatLibraryTime(0, TimeZone.UTC))
+            assertEquals("1970-01-01 05:00", formatLibraryTime(0, TimeZone.of("UTC+05:00")))
         }
 
     @Test
