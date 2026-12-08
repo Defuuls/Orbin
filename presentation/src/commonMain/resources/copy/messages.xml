@@ -24,6 +24,8 @@
     <message id="error_unrecognized_link_title">Can't open this link</message>
     <message id="error_unrecognized_link_detail">Orbin doesn't recognize this link.</message>
     <message id="empty_no_sites">No sites to read yet.</message>
+    <message id="empty_no_boards">No boards to show</message>
+    <message id="empty_no_threads">This board has no threads.</message>
     <message id="thread_anonymous">Anonymous</message>
     <message id="thread_empty">This thread has no posts.</message>
     <message id="thread_reply_missing">That reply is not in this thread.</message>

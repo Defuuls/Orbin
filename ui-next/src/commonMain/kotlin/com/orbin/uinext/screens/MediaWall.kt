@@ -304,7 +304,7 @@ internal fun SweepBar(
                     .fillMaxWidth(fraction)
                     .height(6.dp)
                     .clip(barShape)
-                    .background(next.accent),
+                    .background(next.accentMark),
         )
     }
 }

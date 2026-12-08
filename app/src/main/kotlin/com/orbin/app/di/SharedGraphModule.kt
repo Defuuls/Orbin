@@ -199,3 +199,9 @@ internal fun rememberThreadHostBindings(): ThreadHostBindings {
         )
     }
 }
+
+@dagger.hilt.EntryPoint
+@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
+interface ScreenGraphPoint {
+    fun sharedGraph(): SharedGraph
+}

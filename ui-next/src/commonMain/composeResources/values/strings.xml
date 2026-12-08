@@ -122,7 +122,7 @@
     <string name="next_onboarding_catalog">Imageboard catalog</string>
 
     <!-- What's New -->
-    <string name="next_whats_new_title">What\'s new in %1$s</string>
+    <string name="next_whats_new_title">What's new in %1$s</string>
     <string name="next_whats_new_done">Done</string>
     <!-- Continuous settings sections -->
     <string name="reader_settings_section_theme">Theme</string>

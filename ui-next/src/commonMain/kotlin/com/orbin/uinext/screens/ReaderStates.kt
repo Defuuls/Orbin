@@ -113,7 +113,7 @@ fun ReaderRefreshProgress(
                 Modifier
                     .testTag(ReaderStateTags.PROGRESS)
                     .fillMaxSize()
-                    .background(colors.accent)
+                    .background(colors.accentMark)
                     .semantics {
                         contentDescription = label
                         progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate

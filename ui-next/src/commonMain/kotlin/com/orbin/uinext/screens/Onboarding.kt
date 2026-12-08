@@ -334,7 +334,7 @@ private fun SiteSelector(
                             .weight(1f)
                             .heightIn(min = MIN_TOUCH_TARGET)
                             .clip(shape)
-                            .background(if (isSelected) reader.accent else Color.Transparent)
+                            .background(if (isSelected) reader.accentFill else Color.Transparent)
                             .semantics { this.selected = isSelected }
                             .nextClickable(
                                 enabled = enabled,

@@ -27,12 +27,15 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -200,6 +203,11 @@ fun BoardGalleryScreen(
                                 selected = site.id == providerId,
                                 onClick = { viewModel.selectSite(site.id) },
                                 label = { Text(site.label) },
+                                colors =
+                                    FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    ),
                             )
                         }
                     }
@@ -234,7 +242,14 @@ fun BoardGalleryScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             if (uiState is HomeUiState.Error) {
-                                Button(onClick = viewModel::load) {
+                                Button(
+                                    onClick = viewModel::load,
+                                    colors =
+                                        ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        ),
+                                ) {
                                     Text("Retry")
                                 }
                             }
@@ -317,6 +332,12 @@ fun BoardGalleryScreen(
                                         onCheckedChange = { checked ->
                                             viewModel.setFollowed(board.id.value, checked, providerId)
                                         },
+                                        colors =
+                                            SwitchDefaults.colors(
+                                                checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+                                                checkedThumbColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                checkedIconColor = MaterialTheme.colorScheme.primaryContainer,
+                                            ),
                                         modifier =
                                             Modifier.semantics {
                                                 contentDescription = "Follow /${board.id.value}/"

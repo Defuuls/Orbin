@@ -241,7 +241,7 @@ fun InlineAction(
                             if (!filled) {
                                 Color.Transparent
                             } else if (enabled) {
-                                next.accent
+                                next.accentFill
                             } else {
                                 next.raised
                             },

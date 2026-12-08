@@ -168,6 +168,7 @@ class SettingsIndexTest {
                 "Green",
                 "Emerald",
                 "Teal",
+                "Orange",
             ).inOrder()
         assertThat(allRows().map { it.id }).doesNotContain("colorTheme")
         assertThat(allRows().map { it.id }).doesNotContain("color_theme")

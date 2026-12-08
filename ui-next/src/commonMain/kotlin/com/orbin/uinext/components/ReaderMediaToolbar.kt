@@ -46,7 +46,7 @@ object ReaderMediaToolbarTags {
 
 /**
  * Compact media chrome with safe insets, an explicit Close action and persistent download.
- * NekoSurf's gradient overlay and rounded action island, with scalable Orbin controls.
+ * Gradient overlay and rounded action island, with scalable Orbin controls.
  */
 @Composable
 fun ReaderMediaToolbar(
