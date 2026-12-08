@@ -40,7 +40,6 @@ import com.orbin.ui.resources.boards_search
 import com.orbin.ui.resources.boards_site_failed
 import com.orbin.ui.resources.boards_title
 import com.orbin.ui.state.EmptyState
-import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.SkeletonState
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
@@ -65,14 +64,16 @@ fun BoardsContent(
         when (state) {
             ScreenState.Loading -> SkeletonState()
             is ScreenState.Empty ->
-                EmptyState(
+                MarkedStatus(
                     title = state.reason.asString(),
                     body = stringResource(Res.string.boards_empty_body),
+                    mark = LocalMark.Boards,
                 )
             is ScreenState.Failed ->
-                ErrorState(
+                MarkedStatus(
                     title = state.error.title.asString(),
                     body = state.error.detail.asString(),
+                    mark = LocalMark.Offline,
                     onRetry = { onIntent(BoardsIntent.Retry) },
                 )
             is ScreenState.Content -> BoardSections(state, onIntent)
@@ -188,9 +189,10 @@ private fun SiteFailure(
     detail: String,
     onRetry: () -> Unit,
 ) {
-    ErrorState(
+    MarkedStatus(
         title = stringResource(Res.string.boards_site_failed, site),
         body = detail,
+        mark = LocalMark.Offline,
         onRetry = onRetry,
         modifier = Modifier.testTag(BoardTags.RETRY),
     )

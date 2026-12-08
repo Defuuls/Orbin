@@ -1,5 +1,6 @@
 package com.orbin.ui.catalog
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -27,6 +28,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -37,6 +42,8 @@ import com.orbin.core.model.CatalogSort
 import com.orbin.presentation.catalog.CatalogData
 import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.boards.LocalMark
+import com.orbin.ui.boards.MarkedStatus
 import com.orbin.ui.copy.asString
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.boards_open_browser
@@ -66,8 +73,6 @@ import com.orbin.ui.resources.catalog_threads
 import com.orbin.ui.resources.catalog_threads_joiner
 import com.orbin.ui.resources.catalog_unstar
 import com.orbin.ui.resources.empty_no_threads
-import com.orbin.ui.state.EmptyState
-import com.orbin.ui.state.ErrorState
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.touchTarget
@@ -118,14 +123,16 @@ fun CatalogContent(
             when (state) {
                 ScreenState.Loading -> CatalogSkeleton(Modifier.weight(1f))
                 is ScreenState.Empty ->
-                    EmptyState(
+                    MarkedStatus(
                         title = stringResource(Res.string.catalog_empty_title),
                         body = stringResource(Res.string.empty_no_threads),
+                        mark = LocalMark.Boards,
                     )
                 is ScreenState.Failed ->
-                    ErrorState(
+                    MarkedStatus(
                         title = state.error.title.asString(),
                         body = state.error.detail.asString(),
+                        mark = LocalMark.Offline,
                         onRetry = { onIntent(CatalogIntent.Retry) },
                     )
                 is ScreenState.Content ->
@@ -221,21 +228,20 @@ private fun SortTabs(
     data: CatalogData,
     onIntent: (CatalogIntent) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().height(CatalogMetrics.tabHit.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier
-                .weight(1f)
-                .horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            data.sorts.forEach { sort ->
-                val label = sort.readerLabel()
-                SortTab(label, data.sort == sort, CatalogTags.tab(sort.name)) {
-                    onIntent(CatalogIntent.SetSort(sort))
-                }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(CatalogMetrics.tabHit.dp)
+            .horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        data.sorts.forEach { sort ->
+            val label = sort.readerLabel()
+            SortTab(label, data.sort == sort, CatalogTags.tab(sort.name)) {
+                onIntent(CatalogIntent.SetSort(sort))
             }
         }
-        SortControl { onIntent(CatalogIntent.ToggleSort) }
+        SortButton { onIntent(CatalogIntent.ToggleSort) }
     }
 }
 
@@ -367,26 +373,45 @@ private fun AboutSheet(
 }
 
 @Composable
-private fun SortControl(onClick: () -> Unit) {
-    val scheme = LocalScheme.current
+private fun SortButton(onClick: () -> Unit) {
     val label = stringResource(Res.string.catalog_sort)
-    Row(
+    Box(
         Modifier
-            .height(CatalogMetrics.tabHit.dp)
+            .size(OrbinMetrics.ICON_BUTTON.dp)
             .touchTarget()
             .testTag(CatalogTags.SORT)
             .semantics { contentDescription = label }
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = CatalogMetrics.headerGap.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(CatalogMetrics.badgeInset.dp),
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        BasicText(label, style = LocalTextRoles.current.label.copy(color = scheme.text))
-        Box(Modifier.size(OrbinMetrics.ICON.dp), contentAlignment = Alignment.Center) {
-            BasicText("↕", style = LocalTextRoles.current.label.copy(color = scheme.accentText))
+        SortGlyph(LocalScheme.current.text)
+    }
+}
+
+@Composable
+private fun SortGlyph(color: Color) {
+    Canvas(Modifier.size(OrbinMetrics.ICON_DEFAULT.dp)) {
+        val radius = CornerRadius(size.minDimension * SORT_CORNER)
+        listOf(SORT_WIDE to SORT_TOP, SORT_MID_W to SORT_MID, SORT_NARROW to SORT_LOW).forEach { (width, top) ->
+            drawRoundRect(
+                color,
+                topLeft = Offset(size.width * SORT_INSET, size.height * top),
+                size = Size(size.width * width, size.height * SORT_THICK),
+                cornerRadius = radius,
+            )
         }
     }
 }
+
+private const val SORT_CORNER = 0.08f
+private const val SORT_INSET = 0.16f
+private const val SORT_WIDE = 0.68f
+private const val SORT_MID_W = 0.5f
+private const val SORT_NARROW = 0.32f
+private const val SORT_TOP = 0.22f
+private const val SORT_MID = 0.45f
+private const val SORT_LOW = 0.68f
+private const val SORT_THICK = 0.1f
 
 @Composable
 private fun CatalogSearch(

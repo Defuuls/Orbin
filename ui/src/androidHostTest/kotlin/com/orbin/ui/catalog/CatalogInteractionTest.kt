@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -108,6 +109,28 @@ class CatalogInteractionTest {
     }
 
     @Test
+    fun everySortTabIsLaidOut() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                CatalogContent("/wsg/", ScreenState.Content(sample()), onIntent = {})
+            }
+        }
+        listOf(
+            CatalogSort.BUMP_ORDER,
+            CatalogSort.REPLY_COUNT,
+            CatalogSort.IMAGE_COUNT,
+            CatalogSort.CREATION_DATE,
+        ).forEach { sort ->
+            val bounds =
+                composeRule
+                    .onNodeWithTag(CatalogTags.tab(sort.name), useUnmergedTree = true)
+                    .getUnclippedBoundsInRoot()
+            assertTrue((bounds.right - bounds.left).value > 0f, sort.name)
+        }
+        composeRule.onNodeWithContentDescription("Sort").assertExists()
+    }
+
+    @Test
     fun spoilerDoesNotFetchUntilTheReaderRevealsIt() {
         var fetches by mutableIntStateOf(0)
         composeRule.setContent {
@@ -122,7 +145,7 @@ class CatalogInteractionTest {
         }
         composeRule.waitForIdle()
         assertEquals(0, fetches)
-        composeRule.onNodeWithTag(MediaTags.SPOILER).performClick()
+        composeRule.onNodeWithTag(MediaTags.SPOILER, useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         assertEquals(
             1,
