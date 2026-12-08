@@ -2,7 +2,6 @@ package com.orbin.ui.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -138,16 +137,20 @@ private fun SettingsBody(
                         .semantics { contentDescription = query },
                 decorator =
                     TextFieldDecorator { inner ->
-                        Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) {
-                            if (queryState.text.isEmpty()) {
-                                BasicText(
-                                    query,
-                                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
-                                    style = roles.body.copy(color = scheme.muted),
-                                )
-                            }
-                            inner()
-                        }
+                        SettingsFieldText(
+                            placeholder =
+                                if (queryState.text.isEmpty()) {
+                                    {
+                                        BasicText(
+                                            query,
+                                            modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                                            style = roles.body.copy(color = scheme.muted),
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                        ) { inner() }
                     },
             )
         }

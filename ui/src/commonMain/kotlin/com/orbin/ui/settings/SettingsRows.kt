@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -43,6 +44,26 @@ import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
 
 internal const val SETTINGS_SWITCH = "settings-switch"
+internal const val SETTINGS_FIELD = "settings-field"
+internal const val SETTINGS_FIELD_TEXT = "settings-field-text"
+
+/** Centres the field text in the control. The inner box fills the width and only as much height as the text. */
+@Composable
+internal fun SettingsFieldText(
+    placeholder: (@Composable () -> Unit)? = null,
+    inner: @Composable () -> Unit,
+) {
+    Box(Modifier.fillMaxWidth().testTag(SETTINGS_FIELD), contentAlignment = Alignment.CenterStart) {
+        Box(
+            Modifier.fillMaxWidth().wrapContentHeight().testTag(SETTINGS_FIELD_TEXT),
+            propagateMinConstraints = true,
+        ) {
+            placeholder?.invoke()
+            inner()
+        }
+    }
+}
+
 internal const val ROW_TAG = "settings-row"
 
 /** Label and summary when a switch is off. The switch itself stays at full strength. */
@@ -226,10 +247,7 @@ internal fun DraftField(
                     .fillMaxWidth()
                     .heightIn(min = OrbinMetrics.SETTINGS_SEARCH.dp)
                     .padding(top = OrbinMetrics.EDGE.dp),
-            decorator =
-                TextFieldDecorator { inner ->
-                    Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) { inner() }
-                },
+            decorator = TextFieldDecorator { inner -> SettingsFieldText { inner() } },
         )
     }
 }
