@@ -30,6 +30,7 @@ import com.orbin.ui.resources.ui_empty_body
 import com.orbin.ui.resources.ui_empty_title
 import com.orbin.ui.resources.ui_error_body
 import com.orbin.ui.scrim.CaptionScrim
+import com.orbin.ui.settings.SettingsSwitchRow
 import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.SkeletonState
@@ -257,6 +258,9 @@ private fun StatesColumn() {
         SkeletonState()
         EmptyState(stringResource(Res.string.ui_empty_title), stringResource(Res.string.ui_empty_body))
         ErrorState(stringResource(Res.string.ui_error_body), onRetry = {}, focused = true)
+        SettingsSwitchRow(label = "Show previews", checked = false, onCheckedChange = {})
+        SettingsSwitchRow(label = "Show previews", checked = true, onCheckedChange = {})
+        SettingsSwitchRow(label = "Show previews", checked = false, onCheckedChange = {}, enabled = false)
     }
 }
 

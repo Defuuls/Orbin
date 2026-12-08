@@ -1,24 +1,26 @@
 # Orbin design system
 
-This is the design system for the shared `:ui` module. Android, iPhone, and iPad draw it with the same Compose code. Spacing, corner radius, and the type scale live in one file, [OrbinMetrics.kt](../../ui/src/commonMain/kotlin/com/orbin/ui/tokens/OrbinMetrics.kt), so a later 4-pt pass can change the numbers without editing components. Color lives in [OrbinPalette.kt](../../ui/src/commonMain/kotlin/com/orbin/ui/tokens/OrbinPalette.kt). Motion lives in [OrbinMotion.kt](../../ui/src/commonMain/kotlin/com/orbin/ui/tokens/OrbinMotion.kt).
+This is the design system for the shared `:ui` module. Android, iPhone, and iPad draw it with the same Compose code. Spacing, corner radius, type, and control sizes live in one file, [OrbinMetrics.kt](../../ui/src/commonMain/kotlin/com/orbin/ui/tokens/OrbinMetrics.kt). Color lives in [OrbinPalette.kt](../../ui/src/commonMain/kotlin/com/orbin/ui/tokens/OrbinPalette.kt). Motion lives in [OrbinMotion.kt](../../ui/src/commonMain/kotlin/com/orbin/ui/tokens/OrbinMotion.kt).
 
 Dark is the reference theme. The app follows the system setting unless the reader overrides it. Wallpaper color is not used. AMOLED is an explicit choice, not the system dark theme.
 
+Spacing is a 4 dp grid. The type scale is not: each role has the size and line height below, and the line height stays at least 1.2 times the size. Strokes, the pill, the 1.5 dp rings, the 22 dp switch thumb, and the 3 dp thumb inset are not spacing steps.
+
 ## Color
 
-Eight-digit values are Android `#AARRGGBB`. `color.scrim` is black at 86% opacity so a caption stays readable on bright media.
+Eight-digit values are Android `#AARRGGBB`. `color.scrim` is black at 86% opacity so a caption stays readable on bright media. Switch colours are opaque. They do not carry an alpha.
 
 | Token | Light | Dark | AMOLED | Use |
 | --- | --- | --- | --- | --- |
 | `color.ground` | `#F7F6FC` | `#0E0B24` | `#000000` | Page ground |
 | `color.surface` | `#EEECF8` | `#16123A` | `#0C0A1A` | List and reply ground |
-| `color.raised` | `#FFFFFF` | `#1E1850` | `#15122B` | Cards and controls. Depth is a lighter surface, never a shadow |
+| `color.raised` | `#FFFFFF` | `#1E1850` | `#15122B` | Cards, controls, and skeletons. Depth is a lighter surface, never a shadow |
 | `color.text` | `#15122B` | `#F3F1FF` | `#F3F1FF` | Primary text |
-| `color.muted` | `#5A5478` | `#B9B3D9` | `#B9B3D9` | Secondary text, counts, timestamps |
+| `color.muted` | `#5A5478` | `#B9B3D9` | `#B9B3D9` | Secondary text, counts, timestamps, and the reply rail |
 | `color.accentText` | `#6B28D0` | `#A78BFA` | `#A78BFA` | Violet used as text |
-| `color.accentFill` | `#7C3AED` | `#7C3AED` | `#7C3AED` | Button fill |
-| `color.accentOnFill` | `#FFFFFF` | `#FFFFFF` | `#FFFFFF` | Text on a filled button |
-| `color.accentMark` | `#8B5CF6` | `#8B5CF6` | `#8B5CF6` | Icons, focus ring, and the violet end of the gradient only |
+| `color.accentFill` | `#7C3AED` | `#7C3AED` | `#7C3AED` | Button fill and the on-switch track |
+| `color.accentOnFill` | `#FFFFFF` | `#FFFFFF` | `#FFFFFF` | Text on a filled button, and the on-switch thumb |
+| `color.accentMark` | `#8B5CF6` | `#8B5CF6` | `#8B5CF6` | Icons, the focus ring, and the violet end of the gradient |
 | `color.live` | `#0E7490` | `#22D3EE` | `#22D3EE` | Live, active, and new |
 | `color.danger` | `#9F1239` | `#FECDD3` | `#FECDD3` | Errors |
 | `color.caution` | `#854D0E` | `#FDE68A` | `#FDE68A` | Warnings |
@@ -27,14 +29,19 @@ Eight-digit values are Android `#AARRGGBB`. `color.scrim` is black at 86% opacit
 | `color.scrim` | `#DB000000` | `#DB000000` | `#DB000000` | Caption band over media |
 | `color.hairline` | `#D9D4EE` | `#3A3468` | `#2A2448` | Thin dividers |
 | `color.immersive` | `#000000` | `#000000` | `#000000` | Immersive scroll and the media viewer, in every theme |
+| `color.switchOffThumb` | `#8F89AD` | `#B9B3D9` | `#B9B3D9` | Dimmed thumb of an off switch |
+| `color.switchOffTrack` | `#FFFFFF` | `#262432` | `#262432` | Flat track of an off switch |
+| `color.switchOffRing` | `#726B90` | `#7A73AE` | `#7A73AE` | 1.5 dp ring on the off track |
 
-An accent override replaces only the violet roles (`color.accentText`, `color.accentFill`, `color.accentOnFill`, `color.accentMark`). `color.live`, `color.danger`, `color.caution`, and `color.positive` do not change with the accent. Violet is the only built-in accent. The theme still accepts another accent value when one is added later.
+Violet is the only accent. `color.live`, `color.danger`, `color.caution`, and `color.positive` do not change with it.
 
-The violet-to-live gradient is used only on the active tab, the focus ring, and the immersive progress bar. Glow is that ring. AMOLED draws it as a thin edge. There are no shadows.
+An off switch uses the three `color.switchOff*` colours as they are written: no translucency. The on switch is unchanged: `color.accentFill` track, `color.accentOnFill` thumb, no ring. Only the switch takes the off colours. The row label stays at full strength. A disabled control fades the whole row, label and switch, to 38% opacity, so a reader can tell it from off.
+
+The violet-to-live gradient is the active tab and the immersive progress bar. The focus ring is a 1.5 dp stroke in `color.accentMark` on every theme. There are no shadows.
 
 ## Contrast
 
-Body text is at least 4.5:1 on every surface it is drawn on, including each depth tint and each built-in accent. `color.accentMark` is not body text; icons and the focus ring meet 3:1.
+Body text is at least 4.5:1 on every surface it is drawn on. `color.accentMark` and the off-switch chrome are not body text; icons, the focus ring, and the off switch meet 3:1.
 
 | Foreground | Background | Minimum ratio |
 | --- | --- | --- |
@@ -60,46 +67,113 @@ Body text is at least 4.5:1 on every surface it is drawn on, including each dept
 
 Latin text uses the bundled Inter variable font, weight axis only, with its SIL Open Font License in the module. CJK and emoji use the platform fonts. Noto is not bundled.
 
-Seven roles share a 4-pt scale from 12 to 28. Sizes and line heights are both on that grid. The scale follows the system font size (Dynamic Type on iOS, font scale on Android) and an in-app multiplier on top of it. Counts and timestamps use tabular figures.
+Seven roles. Sizes and line heights follow this table, not a 4 pt grid. Each line height is at least 1.2 times the size. The scale follows the system font size (Dynamic Type on iOS, font scale on Android) and an in-app multiplier on top of it. Counts and timestamps use tabular figures. SPOILER adds 0.4 tracking. Uppercase section headers add 0.6.
 
 | Token | Size | Line height | Weight | Use |
 | --- | --- | --- | --- | --- |
-| `type.caption` | 12sp | 16sp | 400 | Badges |
+| `type.caption` | 11sp | 14sp | 700 | Badges and SPOILER |
 | `type.meta` | 12sp | 16sp | 500 | Secondary lines |
-| `type.label` | 16sp | 20sp | 500 | Buttons and names |
-| `type.body` | 16sp | 24sp | 400 | Reply body |
-| `type.title` | 20sp | 28sp | 600 | Post titles |
-| `type.headline` | 24sp | 32sp | 700 | State titles |
-| `type.display` | 28sp | 36sp | 700 | Largest display step |
+| `type.label` | 13sp | 16sp | 600 | Buttons, chips, and rows |
+| `type.body` | 14sp | 20sp | 400 | Reply body |
+| `type.title` | 15sp | 20sp | 600 | Post titles |
+| `type.header` | 17sp | 22sp | 700 | Top bar, state, and dialog titles |
+| `type.display` | 22sp | 28sp | 700 | Largest display step |
+
+OP and NEW are the only weights outside 400–700. Both are 11/14 at 800, with 0.4 tracking.
+
+| Token | Size | Line height | Weight | Tracking | Use |
+| --- | --- | --- | --- | --- | --- |
+| `type.opLabel` | 11sp | 14sp | 800 | 0.4 | OP label |
+| `type.newLabel` | 11sp | 14sp | 800 | 0.4 | NEW reply label |
 
 ## Shape
 
+`shape.listThumb` is the 4 dp corner on the 64 dp list thumbnail and its spoiler cover. Grid and filmstrip tiles stay at 8 dp.
+
 | Token | Value | Use |
 | --- | --- | --- |
-| `shape.thumbnail` | 8dp | Media thumbnails |
-| `shape.control` | 16dp | Buttons and badges |
-| `shape.card` | 20dp | Cards |
-| `shape.sheet` | 28dp | Sheets |
+| `shape.badge` | 4dp | Media badges, zoom chip, tags |
+| `shape.listThumb` | 4dp | List thumbnail and spoiler cover |
+| `shape.thumbnail` | 8dp | Grid tile, filmstrip tile, toast, leading icon |
+| `shape.sheet` | 12dp | Sheets and dialogs |
+| `shape.card` | 12dp | Choice cards. Same radius as `shape.sheet` |
+| `shape.control` | pill | Buttons, chips, search fields, the new-count pill, switch track |
 
 ## Spacing and density
 
-Compact is the default. A phone shows about seven threads: a 64dp thumbnail, tight vertical padding, and a hairline between rows. Card density is defined so a card layout can be offered later. Every value below is a multiple of 4 except `size.touchIos` (the platform minimum) and `size.divider` (a hairline stroke).
+Compact is the default. A phone list row is at least 80 dp: a 64 dp thumbnail, 8 dp vertical padding, and 16 dp horizontal padding. The thumbnail-to-text gap is 12 dp. Card density is defined so a card layout can be offered later. `LIST_THUMB_SIZE` is the only definition of the 64 dp list thumbnail; compact density reads it.
+
+The 4 dp grid covers the spacing and layout sizes below. It does not cover type. Named exceptions, each pinned to its value: `size.focusRing` and `size.switchOffRing` (1.5 dp), `size.switchThumb` (22 dp), `size.switchInset` (3 dp), and the system insets (`size.topInsetIos` 54, `size.bottomInsetIos` 34, `size.topInsetAndroid` 32, `size.bottomInsetAndroid` 24). `size.touchIos` is the platform minimum and `size.divider` is a hairline.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `space.edge` | 4dp | Tight inset and the new-reply edge |
-| `space.tight` | 8dp | Compact vertical padding and reply indent |
-| `space.inset` | 12dp | Compact horizontal padding |
+| `space.zero` | 0dp | Empty step |
+| `space.edge` | 4dp | Tight inset |
+| `space.tight` | 8dp | Compact vertical padding |
+| `space.inset` | 12dp | Thumbnail-to-text gap and reply indent |
 | `space.screen` | 16dp | Screen and card padding |
 | `space.section` | 24dp | Space around an empty or error state |
+| `space.block` | 32dp | Large inset |
 | `size.compactThumbnail` | 64dp | List thumbnail. Fixed before the image loads |
 | `size.cardThumbnail` | 96dp | Card density thumbnail |
-| `size.focusRing` | 8dp | Focus ring on light and dark |
-| `size.focusEdge` | 4dp | Focus ring on AMOLED |
+| `size.threadOpThumbnail` | 72dp | Opening-post thumbnail |
+| `size.filmstrip` | 40dp | Viewer filmstrip tile |
+| `size.leadingIcon` | 32dp | Board and settings leading tile |
+| `size.rowListMin` | 80dp | Feed list row |
+| `size.rowSettingsMin` | 52dp | Settings row |
+| `size.rowGenericMin` | 48dp | Boards, library, and sheet rows |
+| `size.topBar` | 48dp | Top bar |
+| `size.tabs` | 40dp | Sort tabs |
+| `size.bottomNav` | 56dp | Bottom nav, plus the bottom inset |
+| `size.buttonPrimary` | 40dp | Filled button |
+| `size.buttonOutlined` | 36dp | Outlined button |
+| `size.pillNew` | 36dp | New-count pill. Hit area extends to 48 dp |
+| `size.chip` | 32dp | Filter and layout chips |
+| `size.field` | 44dp | Search and address fields |
+| `size.settingsSearch` | 40dp | Settings search field |
+| `size.switchTrackWidth` | 48dp | Switch track width |
+| `size.switchTrackHeight` | 28dp | Switch track height |
+| `size.switchThumb` | 22dp | Switch thumb |
+| `size.switchInset` | 3dp | Thumb inset from the track |
+| `size.switchOffRing` | 1.5dp | Off-switch ring |
+| `size.toast` | 48dp | Toast |
+| `size.viewerActionWidth` | 72dp | Viewer action width |
+| `size.viewerActionHeight` | 52dp | Viewer action height |
+| `size.videoPlay` | 56dp | Round play and pause |
+| `size.stateIcon` | 56dp | Empty and error icon circle |
+| `size.focusRing` | 1.5dp | Focused field ring, every theme |
+| `size.topInsetIos` | 54dp | Mockup status bar and Dynamic Island area |
+| `size.bottomInsetIos` | 34dp | Mockup home indicator area |
+| `size.topInsetAndroid` | 32dp | Mockup status bar area |
+| `size.bottomInsetAndroid` | 24dp | Mockup gesture bar area |
 | `size.touchAndroid` | 48dp | Minimum touch target on Android |
 | `size.touchIos` | 44dp | Minimum touch target on iOS |
 | `size.divider` | 1dp | Hairline between rows |
-| `size.icon` | 16dp | Icon drawing size inside the larger target |
+| `size.icon` | 16dp | Extra-small icon |
+| `size.iconSmall` | 20dp | Small icon |
+| `size.iconDefault` | 24dp | Default icon |
+| `size.iconButton` | 48dp | Drawn icon button |
+| `size.iconStateMin` | 28dp | Smallest empty or error icon |
+| `size.iconStateMax` | 32dp | Largest empty or error icon |
+
+Strokes are not spacing. The reply rail and the new-reply edge are both 2 dp, in muted and live.
+
+| Token | Stroke | Use |
+| --- | --- | --- |
+| `size.replyRail` | 2dp | Reply depth rail, colour `color.muted` |
+| `size.newReplyEdge` | 2dp | New-reply left edge, colour `color.live` |
+| `size.tabIndicator` | 2dp | Active sort-tab underline |
+| `size.chipRing` | 1dp | Selected chip ring |
+
+| Token | Glyph | Use |
+| --- | --- | --- |
+| `size.iconBadge` | 10dp | Play glyph inside a media badge |
+
+Mockup phone width. The app uses the real system insets; the inset tokens above are the mockup frames.
+
+| Token | Frame | Use |
+| --- | --- | --- |
+| `frame.screenWidthPhone` | 390dp | Mockup phone width |
 
 ## Motion
 
@@ -113,13 +187,15 @@ Compact is the default. A phone shows about seven threads: a 64dp thumbnail, tig
 | `motion.viewerClose` | 180ms | Media viewer close, accelerate |
 | `motion.viewerReducedCrossfade` | 120ms | Viewer open and close when Reduce Motion is on |
 
-Standard easing is cubic-bezier(0.2, 0, 0, 1). Decelerate, also the emphasized curve, is cubic-bezier(0.05, 0.7, 0.1, 1). Accelerate is cubic-bezier(0.3, 0, 0.8, 0.15). The viewer opens on decelerate and closes on accelerate. Swipes use a spring. Reduce Motion turns ordinary transitions, including swipe springs, into a linear crossfade at `motion.standard`. The viewer open and close instead become a linear crossfade at `motion.viewerReducedCrossfade`. Reduce Motion also turns off auto-advance in the immersive scroll.
+Standard easing is cubic-bezier(0.2, 0, 0, 1). Decelerate, also the emphasized curve, is cubic-bezier(0.05, 0.7, 0.1, 1). Accelerate is cubic-bezier(0.3, 0, 0.8, 0.15). The viewer opens on decelerate and closes on accelerate. Swipes use a spring. Reduce Motion turns ordinary transitions, including swipe springs, into a linear crossfade at `motion.standard`. The viewer open and close instead become a linear crossfade at `motion.viewerReducedCrossfade`. That shorter crossfade does not shorten the handoff. The handoff grace stays at least `motion.viewerOpen` (220 ms). Reduce Motion also turns off auto-advance in the immersive scroll.
 
 ## Components
 
 `MediaImage` sizes its box from the reported width and height before the bytes arrive, so the layout does not jump. A spoiler draws a cover and does not request the image until the reader taps. Video shows a play mark. GIF shows a GIF mark. A failed load shows Try again.
 
-`PostRow` is the compact list row. Its thumbnail is a fixed `LIST_THUMB_SIZE` square (64dp), centre-cropped, with `LIST_THUMB_RADIUS` (4dp) corners. A spoiler uses that same square and does not request the image until the tap. The title, board, tabular reply count and time sit beside it, with a hairline under the row. `PostCard` is the card form and uses the card density tokens. `ReplyRow` is flat. Depth is an accent-colored edge, not a deep indent. The original poster is marked OP in the live color. A new reply has a thin live-colored edge and a visible NEW label that screen readers announce.
+`PostRow` is the compact list row. Its thumbnail is the one `LIST_THUMB_SIZE` square (64 dp), centre-cropped, with `LIST_THUMB_RADIUS` (4 dp) corners. A spoiler uses that same square and does not request the image until the tap. The title, board, tabular reply count and time sit beside it, with a hairline under the row. `PostCard` is the card form and uses the card density tokens. `ReplyRow` is flat. Depth is a 2 dp muted rail, the same colour at every level, not a tinted edge. The original poster is marked OP in the live color, at `type.opLabel` (11/14, weight 800, 0.4 tracking). A new reply has a 2 dp live-colored edge and a visible NEW label at `type.newLabel` (the same size, weight, and tracking) that screen readers announce.
+
+`SettingsSwitchRow` is the settings switch. Off paints `color.switchOffTrack`, `color.switchOffRing`, and `color.switchOffThumb`, and leaves the label at full strength. On paints `color.accentFill` and a white thumb. Disabled fades the whole row to 38%.
 
 `SkeletonState`, `EmptyState`, and `ErrorState` are the shared state views. ErrorState includes Try again. `CaptionScrim` puts light text on the solid scrim so the caption meets the contrast table on bright and dark media.
 
