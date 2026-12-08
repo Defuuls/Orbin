@@ -1,21 +1,17 @@
 package com.orbin.ui.onboarding
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
 import com.orbin.presentation.firstrun.FirstRun
 import com.orbin.presentation.firstrun.FirstRunIntent
 import com.orbin.presentation.firstrun.FirstRunStep
@@ -32,11 +28,11 @@ import com.orbin.ui.resources.first_run_empty_title
 import com.orbin.ui.resources.first_run_home_title
 import com.orbin.ui.resources.first_run_load_failed
 import com.orbin.ui.resources.first_run_no_sites
+import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.SkeletonState
 import com.orbin.ui.state.StateIcon
 import com.orbin.ui.theme.LocalScheme
-import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
 /** Stateless first run. [onIntent] is the only way the screen changes anything. */
@@ -69,11 +65,13 @@ fun FirstRunScreen(
                 when (state) {
                     ScreenState.Loading -> SkeletonState()
                     is ScreenState.Empty ->
-                        FirstRunEmpty(
-                            title = stringResource(Res.string.first_run_empty_title),
-                            body = stringResource(Res.string.first_run_no_sites),
-                            icon = OrbinIcons.HomeEmpty,
-                        )
+                        Column(Modifier.fillMaxWidth()) {
+                            StateIcon(OrbinIcons.HomeEmpty)
+                            EmptyState(
+                                title = stringResource(Res.string.first_run_empty_title),
+                                body = stringResource(Res.string.first_run_no_sites),
+                            )
+                        }
                     is ScreenState.Failed ->
                         ErrorState(
                             title = stringResource(Res.string.first_run_load_failed),
@@ -99,23 +97,7 @@ fun FirstRunScreen(
                 insets = insets,
             )
         }
-        if (content != null) FirstRunSheets(content.data, onIntent)
-    }
-}
-
-@Composable
-internal fun FirstRunEmpty(
-    title: String,
-    body: String,
-    icon: ImageVector,
-) {
-    Column(
-        Modifier.fillMaxWidth().padding(OrbinMetrics.SCREEN.dp),
-        verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
-    ) {
-        StateIcon(icon)
-        FirstRunTitle(title)
-        FirstRunBody(body)
+        if (content != null) FirstRunSheets(content.data, onIntent, insets)
     }
 }
 

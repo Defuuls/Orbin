@@ -193,6 +193,8 @@ class FirstRunViewModel(
     }
 
     private fun setTheme(theme: FirstRunTheme) {
+        val savedMode = latest.themeMode
+        val savedAmoled = latest.amoled
         viewModelScope.launch {
             try {
                 val mode = if (theme == FirstRunTheme.Light) AppThemeMode.LIGHT else AppThemeMode.DARK
@@ -204,11 +206,26 @@ class FirstRunViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
+                restoreTheme(savedMode, savedAmoled)
                 failedTheme = theme
                 saveError.value = FirstRunSaveError.Theme
                 saveNoticeDismissed = false
                 publish()
             }
+        }
+    }
+
+    private suspend fun restoreTheme(
+        mode: AppThemeMode,
+        amoled: Boolean,
+    ) {
+        try {
+            settingsRepository.setThemeMode(mode)
+            settingsRepository.setAmoled(amoled)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The notice still tells the reader the save failed.
         }
     }
 

@@ -82,6 +82,14 @@ class FirstRunScreenshotTest {
 
     @Test fun privacyDark() = capture("privacy_dark", AppearancePreference.Dark, DEFAULT, privacySheet())
 
+    @Test fun privacyDarkLarge() = capture("privacy_dark_large", AppearancePreference.Dark, LARGE, privacySheet())
+
+    @Test
+    fun privacyDarkRtl() =
+        capture("privacy_dark_rtl", AppearancePreference.Dark, DEFAULT, privacySheet(), LayoutDirection.Rtl)
+
+    @Test fun homeFailedDark() = capture("home_failed_dark", AppearancePreference.Dark, DEFAULT, homeFailed())
+
     @Test
     fun boardsDarkRtl() =
         capture("boards_dark_rtl", AppearancePreference.Dark, DEFAULT, hebrewBoards(), LayoutDirection.Rtl)
@@ -127,6 +135,11 @@ private fun themeFailed(): ScreenState<FirstRun> =
             theme = FirstRunTheme.Dark,
             saveError = com.orbin.presentation.firstrun.FirstRunSaveError.Theme,
         ),
+    )
+
+private fun homeFailed(): ScreenState<FirstRun> =
+    ScreenState.Content(
+        sample(step = FirstRunStep.Home).copy(saveError = com.orbin.presentation.firstrun.FirstRunSaveError.Theme),
     )
 
 private fun privacySheet(): ScreenState<FirstRun> =

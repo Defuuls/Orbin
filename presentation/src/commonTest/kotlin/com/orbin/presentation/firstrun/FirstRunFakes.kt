@@ -32,6 +32,8 @@ internal class MemorySettings(
     val state = MutableStateFlow(initial)
     override val settings: Flow<AppSettings> = state
     var themeWrite: suspend () -> Unit = {}
+    var amoledWrite: suspend () -> Unit = {}
+    var historyWrite: suspend () -> Unit = {}
     var onboardingWrite: suspend () -> Unit = {}
 
     override suspend fun setThemeMode(mode: AppThemeMode) {
@@ -39,9 +41,15 @@ internal class MemorySettings(
         edit { copy(themeMode = mode) }
     }
 
-    override suspend fun setAmoled(enabled: Boolean) = edit { copy(amoled = enabled) }
+    override suspend fun setAmoled(enabled: Boolean) {
+        amoledWrite()
+        edit { copy(amoled = enabled) }
+    }
 
-    override suspend fun setSaveBrowsingHistory(enabled: Boolean) = edit { copy(saveBrowsingHistory = enabled) }
+    override suspend fun setSaveBrowsingHistory(enabled: Boolean) {
+        historyWrite()
+        edit { copy(saveBrowsingHistory = enabled) }
+    }
 
     override suspend fun setStrictDohEnabled(enabled: Boolean) = edit { copy(strictDohEnabled = enabled) }
 

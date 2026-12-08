@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.firstrun.FirstRunProblem
@@ -29,7 +30,6 @@ import com.orbin.ui.resources.first_run_load_failed
 import com.orbin.ui.resources.first_run_need_follow
 import com.orbin.ui.resources.first_run_offline
 import com.orbin.ui.resources.first_run_save_failed
-import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.touchTarget
@@ -50,7 +50,11 @@ internal object FirstRunTags {
 
     fun boardTitle(id: String) = "first-run-board-title-$id"
 
+    const val ADULT = "first-run-adult"
     const val CARD = "first-run-card"
+
+    fun boardMeta(id: String) = "first-run-board-meta-$id"
+
     const val SAVE_RETRY = "first-run-save-retry"
     const val SAVE_DISMISS = "first-run-save-dismiss"
 }
@@ -65,7 +69,7 @@ internal fun FirstRunTitle(
     BasicText(
         text = text,
         style = roles.header.copy(color = scheme.text),
-        modifier = modifier.semantics { heading() },
+        modifier = modifier.fillMaxWidth().semantics { heading() },
     )
 }
 
@@ -76,7 +80,7 @@ internal fun FirstRunBody(text: String) {
     BasicText(
         text = text,
         modifier = Modifier.fillMaxWidth(),
-        style = roles.body.userText().copy(color = scheme.muted),
+        style = roles.body.copy(color = scheme.muted, textDirection = TextDirection.Ltr),
     )
 }
 

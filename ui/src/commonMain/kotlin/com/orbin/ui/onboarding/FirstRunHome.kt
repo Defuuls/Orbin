@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -28,6 +29,7 @@ import com.orbin.ui.resources.first_run_section_privacy
 import com.orbin.ui.resources.first_run_section_theme
 import com.orbin.ui.state.StateIcon
 import com.orbin.ui.theme.LocalScheme
+import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
@@ -52,6 +54,14 @@ internal fun FirstRunHome(
                 onRetry = { onIntent(FirstRunIntent.RetrySave) },
                 onDismiss = { onIntent(FirstRunIntent.DismissSaveNotice) },
                 inset = false,
+            )
+        }
+        val notice = state.problem
+        if (notice != null) {
+            BasicText(
+                text = problemText(notice),
+                modifier = Modifier.fillMaxWidth(),
+                style = LocalTextRoles.current.body.copy(color = LocalScheme.current.danger),
             )
         }
         if (!state.choicesSeen) MakeItYoursCard(onIntent)

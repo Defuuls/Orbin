@@ -3,8 +3,12 @@ package com.orbin.ui.onboarding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +42,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun FirstRunSheets(
     state: FirstRun,
     onIntent: (FirstRunIntent) -> Unit,
+    insets: WindowInsets,
 ) {
     if (state.sheet == FirstRunSheet.None) return
     val close = stringResource(Res.string.ui_close)
@@ -51,7 +56,10 @@ internal fun FirstRunSheets(
         )
         OrbinSheet(
             onDismiss = { onIntent(FirstRunIntent.CloseSheet) },
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(insets.only(WindowInsetsSides.Bottom)),
         ) {
             when (state.sheet) {
                 FirstRunSheet.Theme -> ThemeSheet(state, onIntent)

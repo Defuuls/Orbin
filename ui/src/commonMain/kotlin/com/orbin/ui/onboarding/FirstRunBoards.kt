@@ -39,10 +39,11 @@ import com.orbin.ui.resources.first_run_no_boards_body
 import com.orbin.ui.resources.first_run_no_boards_title
 import com.orbin.ui.resources.first_run_saving
 import com.orbin.ui.resources.first_run_start
+import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.SkeletonState
+import com.orbin.ui.state.StateIcon
 import com.orbin.ui.text.OrbinUserText
-import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
@@ -88,11 +89,13 @@ internal fun FirstRunBoardPicker(
                     )
                 is FirstRunBoards.Ready ->
                     if (boards.boards.isEmpty()) {
-                        FirstRunEmpty(
-                            title = stringResource(Res.string.first_run_no_boards_title),
-                            body = stringResource(Res.string.first_run_no_boards_body),
-                            icon = OrbinIcons.Boards,
-                        )
+                        Column(Modifier.fillMaxWidth()) {
+                            StateIcon(OrbinIcons.Boards)
+                            EmptyState(
+                                title = stringResource(Res.string.first_run_no_boards_title),
+                                body = stringResource(Res.string.first_run_no_boards_body),
+                            )
+                        }
                     } else {
                         BoardList(boards.boards, state.following, onIntent)
                     }
@@ -126,9 +129,12 @@ private fun StatusLine(state: FirstRun) {
         }
     val color = if (problem != null) scheme.danger else scheme.muted
     BasicText(
-        text = isolateEmbeddedLtr(text),
-        style = roles.meta.userText().copy(color = color),
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        text = text,
+        style = roles.meta.copy(color = color),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
 
@@ -187,7 +193,7 @@ private fun BoardRow(
                 if (board.description.isNotEmpty()) {
                     OrbinUserText(
                         text = isolateEmbeddedLtr(board.description),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.weight(1f).testTag(FirstRunTags.boardMeta(board.id)),
                         style = roles.meta,
                         color = scheme.muted,
                     )
@@ -195,6 +201,7 @@ private fun BoardRow(
                 if (board.adult) {
                     BasicText(
                         text = stringResource(Res.string.first_run_adult),
+                        modifier = Modifier.testTag(FirstRunTags.ADULT),
                         style = roles.caption.copy(color = scheme.caution),
                     )
                 }

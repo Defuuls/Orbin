@@ -131,6 +131,45 @@ class FirstRunViewModelTest {
         }
 
     @Test
+    fun aFailedAmoledWriteRollsTheThemeModeBack() =
+        runOnMain {
+            val settings = MemorySettings()
+            val before = settings.state.value
+            settings.amoledWrite = { throw IllegalStateException("disk") }
+            val model = viewModel(settings = settings)
+            advanceUntilIdle()
+
+            model.onIntent(FirstRunIntent.SetTheme(FirstRunTheme.Amoled))
+            advanceUntilIdle()
+
+            assertEquals(before.themeMode, settings.state.value.themeMode)
+            assertEquals(before.amoled, settings.state.value.amoled)
+            assertEquals(FirstRunSaveError.Theme, content(model).saveError)
+        }
+
+    @Test
+    fun aFailedPrivacySaveCanBeRetried() =
+        runOnMain {
+            val settings = MemorySettings()
+            settings.historyWrite = { throw IllegalStateException("disk") }
+            val model = viewModel(settings = settings)
+            advanceUntilIdle()
+            val saved = settings.state.value.saveBrowsingHistory
+
+            model.onIntent(FirstRunIntent.SetSaveHistory(enabled = !saved))
+            advanceUntilIdle()
+
+            assertEquals(FirstRunSaveError.Privacy, content(model).saveError)
+            assertEquals(saved, settings.state.value.saveBrowsingHistory)
+            settings.historyWrite = {}
+            model.onIntent(FirstRunIntent.RetrySave)
+            advanceUntilIdle()
+
+            assertEquals(null, content(model).saveError)
+            assertEquals(!saved, settings.state.value.saveBrowsingHistory)
+        }
+
+    @Test
     fun setSaveHistoryPersistsTheSwitch() =
         runOnMain {
             val settings = MemorySettings()

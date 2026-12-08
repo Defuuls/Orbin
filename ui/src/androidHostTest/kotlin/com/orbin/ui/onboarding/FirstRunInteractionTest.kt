@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsToggleable
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -28,6 +29,7 @@ import com.orbin.presentation.firstrun.FirstRun
 import com.orbin.presentation.firstrun.FirstRunBoard
 import com.orbin.presentation.firstrun.FirstRunBoards
 import com.orbin.presentation.firstrun.FirstRunIntent
+import com.orbin.presentation.firstrun.FirstRunProblem
 import com.orbin.presentation.firstrun.FirstRunSaveError
 import com.orbin.presentation.firstrun.FirstRunSheet
 import com.orbin.presentation.firstrun.FirstRunSite
@@ -200,6 +202,39 @@ class FirstRunInteractionTest {
         composeRule.onNodeWithText("Couldn't save your theme. Try again.").assertExists()
         composeRule.onNodeWithTag(FirstRunTags.SAVE_DISMISS).performClick()
         assertEquals(FirstRunIntent.DismissSaveNotice, intents.single())
+    }
+
+    @Test
+    fun adultTagSharesTheDescriptionLine() {
+        val boards =
+            FirstRunBoards.Ready(
+                listOf(FirstRunBoard("g", "Technology", "Software", adult = true)),
+            )
+        show(ScreenState.Content(sample(FirstRunStep.Boards).copy(boards = boards)), {})
+        val description =
+            composeRule.onNodeWithTag(FirstRunTags.boardMeta("g"), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val adult = composeRule.onNodeWithTag(FirstRunTags.ADULT, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(adult.top < description.bottom, "Adult tag dropped below the description")
+        assertTrue(adult.left > description.left, "Adult tag did not follow the description")
+    }
+
+    @Test
+    fun aFailedNotNowShowsOnHome() {
+        val home =
+            sample(FirstRunStep.Home).copy(problem = FirstRunProblem.Finish, choicesSeen = true)
+        show(ScreenState.Content(home), {})
+        composeRule.onNodeWithText("Couldn't finish setup. Try again.").assertExists()
+    }
+
+    @Test
+    fun aFailedNotNowShowsOnTheBoardList() {
+        val boards =
+            sample(FirstRunStep.Boards).copy(
+                problem = FirstRunProblem.Finish,
+                boards = FirstRunBoards.Ready(listOf(FirstRunBoard("g", "Technology", "Software", adult = false))),
+            )
+        show(ScreenState.Content(boards), {})
+        composeRule.onNodeWithText("Couldn't finish setup. Try again.").assertExists()
     }
 
     private fun show(

@@ -3,6 +3,7 @@ package com.orbin.ui.onboarding
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,6 +28,7 @@ import com.orbin.ui.resources.ui_close
 import com.orbin.ui.resources.ui_try_again
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
@@ -63,14 +65,18 @@ internal fun SaveFailureRow(
             modifier = Modifier.weight(1f),
             style = roles.body.copy(color = scheme.text),
         )
-        BasicText(
-            text = retry,
-            modifier =
-                Modifier
-                    .testTag(FirstRunTags.SAVE_RETRY)
-                    .clickable(role = Role.Button, onClick = onRetry),
-            style = roles.body.copy(color = scheme.text),
-        )
+        Box(
+            Modifier
+                .testTag(FirstRunTags.SAVE_RETRY)
+                .touchTarget()
+                .clickable(role = Role.Button, onClick = onRetry),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                text = retry,
+                style = roles.body.copy(color = scheme.text),
+            )
+        }
         if (onDismiss != null) {
             OrbinIconButton(
                 icon = OrbinIcons.Clear,
