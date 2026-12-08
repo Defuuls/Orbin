@@ -337,10 +337,18 @@ class ThreadRtlScreenshotTest {
         )
         val opening = layouts(composeRule.onNodeWithText("Opening post with a wide picture.")).single()
         assertTrue(opening.getLineLeft(0) <= 2f, "English line started at ${opening.getLineLeft(0)}")
-        val arabic = layouts(composeRule.onNodeWithText(ARABIC_POST)).single()
+        val arabicNode = composeRule.onNodeWithText(ARABIC_POST)
+        val arabicBounds = arabicNode.getUnclippedBoundsInRoot()
+        val arabic = layouts(arabicNode).single()
+        val glyphRight = arabicBounds.left.value + arabic.getLineRight(0)
+        val contentRight =
+            composeRule
+                .onNodeWithTag(ThreadTags.post(6))
+                .getUnclippedBoundsInRoot()
+                .right.value - 28f
         assertTrue(
-            arabic.getLineRight(0) >= arabic.size.width - 2f,
-            "Arabic line right ${arabic.getLineRight(0)} of ${arabic.size.width}",
+            arabicBounds.left.value <= 14f && kotlin.math.abs(glyphRight - contentRight) <= 2f,
+            "Arabic runs ${arabicBounds.left.value} to $glyphRight, not the content edge $contentRight",
         )
     }
 
@@ -425,6 +433,51 @@ class ThreadRtlScreenshotTest {
         val results = mutableListOf<TextLayoutResult>()
         node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
         return results
+    }
+
+    @Test
+    fun aQuoteLineSharesTheHebrewRightEdge() {
+        val hebrew = "שלום עולם"
+        val post =
+            reply(id = 7, depth = 1, fresh = false, text = hebrew).copy(
+                body =
+                    listOf(
+                        ThreadRun.Quote(postId = 1, label = ">>1", reachable = true),
+                        ThreadRun.Break,
+                        ThreadRun.Words(hebrew, ThreadStyle.Plain),
+                    ),
+                plain = ">>1 $hebrew",
+            )
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme(preference = AppearancePreference.Dark, textScale = 1f) {
+                    ThreadScreen(
+                        state =
+                            ScreenState.Content(
+                                rtlFixture().copy(posts = listOf(post), newCount = 0, highlightId = null),
+                            ),
+                        onIntent = {},
+                        modifier = Modifier.width(SCREEN.dp),
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val quote = glyphRight(">>1", substring = true)
+        val line = glyphRight(hebrew)
+        assertTrue(
+            kotlin.math.abs(quote - line) <= 2f,
+            "quote right $quote and Hebrew right $line are not the same edge",
+        )
+    }
+
+    private fun glyphRight(
+        text: String,
+        substring: Boolean = false,
+    ): Float {
+        val node = composeRule.onNodeWithText(text, substring = substring)
+        val bounds = node.getUnclippedBoundsInRoot()
+        return bounds.left.value + layouts(node).single().getLineRight(0)
     }
 }
 

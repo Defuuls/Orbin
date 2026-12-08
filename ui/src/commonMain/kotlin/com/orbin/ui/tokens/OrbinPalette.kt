@@ -138,6 +138,8 @@ private val onMedia = Color(0xFFFFFFFF)
 /** Black at 70% (`0xB3` / 255). Media badges and the caption band. */
 private val badge = Color(0xB3000000)
 
+private val lightPlaceholder = Color(0xFFECEAF5)
+
 private val lightSurfaces =
     SurfaceColors(
         ground = Color(0xFFF7F6FC),
@@ -212,7 +214,7 @@ private fun lightScheme(accent: AccentChoice) =
         switchOffTrack = lightSwitchOffTrack,
         switchOffRing = lightSwitchOffRing,
         badge = badge,
-        placeholder = lightSurfaces.surface,
+        placeholder = lightPlaceholder,
     )
 
 private fun darkScheme(accent: AccentChoice) =

@@ -28,7 +28,7 @@ Eight-digit values are Android `#AARRGGBB`. `color.scrim` is black at 86% opacit
 | `color.onMedia` | `#FFFFFF` | `#FFFFFF` | `#FFFFFF` | Text and icons on media, the caption band, and badges |
 | `color.scrim` | `#DB000000` | `#DB000000` | `#DB000000` | Modal shade. Black at 86% |
 | `color.badge` | `#B3000000` | `#B3000000` | `#B3000000` | Count badge and the caption band. Black at 70% |
-| `color.placeholder` | `#EEECF8` | `#1E1850` | `#15122B` | The surface token in light, raised in dark and AMOLED. Skeletons, media placeholders, and spoiler covers |
+| `color.placeholder` | `#ECEAF5` | `#1E1850` | `#15122B` | Skeletons, media placeholders, and spoiler covers |
 | `color.hairline` | `#D9D4EE` | `#3A3468` | `#2A2448` | Thin dividers |
 | `color.immersive` | `#000000` | `#000000` | `#000000` | Immersive scroll and the media viewer, in every theme |
 | `color.switchOffThumb` | `#8F89AD` | `#B9B3D9` | `#B9B3D9` | Dimmed thumb of an off switch |

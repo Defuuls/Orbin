@@ -101,10 +101,21 @@ internal fun ThreadReply(
     Box(
         modifier
             .fillMaxWidth()
+            .absoluteOffset(x = with(density) { drag.toDp() })
             .background(scheme.surface)
             .semantics { selected = highlighted }
             .testTag(ThreadTags.post(post.id))
-            .semantics {
+            .pointerInput(post.id, sign) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        val dp = with(density) { drag.toDp().value }
+                        onIntent(ThreadIntent.Drag(post.id, dp * sign))
+                        drag = 0f
+                    },
+                    onDragCancel = { drag = 0f },
+                    onHorizontalDrag = { _, amount -> drag += amount },
+                )
+            }.semantics {
                 customActions =
                     labels.map { (action, label) ->
                         CustomAccessibilityAction(label) {
@@ -115,25 +126,7 @@ internal fun ThreadReply(
             },
     ) {
         Column(Modifier.fillMaxWidth()) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .absoluteOffset(x = with(density) { drag.toDp() })
-                    .pointerInput(post.id, sign) {
-                        detectHorizontalDragGestures(
-                            onDragEnd = {
-                                val dp = with(density) { drag.toDp().value }
-                                onIntent(ThreadIntent.Drag(post.id, dp * sign))
-                                drag = 0f
-                            },
-                            onDragCancel = { drag = 0f },
-                            onHorizontalDrag = { _, amount ->
-                                drag += amount
-                                threadDragSamples?.invoke(drag)
-                            },
-                        )
-                    },
-            ) {
+            Box(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth()) {
                     Spacer(Modifier.width(contentStart))
                     ReplyColumn(post, textSelect, onIntent, title, roles, labels)
@@ -153,9 +146,6 @@ internal fun ThreadReply(
  */
 @Composable
 private fun physicalDragSign(): Float = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
-
-/** Samples of the physical drag offset, in px, for tests. Production leaves this unset. */
-internal var threadDragSamples: ((Float) -> Unit)? = null
 
 @Composable
 private fun RowScope.ReplyColumn(

@@ -202,42 +202,39 @@ private fun QuoteRun(
     )
 }
 
-/** One direction for every line, from the first strong letter in the post. Quote marks are not strong. */
+/**
+ * One direction for every line, from the first letter in the post.
+ * A letter in an RTL range is RTL. Any other letter is LTR, so Cyrillic, Greek, and CJK stay left.
+ * Digits, punctuation, and `>>N` quote labels are not letters.
+ */
 internal fun postParagraphDirection(post: ThreadPost): TextDirection {
     for (run in post.body) {
         val text =
             when (run) {
                 ThreadRun.Break -> continue
+                is ThreadRun.Quote -> continue
                 is ThreadRun.Words -> run.text
-                is ThreadRun.Quote -> run.label
                 is ThreadRun.Web -> run.label
             }
         for (ch in text) {
-            ch.strongDirection()?.let { return it }
+            if (!ch.isLetter()) continue
+            return if (ch.isRtlLetter()) TextDirection.Rtl else TextDirection.Ltr
         }
     }
     return TextDirection.Ltr
 }
 
-private fun Char.strongDirection(): TextDirection? {
-    val code = code
-    if (isLatin(code)) return TextDirection.Ltr
-    if (RTL_RANGES.any { code in it }) return TextDirection.Rtl
-    return null
-}
-
-private fun isLatin(code: Int): Boolean =
-    code in 'A'.code..'Z'.code || code in 'a'.code..'z'.code || code in LATIN_EXTENDED
+private fun Char.isRtlLetter(): Boolean = RTL_RANGES.any { code in it }
 
 private fun TextStyle.asPostLine(
     direction: TextDirection,
     color: Color,
 ): TextStyle = copy(color = color, textDirection = direction, textAlign = TextAlign.Start)
 
-private val LATIN_EXTENDED = 0x00C0..0x024F
 private val RTL_RANGES =
     listOf(
         0x0590..0x05FF,
+        0x0700..0x07FF,
         0xFB1D..0xFB4F,
         0x0600..0x06FF,
         0x0750..0x077F,

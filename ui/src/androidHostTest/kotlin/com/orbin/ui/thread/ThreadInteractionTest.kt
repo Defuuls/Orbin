@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -133,22 +134,22 @@ class ThreadInteractionTest {
 
     @Test
     fun anRtlSwipeMovesTheRowWithTheFinger() {
-        val samples = mutableListOf<Float>()
-        threadDragSamples = { samples += it }
-        try {
-            composeRule.setContent {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    OrbinTheme {
-                        ThreadScreen(ScreenState.Content(fixture()), onIntent = {})
-                    }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme {
+                    ThreadScreen(ScreenState.Content(fixture()), onIntent = {})
                 }
             }
-            composeRule.onNodeWithTag(ThreadTags.post(2)).performTouchInput { swipeLeft() }
-        } finally {
-            threadDragSamples = null
         }
-        assertTrue(samples.isNotEmpty(), "the drag never sampled")
-        assertTrue(samples.last() < 0f, "the finger moved left, so the offset moves left: ${samples.last()}")
+        val post = composeRule.onNodeWithTag(ThreadTags.post(2))
+        val before = post.getUnclippedBoundsInRoot().left
+        post.performTouchInput {
+            down(center)
+            moveBy(Offset(-40.dp.toPx(), 0f))
+        }
+        val held = post.getUnclippedBoundsInRoot().left
+        assertTrue(held < before, "a held swipe left moves the row left: $before -> $held")
+        post.performTouchInput { up() }
     }
 
     @Test

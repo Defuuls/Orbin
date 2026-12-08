@@ -207,7 +207,7 @@ class AppearanceTest {
         val light = schemeFor(PaletteMode.Light, Accents.Violet, immersive = false)
         val dark = schemeFor(PaletteMode.Dark, Accents.Violet, immersive = false)
         val amoled = schemeFor(PaletteMode.Amoled, Accents.Violet, immersive = false)
-        assertEquals(light.surface, light.placeholder)
+        assertEquals(Color(LIGHT_PLACEHOLDER), light.placeholder)
         assertEquals(dark.raised, dark.placeholder)
         assertEquals(amoled.raised, amoled.placeholder)
         assertTrue(light.placeholder != light.raised)
@@ -321,3 +321,4 @@ private const val DARK_OFF_RING = 0xFF7A73AE
 private const val VIOLET_FILL = 0xFF7C3AED
 private const val WHITE = 0xFFFFFFFF
 private const val BADGE_ALPHA = 0xB3 / 255f
+private const val LIGHT_PLACEHOLDER = 0xFFECEAF5
