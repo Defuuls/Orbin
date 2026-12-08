@@ -24,10 +24,15 @@ jobs:
         with:
           persist-credentials: false
 
+      # Cache downloaded dependencies and Gradle plugins so a transient Maven Central or Plugin
+      # Portal error does not fail plugin resolution. Leave out Gradle's build cache, and keep
+      # `clean --no-build-cache` plus --no-configuration-cache below: CodeQL's Kotlin extractor
+      # only sees compilations that actually run, and a restored task output would skip them.
+      # Pull requests restore the cache that main saved but do not write it (setup action).
       - name: Set up JDK and Gradle
         uses: ./.github/actions/setup-jdk-gradle
         with:
-          cache-disabled: true
+          gradle-home-cache-excludes: caches/build-cache-1
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
@@ -37,7 +42,7 @@ jobs:
 
       # CodeQL bundle 2.27.0 still rejects Kotlin 2.4.20 even though the public support matrix
       # already lists it. Keep the repository on the CVE-fixed compiler and downgrade only this
-      # disposable, cache-disabled analysis workspace until the shipped extractor catches up.
+      # disposable analysis workspace until the shipped extractor catches up.
       - name: Use CodeQL-compatible Kotlin compiler
         run: |
           python3 - <<'PY'
@@ -54,7 +59,7 @@ jobs:
           PY
 
       - name: Build Android project
-        run: ./gradlew clean assembleDebug --no-daemon --no-build-cache -Dorg.gradle.caching=false
+        run: ./gradlew clean assembleDebug --no-daemon --no-build-cache --no-configuration-cache -Dorg.gradle.caching=false
 
       - name: Perform CodeQL Analysis
         continue-on-error: true
