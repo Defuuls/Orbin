@@ -1,6 +1,7 @@
 package com.orbin.provider.common
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import com.orbin.provider.api.EngineKind
 import com.orbin.provider.api.EngineSignature
 import com.orbin.provider.api.Probe
@@ -243,6 +244,57 @@ class HttpSiteDetectorTest {
 
             assertThat(detector.detect(site)).isEqualTo(SiteDetection.Redirected("elsewhere.example.net"))
             assertThat(requested).containsExactly("https://example.org/a")
+        }
+
+    @Test
+    fun `a redirect to a shield's challenge page is reported as blocked, not moved`() =
+        runTest {
+            listOf(
+                "https://basedflare.com",
+                "https://BasedFlare.com/challenge?x=1",
+                "https://eu.basedflare.com/",
+            ).forEach { to ->
+                requested.clear()
+                val detector =
+                    detector(Signature(EngineKind.VICHAN, "a")) {
+                        respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, to))
+                    }
+
+                assertWithMessage(to).that(detector.detect(site)).isEqualTo(SiteDetection.Blocked)
+                // The challenge page itself is never requested.
+                assertWithMessage(to).that(requested).containsExactly("https://example.org/a")
+            }
+        }
+
+    @Test
+    fun `hosts that only look like a shield are ordinary moves`() =
+        runTest {
+            mapOf(
+                "https://notbasedflare.com/a" to "notbasedflare.com",
+                "https://basedflare.com.example.net/a" to "basedflare.com.example.net",
+            ).forEach { (to, host) ->
+                val detector =
+                    detector(Signature(EngineKind.VICHAN, "a")) {
+                        respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, to))
+                    }
+
+                assertWithMessage(to).that(detector.detect(site)).isEqualTo(SiteDetection.Redirected(host))
+            }
+        }
+
+    @Test
+    fun `an engine that answers still wins over a shield redirect on another probe`() =
+        runTest {
+            val detector =
+                detector(Signature(EngineKind.VICHAN, "a"), Signature(EngineKind.LYNXCHAN, "b")) { request ->
+                    if (request.url.encodedPath == "/a") {
+                        ok("VICHAN")
+                    } else {
+                        respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://basedflare.com"))
+                    }
+                }
+
+            assertThat(detector.detect(site)).isEqualTo(SiteDetection.Found(EngineKind.VICHAN))
         }
 
     @Test
