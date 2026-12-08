@@ -37,6 +37,18 @@ internal fun searchErrorText(error: UiError?): String {
 }
 
 @Composable
+internal fun searchErrorTitle(error: UiError?): String {
+    if (error == null) return stringResource(Res.string.search_error_unknown_title)
+    return error.title.sentence()
+}
+
+@Composable
+internal fun searchErrorBody(error: UiError?): String {
+    if (error == null) return stringResource(Res.string.search_error_unknown_detail)
+    return listOfNotNull(error.detail.sentence(), error.hint?.sentence()).joinToString("\n")
+}
+
+@Composable
 private fun MessageKey.sentence(): String =
     when (this) {
         MessageKey.ERROR_OFFLINE_TITLE -> stringResource(Res.string.search_error_offline_title)

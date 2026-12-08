@@ -24,6 +24,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,17 +33,19 @@ import androidx.compose.ui.unit.sp
 import com.orbin.presentation.search.SavedQuery
 import com.orbin.presentation.search.SearchHit
 import com.orbin.presentation.search.SearchIntent
+import com.orbin.ui.chrome.OrbinNewCount
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaKind
 import com.orbin.ui.media.MediaVisual
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.search_files
 import com.orbin.ui.resources.search_history_open
-import com.orbin.ui.resources.search_new_count
 import com.orbin.ui.resources.search_open_result
 import com.orbin.ui.resources.search_saved_header
 import com.orbin.ui.resources.search_saved_open
 import com.orbin.ui.resources.ui_replies
+import com.orbin.ui.text.isolateLtr
+import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.touchTarget
@@ -125,7 +129,7 @@ private fun SearchResultRow(
             Column(Modifier.weight(1f)) {
                 MetaLine(hit)
                 BasicText(
-                    hit.title.isolatingEmbeds(),
+                    hit.title.withIsolatedEmbeds(),
                     Modifier.padding(vertical = OrbinMetrics.EDGE.dp),
                     style = roles.title.userText().copy(color = scheme.text),
                     maxLines = 2,
@@ -177,7 +181,7 @@ private fun MetaLine(hit: SearchHit) {
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
     ) {
         BasicText(
-            "/${hit.board}/".isolatingEmbeds(),
+            "/${hit.board}/".withIsolatedEmbeds(),
             style =
                 roles.meta.userText().copy(
                     color = scheme.accentText,
@@ -197,7 +201,7 @@ private fun MetaLine(hit: SearchHit) {
             )
         } else if (hit.providerLabel.isNotBlank()) {
             BasicText(
-                hit.providerLabel.isolatingEmbeds(),
+                hit.providerLabel.withIsolatedEmbeds(),
                 style = roles.meta.userText().copy(color = scheme.muted),
                 maxLines = 1,
                 softWrap = false,
@@ -236,7 +240,7 @@ private fun CountsLine(hit: SearchHit) {
         }
         if (hit.replies == null && hit.snippet.isNotBlank()) {
             BasicText(
-                hit.snippet.isolatingEmbeds(),
+                hit.snippet.withIsolatedEmbeds(),
                 style = roles.meta.userText().copy(color = scheme.muted),
                 maxLines = 1,
                 softWrap = false,
@@ -244,17 +248,7 @@ private fun CountsLine(hit: SearchHit) {
             )
         }
         hit.freshCount?.let { count ->
-            BasicText(
-                stringResource(Res.string.search_new_count, count).isolateLtr(),
-                style =
-                    roles.meta.copy(
-                        color = scheme.live,
-                        fontWeight = FontWeight(OrbinMetrics.header.weight),
-                    ),
-                softWrap = false,
-                maxLines = 1,
-                overflow = TextOverflow.Visible,
-            )
+            OrbinNewCount(count)
         }
     }
 }
@@ -317,7 +311,7 @@ private fun PlainSearchRow(
                 BasicText(title.take(1).uppercase(), style = roles.label.copy(color = scheme.accentText))
             }
             BasicText(
-                title.isolatingEmbeds(),
+                title.withIsolatedEmbeds(),
                 Modifier.weight(1f),
                 style = roles.title.userText().copy(color = scheme.text),
                 maxLines = 1,
@@ -325,5 +319,23 @@ private fun PlainSearchRow(
             )
         }
         Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(scheme.hairline))
+    }
+}
+
+private val embeddedLtr = Regex("""https?://\S+|>>\d+""")
+
+/** URLs and >>N inside a user paragraph, each wrapped by [isolateLtr]. */
+internal fun String.withIsolatedEmbeds(): AnnotatedString {
+    val source = this
+    return buildAnnotatedString {
+        var cursor = 0
+        for (match in embeddedLtr.findAll(source)) {
+            if (match.range.first > cursor) {
+                append(source.substring(cursor, match.range.first))
+            }
+            append(match.value.isolateLtr())
+            cursor = match.range.last + 1
+        }
+        if (cursor < source.length) append(source.substring(cursor))
     }
 }

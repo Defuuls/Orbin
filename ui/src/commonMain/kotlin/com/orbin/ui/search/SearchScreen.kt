@@ -186,7 +186,13 @@ private fun ResultsBody(
                 modifier,
             )
         SearchResultsPhase.FAILED ->
-            ErrorState(searchErrorText(content.failure), { onIntent(SearchIntent.Retry) }, modifier)
+            ErrorState(
+                title = searchErrorTitle(content.failure),
+                body = searchErrorBody(content.failure),
+                onRetry = { onIntent(SearchIntent.Retry) },
+                icon = OrbinIcons.NoConnection,
+                modifier = modifier,
+            )
         SearchResultsPhase.HITS ->
             if (content.rows.isEmpty()) {
                 SearchEmpty(

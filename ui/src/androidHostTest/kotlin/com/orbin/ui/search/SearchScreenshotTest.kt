@@ -4,12 +4,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -55,10 +55,11 @@ class SearchScreenshotTest {
         assertContentDirection("> example greentext stays at the start")
         assertContentDirection("نتيجة بحث عربية")
         assertContentDirection("תוצאה")
-        val hebrew = annotated("תוצאה").text
+        val hebrew = layout("תוצאה").layoutInput.text.text
         assertTrue(hebrew.contains("\u2066https://example.com/a\u2069"))
         assertTrue(hebrew.contains("\u2066>>15\u2069"))
         assertFalse(hebrew.startsWith("\u2066"))
+        assertTrue(hebrew.contains("תוצאה"))
         assertIsolatedTime("3h")
         assertIsolatedTime("00:05")
         composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/search_results_dark_rtl.png")
@@ -117,23 +118,26 @@ class SearchScreenshotTest {
     }
 
     private fun assertContentDirection(sample: String) {
-        val paragraph = annotated(sample).paragraphStyles.first().item
-        assertEquals(TextDirection.Content, paragraph.textDirection)
-        assertEquals(TextAlign.Start, paragraph.textAlign)
+        val style = layout(sample).layoutInput.style
+        assertEquals(TextDirection.Content, style.textDirection)
+        assertEquals(TextAlign.Start, style.textAlign)
     }
 
     private fun assertIsolatedTime(time: String) {
-        assertTrue(annotated(time).text.contains("\u2066$time\u2069"))
+        assertTrue(
+            layout(time)
+                .layoutInput.text.text
+                .contains("\u2066$time\u2069"),
+        )
     }
 
-    private fun annotated(sample: String): AnnotatedString =
+    private fun layout(sample: String): TextLayoutResult {
+        val layouts = mutableListOf<TextLayoutResult>()
         composeRule
             .onNodeWithText(sample, substring = true, useUnmergedTree = true)
-            .fetchSemanticsNode()
-            .config
-            .getOrNull(SemanticsProperties.Text)
-            ?.first()
-            ?: error("no text for $sample")
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        return layouts.single()
+    }
 }
 
 private const val LARGE_FONT = 2f
