@@ -35,6 +35,7 @@ internal fun FirstRunFrame(
     title: String,
     insets: WindowInsets,
     showNav: Boolean,
+    onBrowse: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -46,7 +47,7 @@ internal fun FirstRunFrame(
         Spacer(Modifier.height(top))
         FirstRunTopBar(title)
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-        if (showNav) FirstRunBottomNav()
+        if (showNav) FirstRunBottomNav(onBrowse)
         Spacer(Modifier.height(bottom))
     }
 }
@@ -67,7 +68,7 @@ internal fun FirstRunTopBar(title: String) {
 }
 
 @Composable
-private fun FirstRunBottomNav() {
+private fun FirstRunBottomNav(onBrowse: () -> Unit) {
     val home = stringResource(Res.string.first_run_home_title)
     val items =
         listOf(
@@ -84,7 +85,7 @@ private fun FirstRunBottomNav() {
             .background(LocalScheme.current.surface),
     ) {
         items.forEach { (label, selected) ->
-            NavItem(label, selected, Modifier.weight(1f))
+            NavItem(label, selected, onBrowse, Modifier.weight(1f))
         }
     }
 }
@@ -93,6 +94,7 @@ private fun FirstRunBottomNav() {
 private fun NavItem(
     label: String,
     selected: Boolean,
+    onBrowse: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = LocalScheme.current
@@ -100,7 +102,7 @@ private fun NavItem(
     Column(
         modifier
             .heightIn(min = OrbinMetrics.BOTTOM_NAV.dp)
-            .selectable(selected = selected, role = Role.Tab, onClick = {})
+            .selectable(selected = selected, role = Role.Tab, onClick = { if (!selected) onBrowse() })
             .padding(vertical = OrbinMetrics.TIGHT.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

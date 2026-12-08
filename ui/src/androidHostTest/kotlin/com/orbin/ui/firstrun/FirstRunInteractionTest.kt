@@ -100,6 +100,14 @@ class FirstRunInteractionTest {
     }
 
     @Test
+    fun navTabSendsBrowse() {
+        val intents = mutableListOf<FirstRunIntent>()
+        show(ScreenState.Content(sample(FirstRunStep.Home)), intents::add)
+        composeRule.onNodeWithText("Boards").performClick()
+        assertEquals(FirstRunIntent.Browse, intents.last())
+    }
+
+    @Test
     fun followButtonAndRingedBackStayOnTheBoardList() {
         val intents = mutableListOf<FirstRunIntent>()
         val boards =

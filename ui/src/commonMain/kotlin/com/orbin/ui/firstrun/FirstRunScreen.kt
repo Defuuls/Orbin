@@ -5,12 +5,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.viewModelScope
 import com.orbin.presentation.firstrun.FirstRun
 import com.orbin.presentation.firstrun.FirstRunIntent
 import com.orbin.presentation.firstrun.FirstRunStep
@@ -25,7 +23,6 @@ import com.orbin.ui.resources.first_run_no_sites
 import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.SkeletonState
-import kotlinx.coroutines.cancel
 import org.jetbrains.compose.resources.stringResource
 
 /** Stateless first run. [onIntent] is the only way the screen changes anything. */
@@ -45,6 +42,7 @@ fun FirstRunScreen(
             title = if (onHome) homeTitle else boardsTitle,
             insets = insets,
             showNav = onHome,
+            onBrowse = { onIntent(FirstRunIntent.Browse) },
         ) {
             when (state) {
                 ScreenState.Loading -> SkeletonState()
@@ -81,7 +79,6 @@ fun FirstRunBound(
     onLeave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    DisposableEffect(model) { onDispose { model.viewModelScope.cancel() } }
     val state by model.state.collectAsState()
     val data = (state as? ScreenState.Content)?.data
     LaunchedEffect(data?.completed, data?.browsing) {

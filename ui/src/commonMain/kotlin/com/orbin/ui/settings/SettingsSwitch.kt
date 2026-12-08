@@ -3,6 +3,7 @@ package com.orbin.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -87,6 +88,7 @@ fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    subtitle: String? = null,
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
@@ -104,7 +106,12 @@ fun SettingsSwitchRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        BasicText(text = label, style = roles.label.copy(color = scheme.text))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
+            BasicText(text = label, style = roles.label.copy(color = scheme.text))
+            if (subtitle != null) {
+                BasicText(text = subtitle, style = roles.meta.copy(color = scheme.muted))
+            }
+        }
         SettingsSwitch(checked)
     }
 }

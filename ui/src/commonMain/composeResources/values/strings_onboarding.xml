@@ -9,10 +9,11 @@
     <string name="first_run_theme_amoled">AMOLED</string>
     <string name="first_run_history">Save browsing history</string>
     <string name="first_run_strict_dns">Strict encrypted DNS</string>
+    <string name="first_run_strict_dns_summary">Only connect through your secure DNS. Boards won't load if it's unavailable.</string>
     <string name="first_run_not_now">Not now</string>
     <string name="first_run_home_title">Home</string>
     <string name="first_run_empty_title">Your Home is empty</string>
-    <string name="first_run_empty_body">Choose the boards you want here. Home fills as you follow or star boards.</string>
+    <string name="first_run_empty_body">Choose the boards you want here. Home fills as you follow boards.</string>
     <string name="first_run_choose_boards">Choose boards</string>
     <string name="first_run_follow">Follow</string>
     <string name="first_run_following_action">Following</string>
@@ -25,7 +26,7 @@
     <string name="first_run_start">Start</string>
     <string name="first_run_adult">Adult</string>
     <string name="first_run_saving">Saving</string>
-    <string name="first_run_need_follow">Follow at least one board to start browsing.</string>
+    <string name="first_run_need_follow">Follow at least one board to finish setup.</string>
     <string name="first_run_save_failed">Couldn't save your followed boards. Try again.</string>
     <string name="first_run_finish_failed">Couldn't finish setup. Try again.</string>
     <string name="first_run_offline">Orbin couldn't reach the site. Orbin only connects over encrypted DNS. If this network blocks it, pick another provider in Settings.</string>

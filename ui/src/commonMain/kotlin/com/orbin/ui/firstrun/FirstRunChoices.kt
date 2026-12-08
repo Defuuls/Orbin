@@ -33,6 +33,7 @@ import com.orbin.ui.resources.first_run_history
 import com.orbin.ui.resources.first_run_section_privacy
 import com.orbin.ui.resources.first_run_section_theme
 import com.orbin.ui.resources.first_run_strict_dns
+import com.orbin.ui.resources.first_run_strict_dns_summary
 import com.orbin.ui.resources.first_run_theme_amoled
 import com.orbin.ui.resources.first_run_theme_dark
 import com.orbin.ui.resources.first_run_theme_light
@@ -148,6 +149,7 @@ private fun PrivacySheet(
     )
     SettingsSwitchRow(
         label = stringResource(Res.string.first_run_strict_dns),
+        subtitle = stringResource(Res.string.first_run_strict_dns_summary),
         checked = state.strictDns,
         onCheckedChange = { onIntent(FirstRunIntent.SetStrictDns(it)) },
     )

@@ -110,7 +110,7 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
     /// The shared first run replaces the reader only when the onboarding flag is on. #999 left
     /// iOS without the Compose first run; the flag keeps today's native reader until it is flipped.
     private func makeRoot(in scene: UIWindowScene) -> UIViewController {
-        if FirstRunHostKt.redesignOnboardingEnabled().boolValue {
+        if FirstRunHostKt.redesignOnboardingEnabled() {
             return firstRunRoot(in: scene)
         }
         return nativeRoot(in: scene)
