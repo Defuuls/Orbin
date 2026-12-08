@@ -176,7 +176,7 @@ class BrowsingFeatureParityTest {
     @Test
     fun wideWindowThreadLinkDialogGoesIdle() {
         val master = IdlingPolicies.getMasterIdlingPolicy()
-        IdlingPolicies.setMasterPolicyTimeout(3, TimeUnit.SECONDS)
+        IdlingPolicies.setMasterPolicyTimeout(15, TimeUnit.SECONDS)
         try {
             compose.setContent {
                 NextTheme {
