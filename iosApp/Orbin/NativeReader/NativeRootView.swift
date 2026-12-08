@@ -526,7 +526,7 @@ struct NativeRootView: View {
         let onOpenThread: (String, String, Int64, String) -> Void
 
         func makeUIViewController(context: Context) -> UIViewController {
-            LibraryHostKt.newLibraryController(
+            LibraryHostKt.makeLibraryController(
                 section: section,
                 onOpenThread: onOpenThread,
                 onOpenFile: { _ in }
