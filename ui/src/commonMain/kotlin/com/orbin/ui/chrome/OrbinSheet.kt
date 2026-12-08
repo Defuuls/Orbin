@@ -1,0 +1,190 @@
+package com.orbin.ui.chrome
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.dialog
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import com.orbin.ui.resources.Res
+import com.orbin.ui.resources.ui_close
+import com.orbin.ui.theme.LocalScheme
+import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.tokens.OrbinMetrics
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * The standard sheet. A drag handle, a 48 Close button, dialog semantics, and Back or Escape
+ * to dismiss. [content] is the rows.
+ *
+ * Back is installed only when [LocalNavigationEventDispatcherOwner] is already set. A host
+ * with none, such as a dialog window, still closes from Escape and the Close button. This
+ * sheet does not fail, and it does not install a navigation Back handler, in that case.
+ *
+ * [reserveIconSlot] is fixed before the rows compose. Pass true when any row has a leading
+ * icon so every row keeps the slot on the first frame.
+ */
+@Composable
+fun OrbinSheet(
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    reserveIconSlot: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scheme = LocalScheme.current
+    val focus = remember { FocusRequester() }
+    val close = stringResource(Res.string.ui_close)
+    val icons = remember(reserveIconSlot) { SheetIconLane(reserveIconSlot) }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    if (LocalNavigationEventDispatcherOwner.current != null) {
+        NavigationBackHandler(
+            state = rememberNavigationEventState(NavigationEventInfo.None),
+            isBackEnabled = true,
+            onBackCompleted = onDismiss,
+        )
+    }
+    Column(
+        modifier
+            .testTag(ChromeTags.SHEET)
+            .fillMaxWidth()
+            .clip(
+                RoundedCornerShape(
+                    topStart = OrbinMetrics.SHEET_RADIUS.dp,
+                    topEnd = OrbinMetrics.SHEET_RADIUS.dp,
+                ),
+            ).background(scheme.raised)
+            .semantics { dialog() }
+            .focusRequester(focus)
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                val dismiss = event.type == KeyEventType.KeyUp && event.key == Key.Escape
+                if (dismiss) {
+                    onDismiss()
+                    true
+                } else {
+                    false
+                }
+            }.padding(bottom = OrbinMetrics.SCREEN.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().padding(top = OrbinMetrics.TIGHT.dp)) {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = OrbinMetrics.SHEET_HANDLE_HEIGHT.dp)
+                    .size(width = OrbinMetrics.SHEET_HANDLE_WIDTH.dp, height = OrbinMetrics.SHEET_HANDLE_HEIGHT.dp)
+                    .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
+                    .background(scheme.muted),
+            )
+            OrbinIconButton(
+                icon = OrbinIcons.Clear,
+                label = close,
+                onClick = onDismiss,
+                tint = scheme.text,
+                modifier = Modifier.align(Alignment.TopEnd).testTag(ChromeTags.SHEET_CLOSE),
+            )
+        }
+        CompositionLocalProvider(LocalSheetIconLane provides icons) {
+            content()
+        }
+    }
+}
+
+/**
+ * A 56 dp sheet row. [icon] is an optional 24 dp leading mark. When any row in the sheet has
+ * an icon, the others keep an empty 24 slot so the labels share one line. The selected row
+ * shows a violet check.
+ */
+@Composable
+fun OrbinSheetRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    val showIcon = icon != null || LocalSheetIconLane.current.reserved
+    Row(
+        modifier
+            .testTag(ChromeTags.sheetRow(label))
+            .fillMaxWidth()
+            .heightIn(min = OrbinMetrics.SHEET_ROW.dp)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = OrbinMetrics.SCREEN.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.INSET.dp),
+    ) {
+        if (showIcon) {
+            Box(Modifier.size(OrbinMetrics.ICON_DEFAULT.dp), contentAlignment = Alignment.Center) {
+                if (icon != null) {
+                    Image(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(OrbinMetrics.ICON_DEFAULT.dp),
+                        colorFilter = ColorFilter.tint(scheme.text),
+                    )
+                }
+            }
+        }
+        BasicText(
+            text = label,
+            modifier = Modifier.weight(1f),
+            style = roles.label.copy(color = scheme.text),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (selected) {
+            Image(
+                imageVector = OrbinIcons.Check,
+                contentDescription = null,
+                modifier = Modifier.size(OrbinMetrics.ICON_DEFAULT.dp).testTag(ChromeTags.SHEET_CHECK),
+                colorFilter = ColorFilter.tint(scheme.accentText),
+            )
+        }
+    }
+}
+
+/** Shared by the rows of one sheet. Decided before those rows compose. */
+private class SheetIconLane(
+    val reserved: Boolean,
+)
+
+private val LocalSheetIconLane = staticCompositionLocalOf { SheetIconLane(reserved = false) }

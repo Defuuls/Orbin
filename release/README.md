@@ -78,8 +78,10 @@ full Orbin release updates these together:
 The README and the website also publish two static Violet marketing images. The cutter checks
 that they exist and does not rewrite them:
 
-- `docs/assets/orbin-hero-screenshot.png` — hero for the README and the website
-- `docs/assets/orbin-thread-screenshot.png` — thread image on the website
+- `docs/assets/orbin-hero-screenshot.png` sha256 `84711c2c2ec5894c5aeddb6ccc242460fd9eef5363b1a6126d95839ac903f179` — hero for the README and the website
+- `docs/assets/orbin-thread-screenshot.png` sha256 `8ae687b315d04045d8d49bde053209998d1c7860fc657f3b8003d41fea78b8f8` — thread image on the website
+
+`scripts/marketing/build_marketing.py` writes only under `build/marketing/`. Copying a render over these approved PNGs is a manual, reviewed step.
 
 The release verifier and `scripts/validate_repo.py` both check that the README and Wiki home
 agree with `gradle.properties`. A stale version badge therefore blocks release publication

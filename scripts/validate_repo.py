@@ -7,6 +7,7 @@ Run: python3 scripts/validate_repo.py [--fix-links]
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shlex
@@ -19,6 +20,30 @@ BASE_URL = "https://github.com/Defuuls/Orbin"
 MARKETING_IMAGES = (
     "docs/assets/orbin-hero-screenshot.png",
     "docs/assets/orbin-thread-screenshot.png",
+)
+MARKETING_BUILD = "scripts/marketing/build_marketing.py"
+MARKETING_HASHES = "release/README.md"
+# The README hero and both site screenshots. Deleting the tag must fail, not only a broken src.
+REQUIRED_IMAGES = {
+    "README.md": ("docs/assets/orbin-hero-screenshot.png",),
+    "site/index.html": (
+        "assets/orbin-hero-screenshot.png",
+        "assets/orbin-thread-screenshot.png",
+    ),
+}
+IMAGE_MARKDOWN = re.compile(r"!\[[^\]]*\]\(([^)\s]+)")
+IMAGE_REFERENCE = re.compile(r"!\[([^\]]*)\]\[([^\]]*)\]")
+IMAGE_SHORTCUT = re.compile(r"!\[([^\]]+)\](?!\s*[\[(])")
+IMAGE_TAG = re.compile(
+    r"""<img\b[^>]*?\bsrc\s*=\s*(?:(["'])([^"']+)\1|([^\s>"'=]+))""",
+    re.IGNORECASE,
+)
+REFERENCE_DEF = re.compile(
+    r"""^[ \t]{0,3}\[([^\]]+)\]:[ \t]*<?([^\s>]+)>?(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$""",
+    re.MULTILINE,
+)
+SHA256_RECORD = re.compile(
+    r"`(?P<path>docs/assets/[^`]+)` sha256 `(?P<digest>[0-9a-f]{64})`"
 )
 
 failures: list[str] = []
@@ -175,6 +200,142 @@ def check_relative_links() -> None:
                     fail("links", f"{rel}:{number} -> {target} does not exist")
 
 
+def _image_target(raw: str) -> str:
+    return raw.split("#", 1)[0].strip()
+
+
+def reference_definitions(text: str) -> dict[str, str]:
+    """Reference-style link labels, matched without regard to case."""
+    return {match.group(1).casefold(): _image_target(match.group(2)) for match in REFERENCE_DEF.finditer(text)}
+
+
+def image_refs(text: str) -> list[tuple[int, str]]:
+    """Inline, reference-style, and HTML image destinations, with their line numbers.
+
+    HTML `src` may be quoted or bare. A reference image uses its label, or its
+    alt text when the label is empty (`![alt][]`) or omitted (`![alt]`).
+    """
+    definitions = reference_definitions(text)
+    found: list[tuple[int, str]] = []
+    for number, line in enumerate(text.splitlines(), 1):
+        for match in IMAGE_MARKDOWN.finditer(line):
+            found.append((number, _image_target(match.group(1))))
+        for match in IMAGE_REFERENCE.finditer(line):
+            label = match.group(2) or match.group(1)
+            found.append((number, definitions.get(label.casefold(), label)))
+        for match in IMAGE_SHORTCUT.finditer(line):
+            label = match.group(1)
+            found.append((number, definitions.get(label.casefold(), label)))
+        for match in IMAGE_TAG.finditer(line):
+            target = match.group(2) or match.group(3)
+            if target:
+                found.append((number, _image_target(target)))
+    return found
+
+
+def missing_shown_images(rel: str, text: str, required: tuple[str, ...]) -> list[str]:
+    """Required images that are not the destination of an image reference."""
+    shown = {target for _, target in image_refs(text)}
+    return [f"{rel} does not show {image}" for image in required if image not in shown]
+
+
+def exact_case_file(base: Path, relative: str) -> bool:
+    """True when `relative` is a file under `base` and every component matches on-disk case."""
+    current = base
+    if not current.is_dir():
+        return False
+    for part in Path(relative).parts:
+        if part in ("", "."):
+            continue
+        if part == "..":
+            current = current.parent
+            continue
+        try:
+            entries = list(current.iterdir())
+        except OSError:
+            return False
+        match = next((entry for entry in entries if entry.name == part), None)
+        if match is None:
+            return False
+        current = match
+    return current.is_file()
+
+
+def image_reference_errors(
+    rel: str,
+    text: str,
+    root: Path,
+    published: dict[str, str] | None = None,
+) -> list[str]:
+    """Image refs that do not name an existing file with the same case.
+
+    `published` maps a reference as written (for example `assets/hero.png` in the
+    site template) to a repo-relative file the site build copies into that place.
+    The map key must match the reference exactly, including case.
+    """
+    base = (root / rel).parent
+    aliases = published or {}
+    problems: list[str] = []
+    for number, target in image_refs(text):
+        if not target or target.startswith(("#", "http://", "https://", "data:", "mailto:")):
+            continue
+        if exact_case_file(base, target):
+            continue
+        alias = aliases.get(target)
+        if alias and exact_case_file(root, alias):
+            continue
+        problems.append(f"{rel}:{number} -> {target} does not resolve to a file")
+    return problems
+
+
+def site_asset_sources() -> dict[str, str]:
+    """`assets/<name>` in site/index.html, copied from docs/assets by build_site.py."""
+    import build_site
+
+    return {f"assets/{path.name}": path.relative_to(ROOT).as_posix() for path in build_site.MARKETING}
+
+
+def marketing_digests(text: str) -> dict[str, str]:
+    """Approved PNG paths and SHA-256 digests recorded in release/README.md."""
+    return {match["path"]: match["digest"] for match in SHA256_RECORD.finditer(text)}
+
+
+def marketing_hash_errors(text: str, root: Path, images: tuple[str, ...]) -> list[str]:
+    """Mismatches between the recorded SHA-256 values and the files on disk."""
+    declared = marketing_digests(text)
+    problems: list[str] = []
+    for image in images:
+        digest = declared.get(image)
+        if digest is None:
+            problems.append(f"{MARKETING_HASHES} does not record a sha256 for {image}")
+            continue
+        path = root / image
+        if not path.is_file():
+            problems.append(f"{image} is missing")
+            continue
+        actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        if actual != digest:
+            problems.append(f"{image} sha256 is {actual}, {MARKETING_HASHES} records {digest}")
+    return problems
+
+
+def check_image_references() -> None:
+    """README and site images must be present and resolve to files, with exact case."""
+    published = site_asset_sources()
+    for rel, required in REQUIRED_IMAGES.items():
+        text = read(rel)
+        for problem in missing_shown_images(rel, text, required):
+            fail("images", problem)
+        for problem in image_reference_errors(rel, text, ROOT, published):
+            fail("images", problem)
+
+
+def check_marketing_hashes() -> None:
+    """The committed PNGs must match the SHA-256 values in release/README.md."""
+    for problem in marketing_hash_errors(read(MARKETING_HASHES), ROOT, MARKETING_IMAGES):
+        fail("images", problem)
+
+
 def check_release_tooling() -> None:
     """Keep the manifest-driven cutter honest about every synchronized release artifact."""
     for required in ("scripts/prepare_release.py", ".github/workflows/cut-release.yml"):
@@ -194,20 +355,17 @@ def check_release_tooling() -> None:
     if "What's new in" not in script:
         fail("release-tooling", "prepare_release.py no longer maintains the README release highlight")
     site_builder = read("scripts/build_site.py")
-    readme = read("README.md")
-    page = read("site/index.html")
     for image in MARKETING_IMAGES:
-        name = Path(image).name
-        if not (ROOT / image).is_file():
+        if not exact_case_file(ROOT, image):
             fail("release-tooling", f"{image} is missing")
         if image not in script:
             fail("release-tooling", f"prepare_release.py does not reference {image}")
-        if name not in site_builder:
-            fail("release-tooling", f"build_site.py does not publish {name}")
-        if name not in page:
-            fail("release-tooling", f"site/index.html does not show {name}")
-    if "docs/assets/orbin-hero-screenshot.png" not in readme:
-        fail("release-tooling", "README.md does not show docs/assets/orbin-hero-screenshot.png")
+        if Path(image).name not in site_builder:
+            fail("release-tooling", f"build_site.py does not publish {image}")
+    if not exact_case_file(ROOT, MARKETING_BUILD):
+        fail("release-tooling", f"{MARKETING_BUILD} is missing")
+    if (ROOT / "scripts/build_marketing.py").exists():
+        fail("release-tooling", "scripts/build_marketing.py moved to scripts/marketing/build_marketing.py")
 
     workflow = read(".github/workflows/cut-release.yml")
     code = "\n".join(line for line in workflow.splitlines() if not line.lstrip().startswith("#"))
@@ -538,6 +696,145 @@ def check_maven_mirror(files: dict[str, str] | None = None) -> None:
         fail("maven-mirror", "build.gradle.kts does not point Robolectric's downloads at the mirror")
 
 
+_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+_LINE_COMMENT = re.compile(r"//.*?$", re.M)
+_KOTLIN_STRING = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\])*"')
+_FUN_BOOLEAN = re.compile(
+    r"(?P<mods>(?:(?:public|private|internal|protected|override|open|final|suspend|inline|"
+    r"operator|infix|actual|expect|abstract)\s+)*)"
+    r"fun\s+(?P<generic><[^>]*>\s*)?(?:[\w.]+\.)?(?P<name>\w+)\s*\([^)]*\)\s*:\s*(?P<ret>[^\s={]+)"
+)
+_PROP_BOOLEAN = re.compile(
+    r"(?:val|var)\s+(?P<name>\w+)\s*:\s*(?P<ret>[^\s={]+)"
+)
+_SWIFT_BOOL_VALUE = r"\b{name}\s*(?:\([^)]*\))?\s*\.boolValue\b"
+
+
+def _kotlin_source(text: str) -> str:
+    text = _BLOCK_COMMENT.sub("", text)
+    text = _KOTLIN_STRING.sub('""', text)
+    return _LINE_COMMENT.sub("", text)
+
+
+def _scope_kind(header: str) -> str:
+    if re.search(r"\b(class|interface)\b", header):
+        return "class"
+    if re.search(r"\bobject\b", header) and not re.search(r"\bfun\b", header):
+        return "object"
+    if re.search(r"\bfun\b", header):
+        return "fun"
+    return "other"
+
+
+def _accepts_boolean_api(stack: list[str]) -> bool:
+    return all(kind == "object" for kind in stack)
+
+
+def _blank_parens(text: str) -> str:
+    """Hide constructor and parameter lists so their Boolean properties are not an API."""
+    chars = list(text)
+    depth = 0
+    start = None
+    for index, char in enumerate(chars):
+        if char == "(":
+            if depth == 0:
+                start = index
+            depth += 1
+        elif char == ")" and depth:
+            depth -= 1
+            if depth == 0 and start is not None:
+                for cursor in range(start + 1, index):
+                    if chars[cursor] != "\n":
+                        chars[cursor] = " "
+                start = None
+    return "".join(chars)
+
+
+def _names_in(header: str) -> set[str]:
+    """Direct non-null Boolean getters. Suspend, nullable, generic, and Flow results are KotlinBoolean."""
+    header = _blank_parens(header)
+    names: set[str] = set()
+    for match in _FUN_BOOLEAN.finditer(header):
+        if "suspend" in match.group("mods").split() or match.group("generic"):
+            continue
+        if match.group("ret") == "Boolean":
+            names.add(match.group("name"))
+    for match in _PROP_BOOLEAN.finditer(header):
+        if match.group("ret") == "Boolean":
+            names.add(match.group("name"))
+    return names
+
+
+def direct_boolean_names(source: str) -> set[str]:
+    """Top-level and object members whose declared return type is exactly Boolean."""
+    code = _kotlin_source(source)
+    names: set[str] = set()
+    stack: list[str] = []
+    start = 0
+    for index, char in enumerate(code):
+        if char not in "{}":
+            continue
+        chunk = code[start:index]
+        if char == "{":
+            if _accepts_boolean_api(stack):
+                names.update(_names_in(chunk))
+            stack.append(_scope_kind(chunk))
+        else:
+            if _accepts_boolean_api(stack):
+                names.update(_names_in(chunk))
+            if stack:
+                stack.pop()
+        start = index + 1
+    if _accepts_boolean_api(stack):
+        names.update(_names_in(code[start:]))
+    return names
+
+
+def _shared_kotlin(rel: str) -> bool:
+    path = rel.replace("\\", "/")
+    return path.endswith(".kt") and (
+        "/commonMain/" in f"/{path}" or "/iosMain/" in f"/{path}" or path.startswith("shared/")
+    )
+
+
+def check_kotlin_boolean_bool_value(files: dict[str, str] | None = None) -> None:
+    """A direct non-null Boolean is Swift Bool. Callbacks, suspend, and nullables stay KotlinBoolean.
+
+    Only `fun name(): Boolean` and `val name: Boolean` at file scope or in an object are checked.
+    Swift may still call `.boolValue` on a lambda parameter, a generic, a Flow, or a suspend result.
+    """
+    if files is None:
+        tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
+        files = {
+            rel: read(rel)
+            for rel in tracked
+            if rel.endswith(".swift") or _shared_kotlin(rel)
+        }
+    names: set[str] = set()
+    swift: dict[str, str] = {}
+    for rel, text in files.items():
+        path = rel.replace("\\", "/")
+        if _shared_kotlin(path):
+            names.update(direct_boolean_names(text))
+        elif path.endswith(".swift"):
+            swift[path] = text
+    if not names:
+        return
+    pattern = re.compile("|".join(_SWIFT_BOOL_VALUE.format(name=re.escape(name)) for name in sorted(names, key=len, reverse=True)))
+    for rel, text in sorted(swift.items()):
+        for number, line in enumerate(text.splitlines(), start=1):
+            if ".boolValue" not in line:
+                continue
+            match = pattern.search(line)
+            if match:
+                fail(
+                    "kotlin-boolean",
+                    f"{rel}:{number} reads {match.group(0)}; a Kotlin non-null Boolean is Swift Bool, "
+                    "so drop .boolValue. Callback parameters, generics, Flows, and suspend results "
+                    "are KotlinBoolean and may keep it",
+                )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--fix-links", action="store_true", help="backfill missing CHANGELOG link refs")
@@ -552,6 +849,8 @@ def main() -> int:
         check_version_consistency(version_name)
     check_changelog_links(tags, args.fix_links)
     check_relative_links()
+    check_image_references()
+    check_marketing_hashes()
     check_release_tooling()
     check_emulator_options()
     check_tracked_hygiene()
@@ -559,6 +858,7 @@ def main() -> int:
     check_fixture_privacy()
     check_native_networking()
     check_maven_mirror()
+    check_kotlin_boolean_bool_value()
 
     for note in notes:
         print(f"note: {note}")
