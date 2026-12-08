@@ -43,6 +43,7 @@ kotlin {
         }
         iosMain.dependencies {
             implementation(project(":ui"))
+            implementation(project(":presentation"))
             implementation(libs.ktor.client.darwin)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.room.runtime)
