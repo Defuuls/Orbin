@@ -143,6 +143,9 @@ internal object AppGraph {
     val providerRegistry = shared.providerRegistry
     val search = shared.search
     val updates = shared.updates
+    val searchRepository = shared.search
+    val settingsRepository = shared.settings
+    val boardPreferencesRepository = shared.boardPreferencesRepository
     val boardsRepository = shared.boards
     val boardMembership = shared.boardPreferencesRepository
     val bookmarksRepository = shared.bookmarks

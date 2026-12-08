@@ -1,5 +1,5 @@
 plugins {
-    alias(libs.plugins.orbin.kmp.android)
+    alias(libs.plugins.orbin.kmp.compose)
     alias(libs.plugins.kotlin.serialization)
 }
 

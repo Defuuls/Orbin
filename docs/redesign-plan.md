@@ -302,7 +302,13 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
 5. **Boards and catalog** — shared screens are behind the flag (off). Catalog header, grid,
    badges and sort sheet follow the phase 2 spec. The layout sheet (Card / Compact / Grid /
    Immersive) belongs to the feed screen, not this one.
-6. **Search**
+6. **Search** — shared screen behind `DestinationFlags.SEARCH` (default off)
+   - [x] Field 44 dp, tab strip 40 dp with a 48 dp hit area, copy in Compose resources
+   - [x] Results rows (list thumb, spoiler cover, saved searches) and the "No matches" state from the final search sheet
+   - [x] ViewModel in `:presentation`, one test per intent, characterization tests ported
+   - [x] Roborazzi in dark, AMOLED, and light, including the largest font scale; interaction tests
+   - [x] Android and iOS hosts wired, flag left off
+   - [ ] Flag flipped and released
 7. **Library** (watched, saved, history, downloads)
 8. **Settings** (the declarative schema), including Your sites
    ([redesign-handoff.md](redesign-handoff.md); `SiteListMessages` moves into resources here)
