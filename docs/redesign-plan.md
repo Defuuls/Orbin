@@ -290,24 +290,103 @@ released.
 - Remove `ui-sync`, `ui-next`, the `feature/*` screens and Hilt ViewModels, the SwiftUI reader
   (`iosApp/Orbin/NativeReader`), the iOS presenters in `app-ios`, and the build flag.
 - Remove dead resources and update docs (`ios.md`, `brand.md`, `launcher-icons.md`, this plan).
-- Move the notification icon and site favicon to the new mark.
+- The notification icon and the website favicon are already the hexagon ring. The two quote-chevron SVGs stay until `docs/brand.md` stops linking them.
 - **Exit:** no `Sync*`, `Apollo*`, `Next*` or `Native*` screen code left; app size and startup
   within P4 budgets; release.
 
 ## Deletion checklist (Phase 4)
 
-- [ ] `ui-sync` module
-- [ ] `ui-next` module (anything still needed moved into `:ui` first)
+- [ ] `ui-sync` module, including `theme/ReaderTheme.kt`
+- [ ] `ui-next` module (anything still needed moved into `:ui` first), including `tokens/AccentPalettes.kt`, `tokens/Tokens.kt`, `tokens/ReaderTokens.kt`, `components/OrbinStyle.kt`, `components/OrbinLogoMark.kt`, `components/OrbinAdaptiveNavigation.kt`, `components/ReaderMediaControls.kt`, `components/ReaderMediaToolbar.kt`, `screens/SettingsList.kt`, `screens/SetupWizard.kt`, `screens/WhatsNew.kt`
 - [ ] `feature/*` screens, ViewModels and their Hilt modules; Hilt itself
-- [ ] `iosApp/Orbin/NativeReader/*` Swift screens
-- [ ] `app-ios` iOS presenters (`NativeReaderController`, `NativeReaderPresentation`, `NativeSettings`, `NativeJumpBar`, `NativeLoads`…)
+- [ ] `feature/settings/.../ColorPickerDialog.kt` (opened from `NextSettingsScreen`)
+- [ ] Android Your sites screen `feature/settings/.../sites/` and its Hilt ViewModel; `Route.Sites`
+- [ ] `iosApp/Orbin/NativeReader/*` Swift screens, including `NativeSitesSettingsPage.swift`
+- [ ] `app-ios` iOS presenters (`NativeReaderController`, `NativeReaderPresentation`, `NativeSettings`, `NativeJumpBar`, `NativeLoads`, `NativeSites`…) and the `NativeSites*` host test
 - [ ] Settings registries (`NextSettingsRegistry`, `AndroidReaderSettingsRows`, `PlaybackSettingsRows`, `ReaderSettings`)
 - [ ] Your sites on Android (`feature/settings/.../sites/`, including its Hilt ViewModel) and on
   iOS (`NativeSitesSettingsPage.swift` and the `NativeSites` bridge). The file list is in
   [redesign-handoff.md](redesign-handoff.md).
 - [ ] The per-screen build flag
+- [ ] `app/src/release/generated/baselineProfiles/` (regenerate after the old screens go)
+- [ ] Reader window chrome still on `#0B1021` in `app/src/main/res/values-night/colors.xml` (splash and the icon tile are already `#0E0B24`)
+- [ ] `docs/assets/orbin-icon-mark.svg` and `orbin-icon-mark-small.svg` once `docs/brand.md` no longer links them
 - [ ] Unused resources, strings and fixtures
-- [ ] Docs describing the old stacks
+- [ ] Docs describing the old stacks (`docs/brand.md`, `docs/design-system/`, `docs/launcher-icons.md`, `docs/audit-2026-11.md`, `ios.md`, this plan)
+
+### Old-design check
+
+`scripts/old_design_references.py` reads the fences below. A match outside them fails.
+This plan, the script and its test are not scanned: they name the patterns on purpose.
+
+Design references, deleted with the old stacks. Orange accent hexes are `#C2410C`, `#FB923C`,
+`#FDBA74`, `#EA580C` and `#431407`. Names are `AccentPalettes`, `Midnight Electric`, `NekoSurf`
+and `OPTIC-26`. Logo files are the quote-chevron marks and the retired showcase, card-stack and
+pre-hexagon launcher art. The chevron path is `M192,262 L294,262`.
+
+```allow-design
+ui-next/
+ui-sync/
+feature/settings/src/main/kotlin/com/orbin/feature/settings/ColorPickerDialog.kt
+app/src/release/generated/baselineProfiles/
+docs/design-system/
+docs/brand.md
+docs/audit-2026-11.md
+docs/launcher-icons.md
+docs/assets/orbin-icon-mark.svg
+docs/assets/orbin-icon-mark-small.svg
+```
+
+Hilt and kotlin-inject, removed when `SharedGraph` is the only composition root. An orange hex
+or an old name in these paths still fails.
+
+```allow-di
+feature/
+app/
+data/
+network/
+media/
+core/common-android/
+core/common/build.gradle.kts
+core/graph/
+core/testing/
+domain/build.gradle.kts
+storage/build.gradle.kts
+provider/lynxchan/build.gradle.kts
+provider/vichan/build.gradle.kts
+build-logic/
+build.gradle.kts
+gradle/libs.versions.toml
+scripts/run-orbin/
+scripts/validate_architecture.py
+app-ios/src/iosMain/kotlin/com/orbin/ios/AppGraph.kt
+docs/redesign-handoff.md
+docs/architecture/
+docs/agp-9-upgrade.md
+docs/development-setup.md
+docs/wiki/Developer-Guide.md
+docs/wiki/Troubleshooting.md
+CONTRIBUTING.md
+CHANGELOG.md
+```
+
+Kept. Not old design, and not deleted: upgrade migrations that read a saved accent name,
+licence and provenance notes, the changelog, release codenames, and the site-content quote style.
+
+```allow-keep
+CHANGELOG.md
+release/codenames.txt
+core/model/src/commonMain/kotlin/com/orbin/core/model/Settings.kt
+core/model/src/commonMain/kotlin/com/orbin/core/model/PostComment.kt
+storage/src/commonMain/kotlin/com/orbin/data/settings/SettingsStore.kt
+storage/src/commonMain/kotlin/com/orbin/data/settings/LegacyThemeMigration.kt
+storage/src/commonTest/kotlin/com/orbin/data/settings/SettingsStoreTest.kt
+storage/src/commonTest/kotlin/com/orbin/data/settings/LegacyThemeMigrationTest.kt
+iosApp/Packages/OrbinFFmpegNative/
+media/src/main/kotlin/com/orbin/media/video/MediaVideo.kt
+media/src/main/kotlin/com/orbin/media/video/VideoServer.kt
+media/src/main/kotlin/com/orbin/media/video/VideoPlayers.kt
+```
 
 ## Risks
 

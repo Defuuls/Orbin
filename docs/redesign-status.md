@@ -17,7 +17,7 @@ Phases 3 and 4 continue in another session. Gap details per item are in the orig
 ### Phase 1: the native iOS reader keeps Orbin's rules (#981, with #975 and #976)
 - The native iOS reader is off by default; readers who turned it on keep it.
 - The App lock and privacy cover sits in its own window above everything the native reader
-  presents (media viewer, sheets, in-app browser).
+  presents (media viewer and sheets). The in-app browser this window used to cover is gone.
 - Swift fetches nothing itself. `app-ios/src/iosMain/kotlin/com/orbin/ios/NativeUiBridge.kt` serves:
   - video through `SystemMediaPolicy`, with staged local copies under Strict DNS;
   - WebM in the in-memory media store, behind its navigation rule;

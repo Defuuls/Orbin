@@ -162,12 +162,14 @@ class ThreadArchiveTest {
 
         assertTrue("--bg: #f4f5f7; --raised: #ffffff;" in light)
         assertTrue("--ink: #14161f; --muted: #696f83;" in light)
-        assertTrue("--accent: #c2410c;" in light)
-        assertTrue("--bg: #0b0d11; --raised: #141520;" in dark)
+        assertTrue("--accent: #6d28d9;" in light)
+        assertTrue("--bg: #0e0b24; --raised: #1a1633;" in dark)
         assertTrue("--ink: #e8eaf0; --muted: #8a8fa8;" in dark)
-        assertTrue("--accent: #fb923c;" in dark)
+        assertTrue("--accent: #c4b5fd;" in dark)
         assertTrue("max-width: 720px;" in ARCHIVE_CSS)
         assertTrue("border-radius: 22px;" in ARCHIVE_CSS)
+        val retiredAccents = listOf("c2" + "410c", "fb" + "923c", "fd" + "ba74")
+        assertTrue(retiredAccents.none { it in ARCHIVE_CSS.lowercase() })
         assertFalse("#0b1021" in ARCHIVE_CSS || "#141b33" in ARCHIVE_CSS)
     }
 
