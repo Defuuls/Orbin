@@ -64,7 +64,11 @@ fun BoardsContent(
         when (state) {
             ScreenState.Loading -> SkeletonState()
             is ScreenState.Empty ->
-                ScreenEmpty(state.reason.text(), stringResource(Res.string.boards_empty_body))
+                MarkedEmpty(
+                    state.reason.text(),
+                    stringResource(Res.string.boards_empty_body),
+                    OrbinIcons.Boards,
+                )
             is ScreenState.Failed ->
                 ErrorState(
                     title = state.error.title.text(),
@@ -95,12 +99,13 @@ private fun BoardsBar(onIntent: (BoardsIntent) -> Unit) {
 }
 
 @Composable
-private fun ScreenEmpty(
+private fun MarkedEmpty(
     title: String,
     body: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        StateIcon(OrbinIcons.Boards)
+        StateIcon(icon)
         EmptyState(title, body)
     }
 }
@@ -140,7 +145,10 @@ private fun BoardsSearch(
                 .padding(horizontal = OrbinMetrics.SCREEN.dp),
         decorator =
             TextFieldDecorator { inner ->
-                Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) {
+                Box(
+                    Modifier.fillMaxWidth().testTag(BoardTags.SEARCH_BOX),
+                    propagateMinConstraints = true,
+                ) {
                     if (query.isEmpty()) {
                         BasicText(text = label, style = roles.body.copy(color = scheme.muted))
                     }
@@ -164,9 +172,10 @@ private fun BoardSections(
         }
         if (data.noMatch) {
             item(key = "none") {
-                EmptyState(
-                    title = stringResource(Res.string.boards_no_match),
-                    body = stringResource(Res.string.boards_search),
+                MarkedEmpty(
+                    stringResource(Res.string.boards_no_match),
+                    stringResource(Res.string.boards_search),
+                    OrbinIcons.Search,
                 )
             }
         }

@@ -17,11 +17,7 @@
     <string name="catalog_tab_replies">Most replies</string>
     <string name="catalog_tab_media">Most media</string>
     <string name="catalog_sort_recent_title">Recent activity</string>
-    <string name="catalog_sort_recent_sub">Threads with the newest replies first</string>
-    <string name="catalog_sort_replies_sub">Busiest threads first</string>
-    <string name="catalog_sort_media_sub">Threads with the most files first</string>
     <string name="catalog_sort_newest_title">Newest threads</string>
-    <string name="catalog_sort_newest_sub">By when the thread was started</string>
     <string name="catalog_sort_sticky_footer">Sticky threads always stay at the top.</string>
     <string name="catalog_sticky">Sticky</string>
     <string name="catalog_closed">Closed</string>

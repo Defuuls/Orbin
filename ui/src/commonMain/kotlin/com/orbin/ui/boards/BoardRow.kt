@@ -22,11 +22,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,6 +72,13 @@ object BoardTags {
         provider: String,
         code: String,
     ) = "boards-follow-$provider-$code"
+
+    fun column(
+        provider: String,
+        code: String,
+    ) = "boards-column-$provider-$code"
+
+    const val SEARCH_BOX = "boards-search-box"
 }
 
 @Composable
@@ -125,9 +135,12 @@ fun BoardDirectoryRow(
                     }.padding(horizontal = OrbinMetrics.INSET.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BoardMark(code)
+                BoardCodeTile(code)
                 Box(Modifier.width(OrbinMetrics.INSET.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                Column(
+                    Modifier.weight(1f).testTag(BoardTags.column(row.providerId.value, code)),
+                    verticalArrangement = Arrangement.Center,
+                ) {
                     BasicText(
                         text = "/$code/",
                         style = roles.title.copy(color = scheme.text),
@@ -158,31 +171,44 @@ fun BoardDirectoryRow(
 private fun BoardMeta(row: BoardRow) {
     val roles = LocalTextRoles.current
     val scheme = LocalScheme.current
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
-        verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
-    ) {
-        BasicText(
-            text = row.board.title.isolateEmbeds(),
-            modifier = Modifier.fillMaxWidth(),
-            style = roles.meta.copy(color = scheme.muted).userText(),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (row.board.isNsfw) {
+    if (row.board.isNsfw) {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+            verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+        ) {
+            BoardTitle(row, Modifier)
             BasicText(
                 text = stringResource(Res.string.boards_nsfw),
                 style = roles.meta.copy(color = scheme.muted),
                 maxLines = 1,
             )
         }
+    } else {
+        BoardTitle(row, Modifier.fillMaxWidth())
     }
 }
 
 @Composable
-private fun BoardMark(code: String) {
-    val scheme = LocalScheme.current
+private fun BoardTitle(
+    row: BoardRow,
+    modifier: Modifier,
+) {
     val roles = LocalTextRoles.current
+    val scheme = LocalScheme.current
+    BasicText(
+        text = row.board.title.isolateEmbeds(),
+        modifier = modifier,
+        style = roles.meta.copy(color = scheme.muted).userText(),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+internal fun BoardCodeTile(code: String) {
+    val scheme = LocalScheme.current
+    val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     Box(
         Modifier
             .size(OrbinMetrics.LEADING_ICON.dp)
@@ -191,8 +217,15 @@ private fun BoardMark(code: String) {
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
-            text = code.take(1).uppercase(),
-            style = roles.label.copy(color = scheme.accentText),
+            text = code.take(AVATAR_LETTERS),
+            maxLines = 1,
+            softWrap = false,
+            style =
+                TextStyle(
+                    color = scheme.accentText,
+                    fontSize = (AVATAR_SP / scale).sp,
+                    textAlign = TextAlign.Center,
+                ),
         )
     }
 }
@@ -263,3 +296,6 @@ private fun BoardAction(
         BasicText(text = mark, style = roles.title.copy(color = tint))
     }
 }
+
+private const val AVATAR_LETTERS = 3
+private const val AVATAR_SP = 10f

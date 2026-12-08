@@ -25,6 +25,7 @@ import com.orbin.presentation.catalog.CatalogData
 import com.orbin.presentation.catalog.CatalogMedia
 import com.orbin.presentation.catalog.CatalogRow
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.boards.BoardTags
 import com.orbin.ui.boards.BoardsContent
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
@@ -68,7 +69,7 @@ class ReadingDirectionTest {
         assertTrue(hebrewText.contains("\u2066>>15\u2069"), hebrewText)
         assertTrue(hebrewText.contains("\u2066https://example.com/orbin\u2069"), hebrewText)
         assertTrue(!hebrewText.startsWith("\u2066"), hebrewText)
-        assertEquals("\u206600:05 1970-01-01\u2069", layout("1970-01-01").layoutInput.text.text)
+        assertEquals("\u2066$FIXTURE_STAMP\u2069", layout("8 Dec 2026").layoutInput.text.text)
         val replies = layout("12").layoutInput.text.text
         assertTrue(replies.startsWith("\u2066") && replies.endsWith("\u2069"), replies)
         assertNotEquals(TextDirection.Content, layout("Recent").layoutInput.style.textDirection)
@@ -151,6 +152,28 @@ class ReadingDirectionTest {
         )
         assertNotEquals(TextDirection.Content, layout("Boards").layoutInput.style.textDirection)
         assertUserText("חיפוש")
+        assertEdge("Technology", BoardTags.column("fourchan", "g"), start = true)
+        assertEdge("דיון", BoardTags.column("fourchan", "b"), start = false)
+    }
+
+    @Test
+    fun latinBoardQueryFillsTheFieldInRtl() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    BoardsContent(ScreenState.Content(rtlBoards().copy(query = "Zebra")), onIntent = {})
+                }
+            }
+        }
+        assertUserText("Zebra")
+        val field =
+            composeRule.onNodeWithTag(BoardTags.SEARCH_BOX, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val query = composeRule.onNodeWithText("Zebra", substring = true, useUnmergedTree = true)
+        val queryBounds = query.getUnclippedBoundsInRoot()
+        val glyphLeft =
+            queryBounds.left +
+                with(composeRule.density) { layout("Zebra").getBoundingBox(0).left.toDp() }
+        assertEquals(field.left.value, glyphLeft.value, 0.5f)
     }
 
     private fun assertEdge(
@@ -158,7 +181,7 @@ class ReadingDirectionTest {
         columnTag: String,
         start: Boolean,
     ) {
-        val column = composeRule.onNodeWithTag(columnTag).getUnclippedBoundsInRoot()
+        val column = composeRule.onNodeWithTag(columnTag, useUnmergedTree = true).getUnclippedBoundsInRoot()
         val node = composeRule.onNodeWithText(label, substring = true, useUnmergedTree = true)
         val bounds = node.getUnclippedBoundsInRoot()
         val text = layout(label)
@@ -230,7 +253,7 @@ private fun thread(
     boardCode = "wsg",
     replies = replies,
     files = files,
-    durationLabel = if (video) "00:05 1970-01-01" else null,
+    durationLabel = if (video) FIXTURE_STAMP else null,
     createdAtMillis = 0L,
     media = if (video) CatalogMedia.Video else CatalogMedia.Still,
     mediaWidth = 4,
@@ -260,6 +283,8 @@ private fun rtlBoards() =
         noMatch = false,
         request = null,
     )
+
+private const val FIXTURE_STAMP = "14:30 8 Dec 2026"
 
 private fun board(
     code: String,

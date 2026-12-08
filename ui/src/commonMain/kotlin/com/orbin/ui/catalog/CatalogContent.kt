@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -30,6 +29,7 @@ import com.orbin.core.model.CatalogSort
 import com.orbin.presentation.catalog.CatalogData
 import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.boards.BoardCodeTile
 import com.orbin.ui.boards.isolateEmbeds
 import com.orbin.ui.chrome.BarAction
 import com.orbin.ui.chrome.OrbinIconButton
@@ -207,19 +207,7 @@ private fun BoardHeader(data: CatalogData) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(metrics.headerGap.dp),
     ) {
-        Box(
-            Modifier
-                .size(metrics.leading.dp)
-                .clip(RoundedCornerShape(metrics.thumbRadius.dp))
-                .background(scheme.placeholder),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(
-                text = data.boardId.value,
-                style = roles.caption.copy(color = scheme.accentText),
-                maxLines = 1,
-            )
-        }
+        BoardCodeTile(data.boardId.value)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp)) {
             BasicText(
                 text = data.title.isolateEmbeds(),

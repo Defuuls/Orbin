@@ -2,9 +2,12 @@ package com.orbin.ui.boards
 
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.orbin.core.model.Board
@@ -37,6 +40,30 @@ class BoardsScreenshotTest {
     fun directory() = capture("directory", ScreenState.Content(sampleDirectory()))
 
     @Test
+    fun darkRtl() = capture("dark_rtl", ScreenState.Content(rtlDirectory()), direction = LayoutDirection.Rtl)
+
+    @Test
+    fun darkLarge() = capture("dark_large", ScreenState.Content(sampleDirectory()), scale = LARGE)
+
+    @Test
+    fun lightLarge() =
+        capture(
+            "light_large",
+            ScreenState.Content(sampleDirectory()),
+            preference = AppearancePreference.Light,
+            scale = LARGE,
+        )
+
+    @Test
+    fun amoledLarge() =
+        capture(
+            "amoled_large",
+            ScreenState.Content(sampleDirectory()),
+            preference = AppearancePreference.Amoled,
+            scale = LARGE,
+        )
+
+    @Test
     fun skeleton() = capture("skeleton", ScreenState.Loading)
 
     @Test
@@ -52,14 +79,19 @@ class BoardsScreenshotTest {
     private fun capture(
         name: String,
         state: ScreenState<BoardsData>,
+        preference: AppearancePreference = AppearancePreference.Dark,
+        scale: Float = 1f,
+        direction: LayoutDirection = LayoutDirection.Ltr,
     ) {
         composeRule.setContent {
-            OrbinTheme(preference = AppearancePreference.Dark) {
-                BoardsContent(
-                    state = state,
-                    onIntent = {},
-                    modifier = Modifier.width(PHONE.dp).height(PHONE_HEIGHT.dp),
-                )
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                OrbinTheme(preference = preference, textScale = scale) {
+                    BoardsContent(
+                        state = state,
+                        onIntent = {},
+                        modifier = Modifier.width(PHONE.dp).height(PHONE_HEIGHT.dp),
+                    )
+                }
             }
         }
         composeRule.waitForIdle()
@@ -91,10 +123,29 @@ private fun sampleDirectory() =
         request = null,
     )
 
+private fun rtlDirectory() =
+    BoardsData(
+        query = "",
+        sections =
+            listOf(
+                BoardSection(
+                    kind = BoardSectionKind.Site,
+                    siteName = "4chan",
+                    rows =
+                        listOf(
+                            board("g", "Technology"),
+                            board("b", "דיון >>15 https://example.com/orbin"),
+                        ),
+                ),
+            ),
+        noMatch = false,
+        request = null,
+    )
+
 private fun board(
     code: String,
     title: String,
-    favorite: Boolean,
+    favorite: Boolean = false,
     followed: Boolean = false,
 ) = BoardRow(
     providerId = ProviderId("fourchan"),
@@ -107,3 +158,4 @@ private fun board(
 
 private const val PHONE = 390
 private const val PHONE_HEIGHT = 844
+private const val LARGE = 2f

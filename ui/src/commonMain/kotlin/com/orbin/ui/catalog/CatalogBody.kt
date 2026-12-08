@@ -36,6 +36,7 @@ import com.orbin.presentation.catalog.CatalogMedia
 import com.orbin.presentation.catalog.CatalogRow
 import com.orbin.ui.boards.isolateEmbeds
 import com.orbin.ui.chrome.OrbinBadge
+import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaKind
 import com.orbin.ui.media.MediaVisual
@@ -50,6 +51,7 @@ import com.orbin.ui.resources.catalog_sticky
 import com.orbin.ui.resources.ui_gif
 import com.orbin.ui.resources.ui_replies
 import com.orbin.ui.state.EmptyState
+import com.orbin.ui.state.StateIcon
 import com.orbin.ui.text.isolateLtr
 import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
@@ -72,7 +74,10 @@ fun CatalogGrid(
     if (rows.isEmpty()) {
         val title =
             if (noMatch) stringResource(Res.string.catalog_no_match) else stringResource(Res.string.catalog_empty_body)
-        EmptyState(title, stringResource(Res.string.catalog_search), modifier)
+        Column(modifier.fillMaxWidth()) {
+            StateIcon(if (noMatch) OrbinIcons.Search else OrbinIcons.Boards)
+            EmptyState(title, stringResource(Res.string.catalog_search))
+        }
         return
     }
     LazyVerticalGrid(
@@ -177,7 +182,10 @@ private fun CatalogCell(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(metrics.countGap.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(metrics.countGap.dp),
+            verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
+        ) {
             Count(replies.keepWithItsUnit(), roles.figures.copy(color = scheme.muted))
             Count(files.keepWithItsUnit(), roles.figures.copy(color = scheme.muted))
         }

@@ -228,7 +228,7 @@ private fun rtlFixture() =
                     files = 1,
                     replies = 4,
                     video = true,
-                    duration = "00:05 1970-01-01",
+                    duration = "14:30 8 Dec 2026",
                 ),
             ),
     )
