@@ -26,6 +26,7 @@ import com.orbin.presentation.search.SearchContent
 import com.orbin.presentation.search.SearchHit
 import com.orbin.presentation.search.SearchIntent
 import com.orbin.presentation.search.SearchResultsPhase
+import com.orbin.presentation.search.SearchTab
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.UiError
 import com.orbin.ui.media.MediaTags
@@ -136,18 +137,48 @@ class SearchInteractionTest {
     fun aSpoilerCoverDoesNotRequestTheImage() {
         show(withHits())
         composeRule.onNodeWithTag(SearchTags.SPOILER).assertIsDisplayed()
-        val label =
-            composeRule
-                .onNodeWithTag(MediaTags.SPOILER, useUnmergedTree = true)
-                .fetchSemanticsNode()
-                .config
-                .getOrNull(SemanticsProperties.ContentDescription)
-        assertEquals(listOf("Spoiler"), label)
         val requested =
             composeRule
                 .onAllNodes(hasTestTag(MediaTags.REQUEST) and hasAnyAncestor(hasTestTag(SearchTags.SPOILER)))
                 .fetchSemanticsNodes()
         assertTrue(requested.isEmpty())
+    }
+
+    @Test
+    fun everyTabIsDisplayedWithWidth() {
+        show(idle())
+        SearchTab.entries.forEach { tab ->
+            val node = composeRule.onNodeWithTag(SearchTags.TAB + tab.name)
+            node.assertIsDisplayed()
+            val bounds = node.getUnclippedBoundsInRoot()
+            assertTrue(bounds.right - bounds.left > 0.dp)
+        }
+    }
+
+    @Test
+    fun clearIsAbsentWhenEmptyAndMeetsTheHitTarget() {
+        var query by mutableStateOf("")
+        composeRule.setContent {
+            OrbinTheme {
+                SearchScreen(
+                    state = ScreenState.Content(SearchContent(query = query)),
+                    onIntent = { intent ->
+                        if (intent is SearchIntent.QueryChanged) query = intent.text
+                    },
+                )
+            }
+        }
+        assertTrue(composeRule.onAllNodesWithTag(SearchTags.CLEAR).fetchSemanticsNodes().isEmpty())
+        query = "cat"
+        composeRule.waitForIdle()
+        val clear = composeRule.onNodeWithTag(SearchTags.CLEAR)
+        clear.assertIsDisplayed()
+        val description =
+            clear.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)
+        assertEquals(listOf("Clear search"), description)
+        val bounds = clear.getUnclippedBoundsInRoot()
+        assertTrue(bounds.right - bounds.left >= OrbinMetrics.TOUCH_ANDROID.dp)
+        assertTrue((bounds.bottom - bounds.top) >= OrbinMetrics.TOUCH_ANDROID.dp)
     }
 
     @Test

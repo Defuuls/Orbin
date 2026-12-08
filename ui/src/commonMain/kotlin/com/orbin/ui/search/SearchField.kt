@@ -8,13 +8,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,7 +47,6 @@ import org.jetbrains.compose.resources.stringResource
  * The query field stays the full width. Search is the keyboard action. Clear sits inside the
  * 44 dp field, and only while there is text.
  */
-@Suppress("DEPRECATION")
 @Composable
 internal fun SearchQueryRow(
     query: String,
@@ -55,25 +58,36 @@ internal fun SearchQueryRow(
     val label = stringResource(Res.string.search_field_label)
     val placeholder = stringResource(Res.string.search_field_placeholder)
     val clear = stringResource(Res.string.search_clear)
+    val state = rememberTextFieldState(query)
+    val currentQuery by rememberUpdatedState(query)
+    val currentIntent by rememberUpdatedState(onIntent)
+    LaunchedEffect(query) {
+        if (state.text.toString() != query) {
+            state.edit { replace(0, length, query) }
+        }
+    }
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { text ->
+            if (text != currentQuery) currentIntent(SearchIntent.QueryChanged(text))
+        }
+    }
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp)
-    val endPad = if (query.isNotEmpty()) OrbinMetrics.ICON_BUTTON else OrbinMetrics.INSET
+    val endPad = if (state.text.isNotEmpty()) OrbinMetrics.ICON_BUTTON else OrbinMetrics.INSET
     Box(
         modifier
             .fillMaxWidth()
             .touchTarget()
-            .testTag(SearchTags.FIELD_TARGET)
-            .semantics { contentDescription = label },
+            .testTag(SearchTags.FIELD_TARGET),
         contentAlignment = Alignment.CenterStart,
     ) {
         BasicTextField(
-            value = query,
-            onValueChange = { onIntent(SearchIntent.QueryChanged(it)) },
-            singleLine = true,
+            state = state,
             textStyle = roles.body.copy(color = scheme.text),
             cursorBrush = SolidColor(scheme.accent.mark),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onIntent(SearchIntent.Submit) }),
+            onKeyboardAction = { currentIntent(SearchIntent.Submit) },
+            lineLimits = TextFieldLineLimits.SingleLine,
             modifier =
                 Modifier
                     .fillMaxWidth()
@@ -83,21 +97,22 @@ internal fun SearchQueryRow(
                     .background(scheme.raised)
                     .onFocusChanged { focused = it.isFocused }
                     .accentFocus(focused)
+                    .semantics { contentDescription = label }
                     .padding(start = OrbinMetrics.INSET.dp, end = endPad.dp),
-            decorationBox = { inner ->
+            decorator = { inner ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
+                    if (state.text.isEmpty()) {
                         BasicText(placeholder, style = roles.body.copy(color = scheme.muted))
                     }
                     inner()
                 }
             },
         )
-        if (query.isNotEmpty()) {
+        if (state.text.isNotEmpty()) {
             OrbinIconButton(
                 icon = OrbinIcons.Clear,
                 label = clear,
-                onClick = { onIntent(SearchIntent.ClearQuery) },
+                onClick = { currentIntent(SearchIntent.ClearQuery) },
                 modifier = Modifier.align(Alignment.CenterEnd).testTag(SearchTags.CLEAR),
                 tint = scheme.muted,
             )
