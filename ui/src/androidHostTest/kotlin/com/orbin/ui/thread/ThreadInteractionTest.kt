@@ -113,7 +113,7 @@ class ThreadInteractionTest {
         }
         composeRule.onNodeWithContentDescription("Quote of post 99, not in this thread").assertExists()
         composeRule.onNodeWithTag(ThreadTags.rail(8)).assertLeftPositionInRootIsEqualTo(52.dp)
-        composeRule.onNodeWithText(">>4").performClick()
+        composeRule.onNodeWithText(">>4", substring = true).performClick()
         val user = intents.filter { it !is ThreadIntent.MarkSeen && it !is ThreadIntent.SaveAnchor }
         assertEquals(ThreadIntent.JumpTo(4), user.last())
     }

@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -172,7 +171,7 @@ private fun RowScope.ReplyColumn(
             BasicText(
                 text = title,
                 modifier = Modifier.fillMaxWidth().semantics { heading() },
-                style = roles.header.copy(color = scheme.text),
+                style = roles.header.copy(color = scheme.text).userText(),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -286,7 +285,7 @@ private fun Header(
         horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
     ) {
-        BasicText(text = post.author, style = roles.label.copy(color = scheme.text))
+        BasicText(text = post.author, style = roles.label.copy(color = scheme.text).userText())
         if (post.originalPoster) {
             BasicText(
                 text = stringResource(Res.string.ui_op),
@@ -306,20 +305,20 @@ private fun Header(
             )
         }
         if (post.time.isNotEmpty()) {
-            BasicText(text = post.time, style = roles.figures.copy(color = scheme.muted))
+            BasicText(text = post.time.isolateLtr(), style = roles.figures.copy(color = scheme.muted))
         }
         val parent = post.parentId
         if (parent != null) {
             val label = ">>$parent"
             val description = stringResource(Res.string.thread_parent, parent)
             BasicText(
-                text = label,
+                text = label.isolateLtr(),
                 modifier =
                     Modifier
                         .testTag(ThreadTags.parent(post.id))
                         .clickable(role = Role.Button) { onIntent(ThreadIntent.JumpTo(parent)) }
                         .semantics { contentDescription = description },
-                style = roles.label.copy(color = scheme.accentText, textDirection = TextDirection.Ltr),
+                style = roles.label.copy(color = scheme.accentText).userText(),
             )
         }
     }

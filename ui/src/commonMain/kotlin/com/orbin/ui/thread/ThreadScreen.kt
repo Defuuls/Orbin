@@ -184,7 +184,7 @@ private fun ThreadBar(
             BasicText(
                 text = content.title,
                 modifier = Modifier.weight(1f).semantics { heading() },
-                style = roles.label.copy(color = scheme.text),
+                style = roles.label.copy(color = scheme.text).userText(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -232,7 +232,7 @@ private fun ThreadBar(
         BasicTextField(
             state = query,
             lineLimits = TextFieldLineLimits.SingleLine,
-            textStyle = roles.body.copy(color = scheme.text),
+            textStyle = roles.body.copy(color = scheme.text).userText(),
             cursorBrush = SolidColor(scheme.accentText),
             modifier =
                 Modifier

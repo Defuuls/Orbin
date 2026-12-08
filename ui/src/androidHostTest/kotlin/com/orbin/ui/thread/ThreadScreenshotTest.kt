@@ -4,11 +4,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.ResolvedTextDirection
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -28,6 +37,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** The Thread screen in dark, AMOLED, and light, plus the largest font scale. */
@@ -54,24 +64,6 @@ class ThreadScreenshotTest {
 
     @Test
     fun firstVisitDark() = capture("first_visit_dark", AppearancePreference.Dark, scale = 1f, content = firstVisit())
-
-    @Test
-    fun darkRtl() {
-        capture(
-            "dark_rtl",
-            AppearancePreference.Dark,
-            scale = 1f,
-            content = fixture(),
-            direction = LayoutDirection.Rtl,
-        )
-        val root = composeRule.onRoot().getUnclippedBoundsInRoot()
-        val rail = composeRule.onNodeWithTag(ThreadTags.rail(2)).getUnclippedBoundsInRoot()
-        val edge = composeRule.onNodeWithTag(ThreadTags.fresh(2)).getUnclippedBoundsInRoot()
-        assertTrue(rail.left > root.right / 2, "the rail belongs on the right: $rail in $root")
-        assertTrue(edge.left > root.right / 2, "the new-reply edge belongs on the right: $edge in $root")
-        composeRule.onNodeWithText(">>1").assertExists()
-        composeRule.onNodeWithText("https://example.test/kettles", substring = true).assertExists()
-    }
 
     private fun capture(
         name: String,
@@ -155,6 +147,32 @@ private fun fixture(): ThreadContent =
         effect = null,
     )
 
+private fun rtlFixture(): ThreadContent {
+    val base = fixture()
+    val arabic = reply(id = 6, depth = 1, fresh = false, text = ARABIC_POST).copy(author = ARABIC_AUTHOR)
+    val hebrew =
+        reply(id = 5, depth = 1, fresh = false, text = HEBREW_LEAD).copy(
+            author = HEBREW_AUTHOR,
+            body =
+                listOf(
+                    ThreadRun.Words("$HEBREW_LEAD ", ThreadStyle.Plain),
+                    ThreadRun.Quote(postId = 1, label = ">>1", reachable = true),
+                    ThreadRun.Words(" ", ThreadStyle.Plain),
+                    ThreadRun.Web(url = HEBREW_URL, label = HEBREW_URL),
+                ),
+            plain = "$HEBREW_LEAD >>1 $HEBREW_URL",
+        )
+    return base.copy(posts = listOf(base.posts.first(), arabic, hebrew) + base.posts.drop(1))
+}
+
+private const val ARABIC_POST = "هذا المنشور بالعربية."
+private const val ARABIC_AUTHOR = "قارئ"
+private const val HEBREW_LEAD = "שלום"
+private const val HEBREW_AUTHOR = "קורא"
+private const val HEBREW_URL = "https://example.test/ivrit"
+private const val LTR_ISOLATE = "\u2066"
+private const val POP_ISOLATE = "\u2069"
+
 private fun firstVisit(): ThreadContent =
     fixture().copy(
         posts = fixture().posts.map { it.copy(fresh = false) },
@@ -227,6 +245,115 @@ private fun media(
     )
 
 private const val SCREEN = 390
+
+/** Dark, default font. Tall enough for the Latin, Arabic, and Hebrew posts. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "en-rUS-w390dp-h1100dp-mdpi")
+class ThreadRtlScreenshotTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun darkRtl() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme(preference = AppearancePreference.Dark, textScale = 1f) {
+                    ThreadScreen(
+                        state = ScreenState.Content(rtlFixture()),
+                        onIntent = {},
+                        modifier = Modifier.width(SCREEN.dp),
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/thread_dark_rtl.png")
+        val root = composeRule.onRoot().getUnclippedBoundsInRoot()
+        val rail = composeRule.onNodeWithTag(ThreadTags.rail(2)).getUnclippedBoundsInRoot()
+        val edge = composeRule.onNodeWithTag(ThreadTags.fresh(2)).getUnclippedBoundsInRoot()
+        assertTrue(rail.left > root.right / 2, "the rail belongs on the right: $rail in $root")
+        assertTrue(edge.left > root.right / 2, "the new-reply edge belongs on the right: $edge in $root")
+        assertUserText("A long thread title", count = 2, substring = true)
+        assertUserText("op", count = 1)
+        assertUserText(HEBREW_AUTHOR, count = 1)
+        assertUserText(ARABIC_AUTHOR, count = 1)
+        assertUserText("Opening post with a wide picture.", count = 1)
+        assertUserText("> greentext stays green", count = 1)
+        assertUserText(ARABIC_POST, count = 1)
+        assertUserText(HEBREW_LEAD, count = 1, substring = true)
+        assertEquals(ResolvedTextDirection.Ltr, paragraphDirection("> greentext stays green"))
+        assertEquals(ResolvedTextDirection.Ltr, paragraphDirection("Opening post with a wide picture."))
+        assertEquals(ResolvedTextDirection.Rtl, paragraphDirection(ARABIC_POST))
+        assertEquals(ResolvedTextDirection.Rtl, paragraphDirection(HEBREW_LEAD, substring = true))
+        assertClocksReadDateThenTime()
+        assertIsolated(">>1", count = 2)
+        assertIsolated("https://example.test/kettles", count = 1)
+        assertIsolated(HEBREW_URL, count = 1)
+        val search = layouts(composeRule.onNodeWithTag(ThreadTags.SEARCH)).single().layoutInput.style
+        assertEquals(TextDirection.Content, search.textDirection)
+        assertEquals(TextAlign.Start, search.textAlign)
+    }
+
+    private fun assertUserText(
+        text: String,
+        count: Int,
+        substring: Boolean = false,
+    ) {
+        val nodes = composeRule.onAllNodesWithText(text, substring = substring)
+        nodes.assertCountEquals(count)
+        repeat(count) { index ->
+            val style = layouts(nodes[index]).single().layoutInput.style
+            assertEquals(TextDirection.Content, style.textDirection, text)
+            assertEquals(TextAlign.Start, style.textAlign, text)
+        }
+    }
+
+    private fun assertClocksReadDateThenTime() {
+        val clocks = composeRule.onAllNodesWithText("1970-01-01", substring = true)
+        clocks.assertCountEquals(rtlFixture().posts.size)
+        repeat(rtlFixture().posts.size) { index ->
+            val text =
+                clocks[index]
+                    .fetchSemanticsNode()
+                    .config[SemanticsProperties.Text]
+                    .single()
+                    .text
+            val body = text.removeSurrounding(LTR_ISOLATE, POP_ISOLATE)
+            assertEquals("$LTR_ISOLATE$body$POP_ISOLATE", text)
+            assertTrue(body.indexOf("1970-01-01") < body.indexOf("00:"), body)
+        }
+    }
+
+    private fun assertIsolated(
+        label: String,
+        count: Int,
+    ) {
+        val nodes = composeRule.onAllNodesWithText(label, substring = true)
+        nodes.assertCountEquals(count)
+        repeat(count) { index ->
+            val text =
+                nodes[index]
+                    .fetchSemanticsNode()
+                    .config[SemanticsProperties.Text]
+                    .single()
+                    .text
+            assertTrue(text.contains("$LTR_ISOLATE$label$POP_ISOLATE"), text)
+        }
+    }
+
+    private fun paragraphDirection(
+        text: String,
+        substring: Boolean = false,
+    ): ResolvedTextDirection =
+        layouts(composeRule.onNodeWithText(text, substring = substring)).single().getParagraphDirection(0)
+
+    private fun layouts(node: androidx.compose.ui.test.SemanticsNodeInteraction): List<TextLayoutResult> {
+        val results = mutableListOf<TextLayoutResult>()
+        node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        return results
+    }
+}
 
 /** 320 dp at 2×. The window is only tall enough for the six posts, not a short list inside a tall bitmap. */
 @RunWith(RobolectricTestRunner::class)

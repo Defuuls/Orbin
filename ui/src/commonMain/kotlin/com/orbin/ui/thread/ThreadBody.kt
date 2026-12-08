@@ -17,7 +17,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -85,16 +84,11 @@ private fun InlineLine(
         } else {
             Modifier.semantics { contentDescription = dead.joinToString(separator = ". ") }
         }
-    val direction =
-        if (line.any {
-                it is ThreadRun.Web || it is ThreadRun.Quote
-            }
-        ) {
-            TextDirection.Ltr
-        } else {
-            body.textDirection
-        }
-    BasicText(text = text, modifier = described, style = body.copy(color = scheme.text, textDirection = direction))
+    BasicText(
+        text = text,
+        modifier = described,
+        style = body.copy(color = scheme.text).userText(),
+    )
 }
 
 private data class LineInk(
@@ -116,11 +110,13 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendRun(
         is ThreadRun.Words -> appendWords(post, run, ink, onIntent)
         is ThreadRun.Quote -> appendQuote(run, ink.accent, ink.muted, onIntent)
         is ThreadRun.Web ->
-            withLink(
-                LinkAnnotation.Clickable("web-${run.url}", TextLinkStyles(SpanStyle(color = cyan))) {
-                    onIntent(ThreadIntent.OpenLink(run.url))
-                },
-            ) { append(run.label) }
+            isolateLtr {
+                withLink(
+                    LinkAnnotation.Clickable("web-${run.url}", TextLinkStyles(SpanStyle(color = cyan))) {
+                        onIntent(ThreadIntent.OpenLink(run.url))
+                    },
+                ) { append(run.label) }
+            }
     }
 }
 
@@ -158,14 +154,16 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendQuote(
     onIntent: (ThreadIntent) -> Unit,
 ) {
     if (!run.reachable) {
-        withStyle(SpanStyle(color = muted)) { append(run.label) }
+        isolateLtr { withStyle(SpanStyle(color = muted)) { append(run.label) } }
         return
     }
-    withLink(
-        LinkAnnotation.Clickable("quote-${run.postId}", TextLinkStyles(SpanStyle(color = accent))) {
-            onIntent(ThreadIntent.JumpTo(run.postId))
-        },
-    ) { append(run.label) }
+    isolateLtr {
+        withLink(
+            LinkAnnotation.Clickable("quote-${run.postId}", TextLinkStyles(SpanStyle(color = accent))) {
+                onIntent(ThreadIntent.JumpTo(run.postId))
+            },
+        ) { append(run.label) }
+    }
 }
 
 @Composable
@@ -179,21 +177,21 @@ private fun QuoteRun(
     if (!run.reachable) {
         val description = stringResource(Res.string.thread_quote_dead, run.postId)
         BasicText(
-            text = run.label,
+            text = run.label.isolateLtr(),
             modifier = Modifier.semantics { contentDescription = description },
-            style = body.copy(color = scheme.muted, textDirection = TextDirection.Ltr),
+            style = body.copy(color = scheme.muted).userText(),
         )
         return
     }
     val description = stringResource(Res.string.thread_quote, run.postId)
     BasicText(
-        text = run.label,
+        text = run.label.isolateLtr(),
         modifier =
             Modifier
                 .testTag(ThreadTags.quote(post.id, run.postId))
                 .clickable(role = Role.Button) { onIntent(ThreadIntent.JumpTo(run.postId)) }
                 .semantics { contentDescription = description },
-        style = body.copy(color = scheme.accentText, textDirection = TextDirection.Ltr),
+        style = body.copy(color = scheme.accentText).userText(),
     )
 }
 
