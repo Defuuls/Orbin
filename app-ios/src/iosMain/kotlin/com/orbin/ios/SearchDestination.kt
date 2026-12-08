@@ -44,10 +44,10 @@ private fun SearchHost(onOpenThread: (String, String, Long, String) -> Unit) {
                 owner,
                 viewModelFactory {
                     SearchViewModel(
-                        searchRepository = AppGraph.searchRepository,
+                        searchRepository = AppGraph.search,
                         boardRepository = AppGraph.boardRepository,
                         preferences = AppGraph.boardPreferencesRepository,
-                        settingsRepository = AppGraph.settingsRepository,
+                        settingsRepository = AppGraph.settings,
                         sites = AppGraph.providerRegistry,
                     )
                 },
