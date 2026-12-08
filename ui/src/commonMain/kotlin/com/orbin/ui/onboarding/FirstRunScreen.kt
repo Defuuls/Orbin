@@ -6,12 +6,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import com.orbin.presentation.firstrun.FirstRun
 import com.orbin.presentation.firstrun.FirstRunIntent
 import com.orbin.presentation.firstrun.FirstRunStep
@@ -33,6 +37,7 @@ import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.SkeletonState
 import com.orbin.ui.state.StateIcon
 import com.orbin.ui.theme.LocalScheme
+import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
 /** Stateless first run. [onIntent] is the only way the screen changes anything. */
@@ -65,8 +70,17 @@ fun FirstRunScreen(
                 when (state) {
                     ScreenState.Loading -> SkeletonState()
                     is ScreenState.Empty ->
-                        Column(Modifier.fillMaxWidth()) {
-                            StateIcon(OrbinIcons.HomeEmpty)
+                        Column(
+                            Modifier.fillMaxWidth().testTag(FirstRunTags.NO_SITES),
+                            horizontalAlignment = Alignment.Start,
+                        ) {
+                            StateIcon(
+                                OrbinIcons.HomeEmpty,
+                                Modifier.padding(
+                                    start = OrbinMetrics.SECTION.dp,
+                                    top = OrbinMetrics.SECTION.dp,
+                                ),
+                            )
                             EmptyState(
                                 title = stringResource(Res.string.first_run_empty_title),
                                 body = stringResource(Res.string.first_run_no_sites),

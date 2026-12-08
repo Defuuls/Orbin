@@ -18,6 +18,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextStyle
@@ -25,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.firstrun.FirstRun
 import com.orbin.presentation.firstrun.FirstRunBoard
 import com.orbin.presentation.firstrun.FirstRunBoards
@@ -225,21 +227,25 @@ class FirstRunInteractionTest {
     @Test
     fun emptyBoardsIconSharesTheTitleStart() {
         show(emptyBoardList(), {})
-        val icon = composeRule.onNodeWithTag(StateTags.ICON).getUnclippedBoundsInRoot()
-        val title = composeRule.onNodeWithText("No boards to follow").getUnclippedBoundsInRoot()
-        val column = composeRule.onNodeWithTag(FirstRunTags.BOARDS_EMPTY).getUnclippedBoundsInRoot()
-        assertEquals(title.left, icon.left)
-        assertEquals(column.top + OrbinMetrics.SECTION.dp, icon.top)
+        assertEmptyIcon(FirstRunTags.BOARDS_EMPTY, "No boards to follow", startOnLeft = true)
     }
 
     @Test
     fun emptyBoardsIconSharesTheTitleStartInRtl() {
         show(emptyBoardList(), {}, LayoutDirection.Rtl)
-        val icon = composeRule.onNodeWithTag(StateTags.ICON).getUnclippedBoundsInRoot()
-        val title = composeRule.onNodeWithText("No boards to follow").getUnclippedBoundsInRoot()
-        val column = composeRule.onNodeWithTag(FirstRunTags.BOARDS_EMPTY).getUnclippedBoundsInRoot()
-        assertEquals(title.right, icon.right)
-        assertEquals(column.top + OrbinMetrics.SECTION.dp, icon.top)
+        assertEmptyIcon(FirstRunTags.BOARDS_EMPTY, "No boards to follow", startOnLeft = false)
+    }
+
+    @Test
+    fun noSitesIconSharesTheTitleStart() {
+        show(ScreenState.Empty(MessageKey.EMPTY_NO_SITES), {})
+        assertEmptyIcon(FirstRunTags.NO_SITES, "Your Home is empty", startOnLeft = true)
+    }
+
+    @Test
+    fun noSitesIconSharesTheTitleStartInRtl() {
+        show(ScreenState.Empty(MessageKey.EMPTY_NO_SITES), {}, LayoutDirection.Rtl)
+        assertEmptyIcon(FirstRunTags.NO_SITES, "Your Home is empty", startOnLeft = false)
     }
 
     @Test
@@ -259,6 +265,26 @@ class FirstRunInteractionTest {
             )
         show(ScreenState.Content(boards), {})
         composeRule.onNodeWithText("Couldn't finish setup. Try again.").assertExists()
+    }
+
+    private fun assertEmptyIcon(
+        columnTag: String,
+        title: String,
+        startOnLeft: Boolean,
+    ) {
+        val root = composeRule.onRoot().getUnclippedBoundsInRoot()
+        val icon = composeRule.onNodeWithTag(StateTags.ICON).getUnclippedBoundsInRoot()
+        val heading = composeRule.onNodeWithText(title).getUnclippedBoundsInRoot()
+        val column = composeRule.onNodeWithTag(columnTag).getUnclippedBoundsInRoot()
+        val inset = OrbinMetrics.SECTION.dp
+        if (startOnLeft) {
+            assertEquals(heading.left, icon.left)
+            assertEquals(root.left + inset, icon.left)
+        } else {
+            assertEquals(heading.right, icon.right)
+            assertEquals(root.right - inset, icon.right)
+        }
+        assertEquals(column.top + inset, icon.top)
     }
 
     private fun show(

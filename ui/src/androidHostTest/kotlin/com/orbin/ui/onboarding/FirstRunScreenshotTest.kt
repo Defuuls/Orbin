@@ -70,6 +70,16 @@ class FirstRunScreenshotTest {
 
     @Test fun boardsEmptyDark() = capture("boards_empty_dark", AppearancePreference.Dark, DEFAULT, emptyBoards())
 
+    @Test
+    fun boardsEmptyDarkRtl() =
+        capture("boards_empty_dark_rtl", AppearancePreference.Dark, DEFAULT, emptyBoards(), LayoutDirection.Rtl)
+
+    @Test fun noSitesDark() = capture("no_sites_dark", AppearancePreference.Dark, DEFAULT, noSites())
+
+    @Test
+    fun noSitesDarkRtl() =
+        capture("no_sites_dark_rtl", AppearancePreference.Dark, DEFAULT, noSites(), LayoutDirection.Rtl)
+
     @Test fun themeDark() = capture("theme_dark", AppearancePreference.Dark, DEFAULT, themeSheet())
 
     @Test fun themeLight() = capture("theme_light", AppearancePreference.Light, DEFAULT, themeSheet())
@@ -193,6 +203,8 @@ private fun failed(): ScreenState<FirstRun> =
 
 private fun emptyBoards(): ScreenState<FirstRun> =
     ScreenState.Content(sample(step = FirstRunStep.Boards).copy(boards = FirstRunBoards.Ready(emptyList())))
+
+private fun noSites(): ScreenState<FirstRun> = ScreenState.Empty(MessageKey.EMPTY_NO_SITES)
 
 private fun sample(step: FirstRunStep) =
     FirstRun(
