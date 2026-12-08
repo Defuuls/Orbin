@@ -6,8 +6,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.ColorImage
 import coil3.ImageLoader
@@ -54,6 +56,9 @@ class CatalogScreenshotTest {
 
     @Test
     fun light() = capture("light", AppearancePreference.Light, 1f, sortOpen = false)
+
+    @Test
+    fun darkRtl() = captureRtl()
 
     @Test
     fun darkLarge() = capture("dark_large", AppearancePreference.Dark, LARGE, sortOpen = false)
@@ -107,6 +112,30 @@ class CatalogScreenshotTest {
         composeRule.mainClock.advanceTimeBy(FRAME)
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/catalog_$name.png")
+    }
+
+    private fun captureRtl() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    CompositionLocalProvider(
+                        LocalCoilImageLoader provides sampleImages(),
+                        LocalMediaRenderer provides CoilMediaRenderer,
+                    ) {
+                        CatalogContent(
+                            title = "/wsg/",
+                            state = ScreenState.Content(rtlFixture()),
+                            onIntent = {},
+                            modifier = Modifier.width(PHONE.dp).height(PHONE_HEIGHT.dp),
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(FRAME)
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/catalog_dark_rtl.png")
     }
 
     private fun captureState(
@@ -186,6 +215,24 @@ private fun fixture(sortOpen: Boolean) =
         request = null,
     )
 
+private fun rtlFixture() =
+    fixture(sortOpen = false).copy(
+        title = "Example board",
+        rows =
+            listOf(
+                row(1, "Example thread", files = 2, replies = 12),
+                row(2, "موضوع عربي", files = 1, replies = 1),
+                row(
+                    3,
+                    "דיון >>15 https://example.com/orbin",
+                    files = 1,
+                    replies = 4,
+                    video = true,
+                    duration = "00:05 1970-01-01",
+                ),
+            ),
+    )
+
 private fun row(
     id: Long,
     title: String,
@@ -194,13 +241,14 @@ private fun row(
     files: Int = 1,
     replies: Int = 1,
     video: Boolean = false,
+    duration: String = "0:24",
 ) = CatalogRow(
     threadId = id,
     title = title,
     boardCode = "wsg",
     replies = replies,
     files = files,
-    durationLabel = if (video) "0:24" else null,
+    durationLabel = if (video) duration else null,
     createdAtMillis = 0L,
     media = if (video) CatalogMedia.Video else CatalogMedia.Still,
     mediaWidth = 4,

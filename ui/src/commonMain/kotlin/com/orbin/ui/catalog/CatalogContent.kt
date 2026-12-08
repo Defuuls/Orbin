@@ -44,6 +44,9 @@ import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.boards.LocalMark
 import com.orbin.ui.boards.MarkedStatus
+import com.orbin.ui.boards.isolateEmbeds
+import com.orbin.ui.boards.isolateLtr
+import com.orbin.ui.boards.userText
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.boards_open_browser
 import com.orbin.ui.resources.catalog_about
@@ -189,7 +192,8 @@ private fun BoardHeader(data: CatalogData) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     val metrics = CatalogMetrics
-    val threads = pluralStringResource(Res.plurals.catalog_threads, data.threadCount, data.threadCount)
+    val threads =
+        pluralStringResource(Res.plurals.catalog_threads, data.threadCount, data.threadCount).isolateLtr()
     val sub = stringResource(Res.string.catalog_threads_joiner, data.siteName, threads)
     Row(
         Modifier
@@ -214,8 +218,8 @@ private fun BoardHeader(data: CatalogData) {
         }
         Column(Modifier.weight(1f)) {
             BasicText(
-                text = data.title,
-                style = roles.title.copy(color = scheme.text),
+                text = data.title.isolateEmbeds(),
+                style = roles.title.copy(color = scheme.text).userText(),
                 maxLines = 1,
             )
             BasicText(sub, style = roles.meta.copy(color = scheme.muted), maxLines = 1)
@@ -369,7 +373,13 @@ private fun AboutSheet(
             BarButton(stringResource(Res.string.catalog_close_about), "×", CatalogTags.ABOUT, onClose)
         }
         if (data.description.isNotBlank()) {
-            BasicText(data.description, style = LocalTextRoles.current.body.copy(color = scheme.text))
+            BasicText(
+                data.description.isolateEmbeds(),
+                style =
+                    LocalTextRoles.current.body
+                        .copy(color = scheme.text)
+                        .userText(),
+            )
         }
     }
 }
@@ -437,7 +447,10 @@ private fun CatalogSearch(
     }
     BasicTextField(
         state = field,
-        textStyle = LocalTextRoles.current.body.copy(color = scheme.text),
+        textStyle =
+            LocalTextRoles.current.body
+                .copy(color = scheme.text)
+                .userText(),
         modifier =
             Modifier
                 .fillMaxWidth()

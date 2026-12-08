@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -134,7 +135,7 @@ fun BoardDirectoryRow(
                     )
                     BasicText(
                         text = rowMeta(row),
-                        style = roles.meta.copy(color = scheme.muted),
+                        style = roles.meta.copy(color = scheme.muted).userText(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -158,10 +159,16 @@ fun BoardDirectoryRow(
 }
 
 @Composable
-private fun rowMeta(row: BoardRow): String {
+private fun rowMeta(row: BoardRow): AnnotatedString {
+    val title = row.board.title.isolateEmbeds()
+    if (!row.board.isNsfw) return title
     val nsfw = stringResource(Res.string.boards_nsfw)
-    val title = row.board.title
-    return if (row.board.isNsfw) "$title · $nsfw" else title
+    return AnnotatedString
+        .Builder()
+        .apply {
+            append(title)
+            append(" · $nsfw")
+        }.toAnnotatedString()
 }
 
 @Composable

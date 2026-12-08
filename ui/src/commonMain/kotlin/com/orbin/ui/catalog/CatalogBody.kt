@@ -42,6 +42,9 @@ import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.catalog.CatalogMedia
 import com.orbin.presentation.catalog.CatalogRow
 import com.orbin.ui.boards.BoardsBadge
+import com.orbin.ui.boards.isolateEmbeds
+import com.orbin.ui.boards.isolateLtr
+import com.orbin.ui.boards.userText
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaKind
 import com.orbin.ui.media.MediaVisual
@@ -135,8 +138,8 @@ private fun CatalogCell(
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     val metrics = CatalogMetrics
-    val replies = pluralStringResource(Res.plurals.ui_replies, row.replies, row.replies)
-    val files = pluralStringResource(Res.plurals.catalog_files, row.files, row.files)
+    val replies = pluralStringResource(Res.plurals.ui_replies, row.replies, row.replies).isolateLtr()
+    val files = pluralStringResource(Res.plurals.catalog_files, row.files, row.files).isolateLtr()
     val sticky = if (row.sticky) stringResource(Res.string.catalog_sticky) else null
     val closed = if (row.closed) stringResource(Res.string.catalog_closed) else null
     val spoiler = if (row.spoiler) stringResource(Res.string.ui_spoiler) else null
@@ -175,8 +178,8 @@ private fun CatalogCell(
             MediaBadge(row, Modifier.align(Alignment.BottomEnd).padding(metrics.badgeInset.dp))
         }
         BasicText(
-            text = row.title,
-            style = roles.title.copy(color = scheme.text),
+            text = row.title.isolateEmbeds(),
+            style = roles.title.copy(color = scheme.text).userText(),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -211,7 +214,7 @@ private fun MediaBadge(
         when {
             row.spoiler || row.media == CatalogMedia.None || row.media == CatalogMedia.Still -> return
             row.media == CatalogMedia.Gif -> stringResource(Res.string.ui_gif)
-            else -> row.durationLabel
+            else -> row.durationLabel?.isolateLtr()
         } ?: return
     Badge(label, BadgeMark.None, modifier)
 }

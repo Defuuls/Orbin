@@ -130,7 +130,7 @@ private fun BoardsSearch(
     }
     BasicTextField(
         state = field,
-        textStyle = roles.body.copy(color = scheme.text),
+        textStyle = roles.body.copy(color = scheme.text).userText(),
         modifier =
             Modifier
                 .fillMaxWidth()
