@@ -3,7 +3,6 @@ package com.orbin.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -16,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaKind
 import com.orbin.ui.media.MediaRenderer
@@ -38,7 +38,6 @@ import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.Accents
 import com.orbin.ui.tokens.AppearancePreference
-import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 import org.junit.Rule
 import org.junit.Test
@@ -258,6 +257,12 @@ private fun StatesColumn() {
         SkeletonState()
         EmptyState(stringResource(Res.string.ui_empty_title), stringResource(Res.string.ui_empty_body))
         ErrorState(stringResource(Res.string.ui_error_body), onRetry = {}, focused = true)
+        ErrorState(
+            title = "Couldn't load",
+            body = stringResource(Res.string.ui_error_body),
+            onRetry = {},
+            icon = OrbinIcons.NoConnection,
+        )
         SettingsSwitchRow(label = "Show previews", checked = false, onCheckedChange = {})
         SettingsSwitchRow(label = "Show previews", checked = true, onCheckedChange = {})
         SettingsSwitchRow(label = "Show previews", checked = false, onCheckedChange = {}, enabled = false)
@@ -266,16 +271,7 @@ private fun StatesColumn() {
 
 @Composable
 private fun ScrimColumn() {
-    Column {
-        ScrimOn(Color.White)
-        Spacer(Modifier.height(OrbinMetrics.TIGHT.dp))
-        ScrimOn(Color.Black)
-    }
-}
-
-@Composable
-private fun ScrimOn(backing: Color) {
-    Box(Modifier.width(COLUMN_WIDTH.dp).height(SCRIM_HEIGHT.dp).background(backing)) {
+    Box(Modifier.width(COLUMN_WIDTH.dp).height(SCRIM_HEIGHT.dp).background(MID_TONE)) {
         CaptionScrim(caption = "Caption on the media", modifier = Modifier.fillMaxSize())
     }
 }
@@ -317,6 +313,7 @@ private val replies =
     )
 
 private const val COLUMN_WIDTH = 340
-private const val SCRIM_HEIGHT = 96
+private const val SCRIM_HEIGHT = 160
+private val MID_TONE = Color(0xFF808080)
 private const val DEFAULT_SCALE = 1f
 private const val LARGE_SCALE = 2f
