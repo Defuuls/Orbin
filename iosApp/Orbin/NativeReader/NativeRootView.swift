@@ -678,11 +678,15 @@ struct NativeRootView: View {
     }
 
     private var settingsView: some View {
-        NativeSettingsView(
-            revision: gestureRevision,
-            commentTheme: commentThemeBinding,
-            compactMode: $compactMode
-        )
+        if SettingsHostKt.settingsRedesignEnabled() {
+            SettingsComposeView()
+        } else {
+            NativeSettingsView(
+                revision: gestureRevision,
+                commentTheme: commentThemeBinding,
+                compactMode: $compactMode
+            )
+        }
     }
 
     @ViewBuilder private var keyboardShortcuts: some View {
@@ -2056,6 +2060,14 @@ struct NativeLoadStatus: View {
         .padding(32)
         .frame(maxWidth: 480)
     }
+}
+
+private struct SettingsComposeView: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> UIViewController {
+        SettingsHostKt.makeSettingsController()
+    }
+
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
 }
 
 private struct OptionalDynamicTypeSize: ViewModifier {

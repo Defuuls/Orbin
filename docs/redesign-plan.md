@@ -273,6 +273,18 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
 7. **Library** (watched, saved, history, downloads)
 8. **Settings** (the declarative schema), including Your sites
    ([redesign-handoff.md](redesign-handoff.md); `SiteListMessages` moves into resources here)
+
+   Settings screen (this step, flag still off):
+
+   - [x] Declarative schema in `:presentation` (`SettingsCatalog`): id, label resource, kind, getter/setter, section, platform
+   - [x] Every stored `AppSettings` field is reachable from that schema, except `onboardingCompleted` (first run, step 9)
+   - [x] Rows are at least 52 dp. The switch is 48×28 and uses `switchOffThumb` / `switchOffTrack` / `switchOffRing`. Off dims only the switch. Disabled fades the whole row to 38%
+   - [x] Updates (`checkUpdates`, `updateOnLaunch`) stay Android-only. Search history and hide-NSFW-in-recents stay Android-only. iCloud sync stays iOS-only
+   - [x] Your sites: one add at a time, engine choice, remove keeps bookmarks and history and offers Add again, unreadable sites stay listed. The sentences live in Compose resources. `SiteListMessages` remains for the flag-off screens until Phase 4
+   - [x] ViewModel intents covered in `:presentation` `commonTest`, including clear-cache, backup, DNS warning, and playback reset
+   - [x] Roborazzi screenshots in dark, AMOLED, and light, and again at 2× text
+   - [x] Both hosts wire the screen behind `ScreenFlag`, which stays off
+
 9. **Onboarding and first run** (fixes the iOS first run left by #999)
 
 For every screen: characterization tests ported (T4), a ViewModel with a test per intent (T1),

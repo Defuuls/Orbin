@@ -492,17 +492,25 @@ fun OrbinNavHost(
         }
 
         composable<Route.Settings> {
-            NextSettingsScreen(
-                bottomBar =
-                    if (LocalOrbinNavigationAtSide.current) {
-                        null
-                    } else {
-                        { PrimaryBottomBar(NextDestination.SETTINGS, openPrimary) }
-                    },
-                snackbarHostState = LocalOrbinSnackbarHostState.current,
-                onBack = { navController.navigateUp() },
-                onNavigate = { link -> navController.openSettingsLink(link, library, uriHandler::openUri) },
-            )
+            if (com.orbin.presentation.flag.ScreenFlag
+                    .enabled(com.orbin.presentation.flag.AppScreen.SETTINGS)
+            ) {
+                val graph = settingsGraph()
+                com.orbin.app.settings
+                    .SettingsRoute(graph, onBack = { navController.navigateUp() })
+            } else {
+                NextSettingsScreen(
+                    bottomBar =
+                        if (LocalOrbinNavigationAtSide.current) {
+                            null
+                        } else {
+                            { PrimaryBottomBar(NextDestination.SETTINGS, openPrimary) }
+                        },
+                    snackbarHostState = LocalOrbinSnackbarHostState.current,
+                    onBack = { navController.navigateUp() },
+                    onNavigate = { link -> navController.openSettingsLink(link, library, uriHandler::openUri) },
+                )
+            }
         }
 
         composable<Route.Sites> {
@@ -649,4 +657,73 @@ internal fun NavHostController.selectCatalogBoard(board: Route.Board) {
         popUpTo<Route.Board> { inclusive = true }
         launchSingleTop = true
     }
+}
+
+@dagger.hilt.EntryPoint
+@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
+internal interface SettingsRedesignEntryPoint {
+    fun registry(): com.orbin.provider.api.ProviderRegistry
+
+    fun settings(): com.orbin.domain.repository.SettingsRepository
+
+    fun history(): com.orbin.domain.repository.HistoryRepository
+
+    fun search(): com.orbin.domain.repository.SearchRepository
+
+    fun downloads(): com.orbin.domain.repository.DownloadRepository
+
+    fun memory(): com.orbin.domain.repository.ThreadMemoryRepository
+
+    fun bookmarks(): com.orbin.domain.repository.BookmarkRepository
+
+    fun userSites(): com.orbin.domain.repository.UserSiteRepository
+
+    fun addSite(): com.orbin.domain.sites.AddSiteUseCase
+
+    fun updates(): com.orbin.domain.repository.UpdateRepository
+
+    fun images(): com.orbin.domain.repository.ImageCacheRepository
+
+    fun videos(): com.orbin.domain.repository.VideoCacheRepository
+
+    fun webSearch(): com.orbin.domain.repository.WebSearchDataRepository
+
+    fun dns(): com.orbin.core.common.network.DnsPrivacyMonitor
+
+    fun updater(): com.orbin.domain.repository.AppUpdater
+
+    fun backup(): com.orbin.feature.settings.BackupService
+}
+
+@androidx.compose.runtime.Composable
+private fun settingsGraph(): com.orbin.app.settings.SettingsGraph {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val entry =
+        dagger.hilt.android.EntryPointAccessors.fromApplication(
+            context.applicationContext,
+            SettingsRedesignEntryPoint::class.java,
+        )
+    return com.orbin.app.settings.SettingsGraph(
+        entry.registry(),
+        com.orbin.presentation.settings.SettingsStores(
+            entry.settings(),
+            entry.history(),
+            entry.search(),
+            entry.downloads(),
+            entry.memory(),
+            entry.bookmarks(),
+            entry.userSites(),
+            entry.addSite(),
+            entry.updates(),
+        ),
+        com.orbin.app.settings.AndroidSettingsServices(
+            entry.images(),
+            entry.videos(),
+            entry.webSearch(),
+            entry.dns(),
+            entry.updater(),
+            entry.backup(),
+            context.applicationContext,
+        ),
+    )
 }

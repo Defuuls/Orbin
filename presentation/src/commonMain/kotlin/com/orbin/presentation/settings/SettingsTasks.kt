@@ -1,0 +1,177 @@
+package com.orbin.presentation.settings
+
+import com.orbin.core.common.result.OrbinResult
+import com.orbin.core.model.PlaybackScope
+import com.orbin.core.model.UpdateStatus
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+
+/** Backup, cache, theme and update actions. Kept off the view model so that class stays small. */
+internal class SettingsTasks(
+    private val stores: SettingsStores,
+    private val services: SettingsServices,
+    private val versionName: String,
+    private val chrome: MutableStateFlow<Chrome>,
+    private val refreshCaches: suspend () -> Unit,
+) {
+    suspend fun run(
+        id: String,
+        scope: PlaybackScope,
+    ) {
+        when (id) {
+            "clearActivity" -> clearActivity()
+            "clearMediaCache" -> clearCaches(images = true, videos = true)
+            "clearImageCache" -> clearCaches(images = true, videos = false)
+            "clearVideoCache" -> clearCaches(images = false, videos = true)
+            "exportBackup" -> exportBackup()
+            "importBackup" -> importBackup()
+            "checkUpdates" -> checkUpdates()
+            "saveTheme" -> saveTheme()
+            "shareTheme" -> shareTheme()
+            "importTheme" -> importTheme()
+            "cloudSyncNow" -> services.syncDeviceNow()
+            "cloudSyncDelete" -> services.deleteDeviceSync()
+            "releaseNotes" -> notice(SettingsCopy.RELEASE_BODY)
+            "resetPlayback" -> stores.repository.setPlaybackSettings(scope, resetScope(scope))
+            else -> Unit
+        }
+    }
+
+    private suspend fun clearActivity() {
+        val ok =
+            runSteps(
+                listOf(
+                    { stores.history.clear() },
+                    { stores.memory.clear() },
+                    { stores.search.clearRecentQueries() },
+                    { stores.downloads.clearHistory() },
+                    { services.clearWebSearchData() },
+                    { services.clearImageCache() },
+                    { services.clearVideoCache() },
+                ),
+            )
+        notice(if (ok) SettingsCopy.CLEARED else SettingsCopy.CLEAR_FAILED)
+        refreshCaches()
+    }
+
+    private suspend fun clearCaches(
+        images: Boolean,
+        videos: Boolean,
+    ) {
+        val steps = mutableListOf<suspend () -> Unit>()
+        if (images) steps += { services.clearImageCache() }
+        if (videos) steps += { services.clearVideoCache() }
+        val ok = runSteps(steps)
+        notice(if (ok) SettingsCopy.CLEARED else SettingsCopy.CLEAR_FAILED)
+        refreshCaches()
+    }
+
+    private suspend fun exportBackup() {
+        val ok = runSteps(listOf { services.exportBackup(versionName) })
+        notice(if (ok) SettingsCopy.BACKUP_EXPORTED else SettingsCopy.BACKUP_FAILED)
+    }
+
+    private suspend fun importBackup() {
+        try {
+            val counts = services.importBackup(chrome.value.importText)
+            chrome.update {
+                it.copy(notice = SettingsNotice.Imported(counts.boards, counts.bookmarks, counts.searches))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            notice(SettingsCopy.BACKUP_INVALID)
+        }
+    }
+
+    private suspend fun checkUpdates() {
+        chrome.update { it.copy(updateDetail = SettingsCopy.UPDATE_CHECKING) }
+        when (val result = stores.updates.checkForUpdate(versionName)) {
+            is OrbinResult.Success -> showUpdate(result.data)
+            is OrbinResult.Failure -> {
+                chrome.update {
+                    it.copy(
+                        updateDetail = SettingsCopy.UPDATE_FAILED,
+                        notice = SettingsNotice.Plain(SettingsCopy.UPDATE_FAILED),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun showUpdate(status: UpdateStatus) {
+        if (status is UpdateStatus.Available) {
+            services.offerAvailable(status)
+            chrome.update { it.copy(updateDetail = SettingsCopy.UPDATE_AVAILABLE, updateName = status.name) }
+        } else {
+            chrome.update {
+                it.copy(
+                    updateDetail = SettingsCopy.UP_TO_DATE,
+                    updateName = "",
+                    notice = SettingsNotice.Plain(SettingsCopy.UP_TO_DATE),
+                )
+            }
+        }
+    }
+
+    private suspend fun saveTheme() {
+        val name = chrome.value.themeName.trim()
+        if (name.isEmpty()) {
+            notice(SettingsCopy.THEME_INVALID)
+            return
+        }
+        val settings = stores.repository.settings.first()
+        val text = ThemeText.capture(settings, name)
+        stores.repository.setSavedThemes(ThemeText.withSaved(settings.savedThemes, text, name))
+        notice(SettingsCopy.THEME_SAVED)
+    }
+
+    private suspend fun shareTheme() {
+        val settings = stores.repository.settings.first()
+        val name =
+            chrome.value.themeName
+                .trim()
+                .ifEmpty { "Theme" }
+        detail(SettingsCopy.SHARE_THEME, ThemeText.capture(settings, name))
+    }
+
+    private suspend fun importTheme() {
+        val parsed = ThemeText.parse(chrome.value.importText) ?: return notice(SettingsCopy.THEME_INVALID)
+        val repo = stores.repository
+        repo.setAmoled(parsed.amoled)
+        repo.setAccentTheme(parsed.accent)
+        repo.setCustomColor(parsed.color)
+        repo.setReaderFonts(parsed.fonts)
+        val settings = repo.settings.first()
+        val text = chrome.value.importText.trim()
+        repo.setSavedThemes(ThemeText.withSaved(settings.savedThemes, text, parsed.name))
+        notice(SettingsCopy.THEME_IMPORTED)
+    }
+
+    private fun notice(copy: SettingsCopy) {
+        chrome.update { it.copy(notice = SettingsNotice.Plain(copy)) }
+    }
+
+    private fun detail(
+        copy: SettingsCopy,
+        text: String,
+    ) {
+        chrome.update { it.copy(notice = SettingsNotice.Detail(copy, text)) }
+    }
+
+    private suspend fun runSteps(steps: List<suspend () -> Unit>): Boolean {
+        var ok = true
+        steps.forEach { step ->
+            try {
+                step()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                ok = false
+            }
+        }
+        return ok
+    }
+}

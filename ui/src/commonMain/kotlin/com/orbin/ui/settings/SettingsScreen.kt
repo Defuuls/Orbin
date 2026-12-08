@@ -1,0 +1,270 @@
+package com.orbin.ui.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import com.orbin.presentation.settings.SettingRow
+import com.orbin.presentation.settings.SettingValue
+import com.orbin.presentation.settings.SettingsCopy
+import com.orbin.presentation.settings.SettingsIntent
+import com.orbin.presentation.settings.SettingsPage
+import com.orbin.presentation.settings.SettingsSection
+import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.state.ErrorState
+import com.orbin.ui.state.SkeletonState
+import com.orbin.ui.theme.LocalScheme
+import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.theme.touchTarget
+import com.orbin.ui.tokens.OrbinMetrics
+
+const val SETTINGS_SCREEN = "settings-screen"
+
+@Composable
+fun SettingsScreen(
+    state: ScreenState<SettingsPage>,
+    onIntent: (SettingsIntent) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = LocalScheme.current
+    Column(modifier.fillMaxSize().background(scheme.ground).testTag(SETTINGS_SCREEN)) {
+        SettingsTopBar(onBack)
+        when (state) {
+            ScreenState.Loading -> SkeletonState()
+            is ScreenState.Empty ->
+                ErrorState(
+                    settingsText(state.reason.toCopy()),
+                    onRetry = { onIntent(SettingsIntent.Retry) },
+                )
+            is ScreenState.Failed ->
+                ErrorState(settingsText(state.error.detail.toCopy()), onRetry = { onIntent(SettingsIntent.Retry) })
+            is ScreenState.Content -> SettingsBody(state.data, onIntent)
+        }
+    }
+}
+
+@Composable
+private fun SettingsTopBar(onBack: () -> Unit) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    val back = settingsText(SettingsCopy.BACK)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = OrbinMetrics.TOP_BAR.dp).padding(horizontal = OrbinMetrics.EDGE.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .touchTarget()
+                .semantics { contentDescription = back }
+                .clickable(role = Role.Button, onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(back, style = roles.label.copy(color = scheme.accentText))
+        }
+        BasicText(settingsText(SettingsCopy.TITLE), style = roles.header.copy(color = scheme.text))
+    }
+}
+
+@Composable
+private fun SettingsBody(
+    page: SettingsPage,
+    onIntent: (SettingsIntent) -> Unit,
+) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    val query = settingsText(SettingsCopy.SEARCH)
+    Column(Modifier.fillMaxSize()) {
+        BasicTextField(
+            value = page.query,
+            onValueChange = { onIntent(SettingsIntent.Query(it)) },
+            textStyle = roles.body.copy(color = scheme.text),
+            modifier =
+                Modifier
+                    .padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp)
+                    .fillMaxWidth()
+                    .touchTarget()
+                    .heightIn(min = OrbinMetrics.SETTINGS_SEARCH.dp)
+                    .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
+                    .background(scheme.surface)
+                    .padding(horizontal = OrbinMetrics.INSET.dp, vertical = OrbinMetrics.TIGHT.dp)
+                    .semantics { contentDescription = query },
+        )
+        page.notice?.let { notice ->
+            BasicText(
+                noticeText(notice),
+                modifier = Modifier.padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
+                style = roles.body.copy(color = scheme.text),
+            )
+        }
+        val labels = page.rows.associate { it.id to settingsText(it.label) }
+        val sitesTitle = settingsText(SettingsCopy.SITES)
+        val showSites =
+            page.query.isBlank() ||
+                sitesTitle.contains(page.query.trim(), ignoreCase = true) ||
+                page.sites.any { it.host.contains(page.query.trim(), ignoreCase = true) } ||
+                page.removedHosts.any { it.contains(page.query.trim(), ignoreCase = true) }
+        val visible = visibleRows(page, labels, showSites)
+        LazyColumn(Modifier.fillMaxSize().testTag("settings-list")) {
+            items(visible, key = { it.key }) { item ->
+                when (item) {
+                    is SettingsListItem.Header -> SettingsSectionTitle(settingsText(item.section.toCopy()))
+                    is SettingsListItem.Row ->
+                        SettingsRows(
+                            row = item.row,
+                            label = settingsText(item.row.label),
+                            hint = item.row.hint?.let { hint -> hintText(item.row, hint) },
+                            onIntent = onIntent,
+                            themeName = page.themeName,
+                            importText = page.importText,
+                        )
+                    is SettingsListItem.Sites -> SettingsSites(page, onIntent)
+                }
+            }
+        }
+        page.openChoiceId?.let { id ->
+            val row = page.rows.firstOrNull { it.id == id }
+            val choice = row?.value as? SettingValue.Choice
+            if (row != null && choice != null) {
+                ChoiceDialog(settingsText(row.label), choice.options, choice.selected, onIntent, row.id)
+            }
+        }
+    }
+}
+
+@Composable
+private fun hintText(
+    row: SettingRow,
+    hint: SettingsCopy,
+): String {
+    val arg = row.hintArg
+    return if (arg != null) settingsText(hint, arg) else settingsText(hint)
+}
+
+@Composable
+private fun ChoiceDialog(
+    title: String,
+    options: List<String>,
+    selected: Int,
+    onIntent: (SettingsIntent) -> Unit,
+    id: String,
+) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    Dialog(onDismissRequest = { onIntent(SettingsIntent.CloseChoice) }) {
+        Column(
+            Modifier
+                .clip(RoundedCornerShape(OrbinMetrics.SHEET_RADIUS.dp))
+                .background(scheme.raised)
+                .padding(OrbinMetrics.TIGHT.dp),
+        ) {
+            BasicText(
+                title,
+                style = roles.header.copy(color = scheme.text),
+                modifier = Modifier.padding(OrbinMetrics.TIGHT.dp),
+            )
+            options.forEachIndexed { index, option ->
+                val label = if (option == "App defaults") settingsText(SettingsCopy.PLAYBACK_SCOPE) else option
+                BasicText(
+                    text = label,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = OrbinMetrics.TOUCH_ANDROID.dp)
+                            .clickable { onIntent(SettingsIntent.Choose(id, index)) }
+                            .padding(OrbinMetrics.TIGHT.dp),
+                    style = roles.label.copy(color = if (index == selected) scheme.accentText else scheme.text),
+                )
+            }
+        }
+    }
+}
+
+private fun visibleRows(
+    page: SettingsPage,
+    labels: Map<String, String>,
+    showSites: Boolean,
+): List<SettingsListItem> {
+    val query = page.query.trim()
+    val grouped = page.rows.groupBy { it.section }
+    val items = mutableListOf<SettingsListItem>()
+    SettingsSection.entries.forEach { section ->
+        if (section == SettingsSection.SITES && showSites) {
+            items += SettingsListItem.Header(section)
+            items += SettingsListItem.Sites
+        }
+        val rows =
+            grouped[section].orEmpty().filter { row ->
+                val label = labels[row.id].orEmpty()
+                query.isEmpty() || label.contains(query, ignoreCase = true)
+            }
+        if (rows.isNotEmpty()) {
+            if (section != SettingsSection.SITES) items += SettingsListItem.Header(section)
+            rows.forEach { items += SettingsListItem.Row(it) }
+        }
+    }
+    return items
+}
+
+private sealed interface SettingsListItem {
+    val key: String
+
+    data class Header(
+        val section: SettingsSection,
+    ) : SettingsListItem {
+        override val key = "header-" + section.name
+    }
+
+    data class Row(
+        val row: SettingRow,
+    ) : SettingsListItem {
+        override val key = row.id
+    }
+
+    data object Sites : SettingsListItem {
+        override val key = "sites"
+    }
+}
+
+private fun SettingsSection.toCopy(): SettingsCopy =
+    when (this) {
+        SettingsSection.APPEARANCE -> SettingsCopy.APPEARANCE
+        SettingsSection.READING -> SettingsCopy.READING
+        SettingsSection.PLAYBACK -> SettingsCopy.PLAYBACK
+        SettingsSection.PRIVACY -> SettingsCopy.PRIVACY
+        SettingsSection.HISTORY -> SettingsCopy.HISTORY
+        SettingsSection.SITES -> SettingsCopy.SITES
+        SettingsSection.DATA -> SettingsCopy.DATA
+        SettingsSection.BACKUP -> SettingsCopy.BACKUP
+        SettingsSection.UPDATES -> SettingsCopy.UPDATES
+        SettingsSection.ABOUT -> SettingsCopy.ABOUT
+    }
+
+private fun com.orbin.presentation.copy.MessageKey.toCopy(): SettingsCopy =
+    when (this) {
+        com.orbin.presentation.copy.MessageKey.ERROR_OFFLINE_DETAIL,
+        com.orbin.presentation.copy.MessageKey.ERROR_OFFLINE_TITLE,
+        -> SettingsCopy.SITE_UNREACHABLE
+        com.orbin.presentation.copy.MessageKey.EMPTY_NO_SITES -> SettingsCopy.YOUR_SITES
+        else -> SettingsCopy.UPDATE_FAILED
+    }
