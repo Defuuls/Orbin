@@ -6,14 +6,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -58,15 +56,17 @@ internal const val SETTINGS_FIELD = "settings-field"
 internal const val SETTINGS_FIELD_TEXT = "settings-field-text"
 internal const val SETTINGS_VALUE = "settings-value"
 
-/** Centres the field text in the control and pins it to the left or the right. */
+/** Centres the field text in the control. The inner box fills the width and only as much height as the text. */
 @Composable
 internal fun SettingsFieldText(
     placeholder: (@Composable () -> Unit)? = null,
-    contentAlignment: Alignment = Alignment.CenterStart,
     inner: @Composable () -> Unit,
 ) {
-    Box(Modifier.fillMaxWidth().testTag(SETTINGS_FIELD), contentAlignment = contentAlignment) {
-        Box(Modifier.wrapContentWidth().wrapContentHeight().testTag(SETTINGS_FIELD_TEXT)) {
+    Box(Modifier.fillMaxWidth().testTag(SETTINGS_FIELD), contentAlignment = Alignment.CenterStart) {
+        Box(
+            Modifier.fillMaxWidth().wrapContentHeight().testTag(SETTINGS_FIELD_TEXT),
+            propagateMinConstraints = true,
+        ) {
             placeholder?.invoke()
             inner()
         }
@@ -256,20 +256,16 @@ private fun MachineValue(
     )
 }
 
-/** A phrase. It wraps on spaces, at most two lines, and never wider than 160 dp. */
+/** A phrase. It wraps on spaces, at most two lines, and never wider than 160 dp. The label keeps the rest. */
 @Composable
-private fun RowScope.WordValue(
+private fun WordValue(
     text: String,
     tag: String,
     style: androidx.compose.ui.text.TextStyle,
 ) {
     BasicText(
         text = text,
-        modifier =
-            Modifier
-                .weight(1f, fill = false)
-                .widthIn(max = WORD_VALUE_MAX.dp)
-                .testTag(tag),
+        modifier = Modifier.widthIn(max = WORD_VALUE_MAX.dp).testTag(tag),
         style = style.copy(textAlign = TextAlign.End),
         softWrap = true,
         maxLines = 2,
@@ -296,7 +292,6 @@ internal fun DraftField(
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     val state = rememberSyncedField(text, onChange)
-    val (inkTop, inkBottom, onInk) = rememberInkPads()
     Column(
         Modifier
             .fillMaxWidth()
@@ -306,14 +301,12 @@ internal fun DraftField(
         BasicText(label, style = roles.label.copy(color = scheme.text))
         BasicTextField(
             state = state,
-            textStyle = roles.body.userText().copy(color = scheme.text, textAlign = state.text.toString().glyphAlign()),
+            textStyle = roles.body.userText().copy(color = scheme.text),
             cursorBrush = SolidColor(scheme.text),
             modifier = Modifier.padding(top = OrbinMetrics.EDGE.dp).settingsFieldChrome(scheme.raised),
-            onTextLayout = { result -> result()?.let(onInk) },
             decorator =
                 TextFieldDecorator { inner ->
                     SettingsFieldText(
-                        contentAlignment = fieldContentAlignment(state.text.toString()),
                         placeholder =
                             if (state.text.isEmpty()) {
                                 {
@@ -326,9 +319,7 @@ internal fun DraftField(
                             } else {
                                 null
                             },
-                    ) {
-                        Box(Modifier.padding(top = inkTop, bottom = inkBottom)) { inner() }
-                    }
+                    ) { inner() }
                 },
         )
     }

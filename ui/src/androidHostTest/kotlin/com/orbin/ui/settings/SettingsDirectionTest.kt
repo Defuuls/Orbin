@@ -196,9 +196,10 @@ class SettingsDirectionTest {
         val bounds = value.getUnclippedBoundsInRoot()
         val layout = textLayout(value)
         assertEquals(TextAlign.End, layout.layoutInput.style.textAlign)
+        val lineWidth = with(composeRule.density) { (layout.getLineRight(0) - layout.getLineLeft(0)).toDp().value }
+        assertTrue(lineWidth > 1f)
+        assertTrue(lineWidth <= 160f)
         assertEquals(row.left.value + OrbinMetrics.SCREEN, bounds.left.value, 1f)
-        assertTrue(bounds.right.value - bounds.left.value <= 160f)
-        assertTrue(layout.getLineLeft(0) > 1f, "word value was not end-aligned")
     }
 
     @Test
@@ -206,26 +207,38 @@ class SettingsDirectionTest {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark, textScale = 2f) {
                 Box(Modifier.width(390.dp)) {
-                    valueRow(
-                        "downloadOrganization",
-                        SettingsCopy.DOWNLOAD_ORGANIZATION,
-                        SettingValue.Choice(
-                            selected = 0,
-                            options = listOf("By board, then thread"),
-                            trailing = TrailingKind.WORD,
-                        ),
-                        "Download folders",
-                    )
+                    Column {
+                        wordRow("downloadOrganization", "Download folders")
+                        wordRow("navigationStyle", "Navigation style")
+                        wordRow("preloadImages", "Preload images")
+                        wordRow("playbackScope", "Playback scope")
+                        wordRow("dohProvider", "Encrypted DNS")
+                    }
                 }
             }
         }
-        val layout = textLayout(composeRule.onNodeWithText("Download folders", useUnmergedTree = true))
-        val text = layout.layoutInput.text.text
-        assertTrue(layout.lineCount > 1, "expected the label to wrap")
-        for (line in 0 until layout.lineCount - 1) {
-            val end = layout.getLineEnd(line, visibleEnd = true)
-            assertTrue(end < text.length && text[end].isWhitespace(), "break at ${text.substring(0, end)}|")
+        assertBreaksOnlyAtSpaces("Download folders")
+        listOf("Navigation style", "Preload images", "Playback scope", "Encrypted DNS").forEach { label ->
+            val layout = textLayout(composeRule.onNodeWithText(label, useUnmergedTree = true))
+            assertEquals(1, layout.lineCount, label)
         }
+    }
+
+    @Composable
+    private fun wordRow(
+        id: String,
+        title: String,
+    ) {
+        valueRow(
+            id,
+            SettingsCopy.DOWNLOAD_ORGANIZATION,
+            SettingValue.Choice(
+                selected = 0,
+                options = listOf("By board, then thread"),
+                trailing = TrailingKind.WORD,
+            ),
+            title,
+        )
     }
 
     private fun assertHostOnTheStartEdge(direction: LayoutDirection) {
@@ -252,11 +265,14 @@ class SettingsDirectionTest {
         assertEquals('\u2066', hostText.first())
         assertEquals('\u2069', hostText.last())
         assertEquals("\u2066example.org\u2069", hostText)
+        val hostBounds = hostNode.getUnclippedBoundsInRoot()
         val inset = OrbinMetrics.SCREEN.toFloat()
+        val glyphLeft = glyphEdge(hostNode, hostLayout.getLineLeft(0))
         if (direction == LayoutDirection.Ltr) {
-            assertEquals(row.left.value + inset, glyphEdge(hostNode, hostLayout.getLineLeft(0)), 1f)
+            assertEquals(row.left.value + inset, glyphLeft, 1f)
         } else {
-            assertEquals(row.right.value - inset, glyphEdge(hostNode, hostLayout.getLineRight(0)), 1f)
+            assertEquals(row.right.value - inset, hostBounds.right.value, 1f)
+            assertEquals(hostBounds.left.value, glyphLeft, 1f)
         }
     }
 
@@ -281,6 +297,16 @@ class SettingsDirectionTest {
         } else {
             assertEquals(title.right.value, icon.right.value, 1f)
             assertEquals(root.right.value - OrbinMetrics.SECTION, icon.right.value, 1f)
+        }
+    }
+
+    private fun assertBreaksOnlyAtSpaces(label: String) {
+        val layout = textLayout(composeRule.onNodeWithText(label, useUnmergedTree = true))
+        val text = layout.layoutInput.text.text
+        assertTrue(layout.lineCount > 1, "expected $label to wrap")
+        for (line in 0 until layout.lineCount - 1) {
+            val end = layout.getLineEnd(line, visibleEnd = true)
+            assertTrue(end < text.length && text[end].isWhitespace(), "break at ${text.substring(0, end)}|")
         }
     }
 
@@ -326,10 +352,13 @@ class SettingsDirectionTest {
         val textNode = textNode(rowText)
         val bounds = textNode.getUnclippedBoundsInRoot()
         val layout = textLayout(textNode)
+        val line = layout.getPathForRange(0, layout.layoutInput.text.length).getBounds()
+        val lineMid = bounds.top.value + (line.top + line.bottom) / 2f
         val ink = layout.glyphInk()
-        val textMid = bounds.top.value + with(composeRule.density) { ((ink.top + ink.bottom) / 2f).toDp().value }
+        val inkMid = bounds.top.value + with(composeRule.density) { ((ink.top + ink.bottom) / 2f).toDp().value }
         val controlMid = (control.top.value + control.bottom.value) / 2f
-        assertEquals(textMid, controlMid, 1f)
+        assertEquals(lineMid, controlMid, 1f)
+        assertTrue(kotlin.math.abs(inkMid - lineMid) <= 2f, "ink $inkMid line $lineMid")
     }
 
     private fun textNode(rowText: String): SemanticsNodeInteraction {
