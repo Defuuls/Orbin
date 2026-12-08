@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.orbin.core.designsystem.theme.OrbinShapes
+import com.orbin.core.designsystem.theme.inkOnFill
 import com.orbin.uinext.tokens.LocalNextFontFamily
 import com.orbin.uinext.tokens.OrbinType
 
@@ -193,7 +194,7 @@ internal fun materialColorScheme(
         primary = palette.accent,
         onPrimary = palette.onAccent,
         primaryContainer = palette.accentFill,
-        onPrimaryContainer = Color.White,
+        onPrimaryContainer = inkOnFill(palette.accentFill),
         inversePrimary = palette.accentSoft,
         secondary = palette.accent,
         onSecondary = palette.onAccent,

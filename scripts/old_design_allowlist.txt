@@ -127,12 +127,6 @@ scripts/run-orbin/drive.init.gradle
 scripts/run-orbin/src/com/orbin/app/drive/DriveOrbin.kt
 scripts/validate_architecture.py
 storage/build.gradle.kts
-ui-next/src/androidHostTest/kotlin/com/orbin/uinext/AccentPaletteTest.kt
-ui-next/src/commonMain/kotlin/com/orbin/uinext/components/OrbinAdaptiveNavigation.kt
-ui-next/src/commonMain/kotlin/com/orbin/uinext/components/ReaderMediaControls.kt
-ui-next/src/commonMain/kotlin/com/orbin/uinext/components/ReaderMediaToolbar.kt
-ui-next/src/commonMain/kotlin/com/orbin/uinext/screens/SettingsList.kt
 # AccentPalettes.kt keeps #FB923C only as the opt-in orange palette, not the default.
 ui-next/src/commonMain/kotlin/com/orbin/uinext/tokens/AccentPalettes.kt
-ui-next/src/commonMain/kotlin/com/orbin/uinext/tokens/Tokens.kt
 ui-sync/src/main/kotlin/com/orbin/uisync/theme/ReaderTheme.kt

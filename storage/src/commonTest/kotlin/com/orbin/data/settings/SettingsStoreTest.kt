@@ -449,6 +449,17 @@ class SettingsStoreTest {
         }
 
     @Test
+    fun aNewInstallLeavesDynamicColorOffAndAStoredValueStays() =
+        runTest {
+            assertEquals(false, SettingsStore(backgroundScope.dataStore()).settings.first().syncDynamicColor)
+            val dataStore = backgroundScope.dataStore()
+            dataStore.edit { it[booleanPreferencesKey("sync_dynamic_color")] = true }
+            assertEquals(true, SettingsStore(dataStore).settings.first().syncDynamicColor)
+            dataStore.edit { it[booleanPreferencesKey("sync_dynamic_color")] = false }
+            assertEquals(false, SettingsStore(dataStore).settings.first().syncDynamicColor)
+        }
+
+    @Test
     fun aNewStoreStartsWithTheDefaults() =
         runTest {
             assertEquals(AppSettings.Default, SettingsStore(backgroundScope.dataStore()).settings.first())

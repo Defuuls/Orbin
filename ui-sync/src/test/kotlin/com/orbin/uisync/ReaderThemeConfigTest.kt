@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import com.orbin.core.designsystem.theme.VioletRoles
 import com.orbin.uisync.theme.ReaderThemeConfig
 import com.orbin.uisync.theme.nonDynamicFallbackScheme
+import com.orbin.uisync.theme.nonDynamicScheme
 import org.junit.Test
 
 class ReaderThemeConfigTest {
@@ -49,12 +50,17 @@ class ReaderThemeConfigTest {
     fun nonDynamicSchemesSplitTextAndFill() {
         val light = nonDynamicFallbackScheme(dark = false)
         assertThat(light.primary).isEqualTo(Color(0xFF6B28D0))
+        assertThat(light.onPrimary).isEqualTo(Color.White)
         assertThat(light.primaryContainer).isEqualTo(Color(0xFF7C3AED))
         assertThat(light.onPrimaryContainer).isEqualTo(Color.White)
         val dark = nonDynamicFallbackScheme(dark = true)
         assertThat(dark.primary).isEqualTo(Color(0xFFA78BFA))
+        assertThat(dark.onPrimary).isEqualTo(Color.White)
         assertThat(dark.primaryContainer).isEqualTo(Color(0xFF7C3AED))
         assertThat(dark.onPrimaryContainer).isEqualTo(Color.White)
+        val otherSeed = nonDynamicScheme(dark = true, seed = Color(0xFF1565C0), violetRoles = false)
+        assertThat(otherSeed.onPrimary).isEqualTo(Color.White)
+        assertThat(otherSeed.primary).isEqualTo(Color(0xFF1565C0))
     }
 
     @Test

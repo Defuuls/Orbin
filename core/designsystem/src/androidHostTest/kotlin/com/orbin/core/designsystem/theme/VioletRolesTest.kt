@@ -19,5 +19,8 @@ class VioletRolesTest {
         assertEquals(Color(0xFF8B5CF6), VioletRoles.mark)
         assertEquals(Color.White, VioletRoles.onFill)
         assertEquals(Color(0x1F8B5CF6), VioletRoles.unreadHighlight)
+        assertEquals(0xFF0E0B24, MirroredGround.DARK_ARGB)
+        assertEquals(Color(0xFF0E0B24), MirroredGround.dark)
+        assertEquals(Color.White, inkOnFill(VioletRoles.fill))
     }
 }

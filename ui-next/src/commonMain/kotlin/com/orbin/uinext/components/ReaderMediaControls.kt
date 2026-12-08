@@ -75,7 +75,7 @@ object ReaderMediaControlsTags {
     const val TIME_BAR = "reader-media-controls-time-bar"
 }
 
-/** Rounded NekoSurf-style media controls, retaining Orbin transport and seek actions. */
+/** Rounded media controls, retaining Orbin transport and seek actions. */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 fun ReaderMediaControls(

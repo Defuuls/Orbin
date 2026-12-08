@@ -579,6 +579,13 @@ def repositories_blocks(text: str) -> list[tuple[int, str]]:
     return blocks
 
 
+def check_violet_role_parity() -> None:
+    from violet_role_parity import parity_problems
+
+    for problem in parity_problems():
+        fail("violet-roles", problem)
+
+
 def check_maven_mirror(files: dict[str, str] | None = None) -> None:
     """Every repository list tries the Maven Central mirror before Maven Central itself.
 
@@ -635,6 +642,7 @@ def main() -> int:
     check_fixture_privacy()
     check_native_networking()
     check_maven_mirror()
+    check_violet_role_parity()
 
     for note in notes:
         print(f"note: {note}")

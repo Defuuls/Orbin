@@ -122,15 +122,13 @@ fun ReaderTheme(
                 if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             }
 
-            darkTheme -> fallbackDarkColorScheme(Color(config.seedArgb), systemContrast)
-
-            else -> fallbackLightColorScheme(Color(config.seedArgb), systemContrast)
-        }.let { seeded ->
-            if (!config.dynamicColor && !config.customColor && config.seedArgb == VioletRoles.FILL_ARGB) {
-                applyDefaultVioletRoles(seeded, darkTheme)
-            } else {
-                seeded
-            }
+            else ->
+                nonDynamicScheme(
+                    dark = darkTheme,
+                    seed = Color(config.seedArgb),
+                    contrast = systemContrast,
+                    violetRoles = !config.customColor && config.seedArgb == VioletRoles.FILL_ARGB,
+                )
         }
 
     val colorScheme =
@@ -227,7 +225,6 @@ private const val LIGHT_SURFACE_LOW_HEX = 0xFFF8F9FA
 private const val LIGHT_SURFACE_HEX = 0xFFF1F3F5
 private const val LIGHT_SURFACE_HIGH_HEX = 0xFFEBEDF0
 private const val LIGHT_SURFACE_HIGHEST_HEX = 0xFFE3E6EA
-private const val DARK_ON_PRIMARY_HEX = 0xFF2B0D00
 private const val DARK_BG_HEX = 0xFF0B0D11
 private const val DARK_INK_HEX = 0xFFE8EAF0
 private const val DARK_SURFACE_LOWEST_HEX = 0xFF07080B
@@ -240,19 +237,27 @@ private const val DARK_SURFACE_HIGHEST_HEX = 0xFF232638
 internal fun nonDynamicFallbackScheme(
     dark: Boolean,
     contrast: Float = 0f,
-): ColorScheme =
-    applyDefaultVioletRoles(
-        if (dark) {
-            fallbackDarkColorScheme(Color(VioletRoles.FILL_ARGB), contrast)
-        } else {
-            fallbackLightColorScheme(Color(VioletRoles.FILL_ARGB), contrast)
-        },
-        dark,
-    )
+): ColorScheme = nonDynamicScheme(dark = dark, contrast = contrast)
+
+/**
+ * A non-dynamic scheme. [onPrimary] is white in every case. The default violet seed also splits
+ * text ([ColorScheme.primary]) from the fill ([ColorScheme.primaryContainer]).
+ */
+internal fun nonDynamicScheme(
+    dark: Boolean,
+    seed: Color = Color(VioletRoles.FILL_ARGB),
+    contrast: Float = 0f,
+    violetRoles: Boolean = seed == Color(VioletRoles.FILL_ARGB),
+): ColorScheme {
+    val seeded =
+        if (dark) fallbackDarkColorScheme(seed, contrast) else fallbackLightColorScheme(seed, contrast)
+    return if (violetRoles) applyDefaultVioletRoles(seeded, dark) else seeded
+}
 
 /**
  * A Material seed of [VioletRoles.fill] does not produce the text role. Primary stays the text
  * role; the filled control is [ColorScheme.primaryContainer] with white [ColorScheme.onPrimaryContainer].
+ * [ColorScheme.onPrimary] is white too, so a control that still reads it is not the old orange ink.
  */
 internal fun applyDefaultVioletRoles(
     scheme: ColorScheme,
@@ -261,6 +266,7 @@ internal fun applyDefaultVioletRoles(
     val text = if (dark) VioletRoles.textOnDark else VioletRoles.textOnLight
     return scheme.copy(
         primary = text,
+        onPrimary = VioletRoles.onFill,
         primaryContainer = VioletRoles.fill,
         onPrimaryContainer = VioletRoles.onFill,
     )
@@ -293,7 +299,7 @@ private fun fallbackDarkColorScheme(
     val highContrast = contrast >= HIGH_CONTRAST_THRESHOLD
     return darkColorScheme(
         primary = seed,
-        onPrimary = Color(DARK_ON_PRIMARY_HEX),
+        onPrimary = Color.White,
         background = if (highContrast) Color.Black else Color(DARK_BG_HEX),
         onBackground = if (highContrast) Color.White else Color(DARK_INK_HEX),
         surface = if (highContrast) Color.Black else Color(DARK_BG_HEX),

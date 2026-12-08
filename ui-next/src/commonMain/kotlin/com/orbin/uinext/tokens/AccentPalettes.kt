@@ -2,6 +2,7 @@ package com.orbin.uinext.tokens
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import com.orbin.core.designsystem.theme.inkOnFill
 import com.orbin.uinext.components.NextAccentTheme
 
 /**
@@ -133,7 +134,7 @@ internal fun accentedReaderColors(
         inkSecondary = muted,
         inkMuted = muted,
         accent = accent,
-        onAccent = if (dark) Color.Black else Color.White,
+        onAccent = inkOnFill(accent),
         accentFill = accent,
         accentMark = spec.secondary,
         author = if (dark) accent else text,

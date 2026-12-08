@@ -374,7 +374,7 @@ class SettingsStore(
             syncFabAction =
                 SyncFabAction.entries.firstOrNull { it.name == this[Keys.syncFabAction] }
                     ?: SyncFabAction.MORE_ACTIONS,
-            syncDynamicColor = this[Keys.syncDynamicColor] ?: true,
+            syncDynamicColor = this[Keys.syncDynamicColor] ?: false,
             hideBarsOnScroll = this[Keys.hideBarsOnScroll] ?: false,
             backOpensDrawer = this[Keys.backOpensDrawer] ?: false,
             dimScreen = this[Keys.dimScreen] ?: false,

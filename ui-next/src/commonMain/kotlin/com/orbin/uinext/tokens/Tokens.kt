@@ -32,7 +32,7 @@ object NextSpace {
     val sheetPad: Dp = 24.dp
 }
 
-/** Shared soft corners, from compact media to NekoSurf-style grouped cards and floating chrome. */
+/** Shared soft corners, from compact media to grouped cards and floating chrome. */
 @Immutable
 object OrbinRadius {
     /** Compact reader thumbnails. */
