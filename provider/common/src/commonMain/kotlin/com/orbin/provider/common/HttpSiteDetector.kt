@@ -139,8 +139,11 @@ class HttpSiteDetector(
             ) {
                 return Answer.Refused(botCheck = false)
             }
+        val targetHost = target.host.lowercase()
         return when {
-            target.host.lowercase() != host -> Answer.Moved(target.host.lowercase())
+            // A shield that sends visitors to its own challenge page rather than answering in place.
+            isBotCheckHost(targetHost) -> Answer.Refused(botCheck = true)
+            targetHost != host -> Answer.Moved(targetHost)
             target.protocol != URLProtocol.HTTPS -> Answer.Refused(botCheck = false)
             else -> Answer.SameHostRedirect(target)
         }
@@ -198,6 +201,9 @@ class HttpSiteDetector(
         private val BOT_CHECK_STATUSES = setOf(403, 429, 503)
         private val BOT_CHECK_SERVERS = listOf("cloudflare", "ddos-guard")
 
+        /** Shields that redirect to a challenge on their own host: BasedFlare, common on jschan sites. */
+        private val BOT_CHECK_HOSTS = listOf("basedflare.com")
+
         /** `https://{host}/{path}?{query}`: always the site's own root, always HTTPS. */
         fun probeUrl(
             address: SiteAddress,
@@ -218,6 +224,9 @@ class HttpSiteDetector(
             val server = response.headers[HttpHeaders.Server].orEmpty().lowercase()
             return response.status.value in BOT_CHECK_STATUSES && BOT_CHECK_SERVERS.any { it in server }
         }
+
+        /** [host] (lowercase) is a [BOT_CHECK_HOSTS] entry or one of its subdomains. */
+        internal fun isBotCheckHost(host: String): Boolean = BOT_CHECK_HOSTS.any { host == it || host.endsWith(".$it") }
 
         /** [client] configured not to follow redirects, as [HttpSiteDetector] needs. */
         fun withoutRedirects(client: HttpClient): HttpClient = client.config { followRedirects = false }

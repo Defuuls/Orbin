@@ -1,5 +1,6 @@
 package com.orbin.ios
 
+import com.orbin.core.common.result.BrowserFailureCause
 import com.orbin.core.model.Board
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.Bookmark
@@ -12,9 +13,6 @@ import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderException
 import io.ktor.http.HttpStatusCode
 import com.orbin.core.reader.safeExternalLink as sharedSafeExternalLink
-
-/** Stable causes for reader state titles; the provider's detail remains in the failure message. */
-enum class BrowserFailureCause { NETWORK, NOT_FOUND, SERVER, UNKNOWN }
 
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>

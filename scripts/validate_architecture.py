@@ -22,15 +22,8 @@ OLD_DESIGN_PACKAGES = (
     "com.orbin.uisync.theme",
     "com.orbin.uisync.components",
 )
-OLD_ORANGE_HEX = re.compile(r"C2410C|FB923C", re.IGNORECASE)
 # :ui may depend only on :presentation and :domain. Compose is not a project dependency.
 UI_ALLOWED_DEPS = {":presentation", ":domain"}
-UI_FORBIDDEN_IMPORTS = (
-    "com.orbin.data.",
-    "com.orbin.core.data.",
-    "com.orbin.provider.",
-    "com.orbin.core.model.",
-)
 
 
 def module_path(module: str) -> pathlib.Path:
@@ -97,19 +90,6 @@ def fail(errors: list[str], message: str) -> None:
     errors.append(message)
 
 
-def kotlin_sources(module: str) -> list[tuple[str, str]]:
-    """Kotlin sources for a module, skipping Gradle build output. Missing modules yield nothing."""
-    root = module_path(module)
-    if not root.exists():
-        return []
-    found: list[tuple[str, str]] = []
-    for file in sorted(root.rglob("*.kt")):
-        if "build" in file.parts:
-            continue
-        found.append((file.relative_to(ROOT).as_posix(), file.read_text(encoding="utf-8")))
-    return found
-
-
 def ui_dependency_errors(deps: set[str]) -> list[str]:
     """:ui may depend only on :presentation and :domain, plus Compose from the catalog."""
     allowed = ", ".join(sorted(UI_ALLOWED_DEPS))
@@ -120,18 +100,93 @@ def ui_dependency_errors(deps: set[str]) -> list[str]:
     ]
 
 
-def ui_import_errors(path: str, imported: str) -> list[str]:
-    if imported.startswith(UI_FORBIDDEN_IMPORTS):
-        return [f"{path} imports forbidden module from :ui: {imported}"]
+def old_design_import_errors(path: str, imported: str) -> list[str]:
+    """Import-only. A repo-wide hex and name scan lives in scripts/old_design_references.py."""
+    for package in OLD_DESIGN_PACKAGES:
+        if imported == package or imported.startswith(package + "."):
+            return [f"{path} imports old design package {package}: import {imported}"]
     return []
 
 
-def old_design_errors(path: str, text: str) -> list[str]:
-    """New UI must not import the previous theme or carry the previous orange accent."""
-    errors = [f"{path} references old design package {package}" for package in OLD_DESIGN_PACKAGES if package in text]
-    if OLD_ORANGE_HEX.search(text):
-        errors.append(f"{path} contains a retired orange accent hex")
-    return errors
+# Compose UI, including the Compose half of navigationevent. runtime-annotation is not UI.
+COMPOSE_UI_PREFIXES = (
+    "androidx.compose.",
+    "androidx.navigationevent.compose.",
+    "org.jetbrains.compose.ui.",
+    "org.jetbrains.compose.foundation.",
+    "org.jetbrains.compose.material.",
+    "org.jetbrains.compose.animation.",
+    "org.jetbrains.compose.runtime.",
+)
+
+# Repository and data implementations, and concrete engines. Domain contracts stay allowed.
+DATA_IMPLEMENTATION_PREFIXES = (
+    "com.orbin.data.",
+    "com.orbin.core.data.",
+    "com.orbin.storage.",
+    "com.orbin.network.",
+    "com.orbin.provider.vichan.",
+    "com.orbin.provider.lynxchan.",
+    "com.orbin.provider.common.",
+    "com.orbin.provider.testing.",
+)
+
+# :presentation may depend on domain and the shared model/common core, including the provider SPI.
+# :core:network is not allowed: presentation never opens a connection. :core:reader and the UI
+# modules are not allowed either; those are reached from :ui later, not from ViewModels.
+PRESENTATION_ALLOWED_DEPS = {
+    ":domain",
+    ":core:model",
+    ":core:common",
+    ":provider:api",
+}
+
+# Source imports presentation must not take, even when the Gradle edge is already forbidden.
+PRESENTATION_UI_IMPORTS = (
+    "com.orbin.core.ui.",
+    "com.orbin.uinext.",
+    "com.orbin.uisync.",
+    "com.orbin.core.designsystem.",
+    "com.orbin.feature.",
+    "com.orbin.core.reader.",
+)
+
+# A future :ui may depend on :presentation, not on data, repositories or engines.
+UI_FORBIDDEN_IMPORTS = DATA_IMPLEMENTATION_PREFIXES + ("com.orbin.domain.repository.", "com.orbin.provider.")
+
+
+def check_presentation(
+    module: str,
+    deps: set[str],
+    imports: list[tuple[str, str]],
+    errors: list[str],
+) -> None:
+    """`:presentation` depends only on domain and core, and never imports Compose UI or data code."""
+    for dep in sorted(deps):
+        if dep not in PRESENTATION_ALLOWED_DEPS:
+            fail(errors, f"{module} has forbidden dependency {dep}")
+    for path, imported in imports:
+        if imported.startswith(COMPOSE_UI_PREFIXES):
+            fail(errors, f"{path} imports Compose UI, which {module} must not: import {imported}")
+        if imported.startswith(DATA_IMPLEMENTATION_PREFIXES):
+            fail(errors, f"{path} imports a data or repository implementation: import {imported}")
+        if imported.startswith(PRESENTATION_UI_IMPORTS):
+            fail(errors, f"{path} imports a UI or feature package, which {module} must not: import {imported}")
+
+
+def check_ui_module(
+    module: str,
+    deps: set[str],
+    imports: list[tuple[str, str]],
+    errors: list[str],
+) -> None:
+    """`:ui` may not import data, repository or provider modules directly."""
+    for dep in sorted(deps):
+        if dep in {":data", ":core:data", ":storage", ":network"} or dep.startswith(":provider:"):
+            fail(errors, f"{module} has forbidden dependency {dep}")
+    for path, imported in imports:
+        if imported.startswith(UI_FORBIDDEN_IMPORTS):
+            fail(errors, f"{path} imports data, a repository or a provider: import {imported}")
 
 
 def check_core_model_purity(errors: list[str]) -> None:
@@ -274,20 +329,24 @@ def main() -> int:
     # Prevent Android/infrastructure imports from slipping into the pure core model source tree.
     check_core_model_purity(errors)
 
-    # :ui draws with Compose and may depend only on :presentation and :domain. It must not import
-    # data, providers, or :core:model, and neither :ui nor :presentation may use the previous theme.
-    if ":ui" in modules:
-        for error in ui_dependency_errors(deps.get(":ui", set())):
-            fail(errors, error)
-        for path, text in kotlin_sources(":ui"):
-            for imported in IMPORT.findall(text):
-                for error in ui_import_errors(path, imported):
-                    fail(errors, error)
-            for error in old_design_errors(path, text):
+    # :presentation sits on domain and core, never on Compose UI or a data implementation.
+    # :ui may depend only on :presentation and :domain, and neither module may import the old theme.
+    if ":presentation" in deps:
+        presentation_imports = [
+            (str(path.relative_to(ROOT)), imported) for path, imported in source_imports(":presentation")
+        ]
+        check_presentation(":presentation", deps[":presentation"], presentation_imports, errors)
+        for path, imported in presentation_imports:
+            for error in old_design_import_errors(path, imported):
                 fail(errors, error)
-    for path, text in kotlin_sources(":presentation"):
-        for error in old_design_errors(path, text):
+    for module in sorted(m for m in modules if m == ":ui" or m.startswith(":ui:")):
+        for error in ui_dependency_errors(deps.get(module, set())):
             fail(errors, error)
+        ui_imports = [(str(path.relative_to(ROOT)), imported) for path, imported in source_imports(module)]
+        check_ui_module(module, deps.get(module, set()), ui_imports, errors)
+        for path, imported in ui_imports:
+            for error in old_design_import_errors(path, imported):
+                fail(errors, error)
 
     if errors:
         print("Architecture validation failed:")

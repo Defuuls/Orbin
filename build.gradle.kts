@@ -186,6 +186,9 @@ subprojects {
         buildUponDefaultConfig = true
         parallel = true
         config.setFrom(rootProject.files("config/detekt/detekt.yml"))
+        if (path == ":presentation") {
+            config.from(rootProject.files("config/detekt/presentation.yml"))
+        }
         basePath = rootProject.projectDir.absolutePath
     }
     // detekt's default source set is src/main and src/test; multiplatform code lives elsewhere.

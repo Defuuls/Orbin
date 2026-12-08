@@ -7,6 +7,7 @@ Run: python3 scripts/validate_repo.py [--fix-links]
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import shlex
 import subprocess
@@ -327,6 +328,77 @@ def check_privacy_hosts(sources: dict[str, str] | None = None, policy: str | Non
             fail("privacy-hosts", f"{host} (in {rel}) is not listed in PRIVACY.md under 'Who the app talks to'")
 
 
+# Engine test fixtures are cleaned copies of real site responses. Cleaning keeps the markup and
+# structure, and replaces anything that points at a person: poster names become "Anonymous",
+# poster ids become "000000", tripcodes, emails and IPs are removed. This check catches a slip
+# before it reaches the public history.
+FIXTURE_SUFFIXES = (".json", ".txt", ".html")
+FIXTURE_TEST_PARTS = {"test", "jvmTest", "commonTest", "androidHostTest"}
+IPV4 = re.compile(r"(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.])")
+# Documentation ranges (RFC 5737) may stand in for an address.
+DOCUMENTATION_IPV4 = ("192.0.2.", "198.51.100.", "203.0.113.")
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
+# An object with one of these keys is a post on some engine.
+POST_KEYS = {"no", "postId", "threadId"}
+PLACEHOLDER_POSTER_NAMES = {"", "Anonymous"}
+PLACEHOLDER_POSTER_ID = "000000"
+POSTER_ID_KEYS = {"id", "userId"}
+REMOVED_POSTER_KEYS = {"trip", "tripcode", "email", "ip"}
+
+
+def is_fixture(rel: str) -> bool:
+    path = Path(rel)
+    return rel.startswith("provider/") and path.suffix in FIXTURE_SUFFIXES and bool(FIXTURE_TEST_PARTS & set(path.parts))
+
+
+def post_problems(node: object) -> list[str]:
+    """Poster fields in [node] (decoded JSON, any depth) that still point at a person."""
+    problems: list[str] = []
+    if isinstance(node, dict):
+        if POST_KEYS & node.keys():
+            name = node.get("name")
+            if name is not None and name not in PLACEHOLDER_POSTER_NAMES:
+                problems.append(f'poster name "{name}" (use "Anonymous")')
+            for key in sorted(POSTER_ID_KEYS & node.keys()):
+                value = node[key]
+                if isinstance(value, str) and value not in ("", PLACEHOLDER_POSTER_ID):
+                    problems.append(f'poster {key} "{value}" (use "{PLACEHOLDER_POSTER_ID}")')
+            for key in sorted(REMOVED_POSTER_KEYS & node.keys()):
+                if node[key]:
+                    problems.append(f"{key} (remove it)")
+        for value in node.values():
+            problems.extend(post_problems(value))
+    elif isinstance(node, list):
+        for value in node:
+            problems.extend(post_problems(value))
+    return problems
+
+
+def check_fixture_privacy(files: dict[str, str] | None = None) -> None:
+    """Engine fixtures carry no IP address, email address, poster name, poster id or tripcode."""
+    if files is None:
+        tracked = subprocess.check_output(["git", "ls-files", "provider/"], cwd=ROOT, text=True).splitlines()
+        files = {rel: read(rel) for rel in tracked if is_fixture(rel)}
+    for rel, text in sorted(files.items()):
+        if not is_fixture(rel):
+            continue
+        for match in IPV4.finditer(text):
+            address = match.group(0)
+            if all(int(octet) <= 255 for octet in match.groups()) and not address.startswith(DOCUMENTATION_IPV4):
+                fail("fixture-privacy", f"{rel}: IP address {address} (use 192.0.2.x)")
+        for match in EMAIL.finditer(text):
+            if not match.group(1).lower().endswith(PLACEHOLDER_SUFFIXES):
+                fail("fixture-privacy", f"{rel}: email address {match.group(0)} (use one at example.org)")
+        if rel.endswith(".json"):
+            try:
+                decoded = json.loads(text)
+            except json.JSONDecodeError as error:
+                fail("fixture-privacy", f"{rel}: not valid JSON ({error.msg} at line {error.lineno})")
+                continue
+            for problem in post_problems(decoded):
+                fail("fixture-privacy", f"{rel}: {problem}")
+
+
 # The native iOS reader draws in Swift and fetches nothing itself: images, video, saves and links
 # go through Kotlin (app-ios NativeUiBridge.kt), which keeps the app's encrypted DNS, strict-DNS
 # media policy, identification, download rules and link rule. Each rule is an API that would let a
@@ -474,6 +546,7 @@ def main() -> int:
     check_emulator_options()
     check_tracked_hygiene()
     check_privacy_hosts()
+    check_fixture_privacy()
     check_native_networking()
     check_maven_mirror()
 

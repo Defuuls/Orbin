@@ -16,6 +16,7 @@ on:
       - 'core/model/**'
       - 'core/common/**'
       - 'domain/**'
+      - 'presentation/**'
       - 'provider/**'
       - 'storage/**'
       - 'core/data/**'
@@ -165,7 +166,7 @@ jobs:
         env:
           SIMCTL_CHILD_ORBIN_REQUIRE_WEBM_DECODE: "1"
           SIMCTL_CHILD_ORBIN_IOS_TEST_RUNTIME: ${{ env.ORBIN_IOS_TEST_RUNTIME }}
-        run: ./gradlew :app-ios:iosSimulatorArm64Test :storage:iosSimulatorArm64Test :ui:iosSimulatorArm64Test
+        run: ./gradlew :app-ios:iosSimulatorArm64Test :storage:iosSimulatorArm64Test :presentation:iosSimulatorArm64Test :ui:iosSimulatorArm64Test
 
       - name: Set up XcodeGen
         id: setup_xcodegen

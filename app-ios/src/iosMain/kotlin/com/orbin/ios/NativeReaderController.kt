@@ -2,6 +2,7 @@ package com.orbin.ios
 
 import com.orbin.core.common.concurrent.FanOut
 import com.orbin.core.common.concurrent.FanOutOutcome
+import com.orbin.core.common.result.BrowserFailureCause
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.Bookmark
 import com.orbin.core.model.CatalogRequest

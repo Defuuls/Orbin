@@ -95,6 +95,65 @@ class ValidateRepoTest(unittest.TestCase):
 
         self.assertEqual([], validate_repo.failures)
 
+    def test_fixture_privacy_catches_what_points_at_a_person(self) -> None:
+        files = {
+            "provider/jschan/src/jvmTest/resources/fixtures/thread.json": (
+                '{"postId": 1, "name": "Bob", "userId": "a1b2c3", "tripcode": "!abc", "email": "", '
+                '"replies": [{"postId": 2, "name": "Anonymous", "userId": "000000", "ip": "10.1.2.3"}]}'
+            ),
+            "provider/vichan/src/jvmTest/resources/golden/comments.txt": "from 81.2.69.160, mail bob@mail.net\n",
+        }
+
+        validate_repo.check_fixture_privacy(files)
+
+        self.assertEqual(
+            [
+                "[fixture-privacy] provider/jschan/src/jvmTest/resources/fixtures/thread.json: IP address 10.1.2.3 "
+                "(use 192.0.2.x)",
+                '[fixture-privacy] provider/jschan/src/jvmTest/resources/fixtures/thread.json: poster name "Bob" '
+                '(use "Anonymous")',
+                '[fixture-privacy] provider/jschan/src/jvmTest/resources/fixtures/thread.json: poster userId "a1b2c3" '
+                '(use "000000")',
+                "[fixture-privacy] provider/jschan/src/jvmTest/resources/fixtures/thread.json: tripcode (remove it)",
+                "[fixture-privacy] provider/jschan/src/jvmTest/resources/fixtures/thread.json: ip (remove it)",
+                "[fixture-privacy] provider/vichan/src/jvmTest/resources/golden/comments.txt: IP address 81.2.69.160 "
+                "(use 192.0.2.x)",
+                "[fixture-privacy] provider/vichan/src/jvmTest/resources/golden/comments.txt: email address "
+                "bob@mail.net (use one at example.org)",
+            ],
+            validate_repo.failures,
+        )
+
+    def test_fixture_privacy_allows_placeholders_and_non_posts(self) -> None:
+        files = {
+            "provider/lynxchan/src/jvmTest/resources/fixtures/thread.json": (
+                '{"threadId": 1, "name": "Anonymous", "id": "000000", "email": null, '
+                '"posts": [{"postId": 2, "name": "", "id": ""}]}'
+            ),
+            # Boards are not posts: their names are board names.
+            "provider/jschan/src/jvmTest/resources/fixtures/boards.json": '{"boards": [{"_id": "b", "name": "Random"}]}',
+            "provider/vichan/src/jvmTest/resources/golden/comments.txt": (
+                "v1.2.3 build 10.0.0, 192.0.2.7, 999.1.1.1, a@example.org, 1.2.3.4.5\n"
+            ),
+        }
+
+        validate_repo.check_fixture_privacy(files)
+
+        self.assertEqual([], validate_repo.failures)
+
+    def test_fixture_privacy_reads_only_provider_test_resources(self) -> None:
+        self.assertTrue(validate_repo.is_fixture("provider/jschan/src/jvmTest/resources/fixtures/thread.json"))
+        self.assertTrue(validate_repo.is_fixture("provider/vichan/src/jvmTest/resources/golden/comments.txt"))
+        self.assertFalse(validate_repo.is_fixture("provider/jschan/src/commonMain/resources/x.json"))
+        self.assertFalse(validate_repo.is_fixture("app/src/test/resources/x.json"))
+        self.assertFalse(validate_repo.is_fixture("provider/jschan/src/jvmTest/kotlin/X.kt"))
+
+    def test_fixture_privacy_reports_broken_json(self) -> None:
+        validate_repo.check_fixture_privacy({"provider/x/src/jvmTest/resources/a.json": "{"})
+
+        self.assertEqual(1, len(validate_repo.failures))
+        self.assertIn("a.json: not valid JSON", validate_repo.failures[0])
+
     def test_privacy_hosts_ignores_tests_tooling_and_placeholders(self) -> None:
         sources = {
             "app/src/test/kotlin/ApiTest.kt": '"https://only-in-a-test.io/"',
