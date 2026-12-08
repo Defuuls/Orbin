@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -18,6 +19,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import coil3.ColorImage
 import coil3.EventListener
@@ -130,6 +133,28 @@ class CatalogInteractionTest {
     }
 
     @Test
+    fun searchMatchUsesAccentText() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                CatalogContent(
+                    "/wsg/",
+                    ScreenState.Content(sample().copy(query = "example", searching = true)),
+                    onIntent = {},
+                )
+            }
+        }
+        val text = textLayout("Example thread").layoutInput.text
+        val span = text.spanStyles.single()
+        assertEquals(Color(0xFFA78BFA), span.item.color)
+        assertEquals("Example", text.substring(span.start, span.end))
+        assertTrue(
+            textLayout("Example board")
+                .layoutInput.text.spanStyles
+                .isEmpty(),
+        )
+    }
+
+    @Test
     fun noMatchIconLinesUpWithTheTitle() {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {
@@ -141,6 +166,7 @@ class CatalogInteractionTest {
             }
         }
         assertIconLinesUpWith("No threads match that search.")
+        composeRule.onNodeWithText("Try another word.").assertIsDisplayed()
     }
 
     @Test
@@ -214,6 +240,14 @@ private fun countingLoader(onFetch: () -> Unit): ImageLoader {
                 },
             )
         }.build()
+}
+
+private fun CatalogInteractionTest.textLayout(label: String): TextLayoutResult {
+    val layouts = mutableListOf<TextLayoutResult>()
+    composeRule
+        .onNodeWithText(label, useUnmergedTree = true)
+        .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    return layouts.single()
 }
 
 private fun CatalogInteractionTest.assertIconLinesUpWith(title: String) {

@@ -43,13 +43,13 @@ class BoardsScreenshotTest {
     fun darkRtl() = capture("dark_rtl", ScreenState.Content(rtlDirectory()), direction = LayoutDirection.Rtl)
 
     @Test
-    fun darkLarge() = capture("dark_large", ScreenState.Content(sampleDirectory()), scale = LARGE)
+    fun darkLarge() = capture("dark_large", ScreenState.Content(largeDirectory()), scale = LARGE)
 
     @Test
     fun lightLarge() =
         capture(
             "light_large",
-            ScreenState.Content(sampleDirectory()),
+            ScreenState.Content(largeDirectory()),
             preference = AppearancePreference.Light,
             scale = LARGE,
         )
@@ -58,7 +58,7 @@ class BoardsScreenshotTest {
     fun amoledLarge() =
         capture(
             "amoled_large",
-            ScreenState.Content(sampleDirectory()),
+            ScreenState.Content(largeDirectory()),
             preference = AppearancePreference.Amoled,
             scale = LARGE,
         )
@@ -122,6 +122,28 @@ private fun sampleDirectory() =
         noMatch = false,
         request = null,
     )
+
+private fun largeDirectory(): BoardsData {
+    val directory = sampleDirectory()
+    return directory.copy(
+        sections =
+            directory.sections.map { section ->
+                if (section.kind != BoardSectionKind.Site) {
+                    section
+                } else {
+                    section.copy(
+                        rows =
+                            listOf(
+                                board("g", "Technology", favorite = true),
+                                board("tel", "Telecommunications"),
+                                board("r", "Random", nsfw = true),
+                                board("wsg", "Worksafe GIF", favorite = false, followed = true),
+                            ),
+                    )
+                }
+            },
+    )
+}
 
 private fun rtlDirectory() =
     BoardsData(
