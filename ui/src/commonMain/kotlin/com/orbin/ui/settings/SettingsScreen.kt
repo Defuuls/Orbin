@@ -2,9 +2,7 @@ package com.orbin.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -15,11 +13,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -31,6 +27,8 @@ import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.SettingsPage
 import com.orbin.presentation.settings.SettingsSection
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.chrome.OrbinTopBar
+import com.orbin.ui.chrome.backAction
 import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.SkeletonState
 import com.orbin.ui.theme.LocalScheme
@@ -49,7 +47,10 @@ fun SettingsScreen(
 ) {
     val scheme = LocalScheme.current
     Column(modifier.fillMaxSize().background(scheme.ground).testTag(SETTINGS_SCREEN)) {
-        SettingsTopBar(onBack)
+        OrbinTopBar(
+            title = settingsText(SettingsCopy.TITLE),
+            back = backAction(onBack),
+        )
         when (state) {
             ScreenState.Loading -> SkeletonState()
             is ScreenState.Empty ->
@@ -61,28 +62,6 @@ fun SettingsScreen(
                 ErrorState(settingsText(state.error.detail.toCopy()), onRetry = { onIntent(SettingsIntent.Retry) })
             is ScreenState.Content -> SettingsBody(state.data, onIntent)
         }
-    }
-}
-
-@Composable
-private fun SettingsTopBar(onBack: () -> Unit) {
-    val scheme = LocalScheme.current
-    val roles = LocalTextRoles.current
-    val back = settingsText(SettingsCopy.BACK)
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = OrbinMetrics.TOP_BAR.dp).padding(horizontal = OrbinMetrics.EDGE.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier
-                .touchTarget()
-                .semantics { contentDescription = back }
-                .clickable(role = Role.Button, onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(back, style = roles.label.copy(color = scheme.accentText))
-        }
-        BasicText(settingsText(SettingsCopy.TITLE), style = roles.header.copy(color = scheme.text))
     }
 }
 
