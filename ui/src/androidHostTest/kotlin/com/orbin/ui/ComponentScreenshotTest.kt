@@ -257,7 +257,12 @@ private fun StatesColumn() {
     Column {
         SkeletonState()
         EmptyState(stringResource(Res.string.ui_empty_title), stringResource(Res.string.ui_empty_body))
-        ErrorState(stringResource(Res.string.ui_error_body), onRetry = {}, focused = true)
+        ErrorState(
+            title = stringResource(Res.string.ui_empty_title),
+            body = stringResource(Res.string.ui_error_body),
+            onRetry = {},
+            focused = true,
+        )
         SettingsSwitchRow(label = "Show previews", checked = false, onCheckedChange = {})
         SettingsSwitchRow(label = "Show previews", checked = true, onCheckedChange = {})
         SettingsSwitchRow(label = "Show previews", checked = false, onCheckedChange = {}, enabled = false)

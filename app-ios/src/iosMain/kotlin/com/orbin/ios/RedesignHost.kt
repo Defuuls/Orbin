@@ -57,16 +57,17 @@ fun redesignCatalogController(
     return catalogController(
         model,
         "/$boardId/",
-        catalogImages(),
+        sharedCatalogImages,
         onOpenThread,
         { url -> NativeUiLinks.open(url) },
         onBack,
     )
 }
 
-private fun catalogImages(): ImageLoader =
+private val sharedCatalogImages: ImageLoader by lazy {
     ImageLoader
         .Builder(PlatformContext.INSTANCE)
         .components {
             add(KtorNetworkFetcherFactory(httpClient = { AppGraph.client }))
         }.build()
+}

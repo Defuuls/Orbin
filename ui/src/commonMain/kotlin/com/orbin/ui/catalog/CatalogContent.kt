@@ -44,6 +44,7 @@ import com.orbin.ui.resources.catalog_about
 import com.orbin.ui.resources.catalog_back
 import com.orbin.ui.resources.catalog_close_about
 import com.orbin.ui.resources.catalog_close_sort
+import com.orbin.ui.resources.catalog_empty_title
 import com.orbin.ui.resources.catalog_search
 import com.orbin.ui.resources.catalog_sort
 import com.orbin.ui.resources.catalog_sort_az
@@ -116,9 +117,17 @@ fun CatalogContent(
             }
             when (state) {
                 ScreenState.Loading -> CatalogSkeleton(Modifier.weight(1f))
-                is ScreenState.Empty -> EmptyState(state.reason.asString(), stringResource(Res.string.empty_no_threads))
+                is ScreenState.Empty ->
+                    EmptyState(
+                        title = stringResource(Res.string.catalog_empty_title),
+                        body = stringResource(Res.string.empty_no_threads),
+                    )
                 is ScreenState.Failed ->
-                    ErrorState(message = state.error.asString(), onRetry = { onIntent(CatalogIntent.Retry) })
+                    ErrorState(
+                        title = state.error.title.asString(),
+                        body = state.error.detail.asString(),
+                        onRetry = { onIntent(CatalogIntent.Retry) },
+                    )
                 is ScreenState.Content ->
                     CatalogGrid(state.data.rows, state.data.noMatch, onIntent, Modifier.weight(1f))
             }

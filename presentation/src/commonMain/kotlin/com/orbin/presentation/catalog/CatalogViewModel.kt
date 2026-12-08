@@ -18,7 +18,6 @@ import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.UiError
 import com.orbin.presentation.state.toUiError
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -203,23 +202,10 @@ class CatalogViewModel(
         )
 
     private fun markFlow(): StateFlow<CatalogMarks> =
-        combine(
-            boardBookmarks(),
-            history.observeVisitedThreadIds(target.providerId, target.boardId),
-            membership.observeFavoriteBoards(target.providerId),
-        ) { saved, visited, favorites ->
-            CatalogMarks(
-                watched = saved.filter { it.isWatched }.mapTo(mutableSetOf()) { it.key.thread.value },
-                saved = saved.filter { !it.isWatched }.mapTo(mutableSetOf()) { it.key.thread.value },
-                visited = visited,
-                favorite = target.boardId in favorites,
-            )
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, CatalogMarks())
-
-    private fun boardBookmarks(): Flow<List<Bookmark>> =
-        bookmarks.observeBookmarks().map { list ->
-            list.filter { it.key.provider == target.providerId && it.key.board == target.boardId }
-        }
+        membership
+            .observeFavoriteBoards(target.providerId)
+            .map { favorites -> CatalogMarks(favorite = target.boardId in favorites) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, CatalogMarks())
 
     private fun chromeFlow(): StateFlow<CatalogChrome> {
         val typed =

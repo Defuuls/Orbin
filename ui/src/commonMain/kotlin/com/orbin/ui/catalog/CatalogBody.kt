@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -178,9 +179,9 @@ private fun CatalogCell(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(metrics.countGap.dp)) {
-            BasicText(replies, style = roles.figures.copy(color = scheme.muted))
-            BasicText(files, style = roles.figures.copy(color = scheme.muted))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(metrics.countGap.dp)) {
+            Count(replies.keepWithItsUnit(), roles.figures.copy(color = scheme.muted))
+            Count(files.keepWithItsUnit(), roles.figures.copy(color = scheme.muted))
         }
     }
 }
@@ -190,7 +191,11 @@ private fun StatusBadges(
     row: CatalogRow,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(CatalogMetrics.badgeInset.dp)) {
+    FlowRow(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(CatalogMetrics.badgeInset.dp),
+        verticalArrangement = Arrangement.spacedBy(CatalogMetrics.badgeInset.dp),
+    ) {
         if (row.sticky) Badge(stringResource(Res.string.catalog_sticky), BadgeMark.Pin)
         if (row.closed) Badge(stringResource(Res.string.catalog_closed), BadgeMark.Lock)
     }
@@ -211,6 +216,16 @@ private fun MediaBadge(
 }
 
 private enum class BadgeMark { None, Pin, Lock }
+
+@Composable
+private fun Count(
+    text: String,
+    style: androidx.compose.ui.text.TextStyle,
+) {
+    BasicText(text = text, maxLines = 1, softWrap = false, style = style)
+}
+
+private fun String.keepWithItsUnit(): String = replace(' ', '\u00A0')
 
 @Composable
 private fun Badge(
@@ -234,6 +249,9 @@ private fun Badge(
         }
         BasicText(
             text = label,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             style =
                 LocalTextRoles.current.caption.copy(
                     color = scheme.onMedia,

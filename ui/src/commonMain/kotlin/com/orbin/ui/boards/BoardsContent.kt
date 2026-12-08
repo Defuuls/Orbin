@@ -33,6 +33,7 @@ import com.orbin.presentation.boards.BoardsIntent
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.copy.asString
 import com.orbin.ui.resources.Res
+import com.orbin.ui.resources.boards_empty_body
 import com.orbin.ui.resources.boards_no_match
 import com.orbin.ui.resources.boards_refresh
 import com.orbin.ui.resources.boards_search
@@ -63,9 +64,17 @@ fun BoardsContent(
         )
         when (state) {
             ScreenState.Loading -> SkeletonState()
-            is ScreenState.Empty -> EmptyState(title = state.reason.asString(), body = state.reason.asString())
+            is ScreenState.Empty ->
+                EmptyState(
+                    title = state.reason.asString(),
+                    body = stringResource(Res.string.boards_empty_body),
+                )
             is ScreenState.Failed ->
-                ErrorState(message = state.error.asString(), onRetry = { onIntent(BoardsIntent.Retry) })
+                ErrorState(
+                    title = state.error.title.asString(),
+                    body = state.error.detail.asString(),
+                    onRetry = { onIntent(BoardsIntent.Retry) },
+                )
             is ScreenState.Content -> BoardSections(state, onIntent)
         }
     }
@@ -179,14 +188,10 @@ private fun SiteFailure(
     detail: String,
     onRetry: () -> Unit,
 ) {
-    val scheme = LocalScheme.current
-    val roles = LocalTextRoles.current
-    Column(Modifier.fillMaxWidth().padding(OrbinMetrics.SCREEN.dp)) {
-        BasicText(
-            text = stringResource(Res.string.boards_site_failed, site),
-            style = roles.title.copy(color = scheme.text),
-        )
-        BasicText(text = detail, style = roles.body.copy(color = scheme.muted))
-        ErrorState(message = detail, onRetry = onRetry, modifier = Modifier.testTag(BoardTags.RETRY))
-    }
+    ErrorState(
+        title = stringResource(Res.string.boards_site_failed, site),
+        body = detail,
+        onRetry = onRetry,
+        modifier = Modifier.testTag(BoardTags.RETRY),
+    )
 }

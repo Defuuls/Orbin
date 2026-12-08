@@ -1,8 +1,10 @@
 package com.orbin.ui.boards
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.orbin.core.model.Board
 import com.orbin.core.model.BoardId
@@ -12,7 +14,9 @@ import com.orbin.presentation.boards.BoardSection
 import com.orbin.presentation.boards.BoardSectionKind
 import com.orbin.presentation.boards.BoardsData
 import com.orbin.presentation.boards.BoardsIntent
+import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.state.ScreenState
+import com.orbin.presentation.state.UiError
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
 import org.junit.Rule
@@ -41,14 +45,53 @@ class BoardsInteractionTest {
         }
         composeRule.onNodeWithTag(BoardTags.row("fourchan", "g")).performClick()
         composeRule.onNodeWithContentDescription("Favorite").performClick()
-        composeRule.onNodeWithContentDescription("Open in browser").performClick()
+        composeRule.onNodeWithContentDescription("Follow").performClick()
         assertTrue(intents.any { it is BoardsIntent.Open })
         assertIs<BoardsIntent.ToggleFavorite>(intents[1])
-        assertIs<BoardsIntent.OpenInBrowser>(intents[2])
+        assertIs<BoardsIntent.ToggleFollow>(intents[2])
+    }
+
+    @Test
+    fun followAndFollowingAreTheButtonLabels() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                BoardsContent(ScreenState.Content(sample(followed = true)), onIntent = {})
+            }
+        }
+        composeRule.onNodeWithContentDescription("Follow").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Following").assertIsDisplayed()
+    }
+
+    @Test
+    fun emptyCopyIsATitleOverADifferentBody() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                BoardsContent(ScreenState.Empty(MessageKey.EMPTY_NO_BOARDS), onIntent = {})
+            }
+        }
+        composeRule.onNodeWithText("No boards to show").assertIsDisplayed()
+        composeRule.onNodeWithText("This site isn't listing any boards right now.").assertIsDisplayed()
+    }
+
+    @Test
+    fun errorCopyIsATitleOverTheDetail() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                BoardsContent(
+                    ScreenState.Failed(
+                        UiError(MessageKey.ERROR_OFFLINE_TITLE, MessageKey.ERROR_OFFLINE_DETAIL),
+                    ),
+                    onIntent = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("No connection").assertIsDisplayed()
+        composeRule.onNodeWithText("Orbin couldn't reach the site.").assertIsDisplayed()
+        composeRule.onNodeWithText("Try again").assertIsDisplayed()
     }
 }
 
-private fun sample() =
+private fun sample(followed: Boolean = false) =
     BoardsData(
         query = "",
         sections =
@@ -65,7 +108,21 @@ private fun sample() =
                             favorite = false,
                             followed = false,
                         ),
-                    ),
+                    ) +
+                        if (followed) {
+                            listOf(
+                                BoardRow(
+                                    providerId = ProviderId("fourchan"),
+                                    siteName = "4chan",
+                                    baseUrl = "https://boards.4chan.org",
+                                    board = Board(BoardId("wsg"), "Worksafe GIF"),
+                                    favorite = false,
+                                    followed = true,
+                                ),
+                            )
+                        } else {
+                            emptyList()
+                        },
                 ),
             ),
         noMatch = false,

@@ -133,49 +133,26 @@ class CatalogViewModelTest {
             advanceUntilIdle()
             model.onIntent(CatalogIntent.ToggleWatch(1))
             advanceUntilIdle()
-            assertTrue(
-                model
-                    .content()
-                    .rows
-                    .single()
-                    .watched,
-            )
+            val key = ThreadKey(ProviderId("fourchan"), BoardId("g"), ThreadId(1))
+            assertEquals(true, saved.getBookmark(key)?.isWatched)
             model.onIntent(CatalogIntent.ToggleWatch(1))
             advanceUntilIdle()
-            assertEquals(
-                false,
-                model
-                    .content()
-                    .rows
-                    .single()
-                    .watched,
-            )
+            assertEquals(false, saved.getBookmark(key)?.isWatched)
         }
 
     @Test
     fun toggleSaveAddsThenRemovesABookmark() =
         runOnMain {
-            val model = model(bookmarks = MemoryBookmarks())
+            val saved = MemoryBookmarks()
+            val model = model(bookmarks = saved)
             advanceUntilIdle()
             model.onIntent(CatalogIntent.ToggleSave(1))
             advanceUntilIdle()
-            assertTrue(
-                model
-                    .content()
-                    .rows
-                    .single()
-                    .saved,
-            )
+            val key = ThreadKey(ProviderId("fourchan"), BoardId("g"), ThreadId(1))
+            assertEquals(false, saved.getBookmark(key)?.isWatched)
             model.onIntent(CatalogIntent.ToggleSave(1))
             advanceUntilIdle()
-            assertEquals(
-                false,
-                model
-                    .content()
-                    .rows
-                    .single()
-                    .saved,
-            )
+            assertEquals(null, saved.getBookmark(key))
         }
 
     @Test

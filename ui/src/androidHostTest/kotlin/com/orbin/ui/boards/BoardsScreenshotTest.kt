@@ -83,7 +83,7 @@ private fun sampleDirectory() =
                     rows =
                         listOf(
                             board("g", "Technology", favorite = true),
-                            board("wsg", "Worksafe GIF", favorite = false),
+                            board("wsg", "Worksafe GIF", favorite = false, followed = true),
                         ),
                 ),
             ),
@@ -95,13 +95,14 @@ private fun board(
     code: String,
     title: String,
     favorite: Boolean,
+    followed: Boolean = false,
 ) = BoardRow(
     providerId = ProviderId("fourchan"),
     siteName = "4chan",
     baseUrl = "https://boards.4chan.org",
     board = Board(BoardId(code), title),
     favorite = favorite,
-    followed = false,
+    followed = followed,
 )
 
 private const val PHONE = 390

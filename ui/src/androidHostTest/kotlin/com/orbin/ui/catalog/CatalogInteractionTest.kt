@@ -1,14 +1,26 @@
 package com.orbin.ui.catalog
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import coil3.ColorImage
+import coil3.EventListener
+import coil3.ImageLoader
+import coil3.decode.DataSource
+import coil3.fetch.Fetcher
+import coil3.fetch.ImageFetchResult
+import coil3.request.ImageRequest
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.CatalogSort
@@ -18,6 +30,9 @@ import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.catalog.CatalogMedia
 import com.orbin.presentation.catalog.CatalogRow
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.media.CoilMediaRenderer
+import com.orbin.ui.media.LocalCoilImageLoader
+import com.orbin.ui.media.LocalMediaRenderer
 import com.orbin.ui.media.MediaTags
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
@@ -26,6 +41,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
@@ -90,6 +106,56 @@ class CatalogInteractionTest {
         assertTrue(intents.any { it is CatalogIntent.Back })
         assertTrue(intents.any { it is CatalogIntent.StarBoard })
     }
+
+    @Test
+    fun spoilerDoesNotFetchUntilTheReaderRevealsIt() {
+        var fetches by mutableIntStateOf(0)
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalCoilImageLoader provides countingLoader { fetches += 1 },
+                LocalMediaRenderer provides CoilMediaRenderer,
+            ) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    CatalogContent("/wsg/", ScreenState.Content(sample(spoiler = true)), onIntent = {})
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        assertEquals(0, fetches)
+        composeRule.onNodeWithTag(MediaTags.SPOILER).performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            1,
+            composeRule.onAllNodesWithTag(MediaTags.REQUEST, useUnmergedTree = true).fetchSemanticsNodes().size,
+        )
+        composeRule.waitUntil(timeoutMillis = 5_000) { fetches == 1 }
+    }
+}
+
+private fun countingLoader(onFetch: () -> Unit): ImageLoader {
+    val context = RuntimeEnvironment.getApplication()
+    return ImageLoader
+        .Builder(context)
+        .eventListener(
+            object : EventListener() {
+                override fun onStart(request: ImageRequest) {
+                    onFetch()
+                }
+            },
+        ).components {
+            add(
+                Fetcher.Factory<String> { _, _, _ ->
+                    Fetcher {
+                        onFetch()
+                        ImageFetchResult(
+                            image = ColorImage(Color.Magenta.toArgb(), width = 4, height = 4),
+                            isSampled = false,
+                            dataSource = DataSource.MEMORY,
+                        )
+                    }
+                },
+            )
+        }.build()
 }
 
 private fun sample(spoiler: Boolean = false) =
@@ -121,12 +187,10 @@ private fun sample(spoiler: Boolean = false) =
                     mediaWidth = 4,
                     mediaHeight = 5,
                     spoiler = spoiler,
-                    watched = false,
-                    saved = false,
-                    visited = false,
                     sticky = true,
                     closed = false,
                     archived = false,
+                    thumbnailUrl = "https://example.org/thumb",
                 ),
             ),
         noMatch = false,

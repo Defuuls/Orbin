@@ -70,7 +70,8 @@ fun MediaImage(
             .touchTarget()
             .clip(shape)
             .background(scheme.surface)
-            .clickable(role = Role.Button, onClick = action),
+            .clickable(role = Role.Button, onClick = action)
+            .then(if (covered) Modifier.testTag(MediaTags.SPOILER) else Modifier),
     ) {
         val ratio = mediaAspect(media.width, media.height)
         val frame =
@@ -104,8 +105,7 @@ private fun SpoilerCover() {
         Modifier
             .fillMaxSize()
             .background(scheme.surface)
-            .semantics { contentDescription = action }
-            .testTag(MediaTags.SPOILER),
+            .semantics { contentDescription = action },
         contentAlignment = Alignment.Center,
     ) {
         BasicText(

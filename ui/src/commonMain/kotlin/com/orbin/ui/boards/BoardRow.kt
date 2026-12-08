@@ -1,6 +1,8 @@
 package com.orbin.ui.boards
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -35,11 +38,10 @@ import com.orbin.ui.resources.boards_favorite
 import com.orbin.ui.resources.boards_favorites
 import com.orbin.ui.resources.boards_follow
 import com.orbin.ui.resources.boards_followed
+import com.orbin.ui.resources.boards_following
 import com.orbin.ui.resources.boards_nsfw
 import com.orbin.ui.resources.boards_open
-import com.orbin.ui.resources.boards_open_browser
 import com.orbin.ui.resources.boards_unfavorite
-import com.orbin.ui.resources.boards_unfollow
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.touchTarget
@@ -65,11 +67,6 @@ object BoardTags {
         provider: String,
         code: String,
     ) = "boards-follow-$provider-$code"
-
-    fun browser(
-        provider: String,
-        code: String,
-    ) = "boards-browser-$provider-$code"
 }
 
 @Composable
@@ -147,22 +144,13 @@ fun BoardDirectoryRow(
                 label = stringResource(if (row.favorite) Res.string.boards_unfavorite else Res.string.boards_favorite),
                 mark = if (row.favorite) "★" else "☆",
                 tag = BoardTags.favorite(row.providerId.value, code),
-                tint = if (row.favorite) scheme.live else scheme.muted,
+                tint = if (row.favorite) scheme.accentText else scheme.muted,
                 onClick = { onIntent(BoardsIntent.ToggleFavorite(row.providerId, row.board.id)) },
             )
-            BoardAction(
-                label = stringResource(if (row.followed) Res.string.boards_unfollow else Res.string.boards_follow),
-                mark = if (row.followed) "●" else "○",
+            FollowButton(
+                followed = row.followed,
                 tag = BoardTags.follow(row.providerId.value, code),
-                tint = if (row.followed) scheme.accentText else scheme.muted,
                 onClick = { onIntent(BoardsIntent.ToggleFollow(row.providerId, row.board.id)) },
-            )
-            BoardAction(
-                label = stringResource(Res.string.boards_open_browser),
-                mark = "↗",
-                tag = BoardTags.browser(row.providerId.value, code),
-                tint = scheme.muted,
-                onClick = { onIntent(BoardsIntent.OpenInBrowser(row.providerId, row.board.id)) },
             )
         }
         Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(scheme.hairline))
@@ -191,6 +179,51 @@ private fun BoardMark(code: String) {
             text = code.take(1).uppercase(),
             style = roles.label.copy(color = scheme.accentText),
         )
+    }
+}
+
+@Composable
+private fun FollowButton(
+    followed: Boolean,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    val scheme = LocalScheme.current
+    val label = stringResource(if (followed) Res.string.boards_following else Res.string.boards_follow)
+    val shape = RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp)
+    Box(
+        Modifier.touchTarget().testTag(tag).semantics { contentDescription = label }.clickable(
+            role = Role.Button,
+            onClick = onClick,
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .height(OrbinMetrics.BUTTON_OUTLINED.dp)
+                .clip(shape)
+                .then(
+                    if (followed) {
+                        Modifier.background(scheme.accent.fill)
+                    } else {
+                        Modifier
+                            .border(BorderStroke(OrbinMetrics.FOCUS_RING.dp, scheme.hairline), shape)
+                            .background(Color.Transparent)
+                    },
+                ).padding(horizontal = OrbinMetrics.INSET.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                text = label,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                style =
+                    LocalTextRoles.current.label.copy(
+                        color = if (followed) scheme.accent.onFill else scheme.text,
+                    ),
+            )
+        }
     }
 }
 

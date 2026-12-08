@@ -7,9 +7,6 @@ import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.UiError
 
 data class CatalogMarks(
-    val watched: Set<Long> = emptySet(),
-    val saved: Set<Long> = emptySet(),
-    val visited: Set<Long> = emptySet(),
     val favorite: Boolean = false,
 )
 
@@ -73,7 +70,7 @@ private fun assembleRows(
                 mode = settings.catalogMode,
                 query = chrome.query,
                 favorite = marks.favorite,
-                rows = presented.map { it.toRow(marks) },
+                rows = presented.map { it.toRow() },
                 noMatch = presented.isEmpty() && chrome.query.isNotBlank(),
                 searching = chrome.searching,
                 sortOpen = chrome.sortOpen,
@@ -98,7 +95,7 @@ fun catalogSort(name: String): com.orbin.core.model.CatalogSort =
     com.orbin.core.model.CatalogSort.entries
         .firstOrNull { it.name == name } ?: com.orbin.core.model.CatalogSort.BUMP_ORDER
 
-private fun CatalogThread.toRow(marks: CatalogMarks): CatalogRow {
+private fun CatalogThread.toRow(): CatalogRow {
     val attachment = originalPost.attachments.firstOrNull()
     val id = key.thread.value
     return CatalogRow(
@@ -120,9 +117,6 @@ private fun CatalogThread.toRow(marks: CatalogMarks): CatalogRow {
         mediaHeight = attachment?.height ?: 0,
         spoiler = attachment?.isSpoiler == true,
         thumbnailUrl = attachment?.thumbnailUrl,
-        watched = id in marks.watched,
-        saved = id in marks.saved,
-        visited = id in marks.visited,
         sticky = stats.isSticky,
         closed = stats.isClosed,
         archived = stats.isArchived,
