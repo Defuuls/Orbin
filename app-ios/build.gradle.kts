@@ -35,12 +35,14 @@ kotlin {
             implementation(project(":provider:api"))
             implementation(project(":provider:vichan"))
             implementation(project(":provider:lynxchan"))
+            implementation(project(":presentation"))
             implementation(libs.ktor.client.core)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.immutable)
         }
         iosMain.dependencies {
+            implementation(project(":ui"))
             implementation(libs.ktor.client.darwin)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.room.runtime)

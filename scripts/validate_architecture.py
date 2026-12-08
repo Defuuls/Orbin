@@ -348,6 +348,8 @@ def main() -> int:
             for error in old_design_import_errors(path, imported):
                 fail(errors, error)
 
+    errors.extend(__import__("old_design_references").scan())
+
     if errors:
         print("Architecture validation failed:")
         for error in errors:

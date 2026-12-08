@@ -146,10 +146,17 @@ a row is open.
 - Backlog: swipe-up details panel; tinted background; one-finger zoom; zoomable video; preload
   choices for thumbnails, images and clips; smart rotation lock; save WebM or GIF as MP4 or GIF.
 
-### Library, search and downloads
-- Today: Watched, Saved and History from bookmarks and reading history; downloads and the saved
-  media library with covers; board search and web search with filters; saved searches; search
-  history (setting).
+### Library
+- [x] Watched, Saved and History from bookmarks and reading history (source-qualified, newest or
+  oldest, mark read, remove, clear after confirmation, permanent filter).
+- [x] Downloads and the saved media library with covers. A poster's spoiler stays covered and does
+  not request the image until the tap. Saved files follow the saved-files setting.
+- [x] Shared screen behind `ScreenFlags.library`, default off, on Android and iOS. The flag is not
+  flipped in this PR.
+- [ ] Turn the flag on and release.
+
+### Search and downloads settings
+- [ ] Board search and web search with filters; saved searches; search history (setting).
 
 ### Settings, privacy and app
 - Today: every `AppSettings` field reachable exactly once (C1); theme (system, light, dark),
@@ -270,7 +277,8 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
 4. **Immersive card scroll** (built on the Feed ViewModel and the media viewer's player)
 5. **Boards and catalog**
 6. **Search**
-7. **Library** (watched, saved, history, downloads)
+7. **Library** (watched, saved, history, downloads) — screen, ViewModel, characterization,
+   screenshots and both hosts are in; `ScreenFlags.library` stays off until release.
 8. **Settings** (the declarative schema), including Your sites
    ([redesign-handoff.md](redesign-handoff.md); `SiteListMessages` moves into resources here)
 9. **Onboarding and first run** (fixes the iOS first run left by #999)

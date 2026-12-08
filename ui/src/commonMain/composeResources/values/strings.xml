@@ -19,4 +19,47 @@
         <item quantity="one">%1$d reply</item>
         <item quantity="other">%1$d replies</item>
     </plurals>
+    <string name="library_title">Library</string>
+    <string name="library_back">Back</string>
+    <string name="library_watched">Watched</string>
+    <string name="library_saved">Saved</string>
+    <string name="library_history">History</string>
+    <string name="library_downloads">Downloads</string>
+    <string name="library_tabs">Library sections</string>
+    <string name="library_refresh">Refresh</string>
+    <string name="library_mark_all_read">Mark all read</string>
+    <string name="library_mark_read">Mark read</string>
+    <string name="library_newest">Newest first</string>
+    <string name="library_oldest">Oldest first</string>
+    <string name="library_clear">Clear</string>
+    <string name="library_remove">Remove</string>
+    <string name="library_remove_deleted">Remove deleted</string>
+    <string name="library_open">Open</string>
+    <string name="library_retry">Try again</string>
+    <string name="library_scroll_top">Scroll to top</string>
+    <string name="library_files">Saved files</string>
+    <string name="library_transfers">Downloads</string>
+    <string name="library_queued">Queued</string>
+    <string name="library_running">Downloading</string>
+    <string name="library_completed">Saved</string>
+    <string name="library_failed">Failed</string>
+    <string name="library_live">Live</string>
+    <string name="library_archived">Archived</string>
+    <string name="library_deleted">Deleted</string>
+    <string name="library_new">NEW</string>
+    <string name="library_empty_watched_title">Nothing watched</string>
+    <string name="library_empty_watched_body">Threads you watch show up here.</string>
+    <string name="library_empty_saved_title">Nothing saved</string>
+    <string name="library_empty_saved_body">Threads you save show up here.</string>
+    <string name="library_empty_history_title">No history</string>
+    <string name="library_empty_history_body">Threads you open show up here.</string>
+    <string name="library_empty_downloads_title">No downloads</string>
+    <string name="library_empty_downloads_body">Saved files and downloads show up here.</string>
+    <string name="library_clear_title">Clear this list?</string>
+    <string name="library_clear_body">This removes these items from this device.</string>
+    <string name="library_cancel">Cancel</string>
+    <plurals name="library_new_replies">
+        <item quantity="one">%1$d new reply</item>
+        <item quantity="other">%1$d new replies</item>
+    </plurals>
 </resources>
