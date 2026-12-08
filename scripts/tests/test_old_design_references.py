@@ -49,6 +49,9 @@ class OldDesignReferenceTest(unittest.TestCase):
             "0xFFFDBA74",
             "0xFFC2410CL",
             "0xFFEA580C",
+            "#FB923CFF",
+            "#fdba74ff",
+            "#C2410CFF",
         ]
         for sample in samples:
             self.assertTrue(check.ORANGE.search(sample), sample)
@@ -73,6 +76,38 @@ class OldDesignReferenceTest(unittest.TestCase):
         covered = [path for path in check.tracked_files() if path.startswith(("iosApp/", "app-ios/"))]
         self.assertTrue(any(path.endswith(".swift") for path in covered))
         self.assertTrue(any(path.endswith((".json", ".plist", ".xml")) for path in covered))
+
+    def test_trailing_alpha_orange_fails_in_kotlin_and_swift(self) -> None:
+        for path in (
+            "app/src/main/kotlin/com/orbin/app/BrandNew.kt",
+            "iosApp/Orbin/BrandNew.swift",
+        ):
+            self.assertNotIn(path, self.allowlist)
+            hits = check.hits_in(path, 'let accent = "#FB923CFF"\n')
+            self.assertTrue(hits, path)
+            self.assertTrue(all(hit.kind == "orange" and hit.path == path for hit in hits))
+            self.assertEqual(check.unexpected(self.allowlist, hits), hits)
+
+    def test_a_new_old_ui_import_fails_and_a_stale_import_entry_fails(self) -> None:
+        importers = check.load_import_allowlist()
+        self.assertTrue(importers)
+        new_file = "feature/settings/src/main/kotlin/com/orbin/feature/settings/BrandNew.kt"
+        self.assertNotIn(new_file, importers)
+        kotlin_hit = check.Hit(new_file, 1, "old-ui-import", "import com.orbin.uinext.tokens.ReaderTokens")
+        swift_hit = check.Hit("iosApp/Orbin/BrandNew.swift", 1, "old-ui-import", "import UINext")
+        self.assertEqual(check.unexpected(importers, [kotlin_hit]), [kotlin_hit])
+        self.assertEqual(check.unexpected(importers, [swift_hit]), [swift_hit])
+        kept = check.Hit(importers[0], 1, "old-ui-import", "import com.orbin.uisync.theme.ReaderTheme")
+        self.assertEqual(check.stale([importers[0], "feature/Gone.kt"], [kept]), ["feature/Gone.kt"])
+
+    def test_current_imports_match_the_import_allowlist(self) -> None:
+        importers = check.load_import_allowlist()
+        hits = check.scan_imports(check.tracked_files())
+        fresh = check.unexpected(importers, hits)
+        leftover = check.stale(importers, hits)
+        problems = [f"not allowlisted: {hit.path}:{hit.line}" for hit in fresh]
+        problems += [f"stale: {path}" for path in leftover]
+        self.assertEqual(problems, [], "\n".join(problems))
 
     def test_new_file_inside_an_allowlisted_folder_fails(self) -> None:
         self.assertTrue(any(path.startswith("feature/") for path in self.allowlist))

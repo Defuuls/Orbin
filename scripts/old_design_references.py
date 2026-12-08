@@ -22,10 +22,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ALLOWLIST = ROOT / "scripts" / "old_design_allowlist.txt"
+IMPORT_ALLOWLIST = ROOT / "scripts" / "old_ui_import_allowlist.txt"
 EXEMPT = frozenset(
     {
         "docs/redesign-plan.md",
         "scripts/old_design_allowlist.txt",
+        "scripts/old_ui_import_allowlist.txt",
         "scripts/old_design_references.py",
         "scripts/tests/test_old_design_references.py",
     }
@@ -72,8 +74,19 @@ ORANGE_RAMP = (
     "7c2d12",
     "431407",
 )
+# Leading 1–2 digits cover an Android alpha byte (0xFFFB923C, 0x1FFB923C).
+# Trailing 2 digits cover #RRGGBBAA (#FB923CFF).
 ORANGE = re.compile(
-    "(?i)(?<![0-9a-f])(?:[0-9a-f]{1,2})?(?:" + "|".join(ORANGE_RAMP) + ")(?![0-9a-f])"
+    "(?i)(?<![0-9a-f])(?:[0-9a-f]{1,2})?(?:"
+    + "|".join(ORANGE_RAMP)
+    + ")(?:[0-9a-f]{2})?(?![0-9a-f])"
+)
+# Consumers of the old UI modules. Files inside ui-next/ and ui-sync/ are the modules
+# themselves; this flags everyone else, including Gradle project() dependencies.
+OLD_UI_IMPORT = re.compile(
+    r"""(?m)^[ \t]*import[ \t]+com\.orbin\.(?:uinext|uisync)\b"""
+    r"""|^[ \t]*import[ \t]+[A-Za-z0-9_.]*(?:UINext|UiNext|UiSync|UISync)\b"""
+    r"""|project\(\s*":ui-(?:next|sync)"\s*\)"""
 )
 PALETTE = re.compile(r"AccentPalettes?")
 MIDNIGHT = re.compile(r"Midnight Electric")
@@ -108,8 +121,8 @@ class Hit:
     text: str
 
 
-def load_allowlist(text: str | None = None) -> list[str]:
-    raw = ALLOWLIST.read_text(encoding="utf-8") if text is None else text
+def load_list(path: Path, text: str | None = None) -> list[str]:
+    raw = path.read_text(encoding="utf-8") if text is None else text
     paths: list[str] = []
     for line in raw.splitlines():
         entry = line.strip()
@@ -117,6 +130,14 @@ def load_allowlist(text: str | None = None) -> list[str]:
             continue
         paths.append(entry)
     return paths
+
+
+def load_allowlist(text: str | None = None) -> list[str]:
+    return load_list(ALLOWLIST, text)
+
+
+def load_import_allowlist(text: str | None = None) -> list[str]:
+    return load_list(IMPORT_ALLOWLIST, text)
 
 
 def tracked_files() -> list[str]:
@@ -182,25 +203,70 @@ def render_allowlist(paths: set[str]) -> str:
     )
 
 
+def render_import_allowlist(paths: set[str]) -> str:
+    body = "\n".join(sorted(paths))
+    return (
+        "# Files outside ui-next/ and ui-sync/ that still import those modules.\n"
+        "# One path per line. Remove a line once the file no longer imports them.\n"
+        f"{body}\n"
+    )
+
+
+def import_hits_in(path: str, text: str) -> list[Hit]:
+    if path.startswith(("ui-next/", "ui-sync/")):
+        return []
+    found: list[Hit] = []
+    for number, line in enumerate(text.splitlines(), 1):
+        if OLD_UI_IMPORT.search(line):
+            found.append(Hit(path, number, "old-ui-import", line.strip()[:160]))
+    return found
+
+
+def scan_imports(files: list[str] | None = None) -> list[Hit]:
+    names = tracked_files() if files is None else files
+    found: list[Hit] = []
+    for rel in names:
+        if rel in EXEMPT or rel.startswith(("ui-next/", "ui-sync/")):
+            continue
+        path = ROOT / rel
+        if not path.is_file() or path.suffix.lower() not in {".kt", ".kts", ".swift"}:
+            continue
+        data = path.read_bytes()
+        if b"\0" in data:
+            continue
+        found.extend(import_hits_in(rel, data.decode("utf-8", errors="replace")))
+    return found
+
+
 def main() -> int:
     try:
         allowlist = load_allowlist()
+        import_allowlist = load_import_allowlist()
     except OSError as error:
-        print(f"cannot read {ALLOWLIST.relative_to(ROOT)}: {error}")
+        print(error)
         return 1
     hits = scan()
     fresh = unexpected(allowlist, hits)
     leftover = stale(allowlist, hits)
+    imports = scan_imports()
+    fresh_imports = unexpected(import_allowlist, imports)
+    stale_imports = stale(import_allowlist, imports)
     print(
         f"old-design check: {len(files_with_references(hits))} files with a reference, "
         f"{len(fresh)} not allowlisted, {len(leftover)} stale allowlist entries"
     )
-    for hit in fresh:
+    print(
+        f"old-ui import check: {len(files_with_references(imports))} files, "
+        f"{len(fresh_imports)} not allowlisted, {len(stale_imports)} stale allowlist entries"
+    )
+    for hit in fresh + fresh_imports:
         where = f"{hit.path}:{hit.line}" if hit.line else hit.path
         print(f"not allowlisted: {where}: {hit.kind}: {hit.text}")
     for path in leftover:
         print(f"stale allowlist entry (no banned reference left): {path}")
-    return 1 if fresh or leftover else 0
+    for path in stale_imports:
+        print(f"stale import allowlist entry (no ui-next/ui-sync import left): {path}")
+    return 1 if fresh or leftover or fresh_imports or stale_imports else 0
 
 
 if __name__ == "__main__":

@@ -44,8 +44,18 @@ Thumbs.db
 secrets.properties
 *.env
 *.pem
+*.p8
 *.p12
 *.mobileprovision
+key.properties
+**/key.properties
+*.cer
+*.certSigningRequest
+*.xcuserstate
+xcuserdata/
+*.ipa
+*.dSYM.zip
+DerivedData/
 google-services.json
 _site/
 

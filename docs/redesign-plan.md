@@ -165,10 +165,10 @@ a row is open.
   the old Android and iOS copies, and the behaviour to carry over are in
   [redesign-handoff.md](redesign-handoff.md). `SiteListMessages` is still hardcoded English;
   step 8 moves that copy into resources.
-- Backlog: timed night mode and dark mode by schedule or brightness; custom colour picker; save and
-  share themes; in-app text size and per-element fonts (open-licence fonts only); OP and poster-ID
-  colours; an icon picker with Orbin-original icons only; notification icon and favicon on the new
-  mark.
+- Backlog: timed night mode and dark mode by schedule or brightness; in-app text size;
+  OP and poster-ID colours; an icon picker with Orbin-original icons only. The custom colour
+  picker, saved and shared themes, and per-element fonts are dropped. The notification icon
+  and the website favicon already use the hexagon ring.
 
 ### First run
 - A fresh install opens on an empty Home that offers Choose Boards; starring or following a board
@@ -300,12 +300,11 @@ released.
 - [ ] `ui-next` module (anything still needed moved into `:ui` first), including `tokens/AccentPalettes.kt`, `tokens/Tokens.kt`, `tokens/ReaderTokens.kt`, `components/OrbinStyle.kt`, `components/OrbinLogoMark.kt`, `components/OrbinAdaptiveNavigation.kt`, `components/ReaderMediaControls.kt`, `components/ReaderMediaToolbar.kt`, `screens/SettingsList.kt`, `screens/SetupWizard.kt`, `screens/WhatsNew.kt`
 - [ ] `feature/*` screens, ViewModels and their Hilt modules; Hilt itself
 - [ ] `feature/settings/.../ColorPickerDialog.kt` (opened from `NextSettingsScreen`)
-- [ ] Android Your sites screen `feature/settings/.../sites/` and its Hilt ViewModel; `Route.Sites`
 - [ ] `iosApp/Orbin/NativeReader/*` Swift screens, including `NativeSitesSettingsPage.swift`
 - [ ] `app-ios` iOS presenters (`NativeReaderController`, `NativeReaderPresentation`, `NativeSettings`, `NativeJumpBar`, `NativeLoads`, `NativeSites`…) and the `NativeSites*` host test
 - [ ] Settings registries (`NextSettingsRegistry`, `AndroidReaderSettingsRows`, `PlaybackSettingsRows`, `ReaderSettings`)
-- [ ] Your sites on Android (`feature/settings/.../sites/`, including its Hilt ViewModel) and on
-  iOS (`NativeSitesSettingsPage.swift` and the `NativeSites` bridge). The file list is in
+- [ ] Your sites on Android (`feature/settings/.../sites/`, its Hilt ViewModel, and `Route.Sites`)
+  and on iOS (`NativeSitesSettingsPage.swift` and the `NativeSites` bridge). The file list is in
   [redesign-handoff.md](redesign-handoff.md).
 - [ ] The per-screen build flag
 - [ ] `app/src/release/generated/baselineProfiles/` (regenerate after the old screens go)
@@ -317,13 +316,15 @@ released.
 ### Old-design check
 
 `scripts/old_design_references.py` reads `scripts/old_design_allowlist.txt`, one file per line:
-the files that still contain a banned reference. A folder does not cover the files inside it.
-The check fails when a file that is not listed contains a reference, and when a listed file no
-longer contains one, so the list can only shrink.
+the files that still contain a banned reference. It also reads `scripts/old_ui_import_allowlist.txt`,
+the files outside `ui-next/` and `ui-sync/` that still import those modules (Kotlin, Swift, or a
+Gradle project dependency). A folder does not cover the files inside it. The check fails when a
+file that is not listed contains a reference or an import, and when a listed file no longer
+contains one, so each list can only shrink.
 
 Banned references: the old orange ramp (`#FFF7ED`, `#FFEDD5`, `#FED7AA`, `#FDBA74`, `#FB923C`,
 `#F97316`, `#EA580C`, `#C2410C`, `#9A3412`, `#7C2D12`, `#431407`), including Android
-`0xAARRGGBB` literals;
+`0xAARRGGBB` literals and `#RRGGBBAA` (`#FB923CFF`);
 `AccentPalettes`; `Midnight Electric`; `NekoSurf`; `OPTIC-26`; the old mark file names and the
 `>>` chevron path; Hilt; kotlin-inject. kotlin-inject stays banned.
 
