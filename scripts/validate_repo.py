@@ -7,6 +7,7 @@ Run: python3 scripts/validate_repo.py [--fix-links]
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shlex
@@ -21,8 +22,29 @@ MARKETING_IMAGES = (
     "docs/assets/orbin-thread-screenshot.png",
 )
 MARKETING_BUILD = "scripts/marketing/build_marketing.py"
+MARKETING_HASHES = "release/README.md"
+# The README hero and both site screenshots. Deleting the tag must fail, not only a broken src.
+REQUIRED_IMAGES = {
+    "README.md": ("docs/assets/orbin-hero-screenshot.png",),
+    "site/index.html": (
+        "assets/orbin-hero-screenshot.png",
+        "assets/orbin-thread-screenshot.png",
+    ),
+}
 IMAGE_MARKDOWN = re.compile(r"!\[[^\]]*\]\(([^)\s]+)")
-IMAGE_TAG = re.compile(r"""<img\b[^>]*?\bsrc\s*=\s*(["'])([^"']+)\1""", re.IGNORECASE)
+IMAGE_REFERENCE = re.compile(r"!\[([^\]]*)\]\[([^\]]*)\]")
+IMAGE_SHORTCUT = re.compile(r"!\[([^\]]+)\](?!\s*[\[(])")
+IMAGE_TAG = re.compile(
+    r"""<img\b[^>]*?\bsrc\s*=\s*(?:(["'])([^"']+)\1|([^\s>"'=]+))""",
+    re.IGNORECASE,
+)
+REFERENCE_DEF = re.compile(
+    r"""^[ \t]{0,3}\[([^\]]+)\]:[ \t]*<?([^\s>]+)>?(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$""",
+    re.MULTILINE,
+)
+SHA256_RECORD = re.compile(
+    r"`(?P<path>docs/assets/[^`]+)` sha256 `(?P<digest>[0-9a-f]{64})`"
+)
 
 failures: list[str] = []
 notes: list[str] = []
@@ -178,15 +200,43 @@ def check_relative_links() -> None:
                     fail("links", f"{rel}:{number} -> {target} does not exist")
 
 
+def _image_target(raw: str) -> str:
+    return raw.split("#", 1)[0].strip()
+
+
+def reference_definitions(text: str) -> dict[str, str]:
+    """Reference-style link labels, matched without regard to case."""
+    return {match.group(1).casefold(): _image_target(match.group(2)) for match in REFERENCE_DEF.finditer(text)}
+
+
 def image_refs(text: str) -> list[tuple[int, str]]:
-    """Markdown image destinations and HTML img src values, with their line numbers."""
+    """Inline, reference-style, and HTML image destinations, with their line numbers.
+
+    HTML `src` may be quoted or bare. A reference image uses its label, or its
+    alt text when the label is empty (`![alt][]`) or omitted (`![alt]`).
+    """
+    definitions = reference_definitions(text)
     found: list[tuple[int, str]] = []
     for number, line in enumerate(text.splitlines(), 1):
         for match in IMAGE_MARKDOWN.finditer(line):
-            found.append((number, match.group(1).split("#", 1)[0].strip()))
+            found.append((number, _image_target(match.group(1))))
+        for match in IMAGE_REFERENCE.finditer(line):
+            label = match.group(2) or match.group(1)
+            found.append((number, definitions.get(label.casefold(), label)))
+        for match in IMAGE_SHORTCUT.finditer(line):
+            label = match.group(1)
+            found.append((number, definitions.get(label.casefold(), label)))
         for match in IMAGE_TAG.finditer(line):
-            found.append((number, match.group(2).split("#", 1)[0].strip()))
+            target = match.group(2) or match.group(3)
+            if target:
+                found.append((number, _image_target(target)))
     return found
+
+
+def missing_shown_images(rel: str, text: str, required: tuple[str, ...]) -> list[str]:
+    """Required images that are not the destination of an image reference."""
+    shown = {target for _, target in image_refs(text)}
+    return [f"{rel} does not show {image}" for image in required if image not in shown]
 
 
 def exact_case_file(base: Path, relative: str) -> bool:
@@ -245,12 +295,45 @@ def site_asset_sources() -> dict[str, str]:
     return {f"assets/{path.name}": path.relative_to(ROOT).as_posix() for path in build_site.MARKETING}
 
 
+def marketing_digests(text: str) -> dict[str, str]:
+    """Approved PNG paths and SHA-256 digests recorded in release/README.md."""
+    return {match["path"]: match["digest"] for match in SHA256_RECORD.finditer(text)}
+
+
+def marketing_hash_errors(text: str, root: Path, images: tuple[str, ...]) -> list[str]:
+    """Mismatches between the recorded SHA-256 values and the files on disk."""
+    declared = marketing_digests(text)
+    problems: list[str] = []
+    for image in images:
+        digest = declared.get(image)
+        if digest is None:
+            problems.append(f"{MARKETING_HASHES} does not record a sha256 for {image}")
+            continue
+        path = root / image
+        if not path.is_file():
+            problems.append(f"{image} is missing")
+            continue
+        actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        if actual != digest:
+            problems.append(f"{image} sha256 is {actual}, {MARKETING_HASHES} records {digest}")
+    return problems
+
+
 def check_image_references() -> None:
-    """README and site images must resolve to files, with the path's exact case."""
+    """README and site images must be present and resolve to files, with exact case."""
     published = site_asset_sources()
-    for rel in ("README.md", "site/index.html"):
-        for problem in image_reference_errors(rel, read(rel), ROOT, published):
+    for rel, required in REQUIRED_IMAGES.items():
+        text = read(rel)
+        for problem in missing_shown_images(rel, text, required):
             fail("images", problem)
+        for problem in image_reference_errors(rel, text, ROOT, published):
+            fail("images", problem)
+
+
+def check_marketing_hashes() -> None:
+    """The committed PNGs must match the SHA-256 values in release/README.md."""
+    for problem in marketing_hash_errors(read(MARKETING_HASHES), ROOT, MARKETING_IMAGES):
+        fail("images", problem)
 
 
 def check_release_tooling() -> None:
@@ -628,6 +711,7 @@ def main() -> int:
     check_changelog_links(tags, args.fix_links)
     check_relative_links()
     check_image_references()
+    check_marketing_hashes()
     check_release_tooling()
     check_emulator_options()
     check_tracked_hygiene()
