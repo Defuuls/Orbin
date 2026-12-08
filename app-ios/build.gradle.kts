@@ -46,8 +46,8 @@ kotlin {
             implementation(libs.kotlinx.immutable)
         }
         iosMain.dependencies {
-            implementation(project(":ui"))
             implementation(project(":presentation"))
+            implementation(project(":ui"))
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)
             implementation(libs.ktor.client.darwin)

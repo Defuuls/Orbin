@@ -32,8 +32,10 @@
     <message id="search_no_matches_body">Try another word in the boards you follow.</message>
     <message id="search_web_blocked_title">Web search is off</message>
     <message id="search_web_blocked_body">Strict encrypted DNS is on, so search stays inside the boards you follow. The web search would use the device's own resolver.</message>
+    <message id="empty_choose_boards">Follow a board and its threads show up here.</message>
     <message id="empty_no_boards">No boards to show</message>
-    <message id="empty_no_threads">This board has no threads.</message>
+    <message id="empty_no_threads">Nothing to show yet.</message>
+    <message id="empty_no_stars">No starred boards yet.</message>
     <message id="thread_anonymous">Anonymous</message>
     <message id="thread_empty">This thread has no posts.</message>
     <message id="thread_reply_missing">That reply is not in this thread.</message>

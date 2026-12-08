@@ -1,5 +1,6 @@
 package com.orbin.app.navigation
 
+import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,6 +40,9 @@ import com.orbin.app.search.SearchRoute
 import com.orbin.core.model.ThreadPresentation
 import com.orbin.domain.repository.BoardPreferencesRepository
 import com.orbin.domain.repository.BoardRepository
+import com.orbin.domain.repository.BookmarkRepository
+import com.orbin.domain.repository.HistoryRepository
+import com.orbin.domain.repository.SavedThreadRepository
 import com.orbin.domain.repository.SettingsRepository
 import com.orbin.feature.board.NextBoardScreen
 import com.orbin.feature.downloads.DownloadsScreen
@@ -54,6 +58,8 @@ import com.orbin.feature.settings.NextSettingsScreen
 import com.orbin.feature.settings.sites.SitesScreen
 import com.orbin.feature.thread.NextThreadScreen
 import com.orbin.graph.SharedGraph
+import com.orbin.presentation.feed.FeedReader
+import com.orbin.presentation.feed.RepositoryFeedReader
 import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.library.LibraryTab
 import com.orbin.presentation.library.LibraryViewModel
@@ -187,6 +193,20 @@ fun OrbinNavHost(
                 destination = NextDestination.FEED,
                 onDestination = onDestination,
             ) { sourceOpenThread ->
+                if (ScreenFlags.FEED) {
+                    val wiring = rememberFeedWiring()
+                    FeedDestination(
+                        target = homeFeedTarget(),
+                        sites = wiring.sites,
+                        reader = wiring.reader,
+                        onOpenThread = sourceOpenThread,
+                        onPlay = { provider, board, thread, attachment ->
+                            navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
+                        },
+                        onChooseBoards = { navController.navigateToTab(Route.BoardGallery) },
+                    )
+                    return@SourceReaderRouteDestination
+                }
                 NextFeedWithSiteSwitcherScreen(
                     onOpenThread = sourceOpenThread,
                     onOpenThreadVideos = { provider, board, thread, _ ->
@@ -317,6 +337,20 @@ fun OrbinNavHost(
                     onBrowse = browse::openUri,
                     onBack = { navController.navigateUp() },
                     savedState = backStackEntry.savedStateHandle,
+                )
+                return@composable
+            }
+            if (!ScreenFlags.CATALOG && ScreenFlags.FEED) {
+                val wiring = rememberFeedWiring()
+                FeedDestination(
+                    target = boardFeedTarget(boardRoute.provider, boardRoute.board),
+                    sites = wiring.sites,
+                    reader = wiring.reader,
+                    onOpenThread = openThread,
+                    onPlay = { provider, board, thread, attachment ->
+                        navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
+                    },
+                    onChooseBoards = { navController.navigateToTab(Route.BoardGallery) },
                 )
                 return@composable
             }
@@ -855,6 +889,48 @@ internal fun NavHostController.openPrimaryDestination(
     if (currentDestination?.hasRoute(Route.Settings::class) == true) return
     navigate(Route.Settings) { launchSingleTop = true }
 }
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+internal interface FeedHostGraph {
+    fun providerRegistry(): ProviderRegistry
+
+    fun boardPreferencesRepository(): BoardPreferencesRepository
+
+    fun bookmarkRepository(): BookmarkRepository
+
+    fun savedThreadRepository(): SavedThreadRepository
+
+    fun settingsRepository(): SettingsRepository
+
+    fun historyRepository(): HistoryRepository
+}
+
+internal class FeedWiring(
+    val sites: ProviderRegistry,
+    val reader: FeedReader,
+)
+
+/** Repositories stay in this allowlisted file. [FeedDestination] never touches Hilt. */
+@Composable
+internal fun rememberFeedWiring(): FeedWiring {
+    val app = LocalContext.current.applicationContext
+    val graph = remember(app) { feedHostGraph(app) }
+    val reader =
+        remember(graph) {
+            RepositoryFeedReader(
+                preferences = graph.boardPreferencesRepository(),
+                bookmarkRepository = graph.bookmarkRepository(),
+                savedThreads = graph.savedThreadRepository(),
+                settingsRepository = graph.settingsRepository(),
+                historyRepository = graph.historyRepository(),
+            )
+        }
+    return remember(graph, reader) { FeedWiring(graph.providerRegistry(), reader) }
+}
+
+private fun feedHostGraph(app: Context): FeedHostGraph =
+    EntryPointAccessors.fromApplication(app, FeedHostGraph::class.java)
 
 @Composable
 internal fun rememberScreenGraph(): SharedGraph {

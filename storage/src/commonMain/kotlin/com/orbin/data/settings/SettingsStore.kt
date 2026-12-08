@@ -191,6 +191,17 @@ class SettingsStore(
         edit { it[Keys.catalogMode] = mode.name }
     }
 
+    override suspend fun setFeedLayout(
+        surface: String,
+        mode: CatalogMode,
+    ) {
+        edit { prefs ->
+            val next = decodeFeedLayouts(prefs[Keys.feedLayouts]).toMutableMap()
+            next[surface] = mode
+            prefs[Keys.feedLayouts] = encodeFeedLayouts(next)
+        }
+    }
+
     override suspend fun setSharpPreviews(mode: SharpPreviewsMode) {
         edit { it[Keys.sharpPreviews] = mode.name }
     }
@@ -365,6 +376,7 @@ class SettingsStore(
             unfoldedFeedColumns = this[Keys.unfoldedFeedColumns] ?: DEFAULT_WIDE_FEED_COLUMNS,
             tabletFeedColumns = this[Keys.tabletFeedColumns] ?: DEFAULT_WIDE_FEED_COLUMNS,
             catalogMode = CatalogMode.entries.firstOrNull { it.name == this[Keys.catalogMode] } ?: CatalogMode.GRID,
+            feedLayoutBySurface = decodeFeedLayouts(this[Keys.feedLayouts]),
             sharpPreviews =
                 SharpPreviewsMode.entries.firstOrNull { it.name == this[Keys.sharpPreviews] }
                     ?: SharpPreviewsMode.WIFI_ONLY,
@@ -494,6 +506,7 @@ class SettingsStore(
         val unfoldedFeedColumns = intPreferencesKey("unfolded_feed_columns")
         val tabletFeedColumns = intPreferencesKey("tablet_feed_columns")
         val catalogMode = stringPreferencesKey("catalog_mode")
+        val feedLayouts = stringPreferencesKey("feed_layout_by_surface")
         val sharpPreviews = stringPreferencesKey("sharp_previews")
         val videoCacheMegabytes = intPreferencesKey("video_cache_megabytes")
         val syncViewMode = stringPreferencesKey("sync_view_mode")
@@ -535,3 +548,19 @@ private val PRIVACY_DEFAULTS_MIGRATED = booleanPreferencesKey("privacy_defaults_
  */
 internal fun storedAccentTheme(name: String?): AccentTheme =
     AccentTheme.entries.firstOrNull { it.name == name } ?: AccentTheme.ORBIN
+
+/** One surface per line, `key=MODE`. A blank store means every surface still uses the catalog mode. */
+internal fun encodeFeedLayouts(layouts: Map<String, CatalogMode>): String =
+    layouts.entries.joinToString("\n") { (surface, mode) -> "$surface=${mode.name}" }
+
+internal fun decodeFeedLayouts(raw: String?): Map<String, CatalogMode> {
+    if (raw.isNullOrBlank()) return emptyMap()
+    return raw
+        .lineSequence()
+        .mapNotNull { line ->
+            val split = line.split('=', limit = 2)
+            if (split.size != 2) return@mapNotNull null
+            val mode = CatalogMode.entries.firstOrNull { it.name == split[1] } ?: return@mapNotNull null
+            split[0] to mode
+        }.toMap()
+}

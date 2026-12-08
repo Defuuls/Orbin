@@ -190,8 +190,8 @@ private struct LockedNativeRoot: View {
 
     var body: some View {
         NativeRootView()
-            .accessibilityHidden(isCovered)
-            .allowsHitTesting(!isCovered)
+        .accessibilityHidden(isCovered)
+        .allowsHitTesting(!isCovered)
     }
 }
 

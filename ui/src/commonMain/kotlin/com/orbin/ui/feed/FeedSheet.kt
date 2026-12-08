@@ -1,0 +1,117 @@
+package com.orbin.ui.feed
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import com.orbin.presentation.feed.FeedContent
+import com.orbin.presentation.feed.FeedHeading
+import com.orbin.presentation.feed.FeedIntent
+import com.orbin.presentation.feed.FeedLayout
+import com.orbin.ui.chrome.OrbinIcons
+import com.orbin.ui.chrome.OrbinSheet
+import com.orbin.ui.chrome.OrbinSheetRow
+import com.orbin.ui.resources.Res
+import com.orbin.ui.resources.feed_all
+import com.orbin.ui.resources.feed_card
+import com.orbin.ui.resources.feed_compact
+import com.orbin.ui.resources.feed_grid
+import com.orbin.ui.resources.feed_layout_footer
+import com.orbin.ui.resources.feed_layout_for
+import com.orbin.ui.resources.feed_layout_for_home
+import com.orbin.ui.resources.feed_layout_for_named
+import com.orbin.ui.resources.feed_starred
+import com.orbin.ui.theme.LocalScheme
+import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.tokens.OrbinMetrics
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+internal fun LayoutSheet(
+    content: FeedContent,
+    onIntent: (FeedIntent) -> Unit,
+) {
+    if (!content.layoutSheet) return
+    val scheme = LocalScheme.current
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(scheme.scrim)
+                .clickable { onIntent(FeedIntent.DismissLayout) },
+        )
+        FeedSheetPanel(
+            content = content,
+            onIntent = onIntent,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+}
+
+/** The shared sheet at its own height, so a golden can show every row. */
+@Composable
+internal fun FeedSheetPanel(
+    content: FeedContent,
+    onIntent: (FeedIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = LocalScheme.current
+    OrbinSheet(
+        onDismiss = { onIntent(FeedIntent.DismissLayout) },
+        modifier = modifier,
+        reserveIconSlot = true,
+    ) {
+        BasicText(
+            text = sheetTitle(content),
+            modifier = Modifier.padding(OrbinMetrics.SCREEN.dp),
+            style = LocalTextRoles.current.title.copy(color = scheme.text),
+        )
+        OrbinSheetRow(
+            label = stringResource(Res.string.feed_card),
+            selected = content.layout == FeedLayout.Card,
+            onClick = { onIntent(FeedIntent.SetLayout(FeedLayout.Card)) },
+            icon = layoutIcon(FeedLayout.Card),
+        )
+        OrbinSheetRow(
+            label = stringResource(Res.string.feed_compact),
+            selected = content.layout == FeedLayout.Compact,
+            onClick = { onIntent(FeedIntent.SetLayout(FeedLayout.Compact)) },
+            icon = layoutIcon(FeedLayout.Compact),
+        )
+        OrbinSheetRow(
+            label = stringResource(Res.string.feed_grid),
+            selected = content.layout == FeedLayout.Grid,
+            onClick = { onIntent(FeedIntent.SetLayout(FeedLayout.Grid)) },
+            icon = layoutIcon(FeedLayout.Grid),
+        )
+        BasicText(
+            text = stringResource(Res.string.feed_layout_footer),
+            modifier = Modifier.padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
+            style = LocalTextRoles.current.meta.copy(color = scheme.muted),
+        )
+    }
+}
+
+/** Card is a picture, Compact is stacked rows, Grid is the 2×2 tile. */
+internal fun layoutIcon(layout: FeedLayout): ImageVector =
+    when (layout) {
+        FeedLayout.Card -> OrbinIcons.Image
+        FeedLayout.Compact -> OrbinIcons.Boards
+        FeedLayout.Grid -> OrbinIcons.Layout
+    }
+
+@Composable
+private fun sheetTitle(content: FeedContent): String =
+    when (val heading = content.heading) {
+        FeedHeading.Home -> stringResource(Res.string.feed_layout_for_home)
+        is FeedHeading.Board -> stringResource(Res.string.feed_layout_for, heading.code)
+        FeedHeading.Starred -> stringResource(Res.string.feed_layout_for_named, stringResource(Res.string.feed_starred))
+        FeedHeading.All -> stringResource(Res.string.feed_layout_for_named, stringResource(Res.string.feed_all))
+    }

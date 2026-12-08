@@ -1,0 +1,150 @@
+package com.orbin.ui.feed
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
+import com.orbin.presentation.copy.MessageKey
+import com.orbin.presentation.feed.FeedContent
+import com.orbin.presentation.feed.FeedIntent
+import com.orbin.presentation.feed.FeedLayout
+import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.chrome.OrbinNewCountPill
+import com.orbin.ui.media.LocalMediaRenderer
+import com.orbin.ui.media.MediaRenderer
+import com.orbin.ui.resources.Res
+import com.orbin.ui.resources.ui_empty_title
+import com.orbin.ui.state.EmptyState
+import com.orbin.ui.state.ErrorState
+import com.orbin.ui.state.SkeletonState
+import com.orbin.ui.theme.LocalReduceMotion
+import com.orbin.ui.tokens.OrbinMetrics
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * Home and board feeds. The caller supplies [OrbinTheme](com.orbin.ui.theme.OrbinTheme).
+ * Card sizes live in [FeedCardMetrics].
+ */
+@Composable
+fun FeedScreen(
+    state: ScreenState<FeedContent>,
+    onIntent: (FeedIntent) -> Unit,
+    modifier: Modifier = Modifier,
+    renderer: MediaRenderer = LocalMediaRenderer.current,
+) {
+    when (state) {
+        ScreenState.Loading -> SkeletonState(modifier)
+        is ScreenState.Empty ->
+            Column(modifier.fillMaxSize().padding(OrbinMetrics.SECTION.dp)) {
+                EmptyState(stringResource(Res.string.ui_empty_title), state.reason.text())
+                if (state.reason == MessageKey.EMPTY_CHOOSE_BOARDS) {
+                    ChooseBoardsButton { onIntent(FeedIntent.ChooseBoards) }
+                }
+            }
+        is ScreenState.Failed ->
+            ErrorState(
+                message = listOfNotNull(state.error.detail.text(), state.error.hint?.text()).joinToString("\n"),
+                onRetry = { onIntent(FeedIntent.Refresh) },
+                modifier = modifier,
+            )
+        is ScreenState.Content -> FeedLoaded(state, onIntent, modifier, renderer)
+    }
+}
+
+@Composable
+private fun FeedLoaded(
+    state: ScreenState.Content<FeedContent>,
+    onIntent: (FeedIntent) -> Unit,
+    modifier: Modifier,
+    renderer: MediaRenderer,
+) {
+    val content = state.data
+    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
+    val reduceMotion = LocalReduceMotion.current
+    LaunchedEffect(content.scrollToken) {
+        if (content.scrollToken > 0) {
+            listState.scrollToItem(0)
+            gridState.scrollToItem(0)
+        }
+    }
+    LaunchedEffect(content.focusToken) {
+        val index = content.posts.indexOfFirst { it.id == content.focusId }
+        if (index < 0) return@LaunchedEffect
+        if (reduceMotion) listState.scrollToItem(index) else listState.animateScrollToItem(index)
+    }
+    val pull = rememberPullRefresh { onIntent(FeedIntent.Refresh) }
+    Box(modifier.fillMaxSize().nestedScroll(pull)) {
+        Column(Modifier.fillMaxSize()) {
+            FeedTopBar(content, state.refreshing, onIntent)
+            state.partialFailures.forEach { failure ->
+                FailureBanner(failure) { onIntent(FeedIntent.RetrySite(failure.siteId)) }
+            }
+            HiddenRow(content, onIntent)
+            val body = Modifier.weight(1f)
+            when (content.layout) {
+                FeedLayout.Compact -> FeedList(content.posts, content.revealed, onIntent, listState, body, renderer)
+                FeedLayout.Grid -> FeedGrid(content.posts, content.revealed, onIntent, gridState, body, renderer)
+                FeedLayout.Card -> FeedCards(content.posts, content.revealed, onIntent, listState, body, renderer)
+            }
+        }
+        if (content.newCount > 0 && content.layout != FeedLayout.Card) {
+            OrbinNewCountPill(
+                count = content.newCount,
+                onClick = { onIntent(FeedIntent.ShowNew) },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(OrbinMetrics.SCREEN.dp),
+            )
+        }
+        content.menuPost?.let { post ->
+            FeedMenu(post, onIntent, Modifier.align(Alignment.BottomCenter).padding(OrbinMetrics.SCREEN.dp))
+        }
+        LayoutSheet(content, onIntent)
+    }
+}
+
+@Composable
+private fun rememberPullRefresh(onRefresh: () -> Unit): NestedScrollConnection {
+    val threshold = with(LocalDensity.current) { FeedChromeMetrics.pullDistance.dp.toPx() }
+    val pulled = remember { mutableFloatStateOf(0f) }
+    return remember(threshold, onRefresh) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (source == NestedScrollSource.UserInput && available.y > 0f) {
+                    pulled.floatValue += available.y
+                    if (pulled.floatValue >= threshold) {
+                        pulled.floatValue = 0f
+                        onRefresh()
+                    }
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                pulled.floatValue = 0f
+                return Velocity.Zero
+            }
+        }
+    }
+}
