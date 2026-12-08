@@ -13,7 +13,7 @@ python3 scripts/generate_launcher_icons.py --check  # fail if a committed icon i
 
 - **Adaptive foreground (`108dp`)**: `app/src/main/res/drawable-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher_foreground.png`. The artwork fills the middle 72dp that launchers show; the border beyond carries its dark edge colours outward, so no mask or launcher animation shows a seam.
 - **Monochrome (`108dp`)**: `app/src/main/res/drawable/ic_launcher_monochrome.xml`, a hand-drawn white silhouette of the hexagon, outer ring and core, for Android 13+ themed icons. Edit it by hand if the artwork changes.
-- **Adaptive background**: `@color/ic_launcher_background` (`#0B1021`), hidden behind the opaque foreground.
+- **Adaptive background**: `@color/ic_launcher_background` (`#0E0B24`), hidden behind the opaque foreground.
 - **Splash screen**: `windowSplashScreenAnimatedIcon` uses `@drawable/ic_launcher_foreground`.
 - **Legacy PNGs (`48dp`)**: `app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher{,_round}.png`. Unused at minSdk 35, kept for completeness.
 
@@ -22,6 +22,10 @@ python3 scripts/generate_launcher_icons.py --check  # fail if a committed icon i
 - **AppIcon (`1024×1024` RGB, opaque, no alpha)**: `iosApp/Orbin/Assets.xcassets/AppIcon.appiconset/AppIcon.png`. One universal size serves iPhone and iPad.
 - **LaunchMark (`80 / 160 / 240`)**: `iosApp/Orbin/Assets.xcassets/LaunchMark.imageset/`, the centre of the artwork as a rounded tile.
 
-## Not yet moved to the new artwork
+## Notification icon
 
-The notification icon (`data/src/main/res/drawable/ic_stat_notify_thread.xml`), the website favicon and the `orbin-icon-mark*.svg` files still use the previous mark.
+`data/src/main/res/drawable/ic_stat_notify_thread.xml` is that silhouette in white on a transparent 24dp canvas. The hexagon and the ring are 2dp strokes and the core is solid; the stroke stays inside a 2dp margin. The status bar tints the alpha.
+
+## Mark silhouette
+
+[`docs/assets/orbin-mark.svg`](assets/orbin-mark.svg) and [`docs/assets/orbin-mark-small.svg`](assets/orbin-mark-small.svg) are the same hexagon, outer ring and core, filled with `#7C3AED`. The full-colour artwork stays [`docs/assets/orbin-app-icon.png`](assets/orbin-app-icon.png).

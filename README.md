@@ -1,4 +1,4 @@
-# <img src="docs/assets/orbin-icon-mark-small.svg" width="28" height="28" alt="Orbin" /> Orbin
+# <img src="docs/assets/orbin-mark-small.svg" width="28" height="28" alt="Orbin" /> Orbin
 
 Privacy-focused, read-only **Android & iOS imageboard browser** built with Kotlin Multiplatform (`4chan` & `BBWChan`).
 
@@ -8,12 +8,12 @@ Privacy-focused, read-only **Android & iOS imageboard browser** built with Kotli
 
 **What's new in 242:** Native iOS/iPadOS video and WebM playback via Ktor + AVPlayer, cross-platform performance optimizations, dead code cleanup, and security/media hardening.
 
-![Orbin on Android and iOS, side by side](docs/assets/orbin-hero-screenshot.svg)
+![Orbin on a violet ground, with the app icon and phones showing Home, a thread, and the image viewer](docs/assets/orbin-hero-screenshot.png)
 
 ## Interfaces
 
 ### Android (Material 3 Expressive)
-- **Material 3 Expressive & Dynamic Color:** Wallpaper-extracted dynamic color, `MotionScheme.expressive()`, AMOLED pure-black mode, timed night mode, custom accent color picker, per-element open-licence fonts, and shareable themes.
+- **Material 3 Expressive:** `MotionScheme.expressive()`, AMOLED pure-black mode, and timed night mode. Colour is violet only, type is Inter, and there is no custom colour, per-element font, or shareable theme.
 - **6 Feed & Catalog View Modes:** `Cards`, `Full-height cards`, `Slides`, `Compact`, `Smaller cards`, and `List` across Home and Board catalogs, with 3-slot sequential post & reply swipes, long-press media peek, muted card autoplay, and *Share as image*.
 - **Navigation, Threads & Media:** Sliding board drawer, `BoardAboutSheet`, adaptive bottom bar / rail, customizable FAB & More Actions (`Dim screen`), thread bottom comment-navigation bar (filters, unread jump, inline search, volume-key navigation, live refresh), and a gesture media viewer with details panel, tinted background, and one-finger zoom.
 

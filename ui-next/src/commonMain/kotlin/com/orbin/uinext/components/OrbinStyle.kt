@@ -80,7 +80,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Shared Orbin identity on NekoSurf-style rounded surfaces and floating navigation.
+ * Shared Orbin identity on rounded surfaces and floating navigation.
  *
  * The Orbin mark and destination contracts remain the same across the shared presentation.
  */
@@ -92,7 +92,7 @@ object OrbinStyle {
 val LocalOrbinSavedMediaTabVisible = staticCompositionLocalOf { true }
 
 /**
- * The Orbin Midnight Electric mark (`>>` quote chevrons + interlocking play spark),
+ * The Orbin mark (pointy-top hexagon, outer ring, filled core),
  * delegating to [OrbinLogoMark] with optional accessibility semantics.
  */
 @Composable
@@ -113,8 +113,8 @@ fun OrbinLogo(
 /**
  * Logo plus the "Orbin" wordmark, as used on the Boards home header and the media viewer.
  *
- * [onInk] is the wordmark color; the mark keeps its Orbin brand tile so it stays
- * identical on light chrome and the dark media viewer.
+ * [onInk] is the wordmark color. The mark is the violet silhouette, so it
+ * reads on light chrome and the dark media viewer.
  */
 @Composable
 fun OrbinWordmark(
@@ -378,7 +378,7 @@ private fun OrbinNavigationTab(
             Icon(
                 imageVector = orbinBottomIcon(destination, selected),
                 contentDescription = null,
-                tint = if (selected) colors.accent else colors.inkMuted,
+                tint = if (selected) colors.accentMark else colors.inkMuted,
                 modifier = Modifier.size(21.dp),
             )
             if (badge > 0) {
@@ -389,7 +389,7 @@ private fun OrbinNavigationTab(
                         .align(Alignment.TopEnd)
                         .offset(x = 8.dp, y = (-4).dp)
                         .heightIn(min = 16.dp)
-                        .background(colors.accent, CircleShape)
+                        .background(colors.accentFill, CircleShape)
                         .padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {

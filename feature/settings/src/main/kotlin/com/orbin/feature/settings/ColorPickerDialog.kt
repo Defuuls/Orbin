@@ -97,5 +97,5 @@ private fun hsv(argb: Long): FloatArray {
 
 private const val HSV_PARTS = 3
 
-/** Orbin's own orange, where the picker starts when nothing is picked yet. */
-private const val DEFAULT_PICK = 0xFFC2410CL
+/** Violet fill, where the picker starts when nothing is picked yet. */
+private const val DEFAULT_PICK = 0xFF7C3AEDL

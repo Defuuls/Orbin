@@ -254,22 +254,22 @@ internal const val ARCHIVE_CONTENT_POLICY =
 private const val SPOILER_OPEN_TAG =
     "<details class=\"spoiler\"><summary>Spoiler</summary><span class=\"spoiler-content\">"
 
-/** Neko-style reader surfaces with Orbin accents; standalone archives follow browser light/dark mode. */
+/** Archive page. Violet accent and violet author names; the browser picks light or dark. */
 internal const val ARCHIVE_CSS = """:root {
-  --bg: #f4f5f7; --raised: #ffffff; --placeholder: #fff4ed;
-  --ink: #14161f; --muted: #696f83; --line: rgba(0, 0, 0, 0.06);
-  --accent: #c2410c; --link: #0369a1; --author: #14161f; --subject: #14161f;
+  --bg: #f4f5f7; --raised: #ffffff; --placeholder: #f5f3ff;
+  --ink: #14161f; --muted: #5a5478; --line: rgba(0, 0, 0, 0.06);
+  --accent: #6b28d0; --link: #0e7490; --author: #6b28d0; --subject: #14161f;
   --green: #2e7d32; --error: #be185d; --spoiler: #14161f; --on-spoiler: #ffffff;
-  --hero-start: rgba(194, 65, 12, 0.24); --hero-end: rgba(244, 114, 182, 0.14);
+  --hero-start: rgba(107, 40, 208, 0.24); --hero-end: rgba(34, 211, 238, 0.14);
   --shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #0b0d11; --raised: #141520; --placeholder: #2a1a10;
-    --ink: #e8eaf0; --muted: #8a8fa8; --line: rgba(255, 255, 255, 0.07);
-    --accent: #fb923c; --link: #7dd3fc; --author: #fdba74; --subject: #e8eaf0;
-    --green: #34d399; --error: #f472b6; --spoiler: #e8eaf0; --on-spoiler: #141520;
-    --hero-start: rgba(251, 146, 60, 0.20); --hero-end: rgba(244, 114, 182, 0.10);
+  :root { --bg: #0e0b24; --raised: #16123a; --placeholder: #241e42;
+    --ink: #e8eaf0; --muted: #b9b3d9; --line: rgba(255, 255, 255, 0.07);
+    --accent: #a78bfa; --link: #22d3ee; --author: #a78bfa; --subject: #e8eaf0;
+    --green: #34d399; --error: #f472b6; --spoiler: #e8eaf0; --on-spoiler: #16123a;
+    --hero-start: rgba(167, 139, 250, 0.22); --hero-end: rgba(34, 211, 238, 0.12);
     --shadow: none; }
 }
 * { box-sizing: border-box; }

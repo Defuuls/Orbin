@@ -34,7 +34,7 @@ object OrbinNavigationTags {
 }
 
 /**
- * NekoSurf's wide-window navigation: a physically reserved left rail from 840dp onwards.
+ * Wide-window navigation: a physically reserved left rail from 840dp onwards.
  *
  * Hosts enable it only for primary pages; setup, lock and full-screen media keep the whole
  * viewport. The content stays at the same composition location while resizing, so its state

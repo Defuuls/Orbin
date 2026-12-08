@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.orbin.core.designsystem.theme.inkOnFill
 import com.orbin.uinext.components.MIN_TOUCH_TARGET
 import com.orbin.uinext.components.NextConfirmDialog
 import com.orbin.uinext.components.NextLinearProgress
@@ -323,9 +325,14 @@ fun SavedMediaLibraryScreen(
                             }
                             if (selectionMode) {
                                 Checkbox(
-                                    isSelected,
+                                    checked = isSelected,
                                     onCheckedChange = null,
                                     modifier = Modifier.align(Alignment.TopEnd),
+                                    colors =
+                                        CheckboxDefaults.colors(
+                                            checkedColor = reader.accentFill,
+                                            checkmarkColor = inkOnFill(reader.accentFill),
+                                        ),
                                 )
                             }
                         }

@@ -5,7 +5,10 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 
-/** How far a reply's ground moves toward the accent. Stops before muted text drops under 4.5:1. */
+/**
+ * How far a ground moves toward an accent. The reply rail does not use it: that rail is muted,
+ * the same colour at every depth.
+ */
 object DepthRamp {
     val steps: FloatArray = floatArrayOf(0f, 0.04f, 0.08f, 0.12f)
 }

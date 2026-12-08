@@ -74,6 +74,13 @@ data class UiScheme(
     val accent: AccentChoice,
     val dark: Boolean,
     val amoled: Boolean,
+    val switchOffThumb: Color,
+    val switchOffTrack: Color,
+    val switchOffRing: Color,
+    /** Black at 70%. The same in every theme. */
+    val badge: Color,
+    /** Skeleton, media placeholder, and spoiler fill. */
+    val placeholder: Color,
 ) {
     val ground: Color get() = surfaces.ground
     val surface: Color get() = surfaces.surface
@@ -124,7 +131,14 @@ fun accentGradient(scheme: UiScheme): Brush = Brush.linearGradient(listOf(scheme
 
 private val scrim = Color(0xDB000000)
 private val scrimClear = Color(0x00000000)
-private val onMedia = Color(0xFFF3F1FF)
+
+/** White in every theme. Text and icons drawn on media, the caption band, and badges. */
+private val onMedia = Color(0xFFFFFFFF)
+
+/** Black at 70% (`0xB3` / 255). Media badges and the caption band. */
+private val badge = Color(0xB3000000)
+
+private val lightPlaceholder = Color(0xFFECEAF5)
 
 private val lightSurfaces =
     SurfaceColors(
@@ -178,11 +192,55 @@ private val amoledSurfaces =
         scrimClear = scrimClear,
     )
 
+/**
+ * Off switch, painted as flat colour. The on track stays [AccentChoice.fill] with a white thumb
+ * and no ring. Dark and AMOLED share one set.
+ */
+private val lightSwitchOffThumb = Color(0xFF8F89AD)
+private val lightSwitchOffTrack = Color(0xFFFFFFFF)
+private val lightSwitchOffRing = Color(0xFF726B90)
+private val darkSwitchOffThumb = Color(0xFFB9B3D9)
+private val darkSwitchOffTrack = Color(0xFF262432)
+private val darkSwitchOffRing = Color(0xFF7A73AE)
+
 private fun lightScheme(accent: AccentChoice) =
-    UiScheme(surfaces = lightSurfaces, ink = lightInk, accent = accent, dark = false, amoled = false)
+    UiScheme(
+        surfaces = lightSurfaces,
+        ink = lightInk,
+        accent = accent,
+        dark = false,
+        amoled = false,
+        switchOffThumb = lightSwitchOffThumb,
+        switchOffTrack = lightSwitchOffTrack,
+        switchOffRing = lightSwitchOffRing,
+        badge = badge,
+        placeholder = lightPlaceholder,
+    )
 
 private fun darkScheme(accent: AccentChoice) =
-    UiScheme(surfaces = darkSurfaces, ink = darkInk, accent = accent, dark = true, amoled = false)
+    UiScheme(
+        surfaces = darkSurfaces,
+        ink = darkInk,
+        accent = accent,
+        dark = true,
+        amoled = false,
+        switchOffThumb = darkSwitchOffThumb,
+        switchOffTrack = darkSwitchOffTrack,
+        switchOffRing = darkSwitchOffRing,
+        badge = badge,
+        placeholder = darkSurfaces.raised,
+    )
 
 private fun amoledScheme(accent: AccentChoice) =
-    UiScheme(surfaces = amoledSurfaces, ink = darkInk, accent = accent, dark = true, amoled = true)
+    UiScheme(
+        surfaces = amoledSurfaces,
+        ink = darkInk,
+        accent = accent,
+        dark = true,
+        amoled = true,
+        switchOffThumb = darkSwitchOffThumb,
+        switchOffTrack = darkSwitchOffTrack,
+        switchOffRing = darkSwitchOffRing,
+        badge = badge,
+        placeholder = amoledSurfaces.raised,
+    )

@@ -13,10 +13,6 @@ enum class AppThemeMode {
 private const val FEED_LIMIT_SIX = 6
 private const val FEED_LIMIT_TWELVE = 12
 private const val FEED_LIMIT_EIGHTEEN = 18
-private const val THUMBNAIL_SIZE_COMPACT_DP = 80
-private const val THUMBNAIL_SIZE_MEDIUM_DP = 96
-private const val THUMBNAIL_SIZE_LARGE_DP = 120
-private const val THUMBNAIL_SIZE_FILL_DP = 240
 
 @Serializable
 enum class FeedThreadLimit(
@@ -64,23 +60,6 @@ enum class DownloadOrganization(
     BY_BOARD("By board"),
     BY_BOARD_THEN_THREAD("By board, then thread"),
     BY_THREAD("By thread"),
-}
-
-@Serializable
-enum class ThumbnailSize(
-    val label: String,
-    val sizeDp: Int,
-) {
-    COMPACT("Compact", THUMBNAIL_SIZE_COMPACT_DP),
-    MEDIUM("Medium", THUMBNAIL_SIZE_MEDIUM_DP),
-    LARGE("Large", THUMBNAIL_SIZE_LARGE_DP),
-
-    /**
-     * As large as the layout allows - a single column of full-width thumbnails in the thread
-     * grid view. [sizeDp] is only a sane fallback for layouts (like the subscribed feed) that
-     * size thumbnails as a fixed square rather than filling the available width.
-     */
-    FILL("Fill", THUMBNAIL_SIZE_FILL_DP),
 }
 
 /** Device-wide catalog presentation; cards fill the pane width and grids derive their columns from it. */
@@ -262,6 +241,11 @@ data class AppSettings(
     val saveBrowsingHistory: Boolean = true,
     val activeProviderId: String = "",
     val onboardingCompleted: Boolean = false,
+    /**
+     * Theme and privacy were offered on first run. Skipping them does not finish setup, and a
+     * later cold start does not offer them again.
+     */
+    val firstRunChoicesSeen: Boolean = false,
     /** Feed columns on an unfolded foldable's inner screen, 1–3. The front screen is always one. */
     val unfoldedFeedColumns: Int = DEFAULT_WIDE_FEED_COLUMNS,
     /** Feed columns on a tablet, 1–4. */
@@ -281,8 +265,8 @@ data class AppSettings(
     val syncNavigationStyle: SyncNavigationStyle = SyncNavigationStyle.BOTTOM_BAR,
     /** Android Sync for Reddit v22 primary FAB action. */
     val syncFabAction: SyncFabAction = SyncFabAction.MORE_ACTIONS,
-    /** Android Material You dynamic color toggle. */
-    val syncDynamicColor: Boolean = true,
+    /** Android Material You dynamic color toggle. Off until a new install stores a choice. */
+    val syncDynamicColor: Boolean = false,
     /** Android: the toolbar and bottom bar hide while the feed scrolls down, and return on scroll up. */
     val hideBarsOnScroll: Boolean = false,
     /** Android: Back on Home opens the board drawer instead of leaving the app. */

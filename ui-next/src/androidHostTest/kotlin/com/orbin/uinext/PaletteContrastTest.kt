@@ -10,7 +10,6 @@ import com.orbin.uinext.components.LightPalette
 import com.orbin.uinext.components.NextPalette
 import com.orbin.uinext.components.boardHueIndex
 import com.orbin.uinext.components.materialColorScheme
-import com.orbin.uinext.components.primary
 import org.junit.Test
 import kotlin.math.pow
 
@@ -33,7 +32,7 @@ class PaletteContrastTest {
                 ContrastPair("quoteLink / background", palette.quoteLink, palette.background),
                 ContrastPair("error / background", palette.destructive, palette.background),
                 ContrastPair("accent / background", palette.accent, palette.background, minimum = 3.0),
-                ContrastPair("onAccent / accent", palette.onAccent, palette.accent),
+                ContrastPair("onAccent / accentFill", palette.onAccent, palette.accentFill),
             ).forEach { pair -> assertRatio("$name ${pair.name}", pair.foreground, pair.background, pair.minimum) }
         }
     }
@@ -52,7 +51,7 @@ class PaletteContrastTest {
             assertRatio("$name error", material.error, material.surface)
             assertRatio("$name onError", material.onError, material.error)
             assertRatio("$name error container", material.onErrorContainer, material.errorContainer)
-            assertRatio("$name primary", material.onPrimary, material.primary)
+            assertRatio("$name fill", material.onPrimaryContainer, material.primaryContainer)
             assertRatio("$name selected Material control", material.onPrimaryContainer, material.primaryContainer)
         }
     }

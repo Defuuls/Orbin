@@ -10,6 +10,10 @@ inputs:
     description: Restore the Gradle cache without writing it back (use for release builds).
     required: false
     default: 'false'
+  gradle-home-cache-excludes:
+    description: Paths within Gradle User Home to leave out of the cache, one per line (for example caches/build-cache-1).
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -24,4 +28,5 @@ runs:
       uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       with:
         cache-disabled: ${{ inputs.cache-disabled }}
+        gradle-home-cache-excludes: ${{ inputs.gradle-home-cache-excludes }}
         cache-read-only: ${{ inputs.cache-read-only == 'true' || (github.event.repository != null && github.ref_name != github.event.repository.default_branch) }}

@@ -64,7 +64,7 @@ fun pillColors(
     tint: Color? = null,
 ): PillColors =
     when (variant) {
-        PillVariant.Filled -> PillColors(tint ?: colors.accent, colors.onAccent)
+        PillVariant.Filled -> PillColors(tint ?: colors.accentFill, colors.onAccent)
         PillVariant.Tinted -> {
             val hue = tint ?: colors.accent
             // On light grounds a deeper tone of the hue keeps the text at AA over its own tint.

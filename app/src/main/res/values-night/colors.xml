@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Midnight Electric ReaderTokens dark surfaces. ReaderDarkColors.background = #0B1021 -->
-    <color name="orbinx_status_bar">#0B1021</color>
-    <color name="orbinx_navigation_bar">#0B1021</color>
-    <color name="orbinx_window_background">#0B1021</color>
+    <!-- Reader window chrome. Same ground as the splash and the icon tile. -->
+    <color name="orbinx_status_bar">#0E0B24</color>
+    <color name="orbinx_navigation_bar">#0E0B24</color>
+    <color name="orbinx_window_background">#0E0B24</color>
 
-    <color name="splash_background">#0B1021</color>
+    <color name="splash_background">#0E0B24</color>
 </resources>

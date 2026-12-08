@@ -20,6 +20,11 @@ enum class MotionKind {
  * Durations are 100, 200, 300, and 450 ms, plus the media viewer open (220), close (180),
  * and reduced-motion crossfade (120). Reduce Motion replaces ordinary motion, including swipe
  * springs, with a linear crossfade at the standard duration. The viewer uses its own crossfade.
+ *
+ * Viewer open eases with [DECELERATE] (cubic-bezier(0.05, 0.7, 0.1, 1)). Viewer close eases
+ * with [ACCELERATE] (cubic-bezier(0.3, 0, 0.8, 0.15)). Reduce Motion replaces both with a linear
+ * crossfade at [VIEWER_REDUCED_CROSSFADE]. The handoff grace stays at least [HANDOFF_GRACE],
+ * which is the full open duration, including while that crossfade is on.
  */
 object OrbinMotion {
     const val SWIFT = 100
@@ -35,6 +40,12 @@ object OrbinMotion {
 
     /** Open and close crossfade while Reduce Motion is on. */
     const val VIEWER_REDUCED_CROSSFADE = 120
+
+    /**
+     * Player handoff floor. Reduced motion does not shorten it: the grace stays at least as long
+     * as [VIEWER_OPEN], not the 120 ms crossfade.
+     */
+    const val HANDOFF_GRACE = VIEWER_OPEN
 
     val viewerOpen: Int
         get() = VIEWER_OPEN

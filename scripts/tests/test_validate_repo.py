@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import sys
 import tempfile
 import unittest
@@ -246,6 +247,102 @@ class ValidateRepoTest(unittest.TestCase):
             validate_repo.failures,
         )
 
+    MIRROR_ORDER_FAILURE = (
+        "[maven-mirror] settings.gradle.kts:8 lists Maven Central or the plugin portal without the mirror before it"
+    )
+
+    def settings_with_exclusive_portal(self, filter_body: str | None) -> str:
+        """Plugin repositories: exclusiveContent, then the mirror, then the general portal."""
+        lines = [
+            "        exclusiveContent {\n",
+            "            forRepository { gradlePluginPortal() }\n",
+        ]
+        if filter_body is not None:
+            lines.append("            filter {\n")
+            lines.append(filter_body)
+            lines.append("            }\n")
+        lines.append('        maven(m) { name = "MavenCentralMirror" }\n')
+        lines.append("        gradlePluginPortal()\n")
+        return self.GOOD_SETTINGS.replace(
+            '        maven(m) { name = "MavenCentralMirror" }\n        gradlePluginPortal()\n',
+            "".join(lines),
+        )
+
+    def test_maven_mirror_allows_an_exclusive_portal_before_the_mirror(self) -> None:
+        # includeGroup("...") is an exact group, so that portal is not a Maven Central fallback
+        # and may precede the mirror. The general portal still follows it.
+        exclusive = self.settings_with_exclusive_portal('                includeGroup("org.example.portal-only")\n')
+
+        validate_repo.check_maven_mirror(
+            self.mirror_files(**{"settings.gradle.kts": exclusive, "build-logic/settings.gradle.kts": exclusive})
+        )
+
+        self.assertEqual([], validate_repo.failures)
+
+    def test_maven_mirror_allows_an_exclusive_module_before_the_mirror(self) -> None:
+        settings = self.settings_with_exclusive_portal(
+            '                includeModule("org.example", "portal-only")\n'
+        )
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+
+        self.assertEqual([], validate_repo.failures)
+
+    def test_maven_mirror_rejects_exclusive_content_without_a_filter(self) -> None:
+        settings = self.settings_with_exclusive_portal(None)
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+
+        self.assertEqual([self.MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_rejects_exclusive_content_with_an_empty_filter(self) -> None:
+        settings = self.settings_with_exclusive_portal("")
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+
+        self.assertEqual([self.MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_rejects_exclusive_content_with_a_catch_all_regex(self) -> None:
+        settings = self.settings_with_exclusive_portal('                includeGroupByRegex(".*")\n')
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+
+        self.assertEqual([self.MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_rejects_exclusive_content_with_a_wildcard_or_broad_prefix(self) -> None:
+        for filter_body in (
+            '                includeGroup("org.*")\n',
+            '                includeGroup("")\n',
+            '                includeModule("org.example", "")\n',
+            '                includeModuleByRegex(".*", ".*")\n',
+            '                includeGroupAndSubgroups("")\n',
+            '                includeGroupAndSubgroups("org")\n',
+            '                includeGroupAndSubgroups("com")\n',
+            '                includeGroup("org.example.portal-only")\n                includeGroupByRegex(".*")\n',
+        ):
+            with self.subTest(filter_body=filter_body):
+                validate_repo.failures.clear()
+                settings = self.settings_with_exclusive_portal(filter_body)
+                validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+                self.assertEqual([self.MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_exclusive_content_does_not_hide_a_portal_before_the_mirror(self) -> None:
+        hidden = self.GOOD_SETTINGS.replace(
+            '        maven(m) { name = "MavenCentralMirror" }\n        gradlePluginPortal()\n',
+            "        exclusiveContent {\n"
+            "            forRepository { gradlePluginPortal() }\n"
+            "        }\n"
+            "        gradlePluginPortal()\n"
+            '        maven(m) { name = "MavenCentralMirror" }\n',
+        )
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": hidden}))
+
+        self.assertEqual(
+            ["[maven-mirror] settings.gradle.kts:8 lists Maven Central or the plugin portal without the mirror before it"],
+            validate_repo.failures,
+        )
+
     def test_maven_mirror_sees_past_nested_blocks(self) -> None:
         # The plugin repositories nest `google { content { ... } }`; a shortcut match ending at the
         # first closing brace would end the block there and never see the misplaced mirror.
@@ -288,6 +385,103 @@ class ValidateRepoTest(unittest.TestCase):
         validate_repo.check_maven_mirror()
 
         self.assertEqual([], validate_repo.failures)
+
+    MIRROR_FIXTURES = Path(__file__).resolve().parent / "mirror_fixtures"
+    # QA's settings fixtures insert into the root pluginManagement repositories block, which opens on line 7.
+    FIXTURE_MIRROR_ORDER_FAILURE = (
+        "[maven-mirror] settings.gradle.kts:7 lists Maven Central or the plugin portal without the mirror before it"
+    )
+
+    def check_mirror_fixture(self, case: str) -> None:
+        folder = self.MIRROR_FIXTURES / case
+        validate_repo.check_maven_mirror(
+            self.mirror_files(
+                **{
+                    "settings.gradle.kts": (folder / "settings.gradle.kts").read_text(),
+                    "build-logic/settings.gradle.kts": (folder / "build-logic-settings.gradle.kts").read_text(),
+                }
+            )
+        )
+
+    def test_maven_mirror_accepts_raw_strings_char_literals_and_nested_comments(self) -> None:
+        # Triple-quoted literals, braces inside strings and char literals, and nested block comments
+        # are still a specific exclusive filter. QA cases E06, G02, G03, and G06.
+        for case in ("E06", "G02", "G03", "G06"):
+            with self.subTest(case=case):
+                validate_repo.failures.clear()
+                self.check_mirror_fixture(case)
+                self.assertEqual([], validate_repo.failures)
+
+    def test_maven_mirror_rejects_interpolation_and_decoded_star_escapes(self) -> None:
+        # `$all`, `${all}`, and `\u002E\u002A` (which decodes to `.*`) are not specific literals.
+        # QA cases E08, E09, and E12.
+        for case in ("E08", "E09", "E12"):
+            with self.subTest(case=case):
+                validate_repo.failures.clear()
+                self.check_mirror_fixture(case)
+                self.assertEqual([self.FIXTURE_MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_sees_a_portal_past_strings_and_comments(self) -> None:
+        # A `}` inside a raw string, a character literal, or a line comment does not end the
+        # repositories block, and a mirror name inside a raw string is not the mirror. QA cases G01, G04, and G05.
+        for case in ("G01", "G04", "G05"):
+            with self.subTest(case=case):
+                validate_repo.failures.clear()
+                self.check_mirror_fixture(case)
+                self.assertEqual([self.FIXTURE_MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_sees_a_portal_after_quote_runs_and_backtick_identifiers(self) -> None:
+        # A raw string consumes every quote in its closing run, and an ordinary string or
+        # character literal stops at a newline. A backtick identifier is not a string, so a
+        # quote inside it cannot hide a portal placed before the mirror.
+        for case in ("G08", "G09", "G10", "G11", "G12"):
+            with self.subTest(case=case):
+                validate_repo.failures.clear()
+                self.check_mirror_fixture(case)
+                self.assertEqual([self.FIXTURE_MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_accepts_a_raw_include_whose_closing_run_has_extra_quotes(self) -> None:
+        # """org.example"""" is the literal org.example" (the quote before the closing three).
+        # It is still one specific group, so the exclusive portal may precede the mirror.
+        filter_body = "                includeGroup(" + '"""' + "org.example" + '"' * 4 + ")\n"
+        settings = self.settings_with_exclusive_portal(filter_body)
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+
+        self.assertEqual([], validate_repo.failures)
+
+    def test_kotlin_boolean_direct_return_must_not_use_bool_value(self) -> None:
+        validate_repo.check_kotlin_boolean_bool_value(
+            {
+                "shared/src/commonMain/kotlin/Flags.kt": "fun redesignFeedEnabled(): Boolean = true\n",
+                "iosApp/Orbin/App.swift": "let on = redesignFeedEnabled().boolValue\n",
+            }
+        )
+        self.assertEqual(len(validate_repo.failures), 1)
+        self.assertIn("redesignFeedEnabled().boolValue", validate_repo.failures[0])
+        self.assertIn("Swift Bool", validate_repo.failures[0])
+
+    def test_kotlin_boolean_callback_parameter_may_use_bool_value(self) -> None:
+        validate_repo.check_kotlin_boolean_bool_value(
+            {
+                "app-ios/src/iosMain/kotlin/Bridge.kt": "fun load(onUpdate: (Boolean) -> Unit) {}\n",
+                "iosApp/Orbin/App.swift": "let loadingValue = loading.boolValue\n",
+            }
+        )
+        self.assertEqual(validate_repo.failures, [])
+
+    def test_kotlin_boolean_suspend_result_may_use_bool_value(self) -> None:
+        validate_repo.check_kotlin_boolean_bool_value(
+            {
+                "shared/src/commonMain/kotlin/Flags.kt": "suspend fun redesignFeedEnabled(): Boolean = true\n",
+                "iosApp/Orbin/App.swift": "let on = (try await redesignFeedEnabled()).boolValue\n",
+            }
+        )
+        self.assertEqual(validate_repo.failures, [])
+
+    def test_kotlin_boolean_passes_for_the_repository_as_it_is(self) -> None:
+        validate_repo.check_kotlin_boolean_bool_value()
+        self.assertEqual(validate_repo.failures, [])
 
     def test_privacy_hosts_passes_for_the_repository_as_it_is(self) -> None:
         validate_repo.check_privacy_hosts()
@@ -382,6 +576,121 @@ class ValidateRepoTest(unittest.TestCase):
     def test_repository_emulator_options_have_no_serial_console_conflict(self) -> None:
         validate_repo.check_emulator_options()
         self.assertEqual(validate_repo.failures, [])
+
+    def test_image_refs_resolve_with_exact_case(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            assets = root / "docs" / "assets"
+            assets.mkdir(parents=True)
+            (assets / "Hero.png").write_bytes(b"png")
+            (root / "README.md").write_text("placeholder\n", encoding="utf-8")
+
+            ok = "![Hero](docs/assets/Hero.png)\n<img src=\"docs/assets/Hero.png\" alt=\"Hero\">\n"
+            self.assertEqual([], validate_repo.image_reference_errors("README.md", ok, root))
+
+            wrong_case = "![Hero](docs/assets/hero.png)\n"
+            errors = validate_repo.image_reference_errors("README.md", wrong_case, root)
+            self.assertEqual(["README.md:1 -> docs/assets/hero.png does not resolve to a file"], errors)
+
+            missing = "![Gone](docs/assets/missing.png)\n"
+            errors = validate_repo.image_reference_errors("README.md", missing, root)
+            self.assertEqual(["README.md:1 -> docs/assets/missing.png does not resolve to a file"], errors)
+
+            prose = "The file docs/assets/hero.png is mentioned, but not as an image.\n"
+            self.assertEqual([], validate_repo.image_reference_errors("README.md", prose, root))
+
+    def test_site_image_src_resolves_through_the_copied_asset(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            site = root / "site"
+            site.mkdir()
+            assets = root / "docs" / "assets"
+            assets.mkdir(parents=True)
+            (assets / "Thread.png").write_bytes(b"png")
+            (site / "index.html").write_text("<img src=\"assets/Thread.png\" alt=\"Thread\">\n", encoding="utf-8")
+            published = {"assets/Thread.png": "docs/assets/Thread.png"}
+
+            self.assertEqual(
+                [],
+                validate_repo.image_reference_errors("site/index.html", (site / "index.html").read_text(), root, published),
+            )
+
+            wrong = "<img src=\"assets/thread.png\" width=\"1200\" height=\"760\" alt=\"Thread\">\n"
+            errors = validate_repo.image_reference_errors("site/index.html", wrong, root, published)
+            self.assertEqual(["site/index.html:1 -> assets/thread.png does not resolve to a file"], errors)
+
+    def test_repository_images_resolve(self) -> None:
+        validate_repo.check_image_references()
+        validate_repo.check_marketing_hashes()
+        self.assertEqual([], validate_repo.failures)
+
+    def test_reference_style_and_unquoted_src_resolve(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            assets = root / "docs" / "assets"
+            assets.mkdir(parents=True)
+            (assets / "Hero.png").write_bytes(b"png")
+            (root / "README.md").write_text("placeholder\n", encoding="utf-8")
+            reference = "![Hero][hero]\n\n[hero]: docs/assets/Hero.png\n"
+            self.assertEqual([], validate_repo.image_reference_errors("README.md", reference, root))
+            self.assertEqual(
+                [],
+                validate_repo.missing_shown_images("README.md", reference, ("docs/assets/Hero.png",)),
+            )
+            collapsed = "![Hero][]\n\n[Hero]: docs/assets/Hero.png\n"
+            self.assertEqual([], validate_repo.image_reference_errors("README.md", collapsed, root))
+            unquoted = "<img src=docs/assets/Hero.png width=1200 height=720 alt=Hero>\n"
+            self.assertEqual([], validate_repo.image_reference_errors("README.md", unquoted, root))
+            self.assertEqual(
+                [],
+                validate_repo.missing_shown_images("README.md", unquoted, ("docs/assets/Hero.png",)),
+            )
+
+    def test_deleting_the_readme_hero_or_site_images_fails(self) -> None:
+        readme = validate_repo.read("README.md")
+        without_hero = "\n".join(
+            line for line in readme.splitlines() if "orbin-hero-screenshot.png" not in line
+        )
+        self.assertEqual(
+            ["README.md does not show docs/assets/orbin-hero-screenshot.png"],
+            validate_repo.missing_shown_images(
+                "README.md", without_hero, validate_repo.REQUIRED_IMAGES["README.md"]
+            ),
+        )
+        prose = "See docs/assets/orbin-hero-screenshot.png in the notes.\n"
+        self.assertEqual(
+            ["README.md does not show docs/assets/orbin-hero-screenshot.png"],
+            validate_repo.missing_shown_images("README.md", prose, validate_repo.REQUIRED_IMAGES["README.md"]),
+        )
+
+        page = validate_repo.read("site/index.html")
+        without_images = "\n".join(line for line in page.splitlines() if "<img" not in line)
+        self.assertEqual(
+            [
+                "site/index.html does not show assets/orbin-hero-screenshot.png",
+                "site/index.html does not show assets/orbin-thread-screenshot.png",
+            ],
+            validate_repo.missing_shown_images(
+                "site/index.html", without_images, validate_repo.REQUIRED_IMAGES["site/index.html"]
+            ),
+        )
+
+    def test_marketing_hash_must_match_the_approved_bytes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            image = "docs/assets/orbin-hero-screenshot.png"
+            path = root / image
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"approved")
+            digest = hashlib.sha256(b"approved").hexdigest()
+            recorded = f"- `{image}` sha256 `{digest}`\n"
+            self.assertEqual([], validate_repo.marketing_hash_errors(recorded, root, (image,)))
+            wrong = recorded.replace(digest, "0" * 64)
+            self.assertIn("sha256 is", validate_repo.marketing_hash_errors(wrong, root, (image,))[0])
+            self.assertIn(
+                "does not record a sha256",
+                validate_repo.marketing_hash_errors("no hashes here\n", root, (image,))[0],
+            )
 
 
 if __name__ == "__main__":

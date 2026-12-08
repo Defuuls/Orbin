@@ -6,13 +6,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.orbin.ui.tokens.OrbinMetrics
-import com.orbin.ui.tokens.accentGradient
 
-/** Gradient ring for focus. AMOLED keeps a thinner edge and does not add a second halo. */
+/** Violet icon ring, 1.5 dp, on every theme. */
 @Composable
 fun Modifier.accentFocus(active: Boolean): Modifier {
     if (!active) return this
     val scheme = LocalScheme.current
-    val width = if (scheme.amoled) OrbinMetrics.FOCUS_EDGE.dp else OrbinMetrics.FOCUS_RING.dp
-    return border(BorderStroke(width, accentGradient(scheme)))
+    return border(BorderStroke(OrbinMetrics.FOCUS_RING.dp, scheme.accent.mark))
 }

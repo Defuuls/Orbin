@@ -12,6 +12,22 @@ pluginManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
+        // The ktlint Gradle plugin (marker org.jlleitschuh.gradle.ktlint, implementation
+        // org.jlleitschuh.gradle:ktlint-gradle) is published only on the Gradle Plugin Portal. When
+        // the mirror or Maven Central answers a transient error (5xx, 429, timeout), Gradle disables
+        // that repository and stops instead of trying the Portal, so the build fails with
+        // "plugin ... was not found". Resolve those two groups only from the Portal; every other
+        // plugin keeps the mirror-first order. ktlint itself (com.pinterest.ktlint) is on Maven
+        // Central and is not included here.
+        exclusiveContent {
+            forRepository {
+                gradlePluginPortal()
+            }
+            filter {
+                includeGroup("org.jlleitschuh.gradle.ktlint")
+                includeGroup("org.jlleitschuh.gradle")
+            }
+        }
         maven(mirror) { name = "MavenCentralMirror" }
         mavenCentral()
         gradlePluginPortal()

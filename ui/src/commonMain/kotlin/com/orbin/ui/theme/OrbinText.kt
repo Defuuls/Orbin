@@ -17,10 +17,13 @@ data class TextRoles(
     val label: TextStyle,
     val body: TextStyle,
     val title: TextStyle,
-    val headline: TextStyle,
+    val header: TextStyle,
     val display: TextStyle,
     val figures: TextStyle,
-)
+) {
+    val headline: TextStyle
+        get() = header
+}
 
 fun textRoles(family: FontFamily): TextRoles {
     val meta = style(family, OrbinMetrics.meta, features = null)
@@ -30,7 +33,7 @@ fun textRoles(family: FontFamily): TextRoles {
         label = style(family, OrbinMetrics.label, features = null),
         body = style(family, OrbinMetrics.body, features = null),
         title = style(family, OrbinMetrics.title, features = null),
-        headline = style(family, OrbinMetrics.headline, features = null),
+        header = style(family, OrbinMetrics.header, features = null),
         display = style(family, OrbinMetrics.display, features = null),
         figures = meta.copy(fontFeatureSettings = TABULAR_FIGURES),
     )

@@ -6,22 +6,26 @@ this note only adds what changed since the plan was written and where other work
 
 ## Where things stand
 
-- **Phase 0 is done.** The spike's draft PR #1076 was closed without merging. Its code and
-  measurements are kept in the tag `archive/claude/jolly-lamport-910r0u` (commit `8dd5fd49`); the
-  branch stays until the Phase 1 budgets are signed off. The results and the decision to use one
+- **Phase 0 is done.** The spike is draft PR #1076 on `claude/jolly-lamport-910r0u`, kept open for
+  reference and not to be merged. Its code and measurements are kept in the tag
+  `archive/claude/jolly-lamport-910r0u` (commit `8dd5fd49`). Its results and the decision to use one
   Compose UI on iOS too are in the plan under Phase 0.
-- **Phases 1 to 4 have not started.** There is no `:ui`, `:presentation` or `:platform` module on
-  `main`. A local `ui/` folder holding only build output may be left over from the spike; it is not
-  tracked.
+- **Phase 1 is in progress.** `:presentation` (#1083) and `:ui` (#1084) are on `main`.
+  `:platform` has not started.
 
 ## Owed from Phase 0
 
-Two immersive-scroll budgets from P1 were not captured in the spike's final round: the next video
-playing within 300 ms of a swipe, and memory staying flat across 100 swipes. Both now live in the
+Two immersive-scroll budgets from P1 were not captured in the spike's final round:
+
+- the next video starting within 300 ms of a swipe on Wi-Fi;
+- memory staying flat across 100 swipes.
+
+Earlier rounds missed both because of the spike's own setup: videos were prepared only one page
+ahead, WebM was converted on the device with no limit, and the image cache was sized at a quarter
+of RAM. Phase 1 has to measure both again on the real screens, on the same devices: an iPhone with
+ProMotion, an iPad, and a Pixel 10 Pro XL. Both now live in the
 [video playback specification](media/video-playback-spec.md) under **Budgets**, with what Phase 0
-got wrong written in as forbidden outcomes, and are measured by its acceptance test CH-17 on the
-reference devices (an iPhone with ProMotion, an iPad and a Pixel 10 Pro XL). Revisions to the spec
-are in progress in #1088.
+got wrong written in as forbidden outcomes, and are measured by its acceptance test CH-17.
 
 ## New since the plan: Your sites
 
@@ -76,5 +80,5 @@ The plan's rules stand. Two have changed since it was written, and both apply to
 - The content filter now runs where site data enters the app (`ContentPolicyProvider` at the
   registry). The permanent child sexual abuse filter can't be turned off and must stay on every
   path.
-- `validate_repo.py` checks that every host the app contacts is listed in `PRIVACY.md`, and that
-  engine test fixtures carry nothing that points at a person.
+- `validate_repo.py` checks that every host the app contacts is listed in `PRIVACY.md`. Once #1081
+  merges, it also checks that engine test fixtures carry nothing that points at a person.
