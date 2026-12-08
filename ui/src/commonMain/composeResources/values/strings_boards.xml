@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="boards_title">Boards</string>
+    <string name="boards_search">Search boards</string>
+    <string name="boards_refresh">Refresh boards</string>
+    <string name="boards_favorites">Favorites</string>
+    <string name="boards_followed">Followed</string>
+    <string name="boards_no_match">No boards match that search.</string>
+    <string name="boards_favorite">Favorite</string>
+    <string name="boards_unfavorite">Unfavorite</string>
+    <string name="boards_follow">Follow</string>
+    <string name="boards_following">Following</string>
+    <string name="boards_open">Open</string>
+    <string name="boards_open_browser">Open in browser</string>
+    <string name="boards_nsfw">NSFW</string>
+    <string name="boards_site_failed">%1$s didn't load.</string>
+    <string name="boards_empty_body">This site isn't listing any boards right now.</string>
+</resources>

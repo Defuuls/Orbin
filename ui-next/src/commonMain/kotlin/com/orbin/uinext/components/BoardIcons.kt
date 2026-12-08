@@ -249,7 +249,7 @@ private val LIGHT_BOARD_COLORS =
     )
 private val DARK_BOARD_COLORS =
     listOf(
-        Color(0xFF141B33),
+        Color(0xFF16123A),
         Color(0xFF10243E),
         Color(0xFF1A2044),
         Color(0xFF12293D),

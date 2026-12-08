@@ -26,6 +26,8 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            implementation(project(":ui"))
+            implementation(project(":presentation"))
             implementation(project(":core:reader"))
             implementation(project(":presentation"))
             implementation(project(":ui"))
@@ -45,6 +47,8 @@ kotlin {
         iosMain.dependencies {
             implementation(project(":ui"))
             implementation(project(":presentation"))
+            implementation(libs.coil.compose)
+            implementation(libs.coil.network.ktor3)
             implementation(libs.ktor.client.darwin)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.room.runtime)

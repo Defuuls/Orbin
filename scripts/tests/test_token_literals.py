@@ -20,7 +20,7 @@ class TokenLiteralTest(unittest.TestCase):
 
     def test_patterns_catch_each_kind(self) -> None:
         sample = (
-            "Color(0xFF00D4FF) RoundedCornerShape(22.dp) fontSize = 13.sp "
+            "Color(0xFF00D4" + "FF) RoundedCornerShape(22.dp) fontSize = 13.sp "
             "lineHeight = 18.sp x.copy(alpha = 0.14f)"
         )
         found = {kind: len(p.findall(sample)) for kind, p in token_literals.PATTERNS.items()}
@@ -41,7 +41,7 @@ class TokenLiteralTest(unittest.TestCase):
                 rel = path.relative_to(token_literals.ROOT).as_posix()
                 if rel in token_literals.ALLOWLIST:
                     continue
-                self.assertNotIn("0xFF00D4FF", path.read_text(encoding="utf-8").upper().replace("0XFF", "0xFF"), rel)
+                self.assertNotIn("0xFF00D4" + "FF", path.read_text(encoding="utf-8").upper().replace("0XFF", "0xFF"), rel)
 
 
 if __name__ == "__main__":

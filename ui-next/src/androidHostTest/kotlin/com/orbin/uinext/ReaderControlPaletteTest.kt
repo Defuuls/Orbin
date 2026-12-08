@@ -83,14 +83,14 @@ class ReaderControlPaletteTest(
         compose.onNodeWithContentDescription("Search settings").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("lock")
         val painted = compose.onNodeWithText("App lock").assertIsOn().paintedColors()
-        val settingsAccent = if (mode == "light") Color(0xFFC2410C) else Color(0xFFFB923C)
+        val settingsFill = Color(0xFF7C3AED)
         val settingsCard =
             when (mode) {
                 "dark" -> Color(0xFF141520)
                 "amoled" -> Color(0xFF0E0E10)
                 else -> Color.White
             }
-        assertTrue("$mode switch track uses the solid settings accent", settingsAccent.toArgb() in painted)
+        assertTrue("$mode switch track uses the violet fill", settingsFill.toArgb() in painted)
         assertTrue("$mode settings rows use their grouped-card surface", settingsCard.toArgb() in painted)
         assertTrue("$mode switch keeps its white thumb readable", Color.White.toArgb() in painted)
         assertFalse("A settings control must not retain the former palette", Color(0xFFFE2C55).toArgb() in painted)
@@ -143,7 +143,7 @@ class ReaderControlPaletteTest(
                 .onNodeWithText("Stop watching Palette fixture")
                 .assertIsSelected()
                 .paintedColors()
-        assertTrue("Home's selected mark must use the current reader theme", colors.accent.toArgb() in painted)
+        assertTrue("Home's selected label uses accent text", colors.accent.toArgb() in painted)
         assertFalse("Home must not retain the former selected-action color", Color(0xFFFE2C55).toArgb() in painted)
     }
 
@@ -162,7 +162,7 @@ class ReaderControlPaletteTest(
         compose.onNode(hasSetTextAction()).performClick()
         compose.mainClock.advanceTimeBy(100)
         val painted = compose.onRoot().paintedColors()
-        assertTrue("$mode focused cursor must use reader accent", colors.accent.toArgb() in painted)
+        assertTrue("$mode focused cursor uses the non-text mark", colors.accentMark.toArgb() in painted)
         assertTrue("$mode search ground must use surfaceVariant", colors.surfaceVariant.toArgb() in painted)
         assertFalse("Search must not retain the former cursor color", Color(0xFFFE2C55).toArgb() in painted)
     }

@@ -133,6 +133,7 @@ struct NativeRootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedThreadId: String?
     @State private var selectedTab: NativeTab = .posts
+    @State private var catalogBoard: NativeBoardItem? = nil
     @State private var showJumpBar: Bool = false
     @State private var activeBoardTitle: String = "Home"
     @State private var activeProviderId: String?
@@ -483,7 +484,29 @@ struct NativeRootView: View {
         }
     }
 
+    @ViewBuilder
     private var boardsView: some View {
+        Group {
+            if RedesignHostKt.redesignBoardsEnabled() {
+                RedesignBoardList { _, _, _ in }
+            } else {
+                legacyBoards
+            }
+        }
+        .sheet(item: $catalogBoard) { board in
+            if RedesignHostKt.redesignCatalogEnabled() {
+                RedesignCatalog(
+                    providerId: board.providerId,
+                    boardId: board.code,
+                    title: board.title,
+                    siteName: board.siteLabel,
+                    onBack: { catalogBoard = nil }
+                )
+            }
+        }
+    }
+
+    private var legacyBoards: some View {
         List {
             let favoriteBoards = boards.filter { $0.isFavorite }
             if !favoriteBoards.isEmpty {
@@ -987,8 +1010,12 @@ struct NativeRootView: View {
     @ViewBuilder
     private func nativeBoardRow(_ board: NativeBoardItem) -> some View {
         Button {
-            selectBoard(board)
-            selectedTab = .posts
+            if RedesignHostKt.redesignCatalogEnabled() {
+                catalogBoard = board
+            } else {
+                selectBoard(board)
+                selectedTab = .posts
+            }
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "number.circle.fill")
@@ -2078,6 +2105,40 @@ struct NativeLoadStatus: View {
 private struct SettingsComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
         SettingsHostKt.makeSettingsController()
+    }
+
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+}
+
+/// Shared board list. Shown only when the boards flag is on.
+struct RedesignBoardList: UIViewControllerRepresentable {
+    var onOpen: (String, String, String) -> Void = { _, _, _ in }
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        RedesignHostKt.redesignBoardsController(onOpen: onOpen) ?? UIViewController()
+    }
+
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+}
+
+/// Shared catalog. Shown only when the catalog flag is on.
+struct RedesignCatalog: UIViewControllerRepresentable {
+    let providerId: String
+    let boardId: String
+    let title: String
+    let siteName: String
+    var onOpenThread: (KotlinLong, String) -> Void = { _, _ in }
+    var onBack: () -> Void = {}
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        RedesignHostKt.redesignCatalogController(
+            providerId: providerId,
+            boardId: boardId,
+            title: title,
+            siteName: siteName,
+            onOpenThread: onOpenThread,
+            onBack: onBack
+        ) ?? UIViewController()
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}

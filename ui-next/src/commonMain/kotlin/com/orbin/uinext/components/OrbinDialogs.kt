@@ -150,7 +150,7 @@ fun OrbinFilledButton(
         when {
             !enabled -> reader.inkMuted.copy(alpha = 0.14f)
             destructive -> reader.error
-            else -> reader.accent
+            else -> reader.accentFill
         }
     val ink =
         when {
