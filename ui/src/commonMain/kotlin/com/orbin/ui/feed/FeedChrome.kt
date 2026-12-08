@@ -1,0 +1,310 @@
+package com.orbin.ui.feed
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.orbin.presentation.feed.FeedContent
+import com.orbin.presentation.feed.FeedHeading
+import com.orbin.presentation.feed.FeedIntent
+import com.orbin.presentation.feed.FeedLayout
+import com.orbin.presentation.feed.FeedPost
+import com.orbin.presentation.feed.FeedSortChoice
+import com.orbin.presentation.state.PartialFailure
+import com.orbin.ui.resources.Res
+import com.orbin.ui.resources.feed_actions
+import com.orbin.ui.resources.feed_all
+import com.orbin.ui.resources.feed_card
+import com.orbin.ui.resources.feed_choose_boards
+import com.orbin.ui.resources.feed_close
+import com.orbin.ui.resources.feed_compact
+import com.orbin.ui.resources.feed_grid
+import com.orbin.ui.resources.feed_hide
+import com.orbin.ui.resources.feed_hide_read
+import com.orbin.ui.resources.feed_home
+import com.orbin.ui.resources.feed_most_media
+import com.orbin.ui.resources.feed_most_replies
+import com.orbin.ui.resources.feed_new_count
+import com.orbin.ui.resources.feed_open
+import com.orbin.ui.resources.feed_recent
+import com.orbin.ui.resources.feed_refresh
+import com.orbin.ui.resources.feed_refreshing
+import com.orbin.ui.resources.feed_save
+import com.orbin.ui.resources.feed_scroll_top
+import com.orbin.ui.resources.feed_show_hidden
+import com.orbin.ui.resources.feed_show_new
+import com.orbin.ui.resources.feed_show_read
+import com.orbin.ui.resources.feed_starred
+import com.orbin.ui.resources.feed_unsave
+import com.orbin.ui.resources.feed_unwatch
+import com.orbin.ui.resources.feed_watch
+import com.orbin.ui.resources.ui_try_again
+import com.orbin.ui.theme.LocalScheme
+import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.theme.touchTarget
+import com.orbin.ui.tokens.OrbinMetrics
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+internal fun FeedTopBar(
+    content: FeedContent,
+    refreshing: Boolean,
+    onIntent: (FeedIntent) -> Unit,
+) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    val title = heading(content.heading)
+    val scrollTop = stringResource(Res.string.feed_scroll_top)
+    Column(Modifier.fillMaxWidth().background(scheme.ground)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = OrbinMetrics.TOP_BAR.dp).padding(horizontal = OrbinMetrics.EDGE.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = title,
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .touchTarget()
+                        .clickable(role = Role.Button, onClickLabel = scrollTop) {
+                            onIntent(FeedIntent.ScrollToTop)
+                        }.semantics { heading() }
+                        .padding(horizontal = OrbinMetrics.INSET.dp),
+                style = roles.header.copy(color = scheme.text),
+            )
+            ChromeButton(stringResource(Res.string.feed_refresh), FeedTags.REFRESH) {
+                onIntent(FeedIntent.Refresh)
+            }
+        }
+        if (refreshing) {
+            BasicText(
+                text = stringResource(Res.string.feed_refreshing),
+                modifier = Modifier.padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.EDGE.dp),
+                style = roles.meta.copy(color = scheme.muted),
+            )
+        }
+        SortRow(content, onIntent)
+    }
+}
+
+@Composable
+private fun SortRow(
+    content: FeedContent,
+    onIntent: (FeedIntent) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = OrbinMetrics.TOUCH_ANDROID.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SortTab(stringResource(Res.string.feed_recent), content.sort == FeedSortChoice.Recent) {
+            onIntent(FeedIntent.SetSort(FeedSortChoice.Recent))
+        }
+        SortTab(stringResource(Res.string.feed_most_replies), content.sort == FeedSortChoice.Replies) {
+            onIntent(FeedIntent.SetSort(FeedSortChoice.Replies))
+        }
+        SortTab(stringResource(Res.string.feed_most_media), content.sort == FeedSortChoice.Media) {
+            onIntent(FeedIntent.SetSort(FeedSortChoice.Media))
+        }
+        ChromeButton(layoutName(content.layout), FeedTags.LAYOUT) { onIntent(FeedIntent.OpenLayout) }
+    }
+}
+
+@Composable
+private fun layoutName(layout: FeedLayout): String =
+    when (layout) {
+        FeedLayout.Compact -> stringResource(Res.string.feed_compact)
+        FeedLayout.Grid -> stringResource(Res.string.feed_grid)
+        FeedLayout.Card -> stringResource(Res.string.feed_card)
+    }
+
+@Composable
+private fun RowScope.SortTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    Column(
+        Modifier
+            .weight(1f)
+            .height(OrbinMetrics.TABS.dp)
+            .touchTarget()
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        BasicText(text = label, style = roles.label.copy(color = if (selected) scheme.accentText else scheme.muted))
+        Box(
+            Modifier
+                .padding(top = OrbinMetrics.EDGE.dp)
+                .fillMaxWidth()
+                .height(OrbinMetrics.TAB_INDICATOR.dp)
+                .background(if (selected) scheme.accent.mark else scheme.ground),
+        )
+    }
+}
+
+@Composable
+internal fun NewPill(
+    count: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = LocalScheme.current
+    val label = pluralStringResource(Res.plurals.feed_new_count, count, count)
+    val action = stringResource(Res.string.feed_show_new)
+    Box(
+        modifier
+            .testTag(FeedTags.PILL)
+            .touchTarget()
+            .clickable(role = Role.Button, onClickLabel = action, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .height(FeedChromeMetrics.pillHeight.dp)
+                .clip(RoundedCornerShape(OrbinMetrics.PILL.dp))
+                .background(scheme.accent.fill)
+                .padding(horizontal = OrbinMetrics.SCREEN.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                text = label,
+                style =
+                    LocalTextRoles.current.label.copy(
+                        color = scheme.accent.onFill,
+                        fontFeatureSettings = "tnum",
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun FailureBanner(
+    failure: PartialFailure,
+    onRetry: () -> Unit,
+) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    Column(
+        Modifier
+            .testTag(FeedTags.FAILURE)
+            .fillMaxWidth()
+            .padding(OrbinMetrics.SCREEN.dp),
+        verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
+    ) {
+        BasicText(text = failure.siteName, style = roles.label.copy(color = scheme.text))
+        BasicText(text = failure.error.detail.text(), style = roles.body.copy(color = scheme.muted))
+        failure.error.hint?.let { hint ->
+            BasicText(text = hint.text(), style = roles.meta.copy(color = scheme.muted))
+        }
+        ChromeButton(stringResource(Res.string.ui_try_again), null, onRetry)
+    }
+}
+
+@Composable
+internal fun ChooseBoardsButton(onClick: () -> Unit) {
+    ChromeButton(stringResource(Res.string.feed_choose_boards), FeedTags.CHOOSE, onClick)
+}
+
+@Composable
+internal fun FeedMenu(
+    post: FeedPost,
+    onIntent: (FeedIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = LocalScheme.current
+    Column(
+        modifier
+            .testTag(FeedTags.MENU)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(OrbinMetrics.SHEET_RADIUS.dp))
+            .background(scheme.raised)
+            .padding(OrbinMetrics.SCREEN.dp),
+        verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+    ) {
+        BasicText(
+            text = stringResource(Res.string.feed_actions),
+            style = LocalTextRoles.current.header.copy(color = scheme.text),
+        )
+        ChromeButton(stringResource(Res.string.feed_open), null) { onIntent(FeedIntent.OpenPost(post.id)) }
+        ChromeButton(
+            stringResource(if (post.watched) Res.string.feed_unwatch else Res.string.feed_watch),
+            null,
+        ) { onIntent(FeedIntent.SetWatched(post.id, !post.watched)) }
+        ChromeButton(
+            stringResource(if (post.saved) Res.string.feed_unsave else Res.string.feed_save),
+            null,
+        ) { onIntent(FeedIntent.SetSaved(post.id, !post.saved)) }
+        ChromeButton(stringResource(Res.string.feed_hide), null) { onIntent(FeedIntent.HidePost(post.id)) }
+        ChromeButton(stringResource(Res.string.feed_close), null) { onIntent(FeedIntent.DismissMenu) }
+    }
+}
+
+@Composable
+internal fun HiddenRow(
+    content: FeedContent,
+    onIntent: (FeedIntent) -> Unit,
+) {
+    if (content.hiddenCount == 0 && !content.hideRead) return
+    Row(horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp)) {
+        if (content.hiddenCount > 0) {
+            ChromeButton(stringResource(Res.string.feed_show_hidden), null) { onIntent(FeedIntent.ToggleHidden) }
+        }
+        ChromeButton(
+            stringResource(if (content.hideRead) Res.string.feed_show_read else Res.string.feed_hide_read),
+            null,
+        ) { onIntent(FeedIntent.SetHideRead(!content.hideRead)) }
+    }
+}
+
+@Composable
+internal fun ChromeButton(
+    label: String,
+    tag: String?,
+    onClick: () -> Unit,
+) {
+    val scheme = LocalScheme.current
+    BasicText(
+        text = label,
+        modifier =
+            Modifier
+                .touchTarget()
+                .clickable(role = Role.Button, onClick = onClick)
+                .then(if (tag != null) Modifier.testTag(tag) else Modifier)
+                .padding(horizontal = OrbinMetrics.INSET.dp),
+        style = LocalTextRoles.current.label.copy(color = scheme.accentText),
+    )
+}
+
+@Composable
+internal fun heading(heading: FeedHeading): String =
+    when (heading) {
+        FeedHeading.Home -> stringResource(Res.string.feed_home)
+        FeedHeading.Starred -> stringResource(Res.string.feed_starred)
+        FeedHeading.All -> stringResource(Res.string.feed_all)
+        is FeedHeading.Board -> "/${heading.code}/"
+    }

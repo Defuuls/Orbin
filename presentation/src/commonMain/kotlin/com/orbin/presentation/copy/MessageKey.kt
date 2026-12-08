@@ -28,6 +28,9 @@ enum class MessageKey(
     ERROR_UNRECOGNIZED_LINK_TITLE("error_unrecognized_link_title"),
     ERROR_UNRECOGNIZED_LINK_DETAIL("error_unrecognized_link_detail"),
     EMPTY_NO_SITES("empty_no_sites"),
+    EMPTY_CHOOSE_BOARDS("empty_choose_boards"),
+    EMPTY_NO_THREADS("empty_no_threads"),
+    EMPTY_NO_STARS("empty_no_stars"),
     ;
 
     fun text(): String = MessageCatalog.text(id)

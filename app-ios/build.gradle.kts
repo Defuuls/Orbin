@@ -41,6 +41,8 @@ kotlin {
             implementation(libs.kotlinx.immutable)
         }
         iosMain.dependencies {
+            implementation(project(":presentation"))
+            implementation(project(":ui"))
             implementation(libs.ktor.client.darwin)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.room.runtime)

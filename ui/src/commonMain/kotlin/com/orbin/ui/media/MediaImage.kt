@@ -54,6 +54,7 @@ fun MediaImage(
     onClick: () -> Unit = {},
     cornerRadius: Dp = OrbinMetrics.THUMB_RADIUS.dp,
     contentScale: ContentScale = ContentScale.Crop,
+    showKindBadge: Boolean = true,
     renderer: MediaRenderer = LocalMediaRenderer.current,
 ) {
     val scheme = LocalScheme.current
@@ -89,7 +90,7 @@ fun MediaImage(
                     Box(Modifier.fillMaxSize().testTag(MediaTags.REQUEST)) {
                         renderer.Render(media, contentScale)
                     }
-                    KindBadge(media.kind, Modifier.align(Alignment.TopEnd))
+                    if (showKindBadge) KindBadge(media.kind, Modifier.align(Alignment.TopEnd))
                 }
             }
         }

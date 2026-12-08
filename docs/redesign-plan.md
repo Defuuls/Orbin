@@ -265,6 +265,15 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
 
 ### Phase 2: screens, one PR each, in this order
 1. **Feed** (Home and board feeds; card, compact and grid layouts)
+
+   | Row | State |
+   |---|---|
+   | Compact list, 64 dp thumb, 4 dp radius, row at least 80 | In this PR, behind the flag |
+   | Grid, 8 dp tile radius | In this PR, behind the flag |
+   | Card layout from the Phase 2 card spec (12 dp inset and gap, 16:9 media, layout sheet) | In this PR, behind the flag |
+   | Layout sheet rows Card, Compact, Grid, and Immersive | Immersive row records the request; the pager is step 4 |
+   | Sort tabs, pull to refresh, per-card "+N new", failure and empty states | In this PR, behind the flag |
+   | Flag default | Off. The existing feed stays on screen |
 2. **Thread** (nesting, swipes, jump button, new replies, quotes)
 3. **Media viewer** (pager, video, covers, save and share)
 4. **Immersive card scroll** (built on the Feed ViewModel and the media viewer's player)

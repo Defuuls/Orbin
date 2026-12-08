@@ -36,6 +36,7 @@ import com.orbin.feature.search.NextSearchScreen
 import com.orbin.feature.settings.NextSettingsScreen
 import com.orbin.feature.settings.sites.SitesScreen
 import com.orbin.feature.thread.NextThreadScreen
+import com.orbin.presentation.flags.DestinationFlags
 import com.orbin.uinext.components.LibrarySection
 import com.orbin.uinext.components.LocalOrbinNavigationAtSide
 import com.orbin.uinext.components.NextDestination
@@ -160,6 +161,17 @@ fun OrbinNavHost(
                 destination = NextDestination.FEED,
                 onDestination = onDestination,
             ) { sourceOpenThread ->
+                if (DestinationFlags.FEED) {
+                    FeedDestination(
+                        target = homeFeedTarget(),
+                        onOpenThread = sourceOpenThread,
+                        onPlay = { provider, board, thread, attachment ->
+                            navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
+                        },
+                        onChooseBoards = { navController.navigateToTab(Route.BoardGallery) },
+                    )
+                    return@SourceReaderRouteDestination
+                }
                 NextFeedWithSiteSwitcherScreen(
                     onOpenThread = sourceOpenThread,
                     onOpenThreadVideos = { provider, board, thread, _ ->
@@ -255,6 +267,17 @@ fun OrbinNavHost(
 
         composable<Route.Board> { backStackEntry ->
             val boardRoute = backStackEntry.toRoute<Route.Board>()
+            if (DestinationFlags.FEED) {
+                FeedDestination(
+                    target = boardFeedTarget(boardRoute.provider, boardRoute.board),
+                    onOpenThread = openThread,
+                    onPlay = { provider, board, thread, attachment ->
+                        navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
+                    },
+                    onChooseBoards = { navController.navigateToTab(Route.BoardGallery) },
+                )
+                return@composable
+            }
             val mediaScrollIndex by
                 backStackEntry.savedStateHandle
                     .getStateFlow(THREAD_MEDIA_SCROLL_INDEX_KEY, NO_THREAD_MEDIA_SCROLL_INDEX)
