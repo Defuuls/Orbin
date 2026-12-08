@@ -381,4 +381,5 @@ val SETTINGS_EXCLUDED_FIELDS =
         "syncDynamicColor",
         "accentTheme",
         "customColorArgb",
+        "feedLayoutBySurface",
     )
