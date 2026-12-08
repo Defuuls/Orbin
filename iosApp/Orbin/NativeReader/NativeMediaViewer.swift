@@ -190,8 +190,8 @@ struct NativeMediaViewer: View {
                 try? AVAudioSession.sharedInstance().setActive(true)
             }
             lockObservation = NativeUiPlayback.shared.observeCovered { covered in
-                coveredByLock = covered.boolValue
-                controls.suspended = covered.boolValue || scenePhase != .active
+                coveredByLock = covered
+                controls.suspended = covered || scenePhase != .active
             }
         }
         .onDisappear {
