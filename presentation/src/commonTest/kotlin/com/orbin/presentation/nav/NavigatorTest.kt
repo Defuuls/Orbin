@@ -20,6 +20,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
@@ -55,14 +56,18 @@ class NavigatorStackTest {
     fun systemBackPopsAndStopsAtTheRoot() =
         runOnMain {
             val nav = navigator()
+            assertFalse(nav.isBackEnabled)
             nav.push(Destination.Board(ProviderId("fourchan"), BoardId("g")))
+            assertTrue(nav.isBackEnabled)
             val input = DirectNavigationEventInput()
             nav.navigationEventDispatcher.addInput(input)
             input.backCompleted()
             advanceUntilIdle()
             assertEquals(listOf(Destination.Feed), nav.destinations())
+            assertFalse(nav.isBackEnabled)
             input.backCompleted()
             assertEquals(listOf(Destination.Feed), nav.destinations())
+            assertFalse(nav.isBackEnabled)
             nav.navigationEventDispatcher.removeInput(input)
         }
 
@@ -136,7 +141,7 @@ class NavigatorDeepLinkTest {
     fun removingASiteReplacesItWithTheError() =
         runOnMain {
             val registry = registry()
-            val nav = Navigator(registry)
+            val nav = Navigator(registry, SavedStateHandle())
             advanceUntilIdle()
             nav.open("site:example.org")
             registry.setSites(listOf(fourchanSite()))
@@ -144,6 +149,21 @@ class NavigatorDeepLinkTest {
             val top = assertIs<Destination.Unavailable>(nav.destinations().last())
             assertEquals(ProviderId("site:example.org"), top.providerId)
             assertTrue("Add it again" in top.uiError()!!.detail.text())
+        }
+
+    @Test
+    fun readdingARemovedSiteRestoresTheSuspendedEntry() =
+        runOnMain {
+            val registry = registry()
+            val nav = Navigator(registry, SavedStateHandle())
+            advanceUntilIdle()
+            val thread = nav.open("https://boards.4chan.org/g/thread/123")
+            registry.setSites(listOf(addedSite()))
+            advanceUntilIdle()
+            assertIs<Destination.Unavailable>(nav.destinations().last())
+            registry.setSites(listOf(fourchanSite(), addedSite()))
+            advanceUntilIdle()
+            assertEquals(thread, nav.destinations().last())
         }
 }
 
@@ -158,9 +178,14 @@ class NavigatorRestoreTest {
             nav.push(Destination.Board(ProviderId("fourchan"), BoardId("g")))
             val saved = handle.savedStateProvider().saveState()
             val encoded = saved.read { getString(NAVIGATOR_STATE_KEY) }
+            val empty = SavedStateHandle()
+            val ignored = Navigator(registry(), empty)
+            advanceUntilIdle()
+            assertEquals(listOf(Destination.Feed), ignored.destinations())
             val restored = Navigator(registry(), SavedStateHandle(mapOf(NAVIGATOR_STATE_KEY to encoded)))
             advanceUntilIdle()
             assertEquals(nav.destinations(), restored.destinations())
+            assertEquals(listOf(Destination.Feed), ignored.destinations())
             assertEquals(nav.entryIds(), restored.entryIds())
             assertNotSame(nav.backStack.value.last(), restored.backStack.value.last())
             val revived =
@@ -178,7 +203,21 @@ class NavigatorRestoreTest {
             advanceUntilIdle()
             assertEquals(listOf(Destination.Feed), nav.destinations())
         }
+
+    @Test
+    fun factoryRejectsADifferentClass() =
+        runOnMain {
+            val entry = navigator().push(Destination.Board(ProviderId("fourchan"), BoardId("g")))
+            val error =
+                assertFailsWith<IllegalStateException> {
+                    entry.viewModel<OtherViewModel>(viewModelFactory { ClearedViewModel() })
+                }
+            assertTrue(error.message!!.contains("ClearedViewModel"))
+            assertTrue(error.message!!.contains("OtherViewModel"))
+        }
 }
+
+private class OtherViewModel : ViewModel()
 
 private class ClearedViewModel : ViewModel() {
     var cleared = false
@@ -191,7 +230,7 @@ private class ClearedViewModel : ViewModel() {
 
 private fun registry() = FakeSiteRegistry(listOf(fourchanSite(), addedSite()))
 
-private fun navigator() = Navigator(registry())
+private fun navigator(handle: SavedStateHandle = SavedStateHandle()) = Navigator(registry(), handle)
 
 private fun threadKey() = ThreadKey(ProviderId("fourchan"), BoardId("g"), ThreadId(7))
 

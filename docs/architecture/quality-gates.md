@@ -36,8 +36,9 @@ tests and Android lint. The cheap structural checks fail before Gradle work begi
   implementation.
 - `ui-next` stays presentation-only and cannot depend on features, repositories, networking or
   providers.
-- `:presentation` depends only on domain and shared core (including `provider:api`). It must not
-  import Compose UI or a data, repository or engine implementation.
+- `:presentation` depends only on `:domain`, `:core:model`, `:core:common` and `:provider:api`.
+  It must not depend on `:core:network` (it never opens a connection) or import Compose UI, data,
+  repository, engine, `core.ui`, `uinext`, `uisync`, `core.designsystem`, `feature.*` or `core.reader`.
 - `:ui`, once it exists, must not depend on data, storage, network or `provider:*`, and must not
   import repositories or provider types. It reaches those through `:presentation`.
 

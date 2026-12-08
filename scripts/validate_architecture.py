@@ -103,15 +103,25 @@ DATA_IMPLEMENTATION_PREFIXES = (
     "com.orbin.provider.testing.",
 )
 
-# :presentation may depend on domain and the shared core, including the provider SPI.
+# :presentation may depend on domain and the shared model/common core, including the provider SPI.
+# :core:network is not allowed: presentation never opens a connection. :core:reader and the UI
+# modules are not allowed either; those are reached from :ui later, not from ViewModels.
 PRESENTATION_ALLOWED_DEPS = {
     ":domain",
     ":core:model",
     ":core:common",
-    ":core:reader",
-    ":core:network",
     ":provider:api",
 }
+
+# Source imports presentation must not take, even when the Gradle edge is already forbidden.
+PRESENTATION_UI_IMPORTS = (
+    "com.orbin.core.ui.",
+    "com.orbin.uinext.",
+    "com.orbin.uisync.",
+    "com.orbin.core.designsystem.",
+    "com.orbin.feature.",
+    "com.orbin.core.reader.",
+)
 
 # A future :ui may depend on :presentation, not on data, repositories or engines.
 UI_FORBIDDEN_IMPORTS = DATA_IMPLEMENTATION_PREFIXES + ("com.orbin.domain.repository.", "com.orbin.provider.")
@@ -132,6 +142,8 @@ def check_presentation(
             fail(errors, f"{path} imports Compose UI, which {module} must not: import {imported}")
         if imported.startswith(DATA_IMPLEMENTATION_PREFIXES):
             fail(errors, f"{path} imports a data or repository implementation: import {imported}")
+        if imported.startswith(PRESENTATION_UI_IMPORTS):
+            fail(errors, f"{path} imports a UI or feature package, which {module} must not: import {imported}")
 
 
 def check_ui_module(

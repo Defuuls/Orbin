@@ -21,6 +21,8 @@ on:
     paths: &xcode-27-paths
       - '.github/workflows/ios-xcode-27.yml'
       - 'scripts/boot_ios_simulator.py'
+      # Presentation-only PRs still run this job's simulator tests.
+      - 'presentation/**'
   pull_request:
     paths: *xcode-27-paths
   workflow_dispatch:

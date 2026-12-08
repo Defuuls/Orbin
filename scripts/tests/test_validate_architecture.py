@@ -50,6 +50,38 @@ class ValidateArchitectureTest(unittest.TestCase):
         self.assertTrue(any(":data" in error for error in errors))
         self.assertTrue(any(":core:data" in error for error in errors))
 
+    def test_presentation_ui_feature_and_reader_imports_fail(self) -> None:
+        cases = (
+            "com.orbin.core.ui.theme.Theme",
+            "com.orbin.uinext.screens.Feed",
+            "com.orbin.uisync.Home",
+            "com.orbin.core.designsystem.theme.Shape",
+            "com.orbin.feature.home.HomeViewModel",
+            "com.orbin.core.reader.FeedRows",
+        )
+        for imported in cases:
+            with self.subTest(imported=imported):
+                errors: list[str] = []
+                validate_architecture.check_presentation(
+                    ":presentation",
+                    {":domain"},
+                    [("presentation/src/Screen.kt", imported)],
+                    errors,
+                )
+                self.assertTrue(errors, imported)
+                self.assertIn(imported, errors[0])
+
+    def test_presentation_core_network_dependency_fails(self) -> None:
+        errors: list[str] = []
+        validate_architecture.check_presentation(
+            ":presentation",
+            {":domain", ":core:network"},
+            [("presentation/src/Screen.kt", "com.orbin.network.NetworkConfig")],
+            errors,
+        )
+        self.assertTrue(any(":core:network" in error for error in errors))
+        self.assertTrue(any("com.orbin.network.NetworkConfig" in error for error in errors))
+
     def test_presentation_domain_import_passes(self) -> None:
         errors: list[str] = []
         validate_architecture.check_presentation(

@@ -38,7 +38,7 @@ private val navigatorJson = Json { ignoreUnknownKeys = true }
  */
 class Navigator(
     private val sites: ProviderRegistry,
-    private val savedState: SavedStateHandle = SavedStateHandle(),
+    private val savedState: SavedStateHandle,
 ) : ViewModel(),
     NavigationEventDispatcherOwner {
     private val entries = mutableListOf<BackStackEntry>()
@@ -47,6 +47,10 @@ class Navigator(
 
     /** Entries from the root to the top. */
     val backStack: StateFlow<List<BackStackEntry>> = backStackState.asStateFlow()
+
+    /** False on the root, so system back is not offered when there is nowhere to go. */
+    val isBackEnabled: Boolean
+        get() = backHandler.isBackEnabled
 
     override val navigationEventDispatcher: NavigationEventDispatcher = NavigationEventDispatcher()
 
@@ -117,12 +121,20 @@ class Navigator(
     private fun reconcile(listed: List<ImageBoardProvider>) {
         val ids = listed.map { it.metadata.id }.toSet()
         var changed = false
-        entries.forEachIndexed { index, entry ->
-            val id = entry.destination.referencedSite() ?: return@forEachIndexed
-            if (id !in ids) {
-                entry.clearModels()
-                entries[index] = BackStackEntry(entry.id, Destination.Unavailable(id))
-                changed = true
+        for (entry in entries) {
+            when (val destination = entry.destination) {
+                is Destination.Unavailable ->
+                    if (destination.providerId in ids) {
+                        entry.revive()
+                        changed = true
+                    }
+                else -> {
+                    val id = destination.referencedSite() ?: continue
+                    if (id !in ids) {
+                        entry.suspendMissing(id)
+                        changed = true
+                    }
+                }
             }
         }
         if (changed) publish()
@@ -137,13 +149,13 @@ class Navigator(
     private fun restore() {
         val saved = savedState.get<String>(NAVIGATOR_STATE_KEY)?.let(::decode) ?: return
         nextId = maxOf(saved.nextId, (saved.entries.maxOfOrNull { it.id } ?: 0L) + 1L)
-        saved.entries.forEach { entries += BackStackEntry(it.id, it.destination) }
+        saved.entries.forEach { entries += BackStackEntry(it.id, it.destination, it.suspended) }
     }
 
     private fun snapshot(): SavedNavigator =
         SavedNavigator(
             nextId = nextId,
-            entries = entries.map { SavedEntry(it.id, it.destination) },
+            entries = entries.map { SavedEntry(it.id, it.destination, it.suspended) },
         )
 
     private fun decode(raw: String): SavedNavigator? =
@@ -172,4 +184,5 @@ private data class SavedNavigator(
 private data class SavedEntry(
     val id: Long,
     val destination: Destination,
+    val suspended: Destination? = null,
 )
