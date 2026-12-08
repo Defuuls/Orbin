@@ -55,6 +55,8 @@ import com.orbin.presentation.thread.ThreadIntent
 import com.orbin.presentation.thread.ThreadMedia
 import com.orbin.presentation.thread.ThreadMediaKind
 import com.orbin.presentation.thread.ThreadPost
+import com.orbin.ui.chrome.OrbinIconButton
+import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaKind
 import com.orbin.ui.media.MediaVisual
@@ -74,6 +76,8 @@ import com.orbin.ui.resources.thread_watch
 import com.orbin.ui.resources.ui_new
 import com.orbin.ui.resources.ui_new_reply
 import com.orbin.ui.resources.ui_op
+import com.orbin.ui.text.isolateLtr
+import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.TextRoles
@@ -364,12 +368,12 @@ private fun ActionRow(
                 } else {
                     label
                 }
-            ThreadIconButton(
+            OrbinIconButton(
                 icon = iconFor(action),
                 label = shown,
-                tint = ink,
                 onClick = { onIntent(intentFor(post, action)) },
                 modifier = Modifier.testTag(ThreadTags.action(post.id, action.name)),
+                tint = ink,
             )
         }
     }
@@ -377,15 +381,15 @@ private fun ActionRow(
 
 private fun iconFor(action: ThreadAction) =
     when (action) {
-        ThreadAction.Watch -> ThreadIcons.Watch
-        ThreadAction.Save -> ThreadIcons.Save
-        ThreadAction.Hide -> ThreadIcons.EyeOff
-        ThreadAction.Collapse -> ThreadIcons.Collapse
-        ThreadAction.Share -> ThreadIcons.Share
-        ThreadAction.OpenMedia -> ThreadIcons.Image
-        ThreadAction.CopyLink -> ThreadIcons.Copy
-        ThreadAction.CopyText -> ThreadIcons.Copy
-        ThreadAction.OpenBrowser -> ThreadIcons.OpenExternal
+        ThreadAction.Watch -> OrbinIcons.Watch
+        ThreadAction.Save -> OrbinIcons.Save
+        ThreadAction.Hide -> OrbinIcons.EyeOff
+        ThreadAction.Collapse -> OrbinIcons.Collapse
+        ThreadAction.Share -> OrbinIcons.Share
+        ThreadAction.OpenMedia -> OrbinIcons.Image
+        ThreadAction.CopyLink -> OrbinIcons.Copy
+        ThreadAction.CopyText -> OrbinIcons.Copy
+        ThreadAction.OpenBrowser -> OrbinIcons.OpenExternal
     }
 
 @Composable

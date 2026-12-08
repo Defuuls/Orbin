@@ -3,9 +3,7 @@ package com.orbin.ui.thread
 object ThreadTags {
     const val BACK = "thread-back"
     const val REFRESH = "thread-refresh"
-    const val JUMP_NEXT = "thread-jump-next"
     const val JUMP_PREVIOUS = "thread-jump-previous"
-    const val NEW_COUNT = "thread-new-count"
     const val SEARCH = "thread-search"
     const val SELECT = "thread-select"
     const val MORE = "thread-more"

@@ -274,7 +274,7 @@ class ThreadRtlScreenshotTest {
         val edge = composeRule.onNodeWithTag(ThreadTags.fresh(2)).getUnclippedBoundsInRoot()
         assertTrue(rail.left > root.right / 2, "the rail belongs on the right: $rail in $root")
         assertTrue(edge.left > root.right / 2, "the new-reply edge belongs on the right: $edge in $root")
-        assertUserText("A long thread title", count = 2, substring = true)
+        assertSubjectUsesContentDirection()
         assertUserText("op", count = 1)
         assertUserText(HEBREW_AUTHOR, count = 1)
         assertUserText(ARABIC_AUTHOR, count = 1)
@@ -293,6 +293,18 @@ class ThreadRtlScreenshotTest {
         val search = layouts(composeRule.onNodeWithTag(ThreadTags.SEARCH)).single().layoutInput.style
         assertEquals(TextDirection.Content, search.textDirection)
         assertEquals(TextAlign.Start, search.textAlign)
+    }
+
+    private fun assertSubjectUsesContentDirection() {
+        val nodes = composeRule.onAllNodesWithText("A long thread title", substring = true)
+        nodes.assertCountEquals(2)
+        val content =
+            (0 until 2).count { index ->
+                layouts(nodes[index])
+                    .single()
+                    .layoutInput.style.textDirection == TextDirection.Content
+            }
+        assertEquals(1, content)
     }
 
     private fun assertUserText(

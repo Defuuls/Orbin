@@ -27,6 +27,10 @@ import com.orbin.presentation.thread.ThreadStyle
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.thread_quote
 import com.orbin.ui.resources.thread_quote_dead
+import com.orbin.ui.text.appendLtrIsolated
+import com.orbin.ui.text.isolateEmbeds
+import com.orbin.ui.text.isolateLtr
+import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
@@ -110,13 +114,11 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendRun(
         is ThreadRun.Words -> appendWords(post, run, ink, onIntent)
         is ThreadRun.Quote -> appendQuote(run, ink.accent, ink.muted, onIntent)
         is ThreadRun.Web ->
-            isolateLtr {
-                withLink(
-                    LinkAnnotation.Clickable("web-${run.url}", TextLinkStyles(SpanStyle(color = cyan))) {
-                        onIntent(ThreadIntent.OpenLink(run.url))
-                    },
-                ) { append(run.label) }
-            }
+            withLink(
+                LinkAnnotation.Clickable("web-${run.url}", TextLinkStyles(SpanStyle(color = cyan))) {
+                    onIntent(ThreadIntent.OpenLink(run.url))
+                },
+            ) { appendLtrIsolated(run.label) }
     }
 }
 
@@ -143,7 +145,7 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendWords(
             },
         ) { append("\u25CF\u25CF\u25CF") }
     } else {
-        withStyle(SpanStyle(color = color, fontWeight = weight)) { append(shown) }
+        withStyle(SpanStyle(color = color, fontWeight = weight)) { append(shown.isolateEmbeds()) }
     }
 }
 
@@ -154,16 +156,14 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendQuote(
     onIntent: (ThreadIntent) -> Unit,
 ) {
     if (!run.reachable) {
-        isolateLtr { withStyle(SpanStyle(color = muted)) { append(run.label) } }
+        withStyle(SpanStyle(color = muted)) { appendLtrIsolated(run.label) }
         return
     }
-    isolateLtr {
-        withLink(
-            LinkAnnotation.Clickable("quote-${run.postId}", TextLinkStyles(SpanStyle(color = accent))) {
-                onIntent(ThreadIntent.JumpTo(run.postId))
-            },
-        ) { append(run.label) }
-    }
+    withLink(
+        LinkAnnotation.Clickable("quote-${run.postId}", TextLinkStyles(SpanStyle(color = accent))) {
+            onIntent(ThreadIntent.JumpTo(run.postId))
+        },
+    ) { appendLtrIsolated(run.label) }
 }
 
 @Composable

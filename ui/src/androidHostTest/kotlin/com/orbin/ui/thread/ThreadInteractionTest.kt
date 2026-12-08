@@ -5,10 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -27,6 +29,7 @@ import com.orbin.presentation.thread.ThreadMediaKind
 import com.orbin.presentation.thread.ThreadPost
 import com.orbin.presentation.thread.ThreadRun
 import com.orbin.presentation.thread.ThreadStyle
+import com.orbin.ui.chrome.NewCountTags
 import com.orbin.ui.media.MediaTags
 import com.orbin.ui.theme.OrbinTheme
 import org.junit.Rule
@@ -58,7 +61,7 @@ class ThreadInteractionTest {
         composeRule.onNodeWithTag(ThreadTags.fresh(2)).assertWidthIsEqualTo(2.dp)
         composeRule.onNodeWithTag(ThreadTags.quote(2, 1)).performClick()
         composeRule
-            .onNodeWithTag(ThreadTags.JUMP_NEXT)
+            .onNodeWithTag(NewCountTags.PILL)
             .assertHeightIsAtLeast(48.dp)
             .assertWidthIsAtLeast(48.dp)
             .performClick()
@@ -97,8 +100,10 @@ class ThreadInteractionTest {
                 )
             }
         }
-        composeRule.onNodeWithTag(MediaTags.REQUEST, useUnmergedTree = true).assertDoesNotExist()
-        composeRule.onNodeWithTag(MediaTags.SPOILER, useUnmergedTree = true).performTouchInput { click() }
+        val thumb = composeRule.onNodeWithTag(ThreadTags.media(2, 1))
+        thumb.assertExists()
+        composeRule.onAllNodesWithTag(MediaTags.REQUEST, useUnmergedTree = true).assertCountEquals(0)
+        thumb.performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(MediaTags.REQUEST, useUnmergedTree = true).assertExists()
     }
@@ -126,8 +131,7 @@ class ThreadInteractionTest {
             }
         }
         composeRule.onNodeWithText("0 new").assertDoesNotExist()
-        composeRule.onNodeWithTag(ThreadTags.JUMP_NEXT).assertDoesNotExist()
-        composeRule.onNodeWithTag(ThreadTags.NEW_COUNT).assertDoesNotExist()
+        composeRule.onNodeWithTag(NewCountTags.PILL).assertDoesNotExist()
         composeRule.onNodeWithTag(ThreadTags.JUMP_PREVIOUS).assertExists()
     }
 
@@ -143,7 +147,7 @@ class ThreadInteractionTest {
 
     private fun readNewCount(): String =
         composeRule
-            .onNodeWithTag(ThreadTags.NEW_COUNT)
+            .onNodeWithTag(NewCountTags.PILL)
             .fetchSemanticsNode()
             .config[SemanticsProperties.ContentDescription]
             .single()
