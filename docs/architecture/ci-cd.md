@@ -22,7 +22,16 @@ Runs are cancelled when superseded on the same ref (`concurrency`).
 
 ### `ios.yml` — on push to `main` and PRs touching shared/iOS modules
 Builds and tests the shared KMP modules and Xcode project on macOS (`Xcode 16.4`) for the iOS
-simulator without requiring signing secrets.
+simulator without requiring signing secrets. The Release archive job in this workflow also
+runs on those same pull requests and `main` pushes.
+
+### `ios-xcode-27.yml` — nightly on `main`, on demand, and on `v*` release tags
+Builds and tests the iOS app on the simulator with Xcode 27 and the iOS 27 SDK. The schedule
+is `23 7 * * *` (07:23 UTC every day); the job continues only when that scheduled ref is
+`main`. The same workflow also runs from `workflow_dispatch` and when a `v*` tag is pushed,
+the same tag filter as `release.yml`. It does not run on pull requests or on pushes to
+branches, so the required iOS checks stay the simulator job and the Release archive in
+`ios.yml`.
 
 ### `instrumentation.yml` — on every push to `main` and every PR
 Boots API 31 and API 35 emulators (KVM on the GitHub runner) and runs `connectedDebugAndroidTest` for the
