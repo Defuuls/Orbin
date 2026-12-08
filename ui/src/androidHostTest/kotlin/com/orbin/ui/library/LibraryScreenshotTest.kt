@@ -146,7 +146,7 @@ class LibraryScreenshotTest {
 
     @Test fun overflowAmoled() = capture("overflow_amoled", AppearancePreference.Amoled, openOverflow = true)
 
-    @Test fun rtlDark() = capture("rtl_dark", AppearancePreference.Dark, rtl = true)
+    @Test fun rtlDark() = capture("rtl_dark", AppearancePreference.Dark, rtl = true, state = content(bidiPage()))
 
     @Test fun rtlLight() = capture("rtl_light", AppearancePreference.Light, rtl = true)
 
@@ -247,6 +247,21 @@ private fun downloadsPage(): LibraryPage =
                     height = 3,
                     kind = LibraryMediaKind.STILL,
                     imageKey = null,
+                ),
+            ),
+    )
+
+private fun bidiPage(): LibraryPage =
+    samplePage().copy(
+        threads =
+            listOf(
+                watchedFixture.copy(id = "site/g/3", title = "Sunset on the roof", unread = 0),
+                watchedFixture.copy(id = "site/a/8", title = "غروب على السطح", site = "مثال", unread = 0),
+                watchedFixture.copy(
+                    id = "site/h/9",
+                    title = "דיון https://example.com/a >>42",
+                    site = "דנה",
+                    unread = 1,
                 ),
             ),
     )

@@ -25,6 +25,8 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,7 +64,38 @@ import org.jetbrains.compose.resources.stringResource
 internal data class MetaPiece(
     val text: String,
     val time: Boolean = false,
+    val content: Boolean = false,
 )
+
+// TODO(follow-up): delete and call TextStyle.userText() from shared chrome.
+private fun TextStyle.userText(): TextStyle = copy(textDirection = TextDirection.Content, textAlign = TextAlign.Start)
+
+// TODO(follow-up): delete and call String.isolateLtr() from shared chrome.
+private fun String.isolateLtr(): String = if (isEmpty()) this else "$LTR_ISOLATE_START$this$LTR_ISOLATE_END"
+
+// TODO(follow-up): delete and use the shared AnnotatedString LTR-isolate builder.
+private fun String.isolateEmbeds(): String {
+    if (isEmpty()) return this
+    val ranges =
+        EMBEDDED_LTR
+            .findAll(this)
+            .map { it.range }
+            .sortedBy { it.first }
+            .fold(mutableListOf<IntRange>()) { kept, range ->
+                if (kept.isEmpty() || range.first > kept.last().last) kept += range
+                kept
+            }
+    if (ranges.isEmpty()) return this
+    val out = StringBuilder()
+    var cursor = 0
+    for (range in ranges) {
+        out.append(substring(cursor, range.first))
+        out.append(substring(range.first, range.last + 1).isolateLtr())
+        cursor = range.last + 1
+    }
+    out.append(substring(cursor))
+    return out.toString()
+}
 
 @Composable
 internal fun LibraryThreadRow(
@@ -119,9 +152,12 @@ internal fun LibraryThreadRow(
             verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
         ) {
             BasicText(
-                text = row.title,
+                text = row.title.isolateEmbeds(),
                 modifier = Modifier.fillMaxWidth(),
-                style = LocalTextRoles.current.title.copy(color = scheme.text),
+                style =
+                    LocalTextRoles.current.title
+                        .copy(color = scheme.text)
+                        .userText(),
             )
             LibraryMeta(pieces = pieces, modifier = Modifier.fillMaxWidth())
             Row(
@@ -156,7 +192,13 @@ internal fun LibraryTransferRow(
         horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.INSET.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
-            BasicText(text = row.fileName, style = LocalTextRoles.current.title.copy(color = scheme.text))
+            BasicText(
+                text = row.fileName.isolateEmbeds(),
+                style =
+                    LocalTextRoles.current.title
+                        .copy(color = scheme.text)
+                        .userText(),
+            )
             BasicText(text = transferDetail(row), style = LocalTextRoles.current.figures.copy(color = scheme.muted))
         }
         if (row.status == LibraryTransferStatus.FAILED) {
@@ -177,7 +219,7 @@ internal fun LibraryFileRow(
     val open = stringResource(Res.string.library_open)
     val remove = stringResource(Res.string.library_remove_from_library)
     val sealed = row.covered && !revealed
-    val time = LocalLibraryTime.current.format(row.timeMillis)
+    val time = LocalLibraryTime.current.format(row.timeMillis).isolateLtr()
     Row(
         Modifier
             .testTag(LibraryTags.file(row.id))
@@ -220,7 +262,13 @@ internal fun LibraryFileRow(
             cornerRadius = OrbinMetrics.LIST_THUMB_RADIUS.dp,
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
-            BasicText(text = row.fileName, style = LocalTextRoles.current.title.copy(color = scheme.text))
+            BasicText(
+                text = row.fileName.isolateEmbeds(),
+                style =
+                    LocalTextRoles.current.title
+                        .copy(color = scheme.text)
+                        .userText(),
+            )
             BasicText(
                 text = time,
                 modifier = Modifier.testTag(LibraryTags.TIME),
@@ -241,14 +289,15 @@ internal fun LibraryMeta(
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    val style = LocalTextRoles.current.figures.copy(color = LocalScheme.current.muted)
+    val figures = LocalTextRoles.current.figures.copy(color = LocalScheme.current.muted)
     val dot = stringResource(Res.string.ui_meta_dot)
     FlowRow(modifier) {
         pieces.forEachIndexed { index, piece ->
+            val pieceStyle = if (piece.content) figures.userText() else figures
             BasicText(
                 text = if (index == 0) piece.text else dot + piece.text,
                 modifier = if (piece.time) Modifier.testTag(LibraryTags.TIME) else Modifier,
-                style = style,
+                style = pieceStyle,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Clip,
@@ -302,7 +351,7 @@ private fun threadSpoken(row: LibraryThreadRow): String {
         } else {
             ""
         }
-    val time = LocalLibraryTime.current.format(row.timeMillis)
+    val time = LocalLibraryTime.current.format(row.timeMillis).isolateLtr()
     return listOf(row.title, row.site, "/${row.boardId}/", time, unread).filter { it.isNotBlank() }.joinToString(dot)
 }
 
@@ -310,9 +359,9 @@ private fun threadSpoken(row: LibraryThreadRow): String {
 private fun threadPieces(row: LibraryThreadRow): List<MetaPiece> {
     val time = LocalLibraryTime.current.format(row.timeMillis)
     return buildList {
-        if (row.site.isNotBlank()) add(MetaPiece(row.site))
+        if (row.site.isNotBlank()) add(MetaPiece(row.site.isolateEmbeds(), content = true))
         add(MetaPiece("/${row.boardId}/"))
-        if (time.isNotBlank()) add(MetaPiece(time, time = true))
+        if (time.isNotBlank()) add(MetaPiece(time.isolateLtr(), time = true))
         availabilityLabel(row.availability)?.let { add(MetaPiece(it)) }
     }
 }
@@ -339,7 +388,7 @@ private fun transferLabel(status: LibraryTransferStatus): String =
 private fun transferDetail(row: LibraryTransferRow): String {
     val label = transferLabel(row.status)
     val percent = row.progress?.let { (it * PERCENT).toInt().coerceIn(0, PERCENT) }
-    return if (percent == null) label else "$label $percent%"
+    return if (percent == null) label else "$label ${"$percent%".isolateLtr()}"
 }
 
 @Composable
@@ -363,3 +412,6 @@ private fun LibraryMediaKind.toMediaKind(): MediaKind =
     }
 
 private const val PERCENT = 100
+private const val LTR_ISOLATE_START = "\u2066"
+private const val LTR_ISOLATE_END = "\u2069"
+private val EMBEDDED_LTR = Regex("""https?://\S+|>>>?/[A-Za-z0-9]+/\d+|>>\d+""")

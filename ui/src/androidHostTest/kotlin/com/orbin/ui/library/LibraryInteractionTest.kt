@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -20,6 +21,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -119,8 +124,7 @@ class LibraryInteractionTest {
         assertTrue(times.fetchSemanticsNodes().isNotEmpty())
         times.fetchSemanticsNodes().forEach { node ->
             val text = node.config[SemanticsProperties.Text].joinToString { it.text }
-            assertTrue(text.contains("2023-11-14"))
-            assertTrue(text.contains("17:13"))
+            assertTrue(text.contains("\u20662023-11-14 17:13\u2069"))
             assertTrue(!text.contains('\n'))
         }
         val count = times.fetchSemanticsNodes().size
@@ -228,10 +232,66 @@ class LibraryInteractionTest {
     }
 
     @Test
+    fun rtlContentKeepsItsOwnDirection() {
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalLibraryTime provides pinnedLibraryTime(),
+                LocalLayoutDirection provides LayoutDirection.Rtl,
+            ) {
+                OrbinTheme {
+                    LibraryScreen(state = ScreenState.Content(bidiPage()), onIntent = {})
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        assertUserText("Sunset on the roof")
+        assertUserText("غروب على السطح")
+        assertUserText("דיון")
+        assertUserText("مثال")
+        assertUserText("דנה")
+        val hebrew = textOf("דיון")
+        assertTrue(hebrew.contains("\u2066https://example.com/a\u2069"))
+        assertTrue(hebrew.contains("\u2066>>42\u2069"))
+        assertTrue(!hebrew.startsWith("\u2066"))
+        val times = composeRule.onAllNodesWithTag(LibraryTags.TIME, useUnmergedTree = true)
+        assertTrue(times.fetchSemanticsNodes().isNotEmpty())
+        times.fetchSemanticsNodes().forEach { node ->
+            val text = node.config[SemanticsProperties.Text].joinToString { it.text }
+            assertTrue(text.contains("\u20662023-11-14 17:13\u2069"))
+        }
+        val tab = layoutOf("Watched").layoutInput.style
+        assertTrue(tab.textDirection != TextDirection.Content)
+    }
+
+    @Test
     fun newRepliesAreVisible() {
         show(watchedPage()) {}
         composeRule.onNodeWithText("NEW").assertIsDisplayed()
     }
+
+    private fun assertUserText(sample: String) {
+        val style = layoutOf(sample).layoutInput.style
+        assertEquals(TextDirection.Content, style.textDirection)
+        assertEquals(TextAlign.Start, style.textAlign)
+    }
+
+    private fun layoutOf(sample: String): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        val node =
+            composeRule
+                .onNodeWithText(sample, substring = true, useUnmergedTree = true)
+                .fetchSemanticsNode()
+        val action = node.config[SemanticsActions.GetTextLayoutResult]
+        check(action.action?.invoke(results) == true)
+        return results.single()
+    }
+
+    private fun textOf(sample: String): String =
+        composeRule
+            .onNodeWithText(sample, substring = true, useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.Text]
+            .joinToString { it.text }
 
     private fun show(
         page: LibraryPage,
@@ -266,6 +326,36 @@ private fun pinnedLibraryTime(): LibraryTime =
                 override fun now(): kotlin.time.Instant = kotlin.time.Instant.fromEpochMilliseconds(TIME)
             },
         zone = TimeZone.of("America/New_York"),
+    )
+
+private fun bidiPage(): LibraryPage =
+    watchedPage().copy(
+        threads =
+            listOf(
+                thread(id = "site/g/3", title = "Sunset on the roof", site = "Example", unread = 0),
+                thread(id = "site/a/8", title = "غروب على السطح", site = "مثال", unread = 0),
+                thread(id = "site/h/9", title = "דיון https://example.com/a >>42", site = "דנה", unread = 1),
+            ),
+    )
+
+private fun thread(
+    id: String,
+    title: String,
+    site: String,
+    unread: Int,
+): LibraryThreadRow =
+    LibraryThreadRow(
+        id = id,
+        providerId = "site",
+        boardId = "g",
+        threadId = 1,
+        title = title,
+        site = site,
+        timeMillis = TIME,
+        unread = unread,
+        availability = LibraryAvailability.LIVE,
+        watched = true,
+        saved = true,
     )
 
 private fun watchedPage(): LibraryPage =
