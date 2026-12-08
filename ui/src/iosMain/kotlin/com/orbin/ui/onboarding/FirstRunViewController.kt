@@ -1,4 +1,4 @@
-package com.orbin.ui.firstrun
+package com.orbin.ui.onboarding
 
 import androidx.compose.ui.window.ComposeUIViewController
 import com.orbin.presentation.firstrun.FirstRunViewModel

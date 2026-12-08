@@ -1,4 +1,4 @@
-package com.orbin.ui.firstrun
+package com.orbin.ui.onboarding
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets

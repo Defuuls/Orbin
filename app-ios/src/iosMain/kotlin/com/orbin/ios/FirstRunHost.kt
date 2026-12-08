@@ -3,7 +3,7 @@ package com.orbin.ios
 import com.orbin.presentation.firstrun.FirstRunViewModel
 import com.orbin.presentation.firstrun.readerNeedsFirstRun
 import com.orbin.presentation.flags.ScreenFlags
-import com.orbin.ui.firstrun.makeFirstRunController
+import com.orbin.ui.onboarding.makeFirstRunController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

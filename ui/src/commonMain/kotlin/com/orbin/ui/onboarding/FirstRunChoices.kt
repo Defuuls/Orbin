@@ -1,4 +1,4 @@
-package com.orbin.ui.firstrun
+package com.orbin.ui.onboarding
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,7 +18,6 @@ import com.orbin.presentation.firstrun.FirstRunSheet
 import com.orbin.presentation.firstrun.FirstRunTheme
 import com.orbin.ui.chrome.OrbinSheet
 import com.orbin.ui.chrome.OrbinSheetRow
-import com.orbin.ui.onboarding.OnboardingSwitchRow
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.first_run_history
 import com.orbin.ui.resources.first_run_section_privacy

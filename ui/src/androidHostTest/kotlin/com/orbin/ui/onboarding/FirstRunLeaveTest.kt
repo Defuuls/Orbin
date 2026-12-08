@@ -1,4 +1,4 @@
-package com.orbin.ui.firstrun
+package com.orbin.ui.onboarding
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.orbin.core.common.result.OrbinResult

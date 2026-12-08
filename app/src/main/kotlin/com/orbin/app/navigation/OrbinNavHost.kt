@@ -46,7 +46,7 @@ import com.orbin.feature.settings.sites.SitesScreen
 import com.orbin.feature.thread.NextThreadScreen
 import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.provider.api.ProviderRegistry
-import com.orbin.ui.firstrun.FirstRunBound
+import com.orbin.ui.onboarding.FirstRunBound
 import com.orbin.uinext.components.LibrarySection
 import com.orbin.uinext.components.LocalOrbinNavigationAtSide
 import com.orbin.uinext.components.NextDestination
