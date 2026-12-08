@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -77,6 +78,7 @@ object CatalogTags {
     const val REFRESH = "catalog-refresh"
     const val SEARCH = "catalog-search"
     const val QUERY = "catalog-query"
+    const val FIELD = "catalog-field"
     const val STAR = "catalog-star"
     const val MORE = "catalog-more"
     const val SORT = "catalog-sort"
@@ -339,19 +341,22 @@ private fun CatalogSearch(
                 .padding(horizontal = CatalogMetrics.headerPadding.dp, vertical = CatalogMetrics.badgeInset.dp)
                 .heightIn(min = CatalogMetrics.field.dp)
                 .touchTarget()
+                .testTag(CatalogTags.FIELD)
                 .clip(RoundedCornerShape(percent = 50))
                 .background(scheme.raised)
                 .padding(horizontal = CatalogMetrics.headerPadding.dp),
         decorator =
             TextFieldDecorator { inner ->
-                Box(
-                    Modifier.fillMaxWidth().testTag(CatalogTags.QUERY),
-                    propagateMinConstraints = true,
-                ) {
-                    if (query.isEmpty()) {
-                        BasicText(label, style = LocalTextRoles.current.body.copy(color = scheme.muted))
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                    Box(
+                        Modifier.fillMaxWidth().wrapContentHeight().testTag(CatalogTags.QUERY),
+                        propagateMinConstraints = true,
+                    ) {
+                        if (query.isEmpty()) {
+                            BasicText(label, style = LocalTextRoles.current.body.copy(color = scheme.muted))
+                        }
+                        inner()
                     }
-                    inner()
                 }
             },
     )

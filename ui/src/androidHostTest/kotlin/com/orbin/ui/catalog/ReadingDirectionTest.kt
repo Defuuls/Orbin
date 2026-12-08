@@ -99,6 +99,7 @@ class ReadingDirectionTest {
             queryBounds.left +
                 with(composeRule.density) { layout("Zebra").getBoundingBox(0).left.toDp() }
         assertEquals(field.left.value, glyphLeft.value, 0.5f)
+        assertVerticallyCentered("Zebra", CatalogTags.FIELD)
     }
 
     @Test
@@ -174,6 +175,24 @@ class ReadingDirectionTest {
             queryBounds.left +
                 with(composeRule.density) { layout("Zebra").getBoundingBox(0).left.toDp() }
         assertEquals(field.left.value, glyphLeft.value, 0.5f)
+        assertVerticallyCentered("Zebra", BoardTags.SEARCH)
+    }
+
+    private fun assertVerticallyCentered(
+        label: String,
+        fieldTag: String,
+    ) {
+        val field = composeRule.onNodeWithTag(fieldTag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val text =
+            composeRule
+                .onNodeWithText(
+                    label,
+                    substring = true,
+                    useUnmergedTree = true,
+                ).getUnclippedBoundsInRoot()
+        val fieldMid = (field.top + field.bottom) / 2
+        val textMid = (text.top + text.bottom) / 2
+        assertEquals(fieldMid.value, textMid.value, 1f, label)
     }
 
     private fun assertEdge(
