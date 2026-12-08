@@ -8,5 +8,6 @@ class LibraryFlagTest {
     @Test
     fun theSharedLibraryScreenStaysOff() {
         assertFalse(ScreenFlags.LIBRARY)
+        assertFalse(libraryScreenEnabled())
     }
 }

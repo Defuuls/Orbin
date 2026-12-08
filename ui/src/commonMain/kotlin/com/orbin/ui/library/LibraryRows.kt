@@ -23,8 +23,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.library.LibraryAvailability
@@ -53,7 +51,7 @@ import com.orbin.ui.resources.library_remove_from_library
 import com.orbin.ui.resources.library_retry
 import com.orbin.ui.resources.library_running
 import com.orbin.ui.text.OrbinUserText
-import com.orbin.ui.text.appendLtrIsolated
+import com.orbin.ui.text.isolateEmbeds
 import com.orbin.ui.text.isolateLtr
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
@@ -61,52 +59,6 @@ import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-
-internal fun userParagraph(value: String): AnnotatedString =
-    buildAnnotatedString {
-        var cursor = 0
-        EMBEDDED_LTR.findAll(value).forEach { match ->
-            val raw = match.value
-            val kept = raw.withoutTrailingPunctuation()
-            append(value.substring(cursor, match.range.first))
-            if (kept.isNotEmpty()) appendLtrIsolated(kept)
-            append(raw.substring(kept.length))
-            cursor = match.range.last + 1
-        }
-        append(value.substring(cursor))
-    }
-
-private fun String.withoutTrailingPunctuation(): String {
-    var end = length
-    while (end > 0 && this[end - 1] in TRAILING_PUNCTUATION) {
-        val keepCloser = this[end - 1] in CLOSERS && substring(0, end).bracketsBalanced()
-        if (keepCloser) break
-        end--
-    }
-    return substring(0, end)
-}
-
-private fun String.bracketsBalanced(): Boolean {
-    var round = 0
-    var square = 0
-    var curly = 0
-    var doubleQuote = 0
-    var singleQuote = 0
-    for (ch in this) {
-        when (ch) {
-            '(' -> round++
-            ')' -> round--
-            '[' -> square++
-            ']' -> square--
-            '{' -> curly++
-            '}' -> curly--
-            '"' -> doubleQuote++
-            '\'' -> singleQuote++
-        }
-        if (round < 0 || square < 0 || curly < 0) return false
-    }
-    return round == 0 && square == 0 && curly == 0 && doubleQuote % 2 == 0 && singleQuote % 2 == 0
-}
 
 @Composable
 internal fun LibraryThreadRow(
@@ -167,7 +119,7 @@ internal fun LibraryThreadRow(
                 verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
             ) {
                 OrbinUserText(
-                    text = userParagraph(row.title),
+                    text = row.title.isolateEmbeds(),
                     modifier = Modifier.fillMaxWidth(),
                     style = LocalTextRoles.current.title,
                     color = scheme.text,
@@ -208,7 +160,7 @@ internal fun LibraryTransferRow(
             verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
         ) {
             OrbinUserText(
-                text = userParagraph(row.fileName),
+                text = row.fileName.isolateEmbeds(),
                 modifier = Modifier.fillMaxWidth(),
                 style = LocalTextRoles.current.title,
                 color = scheme.text,
@@ -290,7 +242,7 @@ internal fun LibraryFileRow(
             verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
         ) {
             OrbinUserText(
-                text = userParagraph(row.fileName),
+                text = row.fileName.isolateEmbeds(),
                 modifier = Modifier.fillMaxWidth(),
                 style = LocalTextRoles.current.title,
                 color = scheme.text,
@@ -329,7 +281,7 @@ internal fun LibraryMeta(
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
     ) {
         if (row.site.isNotBlank()) {
-            OrbinUserText(text = userParagraph(row.site), style = figures, color = scheme.muted)
+            OrbinUserText(text = row.site.isolateEmbeds(), style = figures, color = scheme.muted)
         }
         BasicText(
             text = "/${row.boardId}/",
@@ -405,6 +357,3 @@ private fun LibraryMediaKind.toMediaKind(): MediaKind =
     }
 
 private const val PERCENT = 100
-private val TRAILING_PUNCTUATION = setOf('.', ',', ';', ':', '!', '?', ')', ']', '}', '"', '\'')
-private val CLOSERS = setOf(')', ']', '}', '"', '\'')
-private val EMBEDDED_LTR = Regex("""https?://\S+|>>>?/[A-Za-z0-9]+/\d+|>>\d+""")

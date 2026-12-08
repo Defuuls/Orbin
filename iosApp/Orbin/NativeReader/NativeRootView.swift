@@ -538,7 +538,7 @@ struct NativeRootView: View {
 
     @ViewBuilder
     private func libraryView(selectedThreadId: Binding<String?>?) -> some View {
-        if ScreenFlags.shared.LIBRARY {
+        if LibraryFlagsKt.libraryScreenEnabled() {
             sharedLibrary(selectedThreadId: selectedThreadId)
         } else {
             legacyLibrary(selectedThreadId: selectedThreadId)
