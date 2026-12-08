@@ -424,24 +424,36 @@ fun OrbinNavHost(
                 } else {
                     null
                 }
-            NextThreadScreen(
+            OrbinThreadPage(
+                provider = route.provider,
+                board = route.board,
+                thread = route.thread,
+                title = route.title,
                 onBack = { navController.navigateUp() },
                 onOpenMedia = { index ->
                     navController.navigate(Route.Gallery(route.provider, route.board, route.thread, index))
                 },
-                onOpenMediaFiltered = { index, filter ->
-                    navController.navigate(
-                        Route.FilteredMedia(route.provider, route.board, route.thread, index, filter.name),
+                legacy = {
+                    NextThreadScreen(
+                        onBack = { navController.navigateUp() },
+                        onOpenMedia = { index ->
+                            navController.navigate(Route.Gallery(route.provider, route.board, route.thread, index))
+                        },
+                        onOpenMediaFiltered = { index, filter ->
+                            navController.navigate(
+                                Route.FilteredMedia(route.provider, route.board, route.thread, index, filter.name),
+                            )
+                        },
+                        mediaScrollIndex = mediaScrollIndex.takeIf { it != NO_THREAD_MEDIA_SCROLL_INDEX },
+                        onMediaScrollConsumed = {
+                            backStackEntry.savedStateHandle[THREAD_MEDIA_SCROLL_INDEX_KEY] =
+                                NO_THREAD_MEDIA_SCROLL_INDEX
+                        },
+                        initialPostId = initialPostId.takeIf { it > 0 },
+                        onInitialPostConsumed = { backStackEntry.savedStateHandle[INITIAL_THREAD_POST_ID_KEY] = -1L },
+                        threadTabsBar = tabsBar,
                     )
                 },
-                mediaScrollIndex = mediaScrollIndex.takeIf { it != NO_THREAD_MEDIA_SCROLL_INDEX },
-                onMediaScrollConsumed = {
-                    backStackEntry.savedStateHandle[THREAD_MEDIA_SCROLL_INDEX_KEY] =
-                        NO_THREAD_MEDIA_SCROLL_INDEX
-                },
-                initialPostId = initialPostId.takeIf { it > 0 },
-                onInitialPostConsumed = { backStackEntry.savedStateHandle[INITIAL_THREAD_POST_ID_KEY] = -1L },
-                threadTabsBar = tabsBar,
             )
         }
 

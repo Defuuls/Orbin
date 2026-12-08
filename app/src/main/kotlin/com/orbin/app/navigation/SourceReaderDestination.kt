@@ -206,28 +206,46 @@ internal fun SourceReaderDestination(
                             if (threadContent != null) {
                                 threadContent(route, closeThread)
                             } else {
-                                NextThreadScreen(
+                                OrbinThreadPage(
+                                    provider = route.provider,
+                                    board = route.board,
+                                    thread = route.thread,
+                                    title = route.title,
                                     onBack = closeThread,
                                     onOpenMedia = { index ->
                                         onOpenGallery(route.provider, route.board, route.thread, index)
                                     },
-                                    onOpenMediaFiltered =
-                                        onOpenFilteredGallery?.let { open ->
-                                            {
-                                                index,
-                                                filter,
-                                                ->
-                                                open(route.provider, route.board, route.thread, index, filter.name)
-                                            }
-                                        },
-                                    mediaScrollIndex = mediaScrollIndex,
-                                    onMediaScrollConsumed = onMediaScrollConsumed,
-                                    initialPostId =
-                                        initialPostId.takeIf {
-                                            initialPostOwner ==
-                                                "${route.provider}/${route.board}/${route.thread}"
-                                        },
-                                    onInitialPostConsumed = onInitialPostConsumed,
+                                    legacy = {
+                                        NextThreadScreen(
+                                            onBack = closeThread,
+                                            onOpenMedia = { index ->
+                                                onOpenGallery(route.provider, route.board, route.thread, index)
+                                            },
+                                            onOpenMediaFiltered =
+                                                onOpenFilteredGallery?.let { open ->
+                                                    {
+                                                        index,
+                                                        filter,
+                                                        ->
+                                                        open(
+                                                            route.provider,
+                                                            route.board,
+                                                            route.thread,
+                                                            index,
+                                                            filter.name,
+                                                        )
+                                                    }
+                                                },
+                                            mediaScrollIndex = mediaScrollIndex,
+                                            onMediaScrollConsumed = onMediaScrollConsumed,
+                                            initialPostId =
+                                                initialPostId.takeIf {
+                                                    initialPostOwner ==
+                                                        "${route.provider}/${route.board}/${route.thread}"
+                                                },
+                                            onInitialPostConsumed = onInitialPostConsumed,
+                                        )
+                                    },
                                 )
                             }
                         }

@@ -1,0 +1,278 @@
+package com.orbin.ui.thread
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.orbin.presentation.state.ScreenState
+import com.orbin.presentation.thread.ThreadContent
+import com.orbin.presentation.thread.ThreadIntent
+import com.orbin.ui.chrome.BarAction
+import com.orbin.ui.chrome.OrbinIconButton
+import com.orbin.ui.chrome.OrbinIcons
+import com.orbin.ui.chrome.OrbinNewCountPill
+import com.orbin.ui.chrome.OrbinTopBar
+import com.orbin.ui.resources.Res
+import com.orbin.ui.resources.thread_jump_previous
+import com.orbin.ui.resources.thread_refresh
+import com.orbin.ui.resources.thread_search
+import com.orbin.ui.resources.thread_select
+import com.orbin.ui.resources.thread_select_on
+import com.orbin.ui.resources.ui_back
+import com.orbin.ui.resources.ui_empty_title
+import com.orbin.ui.resources.ui_try_again
+import com.orbin.ui.state.EmptyState
+import com.orbin.ui.state.ErrorState
+import com.orbin.ui.state.SkeletonState
+import com.orbin.ui.text.userText
+import com.orbin.ui.theme.LocalReduceMotion
+import com.orbin.ui.theme.LocalScheme
+import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.theme.touchTarget
+import com.orbin.ui.tokens.OrbinMetrics
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * The Thread screen. Stateless: the ViewModel owns the state, and this draws it.
+ * A media tap reports [ThreadIntent.OpenMedia]; the host opens the existing viewer.
+ */
+@Composable
+fun ThreadScreen(
+    state: ScreenState<ThreadContent>,
+    onIntent: (ThreadIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = LocalScheme.current
+    Box(modifier.fillMaxSize().background(scheme.ground)) {
+        when (state) {
+            ScreenState.Loading -> SkeletonState()
+            is ScreenState.Empty ->
+                EmptyState(title = stringResource(Res.string.ui_empty_title), body = state.reason.text())
+            is ScreenState.Failed ->
+                ErrorState(
+                    message = errorCopy(state.error.title.text(), state.error.detail.text(), state.error.hint?.text()),
+                    onRetry = { onIntent(ThreadIntent.Retry) },
+                )
+            is ScreenState.Content -> ThreadContent(state.data, onIntent)
+        }
+    }
+}
+
+@Composable
+private fun ThreadContent(
+    content: ThreadContent,
+    onIntent: (ThreadIntent) -> Unit,
+) {
+    val list = rememberLazyListState()
+    val reduceMotion = LocalReduceMotion.current
+    val posts by rememberUpdatedState(content.posts)
+    val report by rememberUpdatedState(onIntent)
+    LaunchedEffect(list) {
+        snapshotFlow { list.layoutInfo.visibleItemsInfo.map { it.index } }.collect { indexes ->
+            val first = indexes.firstOrNull()?.let { posts.getOrNull(it) }
+            if (first != null) report(ThreadIntent.SaveAnchor(first.id))
+            indexes.forEach { index -> posts.getOrNull(index)?.let { report(ThreadIntent.MarkSeen(it.id)) } }
+        }
+    }
+    LaunchedEffect(content.highlightId) {
+        val id = content.highlightId ?: return@LaunchedEffect
+        val index = content.posts.indexOfFirst { it.id == id }
+        if (index < 0) return@LaunchedEffect
+        if (reduceMotion) list.scrollToItem(index) else list.animateScrollToItem(index)
+    }
+    Column(Modifier.fillMaxSize()) {
+        ThreadBar(content, onIntent)
+        val notice = content.notice
+        if (notice != null) {
+            BasicText(
+                text = notice,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .testTag(ThreadTags.NOTICE)
+                        .padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
+                style = LocalTextRoles.current.body.copy(color = LocalScheme.current.text),
+            )
+        }
+        val refreshError = content.refreshError
+        if (refreshError != null) {
+            RefreshError(refreshError.title.text(), onIntent)
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(
+                state = list,
+                modifier = Modifier.fillMaxSize().testTag(ThreadTags.LIST),
+                contentPadding =
+                    androidx.compose.foundation.layout.PaddingValues(
+                        bottom = (OrbinMetrics.ICON_BUTTON + OrbinMetrics.SCREEN).dp,
+                    ),
+            ) {
+                items(content.posts, key = { it.id }, contentType = { "post" }) { post ->
+                    ThreadReply(
+                        post = post,
+                        textSelect = content.textSelect,
+                        highlighted = post.id == content.highlightId,
+                        onIntent = onIntent,
+                        title = content.title,
+                    )
+                }
+            }
+            JumpControls(
+                newCount = content.newCount,
+                onIntent = onIntent,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(OrbinMetrics.SCREEN.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ThreadBar(
+    content: ThreadContent,
+    onIntent: (ThreadIntent) -> Unit,
+) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    val searchLabel = stringResource(Res.string.thread_search)
+    val select = stringResource(if (content.textSelect) Res.string.thread_select_on else Res.string.thread_select)
+    Column(Modifier.fillMaxWidth().background(scheme.surface)) {
+        OrbinTopBar(
+            title = content.title,
+            back =
+                BarAction(
+                    icon = OrbinIcons.Back,
+                    label = stringResource(Res.string.ui_back),
+                    tag = ThreadTags.BACK,
+                    onClick = { onIntent(ThreadIntent.Close) },
+                ),
+            actions =
+                listOf(
+                    BarAction(
+                        icon = OrbinIcons.Refresh,
+                        label = stringResource(Res.string.thread_refresh),
+                        tag = ThreadTags.REFRESH,
+                        onClick = { onIntent(ThreadIntent.Refresh) },
+                    ),
+                ),
+            overflow =
+                listOf(
+                    BarAction(
+                        icon = OrbinIcons.Copy,
+                        label = select,
+                        tag = ThreadTags.SELECT,
+                        onClick = { onIntent(ThreadIntent.ToggleTextSelect) },
+                    ),
+                ),
+            overflowTag = ThreadTags.MORE,
+        )
+        val query = rememberTextFieldState(content.search)
+        val latestQuery by rememberUpdatedState(content.search)
+        val latestIntent by rememberUpdatedState(onIntent)
+        LaunchedEffect(query) {
+            snapshotFlow { query.text.toString() }.collect { text ->
+                if (text != latestQuery) latestIntent(ThreadIntent.Search(text))
+            }
+        }
+        BasicTextField(
+            state = query,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            textStyle = roles.body.copy(color = scheme.text).userText(),
+            cursorBrush = SolidColor(scheme.accentText),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp)
+                    .testTag(ThreadTags.SEARCH)
+                    .semantics { contentDescription = searchLabel },
+            decorator = { inner ->
+                Box(Modifier.padding(horizontal = OrbinMetrics.INSET.dp, vertical = OrbinMetrics.TIGHT.dp)) {
+                    if (query.text.isEmpty()) {
+                        BasicText(text = searchLabel, style = roles.body.copy(color = scheme.muted))
+                    }
+                    inner()
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun RefreshError(
+    title: String,
+    onIntent: (ThreadIntent) -> Unit,
+) {
+    val scheme = LocalScheme.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .testTag(ThreadTags.ERROR)
+            .padding(OrbinMetrics.INSET.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(text = title, style = LocalTextRoles.current.body.copy(color = scheme.danger))
+        BasicText(
+            text = stringResource(Res.string.ui_try_again),
+            modifier =
+                Modifier
+                    .testTag(ThreadTags.RETRY)
+                    .touchTarget()
+                    .clickable(role = Role.Button) { onIntent(ThreadIntent.Retry) }
+                    .padding(horizontal = OrbinMetrics.TIGHT.dp),
+            style = LocalTextRoles.current.label.copy(color = scheme.accentText),
+        )
+    }
+}
+
+@Composable
+private fun JumpControls(
+    newCount: Int,
+    onIntent: (ThreadIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val previous = stringResource(Res.string.thread_jump_previous)
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+    ) {
+        OrbinNewCountPill(count = newCount, onClick = { onIntent(ThreadIntent.JumpNext) })
+        OrbinIconButton(
+            icon = OrbinIcons.Previous,
+            label = previous,
+            onClick = { onIntent(ThreadIntent.JumpPrevious) },
+            modifier = Modifier.testTag(ThreadTags.JUMP_PREVIOUS),
+        )
+    }
+}
+
+private fun errorCopy(
+    title: String,
+    detail: String,
+    hint: String?,
+): String = listOfNotNull(title, detail, hint).joinToString(separator = "\n")

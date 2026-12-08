@@ -26,4 +26,9 @@
     <message id="empty_no_sites">No sites to read yet.</message>
     <message id="empty_no_boards">No boards to show</message>
     <message id="empty_no_threads">This board has no threads.</message>
+    <message id="thread_anonymous">Anonymous</message>
+    <message id="thread_empty">This thread has no posts.</message>
+    <message id="thread_reply_missing">That reply is not in this thread.</message>
+    <message id="thread_reply_hidden">That reply is hidden.</message>
+    <message id="thread_reply_filtered">That reply is not in this search.</message>
 </messages>

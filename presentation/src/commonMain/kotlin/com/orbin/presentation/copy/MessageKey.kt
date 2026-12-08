@@ -30,6 +30,11 @@ enum class MessageKey(
     EMPTY_NO_SITES("empty_no_sites"),
     EMPTY_NO_BOARDS("empty_no_boards"),
     EMPTY_NO_THREADS("empty_no_threads"),
+    THREAD_ANONYMOUS("thread_anonymous"),
+    EMPTY_THREAD("thread_empty"),
+    THREAD_REPLY_MISSING("thread_reply_missing"),
+    THREAD_REPLY_HIDDEN("thread_reply_hidden"),
+    THREAD_REPLY_FILTERED("thread_reply_filtered"),
     ;
 
     fun text(): String = MessageCatalog.text(id)

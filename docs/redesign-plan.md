@@ -135,14 +135,34 @@ a row is open.
   board to open it on top; reorderable More Actions tiles; swipe from one thread to the next.
 
 ### Thread
-- Today: nested replies with depth colours and collapse; jump to last seen; new-since-last-visit
-  marks; rich bodies (greentext, quote links that jump in the thread, spoilers, web links); text
-  select mode; in-thread search; watch, save, share, save page; reply swipes; inline media and
-  inline video players; Files layout.
-- Backlog: jump button (tap for the next reply, long-press for the previous, position setting);
-  auto-collapse per board; "N new" banner with highlighted replies; anchored branch collapse;
-  quote previews and backlinks; OP badge; OP-only and new-only filters; volume-key navigation;
-  live refresh interval.
+
+The shared screen is behind `ScreenFlags.THREAD`, which stays off. Depth uses the muted reply
+rail from the design spec (one colour at every level), not the old depth colours.
+
+- [x] Nested replies, the 2 dp muted rail, and collapse
+- [x] Jump to the last seen post
+- [x] New replies: 2 dp live edge and the NEW label
+- [x] Rich bodies: greentext, quote links that jump, spoilers, web links
+- [x] Text select mode
+- [x] In-thread search
+- [x] Watch, save, and share. Saving does not start a watch, and a watch is not deleted by removing a save
+- [x] Reply swipes, the same actions as buttons, and the same actions as accessibility actions
+- [x] Media taps open the existing viewer. This screen does not embed a player
+- [x] Jump button: tap for the next reply, long-press for the previous, and a previous button
+- [x] OP label
+- [x] New-count pill
+- [ ] Inline video players
+- [ ] Files layout
+- [ ] Save page
+- [ ] Auto-collapse per board
+- [ ] Anchored branch collapse beyond unfolding a quote's parents
+- [ ] Quote previews and backlinks
+- [ ] OP-only and new-only filters
+- [ ] Volume-key navigation
+- [ ] Live refresh interval
+- [ ] Jump-button position setting (the button sits at the bottom end until Settings owns that choice)
+
+Turning `ScreenFlags.THREAD` on still needs: inline video, the Files layout, live refresh, `onOpenMediaFiltered`, `mediaScrollIndex`, `initialPostId`, and `threadTabsBar`. The flag stays off until those exist.
 
 ### Media viewer
 - Today: pager through every file of a thread; images with zoom; video and WebM (system player or

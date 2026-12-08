@@ -78,6 +78,8 @@ dependencies {
     implementation(libs.kermit)
     // Architecture layers
     implementation(project(":domain"))
+    implementation(project(":presentation"))
+    implementation(project(":ui"))
     implementation(project(":core:data"))
     implementation(project(":data"))
     implementation(project(":core:graph"))

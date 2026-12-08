@@ -175,6 +175,20 @@ struct NativeThreadView: View {
     }
 
     var body: some View {
+        if RedesignThreadKt.redesignThreadEnabled() {
+            RedesignThreadHost(
+                providerId: providerId,
+                boardCode: boardCode,
+                threadId: threadId,
+                title: threadTitle
+            )
+        } else {
+            legacyBody
+        }
+    }
+
+    @ViewBuilder
+    private var legacyBody: some View {
         ZStack(alignment: .bottomTrailing) {
             ScrollViewReader { proxy in
                 List {
