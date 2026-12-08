@@ -81,6 +81,8 @@ that they exist and does not rewrite them:
 - `docs/assets/orbin-hero-screenshot.png` — hero for the README and the website
 - `docs/assets/orbin-thread-screenshot.png` — thread image on the website
 
+Regenerate both from the repository root with `python3 scripts/marketing/build_marketing.py`.
+
 The release verifier and `scripts/validate_repo.py` both check that the README and Wiki home
 agree with `gradle.properties`. A stale version badge therefore blocks release publication
 instead of silently shipping mismatched documentation. The same now holds for the README highlight:
