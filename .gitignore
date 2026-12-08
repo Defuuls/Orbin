@@ -1,8 +1,6 @@
 # Gradle
 .gradle/
 build/
-# HTML pages written by scripts/marketing/build_marketing.py
-/build/marketing/
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/**/build/
 
