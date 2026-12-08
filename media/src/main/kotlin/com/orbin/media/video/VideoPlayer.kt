@@ -631,7 +631,7 @@ fun VideoPlayer(
                     Text(
                         text =
                             if (isRateLimited && rateLimitCooldownSeconds > 0L) {
-                                "Video rate limited by CDN\nRetry in ${rateLimitCooldownSeconds}s"
+                                rateLimitedReaderMessage(rateLimitCooldownSeconds)
                             } else {
                                 playbackError.orEmpty()
                             },

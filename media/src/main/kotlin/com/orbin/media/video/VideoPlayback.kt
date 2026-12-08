@@ -70,9 +70,19 @@ internal fun Long.progressIn(durationMs: Long): Float =
         0f
     }
 
+internal const val VIDEO_RATE_LIMITED_MESSAGE = "Video rate limited. Try again later."
+
+/** Spec sentence, plus the remaining cooldown when the reader is still waiting. */
+internal fun rateLimitedReaderMessage(cooldownSeconds: Long): String =
+    if (cooldownSeconds > 0L) {
+        "$VIDEO_RATE_LIMITED_MESSAGE\nRetry in ${cooldownSeconds}s"
+    } else {
+        VIDEO_RATE_LIMITED_MESSAGE
+    }
+
 internal fun PlaybackException.mediaLoadMessage(): String =
     if (hasHttpStatus(RetryAfter.HTTP_TOO_MANY_REQUESTS)) {
-        "Video rate limited. Try again later."
+        VIDEO_RATE_LIMITED_MESSAGE
     } else {
         "Video unavailable"
     }

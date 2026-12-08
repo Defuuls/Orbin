@@ -42,7 +42,10 @@ class HttpStatusDetectionTest {
             )
 
         assertThat(error.hasHttpStatus(429)).isTrue()
-        assertThat(error.mediaLoadMessage()).isEqualTo("Video rate limited. Try again later.")
+        assertThat(error.mediaLoadMessage()).isEqualTo(VIDEO_RATE_LIMITED_MESSAGE)
+        assertThat(VIDEO_RATE_LIMITED_MESSAGE).isEqualTo("Video rate limited. Try again later.")
+        assertThat(rateLimitedReaderMessage(12)).isEqualTo("Video rate limited. Try again later.\nRetry in 12s")
+        assertThat(rateLimitedReaderMessage(0)).isEqualTo("Video rate limited. Try again later.")
     }
 
     @Test
