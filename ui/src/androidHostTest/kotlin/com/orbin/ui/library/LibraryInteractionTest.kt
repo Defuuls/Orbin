@@ -244,6 +244,13 @@ class LibraryInteractionTest {
         }
         composeRule.waitForIdle()
         assertUserText("Sunset on the roof")
+        val title = composeRule.onNodeWithText("Sunset on the roof", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val column =
+            composeRule
+                .onAllNodesWithTag(LibraryTags.TITLE_COLUMN, useUnmergedTree = true)
+                .get(0)
+                .getUnclippedBoundsInRoot()
+        assertEquals(column.left, title.left)
         assertUserText("غروب على السطح")
         assertUserText("דיון")
         assertUserText("مثال")

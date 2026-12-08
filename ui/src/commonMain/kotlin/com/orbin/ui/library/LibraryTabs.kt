@@ -11,6 +11,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal object LibraryTags {
     const val SCREEN = "library-screen"
+    const val TITLE_COLUMN = "library-title-column"
     const val TIME = "library-time"
     const val CONFIRM = "library-confirm"
     const val DISMISS = "library-dismiss"

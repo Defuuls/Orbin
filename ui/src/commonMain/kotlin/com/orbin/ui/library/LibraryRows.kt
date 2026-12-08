@@ -126,13 +126,15 @@ internal fun LibraryThreadRow(
                 .padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
             verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
         ) {
-            OrbinUserText(
-                text = userParagraph(row.title),
-                modifier = Modifier.fillMaxWidth(),
-                style = LocalTextRoles.current.title,
-                color = scheme.text,
-            )
-            LibraryMeta(row = row, modifier = Modifier.fillMaxWidth())
+            Column(Modifier.fillMaxWidth().testTag(LibraryTags.TITLE_COLUMN)) {
+                OrbinUserText(
+                    text = userParagraph(row.title),
+                    modifier = Modifier.fillMaxWidth(),
+                    style = LocalTextRoles.current.title,
+                    color = scheme.text,
+                )
+                LibraryMeta(row = row, modifier = Modifier.fillMaxWidth())
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 OrbinIconButton(
                     icon = OrbinIcons.Clear,
@@ -164,13 +166,18 @@ internal fun LibraryTransferRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.INSET.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
             OrbinUserText(
                 text = userParagraph(row.fileName),
+                modifier = Modifier.fillMaxWidth(),
                 style = LocalTextRoles.current.title,
                 color = scheme.text,
             )
-            BasicText(text = transferDetail(row), style = LocalTextRoles.current.figures.copy(color = scheme.muted))
+            BasicText(
+                text = transferDetail(row),
+                modifier = Modifier.fillMaxWidth(),
+                style = LocalTextRoles.current.figures.copy(color = scheme.muted),
+            )
         }
         if (row.status == LibraryTransferStatus.FAILED) {
             LibraryTextButton(label = retry, onClick = onRetry, tag = LibraryTags.retry(row.id))
@@ -232,15 +239,16 @@ internal fun LibraryFileRow(
             modifier = Modifier.size(OrbinMetrics.LIST_THUMB_SIZE.dp),
             cornerRadius = OrbinMetrics.LIST_THUMB_RADIUS.dp,
         )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
             OrbinUserText(
                 text = userParagraph(row.fileName),
+                modifier = Modifier.fillMaxWidth(),
                 style = LocalTextRoles.current.title,
                 color = scheme.text,
             )
             BasicText(
                 text = time,
-                modifier = Modifier.testTag(LibraryTags.TIME),
+                modifier = Modifier.fillMaxWidth().testTag(LibraryTags.TIME),
                 style = LocalTextRoles.current.figures.copy(color = scheme.muted),
                 maxLines = 1,
                 softWrap = false,
