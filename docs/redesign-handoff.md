@@ -6,24 +6,22 @@ this note only adds what changed since the plan was written and where other work
 
 ## Where things stand
 
-- **Phase 0 is done.** The spike is draft PR #1076 on `claude/jolly-lamport-910r0u`, kept open for
-  reference and not to be merged. Its results and the decision to use one Compose UI on iOS too are
-  in the plan under Phase 0.
+- **Phase 0 is done.** The spike's draft PR #1076 was closed without merging. Its code and
+  measurements are kept in the tag `archive/claude/jolly-lamport-910r0u` (commit `8dd5fd49`); the
+  branch stays until the Phase 1 budgets are signed off. The results and the decision to use one
+  Compose UI on iOS too are in the plan under Phase 0.
 - **Phases 1 to 4 have not started.** There is no `:ui`, `:presentation` or `:platform` module on
   `main`. A local `ui/` folder holding only build output may be left over from the spike; it is not
   tracked.
 
 ## Owed from Phase 0
 
-Two immersive-scroll budgets from P1 were not captured in the spike's final round:
-
-- the next video starting within 300 ms of a swipe on Wi-Fi;
-- memory staying flat across 100 swipes.
-
-Earlier rounds missed both because of the spike's own setup: videos were prepared only one page
-ahead, WebM was converted on the device with no limit, and the image cache was sized at a quarter
-of RAM. Phase 1 has to measure both again on the real screens, on the same devices: an iPhone with
-ProMotion, an iPad, and a Pixel 10 Pro XL.
+Two immersive-scroll budgets from P1 were not captured in the spike's final round: the next video
+playing within 300 ms of a swipe, and memory staying flat across 100 swipes. Both now live in the
+[video playback specification](media/video-playback-spec.md) under **Budgets**, with what Phase 0
+got wrong written in as forbidden outcomes, and are measured by its acceptance test CH-17 on the
+reference devices (an iPhone with ProMotion, an iPad and a Pixel 10 Pro XL). Revisions to the spec
+are in progress in #1088.
 
 ## New since the plan: Your sites
 
