@@ -662,6 +662,43 @@ def repositories_blocks(text: str) -> list[tuple[int, str]]:
     return blocks
 
 
+def without_exclusive_content(body: str) -> str:
+    """Drop `exclusiveContent { ... }` from a repositories body.
+
+    That repository is the only source for the groups it filters. Portal-only plugins are listed
+    there so a Maven Central mirror error cannot block them: the mirror does not carry those
+    groups, and it is not required to precede that repository. A general `mavenCentral()` or
+    `gradlePluginPortal()` outside the block still has to follow the mirror.
+    """
+    out: list[str] = []
+    index = 0
+    token = "exclusiveContent"
+    length = len(body)
+    while index < length:
+        start = body.find(token, index)
+        if start == -1:
+            out.append(body[index:])
+            break
+        end = start + len(token)
+        before = start == 0 or not (body[start - 1].isalnum() or body[start - 1] == "_")
+        after = end == length or not (body[end].isalnum() or body[end] == "_")
+        brace = end
+        if before and after:
+            while brace < length and body[brace] in " \t\r\n":
+                brace += 1
+        if before and after and brace < length and body[brace] == "{":
+            depth, cursor = 1, brace + 1
+            while depth and cursor < length:
+                depth += {"{": 1, "}": -1}.get(body[cursor], 0)
+                cursor += 1
+            out.append(body[index:start])
+            index = cursor
+            continue
+        out.append(body[index:end])
+        index = end
+    return "".join(out)
+
+
 def check_maven_mirror(files: dict[str, str] | None = None) -> None:
     """Every repository list tries the Maven Central mirror before Maven Central itself.
 
@@ -669,6 +706,9 @@ def check_maven_mirror(files: dict[str, str] | None = None) -> None:
     the next one, so the mirror only helps when it comes first. It is wired in by hand in each
     settings file and in the root build file (for Robolectric's own downloads), which cannot share
     code, so this check keeps the copies from drifting apart.
+
+    `exclusiveContent` is exempt: it is the only repository for its groups, used for plugins that
+    are published only on the Gradle Plugin Portal.
     """
     if files is None:
         names = (MIRROR_FILE, *MIRROR_SETTINGS, "build.gradle.kts")
@@ -684,11 +724,13 @@ def check_maven_mirror(files: dict[str, str] | None = None) -> None:
             # their jars to Maven Central: the mirror would never be tried for them.
             fail("maven-mirror", f"{rel} has no pluginManagement repositories listing the mirror")
         for line, body in repositories_blocks(text):
-            # The plugin portal redirects to Maven Central, so the mirror must come before it too.
-            upstream = [i for i in (body.find("mavenCentral()"), body.find("gradlePluginPortal()")) if i != -1]
+            # The plugin portal redirects to Maven Central, so the mirror must come before a
+            # general portal too. A portal inside exclusiveContent is not that fallback.
+            scanned = without_exclusive_content(body)
+            upstream = [i for i in (scanned.find("mavenCentral()"), scanned.find("gradlePluginPortal()")) if i != -1]
             if not upstream:
                 continue
-            mirror = body.find('name = "MavenCentralMirror"')
+            mirror = scanned.find('name = "MavenCentralMirror"')
             if mirror == -1 or mirror > min(upstream):
                 fail("maven-mirror", f"{rel}:{line} lists Maven Central or the plugin portal without the mirror before it")
     root = files.get("build.gradle.kts", "")

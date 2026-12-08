@@ -247,6 +247,46 @@ class ValidateRepoTest(unittest.TestCase):
             validate_repo.failures,
         )
 
+    def test_maven_mirror_allows_an_exclusive_portal_before_the_mirror(self) -> None:
+        # Portal-only groups resolve only from exclusiveContent, so that portal is not a Maven
+        # Central fallback and may precede the mirror. The general portal still follows it.
+        exclusive = self.GOOD_SETTINGS.replace(
+            '        maven(m) { name = "MavenCentralMirror" }\n        gradlePluginPortal()\n',
+            "        exclusiveContent {\n"
+            "            forRepository {\n"
+            "                gradlePluginPortal()\n"
+            "            }\n"
+            "            filter {\n"
+            '                includeGroup("org.example.portal-only")\n'
+            "            }\n"
+            "        }\n"
+            '        maven(m) { name = "MavenCentralMirror" }\n'
+            "        gradlePluginPortal()\n",
+        )
+
+        validate_repo.check_maven_mirror(
+            self.mirror_files(**{"settings.gradle.kts": exclusive, "build-logic/settings.gradle.kts": exclusive})
+        )
+
+        self.assertEqual([], validate_repo.failures)
+
+    def test_maven_mirror_exclusive_content_does_not_hide_a_portal_before_the_mirror(self) -> None:
+        hidden = self.GOOD_SETTINGS.replace(
+            '        maven(m) { name = "MavenCentralMirror" }\n        gradlePluginPortal()\n',
+            "        exclusiveContent {\n"
+            "            forRepository { gradlePluginPortal() }\n"
+            "        }\n"
+            "        gradlePluginPortal()\n"
+            '        maven(m) { name = "MavenCentralMirror" }\n',
+        )
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": hidden}))
+
+        self.assertEqual(
+            ["[maven-mirror] settings.gradle.kts:8 lists Maven Central or the plugin portal without the mirror before it"],
+            validate_repo.failures,
+        )
+
     def test_maven_mirror_sees_past_nested_blocks(self) -> None:
         # The plugin repositories nest `google { content { ... } }`; a shortcut match ending at the
         # first closing brace would end the block there and never see the misplaced mirror.
