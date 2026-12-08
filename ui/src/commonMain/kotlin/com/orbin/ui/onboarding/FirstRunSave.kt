@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,7 +29,6 @@ import com.orbin.ui.resources.ui_close
 import com.orbin.ui.resources.ui_try_again
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
-import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
@@ -68,7 +68,10 @@ internal fun SaveFailureRow(
         Box(
             Modifier
                 .testTag(FirstRunTags.SAVE_RETRY)
-                .touchTarget()
+                .sizeIn(
+                    minWidth = OrbinMetrics.TOUCH_ANDROID.dp,
+                    minHeight = OrbinMetrics.TOUCH_ANDROID.dp,
+                )
                 .clickable(role = Role.Button, onClick = onRetry),
             contentAlignment = Alignment.Center,
         ) {

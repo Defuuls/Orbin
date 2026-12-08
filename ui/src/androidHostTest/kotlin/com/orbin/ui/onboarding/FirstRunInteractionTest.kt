@@ -186,6 +186,9 @@ class FirstRunInteractionTest {
         )
         composeRule.onNodeWithText("Couldn't save your theme. Try again.").assertExists()
         composeRule.onNodeWithText("Dark").assertExists()
+        val retry = composeRule.onNodeWithTag(FirstRunTags.SAVE_RETRY).getUnclippedBoundsInRoot()
+        assertTrue(retry.width >= OrbinMetrics.TOUCH_ANDROID.dp)
+        assertTrue(retry.height >= OrbinMetrics.TOUCH_ANDROID.dp)
         composeRule.onNodeWithTag(FirstRunTags.SAVE_RETRY).performClick()
         assertEquals(FirstRunIntent.RetrySave, intents.single())
     }

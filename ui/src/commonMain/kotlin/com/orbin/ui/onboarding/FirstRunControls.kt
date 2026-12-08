@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.firstrun.FirstRunProblem
@@ -80,7 +79,7 @@ internal fun FirstRunBody(text: String) {
     BasicText(
         text = text,
         modifier = Modifier.fillMaxWidth(),
-        style = roles.body.copy(color = scheme.muted, textDirection = TextDirection.Ltr),
+        style = roles.body.copy(color = scheme.muted),
     )
 }
 
