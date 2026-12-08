@@ -104,7 +104,27 @@ class SearchDirectionTest {
     fun latinAndArabicTitlesPinToTheColumnEdgesInRtl() {
         showRtl()
         composeRule.assertRtlTitleEdges()
+    }
+
+    @Test
+    fun latinQueryStartsAtTheLeftEdge() {
+        showRtl()
         composeRule.assertLatinQueryAtLeftEdge()
+    }
+
+    @Test
+    fun providerAndSnippetPinToTheColumnEdgesInRtl() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    SearchScreen(state = metaResults(), onIntent = {}, modifier = Modifier.width(390.dp))
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.assertLineTouchesColumn(LATIN_PROVIDER, atLeft = true)
+        composeRule.assertLineTouchesColumn(LATIN_SNIPPET, atLeft = true)
+        composeRule.assertLineTouchesColumn(HEBREW_SNIPPET, atLeft = false)
     }
 
     @Test

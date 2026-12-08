@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -80,6 +81,29 @@ class SearchScreenshotTest {
     @Test fun resultsLight() = capture("results_light", AppearancePreference.Light, 1f, results())
 
     @Test fun resultsDarkLarge() = capture("results_dark_large", AppearancePreference.Dark, LARGE_FONT, results())
+
+    @Test fun metaDark() = capture("meta_dark", AppearancePreference.Dark, 1f, metaResults())
+
+    @Test
+    fun metaDarkRtl() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    SearchScreen(state = metaResults(), onIntent = {}, modifier = Modifier.width(390.dp))
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.assertLineTouchesColumn(LATIN_PROVIDER, atLeft = true)
+        composeRule.assertLineTouchesColumn(LATIN_SNIPPET, atLeft = true)
+        composeRule.assertLineTouchesColumn(HEBREW_SNIPPET, atLeft = false)
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/search_meta_dark_rtl.png")
+    }
+
+    @Test fun metaDarkLarge() = capture("meta_dark_large", AppearancePreference.Dark, LARGE_FONT, metaResults())
+
+    @Test fun fieldEmptyDark() =
+        capture("field_empty_dark", AppearancePreference.Dark, 1f, ScreenState.Content(SearchContent()))
 
     @Test fun resultsAmoledLarge() = capture("results_amoled_large", AppearancePreference.Amoled, LARGE_FONT, results())
 
@@ -153,9 +177,37 @@ class SearchScreenshotTest {
 private const val LARGE_FONT = 2f
 
 internal fun androidx.compose.ui.test.junit4.ComposeContentTestRule.assertRtlTitleEdges() {
-    assertEquals(columnOf("Latin").left, boundsOf("Latin").left)
-    assertEquals(columnOf("نتيجة بحث عربية").right, boundsOf("نتيجة بحث عربية").right)
-    assertEquals(columnOf("תוצאה").right, boundsOf("תוצאה").right)
+    assertLineTouchesColumn("Latin", atLeft = true)
+    assertLineTouchesColumn("نتيجة بحث عربية", atLeft = false)
+    assertLineTouchesColumn("תוצאה", atLeft = false)
+}
+
+internal fun androidx.compose.ui.test.junit4.ComposeContentTestRule.assertLineTouchesColumn(
+    sample: String,
+    atLeft: Boolean,
+) {
+    val column = columnOf(sample)
+    val node =
+        onNode(
+            hasText(sample, substring = true) and hasAnyAncestor(hasTestTag(SearchTags.TEXT)),
+            useUnmergedTree = true,
+        )
+    val bounds = node.getUnclippedBoundsInRoot()
+    val textLayout = textLayout(node)
+    val line =
+        bounds.left +
+            with(density) {
+                if (atLeft) textLayout.getLineLeft(0).toDp() else textLayout.getLineRight(0).toDp()
+            }
+    val edge = if (atLeft) column.left else column.right
+    val delta = kotlin.math.abs(line.value - edge.value)
+    assertTrue(delta <= 1f, "$sample line=$line column=$edge delta=$delta")
+}
+
+private fun textLayout(node: androidx.compose.ui.test.SemanticsNodeInteraction): TextLayoutResult {
+    val layouts = mutableListOf<TextLayoutResult>()
+    node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    return layouts.single()
 }
 
 internal fun androidx.compose.ui.test.junit4.ComposeContentTestRule.assertLatinQueryAtLeftEdge() {
@@ -177,13 +229,15 @@ internal fun androidx.compose.ui.test.junit4.ComposeContentTestRule.assertQueryV
 }
 
 internal fun androidx.compose.ui.test.junit4.ComposeContentTestRule.assertPlaceholderVerticallyCentered() {
-    val field = onNodeWithTag(SearchTags.FIELD).getUnclippedBoundsInRoot()
-    val placeholder = onNodeWithText("Search followed boards")
-    val text = placeholder.getUnclippedBoundsInRoot()
-    val fieldMid = (field.top + field.bottom) / 2
-    val textMid = (text.top + text.bottom) / 2
-    val delta = kotlin.math.abs(fieldMid.value - textMid.value)
-    assertTrue(delta <= 1f, "placeholder center=$textMid field center=$fieldMid delta=$delta")
+    val placeholder = onNodeWithText("Search followed boards", useUnmergedTree = true)
+    val layouts = mutableListOf<TextLayoutResult>()
+    placeholder.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    assertInkCentered(
+        onNodeWithTag(SearchTags.FIELD).captureToImage().toPixelMap(),
+        layouts
+            .single()
+            .layoutInput.style.color,
+    )
 }
 
 private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.assertTextInkCentered(tag: String) {
@@ -305,6 +359,61 @@ internal fun rtlResults(): ScreenState<SearchContent> {
             phase = SearchResultsPhase.HITS,
             saved = listOf(SavedQuery(1, "example"), SavedQuery(2, "بحث")),
         ),
+    )
+}
+
+internal const val LATIN_PROVIDER = "Latin provider"
+internal const val LATIN_SNIPPET = "Latin snippet stays on the line"
+internal const val HEBREW_SNIPPET = "קטע בעברית"
+
+internal fun metaResults(): ScreenState<SearchContent> {
+    val rows =
+        listOf(
+            SearchHit(
+                id = "provider",
+                providerId = "fourchan",
+                providerLabel = LATIN_PROVIDER,
+                board = "g",
+                thread = 1,
+                post = 1,
+                title = "Provider row",
+                snippet = "",
+                thumbnailUrl = null,
+                time = "",
+                replies = 2,
+                files = 1,
+            ),
+            SearchHit(
+                id = "latin-snippet",
+                providerId = "fourchan",
+                providerLabel = "4chan",
+                board = "wsg",
+                thread = 2,
+                post = 1,
+                title = "Snippet row",
+                snippet = LATIN_SNIPPET,
+                thumbnailUrl = null,
+                time = "3h",
+                replies = null,
+                files = null,
+            ),
+            SearchHit(
+                id = "hebrew-snippet",
+                providerId = "fourchan",
+                providerLabel = "4chan",
+                board = "a",
+                thread = 3,
+                post = 1,
+                title = "שורה",
+                snippet = HEBREW_SNIPPET,
+                thumbnailUrl = null,
+                time = "9h",
+                replies = null,
+                files = null,
+            ),
+        )
+    return ScreenState.Content(
+        SearchContent(query = "example", matches = rows, rows = rows, phase = SearchResultsPhase.HITS),
     )
 }
 

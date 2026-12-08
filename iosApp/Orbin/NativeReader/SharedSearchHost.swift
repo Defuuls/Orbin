@@ -8,7 +8,7 @@ struct SharedSearchRepresentable: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIViewController {
         SearchDestinationKt.searchViewController { provider, board, thread, title in
-            onOpenThread(provider, board, thread, title)
+            onOpenThread(provider, board, thread.int64Value, title)
         }
     }
 
