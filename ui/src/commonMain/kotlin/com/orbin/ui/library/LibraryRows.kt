@@ -23,19 +23,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.orbin.presentation.library.LibraryAvailability
 import com.orbin.presentation.library.LibraryFileRow
 import com.orbin.presentation.library.LibraryMediaKind
 import com.orbin.presentation.library.LibraryThreadRow
 import com.orbin.presentation.library.LibraryTransferRow
 import com.orbin.presentation.library.LibraryTransferStatus
+import com.orbin.ui.chrome.OrbinIconButton
+import com.orbin.ui.chrome.OrbinIcons
+import com.orbin.ui.chrome.OrbinNewCount
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaKind
 import com.orbin.ui.media.MediaVisual
@@ -46,14 +46,15 @@ import com.orbin.ui.resources.library_deleted
 import com.orbin.ui.resources.library_failed
 import com.orbin.ui.resources.library_live
 import com.orbin.ui.resources.library_mark_read
-import com.orbin.ui.resources.library_new
 import com.orbin.ui.resources.library_new_replies
 import com.orbin.ui.resources.library_open
 import com.orbin.ui.resources.library_queued
 import com.orbin.ui.resources.library_remove_from_library
 import com.orbin.ui.resources.library_retry
 import com.orbin.ui.resources.library_running
-import com.orbin.ui.resources.ui_meta_dot
+import com.orbin.ui.text.OrbinUserText
+import com.orbin.ui.text.appendLtrIsolated
+import com.orbin.ui.text.isolateLtr
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.touchTarget
@@ -61,41 +62,16 @@ import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal data class MetaPiece(
-    val text: String,
-    val time: Boolean = false,
-    val content: Boolean = false,
-)
-
-// TODO(follow-up): delete and call TextStyle.userText() from shared chrome.
-private fun TextStyle.userText(): TextStyle = copy(textDirection = TextDirection.Content, textAlign = TextAlign.Start)
-
-// TODO(follow-up): delete and call String.isolateLtr() from shared chrome.
-private fun String.isolateLtr(): String = if (isEmpty()) this else "$LTR_ISOLATE_START$this$LTR_ISOLATE_END"
-
-// TODO(follow-up): delete and use the shared AnnotatedString LTR-isolate builder.
-private fun String.isolateEmbeds(): String {
-    if (isEmpty()) return this
-    val ranges =
-        EMBEDDED_LTR
-            .findAll(this)
-            .map { it.range }
-            .sortedBy { it.first }
-            .fold(mutableListOf<IntRange>()) { kept, range ->
-                if (kept.isEmpty() || range.first > kept.last().last) kept += range
-                kept
-            }
-    if (ranges.isEmpty()) return this
-    val out = StringBuilder()
-    var cursor = 0
-    for (range in ranges) {
-        out.append(substring(cursor, range.first))
-        out.append(substring(range.first, range.last + 1).isolateLtr())
-        cursor = range.last + 1
+private fun userParagraph(value: String): AnnotatedString =
+    buildAnnotatedString {
+        var cursor = 0
+        EMBEDDED_LTR.findAll(value).forEach { match ->
+            append(value.substring(cursor, match.range.first))
+            appendLtrIsolated(match.value)
+            cursor = match.range.last + 1
+        }
+        append(value.substring(cursor))
     }
-    out.append(substring(cursor))
-    return out.toString()
-}
 
 @Composable
 internal fun LibraryThreadRow(
@@ -110,7 +86,6 @@ internal fun LibraryThreadRow(
     val remove = stringResource(Res.string.library_remove_from_library)
     val markRead = stringResource(Res.string.library_mark_read)
     val spoken = threadSpoken(row)
-    val pieces = threadPieces(row)
     Column(
         Modifier
             .testTag(LibraryTags.thread(row.id))
@@ -151,22 +126,20 @@ internal fun LibraryThreadRow(
                 .padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
             verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
         ) {
-            BasicText(
-                text = row.title.isolateEmbeds(),
+            OrbinUserText(
+                text = userParagraph(row.title),
                 modifier = Modifier.fillMaxWidth(),
-                style =
-                    LocalTextRoles.current.title
-                        .copy(color = scheme.text)
-                        .userText(),
+                style = LocalTextRoles.current.title,
+                color = scheme.text,
             )
-            LibraryMeta(pieces = pieces, modifier = Modifier.fillMaxWidth())
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (row.unread > 0) NewMark()
-                LibraryIconButton(icon = LibraryIcons.Clear, label = remove, onClick = onRemove)
+            LibraryMeta(row = row, modifier = Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                OrbinIconButton(
+                    icon = OrbinIcons.Clear,
+                    label = remove,
+                    onClick = onRemove,
+                    tint = scheme.muted,
+                )
             }
         }
         Hairline()
@@ -192,12 +165,10 @@ internal fun LibraryTransferRow(
         horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.INSET.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
-            BasicText(
-                text = row.fileName.isolateEmbeds(),
-                style =
-                    LocalTextRoles.current.title
-                        .copy(color = scheme.text)
-                        .userText(),
+            OrbinUserText(
+                text = userParagraph(row.fileName),
+                style = LocalTextRoles.current.title,
+                color = scheme.text,
             )
             BasicText(text = transferDetail(row), style = LocalTextRoles.current.figures.copy(color = scheme.muted))
         }
@@ -262,12 +233,10 @@ internal fun LibraryFileRow(
             cornerRadius = OrbinMetrics.LIST_THUMB_RADIUS.dp,
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
-            BasicText(
-                text = row.fileName.isolateEmbeds(),
-                style =
-                    LocalTextRoles.current.title
-                        .copy(color = scheme.text)
-                        .userText(),
+            OrbinUserText(
+                text = userParagraph(row.fileName),
+                style = LocalTextRoles.current.title,
+                color = scheme.text,
             )
             BasicText(
                 text = time,
@@ -278,32 +247,54 @@ internal fun LibraryFileRow(
                 overflow = TextOverflow.Clip,
             )
         }
-        LibraryIconButton(icon = LibraryIcons.Clear, label = remove, onClick = onRemove)
+        OrbinIconButton(
+            icon = OrbinIcons.Clear,
+            label = remove,
+            onClick = onRemove,
+            tint = scheme.muted,
+        )
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LibraryMeta(
-    pieces: List<MetaPiece>,
+    row: LibraryThreadRow,
     modifier: Modifier = Modifier,
-    trailing: (@Composable () -> Unit)? = null,
 ) {
-    val figures = LocalTextRoles.current.figures.copy(color = LocalScheme.current.muted)
-    val dot = stringResource(Res.string.ui_meta_dot)
-    FlowRow(modifier) {
-        pieces.forEachIndexed { index, piece ->
-            val pieceStyle = if (piece.content) figures.userText() else figures
+    val scheme = LocalScheme.current
+    val figures = LocalTextRoles.current.figures
+    val muted = figures.copy(color = scheme.muted)
+    val time = LocalLibraryTime.current.format(row.timeMillis)
+    FlowRow(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+        verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
+    ) {
+        if (row.site.isNotBlank()) {
+            OrbinUserText(text = userParagraph(row.site), style = figures, color = scheme.muted)
+        }
+        BasicText(
+            text = "/${row.boardId}/",
+            style = muted,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+        )
+        if (time.isNotBlank()) {
             BasicText(
-                text = if (index == 0) piece.text else dot + piece.text,
-                modifier = if (piece.time) Modifier.testTag(LibraryTags.TIME) else Modifier,
-                style = pieceStyle,
+                text = time.isolateLtr(),
+                modifier = Modifier.testTag(LibraryTags.TIME),
+                style = muted,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Clip,
             )
         }
-        trailing?.invoke()
+        availabilityLabel(row.availability)?.let { label ->
+            BasicText(text = label, style = muted, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+        }
+        if (row.unread > 0) OrbinNewCount(row.unread)
     }
 }
 
@@ -329,22 +320,12 @@ internal fun LibraryTextButton(
 }
 
 @Composable
-private fun NewMark() {
-    BasicText(
-        text = stringResource(Res.string.library_new),
-        modifier = Modifier.padding(start = OrbinMetrics.INSET.dp),
-        style = newLabelStyle(),
-    )
-}
-
-@Composable
 private fun Hairline() {
     Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(LocalScheme.current.hairline))
 }
 
 @Composable
 private fun threadSpoken(row: LibraryThreadRow): String {
-    val dot = stringResource(Res.string.ui_meta_dot)
     val unread =
         if (row.unread > 0) {
             pluralStringResource(Res.plurals.library_new_replies, row.unread, row.unread)
@@ -352,18 +333,7 @@ private fun threadSpoken(row: LibraryThreadRow): String {
             ""
         }
     val time = LocalLibraryTime.current.format(row.timeMillis).isolateLtr()
-    return listOf(row.title, row.site, "/${row.boardId}/", time, unread).filter { it.isNotBlank() }.joinToString(dot)
-}
-
-@Composable
-private fun threadPieces(row: LibraryThreadRow): List<MetaPiece> {
-    val time = LocalLibraryTime.current.format(row.timeMillis)
-    return buildList {
-        if (row.site.isNotBlank()) add(MetaPiece(row.site.isolateEmbeds(), content = true))
-        add(MetaPiece("/${row.boardId}/"))
-        if (time.isNotBlank()) add(MetaPiece(time.isolateLtr(), time = true))
-        availabilityLabel(row.availability)?.let { add(MetaPiece(it)) }
-    }
+    return listOf(row.title, row.site, "/${row.boardId}/", time, unread).filter { it.isNotBlank() }.joinToString(", ")
 }
 
 @Composable
@@ -391,19 +361,6 @@ private fun transferDetail(row: LibraryTransferRow): String {
     return if (percent == null) label else "$label ${"$percent%".isolateLtr()}"
 }
 
-@Composable
-private fun newLabelStyle(): TextStyle {
-    val step = OrbinMetrics.newLabel
-    return TextStyle(
-        fontFamily = LocalTextRoles.current.title.fontFamily,
-        fontSize = step.size.sp,
-        lineHeight = step.line.sp,
-        fontWeight = FontWeight(step.weight),
-        letterSpacing = step.tracking.sp,
-        color = LocalScheme.current.live,
-    )
-}
-
 private fun LibraryMediaKind.toMediaKind(): MediaKind =
     when (this) {
         LibraryMediaKind.STILL, LibraryMediaKind.OTHER -> MediaKind.Still
@@ -412,6 +369,4 @@ private fun LibraryMediaKind.toMediaKind(): MediaKind =
     }
 
 private const val PERCENT = 100
-private const val LTR_ISOLATE_START = "\u2066"
-private const val LTR_ISOLATE_END = "\u2069"
 private val EMBEDDED_LTR = Regex("""https?://\S+|>>>?/[A-Za-z0-9]+/\d+|>>\d+""")

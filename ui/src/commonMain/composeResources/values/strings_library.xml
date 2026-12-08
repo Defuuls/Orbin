@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="library_title">Library</string>
-    <string name="library_back">Back</string>
-    <string name="library_more">More</string>
     <string name="library_watched">Watched</string>
     <string name="library_saved">Saved</string>
     <string name="library_history">History</string>
     <string name="library_downloads">Downloads</string>
-    <string name="library_tabs">Library sections</string>
     <string name="library_refresh">Refresh</string>
     <string name="library_mark_all_read">Mark all read</string>
     <string name="library_mark_read">Mark read</string>
@@ -27,7 +24,6 @@
     <string name="library_live">Live</string>
     <string name="library_archived">Archived</string>
     <string name="library_deleted">Deleted</string>
-    <string name="library_new">NEW</string>
     <string name="library_empty_watched_title">Nothing watched yet</string>
     <string name="library_empty_watched_body">Watch a thread to follow its new replies here.</string>
     <string name="library_empty_saved_title">No saved posts</string>

@@ -26,8 +26,13 @@ import com.orbin.presentation.library.LibraryIntent
 import com.orbin.presentation.library.LibraryPage
 import com.orbin.presentation.library.LibraryTab
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.chrome.BarAction
+import com.orbin.ui.chrome.OrbinIcons
+import com.orbin.ui.chrome.OrbinTabSpec
+import com.orbin.ui.chrome.OrbinTabs
+import com.orbin.ui.chrome.OrbinTopBar
+import com.orbin.ui.chrome.backAction
 import com.orbin.ui.resources.Res
-import com.orbin.ui.resources.library_back
 import com.orbin.ui.resources.library_clear
 import com.orbin.ui.resources.library_files
 import com.orbin.ui.resources.library_mark_all_read
@@ -67,12 +72,13 @@ fun LibraryScreen(
             .background(LocalScheme.current.ground),
     ) {
         LibraryBar(page = page, onBack = onBack, onIntent = onIntent)
-        LibraryTabStrip(
-            selected = tab,
-            watchedUnread = page?.watchedUnread ?: 0,
-            onSelect = {
-                selected = it
-                onIntent(LibraryIntent.SelectTab(it))
+        OrbinTabs(
+            tabs = LibraryTab.entries.map { OrbinTabSpec(it.name, libraryTabLabel(it)) },
+            selectedId = tab.name,
+            onSelect = { id ->
+                val next = LibraryTab.valueOf(id)
+                selected = next
+                onIntent(LibraryIntent.SelectTab(next))
             },
         )
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -96,16 +102,12 @@ private fun LibraryBar(
     val newest = page?.newestFirst != false
     val order = stringResource(if (newest) Res.string.library_newest else Res.string.library_oldest)
     val sort =
-        LibraryBarAction(LibraryIcons.Sort, order) {
+        BarAction(OrbinIcons.Sort, order) {
             onIntent(LibraryIntent.ToggleOrder)
         }
-    val back =
-        onBack?.let { dismiss ->
-            LibraryBarAction(LibraryIcons.Back, stringResource(Res.string.library_back), dismiss)
-        }
-    LibraryTopBar(
+    OrbinTopBar(
         title = stringResource(Res.string.library_title),
-        back = back,
+        back = onBack?.let { backAction(it) },
         actions = if (page == null) emptyList() else listOf(sort),
         overflow = libraryOverflow(page, onIntent),
     )
@@ -115,34 +117,34 @@ private fun LibraryBar(
 private fun libraryOverflow(
     page: LibraryPage?,
     onIntent: (LibraryIntent) -> Unit,
-): List<LibraryBarAction> {
+): List<BarAction> {
     if (page == null) return emptyList()
     val bookmarkTab = page.tab == LibraryTab.WATCHED || page.tab == LibraryTab.SAVED
     val hasRows = page.threads.isNotEmpty() || page.transfers.isNotEmpty() || page.files.isNotEmpty()
     val hasDeleted = page.threads.any { it.availability == LibraryAvailability.DELETED }
     return buildList {
         add(
-            LibraryBarAction(LibraryIcons.Refresh, stringResource(Res.string.library_refresh)) {
+            BarAction(OrbinIcons.Refresh, stringResource(Res.string.library_refresh)) {
                 onIntent(LibraryIntent.Refresh)
             },
         )
         if (bookmarkTab) {
             add(
-                LibraryBarAction(LibraryIcons.Check, stringResource(Res.string.library_mark_all_read)) {
+                BarAction(OrbinIcons.Check, stringResource(Res.string.library_mark_all_read)) {
                     onIntent(LibraryIntent.MarkAllRead)
                 },
             )
         }
         if (bookmarkTab && hasDeleted) {
             add(
-                LibraryBarAction(LibraryIcons.EyeOff, stringResource(Res.string.library_remove_deleted)) {
+                BarAction(OrbinIcons.EyeOff, stringResource(Res.string.library_remove_deleted)) {
                     onIntent(LibraryIntent.RemoveDeleted)
                 },
             )
         }
         if (hasRows) {
             add(
-                LibraryBarAction(LibraryIcons.Clear, stringResource(Res.string.library_clear)) {
+                BarAction(OrbinIcons.Clear, stringResource(Res.string.library_clear)) {
                     onIntent(LibraryIntent.RequestClear)
                 },
             )

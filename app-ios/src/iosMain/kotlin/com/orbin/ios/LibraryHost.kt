@@ -15,8 +15,8 @@ import platform.UIKit.UIViewController
 import kotlin.reflect.KClass
 
 /**
- * Shared Library screen for the iOS host. Swift calls this only when [libraryScreenEnabled] is
- * true; the current library stays on screen while the flag is off.
+ * Shared Library screen for the iOS host. Swift calls this only when [com.orbin.presentation.flags.ScreenFlags.LIBRARY]
+ * is true; the current library stays on screen while the flag is off.
  */
 fun makeLibraryController(
     section: String,
