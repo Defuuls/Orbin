@@ -24,6 +24,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 CHANGELOG = ROOT / "CHANGELOG.md"
+# Violet marketing renders. Static PNGs; prepare_release.py checks they exist and does not stamp them.
+MARKETING = (
+    ROOT / "docs" / "assets" / "orbin-hero-screenshot.png",
+    ROOT / "docs" / "assets" / "orbin-thread-screenshot.png",
+)
 RELEASES_SHOWN = 4
 
 HEADING = re.compile(r"^## \[(?P<name>\d+)-(?P<codename>[^\]]+)\] - (?P<date>\d{4}-\d{2}-\d{2})\s*$")
@@ -110,6 +115,12 @@ def build(out: Path) -> None:
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(SITE, out)
+    assets = out / "assets"
+    assets.mkdir(exist_ok=True)
+    for shot in MARKETING:
+        if not shot.is_file():
+            sys.exit(f"missing marketing image: {shot.relative_to(ROOT)}")
+        shutil.copy2(shot, assets / shot.name)
     page = (SITE / "index.html").read_text(encoding="utf-8")
     for key, value in values.items():
         page = page.replace("{{" + key + "}}", value)
