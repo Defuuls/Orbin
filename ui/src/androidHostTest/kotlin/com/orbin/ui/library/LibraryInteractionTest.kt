@@ -1,20 +1,29 @@
 package com.orbin.ui.library
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.library.LibraryAvailability
 import com.orbin.presentation.library.LibraryFileRow
 import com.orbin.presentation.library.LibraryIntent
@@ -28,6 +37,7 @@ import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.media.MediaTags
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.OrbinMetrics
+import kotlinx.datetime.TimeZone
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -53,17 +63,28 @@ class LibraryInteractionTest {
     }
 
     @Test
-    fun tabsSwitchAndTheUnderlineIsTwoDp() {
+    fun everyTabScrollsIntoViewInsideTheRow() {
         val intents = mutableListOf<LibraryIntent>()
         show(watchedPage()) { intents += it }
+        val row = composeRule.onNodeWithTag(LibraryTags.TABS).getUnclippedBoundsInRoot()
+        LibraryTab.entries.forEach { tab ->
+            val node = composeRule.onNodeWithTag(LibraryTags.tab(tab))
+            val bounds = node.getUnclippedBoundsInRoot()
+            assertTrue(bounds.width > 0.dp)
+            assertTrue(bounds.left >= row.left)
+            assertTrue(bounds.right <= row.right)
+            assertTrue(bounds.top >= row.top)
+            assertTrue(bounds.bottom <= row.bottom)
+            node.performScrollTo().assertIsDisplayed()
+        }
         composeRule.onNodeWithText("Saved").performClick()
         assertEquals(LibraryTab.SAVED, (intents.single() as LibraryIntent.SelectTab).tab)
         val indicator =
             composeRule.onNodeWithTag(LibraryTags.INDICATOR, useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertEquals(OrbinMetrics.TAB_INDICATOR.dp, indicator.height)
-        val tab = composeRule.onNodeWithTag(LibraryTags.tab(LibraryTab.WATCHED)).getUnclippedBoundsInRoot()
-        assertTrue(tab.height >= OrbinMetrics.TABS.dp)
-        assertTrue(tab.height >= OrbinMetrics.TOUCH_ANDROID.dp)
+        val watched = composeRule.onNodeWithTag(LibraryTags.tab(LibraryTab.WATCHED)).getUnclippedBoundsInRoot()
+        assertTrue(watched.height >= OrbinMetrics.TABS.dp)
+        assertTrue(watched.height >= OrbinMetrics.TOUCH_ANDROID.dp)
     }
 
     @Test
@@ -73,7 +94,7 @@ class LibraryInteractionTest {
         val row = composeRule.onNodeWithTag(LibraryTags.thread("site/g/1"))
         val actions = row.fetchSemanticsNode().config[SemanticsActions.CustomActions]
         assertTrue(actions.any { it.label == "Open" })
-        assertTrue(actions.any { it.label == "Remove" })
+        assertTrue(actions.any { it.label == "Remove from Library" })
         assertTrue(actions.any { it.label == "Mark read" })
         row.performClick()
         assertEquals("site/g/1", (intents.last() as LibraryIntent.OpenThread).id)
@@ -83,18 +104,82 @@ class LibraryInteractionTest {
     }
 
     @Test
+    fun removeIsAMutedIconButton() {
+        show(watchedPage()) {}
+        val button = composeRule.onAllNodesWithContentDescription("Remove from Library")[0]
+        val bounds = button.getUnclippedBoundsInRoot()
+        assertEquals(OrbinMetrics.ICON_BUTTON.dp, bounds.width)
+        assertEquals(OrbinMetrics.ICON_BUTTON.dp, bounds.height)
+    }
+
+    @Test
+    fun theTimestampStaysOnOneLineWithItsSeparator() {
+        show(watchedPage()) {}
+        val times = composeRule.onAllNodesWithTag(LibraryTags.TIME, useUnmergedTree = true)
+        assertTrue(times.fetchSemanticsNodes().isNotEmpty())
+        times.fetchSemanticsNodes().forEach { node ->
+            val text = node.config[SemanticsProperties.Text].joinToString { it.text }
+            assertTrue(text.contains("2023-11-14"))
+            assertTrue(text.contains("17:13"))
+            assertTrue(!text.contains('\n'))
+        }
+        val count = times.fetchSemanticsNodes().size
+        repeat(count) { index ->
+            val height = times[index].getUnclippedBoundsInRoot().height
+            assertTrue(height < (OrbinMetrics.meta.line * 2).dp)
+        }
+        composeRule.onNodeWithText(" · Live", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun theTitleStaysUnderFiveLinesAtTheLargestFont() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLibraryTime provides pinnedLibraryTime()) {
+                OrbinTheme(textScale = LARGE) {
+                    LibraryScreen(state = ScreenState.Content(watchedPage()), onIntent = {})
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val height =
+            composeRule
+                .onNodeWithText(
+                    "A long title that wraps when the font scale is at its largest",
+                    useUnmergedTree = true,
+                ).getUnclippedBoundsInRoot()
+                .height
+        val fiveLines = (FIVE * OrbinMetrics.title.line * LARGE).dp
+        assertTrue(height < fiveLines, "title height $height, five lines $fiveLines")
+    }
+
+    @Test
+    fun eachEmptyTabHasItsOwnCopy() {
+        showState(ScreenState.Empty(MessageKey.EMPTY_NO_SITES)) {}
+        composeRule.onNodeWithText("Nothing watched yet").assertIsDisplayed()
+        composeRule.onNodeWithText("Saved").performClick()
+        composeRule.onNodeWithText("No saved posts").assertIsDisplayed()
+        composeRule.onNodeWithText("History").performClick()
+        composeRule.onNodeWithText("No history yet").assertIsDisplayed()
+        composeRule.onNodeWithText("Downloads").performClick()
+        composeRule.onNodeWithText("No downloads").assertIsDisplayed()
+        composeRule.onNodeWithText("Media you download shows up here.").assertIsDisplayed()
+    }
+
+    @Test
     fun aCoveredFileDoesNotRequestItsImageUntilRevealed() {
         var page by mutableStateOf(downloadPage())
         composeRule.setContent {
-            OrbinTheme {
-                LibraryScreen(
-                    state = ScreenState.Content(page),
-                    onIntent = { intent ->
-                        if (intent is LibraryIntent.RevealFile) {
-                            page = page.copy(revealedFileIds = page.revealedFileIds + intent.id)
-                        }
-                    },
-                )
+            CompositionLocalProvider(LocalLibraryTime provides pinnedLibraryTime()) {
+                OrbinTheme {
+                    LibraryScreen(
+                        state = ScreenState.Content(page),
+                        onIntent = { intent ->
+                            if (intent is LibraryIntent.RevealFile) {
+                                page = page.copy(revealedFileIds = page.revealedFileIds + intent.id)
+                            }
+                        },
+                    )
+                }
             }
         }
         composeRule.waitForIdle()
@@ -119,9 +204,27 @@ class LibraryInteractionTest {
     fun confirmingClearAndDismissingItAreReachable() {
         val intents = mutableListOf<LibraryIntent>()
         show(watchedPage().copy(pendingClear = true)) { intents += it }
+        composeRule.onNodeWithText("Clear history?").assertIsDisplayed()
         composeRule.onNodeWithTag(LibraryTags.CONFIRM).assertIsDisplayed().performClick()
         composeRule.onNodeWithTag(LibraryTags.DISMISS).assertIsDisplayed()
         assertTrue(intents.single() is LibraryIntent.ConfirmClear)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun theSheetDismissesOnBackAndEscape() {
+        val intents = mutableListOf<LibraryIntent>()
+        show(watchedPage().copy(pendingClear = true)) { intents += it }
+        val sheet = composeRule.onNodeWithTag(LibraryTags.SHEET)
+        sheet.performKeyInput {
+            keyDown(Key.Escape)
+            keyUp(Key.Escape)
+        }
+        sheet.performKeyInput {
+            keyDown(Key.Back)
+            keyUp(Key.Back)
+        }
+        assertEquals(2, intents.count { it is LibraryIntent.DismissClear })
     }
 
     @Test
@@ -134,14 +237,36 @@ class LibraryInteractionTest {
         page: LibraryPage,
         onIntent: (LibraryIntent) -> Unit,
     ) {
+        showState(ScreenState.Content(page), onIntent)
+    }
+
+    private fun showState(
+        state: ScreenState<LibraryPage>,
+        onIntent: (LibraryIntent) -> Unit,
+    ) {
         composeRule.setContent {
-            OrbinTheme {
-                LibraryScreen(state = ScreenState.Content(page), onIntent = onIntent)
+            CompositionLocalProvider(LocalLibraryTime provides pinnedLibraryTime()) {
+                OrbinTheme {
+                    LibraryScreen(state = state, onIntent = onIntent)
+                }
             }
         }
         composeRule.waitForIdle()
     }
 }
+
+private const val LARGE = 2f
+private const val FIVE = 5
+private const val TIME = 1_700_000_000_000L
+
+private fun pinnedLibraryTime(): LibraryTime =
+    LibraryTime(
+        clock =
+            object : kotlin.time.Clock {
+                override fun now(): kotlin.time.Instant = kotlin.time.Instant.fromEpochMilliseconds(TIME)
+            },
+        zone = TimeZone.of("America/New_York"),
+    )
 
 private fun watchedPage(): LibraryPage =
     LibraryPage(
@@ -157,9 +282,9 @@ private fun watchedPage(): LibraryPage =
                     providerId = "site",
                     boardId = "g",
                     threadId = 1,
-                    title = "Sunset",
+                    title = "A long title that wraps when the font scale is at its largest",
                     site = "Example",
-                    timeMillis = 1_700_000_000_000,
+                    timeMillis = TIME,
                     unread = 2,
                     availability = LibraryAvailability.LIVE,
                     watched = true,
@@ -178,14 +303,14 @@ private fun downloadPage(): LibraryPage =
     watchedPage().copy(
         tab = LibraryTab.DOWNLOADS,
         threads = emptyList(),
-        transfers = listOf(LibraryTransferRow(7, "clip.webm", LibraryTransferStatus.FAILED, null, 1_700_000_000_000)),
+        transfers = listOf(LibraryTransferRow(7, "clip.webm", LibraryTransferStatus.FAILED, null, TIME)),
         files =
             listOf(
                 LibraryFileRow(
                     id = "secret",
                     fileName = "secret.jpg",
                     boardId = "g",
-                    timeMillis = 1_700_000_000_000,
+                    timeMillis = TIME,
                     covered = true,
                     width = 4,
                     height = 3,

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_title">Library</string>
+    <string name="library_back">Back</string>
+    <string name="library_more">More</string>
+    <string name="library_watched">Watched</string>
+    <string name="library_saved">Saved</string>
+    <string name="library_history">History</string>
+    <string name="library_downloads">Downloads</string>
+    <string name="library_tabs">Library sections</string>
+    <string name="library_refresh">Refresh</string>
+    <string name="library_mark_all_read">Mark all read</string>
+    <string name="library_mark_read">Mark read</string>
+    <string name="library_newest">Newest first</string>
+    <string name="library_oldest">Oldest first</string>
+    <string name="library_clear">Clear</string>
+    <string name="library_remove_from_library">Remove from Library</string>
+    <string name="library_remove_deleted">Remove deleted</string>
+    <string name="library_open">Open</string>
+    <string name="library_retry">Try again</string>
+    <string name="library_files">Saved files</string>
+    <string name="library_transfers">Downloads</string>
+    <string name="library_queued">Queued</string>
+    <string name="library_running">Downloading</string>
+    <string name="library_completed">Saved</string>
+    <string name="library_failed">Failed</string>
+    <string name="library_live">Live</string>
+    <string name="library_archived">Archived</string>
+    <string name="library_deleted">Deleted</string>
+    <string name="library_new">NEW</string>
+    <string name="library_empty_watched_title">Nothing watched yet</string>
+    <string name="library_empty_watched_body">Watch a thread to follow its new replies here.</string>
+    <string name="library_empty_saved_title">No saved posts</string>
+    <string name="library_empty_saved_body">Posts you save stay here.</string>
+    <string name="library_empty_history_title">No history yet</string>
+    <string name="library_empty_history_body">Threads you open show up here.</string>
+    <string name="library_empty_downloads_title">No downloads</string>
+    <string name="library_empty_downloads_body">Media you download shows up here.</string>
+    <string name="library_error_title">Couldn\'t load Library</string>
+    <string name="library_error_body">Something went wrong reading your Library.</string>
+    <string name="library_clear_title">Clear history?</string>
+    <string name="library_clear_body">This removes every thread from History. It can\'t be undone.</string>
+    <string name="library_cancel">Cancel</string>
+    <plurals name="library_new_replies">
+        <item quantity="one">%1$d new reply</item>
+        <item quantity="other">%1$d new replies</item>
+    </plurals>
+</resources>

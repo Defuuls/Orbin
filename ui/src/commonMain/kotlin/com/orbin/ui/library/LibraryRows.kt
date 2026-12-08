@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +25,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbin.presentation.library.LibraryAvailability
@@ -45,7 +48,7 @@ import com.orbin.ui.resources.library_new
 import com.orbin.ui.resources.library_new_replies
 import com.orbin.ui.resources.library_open
 import com.orbin.ui.resources.library_queued
-import com.orbin.ui.resources.library_remove
+import com.orbin.ui.resources.library_remove_from_library
 import com.orbin.ui.resources.library_retry
 import com.orbin.ui.resources.library_running
 import com.orbin.ui.resources.ui_meta_dot
@@ -55,6 +58,11 @@ import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+
+internal data class MetaPiece(
+    val text: String,
+    val time: Boolean = false,
+)
 
 @Composable
 internal fun LibraryThreadRow(
@@ -66,9 +74,10 @@ internal fun LibraryThreadRow(
 ) {
     val scheme = LocalScheme.current
     val open = stringResource(Res.string.library_open)
-    val remove = stringResource(Res.string.library_remove)
+    val remove = stringResource(Res.string.library_remove_from_library)
     val markRead = stringResource(Res.string.library_mark_read)
     val spoken = threadSpoken(row)
+    val pieces = threadPieces(row)
     Column(
         Modifier
             .testTag(LibraryTags.thread(row.id))
@@ -103,19 +112,26 @@ internal fun LibraryThreadRow(
                     }
             },
     ) {
-        Row(
-            Modifier.padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.INSET.dp),
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
+            verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
-                BasicText(text = row.title, style = LocalTextRoles.current.title.copy(color = scheme.text))
-                BasicText(text = threadMeta(row), style = LocalTextRoles.current.figures.copy(color = scheme.muted))
+            BasicText(
+                text = row.title,
+                modifier = Modifier.fillMaxWidth(),
+                style = LocalTextRoles.current.title.copy(color = scheme.text),
+            )
+            LibraryMeta(pieces = pieces, modifier = Modifier.fillMaxWidth())
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (row.unread > 0) NewMark()
+                LibraryIconButton(icon = LibraryIcons.Clear, label = remove, onClick = onRemove)
             }
-            if (row.unread > 0) {
-                BasicText(text = stringResource(Res.string.library_new), style = newLabelStyle())
-            }
-            LibraryTextButton(label = remove, onClick = onRemove)
         }
         Hairline()
     }
@@ -141,10 +157,7 @@ internal fun LibraryTransferRow(
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
             BasicText(text = row.fileName, style = LocalTextRoles.current.title.copy(color = scheme.text))
-            BasicText(
-                text = transferDetail(row),
-                style = LocalTextRoles.current.figures.copy(color = scheme.muted),
-            )
+            BasicText(text = transferDetail(row), style = LocalTextRoles.current.figures.copy(color = scheme.muted))
         }
         if (row.status == LibraryTransferStatus.FAILED) {
             LibraryTextButton(label = retry, onClick = onRetry, tag = LibraryTags.retry(row.id))
@@ -162,8 +175,9 @@ internal fun LibraryFileRow(
 ) {
     val scheme = LocalScheme.current
     val open = stringResource(Res.string.library_open)
-    val remove = stringResource(Res.string.library_remove)
+    val remove = stringResource(Res.string.library_remove_from_library)
     val sealed = row.covered && !revealed
+    val time = LocalLibraryTime.current.format(row.timeMillis)
     Row(
         Modifier
             .testTag(LibraryTags.file(row.id))
@@ -208,11 +222,39 @@ internal fun LibraryFileRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
             BasicText(text = row.fileName, style = LocalTextRoles.current.title.copy(color = scheme.text))
             BasicText(
-                text = LocalLibraryTime.current.format(row.timeMillis),
+                text = time,
+                modifier = Modifier.testTag(LibraryTags.TIME),
                 style = LocalTextRoles.current.figures.copy(color = scheme.muted),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
             )
         }
-        LibraryTextButton(label = remove, onClick = onRemove)
+        LibraryIconButton(icon = LibraryIcons.Clear, label = remove, onClick = onRemove)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun LibraryMeta(
+    pieces: List<MetaPiece>,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val style = LocalTextRoles.current.figures.copy(color = LocalScheme.current.muted)
+    val dot = stringResource(Res.string.ui_meta_dot)
+    FlowRow(modifier) {
+        pieces.forEachIndexed { index, piece ->
+            BasicText(
+                text = if (index == 0) piece.text else dot + piece.text,
+                modifier = if (piece.time) Modifier.testTag(LibraryTags.TIME) else Modifier,
+                style = style,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+            )
+        }
+        trailing?.invoke()
     }
 }
 
@@ -233,8 +275,17 @@ internal fun LibraryTextButton(
             .padding(horizontal = OrbinMetrics.INSET.dp),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(text = label, style = LocalTextRoles.current.label.copy(color = scheme.accentText))
+        BasicText(text = label, style = LocalTextRoles.current.label.copy(color = scheme.text))
     }
+}
+
+@Composable
+private fun NewMark() {
+    BasicText(
+        text = stringResource(Res.string.library_new),
+        modifier = Modifier.padding(start = OrbinMetrics.INSET.dp),
+        style = newLabelStyle(),
+    )
 }
 
 @Composable
@@ -251,15 +302,19 @@ private fun threadSpoken(row: LibraryThreadRow): String {
         } else {
             ""
         }
-    return listOf(row.title, row.site, "/${row.boardId}/", unread).filter { it.isNotBlank() }.joinToString(dot)
+    val time = LocalLibraryTime.current.format(row.timeMillis)
+    return listOf(row.title, row.site, "/${row.boardId}/", time, unread).filter { it.isNotBlank() }.joinToString(dot)
 }
 
 @Composable
-private fun threadMeta(row: LibraryThreadRow): String {
-    val dot = stringResource(Res.string.ui_meta_dot)
-    val parts = mutableListOf(row.site, "/${row.boardId}/", LocalLibraryTime.current.format(row.timeMillis))
-    availabilityLabel(row.availability)?.let { parts += it }
-    return parts.filter { it.isNotBlank() }.joinToString(dot)
+private fun threadPieces(row: LibraryThreadRow): List<MetaPiece> {
+    val time = LocalLibraryTime.current.format(row.timeMillis)
+    return buildList {
+        if (row.site.isNotBlank()) add(MetaPiece(row.site))
+        add(MetaPiece("/${row.boardId}/"))
+        if (time.isNotBlank()) add(MetaPiece(time, time = true))
+        availabilityLabel(row.availability)?.let { add(MetaPiece(it)) }
+    }
 }
 
 @Composable

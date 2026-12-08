@@ -1,8 +1,6 @@
 package com.orbin.ui.library
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,32 +12,23 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orbin.presentation.library.LibraryAvailability
 import com.orbin.presentation.library.LibraryIntent
 import com.orbin.presentation.library.LibraryPage
 import com.orbin.presentation.library.LibraryTab
 import com.orbin.presentation.state.ScreenState
-import com.orbin.ui.chrome.BarAction
-import com.orbin.ui.chrome.OrbinIcons
-import com.orbin.ui.chrome.OrbinTopBar
-import com.orbin.ui.chrome.backAction
 import com.orbin.ui.resources.Res
-import com.orbin.ui.resources.library_cancel
+import com.orbin.ui.resources.library_back
 import com.orbin.ui.resources.library_clear
-import com.orbin.ui.resources.library_clear_body
-import com.orbin.ui.resources.library_clear_title
-import com.orbin.ui.resources.library_empty_downloads_body
-import com.orbin.ui.resources.library_empty_downloads_title
-import com.orbin.ui.resources.library_empty_history_body
-import com.orbin.ui.resources.library_empty_history_title
-import com.orbin.ui.resources.library_empty_saved_body
-import com.orbin.ui.resources.library_empty_saved_title
-import com.orbin.ui.resources.library_empty_watched_body
-import com.orbin.ui.resources.library_empty_watched_title
 import com.orbin.ui.resources.library_files
 import com.orbin.ui.resources.library_mark_all_read
 import com.orbin.ui.resources.library_newest
@@ -48,9 +37,6 @@ import com.orbin.ui.resources.library_refresh
 import com.orbin.ui.resources.library_remove_deleted
 import com.orbin.ui.resources.library_title
 import com.orbin.ui.resources.library_transfers
-import com.orbin.ui.resources.ui_error_body
-import com.orbin.ui.state.EmptyState
-import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.SkeletonState
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
@@ -69,7 +55,11 @@ fun LibraryScreen(
     onBack: (() -> Unit)? = null,
 ) {
     val page = (state as? ScreenState.Content)?.data
-    val tab = page?.tab ?: LibraryTab.WATCHED
+    var selected by remember { mutableStateOf(page?.tab ?: LibraryTab.WATCHED) }
+    SideEffect {
+        if (page != null) selected = page.tab
+    }
+    val tab = page?.tab ?: selected
     Column(
         modifier
             .testTag(LibraryTags.SCREEN)
@@ -80,12 +70,15 @@ fun LibraryScreen(
         LibraryTabStrip(
             selected = tab,
             watchedUnread = page?.watchedUnread ?: 0,
-            onSelect = { onIntent(LibraryIntent.SelectTab(it)) },
+            onSelect = {
+                selected = it
+                onIntent(LibraryIntent.SelectTab(it))
+            },
         )
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            LibraryBody(state, onIntent)
+            LibraryBody(state = state, tab = tab, onIntent = onIntent)
             if (page?.pendingClear == true) {
-                ClearDialog(
+                LibraryClearSheet(
                     onConfirm = { onIntent(LibraryIntent.ConfirmClear) },
                     onDismiss = { onIntent(LibraryIntent.DismissClear) },
                 )
@@ -102,11 +95,18 @@ private fun LibraryBar(
 ) {
     val newest = page?.newestFirst != false
     val order = stringResource(if (newest) Res.string.library_newest else Res.string.library_oldest)
-    val sort = BarAction(OrbinIcons.Sort, order) { onIntent(LibraryIntent.ToggleOrder) }
-    OrbinTopBar(
+    val sort =
+        LibraryBarAction(LibraryIcons.Sort, order) {
+            onIntent(LibraryIntent.ToggleOrder)
+        }
+    val back =
+        onBack?.let { dismiss ->
+            LibraryBarAction(LibraryIcons.Back, stringResource(Res.string.library_back), dismiss)
+        }
+    LibraryTopBar(
         title = stringResource(Res.string.library_title),
-        back = onBack?.let { backAction(it) },
-        actions = listOf(sort),
+        back = back,
+        actions = if (page == null) emptyList() else listOf(sort),
         overflow = libraryOverflow(page, onIntent),
     )
 }
@@ -115,38 +115,36 @@ private fun LibraryBar(
 private fun libraryOverflow(
     page: LibraryPage?,
     onIntent: (LibraryIntent) -> Unit,
-): List<BarAction> {
+): List<LibraryBarAction> {
     if (page == null) return emptyList()
     val bookmarkTab = page.tab == LibraryTab.WATCHED || page.tab == LibraryTab.SAVED
     val hasRows = page.threads.isNotEmpty() || page.transfers.isNotEmpty() || page.files.isNotEmpty()
-    val hasDeleted = page.threads.any { it.availability == com.orbin.presentation.library.LibraryAvailability.DELETED }
+    val hasDeleted = page.threads.any { it.availability == LibraryAvailability.DELETED }
     return buildList {
         add(
-            BarAction(
-                OrbinIcons.Refresh,
-                stringResource(Res.string.library_refresh),
-            ) { onIntent(LibraryIntent.Refresh) },
+            LibraryBarAction(LibraryIcons.Refresh, stringResource(Res.string.library_refresh)) {
+                onIntent(LibraryIntent.Refresh)
+            },
         )
         if (bookmarkTab) {
             add(
-                BarAction(OrbinIcons.Check, stringResource(Res.string.library_mark_all_read)) {
+                LibraryBarAction(LibraryIcons.Check, stringResource(Res.string.library_mark_all_read)) {
                     onIntent(LibraryIntent.MarkAllRead)
                 },
             )
         }
         if (bookmarkTab && hasDeleted) {
             add(
-                BarAction(OrbinIcons.EyeOff, stringResource(Res.string.library_remove_deleted)) {
+                LibraryBarAction(LibraryIcons.EyeOff, stringResource(Res.string.library_remove_deleted)) {
                     onIntent(LibraryIntent.RemoveDeleted)
                 },
             )
         }
         if (hasRows) {
             add(
-                BarAction(
-                    OrbinIcons.Clear,
-                    stringResource(Res.string.library_clear),
-                ) { onIntent(LibraryIntent.RequestClear) },
+                LibraryBarAction(LibraryIcons.Clear, stringResource(Res.string.library_clear)) {
+                    onIntent(LibraryIntent.RequestClear)
+                },
             )
         }
     }
@@ -155,20 +153,13 @@ private fun libraryOverflow(
 @Composable
 private fun LibraryBody(
     state: ScreenState<LibraryPage>,
+    tab: LibraryTab,
     onIntent: (LibraryIntent) -> Unit,
 ) {
     when (state) {
         ScreenState.Loading -> SkeletonState()
-        is ScreenState.Failed ->
-            ErrorState(
-                message = stringResource(Res.string.ui_error_body),
-                onRetry = { onIntent(LibraryIntent.Refresh) },
-            )
-        is ScreenState.Empty ->
-            EmptyState(
-                title = stringResource(Res.string.library_empty_watched_title),
-                body = stringResource(Res.string.library_empty_watched_body),
-            )
+        is ScreenState.Failed -> LibraryError(onRetry = { onIntent(LibraryIntent.Refresh) })
+        is ScreenState.Empty -> LibraryEmpty(tab)
         is ScreenState.Content ->
             if (!state.data.ready) {
                 SkeletonState()
@@ -189,8 +180,7 @@ private fun LibraryLists(
     }
     val empty = page.threads.isEmpty() && page.transfers.isEmpty() && page.files.isEmpty()
     if (empty) {
-        val (title, body) = emptyCopy(page.tab)
-        EmptyState(title = title, body = body)
+        LibraryEmpty(page.tab)
         return
     }
     val markRead = page.tab == LibraryTab.WATCHED || page.tab == LibraryTab.SAVED
@@ -240,65 +230,4 @@ private fun SectionLabel(text: String) {
                 letterSpacing = OrbinMetrics.SECTION_TRACKING.sp,
             ),
     )
-}
-
-@Composable
-private fun emptyCopy(tab: LibraryTab): Pair<String, String> =
-    when (tab) {
-        LibraryTab.WATCHED ->
-            stringResource(Res.string.library_empty_watched_title) to
-                stringResource(Res.string.library_empty_watched_body)
-        LibraryTab.SAVED ->
-            stringResource(Res.string.library_empty_saved_title) to
-                stringResource(Res.string.library_empty_saved_body)
-        LibraryTab.HISTORY ->
-            stringResource(Res.string.library_empty_history_title) to
-                stringResource(Res.string.library_empty_history_body)
-        LibraryTab.DOWNLOADS ->
-            stringResource(Res.string.library_empty_downloads_title) to
-                stringResource(Res.string.library_empty_downloads_body)
-    }
-
-@Composable
-private fun ClearDialog(
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val scheme = LocalScheme.current
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(scheme.scrim)
-            .clickable(onClick = onDismiss),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier
-                .padding(OrbinMetrics.SCREEN.dp)
-                .fillMaxWidth()
-                .background(scheme.raised)
-                .padding(OrbinMetrics.SCREEN.dp)
-                .clickable(enabled = false, onClick = {}),
-            verticalArrangement = Arrangement.spacedBy(OrbinMetrics.INSET.dp),
-        ) {
-            BasicText(
-                text = stringResource(Res.string.library_clear_title),
-                style = LocalTextRoles.current.header.copy(color = scheme.text),
-            )
-            BasicText(
-                text = stringResource(Res.string.library_clear_body),
-                style = LocalTextRoles.current.body.copy(color = scheme.muted),
-            )
-            LibraryTextButton(
-                label = stringResource(Res.string.library_clear),
-                onClick = onConfirm,
-                tag = LibraryTags.CONFIRM,
-            )
-            LibraryTextButton(
-                label = stringResource(Res.string.library_cancel),
-                onClick = onDismiss,
-                tag = LibraryTags.DISMISS,
-            )
-        }
-    }
 }

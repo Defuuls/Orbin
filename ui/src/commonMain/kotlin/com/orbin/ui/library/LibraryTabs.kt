@@ -2,16 +2,17 @@ package com.orbin.ui.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,6 +24,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.library.LibraryTab
 import com.orbin.ui.resources.Res
@@ -33,24 +35,19 @@ import com.orbin.ui.resources.library_tabs
 import com.orbin.ui.resources.library_watched
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
-import com.orbin.ui.theme.platformTouchTarget
 import com.orbin.ui.tokens.OrbinMetrics
-import com.orbin.ui.tokens.accentGradient
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.max
 
-object LibraryTags {
+internal object LibraryTags {
     const val SCREEN = "library-screen"
     const val TABS = "library-tabs"
     const val INDICATOR = "library-tab-indicator"
     const val TITLE = "library-title"
-    const val CLEAR = "library-clear"
+    const val MENU = "library-menu"
+    const val TIME = "library-time"
+    const val SHEET = "library-sheet"
     const val CONFIRM = "library-confirm"
     const val DISMISS = "library-dismiss"
-    const val REFRESH = "library-refresh"
-    const val ORDER = "library-order"
-    const val MARK_ALL = "library-mark-all"
-    const val REMOVE_DELETED = "library-remove-deleted"
 
     fun tab(tab: LibraryTab): String = "library-tab-${tab.name}"
 
@@ -61,7 +58,10 @@ object LibraryTags {
     fun file(id: String): String = "library-file-$id"
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * One scrolling row of tabs. The gap is 16 dp. The underline is as wide as the label, flat
+ * violet, and a hairline sits under the row. This stays here until the shared tabs land.
+ */
 @Composable
 internal fun LibraryTabStrip(
     selected: LibraryTab,
@@ -69,23 +69,31 @@ internal fun LibraryTabStrip(
     onSelect: (LibraryTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scheme = LocalScheme.current
     val tabsLabel = stringResource(Res.string.library_tabs)
-    val height = max(OrbinMetrics.TABS, platformTouchTarget)
-    FlowRow(
+    Column(
         modifier
             .testTag(LibraryTags.TABS)
             .fillMaxWidth()
             .semantics { contentDescription = tabsLabel },
     ) {
-        LibraryTab.entries.forEach { tab ->
-            LibraryTabCell(
-                tab = tab,
-                selected = tab == selected,
-                badge = if (tab == LibraryTab.WATCHED) watchedUnread else 0,
-                height = height,
-                onSelect = { onSelect(tab) },
-            )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = OrbinMetrics.SCREEN.dp),
+            horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.SCREEN.dp),
+        ) {
+            LibraryTab.entries.forEach { tab ->
+                LibraryTabCell(
+                    tab = tab,
+                    selected = tab == selected,
+                    badge = if (tab == LibraryTab.WATCHED) watchedUnread else 0,
+                    onSelect = { onSelect(tab) },
+                )
+            }
         }
+        Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(scheme.hairline))
     }
 }
 
@@ -94,7 +102,6 @@ private fun LibraryTabCell(
     tab: LibraryTab,
     selected: Boolean,
     badge: Int,
-    height: Int,
     onSelect: () -> Unit,
 ) {
     val scheme = LocalScheme.current
@@ -104,8 +111,7 @@ private fun LibraryTabCell(
         Modifier
             .testTag(LibraryTags.tab(tab))
             .width(IntrinsicSize.Max)
-            .widthIn(min = platformTouchTarget.dp)
-            .height(height.dp)
+            .height(OrbinMetrics.ICON_BUTTON.dp)
             .clickable(role = Role.Tab, onClick = onSelect)
             .semantics {
                 role = Role.Tab
@@ -113,31 +119,21 @@ private fun LibraryTabCell(
                 contentDescription = spoken
             },
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Bottom,
     ) {
-        Box(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = OrbinMetrics.INSET.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(
-                text = label,
-                style = LocalTextRoles.current.label.copy(color = if (selected) scheme.text else scheme.muted),
-            )
-        }
-        val underline =
-            if (selected) {
-                Modifier.background(accentGradient(scheme))
-            } else {
-                Modifier.background(Color.Transparent)
-            }
+        BasicText(
+            text = label,
+            style = LocalTextRoles.current.label.copy(color = if (selected) scheme.text else scheme.muted),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
         Box(
             Modifier
                 .fillMaxWidth()
                 .height(OrbinMetrics.TAB_INDICATOR.dp)
                 .then(if (selected) Modifier.testTag(LibraryTags.INDICATOR) else Modifier)
-                .then(underline),
+                .background(if (selected) scheme.accent.mark else Color.Transparent),
         )
     }
 }
