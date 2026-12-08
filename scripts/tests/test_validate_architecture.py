@@ -12,6 +12,46 @@ if str(SCRIPTS_DIR) not in sys.path:
 import validate_architecture
 
 
+class UiBoundaryTest(unittest.TestCase):
+    def test_presentation_dependency_is_allowed(self) -> None:
+        self.assertEqual(validate_architecture.ui_dependency_errors({":presentation"}), [])
+
+    def test_domain_dependency_is_allowed(self) -> None:
+        self.assertEqual(validate_architecture.ui_dependency_errors({":domain"}), [])
+
+    def test_model_data_and_provider_dependencies_fail(self) -> None:
+        errors = validate_architecture.ui_dependency_errors({":core:model", ":data", ":provider:api"})
+        self.assertEqual(len(errors), 3)
+        self.assertTrue(any(":core:model" in error for error in errors))
+        self.assertTrue(any(":data" in error for error in errors))
+        self.assertTrue(any(":provider:api" in error for error in errors))
+
+    def test_old_design_import_fails(self) -> None:
+        errors = validate_architecture.old_design_import_errors(
+            "ui/src/Bad.kt",
+            "com.orbin.uinext.tokens.ReaderTokens",
+        )
+        self.assertTrue(any("com.orbin.uinext.tokens" in error for error in errors))
+        self.assertEqual(
+            validate_architecture.old_design_import_errors("ui/src/Ok.kt", "com.orbin.ui.tokens.OrbinMetrics"),
+            [],
+        )
+
+    def test_old_design_mention_outside_an_import_is_ignored(self) -> None:
+        self.assertEqual(
+            validate_architecture.old_design_import_errors("ui/src/Ok.kt", "com.orbin.ui.theme.OrbinTheme"),
+            [],
+        )
+
+    def test_each_old_design_package_import_fails(self) -> None:
+        for package in validate_architecture.OLD_DESIGN_PACKAGES:
+            errors = validate_architecture.old_design_import_errors(
+                "presentation/src/Bad.kt",
+                package + ".Something",
+            )
+            self.assertTrue(any(package in error for error in errors), package)
+
+
 class ValidateArchitectureTest(unittest.TestCase):
     def test_repository_passes(self) -> None:
         self.assertEqual(0, validate_architecture.main())
@@ -113,3 +153,7 @@ class ValidateArchitectureTest(unittest.TestCase):
         for path in (ROOT / "presentation/src").rglob("*.kt"):
             text = path.read_text(encoding="utf-8")
             self.assertNotIn(hint, text, str(path.relative_to(ROOT)))
+
+
+if __name__ == "__main__":
+    unittest.main()

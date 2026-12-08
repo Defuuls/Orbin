@@ -1,28 +1,18 @@
-"""Checks docs/design-system: the spec's arithmetic, contrast, token references, diagrams and companion page.
+"""Checks docs/design-system against the :ui tokens.
 
-The spec (README.md) is the source of truth. These tests read its tables, so a number that is
-changed in one place and not another fails here rather than in an implementation.
+The spec (README.md) is the source of truth for the new system. These tests read its tables.
 """
 
 from __future__ import annotations
 
 import re
 import unittest
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 DESIGN_DIR = Path(__file__).resolve().parents[2] / "docs" / "design-system"
 SPEC = DESIGN_DIR / "README.md"
-PAGE = DESIGN_DIR / "schematic.html"
-DIAGRAMS = DESIGN_DIR / "diagrams"
-TOKEN_SOURCE_DIR = (
-    Path(__file__).resolve().parents[2]
-    / "ui-next" / "src" / "commonMain" / "kotlin" / "com" / "orbin" / "uinext" / "tokens"
-)
-CODE_TOKEN_SOURCES = tuple(TOKEN_SOURCE_DIR / name for name in ("ReaderTokens.kt", "Tokens.kt", "OrbinTypography.kt"))
 
 THEMES = ("Light", "Dark", "AMOLED")
-TOKEN_REF = re.compile(r"\b(?:color|type|space|size|radius|ratio)\.[A-Za-z][A-Za-z0-9]*\b")
 HEX = re.compile(r"#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6})\b")
 SVG_NS = "{http://www.w3.org/2000/svg}"
 # Words that only a posting control would carry. Orbin is read-only.
@@ -57,7 +47,7 @@ def _cells(line: str) -> list[str]:
 
 def number(value: str) -> float:
     """'56dp' -> 56.0, '14sp' -> 14.0, '114.67dp' -> 114.67."""
-    match = re.fullmatch(r"(\d+(?:\.\d+)?)(?:dp|sp)?", value)
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)(?:dp|sp|ms)?", value)
     if match is None:
         raise ValueError(f"not a dimension: {value!r}")
     return float(match.group(1))
@@ -232,27 +222,6 @@ def parse_code_tokens(kotlin: str) -> dict[str, str]:
 class CodeTokenTest(unittest.TestCase):
     """The Kotlin tokens the app draws with must equal the document's tables."""
 
-    def test_code_tokens_equal_the_spec(self) -> None:
-        code = parse_code_tokens("\n".join(path.read_text(encoding="utf-8") for path in CODE_TOKEN_SOURCES))
-        spec = Spec().raw_values()
-        self.assertEqual(sorted(set(spec) - set(code)), [], "tokens in the spec that the code lacks")
-        self.assertEqual(sorted(set(code) - set(spec)), [], "tokens in the code that the spec lacks")
-        self.assertEqual({name: code[name] for name in spec}, spec)
-
-    def test_canonical_reader_metrics_back_the_public_type_roles(self) -> None:
-        source = (TOKEN_SOURCE_DIR / "OrbinTypography.kt").read_text(encoding="utf-8")
-        metrics = parse_code_tokens(source)
-        expected = {
-            name.removeprefix("type."): "body" if name == "type.readerBody" else name.removeprefix("type.")
-            for name in metrics
-        }
-        bindings = re.findall(r"val (\w+): TextStyle\s+get\(\) = OrbinReaderStyles\.(\w+)", source)
-        self.assertEqual(len(bindings), len(set(name for name, _ in bindings)), "duplicate public reader role")
-        self.assertEqual(dict(bindings), expected, "public roles must expose the exact verified reader metrics")
-        combined = "\n".join(path.read_text(encoding="utf-8") for path in CODE_TOKEN_SOURCES)
-        self.assertEqual(re.findall(r"(?m)^object (?:ReaderType|NextType|OrbinType)\b", combined), ["object OrbinType"])
-        self.assertEqual(re.findall(r"(?m)^object (?:ReaderRadius|NextRadius|OrbinRadius)\b", combined), ["object OrbinRadius"])
-
     def test_parser_reads_each_token_shape(self) -> None:
         sample = "\n".join(
             [
@@ -379,373 +348,88 @@ class ParserTest(unittest.TestCase):
                 parse_tables("| A | B |\n| --- | --- |\n" + row)
 
 
-class TokenTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.spec = Spec()
-        cls.colors = cls.spec.colors()
-        cls.types = cls.spec.types()
-        cls.m = cls.spec.measures()
 
-    def test_token_names_are_unique_and_namespaced(self) -> None:
-        names = []
-        for headers, rows in self.spec.tables:
-            if headers and headers[0] == "Token":
-                names += [row[0] for row in rows]
-        self.assertEqual(len(names), len(set(names)), "a token is defined twice")
-        for name in names:
-            self.assertRegex(name, r"^(color|type|space|size|radius|ratio)\.[a-z][A-Za-z0-9]*$")
-        self.assertGreater(len(names), 40)
 
-    def test_token_tables_hold_only_their_own_namespace(self) -> None:
-        self.assertTrue(all(name.startswith("color.") for name in self.colors))
-        self.assertTrue(all(name.startswith("type.") for name in self.types))
-        self.assertTrue(all(name.split(".")[0] in {"space", "size", "radius", "ratio"} for name in self.m))
+class CurrentDesignTest(unittest.TestCase):
+    """The design-system document matches the :ui tokens, and the previous reader is gone from it."""
 
-    def test_colors_are_rgb_or_argb_hex_in_every_theme(self) -> None:
-        for name, themes in self.colors.items():
-            for theme in THEMES:
-                self.assertRegex(themes[theme], r"^#(?:[0-9A-F]{6}|[0-9A-F]{8})$", f"{name} {theme}")
+    def test_previous_reader_is_gone_from_the_spec_and_brand(self) -> None:
+        brand = SPEC.parents[1] / "brand.md"
+        for path in (SPEC, brand):
+            text = path.read_text(encoding="utf-8")
+            for banned in ("NekoSurf", "OPTIC-26", "C2410C", "FB923C", ">>"):
+                self.assertNotIn(banned, text, path.name)
 
-    def test_amoled_grounds_are_pure_black(self) -> None:
-        for name in ("color.appBar", "color.statusBar", "color.background"):
-            self.assertEqual(self.colors[name]["AMOLED"], "#000000", name)
-
-    def test_contrast_pairs_meet_their_minimum_in_every_theme(self) -> None:
-        pairs = self.spec.one(["Foreground", "Background", "Minimum ratio"])
+    def test_documented_colors_match_the_palette_and_clear_the_contrast_table(self) -> None:
+        spec = Spec()
+        colors = spec.colors()
+        palette = (
+            Path(__file__).resolve().parents[2]
+            / "ui/src/commonMain/kotlin/com/orbin/ui/tokens/OrbinPalette.kt"
+        ).read_text(encoding="utf-8")
+        for name, themes in colors.items():
+            for theme, value in themes.items():
+                self.assertRegex(value, r"^#(?:[0-9A-F]{6}|[0-9A-F]{8})$", f"{name} {theme}")
+                if len(value) == 7:
+                    self.assertIn(f"0xFF{value[1:]}", palette, f"{name} {theme} {value}")
+        pairs = spec.one(["Foreground", "Background", "Minimum ratio"])
         self.assertGreaterEqual(len(pairs), 10)
-        failures = []
         for foreground, background, minimum in pairs:
-            self.assertIn(float(minimum), (3.0, 4.5), f"{foreground} on {background}")
             for theme in THEMES:
-                ratio = contrast_ratio(self.colors[foreground][theme], self.colors[background][theme])
-                if ratio < float(minimum):
-                    failures.append(f"{foreground} on {background} in {theme}: {ratio:.2f} < {minimum}")
-        self.assertEqual(failures, [])
+                ratio = contrast_ratio(colors[foreground][theme], colors[background][theme])
+                self.assertGreaterEqual(ratio, float(minimum), f"{foreground} on {background} in {theme}: {ratio:.2f}")
 
-    def test_every_text_color_is_checked_against_the_main_ground(self) -> None:
-        pairs = {(f, b) for f, b, _ in self.spec.one(["Foreground", "Background", "Minimum ratio"])}
-        grounds = {"color.appBar", "color.statusBar", "color.background", "color.surfaceVariant", "color.selected", "color.hairline"}
-        for name in self.colors:
-            if name in grounds:
+    def test_spacing_shape_and_type_are_on_a_four_point_grid(self) -> None:
+        spec = Spec()
+        metrics = (
+            Path(__file__).resolve().parents[2]
+            / "ui/src/commonMain/kotlin/com/orbin/ui/tokens/OrbinMetrics.kt"
+        ).read_text(encoding="utf-8")
+        exempt = {"size.touchIos", "size.divider"}
+        for name, value in spec.measures().items():
+            if name in exempt or name.startswith("motion."):
                 continue
-            self.assertTrue(any(f == name for f, _ in pairs), f"{name} has no contrast pair")
-        for name in ("color.ink", "color.inkMuted"):
-            for ground in ("color.background", "color.surfaceVariant", "color.selected"):
-                self.assertIn((name, ground), pairs)
-        for ground in ("color.background", "color.selected"):
-            self.assertIn(("color.subject", ground), pairs)
+            self.assertEqual(value % 4, 0, name)
+        self.assertEqual(spec.measures()["size.compactThumbnail"], 64)
+        self.assertEqual(spec.measures()["shape.thumbnail"], 8)
+        self.assertEqual(spec.measures()["shape.control"], 16)
+        self.assertEqual(spec.measures()["shape.card"], 20)
+        self.assertEqual(spec.measures()["shape.sheet"], 28)
+        self.assertEqual(spec.measures()["size.touchAndroid"], 48)
+        self.assertEqual(spec.measures()["size.touchIos"], 44)
+        for token, const in (
+            ("shape.thumbnail", "THUMB_RADIUS"),
+            ("shape.control", "CONTROL_RADIUS"),
+            ("shape.card", "CARD_RADIUS"),
+            ("shape.sheet", "SHEET_RADIUS"),
+            ("size.compactThumbnail", "thumbnail"),
+        ):
+            self.assertIn(f"{const} = {int(spec.measures()[token])}", metrics)
+        types = spec.types()
+        self.assertEqual(len(types), 7)
+        for name, (size, line, weight) in types.items():
+            self.assertEqual(size % 4, 0, name)
+            self.assertIsNotNone(line)
+            self.assertEqual(line % 4, 0, name)
+            self.assertGreaterEqual(line / size, 1.2, name)
+            self.assertIn(weight, (400, 500, 600, 700), name)
+        self.assertEqual(types["type.caption"][0], 12)
+        self.assertEqual(types["type.display"][0], 28)
 
-    def test_line_heights_and_weights_are_sane(self) -> None:
-        for name, (size, line, weight) in self.types.items():
-            if name == "type.postDetails":
-                self.assertEqual(size, 11, "Current phone post details grow with the 15sp body")
-            else:
-                self.assertGreaterEqual(size, 12, f"{name} is smaller than 12sp")
-            if line is None:
-                self.assertIn(name, {"type.postBody", "type.postBodyWide", "type.postDetails", "type.postDetailsWide"})
-            else:
-                # NekoSurf's compact heading uses a tighter 1.1 rhythm; multiline body
-                # roles keep their existing minimum rather than inheriting that exception.
-                minimum = 1.1 if name == "type.appBarTitle" else 1.2
-                self.assertGreaterEqual(line / size, minimum, f"{name} line height is too tight")
-            self.assertIn(weight, (400, 500, 700, 800), name)
-        self.assertEqual(self.types["type.appBarTitle"], (21, 24, 800))
-
-    def test_touch_targets(self) -> None:
-        m = self.m
-        self.assertGreaterEqual(m["size.touchTarget"], 48)
-        self.assertGreaterEqual(m["size.appBar"], m["size.touchTarget"])
-        self.assertLessEqual(m["size.icon"], m["size.touchTarget"])
-        self.assertLessEqual(m["size.pillHeight"], m["size.touchTarget"])
-        self.assertGreaterEqual(m["size.pillMinWidth"], m["size.pillHeight"])
-        # Rounded rectangles clamp a radius above half their height to the same full capsule.
-        self.assertGreaterEqual(m["radius.pill"] * 2, m["size.pillHeight"], "the pill is not fully rounded")
-        self.assertGreaterEqual(m["size.cellMin"], m["size.touchTarget"])
-        self.assertGreaterEqual(m["size.appBarAction"], m["size.touchTarget"])
-        self.assertGreaterEqual(m["size.appBarNavigation"], m["size.touchTarget"])
-        # All current header actions keep a full target around compact visual glyphs.
-        self.assertEqual(m["size.appBarOverflow"], 48)
-        self.assertGreaterEqual(m["size.appBarOverflow"], m["size.touchTarget"])
-        self.assertGreaterEqual(m["size.appBarOverflow"], m["size.icon"])
-
-
-class LayoutTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.spec = Spec()
-        cls.types = cls.spec.types()
-        cls.m = cls.spec.measures()
-
-    def test_legacy_shared_cell_minimum_is_thumbnail_plus_padding(self) -> None:
-        m = self.m
-        self.assertEqual(m["size.cellMin"], m["size.thumbnail"] + 2 * m["space.rowPadY"])
-        self.assertEqual(m["size.cellMinWide"], m["size.thumbnailWide"] + 2 * m["space.rowPadY"])
-        self.assertEqual(m["space.rowPadY"], m["space.postPadY"], "legacy shared cells retain matching vertical padding")
-        self.assertGreater(m["size.thumbnailWide"], m["size.thumbnail"])
-
-    def test_legacy_fixed_height_text_fits_beside_the_thumbnail(self) -> None:
-        text_height = (
-            self.types["type.rowTitle"][1] + self.m["space.line"] + self.types["type.meta"][1]
-            + self.m["space.line"] + self.types["type.preview"][1]
-        )
-        self.assertLessEqual(text_height, self.m["size.thumbnail"])
-
-    def test_post_metrics_use_the_current_readable_phone_and_tablet_sizes(self) -> None:
-        for suffix, expected_size, expected_inset in (("", 15, 8), ("Wide", 16, 10)):
-            body = self.types[f"type.postBody{suffix}"]
-            details = self.types[f"type.postDetails{suffix}"]
-            inset = self.m[f"space.postInset{suffix}"]
-            self.assertEqual(body, (expected_size, None, 400))
-            self.assertEqual(details, (expected_size - 4, None, 400))
-            self.assertEqual(inset, expected_inset, "The typography update retains measured text insets")
-        self.assertEqual(self.m["size.thumbnail"], 72)
-        self.assertEqual(self.m["size.thumbnailWide"], 100)
-        self.assertEqual(self.m["size.hairline"], 1)
-        self.assertEqual(self.m["size.threadStatus"], 88)
-
-    def test_row_budgets_add_up_and_quote_their_tokens(self) -> None:
-        budgets = self.spec.find(["Part", "Token", "Width"])
-        self.assertEqual(len(budgets), 2)
-        catalog_pane_at_960 = self._pane_row(960)[0]
-        for rows, total, suffix in zip(budgets, (360, catalog_pane_at_960), ("", "Wide")):
-            self.assertEqual(len(rows), 4, "compact rows reserve only the image, two text insets and the text column")
-            self.assertEqual(sum(number(row[2]) for row in rows), total)
-            remainders = [row for row in rows if row[1] == "remainder"]
-            self.assertEqual(len(remainders), 1)
-            self.assertGreater(number(remainders[0][2]), 150, "the text column is too narrow to read")
-            for part, token, width in rows:
-                if token != "remainder":
-                    self.assertEqual(number(width), self.m[token], f"{part} does not match {token}")
-            self.assertEqual([row[1] for row in rows], [f"size.thumbnail{suffix}", f"space.postInset{suffix}", "remainder", f"space.postInset{suffix}"])
-            self.assertEqual(number(remainders[0][2]), total - self.m[f"size.thumbnail{suffix}"] - 2 * self.m[f"space.postInset{suffix}"])
-
-    def _pane_row(self, window: int) -> tuple[float, float, float]:
-        for row in self.spec.one(["Window width", "Catalog pane", "Divider", "Thread pane"]):
-            if number(row[0]) == window:
-                return number(row[1]), number(row[2]), number(row[3])
-        raise AssertionError(f"no pane example for {window}dp")
-
-    def test_pane_examples_follow_the_rule(self) -> None:
-        m = self.m
-        rows = self.spec.one(["Window width", "Catalog pane", "Divider", "Thread pane"])
-        windows = [number(row[0]) for row in rows]
-        self.assertIn(m["size.twoPaneMinWidth"], windows, "the smallest two-pane window has no example")
-        self.assertIn(960, windows)
-        capped = False
-        for row in rows:
-            window, catalog, divider, thread = (number(cell) for cell in row)
-            self.assertGreaterEqual(window, m["size.twoPaneMinWidth"])
-            self.assertEqual(divider, m["size.paneDivider"])
-            expected = min(m["size.listPaneMax"], (window - divider) * 5 // 12)
-            self.assertEqual(catalog, expected, f"catalog pane at {window}dp")
-            self.assertEqual(catalog + divider + thread, window, f"panes at {window}dp do not fill the window")
-            self.assertGreater(thread, catalog, "the thread pane must be the wider one")
-            capped = capped or catalog == m["size.listPaneMax"]
-        self.assertTrue(capped, "no example reaches the catalog pane's maximum width")
-
-    def test_two_pane_thresholds_are_ordered(self) -> None:
-        m = self.m
-        self.assertLess(m["size.wideMin"], m["size.twoPaneMinWidth"])
-        self.assertLess(m["size.listPaneMax"], m["size.twoPaneMinWidth"] / 2 + 100)
-        self.assertEqual(m["size.drawerMax"], 336)
-        for window in (360, 411, 960):
-            width = min(window - m["size.appBar"], m["size.drawerMax"])
-            self.assertGreater(width, 0)
-            self.assertLessEqual(width, window - m["size.appBar"])
-        self.assertEqual(min(360 - m["size.appBar"], m["size.drawerMax"]), 298)
-        self.assertEqual(min(411 - m["size.appBar"], m["size.drawerMax"]), 336)
-
-    def test_toolbar_uses_the_current_neko_height_and_accessible_control_widths(self) -> None:
+    def test_motion_durations(self) -> None:
+        motion = {name: value for name, value in Spec().measures().items() if name.startswith("motion.")}
         self.assertEqual(
-            tuple(self.m[f"size.{name}"] for name in ("appBar", "appBarNavigation", "appBarAction", "appBarOverflow")),
-            (62, 48, 48, 48),
+            motion,
+            {
+                "motion.swift": 100,
+                "motion.standard": 200,
+                "motion.emphasized": 300,
+                "motion.settle": 450,
+                "motion.viewerOpen": 220,
+                "motion.viewerClose": 180,
+                "motion.viewerReducedCrossfade": 120,
+            },
         )
-        self.assertEqual(self.m["size.icon"], 19)
-        self.assertEqual(self.m["size.readingMax"], 720)
-
-    def test_current_rounded_card_and_control_roles_are_distinct(self) -> None:
-        self.assertEqual(
-            {name: self.m[f"radius.{name}"] for name in ("compact", "control", "card", "sheet", "panel", "pill")},
-            {"compact": 8, "control": 14, "card": 22, "sheet": 28, "panel": 28, "pill": 999},
-        )
-        self.assertGreater(self.m["radius.card"], self.m["radius.thumbnail"])
-        self.assertGreaterEqual(self.m["radius.sheet"], self.m["radius.card"])
-
-    GRID_HEADERS = ["Viewport width", "Viewport height", "Columns", "Image height", "Card width"]
-
-    def test_grid_examples_follow_the_rule(self) -> None:
-        m = self.m
-        rows = self.spec.one(self.GRID_HEADERS)
-        viewports = [(number(row[0]), number(row[1])) for row in rows]
-        self.assertIn((360, 560), viewports)
-        for viewport_width, viewport_height, columns, image, card in rows:
-            width, height = number(viewport_width), number(viewport_height)
-            expected_image = max(height * m["ratio.gridImageHeight"], m["size.gridCardMin"])
-            self.assertAlmostEqual(number(image), expected_image, places=2, msg=f"image at {width}x{height}")
-            expected_columns = max(1, int(width // expected_image))
-            self.assertEqual(int(columns), expected_columns, f"columns at {width}x{height}")
-            expected_card = (width - 2 * m["space.gridOuter"] - (expected_columns - 1) * m["space.gridGap"]) / expected_columns
-            self.assertAlmostEqual(number(card), expected_card, places=2, msg=f"card width at {width}x{height}")
-
-    def test_grid_examples_cover_portrait_wide_and_floored_viewports(self) -> None:
-        m = self.m
-        rows = self.spec.one(self.GRID_HEADERS)
-        columns = [int(row[2]) for row in rows]
-        images = [number(row[3]) for row in rows]
-        heights = [number(row[1]) for row in rows]
-        self.assertIn(1, columns, "no portrait example with one full-width column")
-        self.assertTrue(any(count > 1 for count in columns), "no wide example with several columns")
-        self.assertTrue(
-            any(image == m["size.gridCardMin"] and height * m["ratio.gridImageHeight"] < image for image, height in zip(images, heights)),
-            "no example is held at the minimum image height",
-        )
-
-    def test_grid_card_text_minimum_fits_two_title_lines_and_metadata(self) -> None:
-        m, types = self.m, self.types
-        content = 2 * m["space.cardPad"] + 2 * types["type.cardTitle"][1] + m["space.line"] + types["type.meta"][1]
-        self.assertEqual(m["size.gridCardText"], content)
-
-    def test_grid_images_are_half_the_viewport_and_fit_two_lines(self) -> None:
-        m = self.m
-        self.assertEqual(m["ratio.gridImageHeight"], 1 / 2)
-        self.assertEqual(m["space.gridOuter"], 2)
-        self.assertEqual(m["space.gridGap"], 4)
-        self.assertEqual(m["size.cardElevation"], 2)
-        for row in self.spec.one(self.GRID_HEADERS):
-            height, columns, image, card = number(row[1]), int(row[2]), number(row[3]), number(row[4])
-            self.assertGreaterEqual(image, m["size.gridCardMin"])
-            if image > m["size.gridCardMin"]:
-                self.assertAlmostEqual(2 * image, height, places=4, msg="two images fill the viewport")
-            if columns > 1:
-                self.assertGreaterEqual(card + m["space.gridGap"], image * 0.9, "a multi-column image is roughly as wide as tall")
-            self.assertGreater(card, m["size.touchTarget"])
-
-    def test_album_cells_have_one_dp_margins_and_the_32dp_metadata_strip(self) -> None:
-        m = self.m
-        self.assertEqual(m["space.albumPadding"], 1)
-        self.assertEqual(m["space.albumCellMargin"], 1)
-        self.assertEqual(m["size.albumDetails"], 32)
-        for pane in (360, 411, 600):
-            columns = max(1, int(pane // m["size.gridCardMin"]))
-            cell = (pane - 2 * m["space.albumPadding"] - 2 * columns * m["space.albumCellMargin"]) / columns
-            outside = m["space.albumPadding"] + m["space.albumCellMargin"]
-            gap = 2 * m["space.albumCellMargin"]
-            self.assertAlmostEqual(columns * cell + (columns - 1) * gap + 2 * outside, pane)
-            self.assertGreater(cell, m["size.touchTarget"])
-            self.assertAlmostEqual(cell + m["size.albumDetails"] - cell, 32)
-
-
-class ReferenceTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.spec = Spec()
-        cls.defined = set(cls.spec.raw_values())
-        cls.svgs = sorted(DIAGRAMS.glob("*.svg"))
-
-    def test_every_token_named_anywhere_is_defined(self) -> None:
-        self.assertGreaterEqual(len(self.svgs), 6)
-        for path in [SPEC, PAGE, *self.svgs]:
-            unknown = sorted(set(TOKEN_REF.findall(path.read_text(encoding="utf-8"))) - self.defined)
-            self.assertEqual(unknown, [], f"{path.name} names tokens the spec does not define")
-
-    def test_every_token_is_used_by_a_rule(self) -> None:
-        prose = "\n".join(line for line in self.spec.text.splitlines() if not re.match(r"\| `[a-z]+\.[A-Za-z0-9]+` \|", line))
-        unused = sorted(self.defined - set(TOKEN_REF.findall(prose)))
-        self.assertEqual(unused, [], "tokens defined but never referenced by a rule")
-
-    def test_spec_and_page_show_every_diagram(self) -> None:
-        linked = set(re.findall(r"\]\(diagrams/([a-z0-9-]+\.svg)\)", self.spec.text))
-        on_page = set(re.findall(r'src="diagrams/([a-z0-9-]+\.svg)"', PAGE.read_text(encoding="utf-8")))
-        on_disk = {path.name for path in self.svgs}
-        self.assertEqual(linked, on_disk)
-        self.assertEqual(on_page, on_disk)
-
-    def test_page_repeats_every_token_value_exactly(self) -> None:
-        page = PAGE.read_text(encoding="utf-8")
-        shown: dict[str, str] = {}
-        for attributes in re.findall(r"<tr (data-token=[^>]+)>", page):
-            fields = dict(re.findall(r'data-([a-z]+)="([^"]*)"', attributes))
-            value = fields.get("value") or "/".join(fields[key] for key in ("light", "dark", "amoled"))
-            self.assertNotIn(fields["token"], shown, "the page lists a token twice")
-            shown[fields["token"]] = value
-        self.assertEqual(shown, self.spec.raw_values())
-
-    def test_page_visible_values_match_its_data_attributes(self) -> None:
-        page = PAGE.read_text(encoding="utf-8")
-        rows = re.findall(r"<tr data-token=[^>]+>.*?</tr>", page, flags=re.DOTALL)
-        self.assertEqual(len(rows), len(self.defined))
-        for row in rows:
-            fields = dict(re.findall(r'data-([a-z]+)="([^"]*)"', row.split(">", 1)[0]))
-            visible = re.sub(r"<[^>]+>", " ", row.split(">", 1)[1])
-            for key, value in fields.items():
-                for part in value.split("/") if key == "value" else [value]:
-                    self.assertIn(part, visible, f"{fields['token']} shows a different {key}")
-
-    def test_page_defers_to_the_spec(self) -> None:
-        self.assertIn("the spec is correct", PAGE.read_text(encoding="utf-8"))
-        self.assertIn("this document is correct", self.spec.text)
-
-
-class DiagramTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.svgs = sorted(DIAGRAMS.glob("*.svg"))
-        cls.palette = {value for themes in Spec().colors().values() for value in themes.values()}
-
-    def test_diagrams_are_well_formed_and_described(self) -> None:
-        for path in self.svgs:
-            root = ET.parse(path).getroot()
-            self.assertEqual(root.tag, f"{SVG_NS}svg", path.name)
-            self.assertEqual(root.get("role"), "img", path.name)
-            _, _, width, height = (float(part) for part in root.get("viewBox", "").split())
-            self.assertEqual((float(root.get("width")), float(root.get("height"))), (width, height), path.name)
-            for tag in ("title", "desc"):
-                element = root.find(f"{SVG_NS}{tag}")
-                self.assertIsNotNone(element, f"{path.name} has no <{tag}>")
-                self.assertGreater(len((element.text or "").strip()), 5, f"{path.name} <{tag}> is empty")
-
-    def test_diagrams_use_only_token_colors(self) -> None:
-        for path in self.svgs:
-            used = {value.upper() for value in HEX.findall(path.read_text(encoding="utf-8"))}
-            self.assertEqual(sorted(used - self.palette), [], f"{path.name} uses colors that are not tokens")
-
-    def test_diagrams_do_not_treat_android_argb_as_css_rgba(self) -> None:
-        # SVG/CSS eight-digit hex means RRGGBBAA, unlike the token tables' AARRGGBB.
-        # The companion diagrams use a token's RGB base with fill/stroke opacity instead.
-        css_argb = re.compile(r"\b(?:fill|stroke|color)\s*(?:=|:)\s*[\"']?#[0-9A-Fa-f]{8}\b")
-        for path in self.svgs:
-            self.assertIsNone(css_argb.search(path.read_text(encoding="utf-8")), path.name)
-
-    def test_diagrams_carry_a_dark_variant(self) -> None:
-        for path in self.svgs:
-            self.assertIn("prefers-color-scheme:dark", path.read_text(encoding="utf-8"), path.name)
-
-    def test_element_ids_are_unique_across_diagrams(self) -> None:
-        seen: dict[str, str] = {}
-        for path in self.svgs:
-            for element in ET.parse(path).getroot().iter():
-                identifier = element.get("id")
-                if identifier is None:
-                    continue
-                self.assertNotIn(identifier, seen, f"id {identifier} is in {path.name} and {seen.get(identifier)}")
-                seen[identifier] = path.name
-
-    def test_text_stays_inside_the_drawing(self) -> None:
-        for path in self.svgs:
-            root = ET.parse(path).getroot()
-            _, _, width, height = (float(part) for part in root.get("viewBox").split())
-            for element in root.findall(f"{SVG_NS}text"):
-                x, y = float(element.get("x")), float(element.get("y"))
-                self.assertTrue(0 <= x <= width and 0 < y <= height, f"{path.name}: text at {x},{y} is outside")
-
-    def test_nothing_shows_a_posting_control(self) -> None:
-        for path in [*self.svgs, PAGE]:
-            content = path.read_text(encoding="utf-8")
-            visible = re.sub(r"<style>.*?</style>", " ", content, flags=re.DOTALL)
-            visible = re.sub(r"<[^>]+>", " ", visible)
-            visible = visible.replace("The compose button, the reply box and the reply arrow on each post. Orbin does not post.", "")
-            self.assertIsNone(POSTING_WORDS.search(visible), f"{path.name} shows a posting control")
 
 
 if __name__ == "__main__":

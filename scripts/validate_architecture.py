@@ -14,6 +14,16 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PROJECT_DEP = re.compile(r'project\(\s*"(:[^"]+)"\s*\)')
 IMPORT = re.compile(r"^import\s+([\w.]+)", re.MULTILINE)
+# Packages that belong to the previous reader. New :ui and :presentation code must not touch them.
+OLD_DESIGN_PACKAGES = (
+    "com.orbin.uinext.tokens",
+    "com.orbin.uinext.components",
+    "com.orbin.core.designsystem",
+    "com.orbin.uisync.theme",
+    "com.orbin.uisync.components",
+)
+# :ui may depend only on :presentation and :domain. Compose is not a project dependency.
+UI_ALLOWED_DEPS = {":presentation", ":domain"}
 
 
 def module_path(module: str) -> pathlib.Path:
@@ -78,6 +88,24 @@ def dependency_cycles(graph: dict[str, set[str]]) -> list[list[str]]:
 
 def fail(errors: list[str], message: str) -> None:
     errors.append(message)
+
+
+def ui_dependency_errors(deps: set[str]) -> list[str]:
+    """:ui may depend only on :presentation and :domain, plus Compose from the catalog."""
+    allowed = ", ".join(sorted(UI_ALLOWED_DEPS))
+    return [
+        f":ui has forbidden dependency {dep}; allowed project dependencies are {allowed}"
+        for dep in sorted(deps)
+        if dep not in UI_ALLOWED_DEPS
+    ]
+
+
+def old_design_import_errors(path: str, imported: str) -> list[str]:
+    """Import-only. A repo-wide hex and name scan lives in scripts/old_design_references.py."""
+    for package in OLD_DESIGN_PACKAGES:
+        if imported == package or imported.startswith(package + "."):
+            return [f"{path} imports old design package {package}: import {imported}"]
+    return []
 
 
 # Compose UI, including the Compose half of navigationevent. runtime-annotation is not UI.
@@ -301,16 +329,24 @@ def main() -> int:
     # Prevent Android/infrastructure imports from slipping into the pure core model source tree.
     check_core_model_purity(errors)
 
-    # :presentation is the shared ViewModel layer. It sits on domain and core, never on Compose UI
-    # or on a repository / data / engine implementation. :ui (when it exists) may not reach past it.
+    # :presentation sits on domain and core, never on Compose UI or a data implementation.
+    # :ui may depend only on :presentation and :domain, and neither module may import the old theme.
     if ":presentation" in deps:
         presentation_imports = [
             (str(path.relative_to(ROOT)), imported) for path, imported in source_imports(":presentation")
         ]
         check_presentation(":presentation", deps[":presentation"], presentation_imports, errors)
+        for path, imported in presentation_imports:
+            for error in old_design_import_errors(path, imported):
+                fail(errors, error)
     for module in sorted(m for m in modules if m == ":ui" or m.startswith(":ui:")):
+        for error in ui_dependency_errors(deps.get(module, set())):
+            fail(errors, error)
         ui_imports = [(str(path.relative_to(ROOT)), imported) for path, imported in source_imports(module)]
         check_ui_module(module, deps.get(module, set()), ui_imports, errors)
+        for path, imported in ui_imports:
+            for error in old_design_import_errors(path, imported):
+                fail(errors, error)
 
     if errors:
         print("Architecture validation failed:")

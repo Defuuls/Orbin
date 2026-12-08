@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_try_again">Try again</string>
+    <string name="ui_spoiler">Spoiler</string>
+    <string name="ui_spoiler_action">Show spoiler</string>
+    <string name="ui_play">Play</string>
+    <string name="ui_gif">GIF</string>
+    <string name="ui_new">NEW</string>
+    <string name="ui_new_reply">New reply</string>
+    <string name="ui_op">OP</string>
+    <string name="ui_loading">Loading</string>
+    <string name="ui_empty_title">Nothing here</string>
+    <string name="ui_empty_body">There is nothing to show yet.</string>
+    <string name="ui_error_body">This did not load.</string>
+    <string name="ui_saved">Saved</string>
+    <string name="ui_watched">Watched</string>
+    <string name="ui_meta_dot"> · </string>
+    <plurals name="ui_replies">
+        <item quantity="one">%1$d reply</item>
+        <item quantity="other">%1$d replies</item>
+    </plurals>
+</resources>

@@ -7,7 +7,8 @@ large repository locally understandable without tracing the whole dependency gra
 | --- | --- | --- |
 | `app` | application lifecycle, navigation, DI aggregation | a route, top-level shell or process concern is wrong |
 | `app-ios` | the iOS app: provider wiring, navigation/loading state, screen adapters (see [docs/ios.md](../ios.md)) | something is wrong only on iOS |
-| `ui-next` | stateless screen/layout vocabulary (Orbin Plus), Compose resources and build-time `CurrentReleaseNotes` generator (Compose Multiplatform, shared with iOS; depends only on `:core:designsystem`) | presentation, spacing or screen composition changes |
+| `ui` | the new design system and, later, every screen (Compose Multiplatform; depends only on `:presentation` and `:domain`) | tokens, theme, or a new screen changes |
+| `ui-next` | the previous reader, still shipping until it is removed | a bug in the screens that are still installed |
 | `feature:home` | subscribed feed state/adapters | feed loading, ordering or read-state presentation changes |
 | `feature:board` | board catalog state/adapters | a board/catalog interaction changes |
 | `feature:thread` | thread reader state/adapters | reading, watch, save/export, scrolling or thread actions change |

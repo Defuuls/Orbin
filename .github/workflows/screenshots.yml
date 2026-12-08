@@ -33,6 +33,7 @@ on:
       - 'feature/gallery/**'
       - 'media/**'
       - 'ui-next/**'
+      - 'ui/**'
   pull_request:
     paths: *screenshot-paths
 

@@ -7,11 +7,9 @@ import androidx.compose.ui.unit.dp
 import com.orbin.uinext.components.NextAccentTheme
 
 /*
- * The reader design's tokens, copied from docs/design-system/README.md.
- *
- * That document is the source of truth. scripts/tests/test_design_spec.py reads its tables and
- * the canonical token files and fails when a value differs, so change the document first and this file with it.
- * Keep one token per line in the shapes used below; the test reads them line by line.
+ * Tokens for the screens that still ship.
+ * New UI uses the :ui module and docs/design-system/README.md.
+ * These values stay until those screens are removed.
  */
 
 /** One theme's colors. The three instances below are the document's Light, Dark and AMOLED columns. */

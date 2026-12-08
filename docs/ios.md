@@ -39,9 +39,10 @@ not done at configuration time, because starting `xcrun` then breaks Gradle's co
 
 ## Reader behavior
 
-The shared reader follows the [normative design](design-system/README.md). Physical iPhone and
-iPad verification is tracked separately in the [reader device checklist](ios-reader-checklist.md);
-the checklist is pending and simulator coverage does not establish physical-device behavior.
+The screens that ship today are still the previous reader. New UI follows the
+[design system](design-system/README.md). Physical iPhone and iPad verification of that system
+is tracked separately in the [reader device checklist](ios-reader-checklist.md); the checklist
+records an earlier pass and does not by itself sign off the new system.
 
 - Home, the start screen as on Android, with Following and For You feeds, source selection,
   per-board thread limits and the permanent filter. A board that fails to load leaves the others;

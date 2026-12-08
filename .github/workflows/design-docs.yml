@@ -1,13 +1,7 @@
 name: Design docs
 
-# Checks docs/design-system: the spec's arithmetic and contrast (scripts/tests/test_design_spec.py)
-# and the rendered diagrams and companion page against the baselines committed in
-# docs/design-system/baselines (scripts/design_docs_visual.cjs).
-#
-# It runs only when those files change, so a headless browser is never installed for unrelated
-# work. If an intended change makes the visual check fail, regenerate the baselines locally with
-# `node scripts/design_docs_visual.cjs --update` using the Playwright version below, or download
-# the design-docs-renders artifact to see what moved.
+# Checks docs/design-system against the :ui tokens (scripts/tests/test_design_spec.py).
+# The previous diagram set is gone; design_docs_visual.cjs exits cleanly when it is absent.
 on:
   workflow_dispatch:
   pull_request:
@@ -43,15 +37,8 @@ jobs:
       - name: Spec arithmetic, contrast and references
         run: python3 -m unittest scripts/tests/test_design_spec.py
 
-      - name: Install Playwright and Chromium
-        run: |
-          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/playwright" "playwright@${PLAYWRIGHT_VERSION}"
-          # Hosted Ubuntu supplies the native libraries. Renders embed repository fonts
-          # and reject system-font fallback, so no additional OS fonts are needed.
-          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install chromium
-
-      - name: Compare renders with baselines
-        run: NODE_PATH="$RUNNER_TEMP/playwright/node_modules" node scripts/design_docs_visual.cjs
+      - name: Diagram renders
+        run: node scripts/design_docs_visual.cjs
 
       - name: Upload failing renders
         if: failure()
