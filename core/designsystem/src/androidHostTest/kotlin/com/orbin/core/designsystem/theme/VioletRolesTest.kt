@@ -22,5 +22,9 @@ class VioletRolesTest {
         assertEquals(0xFF0E0B24, MirroredGround.DARK_ARGB)
         assertEquals(Color(0xFF0E0B24), MirroredGround.dark)
         assertEquals(Color.White, inkOnFill(VioletRoles.fill))
+        // Mid-grey band, relative luminance about 0.183–0.195. White clears 4.5 only below it.
+        assertEquals(Color.White, inkOnFill(Color(0xFF767676)))
+        assertEquals(MirroredGround.dark, inkOnFill(Color(0xFF777777)))
+        assertEquals(MirroredGround.dark, inkOnFill(Color(0xFF7A7A7A)))
     }
 }

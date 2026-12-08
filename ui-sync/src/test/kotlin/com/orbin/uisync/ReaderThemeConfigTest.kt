@@ -3,6 +3,7 @@ package com.orbin.uisync
 import androidx.compose.ui.graphics.Color
 import com.google.common.truth.Truth.assertThat
 import com.orbin.core.designsystem.theme.VioletRoles
+import com.orbin.core.designsystem.theme.inkOnFill
 import com.orbin.uisync.theme.ReaderThemeConfig
 import com.orbin.uisync.theme.nonDynamicFallbackScheme
 import com.orbin.uisync.theme.nonDynamicScheme
@@ -58,9 +59,17 @@ class ReaderThemeConfigTest {
         assertThat(dark.onPrimary).isEqualTo(Color.White)
         assertThat(dark.primaryContainer).isEqualTo(Color(0xFF7C3AED))
         assertThat(dark.onPrimaryContainer).isEqualTo(Color.White)
-        val otherSeed = nonDynamicScheme(dark = true, seed = Color(0xFF1565C0), violetRoles = false)
+        val blue = Color(0xFF1565C0)
+        val otherSeed = nonDynamicScheme(dark = true, seed = blue, violetRoles = false)
         assertThat(otherSeed.onPrimary).isEqualTo(Color.White)
-        assertThat(otherSeed.primary).isEqualTo(Color(0xFF1565C0))
+        assertThat(otherSeed.primary).isEqualTo(blue)
+        assertThat(otherSeed.primaryContainer).isEqualTo(blue)
+        assertThat(otherSeed.onPrimaryContainer).isEqualTo(inkOnFill(blue))
+        val lime = Color(0xFFA3E635)
+        val limeScheme = nonDynamicScheme(dark = false, seed = lime, violetRoles = false)
+        assertThat(limeScheme.primaryContainer).isEqualTo(lime)
+        assertThat(limeScheme.onPrimaryContainer).isEqualTo(inkOnFill(lime))
+        assertThat(limeScheme.primaryContainer).isNotEqualTo(Color(0xFFEADDFF))
     }
 
     @Test

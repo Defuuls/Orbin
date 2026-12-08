@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.orbin.core.designsystem.theme.VioletRoles
+import com.orbin.core.designsystem.theme.inkOnFill
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -251,7 +252,13 @@ internal fun nonDynamicScheme(
 ): ColorScheme {
     val seeded =
         if (dark) fallbackDarkColorScheme(seed, contrast) else fallbackLightColorScheme(seed, contrast)
-    return if (violetRoles) applyDefaultVioletRoles(seeded, dark) else seeded
+    val fill = if (violetRoles) VioletRoles.fill else seed
+    val withFill =
+        seeded.copy(
+            primaryContainer = fill,
+            onPrimaryContainer = inkOnFill(fill),
+        )
+    return if (violetRoles) applyDefaultVioletRoles(withFill, dark) else withFill
 }
 
 /**

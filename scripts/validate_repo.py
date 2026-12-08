@@ -586,6 +586,13 @@ def check_violet_role_parity() -> None:
         fail("violet-roles", problem)
 
 
+def check_material_control_colors() -> None:
+    from material_control_colors import material_color_problems
+
+    for problem in material_color_problems():
+        fail("material-colors", problem)
+
+
 def check_maven_mirror(files: dict[str, str] | None = None) -> None:
     """Every repository list tries the Maven Central mirror before Maven Central itself.
 
@@ -643,6 +650,7 @@ def main() -> int:
     check_native_networking()
     check_maven_mirror()
     check_violet_role_parity()
+    check_material_control_colors()
 
     for note in notes:
         print(f"note: {note}")

@@ -219,7 +219,11 @@ private fun AddSiteForm(
             }
         }
         if (adding) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
             Text(stringResource(R.string.sites_adding), style = MaterialTheme.typography.bodySmall)
         }
     }
