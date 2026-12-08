@@ -76,5 +76,5 @@ The plan's rules stand. Two have changed since it was written, and both apply to
 - The content filter now runs where site data enters the app (`ContentPolicyProvider` at the
   registry). The permanent child sexual abuse filter can't be turned off and must stay on every
   path.
-- `validate_repo.py` checks that every host the app contacts is listed in `PRIVACY.md`. Once #1081
-  merges, it also checks that engine test fixtures carry nothing that points at a person.
+- `validate_repo.py` checks that every host the app contacts is listed in `PRIVACY.md`, and that
+  engine test fixtures carry nothing that points at a person.
