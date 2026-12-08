@@ -88,6 +88,23 @@ class OldDesignReferenceTest(unittest.TestCase):
             self.assertTrue(all(hit.kind == "orange" and hit.path == path for hit in hits))
             self.assertEqual(check.unexpected(self.allowlist, hits), hits)
 
+    def test_each_old_ui_import_form_fails_when_the_file_is_new(self) -> None:
+        importers = check.load_import_allowlist()
+        samples = [
+            ("feature/new/build.gradle.kts", "implementation(projects.uiNext)"),
+            ("feature/new/build.gradle.kts", "implementation(projects.uiSync)"),
+            ("feature/new/build.gradle.kts", 'api(project(path = ":ui-next"))'),
+            ("feature/new/build.gradle.kts", 'api(project(path = ":ui-sync"))'),
+            ("iosApp/Orbin/BrandNew.swift", "import UINext"),
+            ("iosApp/Orbin/BrandNew.swift", "@testable import UISync"),
+            ("iosApp/Orbin/BrandNew.swift", "@testable import UINext"),
+            ("iosApp/Orbin/BrandNew.swift", "import UISync"),
+        ]
+        for path, line in samples:
+            hits = check.import_hits_in(path, line + "\n")
+            self.assertTrue(hits, line)
+            self.assertEqual(check.unexpected(importers, hits), hits, line)
+
     def test_a_new_old_ui_import_fails_and_a_stale_import_entry_fails(self) -> None:
         importers = check.load_import_allowlist()
         self.assertTrue(importers)

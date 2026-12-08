@@ -63,16 +63,7 @@ docs/architecture/module-map.md
 docs/assets/orbin-icon-mark-small.svg
 docs/assets/orbin-icon-mark.svg
 docs/audit-2026-11.md
-docs/brand.md
 docs/design-system/IMPLEMENTATION.md
-docs/design-system/README.md
-docs/design-system/diagrams/cell-anatomy.svg
-docs/design-system/diagrams/phone-catalog-grid.svg
-docs/design-system/diagrams/phone-catalog-list.svg
-docs/design-system/diagrams/states.svg
-docs/design-system/diagrams/themes.svg
-docs/design-system/diagrams/two-pane.svg
-docs/design-system/schematic.html
 docs/development-setup.md
 docs/launcher-icons.md
 docs/redesign-handoff.md

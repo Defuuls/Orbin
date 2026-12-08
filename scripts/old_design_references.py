@@ -84,9 +84,10 @@ ORANGE = re.compile(
 # Consumers of the old UI modules. Files inside ui-next/ and ui-sync/ are the modules
 # themselves; this flags everyone else, including Gradle project() dependencies.
 OLD_UI_IMPORT = re.compile(
-    r"""(?m)^[ \t]*import[ \t]+com\.orbin\.(?:uinext|uisync)\b"""
-    r"""|^[ \t]*import[ \t]+[A-Za-z0-9_.]*(?:UINext|UiNext|UiSync|UISync)\b"""
-    r"""|project\(\s*":ui-(?:next|sync)"\s*\)"""
+    r"""(?m)^[ \t]*(?:@testable[ \t]+)?import[ \t]+com\.orbin\.(?:uinext|uisync)\b"""
+    r"""|^[ \t]*(?:@testable[ \t]+)?import[ \t]+(?:UINext|UISync)\b"""
+    r"""|projects\.ui(?:Next|Sync)\b"""
+    r"""|project\(\s*(?:path\s*=\s*)?":ui-(?:next|sync)"\s*\)"""
 )
 PALETTE = re.compile(r"AccentPalettes?")
 MIDNIGHT = re.compile(r"Midnight Electric")
