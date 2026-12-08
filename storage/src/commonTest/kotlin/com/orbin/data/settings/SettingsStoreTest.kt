@@ -187,12 +187,12 @@ class SettingsStoreTest {
         }
 
     @Test
-    fun aSavedOrangeAccentMigratesToTheOrangeDefault() =
+    fun aSavedOrangeAccentStaysTheOptInOrangePalette() =
         runTest {
             val dataStore = backgroundScope.dataStore()
             dataStore.edit { it[stringPreferencesKey("accent_theme")] = "ORANGE" }
-            assertEquals(AccentTheme.ORBIN, SettingsStore(dataStore).settings.first().accentTheme)
-            assertTrue(AccentTheme.entries.none { it.name == "ORANGE" })
+            assertEquals(AccentTheme.ORANGE, SettingsStore(dataStore).settings.first().accentTheme)
+            assertEquals(AccentTheme.ORBIN, storedAccentTheme(null))
             assertEquals(AccentTheme.TEAL, storedAccentTheme("TEAL"))
         }
 

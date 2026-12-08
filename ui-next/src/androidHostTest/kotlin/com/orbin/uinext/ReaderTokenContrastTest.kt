@@ -13,19 +13,20 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Orbin's orange accent, magenta errors and blue quote links read at AA on every surface in every theme. */
+/** Orbin's violet accent, magenta errors and blue quote links read at AA on every surface in every theme. */
 class ReaderTokenContrastTest {
     private val themes = mapOf("light" to ReaderLightColors, "dark" to ReaderDarkColors, "AMOLED" to ReaderAmoledColors)
 
     @Test
-    fun theDefaultIsOrangeWithMagentaErrors() {
-        assertEquals(Color(0xFFC2410C), ReaderLightColors.accent)
+    fun theDefaultIsVioletWithMagentaErrors() {
+        assertEquals(Color(0xFF7C3AED), ReaderLightColors.accent)
+        assertEquals(Color(0xFFFFFFFF), ReaderLightColors.onAccent)
         assertEquals(Color(0xFFBE185D), ReaderLightColors.error)
         assertEquals(Color(0xFFFFFFFF), ReaderLightColors.onError)
         listOf(ReaderDarkColors, ReaderAmoledColors).forEach { colors ->
-            assertEquals(Color(0xFFFB923C), colors.accent)
-            assertEquals(Color(0xFF431407), colors.onAccent)
-            assertEquals(Color(0xFFFDBA74), colors.author)
+            assertEquals(Color(0xFFA78BFA), colors.accent)
+            assertEquals(Color(0xFF0E0B24), colors.onAccent)
+            assertEquals(Color(0xFFA78BFA), colors.author)
             assertEquals(Color(0xFF7DD3FC), colors.quoteLink)
             assertEquals(Color(0xFFF472B6), colors.error)
             assertEquals(Color(0xFF500724), colors.onError)
