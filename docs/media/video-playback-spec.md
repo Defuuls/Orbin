@@ -25,18 +25,22 @@ Phase 0 missed the swipe and memory budgets when too many videos were prepared, 
 
 Guidance, not a pass/fail number: a player may start once a short stretch of media is buffered, should not hold a long stretch ahead, and should resume after a rebuffer without waiting for the whole file. Playhead position is published at least four times a second while playing and not scrubbing.
 
-`firstFrameTimeout` is a named, testable duration. It is derived from the tolerance on the 300 ms swipe-to-video budget. It is not a ten-second watchdog. QA's test plan sets the value. A visible playback that has not shown a first frame by then has failed, as in [Failures the reader sees](#failures-the-reader-sees).
+`firstFrameTimeout` is a named, testable duration. It is derived from the tolerance on the 300 ms swipe-to-video budget. It is not a ten-second watchdog. QA's test plan sets the value. The clock starts when the surface enters Opening, which is when it has been granted a player, and keeps running through Buffering until the first frame. It does not run while Waiting, when the pool has refused a player. If it expires in Opening or in Buffering, the reader sees **Couldn't play** and Retry, as in [Failures the reader sees](#failures-the-reader-sees).
+
+`stallTimeout` is a separate named duration. QA's test plan sets its value. It covers a stall after headers and a stall in the middle of playback: once headers have arrived, the clock starts when bytes stop. On expiry the reader sees **Couldn't play** and Retry. Nothing reloads itself.
 
 ## Motion tokens
 
 Design owns the viewer transitions. Their names and values:
 
-| Token | Duration | Easing |
+| Token | Duration | Curve |
 | --- | --- | --- |
-| `OrbinMotion.viewerOpen` | 220 ms | Standard ease-out |
-| `OrbinMotion.viewerClose` | 180 ms | Standard ease-out |
+| `OrbinMotion.viewerOpen` | 220 ms | Decelerate |
+| `OrbinMotion.viewerClose` | 180 ms | Accelerate |
 
 Playback does not define a grace duration of its own. Where this document says the handoff grace, it means a window at least as long as `OrbinMotion.viewerOpen`.
+
+With reduced motion on, the viewer open and the viewer close are a 120 ms crossfade. That shorter animation does not shorten the handoff. The grace still lasts at least the full `OrbinMotion.viewerOpen` (220 ms).
 
 ## One playback per source
 
@@ -49,13 +53,13 @@ The first request sets the initial mute. A later request for the same source doe
 Surfaces declare interest. They do not own the decoder.
 
 - Interest carries whether the surface may be heard, and how much of the video is on screen (a fraction from 0 to 1).
-- The first interest from a surface clears a user pause, cancels a pending release, and starts or resumes playback unless the user has paused.
+- The first interest from a surface that was not already interested clears a user pause, cancels a pending release, and starts or resumes playback.
 - While any surface remains interested, loudness and importance update immediately and the player stays.
-- When the last surface loses interest, the player is kept for the handoff grace. Interest that returns within `OrbinMotion.viewerOpen` keeps the same player, the same playhead, and the same local stream. No new origin fetch starts for a stream that was already open.
+- When the last surface loses interest, the player is kept for the handoff grace. Interest that returns within the handoff grace (at least `OrbinMotion.viewerOpen`) keeps the same player, the same playhead, and the same local stream. No new origin fetch starts for a stream that was already open.
 - The grace is not a permanent hold. After it ends with nobody interested, the decoder is released and the source is no longer treated as on screen. The playhead is remembered on that playback so a later interest seeks back to it.
 - Importance is the strongest interest. A surface that may be heard outranks any silent surface. A silent surface contributes only its on-screen fraction. Fullscreen may be heard. Inline may not.
 
-Opening the same source from inline into fullscreen, and closing it again, is this handoff. The same player survives. Playback does not restart.
+Opening the same source from inline into fullscreen, and closing it again, within the handoff grace (at least `OrbinMotion.viewerOpen`) is this handoff. The same player survives. Playback does not restart. Reduced motion does not change that: the grace is still the full open token, not the 120 ms crossfade.
 
 ### What a caller can observe
 
@@ -75,15 +79,17 @@ A background fetch may be asked for an `http` or `https` source without showing 
 ### States
 
 ```text
-Idle  --interest, not user-paused-->  Opening
-Opening  --player acquired-->  Buffering
-Opening  --pool refuses-->  Waiting
+Idle  --interest, not user-paused, player granted-->  Opening
+Idle  --interest, pool refuses-->  Waiting
 Waiting  --a slot frees while still interested-->  Opening
+Opening  --playback is waiting on data-->  Buffering
+Opening  --firstFrameTimeout expires with no first frame-->  Couldn't play
 Buffering  --first frame-->  Playing
-Buffering  --no first frame within firstFrameTimeout-->  Couldn't play
-Buffering  --stall after headers-->  Couldn't play
+Buffering  --firstFrameTimeout expires (same clock, started in Opening)-->  Couldn't play
 Buffering  --other error-->  Failed
-Playing  --brief data wait-->  Buffering
+Playing  --bytes stop-->  Buffering
+Buffering  --bytes resume, and a first frame was already shown-->  Playing
+Playing or Buffering  --stallTimeout with no new bytes after headers-->  Couldn't play
 Playing  --user pause or scrub start-->  Paused
 Playing  --media ends and loop is off-->  Ended
 Paused  --resume, or end of a scrub that should resume-->  Playing
@@ -166,7 +172,7 @@ Playhead and session mute live in the process. After the process dies they are g
 
 Incomplete downloads left behind by a kill are deleted on the next launch. They are not served as finished files and they are not counted in the size shown in Settings.
 
-A finished file that has been truncated or altered is not treated as good. Playback either fetches the object again or shows the normal error and Retry. It does not crash and it does not buffer without end.
+A finished file that has been truncated or altered is discarded. Playback then loads that source once more, through the normal loading state. If that load also fails, the reader sees **Couldn't play** and Retry. There is no second silent attempt.
 
 When there is not enough free space to finish a download, the download fails, incomplete files from that attempt are removed, the reader sees the normal error and Retry, and the app stays responsive.
 
@@ -221,7 +227,7 @@ If the origin answers `429`, the loopback client receives `429` and that downloa
 
 If the origin closes before the promised length, or fails another way that is not a rate limit, the server retries at most four more times. The total time spent waiting is bounded (no more than about 15 s). Progress may be followed by another attempt inside that same budget. When the budget is exhausted the client receives `502` if nothing was stored, or the bytes that were stored and then a completed response. The connection does not stay open.
 
-If headers have arrived and the origin then sends nothing, without closing, that is a stall. It is not retried in the background. The reader sees [Couldn't play](#failures-the-reader-sees). Playback must not buffer forever.
+If headers have arrived and then no new bytes arrive, that is a stall, including a stall that begins during playback. It is not retried in the background. `stallTimeout` starts when the bytes stop. When it expires, the reader sees **Couldn't play** and Retry.
 
 If the origin ignores a range request and returns `200`, the stored file is still byte-exact: the download starts again from the first byte.
 
@@ -256,7 +262,7 @@ Strict encrypted DNS plays from a copy the app fetched. The system player is not
 
 Playback conversion has no duration cap. Length of the source is not by itself a reason to stop.
 
-The output size ceiling is the named parameter `convertedOutputLimit`. Its value is not fixed here. It is set from memory measurements on the reference devices so that 100 swipes stay inside the memory budget. The measurement is recorded with that budget's result. The Man may still choose to cap length later. Until that choice is made, length is unlimited and size is the only ceiling.
+The output size ceiling is the named parameter `convertedOutputLimit`. Its value is not fixed here. It is set from memory measurements on the reference devices so that 100 swipes stay inside the memory budget. The measurement is recorded with that budget's result. Length is unlimited. Size is the only ceiling.
 
 - The whole clip is converted when the output fits in `convertedOutputLimit`.
 - If the output would pass that limit, conversion stops. The playable result is the portion that fit. Reported duration and seeking match that portion, not the unseen rest of the source. Loop and completion use that duration.
@@ -290,13 +296,13 @@ Save-to-Photos uses the same size ceiling, keeps the original, and the caller ow
 
 ## Failures the reader sees
 
-There is no hidden automatic retry when the first frame does not arrive, or when the connection stalls after headers. The reader always sees a failed state and a Retry button. Retry starts a fresh request. It never resumes the stalled transfer and it never reuses the failed player.
+There is no hidden automatic retry when `firstFrameTimeout` or `stallTimeout` expires. The reader sees **Couldn't play** and Retry. Retry starts a fresh request. It never resumes the stalled transfer and it never reuses the failed player.
 
 | Situation | What the reader observes |
 | --- | --- |
 | Pool cannot take a slot | No player, not playing, not a failure. The still image remains. When a slot later frees, a surface that is still interested gets a player without a new gesture. |
-| No first frame within `firstFrameTimeout` | The HUD shows **Couldn't play** and Retry. This happens by the end of `firstFrameTimeout`. Nothing reloads itself. |
-| Stall after headers (connected, then silent) | The HUD shows **Couldn't play** and Retry. Buffering does not continue indefinitely. Nothing reloads itself. |
+| `firstFrameTimeout` expires in Opening or Buffering | The HUD shows **Couldn't play** and Retry by the end of that timeout, measured from entering Opening. Nothing reloads itself. Waiting does not start or run the clock. |
+| Stall after headers, or a stall during playback | The HUD shows **Couldn't play** and Retry by the end of `stallTimeout`, measured from the last byte. Nothing reloads itself. |
 | Other player error | **Video unavailable** and Retry. |
 | Origin or loopback `429` | Loopback status `429`. The viewer shows **Video rate limited. Try again later.** and a countdown. It reloads itself at most three times, so a refusing CDN is not hammered. Each wait is at least the server's `Retry-After` and at least 5 s, plus up to 3 s of jitter. After that, Retry stays until the reader asks. This visible countdown is the only automatic reload. |
 | Loopback `502`, `404`, `416` | The player fails or ends. The viewer shows **Video unavailable** unless the status was `429`. |
@@ -307,7 +313,8 @@ There is no hidden automatic retry when the first frame does not arrive, or when
 | Photos conversion failure | The export fails and no partial MP4 remains. The original is still there. |
 | Spoiler | No playback and no error. The cover stays until the reader reveals it. |
 | Prefetch or prefix warm fails | No error is shown. Playback of the current video is unchanged. |
-| Corrupt cache, disk full, or an object over the ceiling | The normal error and Retry, or a clean re-download. No crash and no endless buffering. |
+| Corrupt cached file | The bad entry is discarded and the source loads once more through the normal loading state. If that load fails, **Couldn't play** and Retry. |
+| Disk full, or an object over the ceiling | The normal error and Retry. No crash. |
 
 ## Settings
 
@@ -366,7 +373,7 @@ Each test drives observable behaviour or the signatures in [Caller compatibility
 
 1. Two requests for the same source share one playback. A different source is a different playback. The last release makes the next request a new playback with a zero playhead.
 2. A second request does not change mute, speed, or loop already set.
-3. Inline to fullscreen, completed within `OrbinMotion.viewerOpen`, keeps the same player and the same playhead, and does not contact the origin again. Closing within that same grace does not restart playback.
+3. Inline to fullscreen, completed within the handoff grace (at least `OrbinMotion.viewerOpen`), keeps the same player and the same playhead, and does not contact the origin again. Closing within that same grace does not restart playback.
 4. After the grace ends with no interest, the decoder is released. A later interest on that same playback resumes at the playhead from the release.
 5. Setting speed and loop while a player exists is visible on that player without recreating it.
 6. Pausing during playback holds a user pause, and a further toggle resumes. From the ended state, resume starts at zero. A user pause survives backgrounding and a swipe away and back.
@@ -399,7 +406,7 @@ Each test drives observable behaviour or the signatures in [Caller compatibility
 27. Given three playable clips, settling on the first prepares only the first and the second. The third has no fetch, no decoder, and no conversion. Swiping to the second leaves only the new current clip and the new next clip prepared.
 28. A spoiler next to the current clip is not prepared. With preload disabled, or on a metered network when the setting requires Wi-Fi, the next clip is not prepared and a warm already stored for it is cleared. Card autoplay Always, Wi-Fi only, and Never follow the effective App, Site, or Board setting. A spoiler never autoplays.
 29. A prefix warm is at most 1 MB, may be smaller, is HTTPS only, expires within about a minute, and a second warm replaces the first. A failed warm does not set a playback error.
-30. A WebM whose converted output would exceed `convertedOutputLimit` produces a playable MP4 no larger than that limit. There is no duration cap unless The Man has set one. The original file's bytes are unchanged. Seek past the portion clamps. Reported duration equals the portion. A WebM that fits is converted in full, however long it is.
+30. A WebM whose converted output would exceed `convertedOutputLimit` produces a playable MP4 no larger than that limit. There is no duration cap. The original file's bytes are unchanged. Seek past the portion clamps. Reported duration equals the portion. A WebM that fits is converted in full, however long it is.
 31. Cancelling a conversion, including a cancel issued before the job is registered, leaves no output file. A corrupt WebM leaves no output file and does not modify the input.
 32. On a WebM-capable system the viewer plays without producing an MP4. A file URL outside the staged folder does not load.
 33. **Device only** for captured audio. State may be checked in CI. Swiping from an unmuted video to the next pauses or silences the previous before the next is audible. At no sample are two players both above volume zero. The next video opens unmuted if and only if the session was left unmuted and, on iOS, the start-muted setting allows it. An inline loop stays silent throughout.
@@ -413,24 +420,26 @@ Each test drives observable behaviour or the signatures in [Caller compatibility
 38. A surface that was refused a player receives one when another player is released or no longer wanted, without a new reader gesture. The refusal itself is not shown as an error.
 39. An origin that answers `200` to a ranged resume still leaves a byte-exact file, restarted from the first byte.
 40. After shutdown, the port no longer accepts connections and in-flight downloads are cancelled.
-41. No first frame within `firstFrameTimeout` shows **Couldn't play** and Retry by the end of that timeout. Nothing reloads on its own.
-42. A connection that stalls after headers shows **Couldn't play** and does not buffer without end.
+41. No first frame within `firstFrameTimeout` shows **Couldn't play** and Retry by the end of that timeout, measured from entering Opening, including a surface that stays in Opening and never reaches Buffering. The clock does not run while Waiting. Nothing reloads on its own.
+42. A stall after headers, and a stall during playback after the first frame, each show **Couldn't play** and Retry by the end of `stallTimeout`, measured from the last byte. Nothing reloads on its own.
 43. Retry after Couldn't play issues a new request. It does not resume the stalled transfer and does not reuse the failed player.
 44. **Device only.** Killing the process mid-download and launching again deletes leftover incomplete files. They do not appear in the cache size. Playhead and session mute start over.
 45. **Device only.** With almost no free space, a download fails, incomplete files from the attempt are removed, the reader sees the normal error and Retry, and the app stays responsive.
-46. A cached file truncated or altered on disk either downloads again or shows the normal error and Retry. No crash and no endless buffering.
+46. A cached file truncated or altered on disk is discarded. The source loads once more through the normal loading state. If that load fails, the reader sees **Couldn't play** and Retry. There is no further silent attempt.
 47. **Device only.** Unplugging headphones or disconnecting Bluetooth audio during unmuted playback pauses it. Audio does not continue on the loudspeaker.
 48. Rotation keeps the same player, playhead, and mute, and does not contact the origin again.
 49. **Device only.** A muted video does not interrupt music in another app. An unmuted video takes focus. A transient interruption ducks or pauses and can resume. A call pauses playback.
 50. Shared inline playback pauses when the app leaves the foreground or its screen stops, and it does not enter picture-in-picture. The viewer may remain in picture-in-picture. Returning resumes inline playback only if the surface is active and the reader had not paused.
 51. **Device only.** Immersive scrolling keeps at least 99% of frames on time at 120 Hz. A 1,000-reply thread that includes video stays under 300 MB.
+52. With reduced motion on, the viewer open and close are a 120 ms crossfade, and a handoff that finishes within the handoff grace still keeps the same player and does not restart. The grace is at least the full `OrbinMotion.viewerOpen` (220 ms), not the 120 ms crossfade.
+53. A surface that is granted a player and stays in Opening, never reaching Buffering, shows **Couldn't play** and Retry within `firstFrameTimeout`, measured from entering Opening. A surface left in Waiting does not start that clock.
 
 ## Similarity gate
 
 Before the previous playback sources and their credits are deleted, compare the new video files with:
 
 1. The three current Android playback files named in [Withdrawn sources](#withdrawn-sources).
-2. The upstream project's video sources from its PR #89: `lib/services/video_server.dart`, `lib/widgets/video_players.dart`, `lib/widgets/media_video.dart`, plus `feed_video_player.dart` and `video_scrub_gesture.dart`.
+2. The upstream project's video sources from its PR #89: `lib/services/video_server.dart`, `lib/widgets/video_players.dart`, `lib/widgets/media_video.dart`, the feed player module, and `video_scrub_gesture.dart`. The feed player module is named here only as that module. A specific source filename for it was not confirmed.
 
 Tools:
 
@@ -441,7 +450,7 @@ Tools:
 All of the following must hold:
 
 - JPlag average similarity between the new Kotlin files and the old Kotlin files is under 10%.
-- No single matched token run is longer than 30 tokens, except a public API or a platform call.
+- No single matched token run is longer than 30 tokens, except a public API or a platform call, and our own caller-compatibility signatures in the appendix.
 - Normalized 8-token-window overlap with the Dart sources is under 2%.
 - No shared run of 12 or more tokens, except public protocol strings.
 - No copied comments, and no private names from the old implementation, in the new code.
@@ -456,7 +465,7 @@ Characterization answers this. This specification does not, and it must not be a
 
 Does opening today's inline loop in the fullscreen viewer start a second player, or continue the same one? CH-02 records the answer.
 
-The replacement's required behaviour is separate, and is already decided: a handoff that completes within `OrbinMotion.viewerOpen` keeps the same player and does not restart.
+The replacement's required behaviour is separate, and is already decided: a handoff that completes within the handoff grace (at least `OrbinMotion.viewerOpen`) keeps the same player and does not restart.
 
 A silent origin after headers, and a missing first frame, are not open. Both show **Couldn't play** and wait for Retry. There is no hidden retry and no ten-second first-frame watchdog.
 
