@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Midnight Electric ReaderTokens dark surfaces. ReaderDarkColors.background = #0B1021 -->
+    <!-- Reader window chrome for the screens that still use the current dark background. -->
     <color name="orbinx_status_bar">#0B1021</color>
     <color name="orbinx_navigation_bar">#0B1021</color>
     <color name="orbinx_window_background">#0B1021</color>
 
-    <color name="splash_background">#0B1021</color>
+    <color name="splash_background">#0E0B24</color>
 </resources>

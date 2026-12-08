@@ -5,7 +5,7 @@ import com.orbin.uinext.tokens.NextMotion
 import org.junit.Test
 
 /**
- * Motion tokens gate the Feed↔Boards↔Thread feel under OPTIC-26 mechanical transitions.
+ * Motion tokens gate the Feed, Boards and Thread transitions.
  */
 class NextNavTransitionsTest {
     @Test

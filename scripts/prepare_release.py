@@ -11,9 +11,10 @@ Commands
 plan     Validate the manifest and emit ``KEY=value`` lines for ``$GITHUB_OUTPUT``.
 prepare  Apply the release edits to gradle.properties, CHANGELOG.md, README.md
          (current-release label and the one-line "What's new" highlight),
-         docs/wiki/Home.md and the README hero SVG. Idempotent: re-running on an
+         and docs/wiki/Home.md. Idempotent: re-running on an
          already-prepared tree is a no-op rather than a second changelog section.
-verify   Assert the working tree already carries exactly what the manifest describes.
+verify   Assert the working tree already carries exactly what the manifest describes,
+         including the Violet marketing PNGs.
          Used after the release PR merges, before the signed build is dispatched.
 """
 
@@ -31,7 +32,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "release" / "next.toml"
 BASE_URL = "https://github.com/Defuuls/Orbin"
-HERO_SVG = "docs/assets/orbin-hero-screenshot.svg"
+# Static Violet marketing renders. The old hero SVG carried a release badge; these PNGs do not.
+MARKETING_IMAGES = (
+    "docs/assets/orbin-hero-screenshot.png",
+    "docs/assets/orbin-thread-screenshot.png",
+)
 CODENAMES_FILE = ROOT / "release" / "codenames.txt"
 # Codename eras (Japanese-name era ended at v128 — Rei):
 #   disease    v129–v135 (closed; shipped names kept in [disease])
@@ -230,7 +235,7 @@ def load_manifest() -> tuple[Release, dict[str, list[str]]]:
         release.summary = [
             f"bump Orbin to {release.version_name} / versionCode {release.version_code}",
             f"close the [Unreleased] changelog section as {release.version_name}",
-            "update README.md, docs/wiki/Home.md, and the README hero SVG for the new release",
+            "update README.md and docs/wiki/Home.md for the new release",
         ]
     return release, sections
 
@@ -314,27 +319,6 @@ def _update_release_docs(release: Release, today: str) -> None:
         _read("docs/wiki/Home.md"),
     )
     _write("docs/wiki/Home.md", home)
-
-    svg = _read(HERO_SVG)
-    svg = _replace_once(
-        HERO_SVG,
-        r'data-release-version="[^"]+"',
-        f'data-release-version="{release.version_name}"',
-        svg,
-    )
-    svg = _replace_once(
-        HERO_SVG,
-        r'(<desc id="desc">Screenshot-style illustration of Orbin )[^<]+?( showing )',
-        rf"\g<1>{release.number} {release.codename}\g<2>",
-        svg,
-    )
-    svg = _replace_once(
-        HERO_SVG,
-        r'(<text id="release-label"[^>]*>)[^<]*(</text>)',
-        rf"\g<1>{release.number} · {release.codename}\g<2>",
-        svg,
-    )
-    _write(HERO_SVG, svg)
 
 
 def update_changelog(changelog: str, release: Release, sections: dict[str, list[str]], today: str) -> str:
@@ -444,13 +428,9 @@ def command_verify(release: Release, _sections: dict[str, list[str]]) -> int:
     if f"**v{release.number} — {release.codename}**" not in home:
         problems.append("docs/wiki/Home.md current-release metadata is stale")
 
-    svg = _read(HERO_SVG)
-    if f'data-release-version="{release.version_name}"' not in svg:
-        problems.append(f"{HERO_SVG} data-release-version is stale")
-    if f">{release.number} · {release.codename}</text>" not in svg:
-        problems.append(f"{HERO_SVG} visible release label is stale")
-    if f"illustration of Orbin {release.number} {release.codename} showing" not in svg:
-        problems.append(f"{HERO_SVG} accessibility description is stale")
+    for image in MARKETING_IMAGES:
+        if not (ROOT / image).is_file():
+            problems.append(f"{image} is missing")
 
     if problems:
         raise ManifestError("; ".join(problems))
