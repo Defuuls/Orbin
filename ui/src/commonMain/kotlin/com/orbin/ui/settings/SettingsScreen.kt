@@ -2,6 +2,7 @@ package com.orbin.ui.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -122,9 +123,15 @@ private fun SettingsBody(
                 modifier = Modifier.size(OrbinMetrics.ICON_SMALL.dp),
                 colorFilter = ColorFilter.tint(scheme.muted),
             )
+            val (inkTop, inkBottom, onInk) = rememberInkPads()
             BasicTextField(
                 state = queryState,
-                textStyle = roles.body.userText().copy(color = scheme.text),
+                textStyle =
+                    roles.body.userText().copy(
+                        color = scheme.text,
+                        textAlign = queryState.text.toString().glyphAlign(),
+                    ),
+                onTextLayout = { result -> result()?.let(onInk) },
                 lineLimits = TextFieldLineLimits.SingleLine,
                 cursorBrush = SolidColor(scheme.text),
                 modifier =
@@ -135,6 +142,7 @@ private fun SettingsBody(
                 decorator =
                     TextFieldDecorator { inner ->
                         SettingsFieldText(
+                            contentAlignment = fieldContentAlignment(queryState.text.toString()),
                             placeholder =
                                 if (queryState.text.isEmpty()) {
                                     {
@@ -147,7 +155,9 @@ private fun SettingsBody(
                                 } else {
                                     null
                                 },
-                        ) { inner() }
+                        ) {
+                            Box(Modifier.padding(top = inkTop, bottom = inkBottom)) { inner() }
+                        }
                     },
             )
         }

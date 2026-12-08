@@ -6,11 +6,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -36,12 +39,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbin.presentation.settings.SettingRow
 import com.orbin.presentation.settings.SettingValue
 import com.orbin.presentation.settings.SettingsCopy
 import com.orbin.presentation.settings.SettingsIntent
+import com.orbin.presentation.settings.TrailingKind
 import com.orbin.ui.text.isolateLtr
 import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
@@ -53,17 +58,15 @@ internal const val SETTINGS_FIELD = "settings-field"
 internal const val SETTINGS_FIELD_TEXT = "settings-field-text"
 internal const val SETTINGS_VALUE = "settings-value"
 
-/** Centres the field text in the control. The inner box fills the width and only as much height as the text. */
+/** Centres the field text in the control and pins it to the left or the right. */
 @Composable
 internal fun SettingsFieldText(
     placeholder: (@Composable () -> Unit)? = null,
+    contentAlignment: Alignment = Alignment.CenterStart,
     inner: @Composable () -> Unit,
 ) {
-    Box(Modifier.fillMaxWidth().testTag(SETTINGS_FIELD), contentAlignment = Alignment.CenterStart) {
-        Box(
-            Modifier.fillMaxWidth().wrapContentHeight().testTag(SETTINGS_FIELD_TEXT),
-            propagateMinConstraints = true,
-        ) {
+    Box(Modifier.fillMaxWidth().testTag(SETTINGS_FIELD), contentAlignment = contentAlignment) {
+        Box(Modifier.wrapContentWidth().wrapContentHeight().testTag(SETTINGS_FIELD_TEXT)) {
             placeholder?.invoke()
             inner()
         }
@@ -79,6 +82,8 @@ internal fun Modifier.settingsFieldChrome(fill: Color): Modifier =
         .padding(OrbinMetrics.SCREEN.dp)
 
 internal const val ROW_TAG = "settings-row"
+
+private const val WORD_VALUE_MAX = 160
 
 /** Label and summary when a switch is off. The switch itself stays at full strength. */
 internal const val OFF_SWITCH_COPY_ALPHA = 0.6f
@@ -129,19 +134,23 @@ internal fun SettingsRows(
             is SettingValue.Switch ->
                 SwitchRow(row, label, hint, value.on, onIntent)
             is SettingValue.Choice ->
-                ValueRow(row, label, hint, value.options.getOrElse(value.selected) { "" }) {
+                ValueRow(row, label, hint, value.options.getOrElse(value.selected) { "" }, value.trailing) {
                     onIntent(SettingsIntent.OpenChoice(row.id))
                 }
             is SettingValue.Action ->
-                ValueRow(row, label, hint, value.detail) { onIntent(SettingsIntent.Activate(row.id)) }
-            is SettingValue.Info -> ValueRow(row, label, hint, value.detail, onClick = null)
+                ValueRow(row, label, hint, value.detail, value.trailing) { onIntent(SettingsIntent.Activate(row.id)) }
+            is SettingValue.Info -> ValueRow(row, label, hint, value.detail, value.trailing, onClick = null)
             is SettingValue.Text -> TextRow(row, label, value.text, onIntent)
         }
         if (row.id == "saveTheme") {
             DraftField(settingsText(SettingsCopy.THEME_NAME), themeName) { onIntent(SettingsIntent.ThemeName(it)) }
         }
         if (row.id == "importTheme") {
-            DraftField(settingsText(SettingsCopy.IMPORT_THEME), importText) { onIntent(SettingsIntent.ImportDraft(it)) }
+            DraftField(
+                settingsText(SettingsCopy.THEME_CODE),
+                importText,
+                placeholder = settingsText(SettingsCopy.THEME_CODE_HINT),
+            ) { onIntent(SettingsIntent.ImportDraft(it)) }
         }
         androidx.compose.foundation.layout.Box(
             Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(LocalScheme.current.hairline),
@@ -191,6 +200,7 @@ private fun ValueRow(
     label: String,
     hint: String?,
     trailing: String,
+    kind: TrailingKind,
     onClick: (() -> Unit)?,
 ) {
     val scheme = LocalScheme.current
@@ -221,15 +231,49 @@ private fun ValueRow(
             roles.meta.copy(color = scheme.muted),
         )
         if (trailing.isNotBlank()) {
-            BasicText(
-                text = trailing.isolateLtr(),
-                modifier = Modifier.testTag(SETTINGS_VALUE + "-" + row.id),
-                style = roles.meta.copy(color = scheme.muted),
-                softWrap = false,
-                maxLines = 1,
-            )
+            if (kind == TrailingKind.MACHINE) {
+                MachineValue(trailing, SETTINGS_VALUE + "-" + row.id, roles.meta.copy(color = scheme.muted))
+            } else {
+                WordValue(trailing, SETTINGS_VALUE + "-" + row.id, roles.meta.copy(color = scheme.muted))
+            }
         }
     }
+}
+
+/** A size, time, version or count. It stays one left-to-right line and keeps its own width. */
+@Composable
+private fun MachineValue(
+    text: String,
+    tag: String,
+    style: androidx.compose.ui.text.TextStyle,
+) {
+    BasicText(
+        text = text.isolateLtr(),
+        modifier = Modifier.testTag(tag),
+        style = style,
+        softWrap = false,
+        maxLines = 1,
+    )
+}
+
+/** A phrase. It wraps on spaces, at most two lines, and never wider than 160 dp. */
+@Composable
+private fun RowScope.WordValue(
+    text: String,
+    tag: String,
+    style: androidx.compose.ui.text.TextStyle,
+) {
+    BasicText(
+        text = text,
+        modifier =
+            Modifier
+                .weight(1f, fill = false)
+                .widthIn(max = WORD_VALUE_MAX.dp)
+                .testTag(tag),
+        style = style.copy(textAlign = TextAlign.End),
+        softWrap = true,
+        maxLines = 2,
+    )
 }
 
 @Composable
@@ -246,11 +290,13 @@ private fun TextRow(
 internal fun DraftField(
     label: String,
     text: String,
+    placeholder: String = label,
     onChange: (String) -> Unit,
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     val state = rememberSyncedField(text, onChange)
+    val (inkTop, inkBottom, onInk) = rememberInkPads()
     Column(
         Modifier
             .fillMaxWidth()
@@ -260,17 +306,19 @@ internal fun DraftField(
         BasicText(label, style = roles.label.copy(color = scheme.text))
         BasicTextField(
             state = state,
-            textStyle = roles.body.userText().copy(color = scheme.text),
+            textStyle = roles.body.userText().copy(color = scheme.text, textAlign = state.text.toString().glyphAlign()),
             cursorBrush = SolidColor(scheme.text),
             modifier = Modifier.padding(top = OrbinMetrics.EDGE.dp).settingsFieldChrome(scheme.raised),
+            onTextLayout = { result -> result()?.let(onInk) },
             decorator =
                 TextFieldDecorator { inner ->
                     SettingsFieldText(
+                        contentAlignment = fieldContentAlignment(state.text.toString()),
                         placeholder =
                             if (state.text.isEmpty()) {
                                 {
                                     BasicText(
-                                        label,
+                                        placeholder,
                                         modifier = Modifier.fillMaxWidth(),
                                         style = roles.body.copy(color = scheme.muted),
                                     )
@@ -278,7 +326,9 @@ internal fun DraftField(
                             } else {
                                 null
                             },
-                    ) { inner() }
+                    ) {
+                        Box(Modifier.padding(top = inkTop, bottom = inkBottom)) { inner() }
+                    }
                 },
         )
     }

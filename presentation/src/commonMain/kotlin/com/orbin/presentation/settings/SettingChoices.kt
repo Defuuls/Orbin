@@ -238,6 +238,7 @@ private fun nightChoice(
         enabled = { it.settings.nightSchedule.enabled },
         options = { values.map { choice -> NightSchedule.label(choice) } },
         selected = { values.indexOfOrZero(minute(it.settings)) },
+        trailing = TrailingKind.MACHINE,
         write = { repo, snap, index ->
             val schedule = snap.settings.nightSchedule
             val next =
@@ -295,6 +296,7 @@ private fun columnChoice(
         platform = SettingPlatform.ANDROID,
         options = { values.map { count -> count.toString() } },
         selected = { values.indexOfOrZero(columnValue(it.settings, id)) },
+        trailing = TrailingKind.MACHINE,
         write = { repo, snap, index -> repo.writeColumns(snap.settings, id, form, values[index]) },
     )
 }
@@ -344,6 +346,7 @@ private fun cacheChoice(): ChoiceSpec {
         field = "videoCacheMegabytes",
         options = { values.map { size -> "$size MB" } },
         selected = { values.indexOfOrZero(it.settings.videoCacheMegabytes) },
+        trailing = TrailingKind.MACHINE,
         write = { repo, _, index -> repo.setVideoCacheMegabytes(values[index]) },
     )
 }

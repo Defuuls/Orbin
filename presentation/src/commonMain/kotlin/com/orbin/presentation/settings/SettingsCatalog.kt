@@ -96,6 +96,7 @@ private sealed interface Placed {
                             } else {
                                 -1
                             },
+                        trailing = spec.trailing,
                     ),
             )
     }
@@ -126,7 +127,7 @@ private sealed interface Placed {
                 id = spec.id,
                 section = spec.section,
                 label = spec.label,
-                value = SettingValue.Action(spec.detail(snapshot)),
+                value = SettingValue.Action(spec.detail(snapshot), spec.trailing),
             )
     }
 
@@ -141,7 +142,7 @@ private sealed interface Placed {
                 id = spec.id,
                 section = spec.section,
                 label = spec.label,
-                value = SettingValue.Info(spec.detail(snapshot)),
+                value = SettingValue.Info(spec.detail(snapshot), spec.trailing),
             )
     }
 }

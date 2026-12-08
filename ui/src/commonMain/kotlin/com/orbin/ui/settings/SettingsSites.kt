@@ -5,21 +5,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.settings.SettingsCopy
 import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.SettingsPage
-import com.orbin.ui.text.OrbinUserText
 import com.orbin.ui.text.isolateLtr
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
@@ -31,6 +34,7 @@ internal const val SETTINGS_ACTION_CANCEL = "settings-action-cancel"
 internal const val SETTINGS_ACTION_ENGINE = "settings-action-engine"
 internal const val SETTINGS_ACTION_REMOVE = "settings-action-remove"
 internal const val SETTINGS_ACTION_AGAIN = "settings-action-again"
+internal const val SETTINGS_HOST = "settings-host"
 
 @Composable
 internal fun SettingsSites(
@@ -89,13 +93,15 @@ private fun SiteLine(
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
+    val (inkShift, onInk) = rememberInkShift()
+    val align = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
     Column(Modifier.fillMaxWidth().padding(horizontal = OrbinMetrics.SCREEN.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OrbinUserText(
+            BasicText(
                 text = host.isolateLtr(),
-                modifier = Modifier.weight(1f),
-                style = roles.label,
-                color = scheme.text,
+                modifier = Modifier.weight(1f).offset(y = inkShift).testTag(SETTINGS_HOST),
+                style = roles.label.copy(color = scheme.text, textAlign = align),
+                onTextLayout = onInk,
             )
             CenteredAction(
                 text = action,
@@ -125,6 +131,7 @@ private fun CenteredAction(
     onClick: () -> Unit,
 ) {
     val roles = LocalTextRoles.current
+    val (inkShift, onInk) = rememberInkShift()
     Box(
         modifier
             .touchTarget()
@@ -140,7 +147,9 @@ private fun CenteredAction(
     ) {
         BasicText(
             text = text,
+            modifier = Modifier.offset(y = inkShift),
             style = roles.label.copy(color = color),
+            onTextLayout = onInk,
             softWrap = false,
             maxLines = 1,
         )

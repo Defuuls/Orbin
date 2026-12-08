@@ -74,18 +74,21 @@ internal fun actionRows(): List<ActionSpec> =
             SettingsSection.DATA,
             SettingsCopy.CLEAR_MEDIA,
             detail = { snap -> snap.imageCacheLabel },
+            trailing = TrailingKind.MACHINE,
         ),
         ActionSpec(
             "clearImageCache",
             SettingsSection.DATA,
             SettingsCopy.CLEAR_IMAGES,
             detail = { snap -> snap.imageCacheLabel },
+            trailing = TrailingKind.MACHINE,
         ),
         ActionSpec(
             "clearVideoCache",
             SettingsSection.DATA,
             SettingsCopy.CLEAR_VIDEO,
             detail = { snap -> snap.videoCacheLabel },
+            trailing = TrailingKind.MACHINE,
         ),
         ActionSpec("exportBackup", SettingsSection.BACKUP, SettingsCopy.EXPORT),
         ActionSpec("importBackup", SettingsSection.BACKUP, SettingsCopy.IMPORT),
@@ -108,12 +111,14 @@ internal fun actionRows(): List<ActionSpec> =
             SettingsCopy.CHECK_UPDATES,
             SettingPlatform.ANDROID,
             detail = { it.updateName },
+            trailing = TrailingKind.MACHINE,
         ),
         ActionSpec(
             "releaseNotes",
             SettingsSection.ABOUT,
             SettingsCopy.RELEASE_NOTES,
             detail = { it.versionName },
+            trailing = TrailingKind.MACHINE,
         ),
         ActionSpec(
             "resetPlayback",
@@ -130,6 +135,7 @@ internal fun infoRows(): List<ActionSpec> =
             SettingsSection.ABOUT,
             SettingsCopy.VERSION,
             detail = { it.versionName },
+            trailing = TrailingKind.MACHINE,
         ),
     )
 

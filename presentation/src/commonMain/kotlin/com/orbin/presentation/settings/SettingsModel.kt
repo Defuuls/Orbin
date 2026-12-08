@@ -64,6 +64,8 @@ enum class SettingsCopy {
     SAVE_THEME,
     SHARE_THEME,
     IMPORT_THEME,
+    THEME_CODE,
+    THEME_CODE_HINT,
     THEME_NAME,
     POST_SWIPES,
     POST_SWIPE_1,
@@ -239,6 +241,12 @@ enum class SettingsCopy {
     LAYOUT_HINT,
 }
 
+/** How a row's trailing value is drawn. Machine values are sizes, times, versions and counts. */
+enum class TrailingKind {
+    MACHINE,
+    WORD,
+}
+
 sealed interface SettingValue {
     data class Switch(
         val on: Boolean,
@@ -248,6 +256,7 @@ sealed interface SettingValue {
         val selected: Int,
         val options: List<String>,
         val appDefaultIndex: Int = -1,
+        val trailing: TrailingKind = TrailingKind.WORD,
     ) : SettingValue
 
     data class Text(
@@ -256,10 +265,12 @@ sealed interface SettingValue {
 
     data class Action(
         val detail: String,
+        val trailing: TrailingKind = TrailingKind.WORD,
     ) : SettingValue
 
     data class Info(
         val detail: String,
+        val trailing: TrailingKind = TrailingKind.WORD,
     ) : SettingValue
 }
 
@@ -332,6 +343,7 @@ data class ChoiceSpec(
     val enabled: (SettingsSnapshot) -> Boolean = { true },
     val options: (SettingsSnapshot) -> List<String>,
     val selected: (SettingsSnapshot) -> Int,
+    val trailing: TrailingKind = TrailingKind.WORD,
     val write: suspend (SettingsRepository, SettingsSnapshot, Int) -> Unit,
 )
 
@@ -352,6 +364,7 @@ data class ActionSpec(
     val platform: SettingPlatform = SettingPlatform.ALL,
     val field: String? = null,
     val detail: (SettingsSnapshot) -> String = { "" },
+    val trailing: TrailingKind = TrailingKind.WORD,
 )
 
 /**

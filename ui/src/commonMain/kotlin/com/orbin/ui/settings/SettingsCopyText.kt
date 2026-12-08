@@ -185,6 +185,8 @@ import com.orbin.ui.resources.settings_tablet_columns
 import com.orbin.ui.resources.settings_text_preview_border
 import com.orbin.ui.resources.settings_text_size
 import com.orbin.ui.resources.settings_theme
+import com.orbin.ui.resources.settings_theme_code
+import com.orbin.ui.resources.settings_theme_code_hint
 import com.orbin.ui.resources.settings_theme_imported
 import com.orbin.ui.resources.settings_theme_invalid
 import com.orbin.ui.resources.settings_theme_name
@@ -256,6 +258,8 @@ internal object SettingsCopyText {
             SettingsCopy.SAVE_THEME to Res.string.settings_save_theme,
             SettingsCopy.SHARE_THEME to Res.string.settings_share_theme,
             SettingsCopy.IMPORT_THEME to Res.string.settings_import_theme,
+            SettingsCopy.THEME_CODE to Res.string.settings_theme_code,
+            SettingsCopy.THEME_CODE_HINT to Res.string.settings_theme_code_hint,
             SettingsCopy.THEME_NAME to Res.string.settings_theme_name,
             SettingsCopy.POST_SWIPES to Res.string.settings_post_swipes,
             SettingsCopy.POST_SWIPE_1 to Res.string.settings_post_swipe_1,

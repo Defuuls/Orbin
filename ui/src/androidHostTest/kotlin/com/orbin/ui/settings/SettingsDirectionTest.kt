@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orbin.core.model.AppSettings
@@ -30,6 +31,7 @@ import com.orbin.presentation.settings.SettingsPage
 import com.orbin.presentation.settings.SettingsSection
 import com.orbin.presentation.settings.SettingsSnapshot
 import com.orbin.presentation.settings.SiteRow
+import com.orbin.presentation.settings.TrailingKind
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.state.StateTags
 import com.orbin.ui.theme.OrbinTheme
@@ -42,6 +44,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -66,13 +69,17 @@ class SettingsDirectionTest {
                             valueRow(
                                 "clearImageCache",
                                 SettingsCopy.CLEAR_IMAGES,
-                                SettingValue.Action("300 MB"),
+                                SettingValue.Action("300 MB", TrailingKind.MACHINE),
                                 "Clear image cache",
                             )
                             valueRow(
                                 "nightStart",
                                 SettingsCopy.NIGHT_START,
-                                SettingValue.Choice(selected = 0, options = listOf("22:00")),
+                                SettingValue.Choice(
+                                    selected = 0,
+                                    options = listOf("22:00"),
+                                    trailing = TrailingKind.MACHINE,
+                                ),
                                 "Night starts",
                             )
                         }
@@ -148,9 +155,7 @@ class SettingsDirectionTest {
                 }
             }
         }
-        val field = composeRule.onNodeWithTag(SETTINGS_FIELD, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val text = composeRule.onNodeWithText("example.org", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertEquals(field.left.value, text.left.value, 1f)
+        assertGlyphEdge("example.org", left = true, slotEdge = { field -> field.left.value })
     }
 
     @Test
@@ -163,9 +168,64 @@ class SettingsDirectionTest {
                 }
             }
         }
-        val field = composeRule.onNodeWithTag(SETTINGS_FIELD, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val text = composeRule.onNodeWithText(hebrew, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertEquals(field.right.value, text.right.value, 1f)
+        assertGlyphEdge(hebrew, left = false, slotEdge = { field -> field.right.value })
+    }
+
+    @Test
+    fun aWordValueSitsOnTheEndEdgeInRtl() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    Box(Modifier.width(390.dp).testTag("word-row")) {
+                        valueRow(
+                            "downloadOrganization",
+                            SettingsCopy.DOWNLOAD_ORGANIZATION,
+                            SettingValue.Choice(
+                                selected = 0,
+                                options = listOf("By board, then thread"),
+                                trailing = TrailingKind.WORD,
+                            ),
+                            "Download folders",
+                        )
+                    }
+                }
+            }
+        }
+        val row = composeRule.onNodeWithTag("word-row").getUnclippedBoundsInRoot()
+        val value = composeRule.onNodeWithTag(SETTINGS_VALUE + "-downloadOrganization", useUnmergedTree = true)
+        val bounds = value.getUnclippedBoundsInRoot()
+        val layout = textLayout(value)
+        assertEquals(TextAlign.End, layout.layoutInput.style.textAlign)
+        assertEquals(row.left.value + OrbinMetrics.SCREEN, bounds.left.value, 1f)
+        assertTrue(bounds.right.value - bounds.left.value <= 160f)
+        assertTrue(layout.getLineLeft(0) > 1f, "word value was not end-aligned")
+    }
+
+    @Test
+    fun aLabelWrapsOnlyAtSpacesAtTheLargestFont() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark, textScale = 2f) {
+                Box(Modifier.width(390.dp)) {
+                    valueRow(
+                        "downloadOrganization",
+                        SettingsCopy.DOWNLOAD_ORGANIZATION,
+                        SettingValue.Choice(
+                            selected = 0,
+                            options = listOf("By board, then thread"),
+                            trailing = TrailingKind.WORD,
+                        ),
+                        "Download folders",
+                    )
+                }
+            }
+        }
+        val layout = textLayout(composeRule.onNodeWithText("Download folders", useUnmergedTree = true))
+        val text = layout.layoutInput.text.text
+        assertTrue(layout.lineCount > 1, "expected the label to wrap")
+        for (line in 0 until layout.lineCount - 1) {
+            val end = layout.getLineEnd(line, visibleEnd = true)
+            assertTrue(end < text.length && text[end].isWhitespace(), "break at ${text.substring(0, end)}|")
+        }
     }
 
     private fun assertHostOnTheStartEdge(direction: LayoutDirection) {
@@ -186,22 +246,17 @@ class SettingsDirectionTest {
             }
         }
         val row = composeRule.onNodeWithTag("host-row").getUnclippedBoundsInRoot()
-        val hostNode =
-            composeRule.onNodeWithText(
-                "example.org",
-                substring = true,
-                useUnmergedTree = true,
-            )
-        val hostText = textLayout(hostNode).layoutInput.text.text
+        val hostNode = composeRule.onNodeWithTag(SETTINGS_HOST, useUnmergedTree = true)
+        val hostLayout = textLayout(hostNode)
+        val hostText = hostLayout.layoutInput.text.text
         assertEquals('\u2066', hostText.first())
         assertEquals('\u2069', hostText.last())
         assertEquals("\u2066example.org\u2069", hostText)
-        val host = hostNode.getUnclippedBoundsInRoot()
         val inset = OrbinMetrics.SCREEN.toFloat()
         if (direction == LayoutDirection.Ltr) {
-            assertEquals(row.left.value + inset, host.left.value, 1f)
+            assertEquals(row.left.value + inset, glyphEdge(hostNode, hostLayout.getLineLeft(0)), 1f)
         } else {
-            assertEquals(row.right.value - inset, host.right.value, 1f)
+            assertEquals(row.right.value - inset, glyphEdge(hostNode, hostLayout.getLineRight(0)), 1f)
         }
     }
 
@@ -215,15 +270,39 @@ class SettingsDirectionTest {
                 }
             }
         }
+        val root = composeRule.onNodeWithTag(SETTINGS_SCREEN).getUnclippedBoundsInRoot()
         val block = composeRule.onNodeWithTag(SETTINGS_EMPTY).getUnclippedBoundsInRoot()
         val icon = composeRule.onNodeWithTag(StateTags.ICON).getUnclippedBoundsInRoot()
         val title = composeRule.onNodeWithText("Your sites", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertEquals(block.top.value + OrbinMetrics.SECTION, icon.top.value, 1f)
         if (direction == LayoutDirection.Ltr) {
             assertEquals(title.left.value, icon.left.value, 1f)
+            assertEquals(root.left.value + OrbinMetrics.SECTION, icon.left.value, 1f)
         } else {
             assertEquals(title.right.value, icon.right.value, 1f)
+            assertEquals(root.right.value - OrbinMetrics.SECTION, icon.right.value, 1f)
         }
+    }
+
+    private fun assertGlyphEdge(
+        text: String,
+        left: Boolean,
+        slotEdge: (androidx.compose.ui.unit.DpRect) -> Float,
+    ) {
+        val field = composeRule.onNodeWithTag(SETTINGS_FIELD, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val slot = composeRule.onNodeWithTag(SETTINGS_FIELD_TEXT, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val layout = textLayout(composeRule.onNodeWithText(text, useUnmergedTree = true))
+        val edge = if (left) layout.getLineLeft(0) else layout.getLineRight(0)
+        val glyph = slot.left.value + with(composeRule.density) { edge.toDp().value }
+        assertEquals(slotEdge(field), glyph, 1f)
+    }
+
+    private fun glyphEdge(
+        node: SemanticsNodeInteraction,
+        linePx: Float,
+    ): Float {
+        val bounds = node.getUnclippedBoundsInRoot()
+        return bounds.left.value + with(composeRule.density) { linePx.toDp().value }
     }
 
     private fun assertIsolated(
@@ -247,8 +326,8 @@ class SettingsDirectionTest {
         val textNode = textNode(rowText)
         val bounds = textNode.getUnclippedBoundsInRoot()
         val layout = textLayout(textNode)
-        val ink = layout.getPathForRange(0, layout.layoutInput.text.length).getBounds()
-        val textMid = bounds.top.value + (ink.top + ink.bottom) / 2f
+        val ink = layout.glyphInk()
+        val textMid = bounds.top.value + with(composeRule.density) { ((ink.top + ink.bottom) / 2f).toDp().value }
         val controlMid = (control.top.value + control.bottom.value) / 2f
         assertEquals(textMid, controlMid, 1f)
     }

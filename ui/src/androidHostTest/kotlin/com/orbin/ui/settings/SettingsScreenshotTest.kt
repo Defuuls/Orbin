@@ -69,6 +69,30 @@ class SettingsScreenshotTest {
 
     @Test fun emptyDark() = captureState("empty_dark", ScreenState.Empty(MessageKey.EMPTY_NO_SITES))
 
+    @Test fun emptyDarkRtl() =
+        captureState(
+            "empty_dark_rtl",
+            ScreenState.Empty(MessageKey.EMPTY_NO_SITES),
+            LayoutDirection.Rtl,
+        )
+
+    @Test fun darkRtlHebrew() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    Box(Modifier.width(WIDTH.dp)) {
+                        SettingsSites(
+                            previewPage().copy(siteDraft = "שלום", sites = emptyList(), removedHosts = emptyList()),
+                            onIntent = {},
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/settings_dark_rtl_hebrew.png")
+    }
+
     @Test fun errorDark() =
         captureState(
             "error_dark",
@@ -103,11 +127,14 @@ class SettingsScreenshotTest {
     private fun captureState(
         name: String,
         state: ScreenState<SettingsPage>,
+        direction: LayoutDirection = LayoutDirection.Ltr,
     ) {
         composeRule.setContent {
-            OrbinTheme(preference = AppearancePreference.Dark) {
-                Box(Modifier.width(WIDTH.dp)) {
-                    SettingsScreen(state, onIntent = {})
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    Box(Modifier.width(WIDTH.dp)) {
+                        SettingsScreen(state, onIntent = {})
+                    }
                 }
             }
         }

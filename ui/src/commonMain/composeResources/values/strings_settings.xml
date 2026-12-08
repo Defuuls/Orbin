@@ -35,6 +35,8 @@
     <string name="settings_save_theme">Save this theme</string>
     <string name="settings_share_theme">Share this theme</string>
     <string name="settings_import_theme">Import a theme</string>
+    <string name="settings_theme_code">Theme code</string>
+    <string name="settings_theme_code_hint">orbin-theme / Night</string>
     <string name="settings_theme_name">Theme name</string>
     <string name="settings_post_swipes">Post swipe actions</string>
     <string name="settings_post_swipe_1">First swipe action</string>
