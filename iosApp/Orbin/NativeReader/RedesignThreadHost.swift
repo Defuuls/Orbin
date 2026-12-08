@@ -16,9 +16,9 @@ struct RedesignThreadHost: View {
             boardCode: boardCode,
             threadId: threadId,
             title: title,
-            onOpen: { index, postId, url, files in
+            onOpen: { request in
                 presented = RedesignPresentedMedia(
-                    items: files.compactMap { file in
+                    items: request.files.compactMap { file in
                         guard let parsed = URL(string: file.url) else { return nil }
                         let kind = NativeViewerPlaybackKt.nativeViewerMediaKind(
                             url: file.url,
@@ -34,9 +34,9 @@ struct RedesignThreadHost: View {
                             postId: file.postId
                         )
                     },
-                    initialIndex: Int(index),
-                    fallbackPost: postId,
-                    fallbackUrl: url
+                    initialIndex: Int(request.index),
+                    fallbackPost: request.postId,
+                    fallbackUrl: request.url
                 )
             },
             onClose: { dismiss() }
@@ -60,7 +60,7 @@ private struct RedesignThreadController: UIViewControllerRepresentable {
     let boardCode: String
     let threadId: Int64
     let title: String
-    let onOpen: (Int32, Int64, String, [ThreadViewerFile]) -> Void
+    let onOpen: (ThreadViewerRequest) -> Void
     let onClose: () -> Void
 
     func makeUIViewController(context: Context) -> UIViewController {

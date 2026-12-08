@@ -278,10 +278,11 @@ class ThreadRtlScreenshotTest {
         assertUserText("op", count = 1)
         assertUserText(HEBREW_AUTHOR, count = 1)
         assertUserText(ARABIC_AUTHOR, count = 1)
-        assertUserText("Opening post with a wide picture.", count = 1)
-        assertUserText("> greentext stays green", count = 1)
-        assertUserText(ARABIC_POST, count = 1)
-        assertUserText(HEBREW_LEAD, count = 1, substring = true)
+        assertUserText("Opening post with a wide picture.", count = 1, direction = TextDirection.Ltr)
+        assertUserText("> greentext stays green", count = 1, direction = TextDirection.Ltr)
+        assertUserText(ARABIC_POST, count = 1, direction = TextDirection.Rtl)
+        assertUserText(HEBREW_LEAD, count = 1, substring = true, direction = TextDirection.Rtl)
+        assertBodyAlignsWithTheTitle()
         assertEquals(ResolvedTextDirection.Ltr, paragraphDirection("> greentext stays green"))
         assertEquals(ResolvedTextDirection.Ltr, paragraphDirection("Opening post with a wide picture."))
         assertEquals(ResolvedTextDirection.Rtl, paragraphDirection(ARABIC_POST))
@@ -311,14 +312,74 @@ class ThreadRtlScreenshotTest {
         text: String,
         count: Int,
         substring: Boolean = false,
+        direction: TextDirection = TextDirection.Content,
     ) {
         val nodes = composeRule.onAllNodesWithText(text, substring = substring)
         nodes.assertCountEquals(count)
         repeat(count) { index ->
             val style = layouts(nodes[index]).single().layoutInput.style
-            assertEquals(TextDirection.Content, style.textDirection, text)
+            assertEquals(direction, style.textDirection, text)
             assertEquals(TextAlign.Start, style.textAlign, text)
         }
+    }
+
+    private fun assertBodyAlignsWithTheTitle() {
+        val title = glyphLeft("A long thread title", substring = true, lowest = true)
+        val body = glyphLeft("Opening post with a wide picture.")
+        val quote = glyphLeft(">>1", substring = true, without = HEBREW_LEAD)
+        assertTrue(
+            kotlin.math.abs(title - body) <= 2f,
+            "English body left $body did not meet the title left $title",
+        )
+        assertTrue(
+            kotlin.math.abs(quote - body) <= 2f,
+            "quote left $quote did not meet the body left $body",
+        )
+        val opening = layouts(composeRule.onNodeWithText("Opening post with a wide picture.")).single()
+        assertTrue(opening.getLineLeft(0) <= 2f, "English line started at ${opening.getLineLeft(0)}")
+        val arabic = layouts(composeRule.onNodeWithText(ARABIC_POST)).single()
+        assertTrue(
+            arabic.getLineRight(0) >= arabic.size.width - 2f,
+            "Arabic line right ${arabic.getLineRight(0)} of ${arabic.size.width}",
+        )
+    }
+
+    private fun glyphLeft(
+        text: String,
+        substring: Boolean = false,
+        lowest: Boolean = false,
+        without: String? = null,
+    ): Float {
+        val nodes = composeRule.onAllNodesWithText(text, substring = substring)
+        var chosen = 0
+        if (lowest || without != null) {
+            var bestTop = if (lowest) -1f else Float.MAX_VALUE
+            val count = if (lowest) 2 else nodes.fetchSemanticsNodes().size
+            repeat(count) { index ->
+                val nodeText =
+                    nodes[index]
+                        .fetchSemanticsNode()
+                        .config[androidx.compose.ui.semantics.SemanticsProperties.Text]
+                        .single()
+                        .text
+                if (without != null && nodeText.contains(without)) return@repeat
+                val top = nodes[index].getUnclippedBoundsInRoot().top.value
+                if (lowest && top > bestTop) {
+                    bestTop = top
+                    chosen = index
+                }
+                if (!lowest) {
+                    chosen = index
+                    return@glyphLeft edgesOf(nodes[chosen])
+                }
+            }
+        }
+        return edgesOf(nodes[chosen])
+    }
+
+    private fun edgesOf(node: androidx.compose.ui.test.SemanticsNodeInteraction): Float {
+        val bounds = node.getUnclippedBoundsInRoot()
+        return bounds.left.value + layouts(node).single().getLineLeft(0)
     }
 
     private fun assertClocksReadDateThenTime() {

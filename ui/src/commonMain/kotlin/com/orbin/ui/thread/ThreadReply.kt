@@ -6,15 +6,16 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -117,7 +118,7 @@ internal fun ThreadReply(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .offset(x = with(density) { drag.toDp() })
+                    .absoluteOffset(x = with(density) { drag.toDp() })
                     .pointerInput(post.id, sign) {
                         detectHorizontalDragGestures(
                             onDragEnd = {
@@ -126,7 +127,10 @@ internal fun ThreadReply(
                                 drag = 0f
                             },
                             onDragCancel = { drag = 0f },
-                            onHorizontalDrag = { _, amount -> drag += amount },
+                            onHorizontalDrag = { _, amount ->
+                                drag += amount
+                                threadDragSamples?.invoke(drag)
+                            },
                         )
                     },
             ) {
@@ -149,6 +153,9 @@ internal fun ThreadReply(
  */
 @Composable
 private fun physicalDragSign(): Float = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+
+/** Samples of the physical drag offset, in px, for tests. Production leaves this unset. */
+internal var threadDragSamples: ((Float) -> Unit)? = null
 
 @Composable
 private fun RowScope.ReplyColumn(
@@ -194,7 +201,7 @@ private fun RowScope.ReplyColumn(
 
 /** Rail and new-reply edge. `start` padding mirrors them; the same node is the test probe. */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.DepthMarks(
+private fun BoxScope.DepthMarks(
     post: ThreadPost,
     visual: Int,
 ) {

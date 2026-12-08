@@ -16,8 +16,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -31,7 +34,6 @@ import com.orbin.ui.resources.thread_quote_dead
 import com.orbin.ui.text.appendLtrIsolated
 import com.orbin.ui.text.isolateEmbeds
 import com.orbin.ui.text.isolateLtr
-import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
@@ -46,14 +48,15 @@ internal fun ThreadBodyBlock(
 ) {
     val lines = linesOf(post.body)
     if (lines.isEmpty()) return
+    val direction = postParagraphDirection(post)
     val block: @Composable () -> Unit = {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
             lines.forEach { line ->
                 val quote = line.singleOrNull() as? ThreadRun.Quote
                 if (quote != null) {
-                    QuoteRun(post, quote, onIntent)
+                    QuoteRun(post, quote, direction, onIntent)
                 } else {
-                    InlineLine(post, line, onIntent)
+                    InlineLine(post, line, direction, onIntent)
                 }
             }
         }
@@ -65,6 +68,7 @@ internal fun ThreadBodyBlock(
 private fun InlineLine(
     post: ThreadPost,
     line: List<ThreadRun>,
+    direction: TextDirection,
     onIntent: (ThreadIntent) -> Unit,
 ) {
     val scheme = LocalScheme.current
@@ -92,7 +96,7 @@ private fun InlineLine(
     BasicText(
         text = text,
         modifier = described.fillMaxWidth(),
-        style = body.copy(color = scheme.text).userText(),
+        style = body.asPostLine(direction, scheme.text),
     )
 }
 
@@ -171,6 +175,7 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendQuote(
 private fun QuoteRun(
     post: ThreadPost,
     run: ThreadRun.Quote,
+    direction: TextDirection,
     onIntent: (ThreadIntent) -> Unit,
 ) {
     val scheme = LocalScheme.current
@@ -180,7 +185,7 @@ private fun QuoteRun(
         BasicText(
             text = run.label.isolateLtr(),
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = description },
-            style = body.copy(color = scheme.muted).userText(),
+            style = body.asPostLine(direction, scheme.muted),
         )
         return
     }
@@ -193,9 +198,53 @@ private fun QuoteRun(
                 .testTag(ThreadTags.quote(post.id, run.postId))
                 .clickable(role = Role.Button) { onIntent(ThreadIntent.JumpTo(run.postId)) }
                 .semantics { contentDescription = description },
-        style = body.copy(color = scheme.accentText).userText(),
+        style = body.asPostLine(direction, scheme.accentText),
     )
 }
+
+/** One direction for every line, from the first strong letter in the post. Quote marks are not strong. */
+internal fun postParagraphDirection(post: ThreadPost): TextDirection {
+    for (run in post.body) {
+        val text =
+            when (run) {
+                ThreadRun.Break -> continue
+                is ThreadRun.Words -> run.text
+                is ThreadRun.Quote -> run.label
+                is ThreadRun.Web -> run.label
+            }
+        for (ch in text) {
+            ch.strongDirection()?.let { return it }
+        }
+    }
+    return TextDirection.Ltr
+}
+
+private fun Char.strongDirection(): TextDirection? {
+    val code = code
+    if (isLatin(code)) return TextDirection.Ltr
+    if (RTL_RANGES.any { code in it }) return TextDirection.Rtl
+    return null
+}
+
+private fun isLatin(code: Int): Boolean =
+    code in 'A'.code..'Z'.code || code in 'a'.code..'z'.code || code in LATIN_EXTENDED
+
+private fun TextStyle.asPostLine(
+    direction: TextDirection,
+    color: Color,
+): TextStyle = copy(color = color, textDirection = direction, textAlign = TextAlign.Start)
+
+private val LATIN_EXTENDED = 0x00C0..0x024F
+private val RTL_RANGES =
+    listOf(
+        0x0590..0x05FF,
+        0xFB1D..0xFB4F,
+        0x0600..0x06FF,
+        0x0750..0x077F,
+        0x08A0..0x08FF,
+        0xFB50..0xFDFF,
+        0xFE70..0xFEFF,
+    )
 
 internal fun linesOf(runs: List<ThreadRun>): List<List<ThreadRun>> {
     if (runs.isEmpty()) return emptyList()

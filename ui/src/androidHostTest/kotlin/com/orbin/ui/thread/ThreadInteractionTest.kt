@@ -113,6 +113,45 @@ class ThreadInteractionTest {
     }
 
     @Test
+    fun railsAndTheDragSignSitOnTheLeft() {
+        val intents = mutableListOf<ThreadIntent>()
+        composeRule.setContent {
+            OrbinTheme {
+                ThreadScreen(ScreenState.Content(fixture()), onIntent = { intents += it })
+            }
+        }
+        val rail = composeRule.onNodeWithTag(ThreadTags.rail(2)).getUnclippedBoundsInRoot()
+        val edge = composeRule.onNodeWithTag(ThreadTags.fresh(2)).getUnclippedBoundsInRoot()
+        assertEquals(16.dp, rail.left)
+        assertEquals(2.dp, rail.right - rail.left)
+        assertEquals(26.dp, edge.left)
+        assertEquals(2.dp, edge.right - edge.left)
+        composeRule.onNodeWithTag(ThreadTags.post(2)).performTouchInput { swipeLeft() }
+        val drag = intents.filterIsInstance<ThreadIntent.Drag>().last()
+        assertTrue(drag.offsetDp < 0f, "swipe left is toward the start in LTR: ${drag.offsetDp}")
+    }
+
+    @Test
+    fun anRtlSwipeMovesTheRowWithTheFinger() {
+        val samples = mutableListOf<Float>()
+        threadDragSamples = { samples += it }
+        try {
+            composeRule.setContent {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    OrbinTheme {
+                        ThreadScreen(ScreenState.Content(fixture()), onIntent = {})
+                    }
+                }
+            }
+            composeRule.onNodeWithTag(ThreadTags.post(2)).performTouchInput { swipeLeft() }
+        } finally {
+            threadDragSamples = null
+        }
+        assertTrue(samples.isNotEmpty(), "the drag never sampled")
+        assertTrue(samples.last() < 0f, "the finger moved left, so the offset moves left: ${samples.last()}")
+    }
+
+    @Test
     fun aCoveredThumbnailDoesNotRequestItsImageUntilRevealed() {
         var revealed by mutableStateOf(false)
         composeRule.setContent {
