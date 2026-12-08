@@ -135,7 +135,8 @@ private fun rtlDirectory() =
                         listOf(
                             board("g", "Technology"),
                             board("b", "דיון >>15 https://example.com/orbin"),
-                            board("s", "ערוץ Random", nsfw = true),
+                            board("r", "Random", nsfw = true),
+                            board("h", "ערוץ", nsfw = true),
                         ),
                 ),
             ),

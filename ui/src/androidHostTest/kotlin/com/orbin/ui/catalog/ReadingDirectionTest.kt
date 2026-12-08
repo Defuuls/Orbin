@@ -99,7 +99,7 @@ class ReadingDirectionTest {
             queryBounds.left +
                 with(composeRule.density) { layout("Zebra").getBoundingBox(0).left.toDp() }
         assertEquals(field.left.value, glyphLeft.value, 0.5f)
-        assertVerticallyCentered("Zebra", CatalogTags.FIELD)
+        assertVerticallyCentered(CatalogTags.QUERY, CatalogTags.FIELD)
     }
 
     @Test
@@ -155,7 +155,8 @@ class ReadingDirectionTest {
         assertUserText("חיפוש")
         assertEdge("Technology", BoardTags.column("fourchan", "g"), start = true)
         assertEdge("דיון", BoardTags.column("fourchan", "b"), start = false)
-        assertEdge("ערוץ", BoardTags.column("fourchan", "s"), start = false)
+        assertFilledEdge("Random", BoardTags.column("fourchan", "r"), start = true)
+        assertFilledEdge("ערוץ", BoardTags.column("fourchan", "h"), start = false)
     }
 
     @Test
@@ -176,24 +177,46 @@ class ReadingDirectionTest {
             queryBounds.left +
                 with(composeRule.density) { layout("Zebra").getBoundingBox(0).left.toDp() }
         assertEquals(field.left.value, glyphLeft.value, 0.5f)
-        assertVerticallyCentered("Zebra", BoardTags.SEARCH)
+        assertVerticallyCentered(BoardTags.SEARCH_BOX, BoardTags.SEARCH)
     }
 
     private fun assertVerticallyCentered(
-        label: String,
-        fieldTag: String,
+        innerTag: String,
+        outerTag: String,
     ) {
-        val field = composeRule.onNodeWithTag(fieldTag, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val text =
-            composeRule
-                .onNodeWithText(
-                    label,
-                    substring = true,
-                    useUnmergedTree = true,
-                ).getUnclippedBoundsInRoot()
-        val fieldMid = (field.top + field.bottom) / 2
-        val textMid = (text.top + text.bottom) / 2
-        assertEquals(fieldMid.value, textMid.value, 1f, label)
+        val inner = composeRule.onNodeWithTag(innerTag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val outer = composeRule.onNodeWithTag(outerTag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val innerMid = (inner.top + inner.bottom) / 2
+        val outerMid = (outer.top + outer.bottom) / 2
+        assertEquals(outerMid.value, innerMid.value, 1f, innerTag)
+    }
+
+    private fun assertFilledEdge(
+        label: String,
+        columnTag: String,
+        start: Boolean,
+    ) {
+        val column = composeRule.onNodeWithTag(columnTag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val bounds =
+            composeRule.onNodeWithText(label, substring = true, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        if (start) {
+            val glyphLeft =
+                bounds.left.value +
+                    with(composeRule.density) {
+                        layout(label)
+                            .getBoundingBox(0)
+                            .left
+                            .toDp()
+                            .value
+                    }
+            assertEquals(bounds.left.value, glyphLeft, 0.5f, label)
+            assertEquals(column.right.value, bounds.right.value, 0.5f, label)
+            val titleWidth = bounds.right.value - bounds.left.value
+            val columnWidth = column.right.value - column.left.value
+            assertTrue(titleWidth > columnWidth / 2, label)
+        } else {
+            assertEdge(label, columnTag, start = false)
+        }
     }
 
     private fun assertEdge(
@@ -297,7 +320,8 @@ private fun rtlBoards() =
                         listOf(
                             board("g", "Technology"),
                             board("b", "דיון >>15 https://example.com/orbin"),
-                            board("s", "ערוץ Random", nsfw = true),
+                            board("r", "Random", nsfw = true),
+                            board("h", "ערוץ", nsfw = true),
                         ),
                 ),
             ),

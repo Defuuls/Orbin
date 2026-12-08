@@ -1,6 +1,7 @@
 package com.orbin.ui.boards
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,6 +18,7 @@ import com.orbin.presentation.boards.BoardsIntent
 import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.UiError
+import com.orbin.ui.state.StateTags
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
 import org.junit.Rule
@@ -25,6 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -71,6 +74,21 @@ class BoardsInteractionTest {
         }
         composeRule.onNodeWithText("No boards to show").assertIsDisplayed()
         composeRule.onNodeWithText("This site isn't listing any boards right now.").assertIsDisplayed()
+        assertIconLinesUpWith("No boards to show")
+    }
+
+    @Test
+    fun noMatchIconLinesUpWithTheTitle() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                BoardsContent(
+                    ScreenState.Content(sample().copy(query = "zzzz", noMatch = true, sections = emptyList())),
+                    onIntent = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("No boards match that search.").assertIsDisplayed()
+        assertIconLinesUpWith("No boards match that search.")
     }
 
     @Test
@@ -89,6 +107,12 @@ class BoardsInteractionTest {
         composeRule.onNodeWithText("Orbin couldn't reach the site.").assertIsDisplayed()
         composeRule.onNodeWithText("Try again").assertIsDisplayed()
     }
+}
+
+private fun BoardsInteractionTest.assertIconLinesUpWith(title: String) {
+    val icon = composeRule.onNodeWithTag(StateTags.ICON, useUnmergedTree = true).getUnclippedBoundsInRoot()
+    val label = composeRule.onNodeWithText(title).getUnclippedBoundsInRoot()
+    assertEquals(label.left.value, icon.left.value, 0.5f, title)
 }
 
 private fun sample(followed: Boolean = false) =

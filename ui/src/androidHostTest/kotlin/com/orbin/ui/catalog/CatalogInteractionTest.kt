@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,7 @@ import com.orbin.ui.media.CoilMediaRenderer
 import com.orbin.ui.media.LocalCoilImageLoader
 import com.orbin.ui.media.LocalMediaRenderer
 import com.orbin.ui.media.MediaTags
+import com.orbin.ui.state.StateTags
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
 import com.orbin.ui.tokens.OrbinMetrics
@@ -114,6 +116,34 @@ class CatalogInteractionTest {
     }
 
     @Test
+    fun emptyIconLinesUpWithTheTitle() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                CatalogContent(
+                    "/wsg/",
+                    ScreenState.Empty(com.orbin.presentation.copy.MessageKey.EMPTY_NO_THREADS),
+                    onIntent = {},
+                )
+            }
+        }
+        assertIconLinesUpWith("No threads")
+    }
+
+    @Test
+    fun noMatchIconLinesUpWithTheTitle() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                CatalogContent(
+                    "/wsg/",
+                    ScreenState.Content(sample().copy(rows = emptyList(), query = "zzzz", noMatch = true)),
+                    onIntent = {},
+                )
+            }
+        }
+        assertIconLinesUpWith("No threads match that search.")
+    }
+
+    @Test
     fun everySortTabIsLaidOut() {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {
@@ -184,6 +214,12 @@ private fun countingLoader(onFetch: () -> Unit): ImageLoader {
                 },
             )
         }.build()
+}
+
+private fun CatalogInteractionTest.assertIconLinesUpWith(title: String) {
+    val icon = composeRule.onNodeWithTag(StateTags.ICON, useUnmergedTree = true).getUnclippedBoundsInRoot()
+    val label = composeRule.onNodeWithText(title).getUnclippedBoundsInRoot()
+    assertEquals(label.left.value, icon.left.value, 0.5f, title)
 }
 
 private fun sample(spoiler: Boolean = false) =
