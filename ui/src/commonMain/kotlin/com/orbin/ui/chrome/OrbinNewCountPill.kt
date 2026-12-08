@@ -29,7 +29,7 @@ import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Jump pill for Feed ("12 new") and Thread ("1 new"). violetFill capsule, white 13/16 weight 700,
+ * Jump pill for Feed ("12 new") and Thread ("1 new"). Violet capsule, white 13/16 weight 700,
  * 12 dp horizontal padding, at least 32 dp tall, inside a 48 dp hit box. Hidden at 0.
  * The count is an LTR isolate. [onClick] is a button whose name comes from strings.
  */
@@ -58,7 +58,7 @@ fun OrbinNewCountPill(
                 .testTag(NewCountTags.CAPSULE)
                 .heightIn(min = OrbinMetrics.CHIP.dp)
                 .clip(RoundedCornerShape(OrbinMetrics.PILL.dp))
-                .background(scheme.violetFill)
+                .background(scheme.accent.fill)
                 .padding(horizontal = OrbinMetrics.INSET.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -67,7 +67,7 @@ fun OrbinNewCountPill(
                 modifier = Modifier.testTag(NewCountTags.LABEL),
                 style =
                     LocalTextRoles.current.label.copy(
-                        color = scheme.onMedia,
+                        color = scheme.accent.onFill,
                         fontWeight = FontWeight.Bold,
                         textDirection = TextDirection.Content,
                     ),

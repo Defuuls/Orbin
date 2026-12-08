@@ -18,10 +18,9 @@ Eight-digit values are Android `#AARRGGBB`. `color.scrim` is black at 86% opacit
 | `color.text` | `#15122B` | `#F3F1FF` | `#F3F1FF` | Primary text |
 | `color.muted` | `#5A5478` | `#B9B3D9` | `#B9B3D9` | Secondary text, counts, timestamps, and the reply rail |
 | `color.accentText` | `#6B28D0` | `#A78BFA` | `#A78BFA` | Violet used as text |
-| `color.accentFill` | `#7C3AED` | `#7C3AED` | `#7C3AED` | Accent fill. White text uses `color.violetFill` |
-| `color.violetFill` | `#7C3AED` | `#7C3AED` | `#7C3AED` | Filled buttons and the new-count pill, behind white text |
+| `color.accentFill` | `#7C3AED` | `#7C3AED` | `#7C3AED` | Button fill and the on-switch track |
 | `color.accentOnFill` | `#FFFFFF` | `#FFFFFF` | `#FFFFFF` | Text on a filled button, and the on-switch thumb |
-| `color.accentMark` | `#8B5CF6` | `#8B5CF6` | `#8B5CF6` | Icons, the focus ring, the selected-tab underline, the on-switch track, and the violet end of the gradient |
+| `color.accentMark` | `#8B5CF6` | `#8B5CF6` | `#8B5CF6` | Icons, the focus ring, and the violet end of the gradient |
 | `color.live` | `#0E7490` | `#22D3EE` | `#22D3EE` | Live, active, and new |
 | `color.danger` | `#9F1239` | `#FECDD3` | `#FECDD3` | Errors |
 | `color.caution` | `#854D0E` | `#FDE68A` | `#FDE68A` | Warnings |
@@ -38,7 +37,7 @@ Eight-digit values are Android `#AARRGGBB`. `color.scrim` is black at 86% opacit
 
 Violet is the only accent. `color.live`, `color.danger`, `color.caution`, and `color.positive` do not change with it.
 
-An off switch uses the three `color.switchOff*` colours as they are written: no translucency. The on switch uses `color.accentMark` for the track and `color.accentOnFill` for the thumb, with no ring. White text on a filled button uses `color.violetFill`, not the icon violet. Only the switch takes the off colours. The row label stays at full strength. A disabled control fades the whole row, label and switch, to 38% opacity, so a reader can tell it from off.
+An off switch uses the three `color.switchOff*` colours as they are written: no translucency. The on switch is unchanged: `color.accentFill` track, `color.accentOnFill` thumb, no ring. Only the switch takes the off colours. The row label stays at full strength. A disabled control fades the whole row, label and switch, to 38% opacity, so a reader can tell it from off.
 
 The violet-to-live gradient is the active tab and the immersive progress bar. The focus ring is a 1.5 dp stroke in `color.accentMark` on every theme. There are no shadows.
 
@@ -63,7 +62,6 @@ Body text is at least 4.5:1 on every surface it is drawn on. `color.accentMark` 
 | `color.caution` | `color.ground` | 4.5 |
 | `color.positive` | `color.ground` | 4.5 |
 | `color.accentOnFill` | `color.accentFill` | 4.5 |
-| white | `color.violetFill` | 4.5 |
 
 `color.onMedia` is measured on `color.scrim` after that scrim is composited onto white and onto black. That pair is checked in the `:ui` contrast test.
 
@@ -199,7 +197,7 @@ Standard easing is cubic-bezier(0.2, 0, 0, 1). Decelerate, also the emphasized c
 
 `PostRow` is the compact list row. Its thumbnail is the one `LIST_THUMB_SIZE` square (64 dp), centre-cropped, with `LIST_THUMB_RADIUS` (4 dp) corners. A spoiler uses that same square and does not request the image until the tap. The title, board, tabular reply count and time sit beside it, with a hairline under the row. `PostCard` is the card form and uses the card density tokens. `ReplyRow` is flat. Depth is a 2 dp muted rail, the same colour at every level, not a tinted edge. The original poster is marked OP in the live color, at `type.opLabel` (11/14, weight 800, 0.4 tracking). A new reply has a 2 dp live-colored edge and a visible NEW label at `type.newLabel` (the same size, weight, and tracking) that screen readers announce.
 
-`SettingsSwitchRow` is the settings switch. Off paints `color.switchOffTrack`, `color.switchOffRing`, and `color.switchOffThumb`, and leaves the label at full strength. On paints `color.accentMark` and a white thumb. Disabled fades the whole row to 38%. The Try again button and `OrbinNewCountPill` paint `color.violetFill` behind white text.
+`SettingsSwitchRow` is the settings switch. Off paints `color.switchOffTrack`, `color.switchOffRing`, and `color.switchOffThumb`, and leaves the label at full strength. On paints `color.accentFill` and a white thumb. Disabled fades the whole row to 38%.
 
 `SkeletonState`, `EmptyState`, and `ErrorState` are the shared state views. ErrorState includes Try again. `CaptionScrim` puts white `type.caption` on a solid band of black at 70%, with a 24 dp fade from clear to that black directly above the band.
 

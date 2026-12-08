@@ -136,7 +136,7 @@ private fun TryAgainButton(
             .touchTarget()
             .heightIn(min = OrbinMetrics.BUTTON_PRIMARY.dp)
             .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
-            .background(scheme.violetFill)
+            .background(scheme.accent.fill)
             .accentFocus(focused)
             .clickable(role = Role.Button, onClick = onRetry)
             .padding(horizontal = OrbinMetrics.SCREEN.dp),

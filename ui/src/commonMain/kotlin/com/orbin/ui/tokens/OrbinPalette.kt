@@ -81,8 +81,6 @@ data class UiScheme(
     val badge: Color,
     /** Skeleton, media placeholder, and spoiler fill. */
     val placeholder: Color,
-    /** #7C3AED behind white text. The same in every theme. Glyphs stay [AccentChoice.mark]. */
-    val violetFill: Color,
 ) {
     val ground: Color get() = surfaces.ground
     val surface: Color get() = surfaces.surface
@@ -139,9 +137,6 @@ private val onMedia = Color(0xFFFFFFFF)
 
 /** Black at 70% (`0xB3` / 255). Media badges and the caption band. */
 private val badge = Color(0xB3000000)
-
-/** #7C3AED. Filled buttons and the new-count pill, behind white text. */
-private val violetFill = Color(0xFF7C3AED)
 
 private val lightPlaceholder = Color(0xFFECEAF5)
 
@@ -220,7 +215,6 @@ private fun lightScheme(accent: AccentChoice) =
         switchOffRing = lightSwitchOffRing,
         badge = badge,
         placeholder = lightPlaceholder,
-        violetFill = violetFill,
     )
 
 private fun darkScheme(accent: AccentChoice) =
@@ -235,7 +229,6 @@ private fun darkScheme(accent: AccentChoice) =
         switchOffRing = darkSwitchOffRing,
         badge = badge,
         placeholder = darkSurfaces.raised,
-        violetFill = violetFill,
     )
 
 private fun amoledScheme(accent: AccentChoice) =
@@ -250,5 +243,4 @@ private fun amoledScheme(accent: AccentChoice) =
         switchOffRing = darkSwitchOffRing,
         badge = badge,
         placeholder = amoledSurfaces.raised,
-        violetFill = violetFill,
     )

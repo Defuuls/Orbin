@@ -40,15 +40,6 @@ class ContrastTest {
     }
 
     @Test
-    fun whiteOnVioletFillMeetsBodyContrastInEveryTheme() {
-        for (mode in PaletteMode.entries) {
-            val fill = schemeFor(mode, Accents.Violet, immersive = false).violetFill
-            assertEquals(Color(VIOLET_FILL), fill)
-            assertTrue(contrastRatio(Color.White, fill) >= TEXT_MINIMUM)
-        }
-    }
-
-    @Test
     fun blackOnWhiteIsTheKnownRatio() {
         val ratio = contrastRatio(Color.Black, Color.White)
         assertTrue(abs(ratio - KNOWN_BLACK_WHITE) < RATIO_TOLERANCE)
@@ -316,7 +307,6 @@ private const val ACCELERATE_Y1 = 0f
 private const val ACCELERATE_X2 = 0.8f
 private const val ACCELERATE_Y2 = 0.15f
 private const val CURVE_SAMPLE = 0.4f
-private const val TEXT_MINIMUM = 4.5
 private const val KNOWN_BLACK_WHITE = 21.0
 private const val RATIO_TOLERANCE = 0.05
 private const val MARK_MINIMUM = 3.0
