@@ -86,6 +86,70 @@ class UserTextTest {
         assertEmbeds(text, "https://example.com/b", ">>9")
         assertEquals("نتيجة ", text.substring(0, "نتيجة ".length))
     }
+
+    @Test
+    fun hebrewSentencePeriodStaysOutsideTheUrlIsolate() {
+        val text = "ראה https://example.com/a.".isolateEmbeds()
+        assertEquals("ראה \u2066https://example.com/a\u2069.", text)
+        assertEmbeds(text, "https://example.com/a")
+        assertEquals('.', text.last())
+    }
+
+    @Test
+    fun hebrewParenthesesStayOutsideTheUrlIsolate() {
+        val text = "ראה (https://example.com/b) כאן".isolateEmbeds()
+        assertEquals("ראה (\u2066https://example.com/b\u2069) כאן", text)
+        assertEmbeds(text, "https://example.com/b")
+        val close = text.indexOf('\u2069')
+        assertEquals(')', text[close + 1])
+    }
+
+    @Test
+    fun emptyInputStaysEmpty() {
+        assertEquals("", "".isolateEmbeds())
+    }
+
+    @Test
+    fun alreadyIsolatedInputIsNotWrappedAgain() {
+        val url = "https://example.com/a".isolateLtr()
+        val quote = ">>15".isolateLtr()
+        val input = "ראה $url וגם $quote."
+        val isolated = input.isolateEmbeds()
+        assertEquals(input, isolated)
+        assertEquals(2, isolated.count { it == '\u2066' })
+        assertEquals(2, isolated.count { it == '\u2069' })
+    }
+
+    @Test
+    fun schemeMatchIgnoresCase() {
+        assertEquals("\u2066HTTP://example.com/a\u2069", "HTTP://example.com/a".isolateEmbeds())
+        assertEquals("\u2066Https://example.com/b\u2069,", "Https://example.com/b,".isolateEmbeds())
+    }
+
+    @Test
+    fun hebrewCommaStaysOutsideTheUrlIsolate() {
+        val text = "ראה https://example.com/a,".isolateEmbeds()
+        assertEquals("ראה \u2066https://example.com/a\u2069,", text)
+        assertEmbeds(text, "https://example.com/a")
+        assertEquals(',', text.last())
+    }
+
+    @Test
+    fun hebrewWikipediaUrlKeepsTheBalancedParenthesis() {
+        val url = "https://en.wikipedia.org/wiki/Foo_(bar)"
+        val bare = "ראה $url.".isolateEmbeds()
+        assertEquals("ראה \u2066$url\u2069.", bare)
+        assertEmbeds(bare, url)
+        assertEquals(')', bare[bare.indexOf('\u2069') - 1])
+        assertEquals('.', bare.last())
+
+        val wrapped = "ראה ($url) כאן".isolateEmbeds()
+        assertEquals("ראה (\u2066$url\u2069) כאן", wrapped)
+        assertEmbeds(wrapped, url)
+        val close = wrapped.indexOf('\u2069')
+        assertEquals(')', wrapped[close - 1])
+        assertEquals(')', wrapped[close + 1])
+    }
 }
 
 private fun assertEmbeds(
