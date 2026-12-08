@@ -10,6 +10,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -17,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.orbin.presentation.feed.FeedIntent
 import com.orbin.presentation.feed.FeedLayout
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.chrome.ChromeTags
 import com.orbin.ui.media.MediaTags
 import com.orbin.ui.post.PostTags
 import com.orbin.ui.scrim.CaptionScrim
@@ -71,7 +73,7 @@ class FeedInteractionTest {
     fun sortTabHitAreaIsAtLeastTheTouchTarget() {
         show(FeedLayout.Card, mutableListOf())
         composeRule
-            .onAllNodesWithTag(FeedTags.SORT)[0]
+            .onNodeWithTag(ChromeTags.tab("recent"))
             .assertHeightIsAtLeast(OrbinMetrics.TOUCH_ANDROID.dp)
     }
 
@@ -87,7 +89,7 @@ class FeedInteractionTest {
         val intents = mutableListOf<FeedIntent>()
         show(FeedLayout.Compact, intents)
         composeRule.onNodeWithText("Most replies").performClick()
-        composeRule.onNodeWithTag(FeedTags.REFRESH).performClick()
+        composeRule.onNodeWithContentDescription("Refresh").performClick()
         assertEquals(
             listOf(
                 FeedIntent.SetSort(com.orbin.presentation.feed.FeedSortChoice.Replies),

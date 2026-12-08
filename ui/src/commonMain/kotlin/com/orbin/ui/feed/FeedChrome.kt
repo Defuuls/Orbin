@@ -2,16 +2,13 @@ package com.orbin.ui.feed
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -20,10 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.feed.FeedContent
 import com.orbin.presentation.feed.FeedHeading
@@ -31,6 +24,11 @@ import com.orbin.presentation.feed.FeedIntent
 import com.orbin.presentation.feed.FeedPost
 import com.orbin.presentation.feed.FeedSortChoice
 import com.orbin.presentation.state.PartialFailure
+import com.orbin.ui.chrome.BarAction
+import com.orbin.ui.chrome.OrbinIcons
+import com.orbin.ui.chrome.OrbinTabSpec
+import com.orbin.ui.chrome.OrbinTabs
+import com.orbin.ui.chrome.OrbinTopBar
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.feed_actions
 import com.orbin.ui.resources.feed_all
@@ -48,7 +46,6 @@ import com.orbin.ui.resources.feed_recent
 import com.orbin.ui.resources.feed_refresh
 import com.orbin.ui.resources.feed_refreshing
 import com.orbin.ui.resources.feed_save
-import com.orbin.ui.resources.feed_scroll_top
 import com.orbin.ui.resources.feed_show_hidden
 import com.orbin.ui.resources.feed_show_new
 import com.orbin.ui.resources.feed_show_read
@@ -74,31 +71,17 @@ internal fun FeedTopBar(
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     val title = heading(content.heading)
-    val scrollTop = stringResource(Res.string.feed_scroll_top)
+    val layout = stringResource(Res.string.feed_layout_action)
+    val refresh = stringResource(Res.string.feed_refresh)
     Column(Modifier.fillMaxWidth().background(scheme.ground)) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = OrbinMetrics.TOP_BAR.dp).padding(horizontal = OrbinMetrics.EDGE.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicText(
-                text = title,
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .touchTarget()
-                        .clickable(role = Role.Button, onClickLabel = scrollTop) {
-                            onIntent(FeedIntent.ScrollToTop)
-                        }.semantics { heading() }
-                        .padding(horizontal = OrbinMetrics.INSET.dp),
-                style = roles.header.copy(color = scheme.text),
-            )
-            ChromeButton(stringResource(Res.string.feed_layout_action), FeedTags.LAYOUT) {
-                onIntent(FeedIntent.OpenLayout)
-            }
-            ChromeButton(stringResource(Res.string.feed_refresh), FeedTags.REFRESH) {
-                onIntent(FeedIntent.Refresh)
-            }
-        }
+        OrbinTopBar(
+            title = title,
+            actions =
+                listOf(
+                    BarAction(OrbinIcons.Layout, layout) { onIntent(FeedIntent.OpenLayout) },
+                    BarAction(OrbinIcons.Refresh, refresh) { onIntent(FeedIntent.Refresh) },
+                ),
+        )
         if (refreshing) {
             BasicText(
                 text = stringResource(Res.string.feed_refreshing),
@@ -106,73 +89,35 @@ internal fun FeedTopBar(
                 style = roles.meta.copy(color = scheme.muted),
             )
         }
-        SortRow(content, onIntent)
+        OrbinTabs(
+            tabs =
+                listOf(
+                    OrbinTabSpec(RECENT, stringResource(Res.string.feed_recent)),
+                    OrbinTabSpec(REPLIES, stringResource(Res.string.feed_most_replies)),
+                    OrbinTabSpec(MEDIA, stringResource(Res.string.feed_most_media)),
+                ),
+            selectedId =
+                when (content.sort) {
+                    FeedSortChoice.Recent -> RECENT
+                    FeedSortChoice.Replies -> REPLIES
+                    FeedSortChoice.Media -> MEDIA
+                },
+            onSelect = { id ->
+                val sort =
+                    when (id) {
+                        REPLIES -> FeedSortChoice.Replies
+                        MEDIA -> FeedSortChoice.Media
+                        else -> FeedSortChoice.Recent
+                    }
+                onIntent(FeedIntent.SetSort(sort))
+            },
+        )
     }
 }
 
-@Composable
-private fun SortRow(
-    content: FeedContent,
-    onIntent: (FeedIntent) -> Unit,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SortTab(stringResource(Res.string.feed_recent), content.sort == FeedSortChoice.Recent) {
-            onIntent(FeedIntent.SetSort(FeedSortChoice.Recent))
-        }
-        SortTab(stringResource(Res.string.feed_most_replies), content.sort == FeedSortChoice.Replies) {
-            onIntent(FeedIntent.SetSort(FeedSortChoice.Replies))
-        }
-        SortTab(stringResource(Res.string.feed_most_media), content.sort == FeedSortChoice.Media) {
-            onIntent(FeedIntent.SetSort(FeedSortChoice.Media))
-        }
-    }
-}
-
-@Composable
-private fun SortTab(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val scheme = LocalScheme.current
-    val roles = LocalTextRoles.current
-    Box(
-        Modifier
-            .testTag(FeedTags.SORT)
-            .touchTarget()
-            .clickable(role = Role.Tab, onClick = onClick)
-            .semantics { this.selected = selected },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier
-                .heightIn(min = OrbinMetrics.TABS.dp)
-                .padding(horizontal = OrbinMetrics.INSET.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Bottom,
-        ) {
-            BasicText(
-                text = label,
-                maxLines = 1,
-                overflow = TextOverflow.Clip,
-                softWrap = false,
-                style = roles.label.copy(color = if (selected) scheme.accentText else scheme.muted),
-            )
-            Box(
-                Modifier
-                    .padding(top = OrbinMetrics.EDGE.dp)
-                    .fillMaxWidth()
-                    .height(OrbinMetrics.TAB_INDICATOR.dp)
-                    .background(if (selected) scheme.accent.mark else scheme.ground),
-            )
-        }
-    }
-}
+private const val RECENT = "recent"
+private const val REPLIES = "replies"
+private const val MEDIA = "media"
 
 @Composable
 internal fun NewPill(

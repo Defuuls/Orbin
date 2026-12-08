@@ -1,6 +1,7 @@
 package com.orbin.ui.media
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -31,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.ui_gif
 import com.orbin.ui.resources.ui_play
@@ -115,6 +118,12 @@ private fun SpoilerCover() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        Image(
+            imageVector = OrbinIcons.EyeOff,
+            contentDescription = null,
+            modifier = Modifier.size(OrbinMetrics.ICON.dp),
+            colorFilter = ColorFilter.tint(scheme.text),
+        )
         if (!crowded) {
             BasicText(
                 text = stringResource(Res.string.ui_spoiler),

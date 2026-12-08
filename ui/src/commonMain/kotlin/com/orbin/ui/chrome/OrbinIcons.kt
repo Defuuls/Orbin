@@ -194,6 +194,39 @@ object OrbinIcons {
             close()
         }
 
+    val Image =
+        icon("Image") {
+            moveTo(3f, 5f)
+            lineTo(21f, 5f)
+            lineTo(21f, 19f)
+            lineTo(3f, 19f)
+            close()
+            moveTo(5.5f, 7f)
+            lineTo(5.5f, 17f)
+            lineTo(18.5f, 17f)
+            lineTo(18.5f, 7f)
+            close()
+            dot(8f, 10f)
+            moveTo(6.5f, 16f)
+            lineTo(10f, 11.5f)
+            lineTo(12.5f, 14f)
+            lineTo(15f, 11f)
+            lineTo(18f, 16f)
+            close()
+        }
+
+    val Chat =
+        icon("Chat") {
+            moveTo(4f, 4f)
+            lineTo(20f, 4f)
+            lineTo(20f, 15f)
+            lineTo(12f, 15f)
+            lineTo(8f, 20f)
+            lineTo(8f, 15f)
+            lineTo(4f, 15f)
+            close()
+        }
+
     /** Shown at 28 dp inside the empty-home [StateIcon]. */
     val HomeEmpty =
         icon("HomeEmpty", size = 28.dp) { house() }

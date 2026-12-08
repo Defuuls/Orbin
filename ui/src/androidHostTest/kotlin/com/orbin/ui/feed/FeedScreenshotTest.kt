@@ -2,12 +2,13 @@ package com.orbin.ui.feed
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -157,16 +158,13 @@ class FeedScreenshotTest {
     ) {
         composeRule.setContent {
             OrbinTheme(preference = preference, textScale = LARGE) {
-                Box(
+                Column(
                     Modifier
                         .width(PHONE.dp)
-                        .height(OrbinMetrics.BLOCK.dp * SCRIM_FRAME)
                         .background(LocalScheme.current.ground),
                 ) {
-                    CaptionScrim(
-                        caption = LONG_CAPTION,
-                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-                    )
+                    Spacer(Modifier.height(OrbinMetrics.SECTION.dp))
+                    CaptionScrim(caption = LONG_CAPTION, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
@@ -265,7 +263,6 @@ private fun post(
     )
 
 private const val PHONE = 390
-private const val SCRIM_FRAME = 5
 private const val LARGE = 2f
 private const val LONG_CAPTION =
     "A caption long enough to wrap onto several lines when the font scale is at its largest, so the scrim grows with it."

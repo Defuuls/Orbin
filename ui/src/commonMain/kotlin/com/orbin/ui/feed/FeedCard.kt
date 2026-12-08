@@ -1,6 +1,7 @@
 package com.orbin.ui.feed
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
@@ -35,6 +37,7 @@ import com.orbin.presentation.feed.FeedIntent
 import com.orbin.presentation.feed.FeedMedia
 import com.orbin.presentation.feed.FeedMediaKind
 import com.orbin.presentation.feed.FeedPost
+import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.media.LocalMediaRenderer
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaRenderer
@@ -203,11 +206,11 @@ private fun CardCounts(post: FeedPost) {
     val scheme = LocalScheme.current
     val style = LocalTextRoles.current.figures.copy(color = scheme.muted)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        CountMark(scheme.muted)
+        CountMark(OrbinIcons.Chat, scheme.muted)
         Spacer(Modifier.width(OrbinMetrics.EDGE.dp))
         BasicText(text = pluralStringResource(Res.plurals.ui_replies, post.replies, post.replies), style = style)
         Spacer(Modifier.width(FeedCardMetrics.countGap.dp))
-        CountMark(scheme.muted, image = true)
+        CountMark(OrbinIcons.Image, scheme.muted)
         Spacer(Modifier.width(OrbinMetrics.EDGE.dp))
         BasicText(text = pluralStringResource(Res.plurals.feed_files, post.images, post.images), style = style)
     }
@@ -215,28 +218,15 @@ private fun CardCounts(post: FeedPost) {
 
 @Composable
 private fun CountMark(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     color: androidx.compose.ui.graphics.Color,
-    image: Boolean = false,
 ) {
-    androidx.compose.foundation.Canvas(Modifier.size(FeedCardMetrics.countIcon.dp)) {
-        val stroke =
-            OrbinMetrics.DIVIDER.dp
-                .toPx()
-                .coerceAtLeast(1f)
-        if (image) {
-            drawRoundRect(
-                color = color,
-                cornerRadius =
-                    androidx.compose.ui.geometry
-                        .CornerRadius(stroke, stroke),
-                style =
-                    androidx.compose.ui.graphics.drawscope
-                        .Stroke(stroke),
-            )
-        } else {
-            drawCircle(color = color, radius = size.minDimension / 4f)
-        }
-    }
+    Image(
+        imageVector = icon,
+        contentDescription = null,
+        modifier = Modifier.size(FeedCardMetrics.countIcon.dp),
+        colorFilter = ColorFilter.tint(color),
+    )
 }
 
 @Composable
