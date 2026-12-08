@@ -321,7 +321,9 @@ the files that still contain a banned reference. A folder does not cover the fil
 The check fails when a file that is not listed contains a reference, and when a listed file no
 longer contains one, so the list can only shrink.
 
-Banned references: orange accent hexes `#C2410C`, `#FB923C`, `#FDBA74`, `#EA580C` and `#431407`;
+Banned references: the old orange ramp (`#FFF7ED`, `#FFEDD5`, `#FED7AA`, `#FDBA74`, `#FB923C`,
+`#F97316`, `#EA580C`, `#C2410C`, `#9A3412`, `#7C2D12`, `#431407`), including Android
+`0xAARRGGBB` literals;
 `AccentPalettes`; `Midnight Electric`; `NekoSurf`; `OPTIC-26`; the old mark file names and the
 `>>` chevron path; Hilt; kotlin-inject. kotlin-inject stays banned.
 

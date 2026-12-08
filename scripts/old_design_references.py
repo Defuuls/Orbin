@@ -30,6 +30,8 @@ EXEMPT = frozenset(
         "scripts/tests/test_old_design_references.py",
     }
 )
+# git ls-files includes iosApp/ and app-ios/. Colours and the old names are read from
+# Kotlin, Swift, plist and xcassets JSON, XML, CSS, HTML and Markdown.
 TEXT_SUFFIXES = {
     ".cfg",
     ".css",
@@ -55,7 +57,24 @@ TEXT_SUFFIXES = {
     ".yml",
 }
 
-ORANGE = re.compile(r"(?i)(?<![0-9a-f])(?:c2410c|fb923c|fdba74|ea580c|431407)(?![0-9a-f])")
+# Tailwind orange 50–950: the old accent ramp, not only the two endpoint swatches.
+# An Android literal may prefix one or two alpha digits (0xFFFB923C, 0x1FFB923C, 0xFFC2410CL).
+ORANGE_RAMP = (
+    "fff7ed",
+    "ffedd5",
+    "fed7aa",
+    "fdba74",
+    "fb923c",
+    "f97316",
+    "ea580c",
+    "c2410c",
+    "9a3412",
+    "7c2d12",
+    "431407",
+)
+ORANGE = re.compile(
+    "(?i)(?<![0-9a-f])(?:[0-9a-f]{1,2})?(?:" + "|".join(ORANGE_RAMP) + ")(?![0-9a-f])"
+)
 PALETTE = re.compile(r"AccentPalettes?")
 MIDNIGHT = re.compile(r"Midnight Electric")
 NEKOSURF = re.compile(r"NekoSurf")

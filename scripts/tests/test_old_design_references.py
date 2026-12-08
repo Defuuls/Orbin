@@ -31,6 +31,49 @@ class OldDesignReferenceTest(unittest.TestCase):
             {"orange", "palette", "midnight", "nekosurf", "optic", "logo", "chevron", "hilt", "kotlin-inject"},
         )
 
+    def test_the_whole_orange_ramp_matches_including_android_literals(self) -> None:
+        samples = [
+            "#fff7ed",
+            "#ffedd5",
+            "#fed7aa",
+            "#fdba74",
+            "#fb923c",
+            "#f97316",
+            "#ea580c",
+            "#c2410c",
+            "#9a3412",
+            "#7c2d12",
+            "#431407",
+            "Color(0xFFFB923C)",
+            "Color(0x1FFB923C)",
+            "0xFFFDBA74",
+            "0xFFC2410CL",
+            "0xFFEA580C",
+        ]
+        for sample in samples:
+            self.assertTrue(check.ORANGE.search(sample), sample)
+        for kept in ("#6b28d0", "#a78bfa", "#0e0b24", "#5a5478", "#b9b3d9"):
+            self.assertIsNone(check.ORANGE.search(kept), kept)
+
+    def test_a_swift_file_with_an_orange_hex_is_banned(self) -> None:
+        swift = "iosApp/Orbin/BrandNew.swift"
+        self.assertNotIn(swift, self.allowlist)
+        self.assertIn(".swift", check.TEXT_SUFFIXES)
+        text = "\n".join(
+            [
+                "let author = UIColor(named: \"#fdba74\")",
+                "let accent = 0xFFFB923C",
+                "let ink = \"#6B28D0\"",
+            ]
+        )
+        hits = check.hits_in(swift, text)
+        self.assertTrue(hits)
+        self.assertTrue(all(hit.path == swift and hit.kind == "orange" for hit in hits))
+        self.assertEqual(check.unexpected(self.allowlist, hits), hits)
+        covered = [path for path in check.tracked_files() if path.startswith(("iosApp/", "app-ios/"))]
+        self.assertTrue(any(path.endswith(".swift") for path in covered))
+        self.assertTrue(any(path.endswith((".json", ".plist", ".xml")) for path in covered))
+
     def test_new_file_inside_an_allowlisted_folder_fails(self) -> None:
         self.assertTrue(any(path.startswith("feature/") for path in self.allowlist))
         new_file = "feature/settings/src/main/kotlin/com/orbin/feature/settings/BrandNew.kt"
