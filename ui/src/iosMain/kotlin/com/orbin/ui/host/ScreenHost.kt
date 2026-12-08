@@ -1,0 +1,57 @@
+package com.orbin.ui.host
+
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.window.ComposeUIViewController
+import com.orbin.presentation.boards.BoardsIntent
+import com.orbin.presentation.boards.BoardsRequest
+import com.orbin.presentation.boards.BoardsViewModel
+import com.orbin.presentation.catalog.CatalogIntent
+import com.orbin.presentation.catalog.CatalogNavigation
+import com.orbin.presentation.catalog.CatalogViewModel
+import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.boards.BoardsContent
+import com.orbin.ui.catalog.CatalogContent
+import com.orbin.ui.theme.OrbinTheme
+import platform.UIKit.UIViewController
+
+fun boardsController(
+    model: BoardsViewModel,
+    onOpen: (String, String, String) -> Unit,
+    onBrowse: (String) -> Unit,
+): UIViewController =
+    ComposeUIViewController {
+        val state by model.state.collectAsState()
+        val request = (state as? ScreenState.Content)?.data?.request
+        androidx.compose.runtime.LaunchedEffect(request) {
+            when (request) {
+                is BoardsRequest.Open -> onOpen(request.providerId.value, request.boardId.value, request.title)
+                is BoardsRequest.Browse -> request.url?.let(onBrowse)
+                null -> Unit
+            }
+            if (request != null) model.onIntent(BoardsIntent.ConsumeRequest)
+        }
+        OrbinTheme { BoardsContent(state, model::onIntent) }
+    }
+
+fun catalogController(
+    model: CatalogViewModel,
+    title: String,
+    onOpenThread: (Long, String) -> Unit,
+    onBrowse: (String) -> Unit,
+    onBack: () -> Unit,
+): UIViewController =
+    ComposeUIViewController {
+        val state by model.state.collectAsState()
+        val request = (state as? ScreenState.Content)?.data?.request
+        androidx.compose.runtime.LaunchedEffect(request) {
+            when (request) {
+                is CatalogNavigation.OpenThread -> onOpenThread(request.threadId, request.title)
+                is CatalogNavigation.Browse -> request.url?.let(onBrowse)
+                CatalogNavigation.Back -> onBack()
+                null -> Unit
+            }
+            if (request != null) model.onIntent(CatalogIntent.ConsumeRequest)
+        }
+        OrbinTheme { CatalogContent(title, state, model::onIntent) }
+    }

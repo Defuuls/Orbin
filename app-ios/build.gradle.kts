@@ -26,6 +26,8 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            implementation(project(":ui"))
+            implementation(project(":presentation"))
             implementation(project(":core:reader"))
             implementation(project(":storage"))
             implementation(project(":core:data"))

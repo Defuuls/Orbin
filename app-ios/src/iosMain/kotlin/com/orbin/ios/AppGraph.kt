@@ -136,6 +136,12 @@ internal object AppGraph {
     val userSites = shared.userSites
     val addSite = shared.addSite
     val providerRegistry = shared.providerRegistry
+    val boardsRepository = shared.boards
+    val readerSettings = shared.settings
+    val boardMembership = shared.boardPreferencesRepository
+    val bookmarksRepository = shared.bookmarks
+    val historyRepository = shared.history
+    val threadRepository = shared.threads
     val threadMemory = shared.threadMemory
     val mediaLibrary = shared.mediaLibrary
     val savedThreads = shared.savedThreads
