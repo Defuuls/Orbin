@@ -1,0 +1,14 @@
+# Structure rules for :presentation (redesign plan C2), on from the module's first commit.
+# LongMethod and LongParameterList stay active; LargeClass is tightened to the file-size budget.
+complexity:
+  LargeClass:
+    active: true
+    threshold: 400
+  LongMethod:
+    active: true
+    threshold: 80
+  LongParameterList:
+    active: true
+    functionThreshold: 8
+    constructorThreshold: 10
+    ignoreDefaultParameters: true

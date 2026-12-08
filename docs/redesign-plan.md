@@ -153,12 +153,17 @@ a row is open.
 ### Settings, privacy and app
 - Today: every `AppSettings` field reachable exactly once (C1); theme (system, light, dark),
   AMOLED, accent; catalog view; sharp previews; App lock and privacy screen; encrypted DNS
-  provider and Strict DNS; open links in the app; history and search history switches;
-  session-only history; private saved files; ask before Photos; hide NSFW in recents (Android);
+  provider and Strict DNS; the history switch, and the search history switch on Android
+  (iOS keeps no recent searches); session-only history; private saved files; ask before Photos;
+  hide NSFW in recents (Android);
   playback per scope (autoplay, start muted, loop,
   inherit and reset); backup export and import; iCloud and device sync; clear activity, media
   cache and image cache; release notes; update check; app icon, splash and launch screen from
   the new icon.
+- Today: **Your sites** (Phase 2 step 8), adding and removing a board by its address. Screens,
+  the old Android and iOS copies, and the behaviour to carry over are in
+  [redesign-handoff.md](redesign-handoff.md). `SiteListMessages` is still hardcoded English;
+  step 8 moves that copy into resources.
 - Backlog: timed night mode and dark mode by schedule or brightness; custom colour picker; save and
   share themes; in-app text size and per-element fonts (open-licence fonts only); OP and poster-ID
   colours; an icon picker with Orbin-original icons only; notification icon and favicon on the new
@@ -244,7 +249,13 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
 
 ### Phase 1: foundations
 - `:ui` design system (tokens, themes, type, components) with screenshot tests.
-- `:presentation`: `ScreenState`, `UiError`, the navigator, the settings schema.
+- `:presentation`: `ScreenState`, `UiError` and the navigator are in place, including phone
+  back-stack restoration and a ViewModel scope on each back-stack entry (not Phase 3). The
+  settings schema is still to come. New ViewModels follow `ProviderRegistry.providers` and load
+  sites through `FanOut`; see [redesign-handoff.md](redesign-handoff.md).
+- Phase 1 still has to record the two immersive-scroll budgets Phase 0 never captured (next-video
+  start after a swipe, and memory over 100 swipes). Detail is in
+  [redesign-handoff.md](redesign-handoff.md).
 - `:platform` interfaces and both implementations.
 - App shells: `SharedGraph` as the root on Android (Hilt removed) and iOS; one `UIViewController` host
   with the lock and privacy windows; the build flag that picks the old or new screen per destination.
@@ -259,7 +270,8 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
 5. **Boards and catalog**
 6. **Search**
 7. **Library** (watched, saved, history, downloads)
-8. **Settings** (the declarative schema)
+8. **Settings** (the declarative schema), including Your sites
+   ([redesign-handoff.md](redesign-handoff.md); `SiteListMessages` moves into resources here)
 9. **Onboarding and first run** (fixes the iOS first run left by #999)
 
 For every screen: characterization tests ported (T4), a ViewModel with a test per intent (T1),
@@ -268,7 +280,9 @@ released.
 
 ### Phase 3: iPad and foldables
 - Expanded layouts: sidebar, list and detail side by side, keyboard shortcuts (`j`/`k`, `⌘R`,
-  `⌘L`, `Esc`), pointer hover, multi-window and state restoration.
+  `⌘L`, `Esc`), pointer hover and multi-window. Phone back-stack restoration and per-entry
+  ViewModel scopes are a Phase 1 requirement; this phase adds expanded and multi-window state
+  on that navigator.
 - **Exit:** verified on an iPad and a foldable; screenshots at every window class.
 
 ### Phase 4: delete the old stacks and release
@@ -287,6 +301,9 @@ released.
 - [ ] `iosApp/Orbin/NativeReader/*` Swift screens
 - [ ] `app-ios` iOS presenters (`NativeReaderController`, `NativeReaderPresentation`, `NativeSettings`, `NativeJumpBar`, `NativeLoads`…)
 - [ ] Settings registries (`NextSettingsRegistry`, `AndroidReaderSettingsRows`, `PlaybackSettingsRows`, `ReaderSettings`)
+- [ ] Your sites on Android (`feature/settings/.../sites/`, including its Hilt ViewModel) and on
+  iOS (`NativeSitesSettingsPage.swift` and the `NativeSites` bridge). The file list is in
+  [redesign-handoff.md](redesign-handoff.md).
 - [ ] The per-screen build flag
 - [ ] Unused resources, strings and fixtures
 - [ ] Docs describing the old stacks
