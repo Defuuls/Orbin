@@ -12,8 +12,9 @@ import platform.UIKit.UIViewController
 
 /**
  * False until the shared feed is released. Swift keeps the existing reader while this is false.
+ * The name does not start with "new": Objective-C omits a new-family method that returns a boolean.
  */
-fun newFeedScreenEnabled(): Boolean = ScreenFlags.FEED
+fun feedScreenEnabled(): Boolean = ScreenFlags.FEED
 
 /**
  * The shared feed, or null while [ScreenFlags.FEED] is off.
