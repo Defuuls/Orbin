@@ -1,8 +1,10 @@
 package com.orbin.ui.thread
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
@@ -10,14 +12,17 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.thread.ThreadAction
@@ -83,6 +88,28 @@ class ThreadInteractionTest {
         assertEquals(ThreadIntent.OpenMedia(1, 0), user[4])
         assertEquals(ThreadIntent.Close, user[5])
         assertTrue(intents.any { it is ThreadIntent.Drag })
+    }
+
+    @Test
+    fun railsAndTheDragSignMirrorFromTheRight() {
+        val intents = mutableListOf<ThreadIntent>()
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme {
+                    ThreadScreen(ScreenState.Content(fixture()), onIntent = { intents += it })
+                }
+            }
+        }
+        val root = composeRule.onRoot().getUnclippedBoundsInRoot()
+        val rail = composeRule.onNodeWithTag(ThreadTags.rail(2)).getUnclippedBoundsInRoot()
+        val edge = composeRule.onNodeWithTag(ThreadTags.fresh(2)).getUnclippedBoundsInRoot()
+        assertEquals(16.dp, root.right - rail.right)
+        assertEquals(2.dp, rail.right - rail.left)
+        assertEquals(26.dp, root.right - edge.right)
+        assertEquals(2.dp, edge.right - edge.left)
+        composeRule.onNodeWithTag(ThreadTags.post(2)).performTouchInput { swipeLeft() }
+        val drag = intents.filterIsInstance<ThreadIntent.Drag>().last()
+        assertTrue(drag.offsetDp > 0f, "swipe left is away from the start in RTL: ${drag.offsetDp}")
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.orbin.ui.thread
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
@@ -90,7 +91,7 @@ private fun InlineLine(
         }
     BasicText(
         text = text,
-        modifier = described,
+        modifier = described.fillMaxWidth(),
         style = body.copy(color = scheme.text).userText(),
     )
 }
@@ -178,7 +179,7 @@ private fun QuoteRun(
         val description = stringResource(Res.string.thread_quote_dead, run.postId)
         BasicText(
             text = run.label.isolateLtr(),
-            modifier = Modifier.semantics { contentDescription = description },
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = description },
             style = body.copy(color = scheme.muted).userText(),
         )
         return
@@ -188,6 +189,7 @@ private fun QuoteRun(
         text = run.label.isolateLtr(),
         modifier =
             Modifier
+                .fillMaxWidth()
                 .testTag(ThreadTags.quote(post.id, run.postId))
                 .clickable(role = Role.Button) { onIntent(ThreadIntent.JumpTo(run.postId)) }
                 .semantics { contentDescription = description },

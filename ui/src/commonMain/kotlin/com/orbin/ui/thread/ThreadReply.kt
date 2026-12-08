@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -25,13 +26,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -45,8 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -99,17 +94,14 @@ internal fun ThreadReply(
     val labels = labelsFor(post)
     var drag by remember(post.id) { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val sign = physicalDragSign()
     val visual = post.depth.coerceAtMost(VISUAL_DEPTH_CAP)
     val contentStart = (OrbinMetrics.SCREEN + visual * OrbinMetrics.INSET).dp
     Box(
         modifier
             .fillMaxWidth()
             .background(scheme.surface)
-            .drawWithContent {
-                drawContent()
-                drawDepthMarks(depthMarks(post, size.width, rtl, this), scheme.muted, scheme.live)
-            }.semantics { selected = highlighted }
+            .semantics { selected = highlighted }
             .testTag(ThreadTags.post(post.id))
             .semantics {
                 customActions =
@@ -126,11 +118,11 @@ internal fun ThreadReply(
                 Modifier
                     .fillMaxWidth()
                     .offset(x = with(density) { drag.toDp() })
-                    .pointerInput(post.id, rtl) {
+                    .pointerInput(post.id, sign) {
                         detectHorizontalDragGestures(
                             onDragEnd = {
                                 val dp = with(density) { drag.toDp().value }
-                                onIntent(ThreadIntent.Drag(post.id, if (rtl) -dp else dp))
+                                onIntent(ThreadIntent.Drag(post.id, dp * sign))
                                 drag = 0f
                             },
                             onDragCancel = { drag = 0f },
@@ -146,10 +138,17 @@ internal fun ThreadReply(
             Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(scheme.hairline))
         }
         if (visual > 0 || post.fresh) {
-            DepthProbes(post, Modifier.matchParentSize())
+            DepthMarks(post, visual)
         }
     }
 }
+
+/**
+ * A drag reports a physical delta, positive when the finger moves right.
+ * This is the only layout-direction read: the sign flips in RTL so a drag toward the start stays negative.
+ */
+@Composable
+private fun physicalDragSign(): Float = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
 
 @Composable
 private fun RowScope.ReplyColumn(
@@ -193,90 +192,50 @@ private fun RowScope.ReplyColumn(
     }
 }
 
-/**
- * The rail and the new-reply edge are painted across the measured post, including its divider,
- * so a wrapping header cannot shrink them and the hairline cannot open a gap. [DepthProbes]
- * repeats that geometry for tests.
- */
-private fun DrawScope.drawDepthMarks(
-    marks: DepthMarks,
-    rail: Color,
-    edge: Color,
+/** Rail and new-reply edge. `start` padding mirrors them; the same node is the test probe. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.DepthMarks(
+    post: ThreadPost,
+    visual: Int,
 ) {
-    marks.rail?.let { mark ->
-        drawRect(rail, topLeft = Offset(mark.x, 0f), size = Size(mark.width, size.height))
-    }
-    marks.edge?.let { mark ->
-        drawRect(edge, topLeft = Offset(mark.x, 0f), size = Size(mark.width, size.height))
+    val scheme = LocalScheme.current
+    Box(Modifier.matchParentSize()) {
+        if (visual > 0) {
+            DepthMark(
+                start = (OrbinMetrics.SCREEN + (visual - 1) * OrbinMetrics.INSET).dp,
+                thickness = OrbinMetrics.REPLY_RAIL.dp,
+                color = scheme.muted,
+                tag = ThreadTags.rail(post.id),
+            )
+        }
+        if (post.fresh) {
+            DepthMark(
+                start = (OrbinMetrics.SCREEN + visual * OrbinMetrics.INSET - OrbinMetrics.NEW_REPLY_EDGE).dp,
+                thickness = OrbinMetrics.NEW_REPLY_EDGE.dp,
+                color = scheme.live,
+                tag = ThreadTags.fresh(post.id),
+            )
+        }
     }
 }
 
 @Composable
-private fun DepthProbes(
-    post: ThreadPost,
-    modifier: Modifier = Modifier,
+private fun DepthMark(
+    start: Dp,
+    thickness: Dp,
+    color: Color,
+    tag: String,
 ) {
-    val visual = post.depth.coerceAtMost(VISUAL_DEPTH_CAP)
-    Layout(
-        content = {
-            if (visual > 0) Box(Modifier.testTag(ThreadTags.rail(post.id)))
-            if (post.fresh) Box(Modifier.testTag(ThreadTags.fresh(post.id)))
-        },
-        modifier = modifier,
-    ) { measurables, constraints ->
-        val marks = depthMarks(post, constraints.maxWidth.toFloat(), layoutDirection == LayoutDirection.Rtl, this)
-        val height = constraints.maxHeight
-        val railMark = marks.rail
-        val edgeMark = marks.edge
-        var index = 0
-        val rail = railMark?.let { measurables[index++].measure(Constraints.fixed(it.width.toInt(), height)) }
-        val edge = edgeMark?.let { measurables[index].measure(Constraints.fixed(it.width.toInt(), height)) }
-        layout(constraints.maxWidth, height) {
-            if (rail != null) rail.place(railMark.x.toInt(), 0)
-            if (edge != null) edge.place(edgeMark.x.toInt(), 0)
-        }
+    Box(Modifier.padding(start = start).fillMaxHeight()) {
+        Box(
+            Modifier
+                .width(thickness)
+                .fillMaxHeight()
+                .background(color)
+                .testTag(tag),
+        )
     }
 }
-
-private data class Mark(
-    val x: Float,
-    val width: Float,
-)
-
-private data class DepthMarks(
-    val rail: Mark?,
-    val edge: Mark?,
-)
-
-private fun depthMarks(
-    post: ThreadPost,
-    width: Float,
-    rtl: Boolean,
-    density: Density,
-): DepthMarks {
-    val visual = post.depth.coerceAtMost(VISUAL_DEPTH_CAP)
-    val contentStart = density.px(OrbinMetrics.SCREEN + visual * OrbinMetrics.INSET)
-    val edge =
-        if (post.fresh) {
-            val edgeWidth = density.px(OrbinMetrics.NEW_REPLY_EDGE)
-            val x = if (rtl) width - contentStart else contentStart - edgeWidth
-            Mark(x, edgeWidth)
-        } else {
-            null
-        }
-    val rail =
-        if (visual > 0) {
-            val railWidth = density.px(OrbinMetrics.REPLY_RAIL)
-            val railStart = density.px(OrbinMetrics.SCREEN + (visual - 1) * OrbinMetrics.INSET)
-            val x = if (rtl) width - railStart - railWidth else railStart
-            Mark(x, railWidth)
-        } else {
-            null
-        }
-    return DepthMarks(rail, edge)
-}
-
-private fun Density.px(dp: Int): Float = dp.dp.roundToPx().toFloat()
 
 @Composable
 private fun Header(
