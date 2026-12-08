@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -126,8 +127,26 @@ class ThreadInteractionTest {
         }
         composeRule.onNodeWithText("0 new").assertDoesNotExist()
         composeRule.onNodeWithTag(ThreadTags.JUMP_NEXT).assertDoesNotExist()
+        composeRule.onNodeWithTag(ThreadTags.NEW_COUNT).assertDoesNotExist()
         composeRule.onNodeWithTag(ThreadTags.JUMP_PREVIOUS).assertExists()
     }
+
+    @Test
+    fun theNewCountReaderReportsUnseenReplies() {
+        composeRule.setContent {
+            OrbinTheme {
+                ThreadScreen(ScreenState.Content(fixture()), onIntent = {})
+            }
+        }
+        assertEquals("1 new", readNewCount())
+    }
+
+    private fun readNewCount(): String =
+        composeRule
+            .onNodeWithTag(ThreadTags.NEW_COUNT)
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.ContentDescription]
+            .single()
 }
 
 private fun firstVisitFixture(): ThreadContent =

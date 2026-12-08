@@ -4,7 +4,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -25,6 +28,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertTrue
 
 /** The Thread screen in dark, AMOLED, and light, plus the largest font scale. */
 @RunWith(RobolectricTestRunner::class)
@@ -51,15 +55,34 @@ class ThreadScreenshotTest {
     @Test
     fun firstVisitDark() = capture("first_visit_dark", AppearancePreference.Dark, scale = 1f, content = firstVisit())
 
+    @Test
+    fun darkRtl() {
+        capture(
+            "dark_rtl",
+            AppearancePreference.Dark,
+            scale = 1f,
+            content = fixture(),
+            direction = LayoutDirection.Rtl,
+        )
+        val root = composeRule.onRoot().getUnclippedBoundsInRoot()
+        val rail = composeRule.onNodeWithTag(ThreadTags.rail(2)).getUnclippedBoundsInRoot()
+        val edge = composeRule.onNodeWithTag(ThreadTags.fresh(2)).getUnclippedBoundsInRoot()
+        assertTrue(rail.left > root.right / 2, "the rail belongs on the right: $rail in $root")
+        assertTrue(edge.left > root.right / 2, "the new-reply edge belongs on the right: $edge in $root")
+        composeRule.onNodeWithText(">>1").assertExists()
+        composeRule.onNodeWithText("https://example.test/kettles", substring = true).assertExists()
+    }
+
     private fun capture(
         name: String,
         preference: AppearancePreference,
         scale: Float,
         content: ThreadContent,
         width: Int = SCREEN,
+        direction: LayoutDirection = LayoutDirection.Ltr,
     ) {
         composeRule.setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 OrbinTheme(preference = preference, textScale = scale) {
                     ThreadScreen(
                         state = ScreenState.Content(content),
@@ -205,16 +228,47 @@ private fun media(
 
 private const val SCREEN = 390
 
-/** Own window so the depth-20 chain, including its last row, is fully on screen at 2×. */
+/** 320 dp at 2×. The window is only tall enough for the six posts, not a short list inside a tall bitmap. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "en-rUS-w320dp-h2000dp-mdpi")
+@Config(sdk = [35], qualifiers = "en-rUS-w320dp-h1280dp-mdpi")
 class ThreadDepthScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
     @Test
     fun depth20() {
+        show()
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/thread_depth20.png")
+    }
+
+    @Test
+    fun everyPostHoldsItsLastLineAndRailsMeetTheNextRow() {
+        show()
+        val posts = deep().posts
+        posts.forEach { post ->
+            val row = composeRule.onNodeWithTag(ThreadTags.post(post.id)).getUnclippedBoundsInRoot()
+            val last = lastContent(post)
+            assertTrue(
+                row.bottom >= last,
+                "post ${post.id} ends at ${row.bottom}, above its content at $last",
+            )
+        }
+        posts.zipWithNext().forEach { (post, next) ->
+            if (post.depth == 0) return@forEach
+            val rail = composeRule.onNodeWithTag(ThreadTags.rail(post.id)).getUnclippedBoundsInRoot()
+            val nextRow = composeRule.onNodeWithTag(ThreadTags.post(next.id)).getUnclippedBoundsInRoot()
+            val gap = nextRow.top - rail.bottom
+            assertTrue(gap <= 0.5.dp && gap >= 0.dp, "rail ${post.id} leaves a gap of $gap before the next row")
+        }
+        val tail = posts.last()
+        val tailRail = composeRule.onNodeWithTag(ThreadTags.rail(tail.id)).getUnclippedBoundsInRoot()
+        val tailRow = composeRule.onNodeWithTag(ThreadTags.post(tail.id)).getUnclippedBoundsInRoot()
+        val tailGap = tailRow.bottom - tailRail.bottom
+        assertTrue(tailGap <= 0.5.dp && tailGap >= 0.dp, "the last rail stops $tailGap short of its row")
+    }
+
+    private fun show() {
         composeRule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 OrbinTheme(preference = AppearancePreference.Dark, textScale = 2f) {
@@ -227,6 +281,14 @@ class ThreadDepthScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/thread_depth20.png")
+    }
+
+    private fun lastContent(post: ThreadPost): androidx.compose.ui.unit.Dp {
+        val text = composeRule.onNodeWithText(post.plain).getUnclippedBoundsInRoot().bottom
+        val action =
+            post.actions.lastOrNull()?.let { mark ->
+                composeRule.onNodeWithTag(ThreadTags.action(post.id, mark.name)).getUnclippedBoundsInRoot().bottom
+            }
+        return if (action != null && action > text) action else text
     }
 }

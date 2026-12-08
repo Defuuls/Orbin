@@ -306,7 +306,11 @@ private fun JumpControls(
     ) {
         if (newCount > 0) {
             val count = pluralStringResource(Res.plurals.thread_new_count, newCount, newCount)
-            Box(Modifier.testTag(ThreadTags.NEW_COUNT)) {
+            Box(
+                Modifier
+                    .testTag(ThreadTags.NEW_COUNT)
+                    .semantics { contentDescription = count },
+            ) {
                 Box(
                     Modifier
                         .testTag(ThreadTags.JUMP_NEXT)

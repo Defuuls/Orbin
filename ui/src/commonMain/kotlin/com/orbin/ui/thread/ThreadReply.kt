@@ -8,9 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -24,10 +24,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -40,7 +44,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,11 +97,16 @@ internal fun ThreadReply(
     var drag by remember(post.id) { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Column(
+    val visual = post.depth.coerceAtMost(VISUAL_DEPTH_CAP)
+    val contentStart = (OrbinMetrics.SCREEN + visual * OrbinMetrics.INSET).dp
+    Box(
         modifier
             .fillMaxWidth()
             .background(scheme.surface)
-            .semantics { selected = highlighted }
+            .drawWithContent {
+                drawContent()
+                drawDepthMarks(depthMarks(post, size.width, rtl, this), scheme.muted, scheme.live)
+            }.semantics { selected = highlighted }
             .testTag(ThreadTags.post(post.id))
             .semantics {
                 customActions =
@@ -106,88 +118,162 @@ internal fun ThreadReply(
                     }
             },
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-                .offset(x = with(density) { drag.toDp() })
-                .pointerInput(post.id, rtl) {
-                    detectHorizontalDragGestures(
-                        onDragEnd = {
-                            val dp = with(density) { drag.toDp().value }
-                            onIntent(ThreadIntent.Drag(post.id, if (rtl) -dp else dp))
-                            drag = 0f
-                        },
-                        onDragCancel = { drag = 0f },
-                        onHorizontalDrag = { _, amount -> drag += amount },
-                    )
-                },
-        ) {
-            DepthGutter(post)
-            Column(
+        Column(Modifier.fillMaxWidth()) {
+            Box(
                 Modifier
-                    .weight(1f)
-                    .padding(
-                        end = OrbinMetrics.INSET.dp,
-                        top = OrbinMetrics.TIGHT.dp,
-                        bottom = OrbinMetrics.TIGHT.dp,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
+                    .fillMaxWidth()
+                    .offset(x = with(density) { drag.toDp() })
+                    .pointerInput(post.id, rtl) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                val dp = with(density) { drag.toDp().value }
+                                onIntent(ThreadIntent.Drag(post.id, if (rtl) -dp else dp))
+                                drag = 0f
+                            },
+                            onDragCancel = { drag = 0f },
+                            onHorizontalDrag = { _, amount -> drag += amount },
+                        )
+                    },
             ) {
-                if (post.opening && title.isNotBlank()) {
-                    BasicText(
-                        text = title,
-                        modifier = Modifier.fillMaxWidth().semantics { heading() },
-                        style = roles.header.copy(color = scheme.text),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                Row(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.width(contentStart))
+                    ReplyColumn(post, textSelect, onIntent, title, roles, labels)
                 }
-                Header(post, onIntent)
-                ThreadBodyBlock(post, textSelect, onIntent)
-                MediaRow(post, onIntent)
-                if (post.hiddenChildren > 0) {
-                    BasicText(
-                        text = stringResource(Res.string.thread_hidden, post.hiddenChildren),
-                        style = LocalTextRoles.current.meta.copy(color = scheme.muted),
-                    )
-                }
-                ActionRow(post, labels, onIntent)
             }
+            Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(scheme.hairline))
         }
-        Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(scheme.hairline))
+        if (visual > 0 || post.fresh) {
+            DepthProbes(post, Modifier.matchParentSize())
+        }
     }
 }
 
 @Composable
-private fun DepthGutter(post: ThreadPost) {
+private fun RowScope.ReplyColumn(
+    post: ThreadPost,
+    textSelect: Boolean,
+    onIntent: (ThreadIntent) -> Unit,
+    title: String,
+    roles: TextRoles,
+    labels: List<Pair<ThreadAction, String>>,
+) {
     val scheme = LocalScheme.current
-    val visual = post.depth.coerceAtMost(VISUAL_DEPTH_CAP)
-    val contentStart = (OrbinMetrics.SCREEN + visual * OrbinMetrics.INSET).dp
-    val railStart = (OrbinMetrics.SCREEN + (visual - 1) * OrbinMetrics.INSET).dp
-    Box(Modifier.width(contentStart).fillMaxHeight()) {
-        if (visual > 0) {
-            Box(
-                Modifier
-                    .padding(start = railStart)
-                    .width(OrbinMetrics.REPLY_RAIL.dp)
-                    .fillMaxHeight()
-                    .background(scheme.muted)
-                    .testTag(ThreadTags.rail(post.id)),
+    Column(
+        Modifier
+            .weight(1f)
+            .padding(
+                end = OrbinMetrics.INSET.dp,
+                top = OrbinMetrics.TIGHT.dp,
+                bottom = OrbinMetrics.TIGHT.dp,
+            ),
+        verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
+    ) {
+        if (post.opening && title.isNotBlank()) {
+            BasicText(
+                text = title,
+                modifier = Modifier.fillMaxWidth().semantics { heading() },
+                style = roles.header.copy(color = scheme.text),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        if (post.fresh) {
-            Box(
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .width(OrbinMetrics.NEW_REPLY_EDGE.dp)
-                    .fillMaxHeight()
-                    .background(scheme.live)
-                    .testTag(ThreadTags.fresh(post.id)),
+        Header(post, onIntent)
+        ThreadBodyBlock(post, textSelect, onIntent)
+        MediaRow(post, onIntent)
+        if (post.hiddenChildren > 0) {
+            BasicText(
+                text = stringResource(Res.string.thread_hidden, post.hiddenChildren),
+                style = LocalTextRoles.current.meta.copy(color = scheme.muted),
             )
+        }
+        ActionRow(post, labels, onIntent)
+    }
+}
+
+/**
+ * The rail and the new-reply edge are painted across the measured post, including its divider,
+ * so a wrapping header cannot shrink them and the hairline cannot open a gap. [DepthProbes]
+ * repeats that geometry for tests.
+ */
+private fun DrawScope.drawDepthMarks(
+    marks: DepthMarks,
+    rail: Color,
+    edge: Color,
+) {
+    marks.rail?.let { mark ->
+        drawRect(rail, topLeft = Offset(mark.x, 0f), size = Size(mark.width, size.height))
+    }
+    marks.edge?.let { mark ->
+        drawRect(edge, topLeft = Offset(mark.x, 0f), size = Size(mark.width, size.height))
+    }
+}
+
+@Composable
+private fun DepthProbes(
+    post: ThreadPost,
+    modifier: Modifier = Modifier,
+) {
+    val visual = post.depth.coerceAtMost(VISUAL_DEPTH_CAP)
+    Layout(
+        content = {
+            if (visual > 0) Box(Modifier.testTag(ThreadTags.rail(post.id)))
+            if (post.fresh) Box(Modifier.testTag(ThreadTags.fresh(post.id)))
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val marks = depthMarks(post, constraints.maxWidth.toFloat(), layoutDirection == LayoutDirection.Rtl, this)
+        val height = constraints.maxHeight
+        val railMark = marks.rail
+        val edgeMark = marks.edge
+        var index = 0
+        val rail = railMark?.let { measurables[index++].measure(Constraints.fixed(it.width.toInt(), height)) }
+        val edge = edgeMark?.let { measurables[index].measure(Constraints.fixed(it.width.toInt(), height)) }
+        layout(constraints.maxWidth, height) {
+            if (rail != null) rail.place(railMark.x.toInt(), 0)
+            if (edge != null) edge.place(edgeMark.x.toInt(), 0)
         }
     }
 }
+
+private data class Mark(
+    val x: Float,
+    val width: Float,
+)
+
+private data class DepthMarks(
+    val rail: Mark?,
+    val edge: Mark?,
+)
+
+private fun depthMarks(
+    post: ThreadPost,
+    width: Float,
+    rtl: Boolean,
+    density: Density,
+): DepthMarks {
+    val visual = post.depth.coerceAtMost(VISUAL_DEPTH_CAP)
+    val contentStart = density.px(OrbinMetrics.SCREEN + visual * OrbinMetrics.INSET)
+    val edge =
+        if (post.fresh) {
+            val edgeWidth = density.px(OrbinMetrics.NEW_REPLY_EDGE)
+            val x = if (rtl) width - contentStart else contentStart - edgeWidth
+            Mark(x, edgeWidth)
+        } else {
+            null
+        }
+    val rail =
+        if (visual > 0) {
+            val railWidth = density.px(OrbinMetrics.REPLY_RAIL)
+            val railStart = density.px(OrbinMetrics.SCREEN + (visual - 1) * OrbinMetrics.INSET)
+            val x = if (rtl) width - railStart - railWidth else railStart
+            Mark(x, railWidth)
+        } else {
+            null
+        }
+    return DepthMarks(rail, edge)
+}
+
+private fun Density.px(dp: Int): Float = dp.dp.roundToPx().toFloat()
 
 @Composable
 private fun Header(
@@ -233,7 +319,7 @@ private fun Header(
                         .testTag(ThreadTags.parent(post.id))
                         .clickable(role = Role.Button) { onIntent(ThreadIntent.JumpTo(parent)) }
                         .semantics { contentDescription = description },
-                style = roles.label.copy(color = scheme.accentText),
+                style = roles.label.copy(color = scheme.accentText, textDirection = TextDirection.Ltr),
             )
         }
     }

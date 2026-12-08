@@ -17,6 +17,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -84,7 +85,16 @@ private fun InlineLine(
         } else {
             Modifier.semantics { contentDescription = dead.joinToString(separator = ". ") }
         }
-    BasicText(text = text, modifier = described, style = body.copy(color = scheme.text))
+    val direction =
+        if (line.any {
+                it is ThreadRun.Web || it is ThreadRun.Quote
+            }
+        ) {
+            TextDirection.Ltr
+        } else {
+            body.textDirection
+        }
+    BasicText(text = text, modifier = described, style = body.copy(color = scheme.text, textDirection = direction))
 }
 
 private data class LineInk(
@@ -171,7 +181,7 @@ private fun QuoteRun(
         BasicText(
             text = run.label,
             modifier = Modifier.semantics { contentDescription = description },
-            style = body.copy(color = scheme.muted),
+            style = body.copy(color = scheme.muted, textDirection = TextDirection.Ltr),
         )
         return
     }
@@ -183,7 +193,7 @@ private fun QuoteRun(
                 .testTag(ThreadTags.quote(post.id, run.postId))
                 .clickable(role = Role.Button) { onIntent(ThreadIntent.JumpTo(run.postId)) }
                 .semantics { contentDescription = description },
-        style = body.copy(color = scheme.accentText),
+        style = body.copy(color = scheme.accentText, textDirection = TextDirection.Ltr),
     )
 }
 
