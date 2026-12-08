@@ -64,7 +64,7 @@ class SettingsSwitchTest {
             composeRule
                 .onAllNodesWithTag(SettingsSwitchTags.SWITCH, useUnmergedTree = true)[0]
                 .captureToImage()
-        assertEquals(VIOLET_FILL, pixels.argb(TRACK_SAMPLE_X, TRACK_MID))
+        assertEquals(VIOLET_ICON, pixels.argb(TRACK_SAMPLE_X, TRACK_MID))
         assertEquals(WHITE, pixels.argb(ON_THUMB_X, TRACK_MID))
     }
 
@@ -102,5 +102,5 @@ private const val TRACK_SAMPLE_X = 8
 private const val OFF_TRACK_X = 40
 private const val LIGHT_OFF_THUMB = 0xFF8F89AD.toInt()
 private const val LIGHT_OFF_TRACK = 0xFFFFFFFF.toInt()
-private const val VIOLET_FILL = 0xFF7C3AED.toInt()
+private const val VIOLET_ICON = 0xFF8B5CF6.toInt()
 private const val WHITE = 0xFFFFFFFF.toInt()

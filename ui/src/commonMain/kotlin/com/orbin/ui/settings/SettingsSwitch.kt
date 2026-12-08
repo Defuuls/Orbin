@@ -34,7 +34,8 @@ object SettingsSwitchTags {
 }
 
 /**
- * Off: flat track, 1.5 dp ring, dimmed thumb. On: violet fill, white thumb, no ring.
+ * Off: flat track, 1.5 dp ring, dimmed thumb. On: violetIcon track (`accent.mark`, #8B5CF6),
+ * white thumb, no ring. White text sits on `violetFill`, not on this track.
  * The label is not part of this graphic, so turning the switch off does not fade the row.
  */
 @Composable
@@ -44,7 +45,7 @@ fun SettingsSwitch(
 ) {
     val scheme = LocalScheme.current
     val shape = RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp)
-    val track = if (checked) scheme.accent.fill else scheme.switchOffTrack
+    val track = if (checked) scheme.accent.mark else scheme.switchOffTrack
     val thumb = if (checked) scheme.accent.onFill else scheme.switchOffThumb
     val ring = scheme.switchOffRing
     Box(
