@@ -30,8 +30,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.search.SearchIntent
-import com.orbin.ui.chrome.OrbinIconButton
-import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.search_clear
 import com.orbin.ui.resources.search_field_label
@@ -109,8 +107,7 @@ internal fun SearchQueryRow(
             },
         )
         if (state.text.isNotEmpty()) {
-            OrbinIconButton(
-                icon = OrbinIcons.Clear,
+            SearchClearButton(
                 label = clear,
                 onClick = { currentIntent(SearchIntent.ClearQuery) },
                 modifier = Modifier.align(Alignment.CenterEnd).testTag(SearchTags.CLEAR),
