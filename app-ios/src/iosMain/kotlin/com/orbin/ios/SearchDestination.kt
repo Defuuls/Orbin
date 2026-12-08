@@ -12,7 +12,7 @@ import androidx.compose.ui.window.ComposeUIViewController
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
-import com.orbin.presentation.flags.DestinationFlags
+import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.nav.viewModelFactory
 import com.orbin.presentation.search.SearchViewModel
 import com.orbin.ui.search.SearchScreen
@@ -20,7 +20,7 @@ import com.orbin.ui.theme.OrbinTheme
 import platform.UIKit.UIViewController
 
 /** Read by the iOS host. Off leaves the existing search screen in place. */
-fun searchDestinationEnabled(): Boolean = DestinationFlags.SEARCH
+fun searchDestinationEnabled(): Boolean = ScreenFlags.SEARCH
 
 /** The shared search screen. [onOpenThread] receives provider, board, thread number, and title. */
 fun searchViewController(onOpenThread: (String, String, Long, String) -> Unit): UIViewController =

@@ -38,7 +38,7 @@ import com.orbin.feature.search.NextSearchScreen
 import com.orbin.feature.settings.NextSettingsScreen
 import com.orbin.feature.settings.sites.SitesScreen
 import com.orbin.feature.thread.NextThreadScreen
-import com.orbin.presentation.flags.DestinationFlags
+import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.uinext.components.LibrarySection
 import com.orbin.uinext.components.LocalOrbinNavigationAtSide
 import com.orbin.uinext.components.NextDestination
@@ -224,7 +224,7 @@ fun OrbinNavHost(
                     onBack = { navController.navigateUp() },
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
-                        if (DestinationFlags.SEARCH) {
+                        if (ScreenFlags.SEARCH) {
                             SearchRoute(
                                 bindings = LocalSearchBindings.current,
                                 onOpenThread = sourceOpenThread,
