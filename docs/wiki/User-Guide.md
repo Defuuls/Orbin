@@ -1,8 +1,9 @@
 # User Guide
 
-Orbin uses a NekoSurf-inspired interface across Android and iOS, with Orbin's name,
-mark, brand accents and existing features. For earlier interfaces and shipped
-versions, use [[Release History|Release-History]] or the repository CHANGELOG.
+Orbin is a read-only imageboard browser for Android and iOS, with the same
+reader on both: Home, boards, threads, search, library and settings. For earlier
+interfaces and shipped versions, use [[Release History|Release-History]] or the
+repository CHANGELOG.
 
 Orbin is a **read-only browser**. It browses, watches, saves, downloads, searches,
 filters and exports; it does not post, reply or create threads.
@@ -98,10 +99,11 @@ network work than a catalog scan.
 ## Search and settings
 
 Global Search covers catalogs of followed boards and keeps its selected source
-while a request loads. Recent searches can be stored locally. Clear local
-activity in Settings removes recorded local activity after confirmation.
+while a request loads. On Android, recent searches can be stored locally. iOS
+does not keep recent searches. Clear local activity in Settings removes recorded
+local activity after confirmation.
 
-Settings is one scrolling page: Orbin identity, Theme, Boards, Threads, Media,
+Settings is one scrolling page: Orbin identity, Theme, Boards, Your sites, Threads, Media,
 Hidden content, Privacy, History, Storage, Backup and About. Groups appear when
 the platform supplies controls. Search settings finds labels, values, choices,
 section names and explanations. Changes save immediately. See

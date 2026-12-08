@@ -40,9 +40,23 @@ Thumbs.db
 **/test-results/
 **/screenshots/diff/
 
-# Secrets
+# Secrets and signing material
 secrets.properties
 *.env
+*.pem
+*.p8
+*.p12
+*.mobileprovision
+key.properties
+**/key.properties
+*.cer
+*.certSigningRequest
+*.xcuserstate
+xcuserdata/
+*.ipa
+*.dSYM.zip
+DerivedData/
+google-services.json
 _site/
 
 # Python

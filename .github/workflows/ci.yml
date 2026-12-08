@@ -48,6 +48,9 @@ jobs:
       - name: Repository consistency
         run: python3 scripts/validate_repo.py
 
+      - name: Old-design references
+        run: python3 scripts/old_design_references.py
+
       - name: Spell check prose
         run: |
           python3 -m pip install --quiet codespell==2.4.1
