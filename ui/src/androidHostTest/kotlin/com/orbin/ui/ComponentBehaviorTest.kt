@@ -9,11 +9,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -91,9 +94,17 @@ class MediaImageRequestTest {
         composeRule.waitForIdle()
         assertEquals(0, fetches.get())
         composeRule.onAllNodesWithTag(MediaTags.REQUEST, useUnmergedTree = true).assertCountEquals(0)
-        composeRule.onNodeWithTag(MediaTags.SPOILER, useUnmergedTree = true).performClick()
+        composeRule
+            .onNodeWithTag(MediaTags.SPOILER, useUnmergedTree = true)
+            .assert(hasContentDescription("Spoiler") and hasClickAction())
+        val spoiler = composeRule.onNodeWithTag(MediaTags.SPOILER).fetchSemanticsNode()
+        assertEquals("reveal", spoiler.config[SemanticsActions.OnClick].label)
+        composeRule.onNodeWithTag(MediaTags.SPOILER).performClick()
         composeRule.waitForIdle()
         composeRule.waitUntil(timeoutMillis = 5_000) { fetches.get() == 1 }
+        composeRule.waitForIdle()
+        Thread.sleep(LATE_FETCH_WINDOW)
+        composeRule.waitForIdle()
         assertEquals(1, fetches.get())
     }
 
@@ -278,3 +289,4 @@ private val WIDE =
 private val TALL =
     MediaVisual(width = 400, height = 1600, kind = MediaKind.Still, spoiler = false, description = "tall")
 private const val NETWORK_MODEL = "https://files.example/spoiler.jpg"
+private const val LATE_FETCH_WINDOW = 300L

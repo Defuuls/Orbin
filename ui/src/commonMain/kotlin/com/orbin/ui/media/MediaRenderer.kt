@@ -24,7 +24,7 @@ class MediaRenderer(
 val LocalMediaRenderer =
     staticCompositionLocalOf {
         MediaRenderer { _, _ ->
-            Box(Modifier.fillMaxSize().background(LocalScheme.current.raised))
+            Box(Modifier.fillMaxSize().background(LocalScheme.current.placeholder))
         }
     }
 

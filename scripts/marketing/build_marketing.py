@@ -2,11 +2,9 @@
 
 Usage: python3 scripts/marketing/build_marketing.py
 
-Dimensions come from the current docs/assets SVGs in the Orbin repo:
-  orbin-hero-screenshot.svg   1200 x 720  (HEAD / v242, commit 55bfc7d1)
-  orbin-thread-screenshot.svg 1200 x 760  (unchanged since added in 5881b978)
-
-Generated HTML is written to build/marketing/, which is gitignored.
+Writes build/marketing/orbin-hero-screenshot.png (1200 x 720) and
+build/marketing/orbin-thread-screenshot.png (1200 x 760). Copying either
+file over the approved PNGs in docs/assets/ is a manual, reviewed step.
 """
 import pathlib
 import shutil
@@ -16,10 +14,10 @@ from screens import feed_list, thread, image_viewer, phone
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-OUT = ROOT / "docs" / "assets"
 HTML_DIR = ROOT / "build" / "marketing"
 CSS = (HERE / "base.css").read_text()
 ICON = ROOT / "docs" / "assets" / "orbin-app-icon.png"
+CHROME_TIMEOUT_SECONDS = 60
 
 HERO_W, HERO_H = 1200, 720
 THREAD_W, THREAD_H = 1200, 760
@@ -34,20 +32,26 @@ def phone_only(inner, theme, platform):
 
 
 def render(html_path, png_path, w, h):
-    subprocess.run(
-        [
-            "google-chrome",
-            "--headless=new",
-            "--disable-gpu",
-            "--hide-scrollbars",
-            "--force-device-scale-factor=1",
-            f"--window-size={w},{h}",
-            f"--screenshot={png_path}",
-            f"file://{html_path}",
-        ],
-        check=True,
-        capture_output=True,
-    )
+    try:
+        subprocess.run(
+            [
+                "google-chrome",
+                "--headless=new",
+                "--disable-gpu",
+                "--hide-scrollbars",
+                "--force-device-scale-factor=1",
+                f"--window-size={w},{h}",
+                f"--screenshot={png_path}",
+                f"file://{html_path}",
+            ],
+            check=True,
+            capture_output=True,
+            timeout=CHROME_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise SystemExit(
+            f"Chrome timed out after {CHROME_TIMEOUT_SECONDS}s rendering {html_path} to {png_path}"
+        ) from error
 
 
 def write_page(name, w, h, extra_css, body_html):
@@ -58,9 +62,7 @@ def write_page(name, w, h, extra_css, body_html):
         f"{body_html}</html>"
     )
     HTML_DIR.mkdir(parents=True, exist_ok=True)
-    icon = HTML_DIR / "orbin-app-icon.png"
-    if not icon.exists():
-        shutil.copyfile(ICON, icon)
+    shutil.copyfile(ICON, HTML_DIR / "orbin-app-icon.png")
     path = HTML_DIR / f"{name}.html"
     path.write_text(html)
     return path
@@ -121,7 +123,7 @@ def build_hero():
         "</div></div></body>"
     )
     f = write_page("orbin-hero", HERO_W, HERO_H, HERO_CSS, body)
-    png = OUT / "orbin-hero-screenshot.png"
+    png = HTML_DIR / "orbin-hero-screenshot.png"
     render(f, png, HERO_W, HERO_H)
     print("rendered", png)
     return png
@@ -136,13 +138,12 @@ def build_thread():
         "</div></div></div></body>"
     )
     f = write_page("orbin-thread", THREAD_W, THREAD_H, THREAD_CSS, body)
-    png = OUT / "orbin-thread-screenshot.png"
+    png = HTML_DIR / "orbin-thread-screenshot.png"
     render(f, png, THREAD_W, THREAD_H)
     print("rendered", png)
     return png
 
 
 if __name__ == "__main__":
-    OUT.mkdir(parents=True, exist_ok=True)
     build_hero()
     build_thread()

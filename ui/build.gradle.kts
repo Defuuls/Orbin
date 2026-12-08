@@ -21,6 +21,7 @@ kotlin {
             implementation(libs.kotlinx.datetime)
             implementation(libs.cmp.resources)
             implementation(libs.coil.compose)
+            implementation(libs.cmp.navigationevent.compose)
         }
         androidMain.dependencies {
             implementation(project.dependencies.platform(libs.compose.bom))
