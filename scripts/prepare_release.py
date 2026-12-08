@@ -13,7 +13,8 @@ prepare  Apply the release edits to gradle.properties, CHANGELOG.md, README.md
          (current-release label and the one-line "What's new" highlight),
          and docs/wiki/Home.md. Idempotent: re-running on an
          already-prepared tree is a no-op rather than a second changelog section.
-verify   Assert the working tree already carries exactly what the manifest describes.
+verify   Assert the working tree already carries exactly what the manifest describes,
+         including the Violet marketing PNGs.
          Used after the release PR merges, before the signed build is dispatched.
 """
 
@@ -31,6 +32,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "release" / "next.toml"
 BASE_URL = "https://github.com/Defuuls/Orbin"
+# Static Violet marketing renders. The old hero SVG carried a release badge; these PNGs do not.
+MARKETING_IMAGES = (
+    "docs/assets/orbin-hero-screenshot.png",
+    "docs/assets/orbin-thread-screenshot.png",
+)
 CODENAMES_FILE = ROOT / "release" / "codenames.txt"
 # Codename eras (Japanese-name era ended at v128 — Rei):
 #   disease    v129–v135 (closed; shipped names kept in [disease])
@@ -421,6 +427,10 @@ def command_verify(release: Release, _sections: dict[str, list[str]]) -> int:
     home = _read("docs/wiki/Home.md")
     if f"**v{release.number} — {release.codename}**" not in home:
         problems.append("docs/wiki/Home.md current-release metadata is stale")
+
+    for image in MARKETING_IMAGES:
+        if not (ROOT / image).is_file():
+            problems.append(f"{image} is missing")
 
     if problems:
         raise ManifestError("; ".join(problems))

@@ -8,6 +8,8 @@ Privacy-focused, read-only **Android & iOS imageboard browser** built with Kotli
 
 **What's new in 242:** Native iOS/iPadOS video and WebM playback via Ktor + AVPlayer, cross-platform performance optimizations, dead code cleanup, and security/media hardening.
 
+![Orbin on a violet ground, with the app icon and phones showing Home, a thread, and the image viewer](docs/assets/orbin-hero-screenshot.png)
+
 ## Interfaces
 
 ### Android (Material 3 Expressive)
