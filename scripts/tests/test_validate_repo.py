@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import sys
 import tempfile
 import unittest
@@ -427,7 +428,76 @@ class ValidateRepoTest(unittest.TestCase):
 
     def test_repository_images_resolve(self) -> None:
         validate_repo.check_image_references()
+        validate_repo.check_marketing_hashes()
         self.assertEqual([], validate_repo.failures)
+
+    def test_reference_style_and_unquoted_src_resolve(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            assets = root / "docs" / "assets"
+            assets.mkdir(parents=True)
+            (assets / "Hero.png").write_bytes(b"png")
+            (root / "README.md").write_text("placeholder\n", encoding="utf-8")
+            reference = "![Hero][hero]\n\n[hero]: docs/assets/Hero.png\n"
+            self.assertEqual([], validate_repo.image_reference_errors("README.md", reference, root))
+            self.assertEqual(
+                [],
+                validate_repo.missing_shown_images("README.md", reference, ("docs/assets/Hero.png",)),
+            )
+            collapsed = "![Hero][]\n\n[Hero]: docs/assets/Hero.png\n"
+            self.assertEqual([], validate_repo.image_reference_errors("README.md", collapsed, root))
+            unquoted = "<img src=docs/assets/Hero.png width=1200 height=720 alt=Hero>\n"
+            self.assertEqual([], validate_repo.image_reference_errors("README.md", unquoted, root))
+            self.assertEqual(
+                [],
+                validate_repo.missing_shown_images("README.md", unquoted, ("docs/assets/Hero.png",)),
+            )
+
+    def test_deleting_the_readme_hero_or_site_images_fails(self) -> None:
+        readme = validate_repo.read("README.md")
+        without_hero = "\n".join(
+            line for line in readme.splitlines() if "orbin-hero-screenshot.png" not in line
+        )
+        self.assertEqual(
+            ["README.md does not show docs/assets/orbin-hero-screenshot.png"],
+            validate_repo.missing_shown_images(
+                "README.md", without_hero, validate_repo.REQUIRED_IMAGES["README.md"]
+            ),
+        )
+        prose = "See docs/assets/orbin-hero-screenshot.png in the notes.\n"
+        self.assertEqual(
+            ["README.md does not show docs/assets/orbin-hero-screenshot.png"],
+            validate_repo.missing_shown_images("README.md", prose, validate_repo.REQUIRED_IMAGES["README.md"]),
+        )
+
+        page = validate_repo.read("site/index.html")
+        without_images = "\n".join(line for line in page.splitlines() if "<img" not in line)
+        self.assertEqual(
+            [
+                "site/index.html does not show assets/orbin-hero-screenshot.png",
+                "site/index.html does not show assets/orbin-thread-screenshot.png",
+            ],
+            validate_repo.missing_shown_images(
+                "site/index.html", without_images, validate_repo.REQUIRED_IMAGES["site/index.html"]
+            ),
+        )
+
+    def test_marketing_hash_must_match_the_approved_bytes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            image = "docs/assets/orbin-hero-screenshot.png"
+            path = root / image
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"approved")
+            digest = hashlib.sha256(b"approved").hexdigest()
+            recorded = f"- `{image}` sha256 `{digest}`\n"
+            self.assertEqual([], validate_repo.marketing_hash_errors(recorded, root, (image,)))
+            wrong = recorded.replace(digest, "0" * 64)
+            self.assertIn("sha256 is", validate_repo.marketing_hash_errors(wrong, root, (image,))[0])
+            self.assertIn(
+                "does not record a sha256",
+                validate_repo.marketing_hash_errors("no hashes here\n", root, (image,))[0],
+            )
 
 
 if __name__ == "__main__":
