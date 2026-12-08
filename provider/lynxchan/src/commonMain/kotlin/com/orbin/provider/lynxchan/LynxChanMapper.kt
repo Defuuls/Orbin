@@ -4,7 +4,6 @@ import com.orbin.core.model.Board
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.CatalogThread
 import com.orbin.core.model.MediaAttachment
-import com.orbin.core.model.MediaType
 import com.orbin.core.model.Post
 import com.orbin.core.model.PostId
 import com.orbin.core.model.PosterInfo
@@ -12,8 +11,8 @@ import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.ThreadStats
-import com.orbin.provider.api.UriParts
 import com.orbin.provider.common.HtmlText
+import com.orbin.provider.common.MediaMapping
 import com.orbin.provider.lynxchan.api.LynxChanBoard
 import com.orbin.provider.lynxchan.api.LynxChanBoardsResponse
 import com.orbin.provider.lynxchan.api.LynxChanCatalogThread
@@ -30,9 +29,6 @@ import kotlin.time.Instant
  * engine-specific quirks live here, so the rest of the app stays engine-agnostic.
  */
 private val SAFE_BOARD_CODE = Regex("^[A-Za-z0-9_-]+$")
-private const val HEX_RADIX = 16
-private const val NIBBLE_BITS = 4
-private const val PERCENT_ESCAPE_LENGTH = 3
 
 class LynxChanMapper(
     private val site: LynxChanSite,
@@ -104,14 +100,14 @@ class LynxChanMapper(
     private fun catalogThumbAttachment(dto: LynxChanCatalogThread): MediaAttachment? {
         val thumb = dto.thumb.toSafeMediaLocation() ?: return null
         val mime = dto.mime.orEmpty()
-        val url = site.resolveMediaLocation(thumb)
+        val url = MediaMapping.resolveLocation(site.siteUrl, thumb)
         return MediaAttachment(
             id = thumb,
             // Catalog previews don't expose the original filename or a full-resolution source; the
             // thumbnail is the only URL available until the thread itself is opened.
-            originalFileName = sanitizeFileName(mediaFileName(thumb), "file"),
-            extension = mime.toExtension(),
-            type = mime.toMediaType(),
+            originalFileName = MediaMapping.cleanFileName(MediaMapping.fileNameOf(thumb), "file"),
+            extension = MediaMapping.extensionFromMime(mime),
+            type = MediaMapping.typeFromMime(mime),
             sourceUrl = url,
             thumbnailUrl = url,
         )
@@ -199,21 +195,24 @@ class LynxChanMapper(
     }
 
     private fun mapFile(file: LynxChanFile): MediaAttachment? {
-        val type = file.mime.toMediaType()
+        val type = MediaMapping.typeFromMime(file.mime)
         val source = file.path.toSafeMediaLocation() ?: return null
         val thumbnail = (file.thumb ?: file.path).toSafeMediaLocation() ?: source
         return MediaAttachment(
             id = source,
-            originalFileName = sanitizeFileName(file.originalName, mediaFileName(source).ifBlank { "file" }),
+            originalFileName =
+                MediaMapping.cleanFileName(
+                    file.originalName,
+                    MediaMapping.fileNameOf(source).ifBlank { "file" },
+                ),
             extension =
-                mediaFileName(source)
-                    .substringAfterLast(
-                        '.',
-                        missingDelimiterValue = "",
-                    ).ifBlank { file.mime.toExtension() },
+                MediaMapping
+                    .fileNameOf(source)
+                    .substringAfterLast('.', missingDelimiterValue = "")
+                    .ifBlank { MediaMapping.extensionFromMime(file.mime) },
             type = type,
-            sourceUrl = site.resolveMediaLocation(source),
-            thumbnailUrl = site.resolveMediaLocation(thumbnail),
+            sourceUrl = MediaMapping.resolveLocation(site.siteUrl, source),
+            thumbnailUrl = MediaMapping.resolveLocation(site.siteUrl, thumbnail),
             width = file.width,
             height = file.height,
             sizeBytes = file.size,
@@ -225,116 +224,5 @@ class LynxChanMapper(
 
     private fun String?.parseIsoOrZero(): Long = parseIsoOrNull() ?: 0L
 
-    private fun String.toMediaType(): MediaType =
-        when {
-            startsWith("image/gif") -> MediaType.ANIMATED_IMAGE
-            startsWith("image/") -> MediaType.IMAGE
-            startsWith("video/") -> MediaType.VIDEO
-            startsWith("audio/") -> MediaType.AUDIO
-            else -> MediaType.UNKNOWN
-        }
-
-    private fun String.toExtension(): String =
-        when (this) {
-            "image/jpeg" -> "jpg"
-            "image/png" -> "png"
-            "image/gif" -> "gif"
-            "image/webp" -> "webp"
-            "video/webm" -> "webm"
-            "video/mp4" -> "mp4"
-            "audio/mpeg" -> "mp3"
-            "audio/ogg" -> "ogg"
-            else -> substringAfter('/', missingDelimiterValue = "bin")
-        }
-
-    /**
-     * A media location may not carry control characters, whitespace, or a backslash: each of
-     * those either breaks URL resolution or is an escaping/traversal attempt.
-     */
-    private fun String.hasUnsafeCharacters(): Boolean = any { it.isISOControl() || it.isWhitespace() } || contains("\\")
-
-    /**
-     * LynxChan normally returns root-relative media paths, while some deployments/proxies return
-     * absolute media URLs. Accept absolute URLs only for the provider's own host or a CDN host
-     * explicitly allowlisted in [LynxChanSite], and reject traversal, protocol-relative URLs and
-     * non-HTTPS schemes.
-     */
-    private fun String?.toSafeMediaLocation(): String? {
-        val value = this?.trim().orEmpty()
-        if (value.isEmpty() || value.hasUnsafeCharacters()) return null
-        return if (value.startsWith('/')) {
-            val lower = value.lowercase()
-            val hasUnsafeRelative =
-                value.startsWith("//") ||
-                    value.contains('?') ||
-                    value.contains('#') ||
-                    lower.contains("%2f") ||
-                    lower.contains("%5c")
-            val decoded = if (hasUnsafeRelative) null else percentDecode(value)
-            val isSafePath = decoded != null && decoded.split('/').none { it == "." || it == ".." }
-            value.takeIf { isSafePath }
-        } else {
-            val uri = UriParts.parse(value)
-            val host = uri?.host
-            val decodedPath = uri?.path?.let(::percentDecode)
-            val hasTraversal = decodedPath == null || decodedPath.split('/').any { it == "." || it == ".." }
-            val isAllowedAbsoluteUrl =
-                !hasTraversal &&
-                    uri.scheme.equals("https", ignoreCase = true) &&
-                    host != null &&
-                    site.isAllowedMediaHost(host)
-            value.takeIf { isAllowedAbsoluteUrl }
-        }
-    }
-
-    private fun percentDecode(input: String): String? {
-        if ('%' !in input) return input
-        val out = StringBuilder(input.length)
-        var i = 0
-        var valid = true
-        while (i < input.length && valid) {
-            val ch = input[i]
-            if (ch == '%') {
-                val hi = input.getOrNull(i + 1)?.digitToIntOrNull(HEX_RADIX)
-                val lo = input.getOrNull(i + 2)?.digitToIntOrNull(HEX_RADIX)
-                if (hi == null || lo == null) {
-                    valid = false
-                } else {
-                    out.append(((hi shl NIBBLE_BITS) or lo).toChar())
-                    i += PERCENT_ESCAPE_LENGTH
-                }
-            } else {
-                out.append(ch)
-                i++
-            }
-        }
-        return out.toString().takeIf { valid }
-    }
-
-    private fun LynxChanSite.resolveMediaLocation(location: String): String =
-        if (location.startsWith("https://", ignoreCase = true)) {
-            location
-        } else {
-            siteUrl.trimEnd('/') + location
-        }
-
-    private fun mediaFileName(location: String): String =
-        UriParts.parse(location)?.path.orEmpty().substringAfterLast('/').ifBlank {
-            location.substringAfterLast('/')
-        }
-
-    private fun sanitizeFileName(
-        raw: String?,
-        fallback: String,
-    ): String {
-        val stripped =
-            raw
-                ?.replace('\\', '/')
-                ?.substringAfterLast('/')
-                ?.replace("..", "")
-                ?.filterNot { it.isISOControl() }
-                ?.trim()
-                ?.trimStart('.')
-        return stripped?.takeIf { it.isNotEmpty() } ?: fallback
-    }
+    private fun String?.toSafeMediaLocation(): String? = MediaMapping.safeLocation(this, site::isAllowedMediaHost)
 }
