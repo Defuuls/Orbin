@@ -15,10 +15,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The 16 dp EyeOff cover, cropped so the glyph can be checked in each theme. */
+/**
+ * The 16 dp EyeOff cover, cropped so the glyph can be checked in each theme.
+ * Recorded at 3x so the gaps between the pupil, the eye strokes, and the slash are visible.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "en-rUS-mdpi")
+@Config(sdk = [35], qualifiers = "en-rUS-xxhdpi")
 class SpoilerCoverScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
