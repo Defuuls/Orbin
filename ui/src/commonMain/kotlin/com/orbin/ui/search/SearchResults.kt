@@ -5,12 +5,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +26,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -170,19 +174,18 @@ private fun ResultThumb(
 private fun MetaLine(hit: SearchHit) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
-    Row(horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp)) {
-        BasicText(
+    ItemLine {
+        WholeItem(
             "/${hit.board}/",
-            style =
-                roles.meta.copy(
-                    color = scheme.accentText,
-                    fontWeight = FontWeight(OrbinMetrics.title.weight),
-                ),
+            roles.meta.copy(
+                color = scheme.accentText,
+                fontWeight = FontWeight(OrbinMetrics.title.weight),
+            ),
         )
         if (hit.time.isNotBlank()) {
-            BasicText(hit.time, style = roles.figures.copy(color = scheme.muted))
+            WholeItem(hit.time, roles.figures.copy(color = scheme.muted))
         } else if (hit.providerLabel.isNotBlank()) {
-            BasicText(hit.providerLabel, style = roles.meta.copy(color = scheme.muted))
+            WholeItem(hit.providerLabel, roles.meta.copy(color = scheme.muted))
         }
     }
 }
@@ -191,17 +194,17 @@ private fun MetaLine(hit: SearchHit) {
 private fun CountsLine(hit: SearchHit) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
-    Row(horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp)) {
+    ItemLine {
         hit.replies?.let { count ->
-            BasicText(
+            WholeItem(
                 pluralStringResource(Res.plurals.ui_replies, count, count),
-                style = roles.figures.copy(color = scheme.muted),
+                roles.figures.copy(color = scheme.muted),
             )
         }
         hit.files?.let { count ->
-            BasicText(
+            WholeItem(
                 pluralStringResource(Res.plurals.search_files, count, count),
-                style = roles.figures.copy(color = scheme.muted),
+                roles.figures.copy(color = scheme.muted),
             )
         }
         if (hit.replies == null && hit.snippet.isNotBlank()) {
@@ -213,16 +216,41 @@ private fun CountsLine(hit: SearchHit) {
             )
         }
         hit.freshCount?.let { count ->
-            BasicText(
+            WholeItem(
                 stringResource(Res.string.search_new_count, count),
-                style =
-                    roles.meta.copy(
-                        color = scheme.live,
-                        fontWeight = FontWeight(OrbinMetrics.header.weight),
-                    ),
+                roles.meta.copy(
+                    color = scheme.live,
+                    fontWeight = FontWeight(OrbinMetrics.header.weight),
+                ),
             )
         }
     }
+}
+
+/** Wraps between items. Each item is one unbreakable run, so "+4 new" stays together. */
+@Composable
+private fun ItemLine(content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+        verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun WholeItem(
+    text: String,
+    style: TextStyle,
+) {
+    BasicText(
+        text = text,
+        modifier = Modifier.wrapContentWidth(unbounded = true),
+        style = style,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+    )
 }
 
 @Composable

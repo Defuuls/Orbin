@@ -136,6 +136,13 @@ class SearchInteractionTest {
     fun aSpoilerCoverDoesNotRequestTheImage() {
         show(withHits())
         composeRule.onNodeWithTag(SearchTags.SPOILER).assertIsDisplayed()
+        val label =
+            composeRule
+                .onNodeWithTag(MediaTags.SPOILER, useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .config
+                .getOrNull(SemanticsProperties.ContentDescription)
+        assertEquals(listOf("Spoiler"), label)
         val requested =
             composeRule
                 .onAllNodes(hasTestTag(MediaTags.REQUEST) and hasAnyAncestor(hasTestTag(SearchTags.SPOILER)))

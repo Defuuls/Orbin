@@ -41,7 +41,7 @@
     <string name="search_history_empty_body">Searches you run show up here when search history is on.</string>
     <string name="search_saved_empty_title">No saved searches</string>
     <string name="search_saved_empty_body">Save a search to run it again.</string>
-    <string name="search_new_count">+%1$d new</string>
+    <string name="search_new_count">+%1$d&#160;new</string>
     <string name="search_web_blocked_title">Web search is off</string>
     <string name="search_web_blocked_body">Strict encrypted DNS is on, so search stays inside the boards you follow. The web search would use the device's own resolver.</string>
     <string name="search_open_result">%1$s, /%2$s/</string>
