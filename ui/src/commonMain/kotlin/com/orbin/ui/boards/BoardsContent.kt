@@ -107,7 +107,10 @@ private fun MarkedEmpty(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        StateIcon(icon)
+        StateIcon(
+            icon,
+            Modifier.padding(start = OrbinMetrics.SECTION.dp, top = OrbinMetrics.SECTION.dp),
+        )
         EmptyState(title, body)
     }
 }

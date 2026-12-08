@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -173,12 +172,12 @@ private fun BoardMeta(row: BoardRow) {
     val roles = LocalTextRoles.current
     val scheme = LocalScheme.current
     if (row.board.isNsfw) {
-        FlowRow(
+        Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
-            verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            BoardTitle(row, Modifier)
+            BoardTitle(row, Modifier.weight(1f))
             BasicText(
                 text = stringResource(Res.string.boards_nsfw),
                 style = roles.meta.copy(color = scheme.muted),

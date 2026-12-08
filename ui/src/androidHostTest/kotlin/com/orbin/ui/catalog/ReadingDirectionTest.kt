@@ -155,6 +155,7 @@ class ReadingDirectionTest {
         assertUserText("חיפוש")
         assertEdge("Technology", BoardTags.column("fourchan", "g"), start = true)
         assertEdge("דיון", BoardTags.column("fourchan", "b"), start = false)
+        assertEdge("ערוץ", BoardTags.column("fourchan", "s"), start = false)
     }
 
     @Test
@@ -296,6 +297,7 @@ private fun rtlBoards() =
                         listOf(
                             board("g", "Technology"),
                             board("b", "דיון >>15 https://example.com/orbin"),
+                            board("s", "ערוץ Random", nsfw = true),
                         ),
                 ),
             ),
@@ -308,11 +310,12 @@ private const val FIXTURE_STAMP = "14:30 8 Dec 2026"
 private fun board(
     code: String,
     title: String,
+    nsfw: Boolean = false,
 ) = BoardRow(
     providerId = ProviderId("fourchan"),
     siteName = "4chan",
     baseUrl = "https://boards.4chan.org",
-    board = Board(BoardId(code), title),
+    board = Board(BoardId(code), title, isNsfw = nsfw),
     favorite = false,
     followed = false,
 )

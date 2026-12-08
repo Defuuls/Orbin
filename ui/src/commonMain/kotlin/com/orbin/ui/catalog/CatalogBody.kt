@@ -75,7 +75,10 @@ fun CatalogGrid(
         val title =
             if (noMatch) stringResource(Res.string.catalog_no_match) else stringResource(Res.string.catalog_empty_body)
         Column(modifier.fillMaxWidth()) {
-            StateIcon(if (noMatch) OrbinIcons.Search else OrbinIcons.Boards)
+            StateIcon(
+                if (noMatch) OrbinIcons.Search else OrbinIcons.Boards,
+                Modifier.padding(start = OrbinMetrics.SECTION.dp, top = OrbinMetrics.SECTION.dp),
+            )
             EmptyState(title, stringResource(Res.string.catalog_search))
         }
         return

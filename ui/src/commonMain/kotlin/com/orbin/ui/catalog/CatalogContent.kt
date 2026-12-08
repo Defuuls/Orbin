@@ -154,7 +154,10 @@ private fun ScreenEmpty(
     body: String,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        StateIcon(OrbinIcons.Boards)
+        StateIcon(
+            OrbinIcons.Boards,
+            Modifier.padding(start = OrbinMetrics.SECTION.dp, top = OrbinMetrics.SECTION.dp),
+        )
         EmptyState(title, body)
     }
 }
