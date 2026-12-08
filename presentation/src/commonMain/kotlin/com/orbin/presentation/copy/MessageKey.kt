@@ -28,6 +28,14 @@ enum class MessageKey(
     ERROR_UNRECOGNIZED_LINK_TITLE("error_unrecognized_link_title"),
     ERROR_UNRECOGNIZED_LINK_DETAIL("error_unrecognized_link_detail"),
     EMPTY_NO_SITES("empty_no_sites"),
+    SEARCH_IDLE_TITLE("search_idle_title"),
+    SEARCH_IDLE_BODY("search_idle_body"),
+    SEARCH_FOLLOW_TITLE("search_follow_title"),
+    SEARCH_FOLLOW_BODY("search_follow_body"),
+    SEARCH_NO_MATCHES_TITLE("search_no_matches_title"),
+    SEARCH_NO_MATCHES_BODY("search_no_matches_body"),
+    SEARCH_WEB_BLOCKED_TITLE("search_web_blocked_title"),
+    SEARCH_WEB_BLOCKED_BODY("search_web_blocked_body"),
     ;
 
     fun text(): String = MessageCatalog.text(id)

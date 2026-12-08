@@ -22,6 +22,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.orbin.app.LocalOrbinSnackbarHostState
 import com.orbin.app.R
+import com.orbin.app.search.LocalSearchBindings
+import com.orbin.app.search.SearchRoute
 import com.orbin.core.model.ThreadPresentation
 import com.orbin.feature.board.NextBoardScreen
 import com.orbin.feature.downloads.DownloadsScreen
@@ -36,6 +38,7 @@ import com.orbin.feature.search.NextSearchScreen
 import com.orbin.feature.settings.NextSettingsScreen
 import com.orbin.feature.settings.sites.SitesScreen
 import com.orbin.feature.thread.NextThreadScreen
+import com.orbin.presentation.flags.DestinationFlags
 import com.orbin.uinext.components.LibrarySection
 import com.orbin.uinext.components.LocalOrbinNavigationAtSide
 import com.orbin.uinext.components.NextDestination
@@ -221,16 +224,29 @@ fun OrbinNavHost(
                     onBack = { navController.navigateUp() },
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
-                        NextSearchScreen(
-                            onOpenThread = sourceOpenThread,
-                            onBack = null,
-                            onOpenPost = { provider, board, thread, post, title ->
-                                backStackEntry.savedStateHandle[INITIAL_THREAD_POST_OWNER_KEY] =
-                                    "$provider/$board/$thread"
-                                backStackEntry.savedStateHandle[INITIAL_THREAD_POST_ID_KEY] = post
-                                sourceOpenThread(provider, board, thread, title)
-                            },
-                        )
+                        if (DestinationFlags.SEARCH) {
+                            SearchRoute(
+                                bindings = LocalSearchBindings.current,
+                                onOpenThread = sourceOpenThread,
+                                onOpenPost = { provider, board, thread, post, title ->
+                                    backStackEntry.savedStateHandle[INITIAL_THREAD_POST_OWNER_KEY] =
+                                        "$provider/$board/$thread"
+                                    backStackEntry.savedStateHandle[INITIAL_THREAD_POST_ID_KEY] = post
+                                    sourceOpenThread(provider, board, thread, title)
+                                },
+                            )
+                        } else {
+                            NextSearchScreen(
+                                onOpenThread = sourceOpenThread,
+                                onBack = null,
+                                onOpenPost = { provider, board, thread, post, title ->
+                                    backStackEntry.savedStateHandle[INITIAL_THREAD_POST_OWNER_KEY] =
+                                        "$provider/$board/$thread"
+                                    backStackEntry.savedStateHandle[INITIAL_THREAD_POST_ID_KEY] = post
+                                    sourceOpenThread(provider, board, thread, title)
+                                },
+                            )
+                        }
                     }
                 }
             }

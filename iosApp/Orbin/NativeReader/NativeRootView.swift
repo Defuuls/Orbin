@@ -635,7 +635,16 @@ struct NativeRootView: View {
         }
     }
 
+    @ViewBuilder
     private func searchView(selectedThreadId: Binding<String?>?) -> some View {
+        if SearchDestinationKt.searchDestinationEnabled() {
+            SharedSearchHost(commentTheme: commentTheme)
+        } else {
+            legacySearchView(selectedThreadId: selectedThreadId)
+        }
+    }
+
+    private func legacySearchView(selectedThreadId: Binding<String?>?) -> some View {
         List(cachedSearchMatches) { post in
             if let selected = selectedThreadId {
                 Button {

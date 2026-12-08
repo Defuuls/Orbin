@@ -1,5 +1,5 @@
 plugins {
-    alias(libs.plugins.orbin.kmp.android)
+    alias(libs.plugins.orbin.kmp.compose)
     alias(libs.plugins.kotlin.serialization)
 }
 
@@ -41,6 +41,8 @@ kotlin {
             implementation(libs.kotlinx.immutable)
         }
         iosMain.dependencies {
+            implementation(project(":ui"))
+            implementation(project(":presentation"))
             implementation(libs.ktor.client.darwin)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.room.runtime)
