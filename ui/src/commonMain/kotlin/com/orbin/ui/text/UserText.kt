@@ -55,3 +55,24 @@ fun AnnotatedString.Builder.appendLtrIsolated(text: String) {
     append(text)
     append(POP_ISOLATE)
 }
+
+private val embeddedLtr = Regex("""https?://\S+|>>\d+""")
+
+/**
+ * Isolate each URL and each >>N quote link inside user text.
+ * The surrounding sentence stays as written. Each match is wrapped with [isolateLtr].
+ */
+fun String.isolateEmbeds(): String {
+    val source = this
+    return buildString {
+        var cursor = 0
+        for (match in embeddedLtr.findAll(source)) {
+            if (match.range.first > cursor) {
+                append(source.substring(cursor, match.range.first))
+            }
+            append(match.value.isolateLtr())
+            cursor = match.range.last + 1
+        }
+        if (cursor < source.length) append(source.substring(cursor))
+    }
+}
