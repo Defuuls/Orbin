@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.lifecycle.ViewModel
 import com.orbin.core.common.dispatchers.Dispatcher
 import com.orbin.core.common.dispatchers.OrbinDispatcher
 import com.orbin.data.database.OrbinDatabase
@@ -17,6 +18,7 @@ import com.orbin.domain.repository.BoardRepository
 import com.orbin.domain.repository.BookmarkRepository
 import com.orbin.domain.repository.CatalogRepository
 import com.orbin.domain.repository.ClipRepository
+import com.orbin.domain.repository.DownloadRepository
 import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.MediaLibraryRepository
 import com.orbin.domain.repository.SavedThreadRepository
@@ -42,12 +44,14 @@ import dagger.Provides
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.ElementsIntoSet
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.serialization.json.Json
+import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
@@ -199,6 +203,22 @@ internal fun rememberThreadHostBindings(): ThreadHostBindings {
         )
     }
 }
+
+/** Repositories the Library model reads. The Android host builds the model; the model does not. */
+@HiltViewModel
+class LibraryBindings
+    @Inject
+    constructor(
+        val bookmarks: BookmarkRepository,
+        val history: HistoryRepository,
+        val settings: SettingsRepository,
+        val memory: ThreadMemoryRepository,
+        val boards: BoardRepository,
+        val sites: ProviderRegistry,
+        val media: MediaLibraryRepository,
+        val downloads: DownloadRepository,
+        val statuses: BookmarkStatusRefresher,
+    ) : ViewModel()
 
 @dagger.hilt.EntryPoint
 @dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)

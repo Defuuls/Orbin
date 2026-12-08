@@ -157,6 +157,7 @@ struct NativeRootView: View {
     @State private var hiddenThreadSet: Set<String> = []
     @State private var sortOrder: NativeSortOrder = .recent
     @State private var librarySection: NativeLibrarySection = .watched
+    @State private var openedLibraryThread: NativeFeedPost?
     @AppStorage("orbin.native.textSize") private var textSize: String = "Normal"
     @State private var themeModeName: String = "SYSTEM"
     @State private var accentThemeName: String = "ORBIN"
@@ -556,7 +557,73 @@ struct NativeRootView: View {
         .navigationTitle("Boards")
     }
 
+    private struct LibraryComposeHost: UIViewControllerRepresentable {
+        let section: String
+        let onOpenThread: (String, String, KotlinLong, String) -> Void
+
+        func makeUIViewController(context: Context) -> UIViewController {
+            LibraryHostKt.makeLibraryController(
+                section: section,
+                onOpenThread: onOpenThread,
+                onOpenFile: { _ in }
+            )
+        }
+
+        func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+    }
+
+    @ViewBuilder
     private func libraryView(selectedThreadId: Binding<String?>?) -> some View {
+        if LibraryFlagsKt.libraryScreenEnabled() {
+            sharedLibrary(selectedThreadId: selectedThreadId)
+        } else {
+            legacyLibrary(selectedThreadId: selectedThreadId)
+        }
+    }
+
+    /// The shared Library screen. Shown only while the per-destination flag is on.
+    private func sharedLibrary(selectedThreadId: Binding<String?>?) -> some View {
+        LibraryComposeHost(section: librarySection.rawValue) { provider, board, thread, title in
+            let threadId = thread.int64Value
+            if let selected = selectedThreadId {
+                selected.wrappedValue = "\(provider)/\(board)/\(threadId)"
+            }
+            openedLibraryThread = NativeFeedPost(
+                id: "\(provider)/\(board)/\(threadId)",
+                providerId: provider,
+                boardCode: board,
+                threadId: threadId,
+                siteLabel: "",
+                title: title,
+                excerpt: "",
+                timeLabel: "",
+                replyCount: 0,
+                fileCount: 0,
+                thumbnailUrl: nil,
+                webUrl: nil
+            )
+        }
+        .navigationDestination(
+            isPresented: Binding(
+                get: { openedLibraryThread != nil && selectedThreadId == nil },
+                set: { if !$0 { openedLibraryThread = nil } }
+            )
+        ) {
+            if let post = openedLibraryThread {
+                NativeThreadView(
+                    providerId: post.providerId,
+                    boardCode: post.boardCode,
+                    threadId: post.threadId,
+                    threadTitle: post.title,
+                    webUrl: post.webUrl,
+                    commentTheme: commentTheme
+                )
+            }
+        }
+        .navigationTitle("Library")
+    }
+
+    private func legacyLibrary(selectedThreadId: Binding<String?>?) -> some View {
         VStack(spacing: 0) {
             Picker("Section", selection: $librarySection) {
                 ForEach(NativeLibrarySection.allCases) { section in

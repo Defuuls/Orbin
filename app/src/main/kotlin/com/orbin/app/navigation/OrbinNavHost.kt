@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -20,6 +21,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -28,6 +30,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.orbin.app.LocalOrbinSnackbarHostState
 import com.orbin.app.R
+import com.orbin.app.di.LibraryBindings
 import com.orbin.app.di.ScreenGraphPoint
 import com.orbin.app.redesign.BoardListRoute
 import com.orbin.app.redesign.CatalogRoute
@@ -52,6 +55,8 @@ import com.orbin.feature.settings.sites.SitesScreen
 import com.orbin.feature.thread.NextThreadScreen
 import com.orbin.graph.SharedGraph
 import com.orbin.presentation.flags.ScreenFlags
+import com.orbin.presentation.library.LibraryTab
+import com.orbin.presentation.library.LibraryViewModel
 import com.orbin.provider.api.ProviderRegistry
 import com.orbin.ui.onboarding.FirstRunBound
 import com.orbin.uinext.components.LibrarySection
@@ -513,13 +518,21 @@ fun OrbinNavHost(
                 destination = NextDestination.SAVED,
                 onDestination = onDestination,
             ) { sourceOpenThread ->
-                ThreadCollectionsDestination(
-                    kind = CollectionKind.SAVED,
-                    title = stringResource(R.string.nav_saved),
-                    onOpenThread = sourceOpenThread,
-                    onSettings = { navController.navigate(Route.Settings) },
-                    onDestination = onDestination,
-                )
+                if (ScreenFlags.LIBRARY) {
+                    LibraryRoute(
+                        tab = LibraryTab.SAVED,
+                        onOpenThread = sourceOpenThread,
+                        bottomBar = { libraryBottomBar(NextDestination.LIBRARY, openPrimary) },
+                    )
+                } else {
+                    ThreadCollectionsDestination(
+                        kind = CollectionKind.SAVED,
+                        title = stringResource(R.string.nav_saved),
+                        onOpenThread = sourceOpenThread,
+                        onSettings = { navController.navigate(Route.Settings) },
+                        onDestination = onDestination,
+                    )
+                }
             }
         }
         composable<Route.History> { backStackEntry ->
@@ -530,12 +543,20 @@ fun OrbinNavHost(
                 title = stringResource(R.string.nav_history),
                 destination = null,
             ) { sourceOpenThread ->
-                ThreadCollectionsDestination(
-                    kind = CollectionKind.HISTORY,
-                    title = stringResource(R.string.nav_history),
-                    onOpenThread = sourceOpenThread,
-                    onBack = { navController.navigateUp() },
-                )
+                if (ScreenFlags.LIBRARY) {
+                    LibraryRoute(
+                        tab = LibraryTab.HISTORY,
+                        onOpenThread = sourceOpenThread,
+                        onBack = { navController.navigateUp() },
+                    )
+                } else {
+                    ThreadCollectionsDestination(
+                        kind = CollectionKind.HISTORY,
+                        title = stringResource(R.string.nav_history),
+                        onOpenThread = sourceOpenThread,
+                        onBack = { navController.navigateUp() },
+                    )
+                }
             }
         }
         composable<Route.Watched> { backStackEntry ->
@@ -547,20 +568,38 @@ fun OrbinNavHost(
                 destination = NextDestination.WATCHED,
                 onDestination = onDestination,
             ) { sourceOpenThread ->
-                ThreadCollectionsDestination(
-                    kind = CollectionKind.WATCHED,
-                    title = stringResource(R.string.nav_watched),
-                    onOpenThread = sourceOpenThread,
-                    onSettings = { navController.navigate(Route.Settings) },
-                    onDestination = onDestination,
-                )
+                if (ScreenFlags.LIBRARY) {
+                    LibraryRoute(
+                        tab = LibraryTab.WATCHED,
+                        onOpenThread = sourceOpenThread,
+                        bottomBar = { libraryBottomBar(NextDestination.LIBRARY, openPrimary) },
+                    )
+                } else {
+                    ThreadCollectionsDestination(
+                        kind = CollectionKind.WATCHED,
+                        title = stringResource(R.string.nav_watched),
+                        onOpenThread = sourceOpenThread,
+                        onSettings = { navController.navigate(Route.Settings) },
+                        onDestination = onDestination,
+                    )
+                }
             }
         }
         composable<Route.Downloads> {
-            DownloadsScreen(
-                onBack = null,
-                bottomBar = null,
-            )
+            if (ScreenFlags.LIBRARY) {
+                LibraryRoute(
+                    tab = LibraryTab.DOWNLOADS,
+                    onOpenThread = { provider, board, thread, title ->
+                        navController.navigate(Route.Thread(provider, board, thread, title))
+                    },
+                    bottomBar = { libraryBottomBar(NextDestination.LIBRARY, openPrimary) },
+                )
+            } else {
+                DownloadsScreen(
+                    onBack = null,
+                    bottomBar = null,
+                )
+            }
         }
 
         composable<Route.Settings> {
@@ -676,6 +715,37 @@ private fun primaryDownloadBadge(): Int {
     val model: FeedDownloadBadgeViewModel = hiltViewModel()
     val count by model.activeCount.collectAsStateWithLifecycle()
     return count
+}
+
+@Composable
+private fun LibraryRoute(
+    tab: LibraryTab,
+    onOpenThread: OpenSourceThread,
+    onBack: (() -> Unit)? = null,
+    bottomBar: (@Composable () -> Unit)? = null,
+) {
+    val bindings = hiltViewModel<LibraryBindings>()
+    val owner = checkNotNull(LocalViewModelStoreOwner.current)
+    val viewModel =
+        remember(owner, tab) {
+            ViewModelProvider.create(owner, libraryViewModelFactory(bindings, tab))[LibraryViewModel::class]
+        }
+    LibraryDestination(
+        viewModel = viewModel,
+        onOpenThread = onOpenThread,
+        onBack = onBack,
+        bottomBar = bottomBar,
+    )
+}
+
+@Composable
+private fun libraryBottomBar(
+    selected: NextDestination,
+    onSelect: (NextDestination) -> Unit,
+) {
+    if (!LocalOrbinNavigationAtSide.current) {
+        PrimaryBottomBar(selected, onSelect)
+    }
 }
 
 @Composable

@@ -175,6 +175,8 @@ internal object AppGraph {
         ThreadPages(shared.threadArchive, threadsDir)
     }
     val downloadDao = database.downloadDao()
+    val settings = shared.settings
+    val boards = shared.boards
 
     /**
      * The sites right now, read from the shared registry on each use so a site the reader adds or
