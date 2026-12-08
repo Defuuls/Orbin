@@ -663,16 +663,43 @@ _STRING_ESCAPES = {
 }
 
 
+def _raw_string_bounds(text: str, index: int) -> tuple[int, int] | None:
+    """`(content_end, span_end)` of a raw string opened at `index`.
+
+    Kotlin closes a raw string at the last three quotes of a run, so quotes before those
+    three belong to the value. `\"\"\"x\"\"\"\"` is the value `x\"` and consumes every quote.
+    None when the string is never closed.
+    """
+    length = len(text)
+    end = text.find('"""', index + 3)
+    if end == -1:
+        return None
+    run_end = end + 3
+    while run_end < length and text[run_end] == '"':
+        run_end += 1
+    return run_end - 3, run_end
+
+
 def _consume_quoted(text: str, index: int) -> int:
-    """Index just past a quote that opens at `index`. Unclosed quotes run to the end of the text."""
+    """Index just past a quote that opens at `index`.
+
+    A raw string consumes its closing run through the last quote. An ordinary string or
+    character literal stops at the closing quote or at a newline, because Kotlin does not
+    let either span lines.
+    """
     length = len(text)
     if text.startswith('"""', index):
-        end = text.find('"""', index + 3)
-        return length if end == -1 else end + 3
+        bounds = _raw_string_bounds(text, index)
+        return length if bounds is None else bounds[1]
     quote = text[index]
     end = index + 1
     while end < length:
+        if text[end] == "\n":
+            return end
         if text[end] == "\\":
+            if end + 1 >= length or text[end + 1] == "\n":
+                newline = text.find("\n", end)
+                return length if newline == -1 else newline
             end += 2
             continue
         if text[end] == quote:
@@ -700,11 +727,12 @@ def _consume_block_comment(text: str, index: int) -> int:
 
 
 def _kotlin_non_code_spans(text: str) -> list[tuple[str, int, int]]:
-    """`(kind, start, end)` of comments, strings, raw strings, and character literals.
+    """`(kind, start, end)` of comments, strings, raw strings, character literals, and backtick identifiers.
 
-    Kind is `line`, `block`, `string`, `raw`, or `char`. Spans do not cover code, and a
-    marker inside a string is not a comment. Block comments nest, and a triple-quoted
-    literal is one raw string rather than three ordinary quotes.
+    Kind is `line`, `block`, `string`, `raw`, `char`, or `ident`. Spans do not cover code, and a
+    marker inside a string or a backtick identifier is not a comment or another string. Block
+    comments nest. A raw string ends on the last three quotes of its closing run, and an
+    unclosed backtick identifier stops at the next newline so it cannot hide the following line.
     """
     spans: list[tuple[str, int, int]] = []
     index = 0
@@ -727,6 +755,14 @@ def _kotlin_non_code_spans(text: str) -> list[tuple[str, int, int]]:
         elif text.startswith("/*", index):
             end = _consume_block_comment(text, index)
             kind = "block"
+        elif text[index] == "`":
+            end = text.find("`", index + 1)
+            if end == -1:
+                newline = text.find("\n", index)
+                end = length if newline == -1 else newline
+            else:
+                end += 1
+            kind = "ident"
         else:
             index += 1
             continue
@@ -875,16 +911,19 @@ def _read_string_literal(text: str, index: int) -> tuple[str, int] | None:
 
     Ordinary and triple-quoted strings are both accepted. A `$name` or `${...}` template is
     rejected. Escape sequences in an ordinary string, including `\\uXXXX`, are decoded.
-    A raw string keeps its text, because Kotlin does not decode escapes there.
+    A raw string keeps its text, because Kotlin does not decode escapes there, and quotes
+    past the closing three stay in the value. An ordinary string that hits a newline is
+    not a literal.
     """
     if text.startswith('"""', index):
-        end = text.find('"""', index + 3)
-        if end == -1:
+        bounds = _raw_string_bounds(text, index)
+        if bounds is None:
             return None
-        content = text[index + 3 : end]
+        content_end, span_end = bounds
+        content = text[index + 3 : content_end]
         if _has_interpolation(content):
             return None
-        return content, end + 3
+        return content, span_end
     if index >= len(text) or text[index] != '"':
         return None
     chars: list[str] = []
@@ -892,7 +931,11 @@ def _read_string_literal(text: str, index: int) -> tuple[str, int] | None:
     length = len(text)
     while cursor < length:
         char = text[cursor]
+        if char == "\n":
+            return None
         if char == "\\":
+            if cursor + 1 >= length or text[cursor + 1] == "\n":
+                return None
             decoded = _decode_escape(text, cursor)
             if decoded is None:
                 return None

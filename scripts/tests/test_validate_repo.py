@@ -430,6 +430,26 @@ class ValidateRepoTest(unittest.TestCase):
                 self.check_mirror_fixture(case)
                 self.assertEqual([self.FIXTURE_MIRROR_ORDER_FAILURE], validate_repo.failures)
 
+    def test_maven_mirror_sees_a_portal_after_quote_runs_and_backtick_identifiers(self) -> None:
+        # A raw string consumes every quote in its closing run, and an ordinary string or
+        # character literal stops at a newline. A backtick identifier is not a string, so a
+        # quote inside it cannot hide a portal placed before the mirror.
+        for case in ("G08", "G09", "G10", "G11", "G12"):
+            with self.subTest(case=case):
+                validate_repo.failures.clear()
+                self.check_mirror_fixture(case)
+                self.assertEqual([self.FIXTURE_MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_accepts_a_raw_include_whose_closing_run_has_extra_quotes(self) -> None:
+        # """org.example"""" is the literal org.example" (the quote before the closing three).
+        # It is still one specific group, so the exclusive portal may precede the mirror.
+        filter_body = "                includeGroup(" + '"""' + "org.example" + '"' * 4 + ")\n"
+        settings = self.settings_with_exclusive_portal(filter_body)
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+
+        self.assertEqual([], validate_repo.failures)
+
     def test_kotlin_boolean_direct_return_must_not_use_bool_value(self) -> None:
         validate_repo.check_kotlin_boolean_bool_value(
             {
