@@ -299,9 +299,6 @@ private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.columnOf(samp
         useUnmergedTree = true,
     ).getUnclippedBoundsInRoot()
 
-private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.boundsOf(sample: String) =
-    onNodeWithText(sample, substring = true, useUnmergedTree = true).getUnclippedBoundsInRoot()
-
 private fun results(): ScreenState<SearchContent> {
     val rows =
         listOf(
