@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
@@ -22,6 +23,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.feed.FeedIntent
 import com.orbin.presentation.feed.FeedLayout
@@ -226,27 +230,35 @@ class FeedInteractionTest {
     @Test
     fun contentUsesContentDirectionAndIsolatesEmbeds() {
         showRtlContent()
-        val latin =
-            composeRule
-                .onNodeWithText(
-                    "Latin title",
-                    substring = true,
-                    useUnmergedTree = true,
-                ).fetchSemanticsNode()
-        val arabic = composeRule.onNodeWithText("موضوع", substring = true, useUnmergedTree = true).fetchSemanticsNode()
-        val hebrew = composeRule.onNodeWithText("דיון", substring = true, useUnmergedTree = true).fetchSemanticsNode()
-        listOf(latin, arabic, hebrew).forEach { node ->
-            assertEquals(true, node.config[FeedUsesContentDirection])
+        val latin = textLayout("Latin title")
+        val arabic = textLayout("موضوع")
+        val hebrew = textLayout("דיון")
+        listOf(latin, arabic, hebrew).forEach { layout ->
+            assertTrue(layout.layoutInput.style.textDirection == TextDirection.Content)
         }
-        assertEquals(false, latin.config[FeedParagraphRtl])
-        assertEquals(true, arabic.config[FeedParagraphRtl])
-        assertEquals(true, hebrew.config[FeedParagraphRtl])
-        val hebrewText = textOf(hebrew)
+        val latinBounds =
+            composeRule
+                .onNodeWithText("Latin title", substring = true, useUnmergedTree = true)
+                .getBoundsInRoot()
+        val latinInkLeft = latinBounds.left + with(composeRule.density) { latin.getLineLeft(0).toDp() }
+        val latinInkRight = latinBounds.left + with(composeRule.density) { latin.getLineRight(0).toDp() }
+        assertNear(latinInkLeft, OrbinMetrics.SCREEN.dp, "Latin line left")
+        assert(latinInkRight > latinInkLeft) { "Latin line right was $latinInkRight" }
+        for (line in 0 until arabic.lineCount) {
+            assertNearPx(arabic.getLineRight(line), arabic.size.width.toFloat(), "Arabic line $line right")
+            assert(arabic.getLineLeft(line) < arabic.getLineRight(line)) {
+                "Arabic line $line left was ${arabic.getLineLeft(line)}"
+            }
+        }
+        for (line in 0 until hebrew.lineCount) {
+            assertNearPx(hebrew.getLineRight(line), hebrew.size.width.toFloat(), "Hebrew line $line right")
+        }
+        val hebrewText = hebrew.layoutInput.text.text
         assertTrue(hebrewText.contains("\u2066https://example.com/orbin\u2069"))
         assertTrue(hebrewText.contains("\u2066>>42\u2069"))
         assertFalse(hebrewText.startsWith("\u2066"))
-        val home = composeRule.onNodeWithText("Home", useUnmergedTree = true).fetchSemanticsNode()
-        assertFalse(home.config.contains(FeedUsesContentDirection))
+        val home = textLayout("Home")
+        assertTrue(home.layoutInput.style.textDirection != TextDirection.Content)
     }
 
     @Test
@@ -369,6 +381,14 @@ class FeedInteractionTest {
         }
     }
 
+    private fun textLayout(sample: String): TextLayoutResult {
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule
+            .onNodeWithText(sample, substring = true, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        return layouts.single()
+    }
+
     private fun assertMetaPiecesAreWhole() {
         listOf(FeedTags.BOARD, FeedTags.REPLIES, FeedTags.AGE).forEach { tag ->
             assertSingleLine(tag)
@@ -385,11 +405,14 @@ class FeedInteractionTest {
 
     private fun assertSingleLine(tag: String) {
         val nodes = composeRule.onAllNodesWithTag(tag, useUnmergedTree = true)
-        assert(nodes.fetchSemanticsNodes().isNotEmpty()) { "$tag missing" }
-        nodes.fetchSemanticsNodes().forEach { node ->
-            val lines = node.config[FeedLineCount]
-            assertEquals(1, lines, "$tag wrapped onto $lines lines")
-            assertEquals(false, node.config[FeedDidOverflowWidth], "$tag is wider than its slot")
+        val count = nodes.fetchSemanticsNodes().size
+        assert(count > 0) { "$tag missing" }
+        for (index in 0 until count) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            nodes[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assert(layout.lineCount == 1) { "$tag wrapped onto ${layout.lineCount} lines" }
+            assert(!layout.didOverflowWidth) { "$tag is wider than its slot" }
         }
     }
 }
@@ -423,6 +446,14 @@ private fun assertTextInk(pixels: PixelMap) {
     }
     assert(light > 8) { "icon was not color.text" }
     assertEquals(0, violet, "icon used accent.mark")
+}
+
+private fun assertNearPx(
+    actual: Float,
+    expected: Float,
+    what: String,
+) {
+    assert(kotlin.math.abs(actual - expected) <= 1f) { "$what was $actual, expected $expected" }
 }
 
 private fun assertNear(

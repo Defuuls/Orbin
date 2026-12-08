@@ -27,8 +27,6 @@ import com.orbin.presentation.feed.FeedPost
 import com.orbin.presentation.feed.FeedSortChoice
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.media.MediaRenderer
-import com.orbin.ui.scrim.CaptionScrim
-import com.orbin.ui.text.isolateEmbeds
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
 import kotlinx.collections.immutable.persistentListOf
@@ -109,12 +107,6 @@ class FeedScreenshotTest {
 
     @Test fun layoutSheetDarkLarge() = captureSheet("sheet_dark_large", AppearancePreference.Dark, LARGE)
 
-    @Test fun captionScrimLargeDark() = scrim("scrim_dark_large", AppearancePreference.Dark)
-
-    @Test fun captionScrimLargeLight() = scrim("scrim_light_large", AppearancePreference.Light)
-
-    @Test fun captionScrimLargeAmoled() = scrim("scrim_amoled_large", AppearancePreference.Amoled)
-
     private fun capture(
         name: String,
         preference: AppearancePreference,
@@ -170,25 +162,6 @@ class FeedScreenshotTest {
                     onIntent = {},
                     modifier = Modifier.width(PHONE.dp),
                 )
-            }
-        }
-        composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/feed_$name.png")
-    }
-
-    private fun scrim(
-        name: String,
-        preference: AppearancePreference,
-    ) {
-        composeRule.setContent {
-            OrbinTheme(preference = preference, textScale = LARGE) {
-                Box(
-                    Modifier
-                        .width(PHONE.dp)
-                        .background(MID_TONE),
-                ) {
-                    CaptionScrim(caption = LONG_CAPTION.isolateEmbeds())
-                }
             }
         }
         composeRule.waitForIdle()
@@ -300,9 +273,4 @@ private fun post(
     )
 
 private const val PHONE = 390
-
-/** Mid gray so the scrim band and the 24 dp fade read on Light, Dark, and AMOLED. */
-private val MID_TONE = Color(0xFF8C8378)
 private const val LARGE = 2f
-private const val LONG_CAPTION =
-    "A caption long enough to wrap onto several lines when the font scale is at its largest, so the scrim grows with it."

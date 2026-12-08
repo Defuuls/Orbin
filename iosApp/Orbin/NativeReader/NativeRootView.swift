@@ -572,15 +572,24 @@ struct NativeRootView: View {
                 }
             }
         if horizontalSizeClass == .compact {
-            pane.navigationDestination(item: $sharedThread) { opened in
-                NativeThreadView(
-                    providerId: opened.provider,
-                    boardCode: opened.board,
-                    threadId: opened.thread,
-                    threadTitle: opened.title,
-                    webUrl: "",
-                    commentTheme: commentTheme
+            pane.navigationDestination(
+                isPresented: Binding(
+                    get: { sharedThread != nil },
+                    set: { isPresented in
+                        if !isPresented { sharedThread = nil }
+                    }
                 )
+            ) {
+                if let opened = sharedThread {
+                    NativeThreadView(
+                        providerId: opened.provider,
+                        boardCode: opened.board,
+                        threadId: opened.thread,
+                        threadTitle: opened.title,
+                        webUrl: "",
+                        commentTheme: commentTheme
+                    )
+                }
             }
         } else {
             pane

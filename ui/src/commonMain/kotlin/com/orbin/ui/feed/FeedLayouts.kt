@@ -27,23 +27,16 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.ResolvedTextDirection
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.feed.FeedIntent
@@ -100,18 +93,6 @@ object FeedTags {
 
     fun sheetIcon(layout: String) = "feed-sheet-icon-$layout"
 }
-
-/** Line count reported by a meta piece. */
-internal val FeedLineCount = SemanticsPropertyKey<Int>("FeedLineCount")
-
-/** True when the piece's text is wider than the slot it was given. */
-internal val FeedDidOverflowWidth = SemanticsPropertyKey<Boolean>("FeedDidOverflowWidth")
-
-/** True when the laid-out style is [androidx.compose.ui.text.style.TextDirection.Content]. */
-internal val FeedUsesContentDirection = SemanticsPropertyKey<Boolean>("FeedUsesContentDirection")
-
-/** True when the first paragraph resolves right to left. */
-internal val FeedParagraphRtl = SemanticsPropertyKey<Boolean>("FeedParagraphRtl")
 
 @Composable
 internal fun FeedList(
@@ -280,22 +261,12 @@ internal fun FeedTitle(
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
 ) {
-    var usesContent by remember(text) { mutableStateOf(false) }
-    var paragraphRtl by remember(text) { mutableStateOf(false) }
     BasicText(
         text = text.isolateEmbeds(),
-        modifier =
-            Modifier.testTag(FeedTags.TITLE).semantics {
-                set(FeedUsesContentDirection, usesContent)
-                set(FeedParagraphRtl, paragraphRtl)
-            },
+        modifier = Modifier.fillMaxWidth().testTag(FeedTags.TITLE),
         style = style.userText(),
         maxLines = maxLines,
         overflow = overflow,
-        onTextLayout = { result ->
-            usesContent = result.layoutInput.style.textDirection == TextDirection.Content
-            paragraphRtl = result.getParagraphDirection(0) == ResolvedTextDirection.Rtl
-        },
     )
 }
 
@@ -307,25 +278,15 @@ internal fun MetaPiece(
     figures: Boolean,
 ) {
     val role = LocalTextRoles.current.meta
-    var lines by remember(text) { mutableIntStateOf(1) }
-    var overflow by remember(text) { mutableStateOf(false) }
+    // Annotated text reports the measured layout. Plain text's semantics rebuild a layout that
+    // marks a fitting line as wider than its slot.
     BasicText(
-        text = text,
-        modifier =
-            Modifier
-                .testTag(tag)
-                .semantics {
-                    set(FeedLineCount, lines)
-                    set(FeedDidOverflowWidth, overflow)
-                },
+        text = AnnotatedString(text),
+        modifier = Modifier.testTag(tag),
         style = role.copy(color = color, fontFeatureSettings = if (figures) TABULAR_FIGURES else null),
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Clip,
-        onTextLayout = { result ->
-            lines = result.lineCount
-            overflow = result.didOverflowWidth
-        },
     )
 }
 
