@@ -241,6 +241,11 @@ data class AppSettings(
     val saveBrowsingHistory: Boolean = true,
     val activeProviderId: String = "",
     val onboardingCompleted: Boolean = false,
+    /**
+     * Theme and privacy were offered on first run. Skipping them does not finish setup, and a
+     * later cold start does not offer them again.
+     */
+    val firstRunChoicesSeen: Boolean = false,
     /** Feed columns on an unfolded foldable's inner screen, 1–3. The front screen is always one. */
     val unfoldedFeedColumns: Int = DEFAULT_WIDE_FEED_COLUMNS,
     /** Feed columns on a tablet, 1–4. */

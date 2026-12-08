@@ -17,7 +17,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -27,6 +31,7 @@ import com.orbin.app.LocalOrbinSnackbarHostState
 import com.orbin.app.R
 import com.orbin.core.model.ThreadPresentation
 import com.orbin.domain.repository.BoardPreferencesRepository
+import com.orbin.domain.repository.BoardRepository
 import com.orbin.domain.repository.BookmarkRepository
 import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.SavedThreadRepository
@@ -48,6 +53,7 @@ import com.orbin.presentation.feed.FeedReader
 import com.orbin.presentation.feed.RepositoryFeedReader
 import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.provider.api.ProviderRegistry
+import com.orbin.ui.onboarding.FirstRunBound
 import com.orbin.uinext.components.LibrarySection
 import com.orbin.uinext.components.LocalOrbinNavigationAtSide
 import com.orbin.uinext.components.NextDestination
@@ -554,19 +560,79 @@ fun OrbinNavHost(
         }
 
         composable<Route.Onboarding> {
-            OnboardingScreen(
-                onFinish = {
-                    onOnboardingCompleted()
-                    navController.navigate(Route.NextFeed) {
-                        popUpTo(navController.graph.id) {
-                            inclusive = true
-                            saveState = false
-                        }
+            val leave: () -> Unit = {
+                onOnboardingCompleted()
+                navController.navigate(Route.NextFeed) {
+                    popUpTo(navController.graph.id) {
+                        inclusive = true
+                        saveState = false
                     }
-                },
-            )
+                }
+            }
+            if (ScreenFlags.ONBOARDING) {
+                val deps = firstRunDependencies()
+                // The step lives on this ViewModel, so a configuration change keeps the picker.
+                val model =
+                    viewModel<com.orbin.presentation.firstrun.FirstRunViewModel>(
+                        factory =
+                            object : ViewModelProvider.Factory {
+                                override fun <T : ViewModel> create(
+                                    modelClass: Class<T>,
+                                    extras: CreationExtras,
+                                ): T {
+                                    @Suppress("UNCHECKED_CAST")
+                                    return com.orbin.presentation.firstrun.FirstRunViewModel(
+                                        deps.registry,
+                                        deps.boards,
+                                        deps.preferences,
+                                        deps.settings,
+                                    ) as T
+                                }
+                            },
+                    )
+                FirstRunBound(model = model, onLeave = leave)
+            } else {
+                OnboardingScreen(onFinish = leave)
+            }
         }
     }
+}
+
+@Composable
+private fun firstRunDependencies(): FirstRunDependencies {
+    val application = LocalContext.current.applicationContext
+    return androidx.compose.runtime.remember(application) {
+        val point =
+            EntryPointAccessors.fromApplication(
+                application,
+                FirstRunDependenciesPoint::class.java,
+            )
+        FirstRunDependencies(
+            point.providerRegistry(),
+            point.boardRepository(),
+            point.boardPreferencesRepository(),
+            point.settingsRepository(),
+        )
+    }
+}
+
+private data class FirstRunDependencies(
+    val registry: ProviderRegistry,
+    val boards: BoardRepository,
+    val preferences: BoardPreferencesRepository,
+    val settings: SettingsRepository,
+)
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+internal interface FirstRunDependenciesPoint {
+    fun providerRegistry(): ProviderRegistry
+
+    fun boardRepository(): BoardRepository
+
+    fun boardPreferencesRepository(): BoardPreferencesRepository
+
+    fun settingsRepository(): SettingsRepository
 }
 
 /** The view model belongs to the current navigation entry; progress bytes never change this state. */
