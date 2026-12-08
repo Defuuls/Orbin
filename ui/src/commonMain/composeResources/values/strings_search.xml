@@ -3,7 +3,6 @@
     <string name="search_field_label">Search query</string>
     <string name="search_field_placeholder">Search followed boards</string>
     <string name="search_clear">Clear search</string>
-    <string name="search_selected">Selected</string>
     <string name="search_idle_title">Search</string>
     <string name="search_idle_body">Search the boards you follow.</string>
     <string name="search_follow_title">Follow a few boards</string>

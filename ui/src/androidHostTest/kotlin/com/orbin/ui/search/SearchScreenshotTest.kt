@@ -5,7 +5,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
@@ -62,6 +67,8 @@ class SearchScreenshotTest {
         assertTrue(hebrew.contains("תוצאה"))
         assertIsolatedTime("3h")
         assertIsolatedTime("00:05")
+        composeRule.assertRtlTitleEdges()
+        composeRule.assertLatinQueryAtLeftEdge()
         composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/search_results_dark_rtl.png")
     }
 
@@ -142,6 +149,35 @@ class SearchScreenshotTest {
 
 private const val LARGE_FONT = 2f
 
+internal fun androidx.compose.ui.test.junit4.ComposeContentTestRule.assertRtlTitleEdges() {
+    assertEquals(columnOf("Latin").left, boundsOf("Latin").left)
+    assertEquals(columnOf("نتيجة بحث عربية").right, boundsOf("نتيجة بحث عربية").right)
+    assertEquals(columnOf("תוצאה").right, boundsOf("תוצאה").right)
+}
+
+internal fun androidx.compose.ui.test.junit4.ComposeContentTestRule.assertLatinQueryAtLeftEdge() {
+    val field = onNodeWithTag(SearchTags.FIELD).getUnclippedBoundsInRoot()
+    val layouts = mutableListOf<TextLayoutResult>()
+    onNodeWithTag(SearchTags.FIELD).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    val textLayout = layouts.single()
+    assertTrue(textLayout.getLineLeft(0) <= 1f, "query started at ${textLayout.getLineLeft(0)}")
+    val layoutWidth = with(density) { textLayout.size.width.toDp() }
+    val fieldWidth = field.right - field.left
+    assertTrue(
+        kotlin.math.abs(layoutWidth.value - fieldWidth.value) <= 2f,
+        "query width $layoutWidth, field $fieldWidth",
+    )
+}
+
+private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.columnOf(sample: String) =
+    onNode(
+        hasTestTag(SearchTags.TEXT) and hasAnyDescendant(hasText(sample, substring = true)),
+        useUnmergedTree = true,
+    ).getUnclippedBoundsInRoot()
+
+private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.boundsOf(sample: String) =
+    onNodeWithText(sample, substring = true, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
 private fun results(): ScreenState<SearchContent> {
     val rows =
         listOf(
@@ -183,9 +219,10 @@ private fun results(): ScreenState<SearchContent> {
     )
 }
 
-private fun rtlResults(): ScreenState<SearchContent> {
+internal fun rtlResults(): ScreenState<SearchContent> {
     val rows =
         listOf(
+            hit("x", "1h", "Latin", 2, 1),
             hit("g", "3h", "> example greentext stays at the start", 12, 2),
             hit("a", "9h", "نتيجة بحث عربية", 4, 1),
             hit("b", "00:05", "תוצאה https://example.com/a >>15", 1, 1),

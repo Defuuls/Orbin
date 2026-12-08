@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.copy.MessageKey
@@ -36,6 +38,7 @@ import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.UiError
 import com.orbin.ui.chrome.ChromeTags
 import com.orbin.ui.media.MediaTags
+import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.OrbinMetrics
 import org.junit.Rule
@@ -186,8 +189,10 @@ class SearchInteractionTest {
     @Test
     @Config(qualifiers = "en-rUS-w390dp-h800dp-mdpi")
     fun freshCountWrapsBelowTheFileCountAtTheLargestFont() {
+        var live = Color.Unspecified
         composeRule.setContent {
             OrbinTheme(textScale = 2f) {
+                live = LocalScheme.current.live
                 SearchScreen(
                     state =
                         withHits().let { hits ->
@@ -224,8 +229,16 @@ class SearchInteractionTest {
         }
         val files = filesNode.getUnclippedBoundsInRoot()
         val fresh = freshNode.getUnclippedBoundsInRoot()
-        assertTrue(fresh.top >= files.bottom, "fresh=$fresh files=$files")
+        assertEquals(OrbinMetrics.TIGHT.dp, fresh.top - files.bottom, "fresh=$fresh files=$files")
         assertTrue(fresh.left <= files.left)
+        val layouts = mutableListOf<TextLayoutResult>()
+        freshNode.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(
+            live,
+            layouts
+                .single()
+                .layoutInput.style.color,
+        )
         val root = composeRule.onRoot().getBoundsInRoot()
         assertTrue(fresh.right <= root.right)
         assertTrue(files.right <= root.right)

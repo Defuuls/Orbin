@@ -101,7 +101,11 @@ internal fun SearchQueryRow(
                     .semantics { contentDescription = label }
                     .padding(start = OrbinMetrics.INSET.dp, end = endPad.dp),
             decorator = { inner ->
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                Box(
+                    Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.CenterStart,
+                    propagateMinConstraints = true,
+                ) {
                     if (state.text.isEmpty()) {
                         BasicText(placeholder, style = roles.body.copy(color = scheme.muted))
                     }

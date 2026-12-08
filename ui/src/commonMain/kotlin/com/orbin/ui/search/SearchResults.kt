@@ -126,11 +126,11 @@ private fun SearchResultRow(
             verticalAlignment = Alignment.Top,
         ) {
             ResultThumb(hit, onClick)
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).testTag(SearchTags.TEXT)) {
                 MetaLine(hit)
                 BasicText(
                     hit.title.withIsolatedEmbeds(),
-                    Modifier.padding(vertical = OrbinMetrics.EDGE.dp),
+                    Modifier.fillMaxWidth().padding(vertical = OrbinMetrics.EDGE.dp),
                     style = roles.title.userText().copy(color = scheme.text),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -202,6 +202,7 @@ private fun MetaLine(hit: SearchHit) {
         } else if (hit.providerLabel.isNotBlank()) {
             BasicText(
                 hit.providerLabel.withIsolatedEmbeds(),
+                Modifier.fillMaxWidth(),
                 style = roles.meta.userText().copy(color = scheme.muted),
                 maxLines = 1,
                 softWrap = false,
@@ -241,6 +242,7 @@ private fun CountsLine(hit: SearchHit) {
         if (hit.replies == null && hit.snippet.isNotBlank()) {
             BasicText(
                 hit.snippet.withIsolatedEmbeds(),
+                Modifier.fillMaxWidth(),
                 style = roles.meta.userText().copy(color = scheme.muted),
                 maxLines = 1,
                 softWrap = false,
@@ -323,6 +325,7 @@ private fun PlainSearchRow(
 }
 
 private val embeddedLtr = Regex("""https?://\S+|>>\d+""")
+private const val URL_TRAILING = ".,;:!?]}\"'"
 
 /** URLs and >>N inside a user paragraph, each wrapped by [isolateLtr]. */
 internal fun String.withIsolatedEmbeds(): AnnotatedString {
@@ -333,9 +336,25 @@ internal fun String.withIsolatedEmbeds(): AnnotatedString {
             if (match.range.first > cursor) {
                 append(source.substring(cursor, match.range.first))
             }
-            append(match.value.isolateLtr())
+            val raw = match.value
+            val url = if (raw.startsWith(">>")) raw else raw.withoutTrailingUrlPunctuation()
+            append(url.isolateLtr())
+            if (url.length < raw.length) append(raw.substring(url.length))
             cursor = match.range.last + 1
         }
         if (cursor < source.length) append(source.substring(cursor))
     }
+}
+
+/** Drops .,;:!?]}"' and a trailing ')' only while ')' outnumber '('. */
+private fun String.withoutTrailingUrlPunctuation(): String {
+    var end = length
+    while (end > 0) {
+        val ch = this[end - 1]
+        val head = take(end)
+        val stripParen = ch == ')' && head.count { it == ')' } > head.count { it == '(' }
+        if (ch !in URL_TRAILING && !stripParen) break
+        end -= 1
+    }
+    return take(end)
 }
