@@ -690,7 +690,7 @@ struct NativeRootView: View {
         .navigationTitle("Search")
     }
 
-    private var settingsView: some View {
+    @ViewBuilder private var settingsView: some View {
         if SettingsHostKt.settingsRedesignEnabled() {
             SettingsComposeView()
         } else {
