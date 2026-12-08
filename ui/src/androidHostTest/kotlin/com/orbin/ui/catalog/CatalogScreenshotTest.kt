@@ -52,6 +52,32 @@ class CatalogScreenshotTest {
     fun darkSortSheet() = capture("dark_sort", AppearancePreference.Dark, 1f, sortOpen = true)
 
     @Test
+    fun darkSearch() =
+        capture(
+            "dark_search",
+            AppearancePreference.Dark,
+            1f,
+            sortOpen = false,
+            data = fixture(false).copy(query = "example", searching = true),
+        )
+
+    @Test
+    fun darkNoMatch() =
+        capture(
+            "dark_no_match",
+            AppearancePreference.Dark,
+            1f,
+            sortOpen = false,
+            data =
+                fixture(false).copy(
+                    query = "zzzz",
+                    searching = true,
+                    rows = emptyList(),
+                    noMatch = true,
+                ),
+        )
+
+    @Test
     fun amoled() = capture("amoled", AppearancePreference.Amoled, 1f, sortOpen = false)
 
     @Test
@@ -96,7 +122,9 @@ class CatalogScreenshotTest {
         preference: AppearancePreference,
         scale: Float,
         sortOpen: Boolean,
+        data: CatalogData? = null,
     ) {
+        val shown = data ?: fixture(sortOpen)
         composeRule.setContent {
             OrbinTheme(preference = preference, textScale = scale) {
                 CompositionLocalProvider(
@@ -105,7 +133,7 @@ class CatalogScreenshotTest {
                 ) {
                     CatalogContent(
                         title = "/wsg/",
-                        state = ScreenState.Content(fixture(sortOpen)),
+                        state = ScreenState.Content(shown),
                         onIntent = {},
                         modifier = Modifier.width(PHONE.dp).height(PHONE_HEIGHT.dp),
                     )

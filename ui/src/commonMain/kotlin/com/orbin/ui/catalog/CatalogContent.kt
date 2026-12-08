@@ -130,7 +130,13 @@ fun CatalogContent(
                         icon = OrbinIcons.NoConnection,
                     )
                 is ScreenState.Content ->
-                    CatalogGrid(state.data.rows, state.data.noMatch, onIntent, Modifier.weight(1f))
+                    CatalogGrid(
+                        state.data.rows,
+                        state.data.noMatch,
+                        onIntent,
+                        Modifier.weight(1f),
+                        state.data.query,
+                    )
             }
         }
         if (data?.sortOpen == true) {

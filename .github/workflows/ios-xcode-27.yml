@@ -8,27 +8,22 @@ name: iOS (Xcode 27)
 # and tests as ios.yml's simulator job, but with Xcode 27 against an iOS 27 simulator, so a
 # Kotlin/Native, Swift or SDK incompatibility shows up here rather than at the deadline.
 #
-# It is deliberately not a check on ordinary pull requests. The image is a preview, and a
-# failure here means "the Xcode 27 move needs work", not "this change is wrong", so it must not
-# block merges or releases. It runs weekly, on demand, and when this workflow or its simulator
-# script changes, so an edit to the check is itself tested before it merges.
+# The image is a preview, and a failure here means the Xcode 27 move needs work. Pull
+# requests and pushes to branches keep the current Xcode jobs in ios.yml (the simulator
+# job and the Release archive). This workflow runs on three events only:
+#   - a nightly schedule, and only when that run's ref is main
+#   - workflow_dispatch
+#   - a push of a release tag matching release.yml (`v*`)
 on:
   schedule:
-    # Mondays 07:23 UTC: odd minute, away from the top-of-hour queue.
-    - cron: '23 7 * * 1'
-  push:
-    branches: [main]
-    paths: &xcode-27-paths
-      - '.github/workflows/ios-xcode-27.yml'
-      - 'scripts/boot_ios_simulator.py'
-      # Presentation-only PRs still run this job's simulator tests.
-      - 'presentation/**'
-      # Phase 2 screens and the new player will bring :ui and :media into the iOS app.
-      - 'ui/**'
-      - 'media/**'
-  pull_request:
-    paths: *xcode-27-paths
+    # Nightly 07:23 UTC. Odd minute, away from the top-of-hour queue. GitHub runs a
+    # scheduled workflow from the default branch; the job continues only on main.
+    - cron: '23 7 * * *'
   workflow_dispatch:
+  push:
+    tags:
+      # Same filter as release.yml: v101, v101-Hana, and the rest of the v* line.
+      - 'v*'
 
 concurrency:
   group: ios-xcode-27-${{ github.ref }}
@@ -40,6 +35,9 @@ permissions:
 jobs:
   build:
     name: iOS app (simulator, Xcode 27)
+    # Scheduled workflows run from the default branch. Keep the nightly run on main.
+    # workflow_dispatch and v* tag pushes are not filtered further.
+    if: ${{ github.event_name != 'schedule' || github.ref == 'refs/heads/main' }}
     runs-on: xcode-27
     timeout-minutes: 120
     steps:

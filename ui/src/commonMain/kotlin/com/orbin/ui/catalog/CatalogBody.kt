@@ -25,11 +25,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.catalog.CatalogMedia
@@ -44,6 +50,7 @@ import com.orbin.ui.resources.catalog_closed
 import com.orbin.ui.resources.catalog_empty_body
 import com.orbin.ui.resources.catalog_files
 import com.orbin.ui.resources.catalog_no_match
+import com.orbin.ui.resources.catalog_no_match_body
 import com.orbin.ui.resources.catalog_search
 import com.orbin.ui.resources.catalog_spoiler
 import com.orbin.ui.resources.catalog_sticky
@@ -69,17 +76,20 @@ fun CatalogGrid(
     noMatch: Boolean,
     onIntent: (CatalogIntent) -> Unit,
     modifier: Modifier = Modifier,
+    query: String = "",
 ) {
     val metrics = CatalogMetrics
     if (rows.isEmpty()) {
         val title =
             if (noMatch) stringResource(Res.string.catalog_no_match) else stringResource(Res.string.catalog_empty_body)
+        val body =
+            if (noMatch) stringResource(Res.string.catalog_no_match_body) else stringResource(Res.string.catalog_search)
         Column(modifier.fillMaxWidth()) {
             StateIcon(
                 if (noMatch) OrbinIcons.Search else OrbinIcons.Boards,
                 Modifier.padding(start = OrbinMetrics.SECTION.dp, top = OrbinMetrics.SECTION.dp),
             )
-            EmptyState(title, stringResource(Res.string.catalog_search))
+            EmptyState(title, body)
         }
         return
     }
@@ -91,7 +101,7 @@ fun CatalogGrid(
         verticalArrangement = Arrangement.spacedBy(metrics.rowGap.dp),
     ) {
         items(rows, key = { it.threadId }) { row ->
-            CatalogCell(row, onIntent)
+            CatalogCell(row, query, onIntent)
         }
     }
 }
@@ -134,6 +144,7 @@ fun CatalogSkeleton(modifier: Modifier = Modifier) {
 @Composable
 private fun CatalogCell(
     row: CatalogRow,
+    query: String,
     onIntent: (CatalogIntent) -> Unit,
 ) {
     val scheme = LocalScheme.current
@@ -178,13 +189,7 @@ private fun CatalogCell(
             StatusBadges(row, Modifier.align(Alignment.TopStart).padding(metrics.badgeInset.dp))
             MediaBadge(row, Modifier.align(Alignment.BottomEnd).padding(metrics.badgeInset.dp))
         }
-        BasicText(
-            text = row.title.isolateEmbeds(),
-            modifier = Modifier.fillMaxWidth(),
-            style = roles.title.copy(color = scheme.text).userText(),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        CatalogTitle(row.title.isolateEmbeds(), query, roles.title.copy(color = scheme.text).userText())
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(metrics.countGap.dp),
             verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
@@ -193,6 +198,74 @@ private fun CatalogCell(
             Count(files.keepWithItsUnit(), roles.figures.copy(color = scheme.muted))
         }
     }
+}
+
+@Composable
+private fun CatalogTitle(
+    title: String,
+    query: String,
+    style: TextStyle,
+) {
+    val color = LocalScheme.current.accentText
+    val text =
+        remember(title, query, color) {
+            title.highlighting(query, color)
+        }
+    BasicText(
+        text = text,
+        modifier = Modifier.fillMaxWidth(),
+        style = style,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+internal fun String.highlighting(
+    query: String,
+    match: Color,
+): AnnotatedString {
+    val source = this
+    val ranges = query.terms().flatMap { source.occurrences(it) }.mergeTouching()
+    if (ranges.isEmpty()) return AnnotatedString(source)
+    return buildAnnotatedString {
+        var cursor = 0
+        for (range in ranges) {
+            if (range.first > cursor) append(source.substring(cursor, range.first))
+            withStyle(SpanStyle(color = match)) {
+                append(source.substring(range.first, range.last + 1))
+            }
+            cursor = range.last + 1
+        }
+        if (cursor < source.length) append(source.substring(cursor))
+    }
+}
+
+private fun String.terms(): List<String> = trim().split(HIGHLIGHT_SPACE).filter { it.isNotEmpty() }
+
+private fun String.occurrences(term: String): List<IntRange> {
+    if (term.isEmpty()) return emptyList()
+    val found = ArrayList<IntRange>()
+    var start = 0
+    while (start < length) {
+        val index = indexOf(term, start, ignoreCase = true)
+        if (index < 0) return found
+        found += index until index + term.length
+        start = index + 1
+    }
+    return found
+}
+
+private fun List<IntRange>.mergeTouching(): List<IntRange> {
+    val merged = ArrayList<IntRange>()
+    for (range in sortedBy { it.first }) {
+        val current = merged.lastOrNull()
+        if (current != null && range.first <= current.last + 1) {
+            merged[merged.lastIndex] = current.first..maxOf(current.last, range.last)
+        } else {
+            merged += range
+        }
+    }
+    return merged
 }
 
 @Composable
@@ -251,3 +324,4 @@ private fun CatalogRow.visual(): MediaVisual =
 
 private const val SKELETON_BARS = 3
 private const val HALF = 0.6f
+private val HIGHLIGHT_SPACE = Regex("\\s+")
