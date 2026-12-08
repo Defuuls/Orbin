@@ -85,7 +85,7 @@ private fun IosSwitch(
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val trackOn = next.accent
+    val trackOn = reader.accentFill
     val trackOff = reader.inkMuted.copy(alpha = 0.24f)
     val trackColor = animateColorAsState(if (checked) trackOn else trackOff, label = "ios-switch-track")
     val thumbOffset = animateDpAsState(if (checked) 20.dp else 0.dp, label = "ios-switch-thumb")
@@ -159,7 +159,7 @@ fun PlatformSegments(
                         .weight(1f)
                         .heightIn(min = MIN_TOUCH_TARGET)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (active) reader.accent else Color.Transparent)
+                        .background(if (active) reader.accentFill else Color.Transparent)
                         .selectable(
                             selected = active,
                             role = Role.Tab,
@@ -229,7 +229,7 @@ fun SchematicSearch(
                 ),
             onKeyboardAction = { onSearch?.invoke() },
             textStyle = OrbinType.body.copy(color = next.ink, lineHeight = 20.sp),
-            cursorBrush = SolidColor(reader.accent),
+            cursorBrush = SolidColor(reader.accentMark),
             modifier =
                 Modifier
                     .readerTextEntry()

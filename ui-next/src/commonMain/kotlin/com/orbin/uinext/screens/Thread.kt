@@ -595,7 +595,7 @@ fun ThreadScreen(
                     Modifier
                         .fillMaxWidth()
                         .height(ReaderSize.progress)
-                        .background(colors.accent)
+                        .background(colors.accentMark)
                         .testTag(ThreadTags.PROGRESS),
                 )
             }
@@ -1599,7 +1599,7 @@ private fun UnreadMarker() {
             color = colors.accent,
             modifier = Modifier.padding(start = ReaderSpace.gutter, top = ReaderSpace.line, bottom = ReaderSpace.line),
         )
-        Box(Modifier.fillMaxWidth().height(ReaderSize.hairline).background(colors.accent))
+        Box(Modifier.fillMaxWidth().height(ReaderSize.hairline).background(colors.accentMark))
     }
 }
 

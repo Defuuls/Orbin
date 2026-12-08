@@ -163,9 +163,12 @@ class ThreadArchiveTest {
         assertTrue("--bg: #f4f5f7; --raised: #ffffff;" in light)
         assertTrue("--ink: #14161f; --muted: #5a5478;" in light)
         assertTrue("--accent: #6b28d0;" in light)
+        assertTrue("--link: #0e7490;" in light)
+        assertTrue("--author: #6b28d0;" in light)
         assertTrue("--bg: #0e0b24; --raised: #16123a;" in dark)
         assertTrue("--ink: #e8eaf0; --muted: #b9b3d9;" in dark)
         assertTrue("--accent: #a78bfa;" in dark)
+        assertTrue("--link: #22d3ee;" in dark)
         assertTrue("--author: #a78bfa;" in dark)
         assertTrue("max-width: 720px;" in ARCHIVE_CSS)
         assertTrue("border-radius: 22px;" in ARCHIVE_CSS)
@@ -173,7 +176,7 @@ class ThreadArchiveTest {
         assertTrue(retiredAccents.none { it in ARCHIVE_CSS.lowercase() })
         val retiredGreys = listOf("69" + "6f83", "8a" + "8fa8")
         assertTrue(retiredGreys.none { it in ARCHIVE_CSS.lowercase() })
-        assertFalse("#0b1021" in ARCHIVE_CSS || "#141b33" in ARCHIVE_CSS)
+        assertFalse(("#0b" + "1021") in ARCHIVE_CSS || ("#141" + "b33") in ARCHIVE_CSS)
     }
 
     @Test

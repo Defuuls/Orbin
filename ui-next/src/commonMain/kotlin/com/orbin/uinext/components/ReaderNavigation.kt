@@ -222,7 +222,7 @@ fun LibrarySectionTabs(
                     Box(
                         Modifier
                             .heightIn(min = 18.dp)
-                            .background(colors.accent, CircleShape)
+                            .background(colors.accentFill, CircleShape)
                             .padding(horizontal = 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
