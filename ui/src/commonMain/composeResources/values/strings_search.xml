@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_field_label">Search query</string>
+    <string name="search_field_placeholder">Search followed boards</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_selected">Selected</string>
+    <string name="search_idle_title">Search</string>
+    <string name="search_idle_body">Search the boards you follow.</string>
+    <string name="search_follow_title">Follow a few boards</string>
+    <string name="search_follow_body">Follow a few boards to search them</string>
+    <string name="search_no_matches_title">No matches</string>
+    <string name="search_no_matches_body">Try another word in the boards you follow.</string>
+    <string name="search_tab_results">Results</string>
+    <string name="search_tab_saved">Saved searches</string>
+    <string name="search_tab_history">History</string>
+    <string name="search_saved_header">Saved searches</string>
+    <string name="search_saved_open">Saved search: %1$s</string>
+    <string name="search_history_open">Recent search: %1$s</string>
+    <string name="search_history_empty_title">No recent searches</string>
+    <string name="search_history_empty_body">Searches you run show up here when search history is on.</string>
+    <string name="search_saved_empty_title">No saved searches</string>
+    <string name="search_saved_empty_body">Save a search to run it again.</string>
+    <string name="search_new_count">+%1$d&#160;new</string>
+    <string name="search_web_blocked_title">Web search is off</string>
+    <string name="search_web_blocked_body">Strict encrypted DNS is on, so search stays inside the boards you follow. The web search would use the device's own resolver.</string>
+    <string name="search_open_result">%1$s, /%2$s/</string>
+    <string name="search_partial">Some boards did not answer. %1$s</string>
+    <string name="search_error_offline_title">No connection</string>
+    <string name="search_error_offline_detail">Orbin couldn't reach the site.</string>
+    <string name="search_error_dns_hint">Orbin only connects over encrypted DNS. If this network or a VPN blocks it, pick another encrypted DNS provider in Settings, or switch networks.</string>
+    <string name="search_error_timeout_title">Timed out</string>
+    <string name="search_error_timeout_detail">The site took too long to answer.</string>
+    <string name="search_error_not_found_title">Not found</string>
+    <string name="search_error_not_found_detail">This board or thread is no longer available.</string>
+    <string name="search_error_rate_title">Too many requests</string>
+    <string name="search_error_rate_detail">The site asked Orbin to wait before trying again.</string>
+    <string name="search_error_server_title">Server error</string>
+    <string name="search_error_server_detail">The site couldn't complete the request. Try again.</string>
+    <string name="search_error_parse_title">Couldn't read the response</string>
+    <string name="search_error_parse_detail">The site answered in a way Orbin couldn't read.</string>
+    <string name="search_error_unknown_title">Couldn't load</string>
+    <string name="search_error_unknown_detail">Something went wrong. Try again.</string>
+    <string name="search_error_blocked_title">Not shown</string>
+    <string name="search_error_blocked_detail">This thread is caught by the built-in content filter.</string>
+    <string name="search_error_unknown_site_title">Site removed</string>
+    <string name="search_error_unknown_site_detail">This site isn't in your list. Add it again to open this. Bookmarks and history are kept.</string>
+    <string name="search_error_unsupported_title">Not available</string>
+    <string name="search_error_unsupported_detail">This site can't do that.</string>
+    <string name="search_error_unrecognized_title">Can't open this link</string>
+    <string name="search_error_unrecognized_detail">Orbin doesn't recognize this link.</string>
+    <string name="search_empty_no_sites">No sites to read yet.</string>
+    <plurals name="search_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+</resources>
