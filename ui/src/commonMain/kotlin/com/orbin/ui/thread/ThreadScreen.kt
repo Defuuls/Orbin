@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -268,19 +269,18 @@ private fun JumpControls(
 ) {
     val scheme = LocalScheme.current
     val previous = stringResource(Res.string.thread_jump_previous)
-    val count = pluralStringResource(Res.plurals.thread_new_count, newCount, newCount)
     Row(
         modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
     ) {
-        Box(Modifier.testTag(ThreadTags.NEW_COUNT)) {
-            BasicText(
-                text = count,
-                modifier =
+        if (newCount > 0) {
+            val count = pluralStringResource(Res.plurals.thread_new_count, newCount, newCount)
+            Box(Modifier.testTag(ThreadTags.NEW_COUNT)) {
+                Box(
                     Modifier
                         .testTag(ThreadTags.JUMP_NEXT)
-                        .touchTarget()
+                        .heightIn(min = JUMP_PILL_MIN.dp)
                         .background(scheme.accent.fill, RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
                         .combinedClickable(
                             role = Role.Button,
@@ -288,21 +288,30 @@ private fun JumpControls(
                             onLongClick = { onIntent(ThreadIntent.JumpPrevious) },
                             onLongClickLabel = previous,
                         ).padding(horizontal = OrbinMetrics.INSET.dp),
-                style =
-                    LocalTextRoles.current.label.copy(
-                        color = scheme.accent.onFill,
-                        fontWeight = FontWeight.W700,
-                    ),
-            )
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = count,
+                        style =
+                            LocalTextRoles.current.label.copy(
+                                color = scheme.accent.onFill,
+                                fontWeight = FontWeight.W700,
+                            ),
+                    )
+                }
+            }
         }
         OrbinIconButton(
             icon = OrbinIcons.Previous,
             label = previous,
             onClick = { onIntent(ThreadIntent.JumpPrevious) },
             modifier = Modifier.testTag(ThreadTags.JUMP_PREVIOUS),
+            tint = scheme.text,
         )
     }
 }
+
+private const val JUMP_PILL_MIN = 32
 
 private fun errorCopy(
     title: String,

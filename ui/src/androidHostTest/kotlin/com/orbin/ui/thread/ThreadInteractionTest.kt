@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.click
@@ -54,7 +55,7 @@ class ThreadInteractionTest {
         composeRule.onNodeWithTag(ThreadTags.rail(2)).assertLeftPositionInRootIsEqualTo(16.dp)
         composeRule.onNodeWithTag(ThreadTags.fresh(2)).assertWidthIsEqualTo(2.dp)
         composeRule.onNodeWithTag(ThreadTags.quote(2, 1)).performClick()
-        composeRule.onNodeWithTag(ThreadTags.JUMP_NEXT).performClick()
+        composeRule.onNodeWithTag(ThreadTags.JUMP_NEXT).assertHeightIsAtLeast(32.dp).performClick()
         composeRule.onNodeWithTag(ThreadTags.JUMP_PREVIOUS).performClick()
         composeRule.onNodeWithTag(ThreadTags.action(2, ThreadAction.Collapse.name)).performClick()
         composeRule.onNodeWithTag(ThreadTags.media(1, 0)).performClick()
@@ -104,6 +105,9 @@ class ThreadInteractionTest {
                 ThreadScreen(ScreenState.Content(depthFixture()), onIntent = { intents += it })
             }
         }
+        composeRule.onNodeWithText("0 new").assertDoesNotExist()
+        composeRule.onNodeWithTag(ThreadTags.JUMP_NEXT).assertDoesNotExist()
+        composeRule.onNodeWithTag(ThreadTags.JUMP_PREVIOUS).assertExists()
         composeRule.onNodeWithContentDescription("Quote of post 99, not in this thread").assertExists()
         composeRule.onNodeWithTag(ThreadTags.rail(8)).assertLeftPositionInRootIsEqualTo(52.dp)
         composeRule.onNodeWithText(">>4").performClick()

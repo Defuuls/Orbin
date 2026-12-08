@@ -269,6 +269,7 @@ private fun ActionRow(
     labels: List<Pair<ThreadAction, String>>,
     onIntent: (ThreadIntent) -> Unit,
 ) {
+    val ink = LocalScheme.current.text
     Row(
         Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
@@ -285,6 +286,7 @@ private fun ActionRow(
                 label = shown,
                 onClick = { onIntent(intentFor(post, action)) },
                 modifier = Modifier.testTag(ThreadTags.action(post.id, action.name)),
+                tint = ink,
             )
         }
     }
