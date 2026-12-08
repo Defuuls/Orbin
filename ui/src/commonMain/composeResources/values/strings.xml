@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ui_try_again">Try again</string>
-    <string name="ui_spoiler">Spoiler</string>
-    <string name="ui_spoiler_action">Show spoiler</string>
+    <string name="ui_spoiler_action">Spoiler, double-tap to reveal</string>
+    <string name="ui_spoiler_reveal">reveal</string>
+    <string name="ui_new_count">%1$s new</string>
     <string name="ui_play">Play</string>
     <string name="ui_gif">GIF</string>
     <string name="ui_new">NEW</string>
@@ -16,6 +17,12 @@
     <string name="ui_watched">Watched</string>
     <string name="ui_meta_dot"> · </string>
     <string name="ui_back">Back</string>
+    <string name="ui_more">More</string>
+    <string name="ui_close">Close</string>
+    <string name="ui_nav_home">Home</string>
+    <string name="ui_nav_boards">Boards</string>
+    <string name="ui_nav_library">Library</string>
+    <string name="ui_nav_settings">Settings</string>
     <plurals name="ui_replies">
         <item quantity="one">%1$d reply</item>
         <item quantity="other">%1$d replies</item>
