@@ -183,7 +183,7 @@ class FirstRunViewModel(
     }
 
     private fun setTheme(theme: FirstRunTheme) {
-        viewModelScope.launch {
+        persist {
             val mode = if (theme == FirstRunTheme.Light) AppThemeMode.LIGHT else AppThemeMode.DARK
             val resolved = if (theme == FirstRunTheme.System) AppThemeMode.SYSTEM else mode
             settingsRepository.setThemeMode(resolved)

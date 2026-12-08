@@ -15,7 +15,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -532,15 +536,25 @@ fun OrbinNavHost(
             }
             if (RedesignFlags.ONBOARDING) {
                 val deps = firstRunDependencies()
+                // The step lives on this ViewModel, so a configuration change keeps the picker.
                 val model =
-                    androidx.compose.runtime.remember(deps) {
-                        com.orbin.presentation.firstrun.FirstRunViewModel(
-                            deps.registry,
-                            deps.boards,
-                            deps.preferences,
-                            deps.settings,
-                        )
-                    }
+                    viewModel<com.orbin.presentation.firstrun.FirstRunViewModel>(
+                        factory =
+                            object : ViewModelProvider.Factory {
+                                override fun <T : ViewModel> create(
+                                    modelClass: Class<T>,
+                                    extras: CreationExtras,
+                                ): T {
+                                    @Suppress("UNCHECKED_CAST")
+                                    return com.orbin.presentation.firstrun.FirstRunViewModel(
+                                        deps.registry,
+                                        deps.boards,
+                                        deps.preferences,
+                                        deps.settings,
+                                    ) as T
+                                }
+                            },
+                    )
                 FirstRunBound(model = model, onLeave = leave)
             } else {
                 OnboardingScreen(onFinish = leave)

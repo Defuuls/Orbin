@@ -107,10 +107,11 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
     }
 
-    /// The shared first run replaces the reader only when the onboarding flag is on. #999 left
-    /// iOS without the Compose first run; the flag keeps today's native reader until it is flipped.
+    /// The shared first run replaces the reader only when the onboarding flag is on and this
+    /// install has not finished setup. #999 left iOS without the Compose first run. Existing
+    /// readers, who already follow a board, stay on the native reader.
     private func makeRoot(in scene: UIWindowScene) -> UIViewController {
-        if FirstRunHostKt.redesignOnboardingEnabled() {
+        if FirstRunHostKt.redesignOnboardingEnabled() && FirstRunHostKt.iosReaderNeedsFirstRun() {
             return firstRunRoot(in: scene)
         }
         return nativeRoot(in: scene)

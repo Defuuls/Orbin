@@ -115,6 +115,21 @@ class FirstRunViewModelTest {
         }
 
     @Test
+    fun setThemeSurfacesAFailedSave() =
+        runOnMain {
+            val settings = MemorySettings()
+            settings.themeWrite = { throw IllegalStateException("disk") }
+            val model = viewModel(settings = settings)
+            advanceUntilIdle()
+
+            model.onIntent(FirstRunIntent.SetTheme(FirstRunTheme.Light))
+            advanceUntilIdle()
+
+            assertEquals(FirstRunProblem.Finish, content(model).problem)
+            assertEquals(FirstRunTheme.System, content(model).theme)
+        }
+
+    @Test
     fun setSaveHistoryPersistsTheSwitch() =
         runOnMain {
             val settings = MemorySettings()

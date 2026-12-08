@@ -2,11 +2,27 @@ package com.orbin.ios
 
 import com.orbin.presentation.RedesignFlags
 import com.orbin.presentation.firstrun.FirstRunViewModel
+import com.orbin.presentation.firstrun.readerNeedsFirstRun
 import com.orbin.ui.firstrun.makeFirstRunController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import platform.UIKit.UIViewController
 
 /** False until Phase 4. The native reader stays the first-run path while this is off. */
 fun redesignOnboardingEnabled(): Boolean = RedesignFlags.ONBOARDING
+
+/**
+ * True when this cold start should open first run: setup is not complete and nothing is followed.
+ * Same decision Android makes in MainViewModel before it shows the wizard.
+ */
+fun iosReaderNeedsFirstRun(): Boolean =
+    runBlocking(Dispatchers.Default) {
+        readerNeedsFirstRun(
+            AppGraph.settingsStore,
+            AppGraph.providerRegistry,
+            AppGraph.boardPreferences,
+        )
+    }
 
 /**
  * Shared first run for a fresh install. [onLeave] returns to the reader, whether or not a board

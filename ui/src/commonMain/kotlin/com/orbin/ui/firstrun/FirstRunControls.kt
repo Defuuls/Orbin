@@ -37,7 +37,6 @@ import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
 internal object FirstRunTags {
-    const val CHOICES = "first-run-choices"
     const val HOME = "first-run-home"
     const val BOARDS = "first-run-boards"
     const val START = "first-run-start"
