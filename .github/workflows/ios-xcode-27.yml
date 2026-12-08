@@ -10,23 +10,30 @@ name: iOS (Xcode 27)
 #
 # The image is a preview, and a failure here means the Xcode 27 move needs work. Pull
 # requests and pushes to branches keep the current Xcode jobs in ios.yml (the simulator
-# job and the Release archive). This workflow runs on three events only:
+# job and the Release archive). This workflow runs on:
 #   - a nightly schedule, and only when that run's ref is main
 #   - workflow_dispatch
-#   - a push of a release tag matching release.yml (`v*`)
+#   - workflow_call from release.yml, which publish waits on
+#
+# There is no push.tags trigger. release.yml calls this file on v* tags, and the
+# single xcode-27 runner must build each tag once.
 on:
   schedule:
     # Nightly 07:23 UTC. Odd minute, away from the top-of-hour queue. GitHub runs a
     # scheduled workflow from the default branch; the job continues only on main.
     - cron: '23 7 * * *'
   workflow_dispatch:
-  push:
-    tags:
-      # Same filter as release.yml: v101, v101-Hana, and the rest of the v* line.
-      - 'v*'
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit, branch, or tag to build. Empty builds the calling run's SHA.
+        required: false
+        type: string
 
 concurrency:
-  group: ios-xcode-27-${{ github.ref }}
+  # github.workflow is this file's name when started directly, and the caller's
+  # name ("Release") when release.yml calls it, so the nightly does not cancel a release.
+  group: ios-xcode-27-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -35,8 +42,12 @@ permissions:
 jobs:
   build:
     name: iOS app (simulator, Xcode 27)
-    # Scheduled workflows run from the default branch. Keep the nightly run on main.
-    # workflow_dispatch and v* tag pushes are not filtered further.
+    # Scheduled runs continue only on main.
+    #
+    # workflow_call does not set github.event_name to workflow_call. The github
+    # context belongs to the caller, so a release tag push arrives as "push" and
+    # a manual release arrives as "workflow_dispatch". Both differ from
+    # "schedule", and the job runs on the tag ref.
     if: ${{ github.event_name != 'schedule' || github.ref == 'refs/heads/main' }}
     runs-on: xcode-27
     timeout-minutes: 120
@@ -44,6 +55,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # release.yml passes the ref its APK is built from. Direct runs leave
+          # the input empty and build github.sha.
+          ref: ${{ inputs.ref || github.sha }}
 
       # The point of the job is the SDK it builds against, so fail early and say so if the
       # image ever stops providing it.

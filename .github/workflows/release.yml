@@ -10,12 +10,15 @@ name: Release
 # Supply chain: every third-party action is pinned to a full commit SHA (Dependabot bumps the
 # pins), and only the App Store Connect secrets are passed on to the TestFlight workflow.
 #
-# Two jobs, so that no build code ever runs next to a credential:
-#   build    runs Gradle (every plugin and dependency it resolves) with a read-only token that is
-#            not even kept on disk, and no signing secrets. It produces an unsigned APK.
-#   publish  runs no build code. It signs that APK with apksigner on a fresh runner, checks the
-#            signature and certificate, pushes the dispatch tag and publishes the release. Only
-#            this job holds the keystore, its passwords and a contents: write token.
+# Jobs stay split so that no build code ever runs next to a credential:
+#   build     runs Gradle (every plugin and dependency it resolves) with a read-only token that is
+#             not even kept on disk, and no signing secrets. It produces an unsigned APK.
+#   xcode-27  calls ios-xcode-27.yml. Unsigned simulator check, no secrets. publish waits for it,
+#             so a failure blocks the release. That workflow has no v* tag trigger of its own, so
+#             this call is the only Xcode 27 run for the tag.
+#   publish   runs no build code. It signs that APK with apksigner on a fresh runner, checks the
+#             signature and certificate, pushes the dispatch tag and publishes the release. Only
+#             this job holds the keystore, its passwords and a contents: write token.
 #
 # Orbin Minimal is NOT released here. It is a separate app on its own version line and its own
 # cadence — see release-minimal.yml, which triggers on minimal-v* tags. Publishing it from both
@@ -121,9 +124,20 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  xcode-27:
+    name: iOS app (simulator, Xcode 27)
+    # Runs beside build. No secrets: the check does not sign or upload.
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ios-xcode-27.yml
+    with:
+      # Same source the unsigned APK is built from: the tag commit, or the
+      # manual dispatch's base_ref (default main).
+      ref: ${{ github.event_name == 'workflow_dispatch' && inputs.base_ref || github.sha }}
+
   publish:
     name: Sign & publish release
-    needs: build
+    needs: [build, xcode-27]
     runs-on: ubuntu-latest
     permissions:
       # Pushes the dispatch tag and publishes the GitHub Release.
