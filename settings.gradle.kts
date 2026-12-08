@@ -51,6 +51,7 @@ include(":core:reader")
 include(":core:testing")
 
 include(":domain")
+include(":presentation")
 include(":data")
 include(":network")
 include(":storage")

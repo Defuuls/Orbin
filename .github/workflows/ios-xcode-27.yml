@@ -21,6 +21,8 @@ on:
     paths: &xcode-27-paths
       - '.github/workflows/ios-xcode-27.yml'
       - 'scripts/boot_ios_simulator.py'
+      # Presentation-only PRs still run this job's simulator tests.
+      - 'presentation/**'
   pull_request:
     paths: *xcode-27-paths
   workflow_dispatch:
@@ -75,7 +77,7 @@ jobs:
         env:
           SIMCTL_CHILD_ORBIN_REQUIRE_WEBM_DECODE: "1"
           SIMCTL_CHILD_ORBIN_IOS_TEST_RUNTIME: ${{ env.ORBIN_IOS_TEST_RUNTIME }}
-        run: ./gradlew :app-ios:iosSimulatorArm64Test :storage:iosSimulatorArm64Test
+        run: ./gradlew :app-ios:iosSimulatorArm64Test :storage:iosSimulatorArm64Test :presentation:iosSimulatorArm64Test
 
       - name: Set up XcodeGen
         id: setup_xcodegen
