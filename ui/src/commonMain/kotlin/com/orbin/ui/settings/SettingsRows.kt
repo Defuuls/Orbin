@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -35,6 +36,7 @@ import com.orbin.presentation.settings.SettingRow
 import com.orbin.presentation.settings.SettingValue
 import com.orbin.presentation.settings.SettingsCopy
 import com.orbin.presentation.settings.SettingsIntent
+import com.orbin.ui.text.UserTextFieldBox
 import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
@@ -224,6 +226,7 @@ internal fun DraftField(
                     .fillMaxWidth()
                     .heightIn(min = OrbinMetrics.SETTINGS_SEARCH.dp)
                     .padding(top = OrbinMetrics.EDGE.dp),
+            decorator = TextFieldDecorator { inner -> UserTextFieldBox { inner() } },
         )
     }
 }

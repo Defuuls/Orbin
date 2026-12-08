@@ -1,5 +1,7 @@
 package com.orbin.ui.text
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -41,6 +43,19 @@ fun OrbinUserText(
     color: Color = LocalScheme.current.text,
 ) {
     BasicText(text = text, modifier = modifier, style = style.userText().copy(color = color))
+}
+
+/**
+ * The inner text of a field fills this box, so [TextStyle.userText] can align a Latin value to the
+ * left in a right-to-left layout. A row beside a trailing control gives the field [Modifier.weight]
+ * instead; this box then fills that weighted slot.
+ */
+@Composable
+fun UserTextFieldBox(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(modifier.fillMaxWidth(), propagateMinConstraints = true) { content() }
 }
 
 private const val LTR_ISOLATE = "\u2066"
