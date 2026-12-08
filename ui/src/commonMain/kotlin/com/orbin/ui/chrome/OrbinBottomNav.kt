@@ -1,0 +1,158 @@
+package com.orbin.ui.chrome
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.orbin.ui.resources.Res
+import com.orbin.ui.resources.ui_nav_boards
+import com.orbin.ui.resources.ui_nav_home
+import com.orbin.ui.resources.ui_nav_library
+import com.orbin.ui.resources.ui_nav_settings
+import com.orbin.ui.theme.LocalScheme
+import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.tokens.OrbinMetrics
+import org.jetbrains.compose.resources.stringResource
+
+/** The four destinations. Search is a top-bar action, not a tab. */
+enum class OrbinTab {
+    Home,
+    Boards,
+    Library,
+    Settings,
+}
+
+/**
+ * 56 dp of content on color.ground, then the bottom inset. A hairline sits on the top edge.
+ * Inside the 56, each item centres a 28 dp pill, a 2 dp gap and a 14 dp label. The active pill
+ * is color.raised, the active icon is violetText and the active label is color.text. The whole
+ * cell is the tap target. Inactive items are muted.
+ */
+@Composable
+fun OrbinBottomNav(
+    selected: OrbinTab,
+    onSelect: (OrbinTab) -> Unit,
+    modifier: Modifier = Modifier,
+    insets: WindowInsets = WindowInsets.navigationBars,
+) {
+    val scheme = LocalScheme.current
+    Column(modifier.fillMaxWidth().background(scheme.ground).testTag(ChromeTags.BOTTOM_NAV)) {
+        Box(Modifier.testTag(ChromeTags.NAV_BAR).fillMaxWidth()) {
+            Box(
+                Modifier
+                    .testTag(ChromeTags.NAV_HAIRLINE)
+                    .fillMaxWidth()
+                    .height(OrbinMetrics.DIVIDER.dp)
+                    .background(scheme.hairline),
+            )
+            Row(Modifier.fillMaxWidth().selectableGroup()) {
+                OrbinTab.entries.forEach { tab ->
+                    NavItem(
+                        tab = tab,
+                        label = tab.label(),
+                        selected = tab == selected,
+                        onClick = { onSelect(tab) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(insets))
+    }
+}
+
+@Composable
+private fun NavItem(
+    tab: OrbinTab,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    Column(
+        modifier
+            .testTag(ChromeTags.navItem(tab.name))
+            .heightIn(min = OrbinMetrics.BOTTOM_NAV.dp)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier.size(width = OrbinMetrics.TOUCH_IOS.dp, height = OrbinMetrics.SWITCH_TRACK_HEIGHT.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Box(
+                    Modifier
+                        .testTag(ChromeTags.NAV_PILL)
+                        .matchParentSize()
+                        .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
+                        .background(scheme.raised),
+                )
+            }
+            Image(
+                imageVector = tab.icon(),
+                contentDescription = null,
+                modifier = Modifier.size(OrbinMetrics.ICON_DEFAULT.dp),
+                colorFilter = ColorFilter.tint(if (selected) scheme.accentText else scheme.muted),
+            )
+        }
+        Spacer(Modifier.height(OrbinMetrics.REPLY_RAIL.dp))
+        BasicText(
+            text = label,
+            modifier = Modifier.testTag(ChromeTags.navLabel(tab.name)),
+            style =
+                roles.caption.copy(
+                    fontWeight = FontWeight(OrbinMetrics.label.weight),
+                    color = if (selected) scheme.text else scheme.muted,
+                ),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun OrbinTab.label(): String =
+    when (this) {
+        OrbinTab.Home -> stringResource(Res.string.ui_nav_home)
+        OrbinTab.Boards -> stringResource(Res.string.ui_nav_boards)
+        OrbinTab.Library -> stringResource(Res.string.ui_nav_library)
+        OrbinTab.Settings -> stringResource(Res.string.ui_nav_settings)
+    }
+
+private fun OrbinTab.icon(): ImageVector =
+    when (this) {
+        OrbinTab.Home -> OrbinIcons.Home
+        OrbinTab.Boards -> OrbinIcons.Boards
+        OrbinTab.Library -> OrbinIcons.Library
+        OrbinTab.Settings -> OrbinIcons.Settings
+    }

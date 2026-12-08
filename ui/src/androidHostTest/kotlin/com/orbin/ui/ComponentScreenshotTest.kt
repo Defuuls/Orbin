@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaKind
 import com.orbin.ui.media.MediaRenderer
@@ -258,6 +259,12 @@ private fun StatesColumn() {
         SkeletonState()
         EmptyState(stringResource(Res.string.ui_empty_title), stringResource(Res.string.ui_empty_body))
         ErrorState(stringResource(Res.string.ui_error_body), onRetry = {}, focused = true)
+        ErrorState(
+            title = "Couldn't load",
+            body = stringResource(Res.string.ui_error_body),
+            onRetry = {},
+            icon = OrbinIcons.HomeEmpty,
+        )
         SettingsSwitchRow(label = "Show previews", checked = false, onCheckedChange = {})
         SettingsSwitchRow(label = "Show previews", checked = true, onCheckedChange = {})
         SettingsSwitchRow(label = "Show previews", checked = false, onCheckedChange = {}, enabled = false)
