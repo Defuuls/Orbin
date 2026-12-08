@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
@@ -91,7 +92,10 @@ class MediaImageRequestTest {
         composeRule.waitForIdle()
         assertEquals(0, fetches.get())
         composeRule.onAllNodesWithTag(MediaTags.REQUEST, useUnmergedTree = true).assertCountEquals(0)
-        composeRule.onNodeWithTag(MediaTags.SPOILER, useUnmergedTree = true).performClick()
+        composeRule
+            .onNodeWithTag(MediaTags.SPOILER, useUnmergedTree = true)
+            .assert(hasContentDescription("Spoiler, double-tap to reveal"))
+            .performClick()
         composeRule.waitForIdle()
         composeRule.waitUntil(timeoutMillis = 5_000) { fetches.get() == 1 }
         assertEquals(1, fetches.get())
