@@ -202,11 +202,11 @@ private fun MetaLine(hit: SearchHit) {
         } else if (hit.providerLabel.isNotBlank()) {
             BasicText(
                 hit.providerLabel.withIsolatedEmbeds(),
-                Modifier.fillMaxWidth(),
+                Modifier.weight(1f),
                 style = roles.meta.userText().copy(color = scheme.muted),
                 maxLines = 1,
                 softWrap = false,
-                overflow = TextOverflow.Visible,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -242,11 +242,11 @@ private fun CountsLine(hit: SearchHit) {
         if (hit.replies == null && hit.snippet.isNotBlank()) {
             BasicText(
                 hit.snippet.withIsolatedEmbeds(),
-                Modifier.fillMaxWidth(),
+                Modifier.weight(1f),
                 style = roles.meta.userText().copy(color = scheme.muted),
                 maxLines = 1,
                 softWrap = false,
-                overflow = TextOverflow.Visible,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         hit.freshCount?.let { count ->

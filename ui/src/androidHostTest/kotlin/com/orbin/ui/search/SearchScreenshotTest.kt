@@ -3,8 +3,11 @@ package com.orbin.ui.search
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
@@ -167,6 +170,60 @@ internal fun androidx.compose.ui.test.junit4.ComposeContentTestRule.assertLatinQ
         kotlin.math.abs(layoutWidth.value - fieldWidth.value) <= 2f,
         "query width $layoutWidth, field $fieldWidth",
     )
+}
+
+internal fun androidx.compose.ui.test.junit4.ComposeContentTestRule.assertQueryVerticallyCentered() {
+    assertTextInkCentered(SearchTags.FIELD)
+}
+
+internal fun androidx.compose.ui.test.junit4.ComposeContentTestRule.assertPlaceholderVerticallyCentered() {
+    val field = onNodeWithTag(SearchTags.FIELD).getUnclippedBoundsInRoot()
+    val placeholder = onNodeWithText("Search followed boards")
+    val text = placeholder.getUnclippedBoundsInRoot()
+    val fieldMid = (field.top + field.bottom) / 2
+    val textMid = (text.top + text.bottom) / 2
+    val delta = kotlin.math.abs(fieldMid.value - textMid.value)
+    assertTrue(delta <= 1f, "placeholder center=$textMid field center=$fieldMid delta=$delta")
+}
+
+private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.assertTextInkCentered(tag: String) {
+    val node = onNodeWithTag(tag)
+    val layouts = mutableListOf<TextLayoutResult>()
+    node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    assertInkCentered(
+        node.captureToImage().toPixelMap(),
+        layouts
+            .single()
+            .layoutInput.style.color,
+    )
+}
+
+private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.assertInkCentered(
+    image: androidx.compose.ui.graphics.PixelMap,
+    ink: Color,
+) {
+    var top = image.height
+    var bottom = -1
+    for (y in 0 until image.height) {
+        for (x in 0 until image.width) {
+            if (image[x, y].near(ink)) {
+                if (y < top) top = y
+                if (y > bottom) bottom = y
+            }
+        }
+    }
+    assertTrue(top <= bottom, "text ink was not drawn")
+    val textCenter = (top + bottom) / 2f
+    val fieldCenter = (image.height - 1) / 2f
+    val delta = with(density) { kotlin.math.abs(textCenter - fieldCenter).toDp() }
+    assertTrue(delta.value <= 1f, "textCenter=$textCenter fieldCenter=$fieldCenter delta=${delta.value}")
+}
+
+private fun Color.near(ink: Color): Boolean {
+    val dr = red - ink.red
+    val dg = green - ink.green
+    val db = blue - ink.blue
+    return dr * dr + dg * dg + db * db < 0.08f
 }
 
 private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.columnOf(sample: String) =

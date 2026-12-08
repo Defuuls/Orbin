@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -28,6 +29,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.search.SearchIntent
 import com.orbin.ui.chrome.OrbinIconButton
@@ -84,7 +86,11 @@ internal fun SearchQueryRow(
     ) {
         BasicTextField(
             state = state,
-            textStyle = roles.body.userText().copy(color = scheme.text),
+            textStyle =
+                roles.body.userText().copy(
+                    color = scheme.text,
+                    lineHeightStyle = CenteredLine,
+                ),
             cursorBrush = SolidColor(scheme.accent.mark),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             onKeyboardAction = { currentIntent(SearchIntent.Submit) },
@@ -101,15 +107,20 @@ internal fun SearchQueryRow(
                     .semantics { contentDescription = label }
                     .padding(start = OrbinMetrics.INSET.dp, end = endPad.dp),
             decorator = { inner ->
-                Box(
-                    Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.CenterStart,
-                    propagateMinConstraints = true,
-                ) {
-                    if (state.text.isEmpty()) {
-                        BasicText(placeholder, style = roles.body.copy(color = scheme.muted))
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.fillMaxWidth().wrapContentHeight(), propagateMinConstraints = true) {
+                        if (state.text.isEmpty()) {
+                            BasicText(
+                                placeholder,
+                                style =
+                                    roles.body.copy(
+                                        color = scheme.muted,
+                                        lineHeightStyle = CenteredLine,
+                                    ),
+                            )
+                        }
+                        inner()
                     }
-                    inner()
                 }
             },
         )
@@ -124,3 +135,9 @@ internal fun SearchQueryRow(
         }
     }
 }
+
+private val CenteredLine =
+    LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Center,
+        trim = LineHeightStyle.Trim.Both,
+    )

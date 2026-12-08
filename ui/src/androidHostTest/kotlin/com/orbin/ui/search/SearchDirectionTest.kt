@@ -10,6 +10,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.orbin.presentation.search.SearchContent
+import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.text.isolateLtr
 import com.orbin.ui.text.userText
 import com.orbin.ui.theme.OrbinTheme
@@ -91,6 +93,31 @@ class SearchDirectionTest {
         showRtl()
         composeRule.assertRtlTitleEdges()
         composeRule.assertLatinQueryAtLeftEdge()
+    }
+
+    @Test
+    fun queryTextIsVerticallyCentered() {
+        show(query = "Latin")
+        composeRule.assertQueryVerticallyCentered()
+    }
+
+    @Test
+    fun placeholderIsVerticallyCentered() {
+        show(query = "")
+        composeRule.assertPlaceholderVerticallyCentered()
+    }
+
+    private fun show(query: String) {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                SearchScreen(
+                    state = ScreenState.Content(SearchContent(query = query)),
+                    onIntent = {},
+                    modifier = Modifier.width(390.dp),
+                )
+            }
+        }
+        composeRule.waitForIdle()
     }
 
     private fun assertPunctuationOutside(
