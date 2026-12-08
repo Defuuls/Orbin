@@ -21,7 +21,7 @@ internal fun ReaderSettingsSwitch(checked: Boolean) {
     Canvas(Modifier.size(width = 51.dp, height = 31.dp)) {
         val trackColor =
             if (checked) {
-                colors.accent
+                colors.accentFill
             } else {
                 (if (dark) Color.White else Color.Black).copy(alpha = if (dark) 0.24f else 0.16f)
             }

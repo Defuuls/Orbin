@@ -140,6 +140,12 @@ internal object AppGraph {
     val searchRepository = shared.search
     val settingsRepository = shared.settings
     val boardPreferencesRepository = shared.boardPreferencesRepository
+    val boardsRepository = shared.boards
+    val readerSettings = shared.settings
+    val boardMembership = shared.boardPreferencesRepository
+    val bookmarksRepository = shared.bookmarks
+    val historyRepository = shared.history
+    val threadRepository = shared.threads
     val threadMemory = shared.threadMemory
     val mediaLibrary = shared.mediaLibrary
     val savedThreads = shared.savedThreads

@@ -1,0 +1,378 @@
+package com.orbin.ui.catalog
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.orbin.core.model.CatalogSort
+import com.orbin.presentation.catalog.CatalogData
+import com.orbin.presentation.catalog.CatalogIntent
+import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.boards.BoardCodeTile
+import com.orbin.ui.chrome.BarAction
+import com.orbin.ui.chrome.OrbinIconButton
+import com.orbin.ui.chrome.OrbinIcons
+import com.orbin.ui.chrome.OrbinSheet
+import com.orbin.ui.chrome.OrbinSheetRow
+import com.orbin.ui.chrome.OrbinTabSpec
+import com.orbin.ui.chrome.OrbinTabs
+import com.orbin.ui.chrome.OrbinTopBar
+import com.orbin.ui.chrome.backAction
+import com.orbin.ui.resources.Res
+import com.orbin.ui.resources.boards_open_browser
+import com.orbin.ui.resources.catalog_about
+import com.orbin.ui.resources.catalog_empty_body
+import com.orbin.ui.resources.catalog_empty_title
+import com.orbin.ui.resources.catalog_search
+import com.orbin.ui.resources.catalog_sort
+import com.orbin.ui.resources.catalog_sort_az
+import com.orbin.ui.resources.catalog_sort_latest
+import com.orbin.ui.resources.catalog_sort_newest
+import com.orbin.ui.resources.catalog_sort_newest_title
+import com.orbin.ui.resources.catalog_sort_oldest
+import com.orbin.ui.resources.catalog_sort_recent_title
+import com.orbin.ui.resources.catalog_sort_sticky_footer
+import com.orbin.ui.resources.catalog_star
+import com.orbin.ui.resources.catalog_tab_media
+import com.orbin.ui.resources.catalog_tab_recent
+import com.orbin.ui.resources.catalog_tab_replies
+import com.orbin.ui.resources.catalog_threads
+import com.orbin.ui.resources.catalog_unstar
+import com.orbin.ui.state.EmptyState
+import com.orbin.ui.state.ErrorState
+import com.orbin.ui.state.StateIcon
+import com.orbin.ui.text.isolateEmbeds
+import com.orbin.ui.text.isolateLtr
+import com.orbin.ui.text.userText
+import com.orbin.ui.theme.LocalScheme
+import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.theme.touchTarget
+import com.orbin.ui.tokens.OrbinMetrics
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+object CatalogTags {
+    const val BACK = "catalog-back"
+    const val REFRESH = "catalog-refresh"
+    const val SEARCH = "catalog-search"
+    const val QUERY = "catalog-query"
+    const val FIELD = "catalog-field"
+    const val STAR = "catalog-star"
+    const val MORE = "catalog-more"
+    const val SORT = "catalog-sort"
+    const val ROW = "catalog-tab-row"
+    const val SHEET = "catalog-sort-sheet"
+    const val ABOUT = "catalog-about"
+    const val SKELETON = "catalog-skeleton"
+    const val SPOILER = "catalog-spoiler"
+
+    fun row(id: Long) = "catalog-row-$id"
+
+    fun tab(name: String) = "catalog-tab-$name"
+
+    fun option(name: String) = "catalog-option-$name"
+}
+
+/** Board catalog: header, two-column grid, badges, and the sort sheet. */
+@Composable
+fun CatalogContent(
+    title: String,
+    state: ScreenState<CatalogData>,
+    onIntent: (CatalogIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = LocalScheme.current
+    val data = (state as? ScreenState.Content)?.data
+    Box(modifier.fillMaxSize().background(scheme.ground)) {
+        Column(Modifier.fillMaxSize()) {
+            CatalogBar(data?.boardId?.value?.let { "/$it/" } ?: title, data, onIntent)
+            if (data?.searching == true) {
+                CatalogSearch(data.query) { onIntent(CatalogIntent.SetQuery(it)) }
+            }
+            if (data != null) {
+                BoardHeader(data)
+                SortTabs(data, onIntent)
+            }
+            when (state) {
+                ScreenState.Loading -> CatalogSkeleton(Modifier.weight(1f))
+                is ScreenState.Empty ->
+                    ScreenEmpty(
+                        stringResource(Res.string.catalog_empty_title),
+                        stringResource(Res.string.catalog_empty_body),
+                    )
+                is ScreenState.Failed ->
+                    ErrorState(
+                        title = state.error.title.text(),
+                        body = state.error.detail.text(),
+                        onRetry = { onIntent(CatalogIntent.Retry) },
+                        icon = OrbinIcons.NoConnection,
+                    )
+                is ScreenState.Content ->
+                    CatalogGrid(state.data.rows, state.data.noMatch, onIntent, Modifier.weight(1f))
+            }
+        }
+        if (data?.sortOpen == true) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(scheme.scrim)
+                    .clickable(role = Role.Button) { onIntent(CatalogIntent.ToggleSort) },
+            )
+            SortSheet(data, onIntent, Modifier.align(Alignment.BottomCenter))
+        }
+        if (data?.aboutOpen == true) {
+            AboutSheet(data, Modifier.align(Alignment.BottomCenter)) { onIntent(CatalogIntent.ToggleAbout) }
+        }
+    }
+}
+
+@Composable
+private fun ScreenEmpty(
+    title: String,
+    body: String,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        StateIcon(
+            OrbinIcons.Boards,
+            Modifier.padding(start = OrbinMetrics.SECTION.dp, top = OrbinMetrics.SECTION.dp),
+        )
+        EmptyState(title, body)
+    }
+}
+
+@Composable
+private fun CatalogBar(
+    title: String,
+    data: CatalogData?,
+    onIntent: (CatalogIntent) -> Unit,
+) {
+    val search = stringResource(Res.string.catalog_search)
+    val star = stringResource(if (data?.favorite == true) Res.string.catalog_unstar else Res.string.catalog_star)
+    val browser = stringResource(Res.string.boards_open_browser)
+    OrbinTopBar(
+        title = title,
+        back = backAction { onIntent(CatalogIntent.Back) }.copy(tag = CatalogTags.BACK),
+        actions =
+            listOf(
+                BarAction(OrbinIcons.Search, search, tag = CatalogTags.SEARCH) {
+                    onIntent(CatalogIntent.ToggleSearch)
+                },
+                BarAction(
+                    icon = OrbinIcons.Save,
+                    label = star,
+                    secondary = data?.favorite != true,
+                    tag = CatalogTags.STAR,
+                    onClick = { onIntent(CatalogIntent.StarBoard) },
+                ),
+            ),
+        overflow =
+            listOf(
+                BarAction(OrbinIcons.OpenExternal, browser, tag = CatalogTags.MORE) {
+                    onIntent(CatalogIntent.OpenInBrowser)
+                },
+            ),
+        overflowTag = CatalogTags.MORE,
+    )
+}
+
+@Composable
+private fun BoardHeader(data: CatalogData) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    val metrics = CatalogMetrics
+    val threads =
+        pluralStringResource(Res.plurals.catalog_threads, data.threadCount, data.threadCount).isolateLtr()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = metrics.header.dp)
+            .padding(horizontal = metrics.headerPadding.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(metrics.headerGap.dp),
+    ) {
+        BoardCodeTile(data.boardId.value)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp)) {
+            BasicText(
+                text = data.title.isolateEmbeds(),
+                modifier = Modifier.fillMaxWidth(),
+                style = roles.title.copy(color = scheme.text).userText(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+                verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+            ) {
+                BasicText(data.siteName, style = roles.meta.copy(color = scheme.muted), maxLines = 1)
+                BasicText(threads, style = roles.meta.copy(color = scheme.muted), maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SortTabs(
+    data: CatalogData,
+    onIntent: (CatalogIntent) -> Unit,
+) {
+    val sort = stringResource(Res.string.catalog_sort)
+    Row(Modifier.fillMaxWidth().testTag(CatalogTags.ROW), verticalAlignment = Alignment.Top) {
+        OrbinTabs(
+            tabs = data.sorts.map { OrbinTabSpec(it.name, it.readerLabel()) },
+            selectedId = data.sort.name,
+            onSelect = { name -> onIntent(CatalogIntent.SetSort(CatalogSort.valueOf(name))) },
+            modifier = Modifier.weight(1f),
+        )
+        OrbinIconButton(
+            icon = OrbinIcons.Sort,
+            label = sort,
+            onClick = { onIntent(CatalogIntent.ToggleSort) },
+            modifier = Modifier.testTag(CatalogTags.SORT),
+        )
+    }
+}
+
+@Composable
+private fun SortSheet(
+    data: CatalogData,
+    onIntent: (CatalogIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val options =
+        listOf(
+            CatalogSort.BUMP_ORDER to Res.string.catalog_sort_recent_title,
+            CatalogSort.REPLY_COUNT to Res.string.catalog_tab_replies,
+            CatalogSort.IMAGE_COUNT to Res.string.catalog_tab_media,
+            CatalogSort.CREATION_DATE to Res.string.catalog_sort_newest_title,
+        )
+    OrbinSheet(onDismiss = { onIntent(CatalogIntent.ToggleSort) }, modifier = modifier) {
+        options.forEach { (sort, title) ->
+            if (sort !in data.sorts) return@forEach
+            OrbinSheetRow(
+                label = stringResource(title),
+                selected = data.sort == sort,
+                onClick = {
+                    onIntent(CatalogIntent.SetSort(sort))
+                    onIntent(CatalogIntent.ToggleSort)
+                },
+                modifier = Modifier.testTag(CatalogTags.option(sort.name)),
+            )
+        }
+        BasicText(
+            stringResource(Res.string.catalog_sort_sticky_footer),
+            Modifier.padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
+            LocalTextRoles.current.meta.copy(color = LocalScheme.current.muted),
+        )
+    }
+}
+
+@Composable
+private fun AboutSheet(
+    data: CatalogData,
+    modifier: Modifier = Modifier,
+    onClose: () -> Unit,
+) {
+    OrbinSheet(onDismiss = onClose, modifier = modifier) {
+        BasicText(
+            stringResource(Res.string.catalog_about),
+            style = LocalTextRoles.current.header.copy(color = LocalScheme.current.text),
+        )
+        if (data.description.isNotBlank()) {
+            BasicText(
+                data.description.isolateEmbeds(),
+                modifier = Modifier.fillMaxWidth(),
+                style =
+                    LocalTextRoles.current.body
+                        .copy(color = LocalScheme.current.text)
+                        .userText(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CatalogSearch(
+    query: String,
+    onQuery: (String) -> Unit,
+) {
+    val scheme = LocalScheme.current
+    val label = stringResource(Res.string.catalog_search)
+    val field = rememberTextFieldState(query)
+    val currentQuery by androidx.compose.runtime.rememberUpdatedState(query)
+    val currentChange by androidx.compose.runtime.rememberUpdatedState(onQuery)
+    androidx.compose.runtime.LaunchedEffect(query) {
+        if (field.text.toString() != query) {
+            field.edit { replace(0, length, query) }
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(field) {
+        androidx.compose.runtime.snapshotFlow { field.text.toString() }.collect { text ->
+            if (text != currentQuery) currentChange(text)
+        }
+    }
+    BasicTextField(
+        state = field,
+        textStyle =
+            LocalTextRoles.current.body
+                .copy(color = scheme.text)
+                .userText(),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CatalogMetrics.headerPadding.dp, vertical = CatalogMetrics.badgeInset.dp)
+                .heightIn(min = CatalogMetrics.field.dp)
+                .touchTarget()
+                .testTag(CatalogTags.FIELD)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(scheme.raised)
+                .padding(horizontal = CatalogMetrics.headerPadding.dp),
+        decorator =
+            TextFieldDecorator { inner ->
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                    Box(
+                        Modifier.fillMaxWidth().wrapContentHeight().testTag(CatalogTags.QUERY),
+                        propagateMinConstraints = true,
+                    ) {
+                        if (query.isEmpty()) {
+                            BasicText(label, style = LocalTextRoles.current.body.copy(color = scheme.muted))
+                        }
+                        inner()
+                    }
+                }
+            },
+    )
+}
+
+@Composable
+private fun CatalogSort.readerLabel(): String =
+    when (this) {
+        CatalogSort.BUMP_ORDER -> stringResource(Res.string.catalog_tab_recent)
+        CatalogSort.REPLY_COUNT -> stringResource(Res.string.catalog_tab_replies)
+        CatalogSort.IMAGE_COUNT -> stringResource(Res.string.catalog_tab_media)
+        CatalogSort.CREATION_DATE -> stringResource(Res.string.catalog_sort_newest)
+        CatalogSort.LAST_REPLY -> stringResource(Res.string.catalog_sort_latest)
+        CatalogSort.SUBJECT -> stringResource(Res.string.catalog_sort_az)
+        CatalogSort.OLDEST -> stringResource(Res.string.catalog_sort_oldest)
+    }

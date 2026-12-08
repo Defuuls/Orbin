@@ -36,6 +36,8 @@ enum class MessageKey(
     SEARCH_NO_MATCHES_BODY("search_no_matches_body"),
     SEARCH_WEB_BLOCKED_TITLE("search_web_blocked_title"),
     SEARCH_WEB_BLOCKED_BODY("search_web_blocked_body"),
+    EMPTY_NO_BOARDS("empty_no_boards"),
+    EMPTY_NO_THREADS("empty_no_threads"),
     ;
 
     fun text(): String = MessageCatalog.text(id)

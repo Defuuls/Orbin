@@ -153,3 +153,9 @@ object SharedGraphModule {
     @ElementsIntoSet
     fun providesImageBoardProviders(graph: SharedGraph): Set<ImageBoardProvider> = graph.providers
 }
+
+@dagger.hilt.EntryPoint
+@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
+interface ScreenGraphPoint {
+    fun sharedGraph(): SharedGraph
+}

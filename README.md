@@ -1,4 +1,4 @@
-# <img src="docs/assets/orbin-app-icon.png" width="28" height="28" alt="Orbin" /> Orbin
+# <img src="docs/assets/orbin-mark-small.svg" width="28" height="28" alt="Orbin" /> Orbin
 
 Privacy-focused, read-only **Android & iOS imageboard browser** built with Kotlin Multiplatform (`4chan` & `BBWChan`).
 

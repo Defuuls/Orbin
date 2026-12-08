@@ -75,7 +75,7 @@ object ReaderMediaControlsTags {
     const val TIME_BAR = "reader-media-controls-time-bar"
 }
 
-/** Rounded NekoSurf-style media controls, retaining Orbin transport and seek actions. */
+/** Rounded media controls, retaining Orbin transport and seek actions. */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 fun ReaderMediaControls(
@@ -251,7 +251,7 @@ private fun MediaTimeBar(
     onScrubbingChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val accent = ReaderDarkColors.accent
+    val accent = ReaderDarkColors.accentMark
     val safeFraction = if (fraction.isFinite()) fraction.coerceIn(0f, 1f) else 0f
     val safeBuffered = (if (bufferedFraction.isFinite()) bufferedFraction else 0f).coerceIn(safeFraction, 1f)
     var dragging by remember { mutableStateOf(false) }

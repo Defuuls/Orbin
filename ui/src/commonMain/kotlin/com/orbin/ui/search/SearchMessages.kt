@@ -83,5 +83,7 @@ private fun MessageKey.sentence(): String =
         MessageKey.SEARCH_NO_MATCHES_BODY,
         MessageKey.SEARCH_WEB_BLOCKED_TITLE,
         MessageKey.SEARCH_WEB_BLOCKED_BODY,
+        MessageKey.EMPTY_NO_BOARDS,
+        MessageKey.EMPTY_NO_THREADS,
         -> stringResource(Res.string.search_error_unknown_detail)
     }
