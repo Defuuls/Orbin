@@ -1,0 +1,291 @@
+package com.orbin.presentation.thread
+
+import com.orbin.core.model.MediaAttachment
+import com.orbin.core.model.MediaType
+import com.orbin.core.model.Post
+import com.orbin.core.model.PostId
+import com.orbin.core.model.PostNode
+import com.orbin.core.model.SwipeAction
+import com.orbin.core.model.SwipeTarget
+import com.orbin.core.model.isPermanentlyFiltered
+import com.orbin.domain.thread.replyDepths
+import com.orbin.presentation.copy.MessageKey
+
+private const val FOLD_PREFIX = "post:"
+
+/** The fold key stored beside the old reader's paths, which this screen does not reuse. */
+internal fun foldKey(postId: Long): String = "$FOLD_PREFIX$postId"
+
+internal fun foldedIds(memoryPaths: Set<String>): Set<Long> =
+    memoryPaths
+        .mapNotNull { path ->
+            path.removePrefix(FOLD_PREFIX).toLongOrNull()?.takeIf { path.startsWith(FOLD_PREFIX) }
+        }.toSet()
+
+internal fun projectThread(hold: ThreadHold): ThreadContent {
+    val thread = requireNotNull(hold.thread)
+    val posts = thread.allPosts
+    val depths = replyDepths(posts)
+    val folded = foldedIds(hold.memory.foldedPaths)
+    val hidden = hold.memory.hiddenPostIds
+    val indexes = viewerIndexes(posts)
+    val visible = visiblePosts(posts, depths, folded, hidden, hold.search)
+    val rows =
+        visible.map { (post, hiddenChildren) ->
+            postRow(hold, post, depths, indexes, hiddenChildren)
+        }
+    return ThreadContent(
+        title = hold.requestedTitle.ifBlank { thread.subject.orEmpty() }.ifBlank { "/${thread.key.board.value}/" },
+        board = thread.key.board.value,
+        posts = rows,
+        newCount = rows.count { it.fresh },
+        highlightId = hold.highlight,
+        search = hold.search,
+        textSelect = hold.textSelect,
+        saved = hold.bookmark != null,
+        watched = hold.bookmark?.isWatched == true,
+        fromSavedCopy = hold.fromSaved,
+        refreshError = hold.refreshError,
+        effect = hold.effect,
+    )
+}
+
+private fun postRow(
+    hold: ThreadHold,
+    post: Post,
+    depths: Map<PostId, Int>,
+    indexes: Map<String, Int>,
+    hiddenChildren: Int,
+): ThreadPost {
+    val posts = hold.thread?.allPosts.orEmpty()
+    val known = posts.map { it.id.value }.toSet()
+    val seen = hold.memory.seenPostIds
+    val folded = foldedIds(hold.memory.foldedPaths)
+    val opPoster =
+        hold.thread
+            ?.originalPost
+            ?.poster
+            ?.posterId
+    val id = post.id.value
+    val fresh = id in known && id !in seen && !post.isOriginalPost
+    return ThreadPost(
+        id = id,
+        opening = post.isOriginalPost,
+        author = post.poster.name?.takeIf { it.isNotBlank() } ?: MessageKey.THREAD_ANONYMOUS.text(),
+        time = formatThreadTime(post.createdAtMillis),
+        depth = depths[post.id] ?: 0,
+        originalPoster = post.isOriginalPost || (opPoster != null && post.poster.posterId == opPoster),
+        fresh = fresh,
+        collapsed = id in folded,
+        hiddenChildren = hiddenChildren,
+        body = bodyRuns(post, known, hold.revealedText.contains(id)),
+        plain = post.comment.plainText(),
+        media = mediaOf(post, indexes, hold.revealedMedia),
+        actions = actionsFor(if (post.isOriginalPost) SwipeTarget.POST else SwipeTarget.REPLY, hold),
+    )
+}
+
+private fun actionsFor(
+    target: SwipeTarget,
+    hold: ThreadHold,
+): List<ThreadAction> {
+    val settings = hold.settings.swipeSettings
+    val sequential = settings.sequentialSet(target)
+    val configured =
+        if (sequential.enabled) {
+            sequential.activeActions(target)
+        } else {
+            settings.edgeSet(target).configuredActions()
+        }
+    return configured.mapNotNull(::toAction)
+}
+
+internal fun toAction(action: SwipeAction): ThreadAction? =
+    when (action) {
+        SwipeAction.WATCH -> ThreadAction.Watch
+        SwipeAction.SAVE -> ThreadAction.Save
+        SwipeAction.HIDE -> ThreadAction.Hide
+        SwipeAction.COLLAPSE -> ThreadAction.Collapse
+        SwipeAction.SHARE -> ThreadAction.Share
+        SwipeAction.OPEN_MEDIA -> ThreadAction.OpenMedia
+        SwipeAction.COPY_LINK -> ThreadAction.CopyLink
+        SwipeAction.COPY_TEXT -> ThreadAction.CopyText
+        SwipeAction.OPEN_IN_BROWSER -> ThreadAction.OpenBrowser
+        else -> null
+    }
+
+private fun visiblePosts(
+    posts: List<Post>,
+    depths: Map<PostId, Int>,
+    folded: Set<Long>,
+    hidden: Set<Long>,
+    search: String,
+): List<Pair<Post, Int>> {
+    val query = search.trim()
+    if (query.isNotEmpty()) {
+        return posts
+            .filter { post ->
+                post.id.value !in hidden &&
+                    (
+                        post.comment.plainText().contains(query, ignoreCase = true) ||
+                            post.poster.name
+                                .orEmpty()
+                                .contains(query, ignoreCase = true)
+                    )
+            }.map { it to 0 }
+    }
+    val rows = mutableListOf<Pair<Post, Int>>()
+    var skipBelow: Int? = null
+    var hiddenCount = 0
+    var parent = -1
+    posts.forEach { post ->
+        if (post.id.value in hidden) return@forEach
+        val depth = depths[post.id] ?: 0
+        val skipping = skipBelow
+        if (skipping != null && depth > skipping) {
+            hiddenCount += 1
+            return@forEach
+        }
+        if (skipping != null && parent >= 0) {
+            val previous = rows[parent]
+            rows[parent] = previous.first to hiddenCount
+            skipBelow = null
+            hiddenCount = 0
+        }
+        rows.add(post to 0)
+        if (post.id.value in folded) {
+            skipBelow = depth
+            hiddenCount = 0
+            parent = rows.lastIndex
+        }
+    }
+    if (skipBelow != null && parent >= 0) {
+        val previous = rows[parent]
+        rows[parent] = previous.first to hiddenCount
+    }
+    return rows
+}
+
+private fun viewerIndexes(posts: List<Post>): Map<String, Int> {
+    val indexes = linkedMapOf<String, Int>()
+    var next = 0
+    posts.forEach { post ->
+        post.attachments.forEachIndexed { index, file ->
+            if (!file.isPermanentlyFiltered()) {
+                indexes[mediaKey(post.id.value, index)] = next
+                next += 1
+            }
+        }
+    }
+    return indexes
+}
+
+internal fun mediaKey(
+    postId: Long,
+    attachment: Int,
+): String = "$postId:$attachment"
+
+private fun mediaOf(
+    post: Post,
+    indexes: Map<String, Int>,
+    revealed: Set<String>,
+): List<ThreadMedia> =
+    post.attachments.mapIndexedNotNull { index, file ->
+        val viewer = indexes[mediaKey(post.id.value, index)] ?: return@mapIndexedNotNull null
+        ThreadMedia(
+            viewerIndex = viewer,
+            width = file.width,
+            height = file.height,
+            kind = file.kind(),
+            spoiler = file.isSpoiler,
+            revealed = mediaKey(post.id.value, index) in revealed,
+            description = file.originalFileName.ifBlank { file.extension },
+            url = file.sourceUrl,
+        )
+    }
+
+private fun MediaAttachment.kind(): ThreadMediaKind =
+    when (type) {
+        MediaType.VIDEO -> ThreadMediaKind.Video
+        MediaType.ANIMATED_IMAGE -> ThreadMediaKind.Gif
+        MediaType.IMAGE, MediaType.AUDIO, MediaType.UNKNOWN -> ThreadMediaKind.Still
+    }
+
+private fun bodyRuns(
+    post: Post,
+    known: Set<Long>,
+    spoilersOpen: Boolean,
+): List<ThreadRun> {
+    if (post.comment.nodes.isEmpty()) {
+        val plain = post.comment.plainText()
+        return if (plain.isEmpty()) emptyList() else listOf(ThreadRun.Words(plain, ThreadStyle.Plain))
+    }
+    return buildList { appendNodes(post.comment.nodes, ThreadStyle.Plain, known, spoilersOpen) }
+}
+
+private fun MutableList<ThreadRun>.appendNodes(
+    nodes: List<PostNode>,
+    style: ThreadStyle,
+    known: Set<Long>,
+    spoilersOpen: Boolean,
+) {
+    nodes.forEach { node ->
+        when (node) {
+            is PostNode.Text -> add(ThreadRun.Words(node.text, style))
+            PostNode.LineBreak -> add(ThreadRun.Break)
+            is PostNode.QuoteLink -> add(quoteRun(node, known))
+            is PostNode.Link -> add(ThreadRun.Web(node.url, linkLabel(node)))
+            is PostNode.Styled -> appendStyled(node, style, known, spoilersOpen)
+        }
+    }
+}
+
+private fun MutableList<ThreadRun>.appendStyled(
+    node: PostNode.Styled,
+    outer: ThreadStyle,
+    known: Set<Long>,
+    spoilersOpen: Boolean,
+) {
+    val next = node.style.toThreadStyle(outer)
+    if (next == ThreadStyle.Spoiler && !spoilersOpen) {
+        add(ThreadRun.Words("", ThreadStyle.Spoiler))
+    } else {
+        appendNodes(node.children, next, known, spoilersOpen)
+    }
+}
+
+private fun com.orbin.core.model.InlineStyle.toThreadStyle(outer: ThreadStyle): ThreadStyle =
+    when (this) {
+        com.orbin.core.model.InlineStyle.GREENTEXT -> ThreadStyle.Green
+        com.orbin.core.model.InlineStyle.SPOILER -> ThreadStyle.Spoiler
+        com.orbin.core.model.InlineStyle.BOLD,
+        com.orbin.core.model.InlineStyle.HEADING,
+        -> ThreadStyle.Strong
+        else -> outer
+    }
+
+private fun quoteRun(
+    node: PostNode.QuoteLink,
+    known: Set<Long>,
+): ThreadRun.Quote {
+    val board =
+        node.board
+            ?.value
+            ?.let { "/$it/" }
+            .orEmpty()
+    val marker = if (node.isOp) " (OP)" else ""
+    return ThreadRun.Quote(
+        postId = node.target.value,
+        label = ">>$board${node.target.value}$marker",
+        reachable = node.target.value in known && !node.isDead,
+    )
+}
+
+private fun linkLabel(node: PostNode.Link): String {
+    val text =
+        node.children
+            .filterIsInstance<PostNode.Text>()
+            .joinToString(separator = "") { it.text }
+            .trim()
+    return text.ifBlank { node.url }
+}

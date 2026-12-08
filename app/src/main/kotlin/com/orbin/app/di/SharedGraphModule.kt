@@ -1,6 +1,9 @@
 package com.orbin.app.di
 
 import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.orbin.core.common.dispatchers.Dispatcher
@@ -28,13 +31,17 @@ import com.orbin.domain.repository.WhatsNewRepository
 import com.orbin.domain.sites.AddSiteUseCase
 import com.orbin.graph.SharedGraph
 import com.orbin.graph.createSharedGraph
+import com.orbin.presentation.thread.ThreadHostBindings
+import com.orbin.presentation.thread.ThreadReaderPorts
 import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderDiagnostics
 import com.orbin.provider.api.ProviderRegistry
 import com.orbin.provider.api.require
 import dagger.Module
 import dagger.Provides
+import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.ElementsIntoSet
@@ -152,4 +159,43 @@ object SharedGraphModule {
     @Provides
     @ElementsIntoSet
     fun providesImageBoardProviders(graph: SharedGraph): Set<ImageBoardProvider> = graph.providers
+}
+
+/** Repositories the shared Thread screen reads. The screen itself does not mention this bridge. */
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface ThreadHostEntryPoint {
+    fun threads(): ThreadRepository
+
+    fun bookmarks(): BookmarkRepository
+
+    fun history(): HistoryRepository
+
+    fun threadMemory(): ThreadMemoryRepository
+
+    fun savedThreads(): SavedThreadRepository
+
+    fun settings(): SettingsRepository
+
+    fun providerRegistry(): ProviderRegistry
+}
+
+@Composable
+internal fun rememberThreadHostBindings(): ThreadHostBindings {
+    val context = LocalContext.current.applicationContext
+    return remember {
+        val entry = EntryPointAccessors.fromApplication(context, ThreadHostEntryPoint::class.java)
+        ThreadHostBindings(
+            sites = entry.providerRegistry(),
+            ports =
+                ThreadReaderPorts(
+                    threads = entry.threads(),
+                    bookmarks = entry.bookmarks(),
+                    memory = entry.threadMemory(),
+                    history = entry.history(),
+                    savedThreads = entry.savedThreads(),
+                    settings = entry.settings().settings,
+                ),
+        )
+    }
 }

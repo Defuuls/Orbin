@@ -1,0 +1,134 @@
+package com.orbin.ui.thread
+
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.orbin.presentation.state.ScreenState
+import com.orbin.presentation.thread.ThreadAction
+import com.orbin.presentation.thread.ThreadContent
+import com.orbin.presentation.thread.ThreadMedia
+import com.orbin.presentation.thread.ThreadMediaKind
+import com.orbin.presentation.thread.ThreadPost
+import com.orbin.presentation.thread.ThreadRun
+import com.orbin.presentation.thread.ThreadStyle
+import com.orbin.ui.theme.OrbinTheme
+import com.orbin.ui.tokens.AppearancePreference
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The Thread screen in dark, AMOLED, and light, plus the largest font scale. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "en-rUS-w390dp-h2000dp-mdpi")
+class ThreadScreenshotTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test fun dark() = capture("dark", AppearancePreference.Dark, scale = 1f)
+
+    @Test fun amoled() = capture("amoled", AppearancePreference.Amoled, scale = 1f)
+
+    @Test fun light() = capture("light", AppearancePreference.Light, scale = 1f)
+
+    @Test fun darkLargestFont() = capture("dark_large", AppearancePreference.Dark, scale = 2f)
+
+    private fun capture(
+        name: String,
+        preference: AppearancePreference,
+        scale: Float,
+    ) {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                OrbinTheme(preference = preference, textScale = scale) {
+                    ThreadScreen(
+                        state = ScreenState.Content(fixture()),
+                        onIntent = {},
+                        modifier = Modifier.width(SCREEN.dp),
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/thread_$name.png")
+    }
+}
+
+private fun fixture(): ThreadContent =
+    ThreadContent(
+        title = "A long thread title that wraps at the largest font",
+        board = "g",
+        posts =
+            listOf(
+                ThreadPost(
+                    id = 1,
+                    opening = true,
+                    author = "op",
+                    time = "1970-01-01 00:00",
+                    depth = 0,
+                    originalPoster = true,
+                    fresh = false,
+                    collapsed = false,
+                    hiddenChildren = 0,
+                    body = listOf(ThreadRun.Words("Opening post with a wide picture.", ThreadStyle.Plain)),
+                    plain = "Opening post with a wide picture.",
+                    media = listOf(media(index = 0, spoiler = false)),
+                    actions = listOf(ThreadAction.Watch, ThreadAction.Save),
+                ),
+                ThreadPost(
+                    id = 2,
+                    opening = false,
+                    author = "reader",
+                    time = "1970-01-01 00:05",
+                    depth = 1,
+                    originalPoster = false,
+                    fresh = true,
+                    collapsed = false,
+                    hiddenChildren = 0,
+                    body =
+                        listOf(
+                            ThreadRun.Quote(postId = 1, label = ">>1", reachable = true),
+                            ThreadRun.Break,
+                            ThreadRun.Words("> greentext stays green", ThreadStyle.Green),
+                        ),
+                    plain = ">>1 greentext",
+                    media = listOf(media(index = 1, spoiler = true)),
+                    actions = listOf(ThreadAction.Collapse, ThreadAction.CopyText),
+                ),
+            ),
+        newCount = 1,
+        highlightId = 2,
+        search = "",
+        textSelect = false,
+        saved = true,
+        watched = false,
+        fromSavedCopy = false,
+        refreshError = null,
+        effect = null,
+    )
+
+private fun media(
+    index: Int,
+    spoiler: Boolean,
+): ThreadMedia =
+    ThreadMedia(
+        viewerIndex = index,
+        width = 64,
+        height = 64,
+        kind = if (spoiler) ThreadMediaKind.Still else ThreadMediaKind.Video,
+        spoiler = spoiler,
+        revealed = false,
+        description = "file",
+        url = "https://example.test/$index",
+    )
+
+private const val SCREEN = 390

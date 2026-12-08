@@ -1,0 +1,316 @@
+package com.orbin.ui.thread
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.orbin.presentation.thread.ThreadAction
+import com.orbin.presentation.thread.ThreadIntent
+import com.orbin.presentation.thread.ThreadMedia
+import com.orbin.presentation.thread.ThreadMediaKind
+import com.orbin.presentation.thread.ThreadPost
+import com.orbin.ui.media.MediaImage
+import com.orbin.ui.media.MediaKind
+import com.orbin.ui.media.MediaVisual
+import com.orbin.ui.resources.Res
+import com.orbin.ui.resources.thread_collapse
+import com.orbin.ui.resources.thread_copy
+import com.orbin.ui.resources.thread_copy_link
+import com.orbin.ui.resources.thread_expand
+import com.orbin.ui.resources.thread_hidden
+import com.orbin.ui.resources.thread_hide
+import com.orbin.ui.resources.thread_open_browser
+import com.orbin.ui.resources.thread_open_media
+import com.orbin.ui.resources.thread_save
+import com.orbin.ui.resources.thread_share
+import com.orbin.ui.resources.thread_watch
+import com.orbin.ui.resources.ui_new
+import com.orbin.ui.resources.ui_new_reply
+import com.orbin.ui.resources.ui_op
+import com.orbin.ui.theme.LocalScheme
+import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.theme.TextRoles
+import com.orbin.ui.theme.touchTarget
+import com.orbin.ui.tokens.OrbinMetrics
+import com.orbin.ui.tokens.TypeStep
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+internal fun ThreadReply(
+    post: ThreadPost,
+    textSelect: Boolean,
+    highlighted: Boolean,
+    onIntent: (ThreadIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = LocalScheme.current
+    val labels = labelsFor(post)
+    var drag by remember(post.id) { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val ground = if (highlighted) scheme.raised else scheme.surface
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(ground)
+            .testTag(ThreadTags.post(post.id))
+            .semantics {
+                customActions =
+                    labels.map { (action, label) ->
+                        CustomAccessibilityAction(label) {
+                            onIntent(intentFor(post, action))
+                            true
+                        }
+                    }
+            },
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .offset(x = with(density) { drag.toDp() })
+                .pointerInput(post.id, rtl) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            val dp = with(density) { drag.toDp().value }
+                            onIntent(ThreadIntent.Drag(post.id, if (rtl) -dp else dp))
+                            drag = 0f
+                        },
+                        onDragCancel = { drag = 0f },
+                        onHorizontalDrag = { _, amount -> drag += amount },
+                    )
+                },
+        ) {
+            Rails(post)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(
+                        start = (OrbinMetrics.INSET + post.depth * OrbinMetrics.INSET).dp,
+                        end = OrbinMetrics.INSET.dp,
+                        top = OrbinMetrics.TIGHT.dp,
+                        bottom = OrbinMetrics.TIGHT.dp,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
+            ) {
+                Header(post)
+                ThreadBodyBlock(post, textSelect, onIntent)
+                MediaRow(post, onIntent)
+                if (post.hiddenChildren > 0) {
+                    BasicText(
+                        text = stringResource(Res.string.thread_hidden, post.hiddenChildren),
+                        style = LocalTextRoles.current.meta.copy(color = scheme.muted),
+                    )
+                }
+                ActionRow(post, labels, onIntent)
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(scheme.hairline))
+    }
+}
+
+@Composable
+private fun Rails(post: ThreadPost) {
+    val scheme = LocalScheme.current
+    if (post.depth > 0) {
+        Box(
+            Modifier
+                .width(OrbinMetrics.REPLY_RAIL.dp)
+                .fillMaxHeight()
+                .background(scheme.muted)
+                .testTag(ThreadTags.rail(post.id)),
+        )
+    }
+    if (post.fresh) {
+        Box(
+            Modifier
+                .width(OrbinMetrics.NEW_REPLY_EDGE.dp)
+                .fillMaxHeight()
+                .background(scheme.live)
+                .testTag(ThreadTags.fresh(post.id)),
+        )
+    }
+}
+
+@Composable
+private fun Header(post: ThreadPost) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(text = post.author, style = roles.label.copy(color = scheme.text))
+        if (post.originalPoster) {
+            BasicText(
+                text = stringResource(Res.string.ui_op),
+                modifier = Modifier.testTag(ThreadTags.op(post.id)),
+                style = marker(roles, OrbinMetrics.opLabel, scheme.live),
+            )
+        }
+        if (post.fresh) {
+            val newReply = stringResource(Res.string.ui_new_reply)
+            BasicText(
+                text = stringResource(Res.string.ui_new),
+                modifier =
+                    Modifier
+                        .testTag(ThreadTags.label(post.id))
+                        .semantics { contentDescription = newReply },
+                style = marker(roles, OrbinMetrics.newLabel, scheme.live),
+            )
+        }
+        if (post.time.isNotEmpty()) {
+            BasicText(text = post.time, style = roles.figures.copy(color = scheme.muted))
+        }
+    }
+}
+
+@Composable
+private fun MediaRow(
+    post: ThreadPost,
+    onIntent: (ThreadIntent) -> Unit,
+) {
+    if (post.media.isEmpty()) return
+    val side = if (post.opening) OrbinMetrics.THUMB_THREAD_OP else OrbinMetrics.LIST_THUMB_SIZE
+    Row(horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp)) {
+        post.media.forEach { media ->
+            MediaImage(
+                media = media.visual(),
+                revealed = !media.spoiler || media.revealed,
+                onReveal = { onIntent(ThreadIntent.RevealMedia(post.id, media.viewerIndex)) },
+                onRetry = { onIntent(ThreadIntent.RevealMedia(post.id, media.viewerIndex)) },
+                onClick = { onIntent(ThreadIntent.OpenMedia(post.id, media.viewerIndex)) },
+                modifier = Modifier.size(side.dp).testTag(ThreadTags.media(post.id, media.viewerIndex)),
+                cornerRadius = OrbinMetrics.LIST_THUMB_RADIUS.dp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(
+    post: ThreadPost,
+    labels: List<Pair<ThreadAction, String>>,
+    onIntent: (ThreadIntent) -> Unit,
+) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+    ) {
+        labels.forEach { (action, label) ->
+            val shown =
+                if (action == ThreadAction.Collapse &&
+                    post.collapsed
+                ) {
+                    stringResource(Res.string.thread_expand)
+                } else {
+                    label
+                }
+            BasicText(
+                text = shown,
+                modifier =
+                    Modifier
+                        .testTag(ThreadTags.action(post.id, action.name))
+                        .touchTarget()
+                        .background(scheme.raised, RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
+                        .clickable(role = Role.Button) { onIntent(intentFor(post, action)) }
+                        .padding(horizontal = OrbinMetrics.INSET.dp),
+                style = roles.label.copy(color = scheme.text),
+            )
+        }
+    }
+}
+
+@Composable
+private fun labelsFor(post: ThreadPost): List<Pair<ThreadAction, String>> =
+    post.actions.map { action -> action to stringResource(labelOf(action)) }
+
+private fun labelOf(action: ThreadAction) =
+    when (action) {
+        ThreadAction.Watch -> Res.string.thread_watch
+        ThreadAction.Save -> Res.string.thread_save
+        ThreadAction.Hide -> Res.string.thread_hide
+        ThreadAction.Collapse -> Res.string.thread_collapse
+        ThreadAction.Share -> Res.string.thread_share
+        ThreadAction.OpenMedia -> Res.string.thread_open_media
+        ThreadAction.CopyLink -> Res.string.thread_copy_link
+        ThreadAction.CopyText -> Res.string.thread_copy
+        ThreadAction.OpenBrowser -> Res.string.thread_open_browser
+    }
+
+private fun intentFor(
+    post: ThreadPost,
+    action: ThreadAction,
+): ThreadIntent =
+    if (action == ThreadAction.Collapse) {
+        ThreadIntent.SetCollapsed(post.id, collapsed = !post.collapsed)
+    } else {
+        ThreadIntent.Run(post.id, action)
+    }
+
+private fun marker(
+    roles: TextRoles,
+    step: TypeStep,
+    color: Color,
+): TextStyle =
+    roles.caption.copy(
+        color = color,
+        fontSize = step.size.sp,
+        lineHeight = step.line.sp,
+        fontWeight = FontWeight(step.weight),
+        letterSpacing = step.tracking.sp,
+    )
+
+private fun ThreadMedia.visual(): MediaVisual =
+    MediaVisual(
+        width = width,
+        height = height,
+        kind =
+            when (kind) {
+                ThreadMediaKind.Still -> MediaKind.Still
+                ThreadMediaKind.Gif -> MediaKind.Gif
+                ThreadMediaKind.Video -> MediaKind.Video
+            },
+        spoiler = spoiler,
+        description = description,
+        model = url,
+    )
