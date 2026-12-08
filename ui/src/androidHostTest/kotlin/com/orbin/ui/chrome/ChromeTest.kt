@@ -1,12 +1,17 @@
 package com.orbin.ui.chrome
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -27,6 +32,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEventDispatcher
@@ -59,6 +65,42 @@ class ChromeTest {
         assertEquals("OpenExternal", OrbinIcons.OpenExternal.name)
         assertEquals("Image", OrbinIcons.Image.name)
         assertEquals("Chat", OrbinIcons.Chat.name)
+    }
+
+    @Test
+    fun backChevronMirrorsInRtl() {
+        assertTrue(OrbinIcons.Back.autoMirror)
+        assertFalse(OrbinIcons.Share.autoMirror)
+        assertFalse(OrbinIcons.OpenExternal.autoMirror)
+        assertFalse(OrbinIcons.Chat.autoMirror)
+        assertFalse(OrbinIcons.Collapse.autoMirror)
+        assertFalse(OrbinIcons.Previous.autoMirror)
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                Row(Modifier.background(Color.Black)) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        OrbinIconButton(
+                            icon = OrbinIcons.Back,
+                            label = "Back left",
+                            onClick = {},
+                            modifier = Modifier.testTag("back-ltr"),
+                        )
+                    }
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        OrbinIconButton(
+                            icon = OrbinIcons.Back,
+                            label = "Back right",
+                            onClick = {},
+                            modifier = Modifier.testTag("back-rtl"),
+                        )
+                    }
+                }
+            }
+        }
+        val ltr = composeRule.onNodeWithTag("back-ltr").captureToImage()
+        val rtl = composeRule.onNodeWithTag("back-rtl").captureToImage()
+        assertTrue(ltr.halfInk(left = true) > ltr.halfInk(left = false), "LTR chevron should point left")
+        assertTrue(rtl.halfInk(left = false) > rtl.halfInk(left = true), "RTL chevron should point right")
     }
 
     @Test
@@ -466,6 +508,20 @@ class ChromeTest {
     }
 }
 
+private fun ImageBitmap.halfInk(left: Boolean): Int {
+    val buffer = IntArray(width * height)
+    readPixels(buffer)
+    var count = 0
+    for (y in 0 until height) {
+        for (x in 0 until width) {
+            val pixel = buffer[y * width + x]
+            val onLeft = x < width / 2
+            if (onLeft == left && pixel != BLACK) count += 1
+        }
+    }
+    return count
+}
+
 private fun ImageBitmap.argb(
     x: Int,
     y: Int,
@@ -512,3 +568,4 @@ private const val VIOLET_MARK = 0xFF8B5CF6.toInt()
 private const val RAISED = 0xFF1E1850.toInt()
 private const val HAIRLINE = 0xFF3A3468.toInt()
 private const val GROUND = 0xFF0E0B24.toInt()
+private const val BLACK = 0xFF000000.toInt()

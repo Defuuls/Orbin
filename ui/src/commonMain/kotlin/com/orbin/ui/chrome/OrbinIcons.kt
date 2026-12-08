@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
  * library. [HomeEmpty] is the 28 dp glyph used inside [StateIcon].
  */
 object OrbinIcons {
-    val Back = icon("Back") { chevron(left = true) }
+    val Back = icon("Back", autoMirror = true) { chevron(left = true) }
 
     /**
      * Open ring. The head is an open chevron: two 2 dp round-cap strokes, each 5 dp, at 90°,
@@ -98,23 +98,40 @@ object OrbinIcons {
             close()
         }
 
+    /**
+     * Almond eye, pupil, and a slash. Each eye stroke stops 2 dp short of the slash so the
+     * shapes stay separate. Stroke width 2 on the 24 grid is 1.33 at 16 dp.
+     */
     val EyeOff =
-        icon("EyeOff") {
-            moveTo(3f, 7f)
-            lineTo(4.4f, 5.6f)
-            lineTo(18.4f, 19.6f)
-            lineTo(17f, 21f)
-            lineTo(14.2f, 18.2f)
-            curveTo(13.5f, 18.4f, 12.8f, 18.5f, 12f, 18.5f)
-            curveTo(7f, 18.5f, 3.2f, 15.4f, 2f, 12f)
-            curveTo(2.6f, 10.3f, 3.7f, 8.8f, 5.1f, 7.6f)
-            close()
-            moveTo(12f, 8f)
-            curveTo(14.2f, 8f, 16f, 9.8f, 16f, 12f)
-            curveTo(16f, 12.6f, 15.9f, 13.1f, 15.6f, 13.6f)
-            lineTo(10.4f, 8.4f)
-            curveTo(10.9f, 8.1f, 11.4f, 8f, 12f, 8f)
-            close()
+        stroked("EyeOff") {
+            stroke {
+                moveTo(2f, 12f)
+                curveTo(3.11f, 10.45f, 4.21f, 9.16f, 5.31f, 8.13f)
+            }
+            stroke {
+                moveTo(8.57f, 5.83f)
+                curveTo(13.04f, 3.68f, 17.52f, 5.73f, 22f, 12f)
+            }
+            stroke {
+                moveTo(2f, 12f)
+                curveTo(6.48f, 18.27f, 10.96f, 20.32f, 15.43f, 18.17f)
+            }
+            stroke {
+                moveTo(18.69f, 15.87f)
+                curveTo(19.79f, 14.84f, 20.89f, 13.55f, 22f, 12f)
+            }
+            stroke {
+                moveTo(14.98f, 12.36f)
+                curveTo(15.21f, 10.43f, 13.57f, 8.79f, 11.64f, 9.02f)
+            }
+            stroke {
+                moveTo(9.02f, 11.64f)
+                curveTo(8.79f, 13.57f, 10.43f, 15.21f, 12.36f, 14.98f)
+            }
+            stroke {
+                moveTo(4f, 4f)
+                lineTo(20f, 20f)
+            }
         }
 
     val Home = icon("Home") { house() }
@@ -405,6 +422,7 @@ private fun icon(
     name: String,
     size: androidx.compose.ui.unit.Dp = 24.dp,
     evenOdd: Boolean = false,
+    autoMirror: Boolean = false,
     block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit,
 ): ImageVector =
     ImageVector
@@ -414,6 +432,7 @@ private fun icon(
             defaultHeight = size,
             viewportWidth = 24f,
             viewportHeight = 24f,
+            autoMirror = autoMirror,
         ).apply {
             path(
                 fill = SolidColor(Color.Black),
@@ -421,6 +440,29 @@ private fun icon(
                 pathBuilder = block,
             )
         }.build()
+
+private fun stroked(
+    name: String,
+    block: ImageVector.Builder.() -> Unit,
+): ImageVector =
+    ImageVector
+        .Builder(
+            name = name,
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply(block)
+        .build()
+
+private fun ImageVector.Builder.stroke(block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit) {
+    path(
+        stroke = SolidColor(Color.Black),
+        strokeLineWidth = 2f,
+        strokeLineCap = StrokeCap.Round,
+        pathBuilder = block,
+    )
+}
 
 private fun androidx.compose.ui.graphics.vector.PathBuilder.frame(
     x: Float,

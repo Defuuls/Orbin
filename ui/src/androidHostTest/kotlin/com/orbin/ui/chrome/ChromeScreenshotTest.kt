@@ -11,12 +11,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.orbin.ui.state.StateIcon
@@ -50,6 +53,22 @@ class ChromeScreenshotTest {
     @Test fun lightLarge() = capture("light_large", AppearancePreference.Light, LARGEST)
 
     @Test fun amoledLarge() = capture("amoled_large", AppearancePreference.Amoled, LARGEST)
+
+    @Test
+    fun darkRtl() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    OrbinTopBar(
+                        title = "Thread",
+                        back = BarAction(OrbinIcons.Back, "Back") {},
+                        insets = WindowInsets(top = OrbinMetrics.TOP_INSET_ANDROID.dp),
+                    )
+                }
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/chrome_dark_rtl.png")
+    }
 
     private fun capture(
         name: String,
