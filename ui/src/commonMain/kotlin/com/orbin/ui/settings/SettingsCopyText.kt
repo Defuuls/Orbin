@@ -3,7 +3,6 @@ package com.orbin.ui.settings
 import com.orbin.presentation.settings.SettingsCopy
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.settings_about
-import com.orbin.ui.resources.settings_accent
 import com.orbin.ui.resources.settings_add_again
 import com.orbin.ui.resources.settings_add_site
 import com.orbin.ui.resources.settings_amoled
@@ -47,7 +46,6 @@ import com.orbin.ui.resources.settings_compact_rows
 import com.orbin.ui.resources.settings_confirm_again
 import com.orbin.ui.resources.settings_confirm_exit
 import com.orbin.ui.resources.settings_current_site
-import com.orbin.ui.resources.settings_custom_color
 import com.orbin.ui.resources.settings_data
 import com.orbin.ui.resources.settings_data_saving
 import com.orbin.ui.resources.settings_deep_scan
@@ -86,7 +84,6 @@ import com.orbin.ui.resources.settings_import_theme
 import com.orbin.ui.resources.settings_incognito_keyboard
 import com.orbin.ui.resources.settings_incognito_tabs
 import com.orbin.ui.resources.settings_inline_links
-import com.orbin.ui.resources.settings_invalid_color
 import com.orbin.ui.resources.settings_large_cards
 import com.orbin.ui.resources.settings_launch_board
 import com.orbin.ui.resources.settings_layout_hint
@@ -236,7 +233,6 @@ internal object SettingsCopyText {
             SettingsCopy.AMOLED to Res.string.settings_amoled,
             SettingsCopy.CATALOG to Res.string.settings_catalog,
             SettingsCopy.SHARP_PREVIEWS to Res.string.settings_sharp_previews,
-            SettingsCopy.ACCENT to Res.string.settings_accent,
             SettingsCopy.FEED_LAYOUT to Res.string.settings_feed_layout,
             SettingsCopy.NAVIGATION_STYLE to Res.string.settings_navigation_style,
             SettingsCopy.FAB_ACTION to Res.string.settings_fab_action,
@@ -249,7 +245,6 @@ internal object SettingsCopyText {
             SettingsCopy.NIGHT_TIMER to Res.string.settings_night_timer,
             SettingsCopy.NIGHT_START to Res.string.settings_night_start,
             SettingsCopy.NIGHT_END to Res.string.settings_night_end,
-            SettingsCopy.CUSTOM_COLOR to Res.string.settings_custom_color,
             SettingsCopy.TITLE_FONT to Res.string.settings_title_font,
             SettingsCopy.BODY_FONT to Res.string.settings_body_font,
             SettingsCopy.REPLY_FONT to Res.string.settings_reply_font,
@@ -439,7 +434,6 @@ internal object SettingsCopyText {
             SettingsCopy.LONG_SWIPE_LEFT to Res.string.settings_long_swipe_left,
             SettingsCopy.CLEARED to Res.string.settings_cleared,
             SettingsCopy.CLEAR_FAILED to Res.string.settings_clear_failed,
-            SettingsCopy.INVALID_COLOR to Res.string.settings_invalid_color,
             SettingsCopy.THEME_SAVED to Res.string.settings_theme_saved,
             SettingsCopy.THEME_IMPORTED to Res.string.settings_theme_imported,
             SettingsCopy.THEME_INVALID to Res.string.settings_theme_invalid,

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.orbin.core.model.AccentTheme
 import com.orbin.core.model.AppSettings
 import com.orbin.presentation.settings.SettingPlatform
 import com.orbin.presentation.settings.SettingsCatalog
@@ -53,10 +54,15 @@ class SettingsScreenshotTest {
             OrbinTheme(
                 preference = preference,
                 textScale = textScale,
-                accent = redesignedAccent(page.snapshot.settings.syncDynamicColor),
+                accent =
+                    redesignedAccent(
+                        page.snapshot.settings.syncDynamicColor,
+                        page.snapshot.settings.accentTheme.name,
+                        page.snapshot.settings.customColorArgb,
+                    ),
             ) {
                 Box(Modifier.size(390.dp, 844.dp)) {
-                    SettingsScreen(ScreenState.Content(page), onIntent = {}, onBack = {})
+                    SettingsScreen(ScreenState.Content(page), onIntent = {})
                 }
             }
         }
@@ -68,7 +74,13 @@ class SettingsScreenshotTest {
 private fun previewPage(): SettingsPage {
     val snapshot =
         SettingsSnapshot(
-            settings = AppSettings(saveBrowsingHistory = false),
+            settings =
+                AppSettings(
+                    saveBrowsingHistory = false,
+                    syncDynamicColor = true,
+                    accentTheme = AccentTheme.TEAL,
+                    customColorArgb = 0xFF1E88E5,
+                ),
             device = SettingPlatform.ANDROID,
             dnsFallback = true,
             imageCacheLabel = "12 MB",

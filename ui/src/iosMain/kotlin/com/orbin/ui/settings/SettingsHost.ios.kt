@@ -15,17 +15,19 @@ import platform.UIKit.UIViewController
 fun settingsViewController(
     state: StateFlow<ScreenState<SettingsPage>>,
     onIntent: (SettingsIntent) -> Unit,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
 ): UIViewController =
     ComposeUIViewController {
         val current by state.collectAsState()
-        val dynamicColor =
-            (current as? ScreenState.Content)
-                ?.data
-                ?.snapshot
-                ?.settings
-                ?.syncDynamicColor == true
-        OrbinTheme(accent = redesignedAccent(dynamicColor)) {
+        val settings = (current as? ScreenState.Content)?.data?.snapshot?.settings
+        OrbinTheme(
+            accent =
+                redesignedAccent(
+                    dynamicColor = settings?.syncDynamicColor == true,
+                    savedAccent = settings?.accentTheme?.name.orEmpty(),
+                    customColor = settings?.customColorArgb,
+                ),
+        ) {
             SettingsScreen(current, onIntent, onBack)
         }
     }

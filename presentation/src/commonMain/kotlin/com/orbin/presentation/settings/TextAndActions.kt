@@ -5,22 +5,8 @@ import com.orbin.core.model.PostFilterAction
 import com.orbin.core.model.PostFilterKind
 import com.orbin.core.model.PostFilterRule
 
-private const val COLOR_RADIX = 16
-
 internal fun textRows(): List<TextSpec> =
     listOf(
-        TextSpec(
-            id = "customColor",
-            section = SettingsSection.APPEARANCE,
-            label = SettingsCopy.CUSTOM_COLOR,
-            field = "customColorArgb",
-            read = {
-                it.settings.customColorArgb
-                    ?.toString(COLOR_RADIX)
-                    .orEmpty()
-            },
-            write = { repo, _, text -> repo.setCustomColor(parseColor(text)) },
-        ),
         TextSpec(
             id = "hiddenThreadPatterns",
             section = SettingsSection.READING,
@@ -211,12 +197,6 @@ internal fun platformChoices(): List<ChoiceSpec> =
         apolloChoice("longSwipeLeft", SettingsCopy.LONG_SWIPE_LEFT) { it.longLeft },
     )
 
-internal fun parseColor(text: String): Long? {
-    val trimmed = text.trim().removePrefix("#")
-    if (trimmed.isEmpty()) return null
-    return trimmed.toLongOrNull(COLOR_RADIX)
-}
-
 private fun lines(text: String): List<String> = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
 
 private fun textRule(pattern: String): PostFilterRule =
@@ -291,8 +271,3 @@ private fun apolloChoice(
             repo.setApolloSwipeConfig(next)
         },
     )
-
-internal fun colorProblem(text: String): Boolean {
-    val trimmed = text.trim().removePrefix("#")
-    return trimmed.isNotEmpty() && trimmed.toLongOrNull(COLOR_RADIX) == null
-}

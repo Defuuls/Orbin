@@ -12,14 +12,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -184,7 +188,7 @@ internal fun DraftField(
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
-    var draft by remember(text) { mutableStateOf(text) }
+    val state = rememberSyncedField(text, onChange)
     Column(
         Modifier
             .fillMaxWidth()
@@ -193,12 +197,9 @@ internal fun DraftField(
     ) {
         BasicText(label, style = roles.label.copy(color = scheme.text))
         BasicTextField(
-            value = draft,
-            onValueChange = { next ->
-                draft = next
-                onChange(next)
-            },
+            state = state,
             textStyle = roles.body.copy(color = scheme.text),
+            cursorBrush = SolidColor(scheme.text),
             modifier =
                 Modifier
                     .fillMaxWidth()
@@ -206,6 +207,26 @@ internal fun DraftField(
                     .padding(top = OrbinMetrics.EDGE.dp),
         )
     }
+}
+
+/** Keeps a text field on [text] without writing the same value back. */
+@Composable
+internal fun rememberSyncedField(
+    text: String,
+    onChange: (String) -> Unit,
+): TextFieldState {
+    val state = rememberTextFieldState(text)
+    val latestText by rememberUpdatedState(text)
+    val latestOnChange by rememberUpdatedState(onChange)
+    LaunchedEffect(text) {
+        if (state.text.toString() != text) state.setTextAndPlaceCursorAtEnd(text)
+    }
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { next ->
+            if (next != latestText) latestOnChange(next)
+        }
+    }
+    return state
 }
 
 @Composable

@@ -18,6 +18,7 @@ import com.orbin.presentation.state.ScreenState
 import com.orbin.provider.api.EngineKind
 import com.orbin.provider.api.SiteDetector
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,6 +27,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
     @Test
     fun toggleWritesTheSetting() =
@@ -309,8 +311,9 @@ class SettingsViewModelTest {
         val names = (0 until descriptor.elementsCount).map { descriptor.getElementName(it) }.toSet()
         assertEquals(emptySet(), names - SETTINGS_EXCLUDED_FIELDS - SettingsCatalog.coveredFields())
         assertEquals(SETTINGS_EXCLUDED_FIELDS, names - SettingsCatalog.coveredFields())
-        assertFalse("dynamicColor" in SettingsCatalog.ids(SettingPlatform.ANDROID))
-        assertFalse("dynamicColor" in SettingsCatalog.ids(SettingPlatform.IOS))
+        val hidden = setOf("dynamicColor", "accentTheme", "customColor")
+        assertTrue(hidden.none { it in SettingsCatalog.ids(SettingPlatform.ANDROID) })
+        assertTrue(hidden.none { it in SettingsCatalog.ids(SettingPlatform.IOS) })
     }
 
     @Test
@@ -321,8 +324,6 @@ class SettingsViewModelTest {
         val choice = catalog.value as SettingValue.Choice
         assertEquals(CatalogMode.GRID.ordinal, choice.selected)
         assertEquals("Grid", choice.options[choice.selected])
-        val accent = rows.single { it.id == "accentTheme" }.value as SettingValue.Choice
-        assertEquals("Orbin", accent.options.first())
     }
 
     @Test

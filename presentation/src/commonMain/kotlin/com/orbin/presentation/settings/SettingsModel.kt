@@ -45,7 +45,6 @@ enum class SettingsCopy {
     AMOLED,
     CATALOG,
     SHARP_PREVIEWS,
-    ACCENT,
     FEED_LAYOUT,
     NAVIGATION_STYLE,
     FAB_ACTION,
@@ -58,7 +57,6 @@ enum class SettingsCopy {
     NIGHT_TIMER,
     NIGHT_START,
     NIGHT_END,
-    CUSTOM_COLOR,
     TITLE_FONT,
     BODY_FONT,
     REPLY_FONT,
@@ -233,7 +231,6 @@ enum class SettingsCopy {
     LONG_SWIPE_LEFT,
     CLEARED,
     CLEAR_FAILED,
-    INVALID_COLOR,
     THEME_SAVED,
     THEME_IMPORTED,
     THEME_INVALID,
@@ -356,8 +353,10 @@ data class ActionSpec(
 )
 
 /**
- * Fields the redesigned settings screen does not edit.
- * [onboardingCompleted] belongs to first run. [syncDynamicColor] stays stored so the old screen
- * is unchanged while the flag is off. The redesigned theme ignores it and stays Violet.
+ * Fields the redesigned settings screen does not edit. The stored values stay, with no migration,
+ * so the old screen is unchanged while the flag is off.
+ * [onboardingCompleted] belongs to first run.
+ * [syncDynamicColor], [accentTheme], and the custom colour stay stored. The redesigned theme
+ * ignores all three and paints Violet.
  */
-val SETTINGS_EXCLUDED_FIELDS = setOf("onboardingCompleted", "syncDynamicColor")
+val SETTINGS_EXCLUDED_FIELDS = setOf("onboardingCompleted", "syncDynamicColor", "accentTheme", "customColorArgb")

@@ -1,6 +1,7 @@
 package com.orbin.app.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -494,8 +495,15 @@ fun OrbinNavHost(
         composable<Route.Settings> {
             if (com.orbin.presentation.ScreenFlags.SETTINGS) {
                 val graph = settingsGraph()
-                com.orbin.app.settings
-                    .SettingsRoute(graph, onBack = { navController.navigateUp() })
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f)) {
+                        com.orbin.app.settings
+                            .SettingsRoute(graph)
+                    }
+                    if (!LocalOrbinNavigationAtSide.current) {
+                        PrimaryBottomBar(NextDestination.SETTINGS, openPrimary)
+                    }
+                }
             } else {
                 NextSettingsScreen(
                     bottomBar =

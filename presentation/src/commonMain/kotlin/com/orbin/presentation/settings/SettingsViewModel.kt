@@ -138,10 +138,6 @@ class SettingsViewModel(
     ) {
         val spec = SettingsCatalog.text(id) ?: return
         val snap = currentSnap() ?: return
-        if (id == "customColor" && colorProblem(text)) {
-            chrome.update { it.copy(notice = SettingsNotice.Plain(SettingsCopy.INVALID_COLOR)) }
-            return
-        }
         launch { spec.write(stores.repository, snap, text) }
     }
 

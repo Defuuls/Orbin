@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,14 +53,14 @@ const val SETTINGS_SCREEN = "settings-screen"
 fun SettingsScreen(
     state: ScreenState<SettingsPage>,
     onIntent: (SettingsIntent) -> Unit,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val scheme = LocalScheme.current
     Column(modifier.fillMaxSize().background(scheme.ground).testTag(SETTINGS_SCREEN)) {
         OrbinTopBar(
             title = settingsText(SettingsCopy.TITLE),
-            back = backAction(onBack),
+            back = onBack?.let { backAction(it) },
         )
         when (state) {
             ScreenState.Loading -> SkeletonState()
@@ -95,6 +97,7 @@ private fun SettingsBody(
                     .padding(horizontal = OrbinMetrics.INSET.dp, vertical = OrbinMetrics.TIGHT.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val queryState = rememberSyncedField(page.query) { onIntent(SettingsIntent.Query(it)) }
             Image(
                 imageVector = OrbinIcons.Search,
                 contentDescription = null,
@@ -102,28 +105,28 @@ private fun SettingsBody(
                 colorFilter = ColorFilter.tint(scheme.muted),
             )
             BasicTextField(
-                value = page.query,
-                onValueChange = { onIntent(SettingsIntent.Query(it)) },
+                state = queryState,
                 textStyle = roles.body.copy(color = scheme.text),
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 cursorBrush = SolidColor(scheme.text),
                 modifier =
                     Modifier
                         .padding(start = OrbinMetrics.TIGHT.dp)
                         .weight(1f)
                         .semantics { contentDescription = query },
-                decorationBox = { inner ->
-                    Box {
-                        if (page.query.isEmpty()) {
-                            BasicText(
-                                query,
-                                modifier = Modifier.clearAndSetSemantics {},
-                                style = roles.body.copy(color = scheme.muted),
-                            )
+                decorator =
+                    TextFieldDecorator { inner ->
+                        Box {
+                            if (queryState.text.isEmpty()) {
+                                BasicText(
+                                    query,
+                                    modifier = Modifier.clearAndSetSemantics {},
+                                    style = roles.body.copy(color = scheme.muted),
+                                )
+                            }
+                            inner()
                         }
-                        inner()
-                    }
-                },
+                    },
             )
         }
         page.notice?.let { notice ->

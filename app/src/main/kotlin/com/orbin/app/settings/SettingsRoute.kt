@@ -16,7 +16,7 @@ import com.orbin.ui.theme.redesignedAccent
 @Composable
 fun SettingsRoute(
     graph: SettingsGraph,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     val model =
         viewModel {
@@ -29,13 +29,15 @@ fun SettingsRoute(
             )
         }
     val state by model.state.collectAsStateWithLifecycle()
-    val dynamicColor =
-        (state as? ScreenState.Content)
-            ?.data
-            ?.snapshot
-            ?.settings
-            ?.syncDynamicColor == true
-    OrbinTheme(accent = redesignedAccent(dynamicColor)) {
+    val settings = (state as? ScreenState.Content)?.data?.snapshot?.settings
+    OrbinTheme(
+        accent =
+            redesignedAccent(
+                dynamicColor = settings?.syncDynamicColor == true,
+                savedAccent = settings?.accentTheme?.name.orEmpty(),
+                customColor = settings?.customColorArgb,
+            ),
+    ) {
         SettingsScreen(state, model::onIntent, onBack)
     }
 }

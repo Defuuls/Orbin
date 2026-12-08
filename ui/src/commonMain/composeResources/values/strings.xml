@@ -39,7 +39,6 @@
     <string name="settings_amoled">AMOLED black</string>
     <string name="settings_catalog">Catalog view</string>
     <string name="settings_sharp_previews">Sharp previews</string>
-    <string name="settings_accent">Accent</string>
     <string name="settings_feed_layout">Feed layout</string>
     <string name="settings_navigation_style">Navigation style</string>
     <string name="settings_fab_action">Floating button</string>
@@ -52,7 +51,6 @@
     <string name="settings_night_timer">Night mode on a timer</string>
     <string name="settings_night_start">Night starts</string>
     <string name="settings_night_end">Night ends</string>
-    <string name="settings_custom_color">Custom color</string>
     <string name="settings_title_font">Title font</string>
     <string name="settings_body_font">Body font</string>
     <string name="settings_reply_font">Reply font</string>
@@ -227,7 +225,6 @@
     <string name="settings_long_swipe_left">Long swipe left</string>
     <string name="settings_cleared">Cleared.</string>
     <string name="settings_clear_failed">Some of that data could not be cleared.</string>
-    <string name="settings_invalid_color">Enter a hex color, or leave it blank to use the accent.</string>
     <string name="settings_theme_saved">Theme saved.</string>
     <string name="settings_theme_imported">Theme imported.</string>
     <string name="settings_theme_invalid">That text isn\'t an Orbin theme.</string>

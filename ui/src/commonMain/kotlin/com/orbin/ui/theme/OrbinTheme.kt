@@ -21,11 +21,15 @@ import com.orbin.ui.tokens.resolvePaletteMode
 import com.orbin.ui.tokens.schemeFor
 
 /**
- * Violet is the only accent. [dynamicColor] is the stored Material You flag.
- * It is not applied, and it is not cleared: wallpaper colour must not replace Violet.
+ * Violet is the only accent. [dynamicColor], [savedAccent], and [customColor] are the stored
+ * wallpaper, accent, and custom-colour preferences. None of them is applied or cleared.
  */
 @Suppress("UNUSED_PARAMETER", "UnusedParameter")
-fun redesignedAccent(dynamicColor: Boolean): AccentChoice = Accents.Violet
+fun redesignedAccent(
+    dynamicColor: Boolean,
+    savedAccent: String,
+    customColor: Long?,
+): AccentChoice = Accents.Violet
 
 enum class DensityChoice {
     Compact,

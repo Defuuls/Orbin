@@ -1,6 +1,5 @@
 package com.orbin.presentation.settings
 
-import com.orbin.core.model.AccentTheme
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.CardAutoplayMode
@@ -53,15 +52,6 @@ private fun lookChoices(): List<ChoiceSpec> =
             { it.label },
             { it.sharpPreviews },
         ) { setSharpPreviews(it) },
-        enumChoice(
-            "accentTheme",
-            SettingsSection.APPEARANCE,
-            SettingsCopy.ACCENT,
-            "accentTheme",
-            AccentTheme.entries,
-            { it.title() },
-            { it.accentTheme },
-        ) { setAccentTheme(it) },
         enumChoice(
             "feedLayout",
             SettingsSection.APPEARANCE,

@@ -120,28 +120,49 @@ internal fun AppContent(
             androidx.compose.ui.graphics
                 .Color(it.toInt())
         }
+    val settingsRedesign = com.orbin.presentation.ScreenFlags.SETTINGS
     val nextPalette =
-        canonicalNextPalette(
-            dark,
-            settings.amoled,
-            settings.accentTheme.name,
-        ).withCustomAccent(pickedColor)
+        if (settingsRedesign) {
+            canonicalNextPalette(dark, settings.amoled, com.orbin.core.model.AccentTheme.ORBIN.name)
+        } else {
+            canonicalNextPalette(
+                dark,
+                settings.amoled,
+                settings.accentTheme.name,
+            ).withCustomAccent(pickedColor)
+        }
     val elementFonts = rememberReaderElementFonts(settings.readerFonts)
     val syncConfig =
-        remember(settings.syncDynamicColor, settings.amoled, settings.accentTheme, nextPalette.accent) {
-            // A picked color or accent wins over wallpaper color; the Orbin accent keeps the default seed.
-            val customAccent =
-                pickedColor != null || settings.accentTheme != com.orbin.core.model.AccentTheme.ORBIN
-            com.orbin.uisync.theme.ReaderThemeConfig(
-                dynamicColor = settings.syncDynamicColor && !customAccent,
-                amoled = settings.amoled,
-                seedArgb =
-                    if (customAccent) {
-                        nextPalette.accent.toArgb().toLong() and 0xFFFFFFFFL
-                    } else {
-                        DefaultReaderSeedArgb
-                    },
-            )
+        remember(
+            settingsRedesign,
+            settings.syncDynamicColor,
+            settings.amoled,
+            settings.accentTheme,
+            nextPalette.accent,
+            pickedColor,
+        ) {
+            if (settingsRedesign) {
+                // Violet only. Wallpaper, the saved accent, and a custom colour stay stored.
+                com.orbin.uisync.theme.ReaderThemeConfig(
+                    dynamicColor = false,
+                    amoled = settings.amoled,
+                    seedArgb = DefaultReaderSeedArgb,
+                )
+            } else {
+                // A picked color or accent wins over wallpaper color; the Orbin accent keeps the default seed.
+                val customAccent =
+                    pickedColor != null || settings.accentTheme != com.orbin.core.model.AccentTheme.ORBIN
+                com.orbin.uisync.theme.ReaderThemeConfig(
+                    dynamicColor = settings.syncDynamicColor && !customAccent,
+                    amoled = settings.amoled,
+                    seedArgb =
+                        if (customAccent) {
+                            nextPalette.accent.toArgb().toLong() and 0xFFFFFFFFL
+                        } else {
+                            DefaultReaderSeedArgb
+                        },
+                )
+            }
         }
     val renderContent: @Composable () -> Unit = {
         // Exactly one appearance owner: a skipped parent must not compete with Home's

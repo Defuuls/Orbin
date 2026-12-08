@@ -26,7 +26,7 @@ fun settingsRedesignEnabled(): Boolean = ScreenFlags.SETTINGS
 @Suppress("unused")
 fun makeSettingsController(): UIViewController {
     val model = settingsModel ?: createSettingsModel().also { settingsModel = it }
-    return settingsViewController(model.state, model::onIntent) { }
+    return settingsViewController(model.state, model::onIntent)
 }
 
 private fun createSettingsModel(): SettingsViewModel {

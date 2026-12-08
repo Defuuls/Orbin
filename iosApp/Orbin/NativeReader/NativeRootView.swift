@@ -173,6 +173,9 @@ struct NativeRootView: View {
     }
 
     private var nativeAccentColor: Color {
+        if SettingsHostKt.settingsRedesignEnabled() {
+            return Color(red: 124.0 / 255.0, green: 58.0 / 255.0, blue: 237.0 / 255.0)
+        }
         switch accentThemeName {
         case "CYAN": return .cyan
         case "BLUE": return .blue
