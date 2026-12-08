@@ -8,10 +8,10 @@ import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.stringWithContentsOfFile
 
 /**
- * Same check as the JVM probe. Unit tests run on the JVM; this compiles for the iOS test target
- * and fails when the checkout is present and the controller call is gone.
+ * Same check as the JVM probe when the checkout is on disk.
+ * A simulator run with no checkout prints "source not found, skipped" and does not fail.
  */
-internal actual fun feedViewControllerCollects(): Boolean {
+internal actual fun feedViewControllerProbe(): ControllerProbe {
     var dir = NSFileManager.defaultManager.currentDirectoryPath
     repeat(WALK) {
         val text =
@@ -21,13 +21,21 @@ internal actual fun feedViewControllerCollects(): Boolean {
                 error = null,
             )
         if (text != null) {
-            return CALL in text && "effects.collect" !in text
+            return if (CALL in text && "effects.collect" !in text) {
+                ControllerProbe.Collects
+            } else {
+                ControllerProbe.Missing
+            }
         }
         val slash = dir.lastIndexOf('/')
-        if (slash <= 0) return false
+        if (slash <= 0) {
+            println("source not found, skipped")
+            return ControllerProbe.SourceNotFound
+        }
         dir = dir.substring(0, slash)
     }
-    return false
+    println("source not found, skipped")
+    return ControllerProbe.SourceNotFound
 }
 
 private const val WALK = 8

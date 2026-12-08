@@ -10,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 class FeedIosHostTest {
     @Test
@@ -55,10 +56,11 @@ class FeedIosHostTest {
 
     @Test
     fun deletingTheControllerCollectorFailsThisTest() {
-        assertTrue(
-            feedViewControllerCollects(),
-            "FeedViewController.kt must call collectIosNavigation",
-        )
+        when (feedViewControllerProbe()) {
+            ControllerProbe.Collects -> Unit
+            ControllerProbe.Missing -> fail("FeedViewController.kt must call collectIosNavigation")
+            ControllerProbe.SourceNotFound -> println("source not found, skipped")
+        }
     }
 
     @Test
