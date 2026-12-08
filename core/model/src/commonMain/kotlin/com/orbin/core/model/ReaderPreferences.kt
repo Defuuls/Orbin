@@ -20,6 +20,7 @@ enum class AccentTheme {
     GREEN,
     EMERALD,
     TEAL,
+    ORANGE,
 }
 
 @Serializable

@@ -32,7 +32,7 @@ object NextSpace {
     val sheetPad: Dp = 24.dp
 }
 
-/** Shared soft corners, from compact media to NekoSurf-style grouped cards and floating chrome. */
+/** Shared soft corners, from compact media to grouped cards and floating chrome. */
 @Immutable
 object OrbinRadius {
     /** Compact reader thumbnails. */
@@ -106,7 +106,7 @@ object NextMaterials {
 }
 
 /**
- * OPTIC-26 critically damped mechanical motion.
+ * Critically damped mechanical motion.
  *
  * Zero bounce (`DampingRatioNoBouncy`) across every transition, toggle, and dock switch so the UI
  * responds like a precision optical shutter rather than a playful spring.

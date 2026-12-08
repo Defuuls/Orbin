@@ -243,21 +243,21 @@ internal fun AppearanceSetupStep(
             ),
             ThemeChoice(
                 "Light",
-                "Soft light surfaces with an orange accent",
+                "Soft light surfaces with a violet accent",
                 SetupThemeOption.LIGHT,
                 Color.White,
                 ReaderLightColors.accent,
             ),
             ThemeChoice(
                 "Dark",
-                "Quiet dark surfaces with an orange accent",
+                "Quiet dark surfaces with a violet accent",
                 SetupThemeOption.DARK,
                 ReaderDarkColors.background,
                 ReaderDarkColors.accent,
             ),
             ThemeChoice(
                 "AMOLED — True Black",
-                "Pure black surfaces with an orange accent",
+                "Pure black surfaces with a violet accent",
                 SetupThemeOption.AMOLED,
                 ReaderAmoledColors.background,
                 ReaderAmoledColors.accent,
@@ -276,7 +276,7 @@ internal fun AppearanceSetupStep(
             step = 2,
             totalSteps = 4,
             title = "Choose your theme",
-            subtitle = "Midnight Electric across Light, Dark, and AMOLED.",
+            subtitle = "Violet on Light, Dark and AMOLED.",
         )
         Column(
             modifier =
@@ -505,7 +505,7 @@ internal fun SetupStepIndicator(
                         .weight(1f)
                         .height(4.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(if (index <= step) reader.accent else reader.hairline),
+                        .background(if (index <= step) reader.accentMark else reader.hairline),
             )
         }
     }

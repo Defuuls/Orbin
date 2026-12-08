@@ -71,7 +71,7 @@ class SetupWizardTest {
         val seen = MutableStateFlow<String?>("205-Old")
         var migratedTheme = SetupThemeOption.SYSTEM
         var savedVersion: String? = null
-        val notes = ReleaseNotes("206-Sea-Beet", listOf(ReleaseNoteSection("Added", listOf("Midnight Electric"))))
+        val notes = ReleaseNotes("206-Sea-Beet", listOf(ReleaseNoteSection("Added", listOf("New Orbin design"))))
 
         compose.setContent {
             NextTheme {
@@ -89,7 +89,7 @@ class SetupWizardTest {
             }
         }
 
-        compose.onNodeWithText("Midnight Electric theme").assertExists()
+        compose.onNodeWithText("New Orbin design").assertExists()
         compose.onNodeWithText("Dark").performClick()
         compose.runOnIdle { assertEquals(SetupThemeOption.DARK, migratedTheme) }
         compose.onNodeWithText("Done").performClick()

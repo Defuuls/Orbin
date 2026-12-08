@@ -1,0 +1,266 @@
+package com.orbin.ui.catalog
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import coil3.ColorImage
+import coil3.EventListener
+import coil3.ImageLoader
+import coil3.decode.DataSource
+import coil3.fetch.Fetcher
+import coil3.fetch.ImageFetchResult
+import coil3.request.ImageRequest
+import com.orbin.core.model.BoardId
+import com.orbin.core.model.CatalogMode
+import com.orbin.core.model.CatalogSort
+import com.orbin.core.model.ProviderId
+import com.orbin.presentation.catalog.CatalogData
+import com.orbin.presentation.catalog.CatalogIntent
+import com.orbin.presentation.catalog.CatalogMedia
+import com.orbin.presentation.catalog.CatalogRow
+import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.chrome.ChromeTags
+import com.orbin.ui.media.CoilMediaRenderer
+import com.orbin.ui.media.LocalCoilImageLoader
+import com.orbin.ui.media.LocalMediaRenderer
+import com.orbin.ui.media.MediaTags
+import com.orbin.ui.state.StateTags
+import com.orbin.ui.theme.OrbinTheme
+import com.orbin.ui.tokens.AppearancePreference
+import com.orbin.ui.tokens.OrbinMetrics
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-mdpi")
+class CatalogInteractionTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun tappingACellOpensTheThreadAndTheSortTabIsAFullHit() {
+        var intent: CatalogIntent? = null
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                CatalogContent("/wsg/", ScreenState.Content(sample()), onIntent = { intent = it })
+            }
+        }
+        composeRule
+            .onNodeWithTag(
+                ChromeTags.tab(CatalogSort.BUMP_ORDER.name),
+            ).assertHeightIsAtLeast(OrbinMetrics.TOUCH_ANDROID.dp)
+        composeRule.onNodeWithTag(CatalogTags.row(1)).performClick()
+        assertEquals(1L, assertIs<CatalogIntent.OpenThread>(intent).threadId)
+    }
+
+    @Test
+    fun sortControlOpensTheSheetAndARowSelectsThatOrder() {
+        var shown by mutableStateOf(sample())
+        val intents = mutableListOf<CatalogIntent>()
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                CatalogContent("/wsg/", ScreenState.Content(shown), onIntent = { intents += it })
+            }
+        }
+        composeRule.onNodeWithContentDescription("Sort").performClick()
+        shown = shown.copy(sortOpen = true)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(ChromeTags.SHEET).assertExists()
+        val rows = composeRule.onAllNodesWithText("Most replies", useUnmergedTree = true)
+        rows[rows.fetchSemanticsNodes().lastIndex].performClick()
+        assertTrue(intents.any { it is CatalogIntent.SetSort && it.sort == CatalogSort.REPLY_COUNT })
+    }
+
+    @Test
+    fun starAndBackAndASpoilerAreLabeled() {
+        val intents = mutableListOf<CatalogIntent>()
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                CatalogContent(
+                    "/wsg/",
+                    ScreenState.Content(sample(spoiler = true)),
+                    onIntent = { intents += it },
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        composeRule.onNodeWithContentDescription("Star board").performClick()
+        composeRule.onNodeWithTag(MediaTags.SPOILER, useUnmergedTree = true).assertExists()
+        assertTrue(intents.any { it is CatalogIntent.Back })
+        assertTrue(intents.any { it is CatalogIntent.StarBoard })
+    }
+
+    @Test
+    fun emptyIconLinesUpWithTheTitle() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                CatalogContent(
+                    "/wsg/",
+                    ScreenState.Empty(com.orbin.presentation.copy.MessageKey.EMPTY_NO_THREADS),
+                    onIntent = {},
+                )
+            }
+        }
+        assertIconLinesUpWith("No threads")
+    }
+
+    @Test
+    fun noMatchIconLinesUpWithTheTitle() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                CatalogContent(
+                    "/wsg/",
+                    ScreenState.Content(sample().copy(rows = emptyList(), query = "zzzz", noMatch = true)),
+                    onIntent = {},
+                )
+            }
+        }
+        assertIconLinesUpWith("No threads match that search.")
+    }
+
+    @Test
+    fun everySortTabIsLaidOut() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                CatalogContent("/wsg/", ScreenState.Content(sample()), onIntent = {})
+            }
+        }
+        composeRule.onNodeWithContentDescription("Sort").assertIsDisplayed()
+        val row = composeRule.onNodeWithTag(ChromeTags.TAB_ROW).getUnclippedBoundsInRoot()
+        listOf(
+            CatalogSort.BUMP_ORDER,
+            CatalogSort.REPLY_COUNT,
+            CatalogSort.IMAGE_COUNT,
+            CatalogSort.CREATION_DATE,
+        ).forEach { sort ->
+            val node = composeRule.onNodeWithTag(ChromeTags.tab(sort.name), useUnmergedTree = true)
+            node.performScrollTo().assertIsDisplayed()
+            val bounds = node.getUnclippedBoundsInRoot()
+            assertTrue(bounds.left >= row.left && bounds.right <= row.right, sort.name)
+        }
+    }
+
+    @Test
+    fun spoilerDoesNotFetchUntilTheReaderRevealsIt() {
+        var fetches by mutableIntStateOf(0)
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalCoilImageLoader provides countingLoader { fetches += 1 },
+                LocalMediaRenderer provides CoilMediaRenderer,
+            ) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    CatalogContent("/wsg/", ScreenState.Content(sample(spoiler = true)), onIntent = {})
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        assertEquals(0, fetches)
+        composeRule.onNodeWithTag(MediaTags.SPOILER, useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            1,
+            composeRule.onAllNodesWithTag(MediaTags.REQUEST, useUnmergedTree = true).fetchSemanticsNodes().size,
+        )
+        composeRule.waitUntil(timeoutMillis = 5_000) { fetches == 1 }
+    }
+}
+
+private fun countingLoader(onFetch: () -> Unit): ImageLoader {
+    val context = RuntimeEnvironment.getApplication()
+    return ImageLoader
+        .Builder(context)
+        .eventListener(
+            object : EventListener() {
+                override fun onStart(request: ImageRequest) {
+                    onFetch()
+                }
+            },
+        ).components {
+            add(
+                Fetcher.Factory<String> { _, _, _ ->
+                    Fetcher {
+                        onFetch()
+                        ImageFetchResult(
+                            image = ColorImage(Color.Magenta.toArgb(), width = 4, height = 4),
+                            isSampled = false,
+                            dataSource = DataSource.MEMORY,
+                        )
+                    }
+                },
+            )
+        }.build()
+}
+
+private fun CatalogInteractionTest.assertIconLinesUpWith(title: String) {
+    val icon = composeRule.onNodeWithTag(StateTags.ICON, useUnmergedTree = true).getUnclippedBoundsInRoot()
+    val label = composeRule.onNodeWithText(title).getUnclippedBoundsInRoot()
+    assertEquals(label.left.value, icon.left.value, 0.5f, title)
+}
+
+private fun sample(spoiler: Boolean = false) =
+    CatalogData(
+        providerId = ProviderId("fourchan"),
+        boardId = BoardId("wsg"),
+        title = "Example board",
+        siteName = "4chan",
+        threadCount = 2,
+        description = "Worksafe gif",
+        bumpLimit = null,
+        imageLimit = null,
+        pageCount = null,
+        sort = CatalogSort.BUMP_ORDER,
+        mode = CatalogMode.GRID,
+        query = "",
+        favorite = false,
+        rows =
+            listOf(
+                CatalogRow(
+                    threadId = 1,
+                    title = "Example thread",
+                    boardCode = "wsg",
+                    replies = 3,
+                    files = 1,
+                    durationLabel = null,
+                    createdAtMillis = 0L,
+                    media = CatalogMedia.Still,
+                    mediaWidth = 4,
+                    mediaHeight = 5,
+                    spoiler = spoiler,
+                    sticky = true,
+                    closed = false,
+                    archived = false,
+                    thumbnailUrl = "https://example.org/thumb",
+                ),
+            ),
+        noMatch = false,
+        searching = false,
+        sortOpen = false,
+        aboutOpen = false,
+        refreshError = null,
+        request = null,
+    )

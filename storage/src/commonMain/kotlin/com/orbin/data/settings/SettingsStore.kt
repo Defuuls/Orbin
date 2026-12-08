@@ -391,7 +391,7 @@ class SettingsStore(
             syncFabAction =
                 SyncFabAction.entries.firstOrNull { it.name == this[Keys.syncFabAction] }
                     ?: SyncFabAction.MORE_ACTIONS,
-            syncDynamicColor = this[Keys.syncDynamicColor] ?: true,
+            syncDynamicColor = this[Keys.syncDynamicColor] ?: false,
             hideBarsOnScroll = this[Keys.hideBarsOnScroll] ?: false,
             backOpensDrawer = this[Keys.backOpensDrawer] ?: false,
             dimScreen = this[Keys.dimScreen] ?: false,
@@ -543,8 +543,8 @@ private const val ARGB_MASK = 0xFFFFFFFFL
 private val PRIVACY_DEFAULTS_MIGRATED = booleanPreferencesKey("privacy_defaults_migrated")
 
 /**
- * The saved accent by its stable name. The picker's separate Orange became Orbin's default accent, so a
- * saved `ORANGE` (and anything unknown) reads as [AccentTheme.ORBIN].
+ * The saved accent by its stable name. Unknown names read as [AccentTheme.ORBIN], the violet default.
+ * Orange is an opt-in palette, so a saved `ORANGE` stays orange.
  */
 internal fun storedAccentTheme(name: String?): AccentTheme =
     AccentTheme.entries.firstOrNull { it.name == name } ?: AccentTheme.ORBIN
