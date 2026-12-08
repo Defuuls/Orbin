@@ -13,6 +13,7 @@ import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.ThreadStats
 import com.orbin.provider.common.HtmlText
+import com.orbin.provider.common.MediaMapping
 import com.orbin.provider.vichan.api.VichanBoard
 import com.orbin.provider.vichan.api.VichanBoardsResponse
 import com.orbin.provider.vichan.api.VichanCatalogPage
@@ -136,7 +137,7 @@ class VichanMapper(
         dto: VichanPost,
     ): List<MediaAttachment> {
         val primary =
-            dto.tim.takeIf { isSafeMediaName(it, dto.ext) }?.let { tim ->
+            dto.tim.takeIf { MediaMapping.isSafeServerName(it, dto.ext) }?.let { tim ->
                 attachment(
                     board = board,
                     tim = tim,
@@ -155,7 +156,7 @@ class VichanMapper(
     }
 
     private fun VichanFile.toAttachment(board: BoardId): MediaAttachment? {
-        val tim = this.tim.takeIf { isSafeMediaName(it, ext) } ?: return null
+        val tim = this.tim.takeIf { MediaMapping.isSafeServerName(it, ext) } ?: return null
         return attachment(board, tim, filename, ext, fsize, w, h, tnW, tnH, spoiler == 1)
     }
 
@@ -173,8 +174,8 @@ class VichanMapper(
         spoiler: Boolean,
     ): MediaAttachment {
         val safeExt = ext.orEmpty()
-        val type = mediaType(safeExt)
-        val baseName = sanitizeFileName(filename, tim)
+        val type = MediaMapping.typeFromExtension(safeExt)
+        val baseName = MediaMapping.cleanFileName(filename, tim)
         return MediaAttachment(
             id = tim,
             originalFileName = baseName + safeExt,
@@ -215,45 +216,7 @@ class VichanMapper(
         }
     }
 
-    private fun mediaType(ext: String): MediaType =
-        when (ext.removePrefix(".").lowercase()) {
-            "jpg", "jpeg", "png", "webp", "bmp" -> MediaType.IMAGE
-            "gif", "apng" -> MediaType.ANIMATED_IMAGE
-            "webm", "mp4", "mov", "mkv" -> MediaType.VIDEO
-            "mp3", "ogg", "opus", "flac", "wav", "m4a" -> MediaType.AUDIO
-            else -> MediaType.UNKNOWN
-        }
-
     private companion object {
         const val MILLIS_PER_SECOND = 1000L
-
-        /** Server file names: digits on 4chan, a few more characters on some vichan forks. */
-        val SAFE_TIM = Regex("^[A-Za-z0-9_-]{1,64}$")
-        val SAFE_EXT = Regex("^\\.[A-Za-z0-9]{1,8}$")
-
-        /**
-         * `tim` and `ext` are pasted into the media URL, so a hostile or broken mirror could
-         * otherwise add path segments, a query or a fragment. The host stays fixed either way; this
-         * matches the checks LynxChanMapper applies to the same fields.
-         */
-        fun isSafeMediaName(
-            tim: String,
-            ext: String?,
-        ): Boolean = SAFE_TIM.matches(tim) && (ext.isNullOrEmpty() || SAFE_EXT.matches(ext))
-
-        fun sanitizeFileName(
-            raw: String?,
-            fallback: String,
-        ): String {
-            val stripped =
-                raw
-                    ?.replace('\\', '/')
-                    ?.substringAfterLast('/')
-                    ?.replace("..", "")
-                    ?.filterNot { it.isISOControl() }
-                    ?.trim()
-                    ?.trimStart('.')
-            return stripped?.takeIf { it.isNotEmpty() } ?: fallback
-        }
     }
 }
