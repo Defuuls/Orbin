@@ -58,7 +58,7 @@ fun OrbinNewCountPill(
                 .testTag(NewCountTags.CAPSULE)
                 .heightIn(min = OrbinMetrics.CHIP.dp)
                 .clip(RoundedCornerShape(OrbinMetrics.PILL.dp))
-                .background(scheme.accent.mark)
+                .background(scheme.accent.fill)
                 .padding(horizontal = OrbinMetrics.INSET.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -67,7 +67,7 @@ fun OrbinNewCountPill(
                 modifier = Modifier.testTag(NewCountTags.LABEL),
                 style =
                     LocalTextRoles.current.label.copy(
-                        color = scheme.onMedia,
+                        color = scheme.accent.onFill,
                         fontWeight = FontWeight.Bold,
                         textDirection = TextDirection.Content,
                     ),
