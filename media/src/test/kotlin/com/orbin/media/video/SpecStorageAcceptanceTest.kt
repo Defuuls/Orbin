@@ -12,6 +12,20 @@ import java.util.concurrent.TimeUnit
 
 class SpecStorageAcceptanceTest {
     @Test
+    fun `acceptance 29 a prefix warm is at most 1 MB and plain HTTP is refused`() {
+        val cache = VideoPrefixCache()
+        val tooBig = ByteArray(VideoPrefixCache.MAX_PREFIX_BYTES + 1)
+        assertThat(cache.put("https://cdn.example/a.mp4", tooBig, tooBig.size.toLong(), emptyMap())).isFalse()
+        val job =
+            runBlocking {
+                VideoPreloader(OkHttpClient(), cache).prefetch("http://example.com/a.mp4", this)
+            }
+        assertThat(job).isNull()
+        assertThat(cache.get("https://cdn.example/a.mp4")).isNull()
+        assertThat(VideoPrefixCache.MAX_PREFIX_BYTES).isEqualTo(1024 * 1024)
+    }
+
+    @Test
     fun `acceptance 9 a file prefetch does nothing and an https prefetch can finish on disk`() {
         val origin = MockWebServer()
         origin.enqueue(MockResponse().setBody("prefetched-bytes"))
