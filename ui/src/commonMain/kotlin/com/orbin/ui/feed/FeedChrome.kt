@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,7 +25,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.feed.FeedContent
 import com.orbin.presentation.feed.FeedHeading
@@ -125,6 +125,7 @@ private fun FeedSortTabs(
             .testTag(FeedTags.SORT)
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
+            .padding(start = OrbinMetrics.SCREEN.dp)
             .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -151,6 +152,7 @@ private fun FeedSortTab(
     val roles = LocalTextRoles.current
     Box(
         Modifier
+            .wrapContentWidth(unbounded = true)
             .testTag(FeedTags.tab(id))
             .height(OrbinMetrics.ICON_BUTTON.dp)
             .clickable(role = Role.Tab, onClick = onClick)
@@ -168,7 +170,6 @@ private fun FeedSortTab(
                 style = roles.label.copy(color = if (selected) scheme.text else scheme.muted),
                 maxLines = 1,
                 softWrap = false,
-                overflow = TextOverflow.Ellipsis,
             )
             Box(
                 Modifier
@@ -191,7 +192,7 @@ internal fun NewPill(
     modifier: Modifier = Modifier,
 ) {
     val scheme = LocalScheme.current
-    val label = pluralStringResource(Res.plurals.feed_new_count, count, count)
+    val label = ltrIsolate(pluralStringResource(Res.plurals.feed_new_count, count, count))
     val action = stringResource(Res.string.feed_show_new)
     Box(
         modifier

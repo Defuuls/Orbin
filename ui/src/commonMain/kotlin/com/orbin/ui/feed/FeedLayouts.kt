@@ -41,15 +41,20 @@ import com.orbin.ui.media.MediaRenderer
 import com.orbin.ui.post.PostTags
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.feed_hide
+import com.orbin.ui.resources.feed_new_mark
 import com.orbin.ui.resources.feed_save
 import com.orbin.ui.resources.feed_unsave
 import com.orbin.ui.resources.feed_unwatch
 import com.orbin.ui.resources.feed_watch
+import com.orbin.ui.resources.ui_meta_dot
 import com.orbin.ui.resources.ui_play
+import com.orbin.ui.resources.ui_replies
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.theme.TABULAR_FIGURES
 import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 object FeedTags {
@@ -67,6 +72,8 @@ object FeedTags {
     const val SORT = "feed-sort"
     const val CARD_ITEM = "feed-card-item"
     const val SHEET = "feed-layout-sheet"
+    const val BOARD = "feed-board"
+    const val NEW = "feed-new"
 
     fun tab(id: String) = "feed-tab-$id"
 
@@ -167,7 +174,6 @@ private fun FeedTile(
     onIntent: (FeedIntent) -> Unit,
     renderer: MediaRenderer,
 ) {
-    val scheme = LocalScheme.current
     val open = revealed(post, revealed)
     val actions = rowActions(post, onIntent)
     Column(
@@ -195,10 +201,7 @@ private fun FeedTile(
                 renderer = renderer,
             )
         }
-        FeedCopy(post, Modifier.padding(top = OrbinMetrics.TIGHT.dp))
-        if (post.media == null) {
-            BasicText(text = post.board, style = LocalTextRoles.current.meta.copy(color = scheme.muted))
-        }
+        FeedCopy(post, Modifier.padding(top = OrbinMetrics.TIGHT.dp).fillMaxWidth())
     }
 }
 
@@ -209,9 +212,31 @@ private fun FeedCopy(
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
+    val dot = stringResource(Res.string.ui_meta_dot)
+    val replies = ltrIsolate(pluralStringResource(Res.plurals.ui_replies, post.replies, post.replies))
+    val rest = dot + replies + dot + ageLabel(post.age, post.ageCount)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
         BasicText(text = post.title, style = roles.title.copy(color = scheme.text))
-        BasicText(text = feedMeta(post), style = roles.figures.copy(color = scheme.muted))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(
+                text = ltrIsolate(post.board),
+                modifier = Modifier.testTag(FeedTags.BOARD),
+                style = roles.meta.copy(color = scheme.accentText),
+            )
+            BasicText(text = rest, style = roles.figures.copy(color = scheme.muted))
+            if (post.unread > 0) {
+                Box(Modifier.weight(1f))
+                BasicText(
+                    text = ltrIsolate(stringResource(Res.string.feed_new_mark, post.unread)),
+                    modifier = Modifier.testTag(FeedTags.NEW),
+                    style =
+                        roles.meta.copy(
+                            color = scheme.live,
+                            fontFeatureSettings = TABULAR_FIGURES,
+                        ),
+                )
+            }
+        }
     }
 }
 

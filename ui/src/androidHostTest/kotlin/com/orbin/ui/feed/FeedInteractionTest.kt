@@ -2,17 +2,23 @@ package com.orbin.ui.feed
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.feed.FeedIntent
 import com.orbin.presentation.feed.FeedLayout
@@ -74,6 +80,65 @@ class FeedInteractionTest {
     }
 
     @Test
+    fun listShowsTheNewCountAndAVioletBoardTag() {
+        show(FeedLayout.Compact, mutableListOf())
+        composeRule.onAllNodesWithTag(FeedTags.NEW, useUnmergedTree = true).assertCountEquals(2)
+        composeRule.onAllNodesWithText("+12 new", substring = true, useUnmergedTree = true).assertCountEquals(1)
+        assertViolet(
+            composeRule.onAllNodesWithTag(FeedTags.BOARD, useUnmergedTree = true)[0].captureToImage().toPixelMap(),
+        )
+    }
+
+    @Test
+    fun gridShowsTheNewCountAndAVioletBoardTag() {
+        show(FeedLayout.Grid, mutableListOf())
+        composeRule.onAllNodesWithTag(FeedTags.NEW, useUnmergedTree = true).assertCountEquals(2)
+        composeRule.onAllNodesWithText("+12 new", substring = true, useUnmergedTree = true).assertCountEquals(1)
+        assertViolet(
+            composeRule.onAllNodesWithTag(FeedTags.BOARD, useUnmergedTree = true)[0].captureToImage().toPixelMap(),
+        )
+    }
+
+    @Test
+    fun largestFontTabsAreFullyVisibleAfterScroll() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark, textScale = 2f) {
+                FeedScreen(
+                    state = ScreenState.Content(sample(FeedLayout.Compact, sheet = false)),
+                    onIntent = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        listOf("Recent", "Most replies", "Most media").forEach { label ->
+            val node = composeRule.onNodeWithText(label)
+            node.performScrollTo()
+            val root = composeRule.onRoot().getUnclippedBoundsInRoot()
+            val bounds = node.getUnclippedBoundsInRoot()
+            assert(bounds.left >= root.left)
+            assert(bounds.right <= root.right + 1.dp)
+        }
+    }
+
+    @Test
+    fun theNewPillStaysLeftToRight() {
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl,
+            ) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    FeedScreen(
+                        state = ScreenState.Content(sample(FeedLayout.Compact, sheet = false)),
+                        onIntent = {},
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag(FeedTags.PILL).assertTextContains("\u206612 new", substring = true)
+    }
+
+    @Test
     fun layoutSheetNamesHomeAndHidesImmersive() {
         show(FeedLayout.Card, mutableListOf(), sheet = true)
         composeRule.onNodeWithText("Layout for Home").assertIsDisplayed()
@@ -110,4 +175,15 @@ class FeedInteractionTest {
             }
         }
     }
+}
+
+private fun assertViolet(pixels: androidx.compose.ui.graphics.PixelMap) {
+    var violet = false
+    for (x in 0 until pixels.width) {
+        for (y in 0 until pixels.height) {
+            val color = pixels[x, y]
+            if (color.alpha > 0.4f && color.blue - color.green > 0.25f) violet = true
+        }
+    }
+    assert(violet) { "board tag was not violetText" }
 }

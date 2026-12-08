@@ -123,6 +123,7 @@ internal fun FeedSheetPanel(
                 label = close,
                 onClick = { onIntent(FeedIntent.DismissLayout) },
                 modifier = Modifier.align(Alignment.TopEnd),
+                tint = scheme.text,
             )
         }
         BasicText(
@@ -190,6 +191,7 @@ internal fun FeedIconButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    tint: androidx.compose.ui.graphics.Color? = null,
 ) {
     val scheme = LocalScheme.current
     Box(
@@ -203,7 +205,7 @@ internal fun FeedIconButton(
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier.size(OrbinMetrics.ICON_DEFAULT.dp),
-            colorFilter = ColorFilter.tint(scheme.accent.mark),
+            colorFilter = ColorFilter.tint(tint ?: scheme.accent.mark),
         )
     }
 }

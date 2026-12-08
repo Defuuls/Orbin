@@ -2,11 +2,7 @@ package com.orbin.ui.feed
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -31,11 +27,9 @@ import com.orbin.presentation.feed.FeedPost
 import com.orbin.presentation.feed.FeedSortChoice
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.media.MediaRenderer
-import com.orbin.ui.scrim.CaptionScrim
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
-import com.orbin.ui.tokens.OrbinMetrics
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Rule
 import org.junit.Test
@@ -168,13 +162,12 @@ class FeedScreenshotTest {
     ) {
         composeRule.setContent {
             OrbinTheme(preference = preference, textScale = LARGE) {
-                Column(
+                Box(
                     Modifier
                         .width(PHONE.dp)
                         .background(LocalScheme.current.ground),
                 ) {
-                    Spacer(Modifier.height(OrbinMetrics.SECTION.dp))
-                    CaptionScrim(caption = LONG_CAPTION, modifier = Modifier.fillMaxWidth())
+                    FeedCaptionScrim(caption = LONG_CAPTION)
                 }
             }
         }
