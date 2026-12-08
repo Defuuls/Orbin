@@ -1,7 +1,5 @@
 package com.orbin.ui.text
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -45,28 +43,8 @@ fun OrbinUserText(
     BasicText(text = text, modifier = modifier, style = style.userText().copy(color = color))
 }
 
-/**
- * The inner text of a field fills this box, so [TextStyle.userText] can align a Latin value to the
- * left in a right-to-left layout. A row beside a trailing control gives the field [Modifier.weight]
- * instead; this box then fills that weighted slot.
- */
-@Composable
-fun UserTextFieldBox(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    Box(modifier.fillMaxWidth(), propagateMinConstraints = true) { content() }
-}
-
 private const val LTR_ISOLATE = "\u2066"
 private const val POP_ISOLATE = "\u2069"
-
-private val MACHINE_RUN = Regex("""https?://\S+|>>\d+""")
-
-/**
- * Leaves the surrounding sentence in its own direction and isolates each URL and >>N run.
- */
-fun String.withIsolatedMachineRuns(): String = MACHINE_RUN.replace(this) { match -> match.value.isolateLtr() }
 
 /** Wrap [this] so it reads left to right inside a Hebrew or Arabic paragraph. */
 fun String.isolateLtr(): String = LTR_ISOLATE + this + POP_ISOLATE

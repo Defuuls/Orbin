@@ -57,21 +57,6 @@ class UserTextTest {
     }
 
     @Test
-    fun arabicSentenceIsolatesTheUrlAndTheQuoteLink() {
-        val url = "https://orbin.example/a"
-        val quote = ">>42"
-        val text = "اقرأ $url و $quote".withIsolatedMachineRuns()
-        assertEquals("اقرأ ${url.isolateLtr()} و ${quote.isolateLtr()}", text)
-        val link = text.indexOf(url)
-        assertEquals('\u2066', text[link - 1])
-        assertEquals('\u2069', text[link + url.length])
-        val mark = text.indexOf(quote)
-        assertEquals('\u2066', text[mark - 1])
-        assertEquals('\u2069', text[mark + quote.length])
-        assertTrue(text.startsWith("اقرأ"))
-    }
-
-    @Test
     fun annotatedBuilderIsolatesOneRunInsideTheSentence() {
         val text =
             buildAnnotatedString {

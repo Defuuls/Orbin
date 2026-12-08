@@ -45,24 +45,6 @@ class UserTextScreenshotTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun latinValueSharesTheColumnLeftEdgeInRtl() {
-        composeRule.setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                OrbinTheme(preference = AppearancePreference.Dark) {
-                    Column(Modifier.width(FRAME_WIDTH.dp).testTag(COLUMN)) {
-                        OrbinUserText(LATIN_TEXT, Modifier.fillMaxWidth().testTag(LATIN))
-                    }
-                }
-            }
-        }
-        val column = composeRule.onNodeWithTag(COLUMN).getUnclippedBoundsInRoot()
-        val value = composeRule.onNodeWithTag(LATIN).getUnclippedBoundsInRoot()
-        val glyphs = layout(LATIN)
-        assertEquals(column.left.value, value.left.value, 0.5f)
-        assertEquals(column.left.value, value.left.value + glyphs.getLineLeft(0), 1f)
-    }
-
-    @Test
     fun rtlDarkShowsEachParagraphInItsOwnDirection() {
         composeRule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -148,7 +130,6 @@ private fun Fixture() {
     }
 }
 
-private const val COLUMN = "user-text-column"
 private const val FRAME = "user-text-frame"
 private const val LATIN = "user-text-latin"
 private const val ARABIC = "user-text-arabic"
