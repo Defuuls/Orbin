@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -14,7 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -22,6 +25,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.orbin.app.LocalOrbinSnackbarHostState
 import com.orbin.app.R
+import com.orbin.app.di.LibraryBindings
 import com.orbin.core.model.ThreadPresentation
 import com.orbin.feature.board.NextBoardScreen
 import com.orbin.feature.downloads.DownloadsScreen
@@ -38,6 +42,7 @@ import com.orbin.feature.settings.sites.SitesScreen
 import com.orbin.feature.thread.NextThreadScreen
 import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.library.LibraryTab
+import com.orbin.presentation.library.LibraryViewModel
 import com.orbin.uinext.components.LibrarySection
 import com.orbin.uinext.components.LocalOrbinNavigationAtSide
 import com.orbin.uinext.components.NextDestination
@@ -444,7 +449,7 @@ fun OrbinNavHost(
                 onDestination = onDestination,
             ) { sourceOpenThread ->
                 if (ScreenFlags.LIBRARY) {
-                    LibraryDestination(
+                    LibraryRoute(
                         tab = LibraryTab.SAVED,
                         onOpenThread = sourceOpenThread,
                         bottomBar = { libraryBottomBar(NextDestination.LIBRARY, openPrimary) },
@@ -469,7 +474,7 @@ fun OrbinNavHost(
                 destination = null,
             ) { sourceOpenThread ->
                 if (ScreenFlags.LIBRARY) {
-                    LibraryDestination(
+                    LibraryRoute(
                         tab = LibraryTab.HISTORY,
                         onOpenThread = sourceOpenThread,
                         onBack = { navController.navigateUp() },
@@ -494,7 +499,7 @@ fun OrbinNavHost(
                 onDestination = onDestination,
             ) { sourceOpenThread ->
                 if (ScreenFlags.LIBRARY) {
-                    LibraryDestination(
+                    LibraryRoute(
                         tab = LibraryTab.WATCHED,
                         onOpenThread = sourceOpenThread,
                         bottomBar = { libraryBottomBar(NextDestination.LIBRARY, openPrimary) },
@@ -512,7 +517,7 @@ fun OrbinNavHost(
         }
         composable<Route.Downloads> {
             if (ScreenFlags.LIBRARY) {
-                LibraryDestination(
+                LibraryRoute(
                     tab = LibraryTab.DOWNLOADS,
                     onOpenThread = { provider, board, thread, title ->
                         navController.navigate(Route.Thread(provider, board, thread, title))
@@ -567,6 +572,27 @@ private fun primaryDownloadBadge(): Int {
     val model: FeedDownloadBadgeViewModel = hiltViewModel()
     val count by model.activeCount.collectAsStateWithLifecycle()
     return count
+}
+
+@Composable
+private fun LibraryRoute(
+    tab: LibraryTab,
+    onOpenThread: OpenSourceThread,
+    onBack: (() -> Unit)? = null,
+    bottomBar: (@Composable () -> Unit)? = null,
+) {
+    val bindings = hiltViewModel<LibraryBindings>()
+    val owner = checkNotNull(LocalViewModelStoreOwner.current)
+    val viewModel =
+        remember(owner, tab) {
+            ViewModelProvider.create(owner, libraryViewModelFactory(bindings, tab))[LibraryViewModel::class]
+        }
+    LibraryDestination(
+        viewModel = viewModel,
+        onOpenThread = onOpenThread,
+        onBack = onBack,
+        bottomBar = bottomBar,
+    )
 }
 
 @Composable

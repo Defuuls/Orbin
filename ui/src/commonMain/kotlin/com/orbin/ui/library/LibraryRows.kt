@@ -208,7 +208,7 @@ internal fun LibraryFileRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
             BasicText(text = row.fileName, style = LocalTextRoles.current.title.copy(color = scheme.text))
             BasicText(
-                text = formatLibraryTime(row.timeMillis),
+                text = LocalLibraryTime.current.format(row.timeMillis),
                 style = LocalTextRoles.current.figures.copy(color = scheme.muted),
             )
         }
@@ -257,7 +257,7 @@ private fun threadSpoken(row: LibraryThreadRow): String {
 @Composable
 private fun threadMeta(row: LibraryThreadRow): String {
     val dot = stringResource(Res.string.ui_meta_dot)
-    val parts = mutableListOf(row.site, "/${row.boardId}/", formatLibraryTime(row.timeMillis))
+    val parts = mutableListOf(row.site, "/${row.boardId}/", LocalLibraryTime.current.format(row.timeMillis))
     availabilityLabel(row.availability)?.let { parts += it }
     return parts.filter { it.isNotBlank() }.joinToString(dot)
 }

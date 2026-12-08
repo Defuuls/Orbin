@@ -1,13 +1,18 @@
 package com.orbin.presentation.flags
 
 /**
- * Per-destination switch for the new screens. Each stays off until that screen is released, so the
- * existing screen remains what readers see.
+ * The only redesign flag type. One switch per Phase 2 screen, all off until that screen is
+ * released, so the existing screen stays what readers see.
  */
 object ScreenFlags {
-    /**
-     * Library (Watched, Saved, History, Downloads). Off: the current screens stay.
-     * Do not flip this in the screen PR.
-     */
-    const val LIBRARY: Boolean = false
+    const val FEED = false
+    const val THREAD = false
+    const val MEDIA_VIEWER = false
+    const val IMMERSIVE = false
+    const val BOARDS = false
+    const val CATALOG = false
+    const val SEARCH = false
+    const val LIBRARY = false
+    const val SETTINGS = false
+    const val ONBOARDING = false
 }

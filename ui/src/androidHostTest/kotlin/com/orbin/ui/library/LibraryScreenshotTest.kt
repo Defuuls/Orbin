@@ -2,6 +2,7 @@ package com.orbin.ui.library
 
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -14,12 +15,15 @@ import com.orbin.presentation.library.LibraryThreadRow
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
+import kotlinx.datetime.TimeZone
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.Locale
 
 /** Library in dark, AMOLED and light, and at the largest font scale. */
 @RunWith(RobolectricTestRunner::class)
@@ -28,6 +32,12 @@ import org.robolectric.annotation.GraphicsMode
 class LibraryScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Before
+    fun pinLocaleAndZone() {
+        Locale.setDefault(Locale.US)
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(PINNED_ZONE))
+    }
 
     @Test fun dark() = capture("dark", AppearancePreference.Dark, 1f)
 
@@ -47,12 +57,14 @@ class LibraryScreenshotTest {
         textScale: Float,
     ) {
         composeRule.setContent {
-            OrbinTheme(preference = preference, textScale = textScale) {
-                LibraryScreen(
-                    state = ScreenState.Content(samplePage()),
-                    onIntent = {},
-                    modifier = Modifier.width(PHONE_WIDTH.dp).height(PHONE_HEIGHT.dp),
-                )
+            CompositionLocalProvider(LocalLibraryTime provides pinnedLibraryTime()) {
+                OrbinTheme(preference = preference, textScale = textScale) {
+                    LibraryScreen(
+                        state = ScreenState.Content(samplePage()),
+                        onIntent = {},
+                        modifier = Modifier.width(PHONE_WIDTH.dp).height(PHONE_HEIGHT.dp),
+                    )
+                }
             }
         }
         composeRule.waitForIdle()
@@ -80,6 +92,16 @@ private const val PHONE_WIDTH = 390
 private const val PHONE_HEIGHT = 844
 private const val LARGE = 2f
 private const val TIME = 1_700_000_000_000L
+private const val PINNED_ZONE = "America/New_York"
+
+private fun pinnedLibraryTime(): LibraryTime =
+    LibraryTime(
+        clock =
+            object : kotlin.time.Clock {
+                override fun now(): kotlin.time.Instant = kotlin.time.Instant.fromEpochMilliseconds(TIME)
+            },
+        zone = TimeZone.of(PINNED_ZONE),
+    )
 
 private val deletedFixture =
     LibraryThreadRow(

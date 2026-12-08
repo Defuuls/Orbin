@@ -18,6 +18,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":presentation"))
+            implementation(libs.kotlinx.datetime)
             implementation(libs.cmp.resources)
             implementation(libs.coil.compose)
         }

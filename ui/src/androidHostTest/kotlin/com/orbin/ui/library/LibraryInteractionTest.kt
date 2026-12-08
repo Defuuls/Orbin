@@ -27,12 +27,14 @@ import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.media.MediaTags
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.OrbinMetrics
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -42,6 +44,12 @@ import kotlin.test.assertTrue
 class LibraryInteractionTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Before
+    fun pinLocaleAndZone() {
+        Locale.setDefault(Locale.US)
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/New_York"))
+    }
 
     @Test
     fun tabsSwitchAndTheUnderlineIsTwoDp() {
