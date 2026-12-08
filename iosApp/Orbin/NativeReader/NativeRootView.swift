@@ -300,9 +300,11 @@ struct NativeRootView: View {
             }
             NativeSettingsController.shared.observeDisplay { compact, large, commentTheme, size in
                 DispatchQueue.main.async {
-                    lastObservedDisplay = (compact, large, commentTheme, size)
-                    if compactMode != compact { compactMode = compact }
-                    if largeCards != large { largeCards = large }
+                    let compactBool = compact.boolValue
+                    let largeBool = large.boolValue
+                    lastObservedDisplay = (compactBool, largeBool, commentTheme, size)
+                    if compactMode != compactBool { compactMode = compactBool }
+                    if largeCards != largeBool { largeCards = largeBool }
                     if commentThemeId != commentTheme { commentThemeId = commentTheme }
                     if textSize != size { textSize = size }
                 }
@@ -843,7 +845,7 @@ struct NativeRootView: View {
     private func loadBoardList() {
         boardsLoading = true
         NativeReaderController.shared.loadBoards { records, loading, failure in
-            let loadingValue = loading
+            let loadingValue = loading.boolValue
             DispatchQueue.global(qos: .userInitiated).async {
                 let mapped = records.map {
                     NativeBoardItem(
@@ -896,8 +898,8 @@ struct NativeRootView: View {
         feedLoading = true
         feedFailure = nil
         let hiddenSnapshot = hiddenThreadSet
-        let apply: ([NativeFeedRecord], Bool, String?) -> Void = { records, loading, failure in
-            let loadingValue = loading
+        let apply: ([NativeFeedRecord], KotlinBoolean, String?) -> Void = { records, loading, failure in
+            let loadingValue = loading.boolValue
             DispatchQueue.global(qos: .userInitiated).async {
                 let mapped = records.map { Self.mapFeedPost(from: $0, hidden: hiddenSnapshot) }
                 DispatchQueue.main.async {
