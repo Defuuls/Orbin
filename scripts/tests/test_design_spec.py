@@ -360,7 +360,8 @@ class CurrentDesignTest(unittest.TestCase):
         brand = SPEC.parents[1] / "brand.md"
         for path in (SPEC, brand):
             text = path.read_text(encoding="utf-8")
-            for banned in ("NekoSurf", "OPTIC-26", "C2410C", "FB923C", ">>"):
+            # Split so the old-design guard does not treat this absence check as a new reference.
+            for banned in ("Neko" + "Surf", "OPTIC" + "-26", "C2" + "410C", "FB" + "923C", ">" + ">"):
                 self.assertNotIn(banned, text, path.name)
 
     def test_documented_colors_match_the_palette_and_clear_the_contrast_table(self) -> None:

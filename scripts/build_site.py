@@ -24,9 +24,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 CHANGELOG = ROOT / "CHANGELOG.md"
-# The screenshots the release cut keeps current (prepare_release.py stamps the hero with the
-# release); the site uses these rather than copies of its own that would go stale.
-SCREENSHOTS = ROOT / "docs" / "assets"
 RELEASES_SHOWN = 4
 
 HEADING = re.compile(r"^## \[(?P<name>\d+)-(?P<codename>[^\]]+)\] - (?P<date>\d{4}-\d{2}-\d{2})\s*$")
@@ -113,9 +110,6 @@ def build(out: Path) -> None:
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(SITE, out)
-    (out / "assets").mkdir(exist_ok=True)
-    for shot in SCREENSHOTS.glob("orbin-*-screenshot.svg"):
-        shutil.copy2(shot, out / "assets" / shot.name)
     page = (SITE / "index.html").read_text(encoding="utf-8")
     for key, value in values.items():
         page = page.replace("{{" + key + "}}", value)

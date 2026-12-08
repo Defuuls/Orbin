@@ -2,9 +2,7 @@ package com.orbin.ios
 
 import com.orbin.core.common.result.BrowserFailureCause
 import com.orbin.core.model.Board
-import com.orbin.core.model.BoardId
 import com.orbin.core.model.Bookmark
-import com.orbin.core.model.CatalogThread
 import com.orbin.core.model.HistoryEntry
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.Thread
@@ -34,21 +32,10 @@ data class SiteBoard(
     val board: Board,
 )
 
-/** A thread in the merged feed, with the site it came from. */
-data class FeedThread(
-    val provider: ProviderId,
-    val thread: CatalogThread,
-)
-
 /** A site the app reads: its provider id and the name it goes by. */
 data class Site(
     val id: ProviderId,
     val name: String,
-)
-
-data class FollowedBoard(
-    val provider: ProviderId,
-    val board: BoardId,
 )
 
 /** A one-line reason for the error view. Provider failures already carry a readable message. */
