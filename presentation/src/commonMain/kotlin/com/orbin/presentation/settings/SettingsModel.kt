@@ -370,8 +370,15 @@ data class ActionSpec(
 /**
  * Fields the redesigned settings screen does not edit. The stored values stay, with no migration,
  * so the old screen is unchanged while the flag is off.
- * [onboardingCompleted] belongs to first run.
+ * [onboardingCompleted] and [firstRunChoicesSeen] belong to first run.
  * [syncDynamicColor], [accentTheme], and the custom colour stay stored. The redesigned theme
  * ignores all three and paints Violet.
  */
-val SETTINGS_EXCLUDED_FIELDS = setOf("onboardingCompleted", "syncDynamicColor", "accentTheme", "customColorArgb")
+val SETTINGS_EXCLUDED_FIELDS =
+    setOf(
+        "onboardingCompleted",
+        "firstRunChoicesSeen",
+        "syncDynamicColor",
+        "accentTheme",
+        "customColorArgb",
+    )
