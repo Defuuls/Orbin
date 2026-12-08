@@ -10,6 +10,7 @@ import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.SavedThreadRepository
 import com.orbin.domain.repository.ThreadMemoryRepository
 import com.orbin.domain.repository.ThreadRepository
+import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.state.UiError
 import com.orbin.provider.api.ProviderRegistry
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +46,7 @@ data class ThreadContent(
     val fromSavedCopy: Boolean,
     val refreshError: UiError?,
     val effect: ThreadEffect?,
+    val notice: String? = null,
 )
 
 /** A post row: opening post or reply, in reading order. */
@@ -56,6 +58,7 @@ data class ThreadPost(
     val depth: Int,
     val originalPoster: Boolean,
     val fresh: Boolean,
+    val parentId: Long? = null,
     val collapsed: Boolean,
     val hiddenChildren: Int,
     val body: List<ThreadRun>,
@@ -233,6 +236,8 @@ internal data class ThreadHold(
     val effect: ThreadEffect? = null,
     val anchorRestored: Boolean = false,
     val webUrl: String? = null,
+    val visitBaseline: Set<Long> = emptySet(),
+    val notice: MessageKey? = null,
 )
 
 internal sealed interface ThreadWork {

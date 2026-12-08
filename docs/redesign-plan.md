@@ -155,6 +155,8 @@ rail from the design spec (one colour at every level), not the old depth colours
 - [ ] Live refresh interval
 - [ ] Jump-button position setting (the button sits at the bottom end until Settings owns that choice)
 
+Turning `ScreenFlags.THREAD` on still needs: inline video, the Files layout, live refresh, `onOpenMediaFiltered`, `mediaScrollIndex`, `initialPostId`, and `threadTabsBar`. The flag stays off until those exist.
+
 ### Media viewer
 - Today: pager through every file of a thread; images with zoom; video and WebM (system player or
   staged local copy under Strict DNS; WebM page or converted MP4); mute and unmute that keeps

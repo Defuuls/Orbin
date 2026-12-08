@@ -3,7 +3,6 @@ package com.orbin.ui.thread
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
@@ -13,17 +12,21 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.orbin.presentation.thread.ThreadIntent
 import com.orbin.presentation.thread.ThreadPost
 import com.orbin.presentation.thread.ThreadRun
 import com.orbin.presentation.thread.ThreadStyle
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.thread_quote
-import com.orbin.ui.resources.ui_spoiler
+import com.orbin.ui.resources.thread_quote_dead
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
@@ -41,8 +44,11 @@ internal fun ThreadBodyBlock(
     val block: @Composable () -> Unit = {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
             lines.forEach { line ->
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
-                    line.forEach { run -> ThreadRunText(post, run, onIntent) }
+                val quote = line.singleOrNull() as? ThreadRun.Quote
+                if (quote != null) {
+                    QuoteRun(post, quote, onIntent)
+                } else {
+                    InlineLine(post, line, onIntent)
                 }
             }
         }
@@ -51,85 +57,132 @@ internal fun ThreadBodyBlock(
 }
 
 @Composable
-private fun ThreadRunText(
+private fun InlineLine(
     post: ThreadPost,
-    run: ThreadRun,
+    line: List<ThreadRun>,
     onIntent: (ThreadIntent) -> Unit,
 ) {
     val scheme = LocalScheme.current
     val body = LocalTextRoles.current.body
+    val dead =
+        line.mapNotNull { run ->
+            (run as? ThreadRun.Quote)?.takeIf { !it.reachable }?.let {
+                stringResource(
+                    Res.string.thread_quote_dead,
+                    it.postId,
+                )
+            }
+        }
+    val text =
+        buildAnnotatedString {
+            val ink = LineInk(scheme.text, scheme.positive, scheme.muted, scheme.accentText)
+            line.forEach { run -> appendRun(post, run, ink, onIntent) }
+        }
+    val described =
+        if (dead.isEmpty()) {
+            Modifier
+        } else {
+            Modifier.semantics { contentDescription = dead.joinToString(separator = ". ") }
+        }
+    BasicText(text = text, modifier = described, style = body.copy(color = scheme.text))
+}
+
+private data class LineInk(
+    val text: Color,
+    val green: Color,
+    val muted: Color,
+    val accent: Color,
+)
+
+private fun androidx.compose.ui.text.AnnotatedString.Builder.appendRun(
+    post: ThreadPost,
+    run: ThreadRun,
+    ink: LineInk,
+    onIntent: (ThreadIntent) -> Unit,
+) {
     when (run) {
         ThreadRun.Break -> Unit
-        is ThreadRun.Words -> WordRun(post, run, body, scheme.text, scheme.positive, scheme.muted, onIntent)
-        is ThreadRun.Quote -> QuoteRun(post, run, body.copy(color = scheme.accentText), onIntent)
+        is ThreadRun.Words -> appendWords(post, run, ink, onIntent)
+        is ThreadRun.Quote -> appendQuote(run, ink.accent, ink.muted, onIntent)
         is ThreadRun.Web ->
-            BasicText(
-                text = run.label,
-                modifier = Modifier.clickable(role = Role.Button) { onIntent(ThreadIntent.OpenLink(run.url)) },
-                style = body.copy(color = scheme.accentText),
-            )
+            withLink(
+                LinkAnnotation.Clickable("web-${run.url}", TextLinkStyles(SpanStyle(color = ink.accent))) {
+                    onIntent(ThreadIntent.OpenLink(run.url))
+                },
+            ) { append(run.label) }
     }
 }
 
-@Composable
-private fun WordRun(
+private fun androidx.compose.ui.text.AnnotatedString.Builder.appendWords(
     post: ThreadPost,
     run: ThreadRun.Words,
-    body: TextStyle,
-    text: Color,
-    green: Color,
-    muted: Color,
+    ink: LineInk,
     onIntent: (ThreadIntent) -> Unit,
 ) {
     val covered = run.style == ThreadStyle.Spoiler && run.text.isEmpty()
-    val shown = if (covered) stringResource(Res.string.ui_spoiler) else run.text
-    val style =
+    val shown = if (covered) "" else run.text
+    val color =
         when (run.style) {
-            ThreadStyle.Plain -> body.copy(color = text)
-            ThreadStyle.Green -> body.copy(color = green)
-            ThreadStyle.Strong -> body.copy(color = text, fontWeight = FontWeight(OrbinMetrics.title.weight))
-            ThreadStyle.Spoiler -> spoilerStyle(body, muted)
+            ThreadStyle.Plain -> ink.text
+            ThreadStyle.Green -> ink.green
+            ThreadStyle.Strong -> ink.text
+            ThreadStyle.Spoiler -> ink.muted
         }
-    val modifier =
-        if (covered) {
-            Modifier.clickable(role = Role.Button) { onIntent(ThreadIntent.RevealText(post.id)) }
-        } else {
-            Modifier
-        }
-    BasicText(text = shown, modifier = modifier, style = style)
+    val weight = if (run.style == ThreadStyle.Strong) FontWeight(OrbinMetrics.title.weight) else null
+    if (covered) {
+        withLink(
+            LinkAnnotation.Clickable("spoiler-${post.id}", TextLinkStyles(SpanStyle(color = ink.muted))) {
+                onIntent(ThreadIntent.RevealText(post.id))
+            },
+        ) { append("\u25CF\u25CF\u25CF") }
+    } else {
+        withStyle(SpanStyle(color = color, fontWeight = weight)) { append(shown) }
+    }
 }
 
-private fun spoilerStyle(
-    body: TextStyle,
+private fun androidx.compose.ui.text.AnnotatedString.Builder.appendQuote(
+    run: ThreadRun.Quote,
+    accent: Color,
     muted: Color,
-): TextStyle =
-    body.copy(
-        color = muted,
-        fontSize = OrbinMetrics.caption.size.sp,
-        fontWeight = FontWeight(OrbinMetrics.caption.weight),
-        letterSpacing = OrbinMetrics.EMPHASIS_TRACKING.sp,
-    )
+    onIntent: (ThreadIntent) -> Unit,
+) {
+    if (!run.reachable) {
+        withStyle(SpanStyle(color = muted)) { append(run.label) }
+        return
+    }
+    withLink(
+        LinkAnnotation.Clickable("quote-${run.postId}", TextLinkStyles(SpanStyle(color = accent))) {
+            onIntent(ThreadIntent.JumpTo(run.postId))
+        },
+    ) { append(run.label) }
+}
 
 @Composable
 private fun QuoteRun(
     post: ThreadPost,
     run: ThreadRun.Quote,
-    style: TextStyle,
     onIntent: (ThreadIntent) -> Unit,
 ) {
+    val scheme = LocalScheme.current
+    val body = LocalTextRoles.current.body
+    if (!run.reachable) {
+        val description = stringResource(Res.string.thread_quote_dead, run.postId)
+        BasicText(
+            text = run.label,
+            modifier = Modifier.semantics { contentDescription = description },
+            style = body.copy(color = scheme.muted),
+        )
+        return
+    }
     val description = stringResource(Res.string.thread_quote, run.postId)
-    val click =
-        if (run.reachable) {
+    BasicText(
+        text = run.label,
+        modifier =
             Modifier
                 .testTag(ThreadTags.quote(post.id, run.postId))
                 .clickable(role = Role.Button) { onIntent(ThreadIntent.JumpTo(run.postId)) }
-        } else {
-            Modifier
-        }
-    BasicText(
-        text = run.label,
-        modifier = click.semantics { contentDescription = description },
-        style = if (run.reachable) style else style.copy(color = LocalScheme.current.muted),
+                .semantics { contentDescription = description },
+        style = body.copy(color = scheme.accentText),
     )
 }
 

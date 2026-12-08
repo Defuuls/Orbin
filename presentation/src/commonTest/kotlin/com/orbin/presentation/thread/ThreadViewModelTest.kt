@@ -203,7 +203,9 @@ class ThreadViewModelTest {
     @Test
     fun jumpNextAndPreviousWalkNewReplies() =
         runOnMain {
-            val model = model()
+            val memory = memoryStore()
+            memory.update(key) { it.copy(knownPostIds = setOf(1L), seenPostIds = setOf(1L)) }
+            val model = model(memory = memory)
             advanceUntilIdle()
             model.onIntent(ThreadIntent.JumpNext)
             advanceUntilIdle()
@@ -214,6 +216,36 @@ class ThreadViewModelTest {
             model.onIntent(ThreadIntent.JumpPrevious)
             advanceUntilIdle()
             assertEquals(2L, model.ready().highlightId)
+        }
+
+    @Test
+    fun aFirstVisitShowsNoNewReplies() =
+        runOnMain {
+            val model = model()
+            advanceUntilIdle()
+            assertEquals(0, model.ready().newCount)
+            assertTrue(model.ready().posts.none { it.fresh })
+            model.onIntent(ThreadIntent.JumpNext)
+            advanceUntilIdle()
+            assertEquals(0, model.ready().newCount)
+        }
+
+    @Test
+    fun aRevisitMarksOnlyRepliesThatArrivedSinceTheLastVisit() =
+        runOnMain {
+            val memory = memoryStore()
+            memory.update(key) { it.copy(knownPostIds = setOf(1L, 2L, 3L), seenPostIds = setOf(1L, 2L, 3L)) }
+            val model = model(memory = memory, thread = sample(extra = true))
+            advanceUntilIdle()
+            assertEquals(
+                listOf(4L),
+                model
+                    .ready()
+                    .posts
+                    .filter { it.fresh }
+                    .map { it.id },
+            )
+            assertEquals(1, model.ready().newCount)
         }
 
     @Test
@@ -305,7 +337,9 @@ class ThreadViewModelTest {
     @Test
     fun markSeenClearsTheNewMark() =
         runOnMain {
-            val model = model()
+            val memory = memoryStore()
+            memory.update(key) { it.copy(knownPostIds = setOf(1L, 3L), seenPostIds = setOf(1L, 3L)) }
+            val model = model(memory = memory)
             advanceUntilIdle()
             assertTrue(
                 model
@@ -401,7 +435,8 @@ class ThreadViewModelTest {
             assertEquals(1, posts.first { it.id == 3L }.depth)
             assertTrue(posts.first { it.id == 1L }.originalPoster)
             assertTrue(posts.first { it.id == 1L }.opening)
-            assertEquals("1970-01-01 00:00", formatThreadTime(0))
+            assertEquals("1970-01-01 00:00", formatLibraryTime(0, 0))
+            assertEquals("1970-01-01 05:00", formatLibraryTime(0, 5 * 60 * 60 * 1000))
         }
 
     @Test

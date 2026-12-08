@@ -4,8 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -48,6 +51,7 @@ class ThreadInteractionTest {
         composeRule.onNodeWithText("OP").assertExists()
         composeRule.onNodeWithText("NEW").assertExists()
         composeRule.onNodeWithTag(ThreadTags.rail(2)).assertWidthIsEqualTo(2.dp)
+        composeRule.onNodeWithTag(ThreadTags.rail(2)).assertLeftPositionInRootIsEqualTo(16.dp)
         composeRule.onNodeWithTag(ThreadTags.fresh(2)).assertWidthIsEqualTo(2.dp)
         composeRule.onNodeWithTag(ThreadTags.quote(2, 1)).performClick()
         composeRule.onNodeWithTag(ThreadTags.JUMP_NEXT).performClick()
@@ -62,12 +66,13 @@ class ThreadInteractionTest {
                 .fetchSemanticsNode()
                 .config[SemanticsActions.CustomActions]
         assertTrue(custom.any { it.label == "Collapse" && it.action() })
-        assertEquals(ThreadIntent.JumpTo(1), intents[0])
-        assertEquals(ThreadIntent.JumpNext, intents[1])
-        assertEquals(ThreadIntent.JumpPrevious, intents[2])
-        assertEquals(ThreadIntent.SetCollapsed(2, collapsed = true), intents[3])
-        assertEquals(ThreadIntent.OpenMedia(1, 0), intents[4])
-        assertEquals(ThreadIntent.Close, intents[5])
+        val user = intents.filter { it !is ThreadIntent.MarkSeen && it !is ThreadIntent.SaveAnchor }
+        assertEquals(ThreadIntent.JumpTo(1), user[0])
+        assertEquals(ThreadIntent.JumpNext, user[1])
+        assertEquals(ThreadIntent.JumpPrevious, user[2])
+        assertEquals(ThreadIntent.SetCollapsed(2, collapsed = true), user[3])
+        assertEquals(ThreadIntent.OpenMedia(1, 0), user[4])
+        assertEquals(ThreadIntent.Close, user[5])
         assertTrue(intents.any { it is ThreadIntent.Drag })
     }
 
@@ -76,20 +81,58 @@ class ThreadInteractionTest {
         var revealed by mutableStateOf(false)
         composeRule.setContent {
             OrbinTheme {
+                val content = fixture(spoilerRevealed = revealed)
                 ThreadScreen(
-                    ScreenState.Content(fixture(spoilerRevealed = revealed)),
+                    ScreenState.Content(content.copy(posts = listOf(content.posts[1]))),
                     onIntent = { intent ->
                         if (intent is ThreadIntent.RevealMedia) revealed = true
                     },
                 )
             }
         }
-        composeRule.onNodeWithTag(MediaTags.REQUEST).assertDoesNotExist()
-        composeRule.onNodeWithTag(MediaTags.SPOILER).performClick()
+        composeRule.onNodeWithTag(MediaTags.REQUEST, useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag(MediaTags.SPOILER, useUnmergedTree = true).performTouchInput { click() }
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag(MediaTags.REQUEST).assertExists()
+        composeRule.onNodeWithTag(MediaTags.REQUEST, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun aDeadQuoteIsNotAButtonAndADeepReplyLinksToItsParent() {
+        val intents = mutableListOf<ThreadIntent>()
+        composeRule.setContent {
+            OrbinTheme {
+                ThreadScreen(ScreenState.Content(depthFixture()), onIntent = { intents += it })
+            }
+        }
+        composeRule.onNodeWithContentDescription("Quote of post 99, not in this thread").assertExists()
+        composeRule.onNodeWithTag(ThreadTags.rail(8)).assertLeftPositionInRootIsEqualTo(52.dp)
+        composeRule.onNodeWithText(">>4").performClick()
+        val user = intents.filter { it !is ThreadIntent.MarkSeen && it !is ThreadIntent.SaveAnchor }
+        assertEquals(ThreadIntent.JumpTo(4), user.last())
     }
 }
+
+private fun depthFixture(): ThreadContent =
+    fixture().copy(
+        posts =
+            listOf(
+                fixture().posts.first().copy(
+                    body = listOf(ThreadRun.Quote(postId = 99, label = ">>99", reachable = false)),
+                    plain = ">>99",
+                    media = emptyList(),
+                ),
+                fixture().posts[1].copy(
+                    id = 8,
+                    depth = 20,
+                    parentId = 4,
+                    fresh = false,
+                    body = listOf(ThreadRun.Words("Deep.", ThreadStyle.Plain)),
+                    plain = "Deep.",
+                    media = emptyList(),
+                ),
+            ),
+        newCount = 0,
+    )
 
 private fun fixture(spoilerRevealed: Boolean = false): ThreadContent =
     ThreadContent(

@@ -26,12 +26,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.orbin.ui.icon.Glyph
+import com.orbin.ui.icon.OrbinGlyph
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.ui_gif
 import com.orbin.ui.resources.ui_play
 import com.orbin.ui.resources.ui_spoiler
-import com.orbin.ui.resources.ui_spoiler_action
 import com.orbin.ui.resources.ui_try_again
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
@@ -99,23 +99,16 @@ fun MediaImage(
 @Composable
 private fun SpoilerCover() {
     val scheme = LocalScheme.current
-    val action = stringResource(Res.string.ui_spoiler_action)
+    val label = stringResource(Res.string.ui_spoiler)
     Box(
         Modifier
             .fillMaxSize()
             .background(scheme.surface)
-            .semantics { contentDescription = action }
+            .semantics { contentDescription = label }
             .testTag(MediaTags.SPOILER),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(
-            text = stringResource(Res.string.ui_spoiler),
-            style =
-                LocalTextRoles.current.caption.copy(
-                    color = scheme.text,
-                    letterSpacing = OrbinMetrics.EMPHASIS_TRACKING.sp,
-                ),
-        )
+        Glyph(OrbinGlyph.EyeOff, scheme.text, Modifier.size(OrbinMetrics.ICON_DEFAULT.dp))
     }
 }
 

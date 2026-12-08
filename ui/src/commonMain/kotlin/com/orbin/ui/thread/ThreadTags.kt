@@ -8,6 +8,9 @@ object ThreadTags {
     const val NEW_COUNT = "thread-new-count"
     const val SEARCH = "thread-search"
     const val SELECT = "thread-select"
+    const val MORE = "thread-more"
+    const val LIST = "thread-list"
+    const val NOTICE = "thread-notice"
     const val ERROR = "thread-refresh-error"
     const val RETRY = "thread-retry"
 
@@ -25,6 +28,8 @@ object ThreadTags {
         id: Long,
         target: Long,
     ): String = "thread-quote-$id-$target"
+
+    fun parent(id: Long): String = "thread-parent-$id"
 
     fun media(
         id: Long,

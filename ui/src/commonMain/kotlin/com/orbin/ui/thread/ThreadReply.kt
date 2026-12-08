@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,9 +35,12 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,6 +49,8 @@ import com.orbin.presentation.thread.ThreadIntent
 import com.orbin.presentation.thread.ThreadMedia
 import com.orbin.presentation.thread.ThreadMediaKind
 import com.orbin.presentation.thread.ThreadPost
+import com.orbin.ui.icon.GlyphButton
+import com.orbin.ui.icon.OrbinGlyph
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaKind
 import com.orbin.ui.media.MediaVisual
@@ -58,6 +63,7 @@ import com.orbin.ui.resources.thread_hidden
 import com.orbin.ui.resources.thread_hide
 import com.orbin.ui.resources.thread_open_browser
 import com.orbin.ui.resources.thread_open_media
+import com.orbin.ui.resources.thread_parent
 import com.orbin.ui.resources.thread_save
 import com.orbin.ui.resources.thread_share
 import com.orbin.ui.resources.thread_watch
@@ -67,7 +73,6 @@ import com.orbin.ui.resources.ui_op
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.TextRoles
-import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
 import com.orbin.ui.tokens.TypeStep
 import org.jetbrains.compose.resources.stringResource
@@ -79,17 +84,19 @@ internal fun ThreadReply(
     highlighted: Boolean,
     onIntent: (ThreadIntent) -> Unit,
     modifier: Modifier = Modifier,
+    title: String = "",
 ) {
     val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
     val labels = labelsFor(post)
     var drag by remember(post.id) { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val ground = if (highlighted) scheme.raised else scheme.surface
     Column(
         modifier
             .fillMaxWidth()
-            .background(ground)
+            .background(scheme.surface)
+            .semantics { selected = highlighted }
             .testTag(ThreadTags.post(post.id))
             .semantics {
                 customActions =
@@ -118,19 +125,27 @@ internal fun ThreadReply(
                     )
                 },
         ) {
-            Rails(post)
+            DepthGutter(post)
             Column(
                 Modifier
                     .weight(1f)
                     .padding(
-                        start = (OrbinMetrics.INSET + post.depth * OrbinMetrics.INSET).dp,
                         end = OrbinMetrics.INSET.dp,
                         top = OrbinMetrics.TIGHT.dp,
                         bottom = OrbinMetrics.TIGHT.dp,
                     ),
                 verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
             ) {
-                Header(post)
+                if (post.opening && title.isNotBlank()) {
+                    BasicText(
+                        text = title,
+                        modifier = Modifier.fillMaxWidth().semantics { heading() },
+                        style = roles.header.copy(color = scheme.text),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Header(post, onIntent)
                 ThreadBodyBlock(post, textSelect, onIntent)
                 MediaRow(post, onIntent)
                 if (post.hiddenChildren > 0) {
@@ -147,35 +162,45 @@ internal fun ThreadReply(
 }
 
 @Composable
-private fun Rails(post: ThreadPost) {
+private fun DepthGutter(post: ThreadPost) {
     val scheme = LocalScheme.current
-    if (post.depth > 0) {
-        Box(
-            Modifier
-                .width(OrbinMetrics.REPLY_RAIL.dp)
-                .fillMaxHeight()
-                .background(scheme.muted)
-                .testTag(ThreadTags.rail(post.id)),
-        )
-    }
-    if (post.fresh) {
-        Box(
-            Modifier
-                .width(OrbinMetrics.NEW_REPLY_EDGE.dp)
-                .fillMaxHeight()
-                .background(scheme.live)
-                .testTag(ThreadTags.fresh(post.id)),
-        )
+    val visual = post.depth.coerceAtMost(VISUAL_DEPTH_CAP)
+    val contentStart = (OrbinMetrics.SCREEN + visual * OrbinMetrics.INSET).dp
+    val railStart = (OrbinMetrics.SCREEN + (visual - 1) * OrbinMetrics.INSET).dp
+    Box(Modifier.width(contentStart).fillMaxHeight()) {
+        if (visual > 0) {
+            Box(
+                Modifier
+                    .padding(start = railStart)
+                    .width(OrbinMetrics.REPLY_RAIL.dp)
+                    .fillMaxHeight()
+                    .background(scheme.muted)
+                    .testTag(ThreadTags.rail(post.id)),
+            )
+        }
+        if (post.fresh) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(OrbinMetrics.NEW_REPLY_EDGE.dp)
+                    .fillMaxHeight()
+                    .background(scheme.live)
+                    .testTag(ThreadTags.fresh(post.id)),
+            )
+        }
     }
 }
 
 @Composable
-private fun Header(post: ThreadPost) {
+private fun Header(
+    post: ThreadPost,
+    onIntent: (ThreadIntent) -> Unit,
+) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
-    Row(
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
     ) {
         BasicText(text = post.author, style = roles.label.copy(color = scheme.text))
         if (post.originalPoster) {
@@ -198,6 +223,20 @@ private fun Header(post: ThreadPost) {
         }
         if (post.time.isNotEmpty()) {
             BasicText(text = post.time, style = roles.figures.copy(color = scheme.muted))
+        }
+        val parent = post.parentId
+        if (parent != null) {
+            val label = ">>$parent"
+            val description = stringResource(Res.string.thread_parent, parent)
+            BasicText(
+                text = label,
+                modifier =
+                    Modifier
+                        .testTag(ThreadTags.parent(post.id))
+                        .clickable(role = Role.Button) { onIntent(ThreadIntent.JumpTo(parent)) }
+                        .semantics { contentDescription = description },
+                style = roles.label.copy(color = scheme.accentText),
+            )
         }
     }
 }
@@ -230,35 +269,39 @@ private fun ActionRow(
     labels: List<Pair<ThreadAction, String>>,
     onIntent: (ThreadIntent) -> Unit,
 ) {
-    val scheme = LocalScheme.current
-    val roles = LocalTextRoles.current
     Row(
         Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
     ) {
         labels.forEach { (action, label) ->
             val shown =
-                if (action == ThreadAction.Collapse &&
-                    post.collapsed
-                ) {
+                if (action == ThreadAction.Collapse && post.collapsed) {
                     stringResource(Res.string.thread_expand)
                 } else {
                     label
                 }
-            BasicText(
-                text = shown,
-                modifier =
-                    Modifier
-                        .testTag(ThreadTags.action(post.id, action.name))
-                        .touchTarget()
-                        .background(scheme.raised, RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
-                        .clickable(role = Role.Button) { onIntent(intentFor(post, action)) }
-                        .padding(horizontal = OrbinMetrics.INSET.dp),
-                style = roles.label.copy(color = scheme.text),
+            GlyphButton(
+                glyph = glyphFor(action),
+                label = shown,
+                tag = ThreadTags.action(post.id, action.name),
+                onClick = { onIntent(intentFor(post, action)) },
             )
         }
     }
 }
+
+private fun glyphFor(action: ThreadAction): OrbinGlyph =
+    when (action) {
+        ThreadAction.Watch -> OrbinGlyph.Watch
+        ThreadAction.Save -> OrbinGlyph.Save
+        ThreadAction.Hide -> OrbinGlyph.EyeOff
+        ThreadAction.Collapse -> OrbinGlyph.Collapse
+        ThreadAction.Share -> OrbinGlyph.Share
+        ThreadAction.OpenMedia -> OrbinGlyph.Image
+        ThreadAction.CopyLink -> OrbinGlyph.Link
+        ThreadAction.CopyText -> OrbinGlyph.Copy
+        ThreadAction.OpenBrowser -> OrbinGlyph.Share
+    }
 
 @Composable
 private fun labelsFor(post: ThreadPost): List<Pair<ThreadAction, String>> =
@@ -299,6 +342,8 @@ private fun marker(
         fontWeight = FontWeight(step.weight),
         letterSpacing = step.tracking.sp,
     )
+
+private const val VISUAL_DEPTH_CAP = 4
 
 private fun ThreadMedia.visual(): MediaVisual =
     MediaVisual(

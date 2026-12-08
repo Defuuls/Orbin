@@ -7,11 +7,31 @@ import com.orbin.core.model.PostId
 import com.orbin.core.model.PostNode
 import com.orbin.core.model.SwipeAction
 import com.orbin.core.model.SwipeTarget
+import com.orbin.core.model.Thread
+import com.orbin.core.model.ThreadMemory
 import com.orbin.core.model.isPermanentlyFiltered
 import com.orbin.domain.thread.replyDepths
 import com.orbin.presentation.copy.MessageKey
 
+/**
+ * Remembers which posts this visit saw, without treating a first visit as new.
+ * [ThreadMemory.seenPostIds] is pruned to posts that are still in the thread.
+ * Returns [memory] unchanged when the stored sets already match.
+ */
+internal fun recordKnown(
+    memory: ThreadMemory,
+    thread: Thread,
+): ThreadMemory {
+    val ids = thread.allPosts.mapTo(mutableSetOf()) { it.id.value }
+    val seen = (memory.seenPostIds intersect ids) + thread.originalPost.id.value
+    if (memory.knownPostIds == ids && memory.seenPostIds == seen) return memory
+    return memory.copy(knownPostIds = ids, seenPostIds = seen)
+}
+
 private const val FOLD_PREFIX = "post:"
+
+/** Visual nesting stops here. Deeper replies keep their logical depth for collapse and show a parent link. */
+internal const val VISUAL_DEPTH_CAP = 4
 
 /** The fold key stored beside the old reader's paths, which this screen does not reuse. */
 internal fun foldKey(postId: Long): String = "$FOLD_PREFIX$postId"
@@ -29,10 +49,16 @@ internal fun projectThread(hold: ThreadHold): ThreadContent {
     val folded = foldedIds(hold.memory.foldedPaths)
     val hidden = hold.memory.hiddenPostIds
     val indexes = viewerIndexes(posts)
+    val known = posts.mapTo(HashSet()) { it.id.value }
+    val seen = hold.memory.seenPostIds
+    val baseline = hold.visitBaseline
+    val parents = parentIds(posts, depths)
+    val opPoster = thread.originalPost.poster.posterId
     val visible = visiblePosts(posts, depths, folded, hidden, hold.search)
+    val facts = RowFacts(depths, indexes, known, seen, folded, baseline, parents, opPoster)
     val rows =
         visible.map { (post, hiddenChildren) ->
-            postRow(hold, post, depths, indexes, hiddenChildren)
+            postRow(hold, post, facts, hiddenChildren)
         }
     return ThreadContent(
         title = hold.requestedTitle.ifBlank { thread.subject.orEmpty() }.ifBlank { "/${thread.key.board.value}/" },
@@ -47,35 +73,57 @@ internal fun projectThread(hold: ThreadHold): ThreadContent {
         fromSavedCopy = hold.fromSaved,
         refreshError = hold.refreshError,
         effect = hold.effect,
+        notice = hold.notice?.text(),
     )
 }
+
+private fun parentIds(
+    posts: List<Post>,
+    depths: Map<PostId, Int>,
+): Map<Long, Long> =
+    posts.associate { post ->
+        val parent =
+            post.repliesTo
+                .mapNotNull { quoted -> depths[quoted]?.let { quoted.value to it } }
+                .minByOrNull { it.second }
+                ?.first
+        post.id.value to (parent ?: post.id.value)
+    }
+
+private data class RowFacts(
+    val depths: Map<PostId, Int>,
+    val indexes: Map<String, Int>,
+    val known: Set<Long>,
+    val seen: Set<Long>,
+    val folded: Set<Long>,
+    val baseline: Set<Long>,
+    val parents: Map<Long, Long>,
+    val opPoster: String?,
+)
 
 private fun postRow(
     hold: ThreadHold,
     post: Post,
-    depths: Map<PostId, Int>,
-    indexes: Map<String, Int>,
+    facts: RowFacts,
     hiddenChildren: Int,
 ): ThreadPost {
-    val posts = hold.thread?.allPosts.orEmpty()
-    val known = posts.map { it.id.value }.toSet()
-    val seen = hold.memory.seenPostIds
-    val folded = foldedIds(hold.memory.foldedPaths)
-    val opPoster =
-        hold.thread
-            ?.originalPost
-            ?.poster
-            ?.posterId
     val id = post.id.value
-    val fresh = id in known && id !in seen && !post.isOriginalPost
+    val fresh = facts.baseline.isNotEmpty() && !post.isOriginalPost && id !in facts.baseline && id !in facts.seen
+    val parent = facts.parents[id]?.takeIf { it != id }
+    val known = facts.known
+    val folded = facts.folded
+    val depths = facts.depths
+    val indexes = facts.indexes
+    val opPoster = facts.opPoster
     return ThreadPost(
         id = id,
         opening = post.isOriginalPost,
         author = post.poster.name?.takeIf { it.isNotBlank() } ?: MessageKey.THREAD_ANONYMOUS.text(),
-        time = formatThreadTime(post.createdAtMillis),
+        time = formatLibraryTime(post.createdAtMillis),
         depth = depths[post.id] ?: 0,
         originalPoster = post.isOriginalPost || (opPoster != null && post.poster.posterId == opPoster),
         fresh = fresh,
+        parentId = parent?.takeIf { (depths[post.id] ?: 0) > VISUAL_DEPTH_CAP },
         collapsed = id in folded,
         hiddenChildren = hiddenChildren,
         body = bodyRuns(post, known, hold.revealedText.contains(id)),

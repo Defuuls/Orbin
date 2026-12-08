@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,6 +83,7 @@ private fun RedesignThreadPage(
         }
         model.onIntent(ThreadIntent.ConsumeEffect)
     }
+    BackHandler { model.onIntent(ThreadIntent.Close) }
     OrbinTheme {
         ThreadScreen(state = state, onIntent = model::onIntent)
     }

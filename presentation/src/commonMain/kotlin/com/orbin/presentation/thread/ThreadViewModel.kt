@@ -98,9 +98,13 @@ class ThreadViewModel(
             publish()
             return
         }
+        val baseline = hold.memory.knownPostIds
+        val recorded = recordKnown(hold.memory, visible)
         hold =
             hold.copy(
                 thread = visible,
+                memory = recorded,
+                visitBaseline = baseline,
                 fromSaved = fromSaved,
                 loading = false,
                 failed = null,
@@ -108,7 +112,9 @@ class ThreadViewModel(
             )
         restoreAnchor()
         publish()
-        rememberPosts(visible)
+        val stored = ports.memory.get(key)
+        val next = recordKnown(stored, visible)
+        if (next != stored) ports.memory.update(key) { recordKnown(it, visible) }
         if (!fromSaved) {
             ports.savedThreads.cacheLastLoaded(thread)
             recordHistory(visible)
@@ -127,16 +133,6 @@ class ThreadViewModel(
         } else {
             hold = hold.copy(loading = false, failed = error.toUiError())
             publish()
-        }
-    }
-
-    private suspend fun rememberPosts(thread: Thread) {
-        val ids = thread.allPosts.mapTo(mutableSetOf()) { it.id.value }
-        ports.memory.update(key) { current ->
-            current.copy(
-                knownPostIds = ids,
-                seenPostIds = (current.seenPostIds intersect ids) + thread.originalPost.id.value,
-            )
         }
     }
 

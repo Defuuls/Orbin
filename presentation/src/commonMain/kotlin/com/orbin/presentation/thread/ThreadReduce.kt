@@ -5,31 +5,34 @@ import com.orbin.core.model.SwipeTarget
 import com.orbin.core.model.ThreadMemory
 import com.orbin.core.model.allowsSystemNetworkFeatures
 import com.orbin.domain.link.LinkPolicy
+import com.orbin.presentation.copy.MessageKey
 
 internal fun reduce(
     hold: ThreadHold,
     intent: ThreadIntent,
     now: Long,
-): ThreadStep =
-    when (intent) {
-        ThreadIntent.Retry, ThreadIntent.Refresh -> reload(hold)
-        is ThreadIntent.SetCollapsed -> collapse(hold, intent.postId, intent.collapsed)
-        is ThreadIntent.Drag -> drag(hold, intent.postId, intent.offsetDp, now)
-        is ThreadIntent.Run -> runAction(hold, intent.postId, intent.action, now)
-        ThreadIntent.JumpNext -> jump(hold, forward = true)
-        ThreadIntent.JumpPrevious -> jump(hold, forward = false)
-        is ThreadIntent.JumpTo -> jumpTo(hold, intent.postId)
-        is ThreadIntent.OpenMedia -> openMedia(hold, intent.postId, intent.viewerIndex)
-        is ThreadIntent.RevealMedia -> revealMedia(hold, intent.postId, intent.viewerIndex)
-        is ThreadIntent.RevealText -> ThreadStep(hold.copy(revealedText = hold.revealedText + intent.postId))
-        is ThreadIntent.OpenLink -> openLink(hold, intent.url)
-        is ThreadIntent.Search -> ThreadStep(hold.copy(search = intent.query))
-        ThreadIntent.ToggleTextSelect -> ThreadStep(hold.copy(textSelect = !hold.textSelect))
-        ThreadIntent.ConsumeEffect -> ThreadStep(hold.copy(effect = null))
-        is ThreadIntent.MarkSeen -> see(hold, intent.postId)
-        is ThreadIntent.SaveAnchor -> anchor(hold, intent.postId)
-        ThreadIntent.Close -> close(hold)
+): ThreadStep {
+    val current = if (intent is ThreadIntent.JumpTo) hold else hold.copy(notice = null)
+    return when (intent) {
+        ThreadIntent.Retry, ThreadIntent.Refresh -> reload(current)
+        is ThreadIntent.SetCollapsed -> collapse(current, intent.postId, intent.collapsed)
+        is ThreadIntent.Drag -> drag(current, intent.postId, intent.offsetDp, now)
+        is ThreadIntent.Run -> runAction(current, intent.postId, intent.action, now)
+        ThreadIntent.JumpNext -> jump(current, forward = true)
+        ThreadIntent.JumpPrevious -> jump(current, forward = false)
+        is ThreadIntent.JumpTo -> jumpTo(current, intent.postId)
+        is ThreadIntent.OpenMedia -> openMedia(current, intent.postId, intent.viewerIndex)
+        is ThreadIntent.RevealMedia -> revealMedia(current, intent.postId, intent.viewerIndex)
+        is ThreadIntent.RevealText -> ThreadStep(current.copy(revealedText = current.revealedText + intent.postId))
+        is ThreadIntent.OpenLink -> openLink(current, intent.url)
+        is ThreadIntent.Search -> ThreadStep(current.copy(search = intent.query))
+        ThreadIntent.ToggleTextSelect -> ThreadStep(current.copy(textSelect = !current.textSelect))
+        ThreadIntent.ConsumeEffect -> ThreadStep(current.copy(effect = null))
+        is ThreadIntent.MarkSeen -> markSeen(current, intent.postId)
+        is ThreadIntent.SaveAnchor -> anchor(current, intent.postId)
+        ThreadIntent.Close -> close(current)
     }
+}
 
 private fun reload(hold: ThreadHold): ThreadStep =
     ThreadStep(
@@ -71,9 +74,29 @@ private fun jumpTo(
     hold: ThreadHold,
     postId: Long,
 ): ThreadStep {
-    val memory = revealFolds(hold, postId)
-    val seen = memory.copy(seenPostIds = memory.seenPostIds + postId)
-    return write(hold.copy(highlight = postId), seen)
+    val blocked = jumpNotice(hold, postId)
+    if (blocked != null) return ThreadStep(hold.copy(notice = blocked))
+    val revealed = revealFolds(hold, postId)
+    val visible = projectOrEmpty(hold.copy(memory = revealed)).any { it.id == postId }
+    if (!visible) {
+        val notice =
+            if (hold.search.isNotBlank()) MessageKey.THREAD_REPLY_FILTERED else MessageKey.THREAD_REPLY_HIDDEN
+        return ThreadStep(hold.copy(notice = notice))
+    }
+    val seen = revealed.copy(seenPostIds = revealed.seenPostIds + postId)
+    return write(hold.copy(highlight = postId, notice = null), seen)
+}
+
+private fun jumpNotice(
+    hold: ThreadHold,
+    postId: Long,
+): MessageKey? {
+    val thread = hold.thread
+    return when {
+        thread == null || thread.allPosts.none { it.id.value == postId } -> MessageKey.THREAD_REPLY_MISSING
+        postId in hold.memory.hiddenPostIds -> MessageKey.THREAD_REPLY_HIDDEN
+        else -> null
+    }
 }
 
 private fun openMedia(
@@ -117,6 +140,14 @@ private fun see(
     hold: ThreadHold,
     postId: Long,
 ): ThreadStep = write(hold.copy(highlight = postId), hold.memory.copy(seenPostIds = hold.memory.seenPostIds + postId))
+
+private fun markSeen(
+    hold: ThreadHold,
+    postId: Long,
+): ThreadStep {
+    if (postId in hold.memory.seenPostIds) return ThreadStep(hold)
+    return write(hold, hold.memory.copy(seenPostIds = hold.memory.seenPostIds + postId))
+}
 
 private fun anchor(
     hold: ThreadHold,

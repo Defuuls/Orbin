@@ -29,31 +29,43 @@ import org.robolectric.annotation.GraphicsMode
 /** The Thread screen in dark, AMOLED, and light, plus the largest font scale. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "en-rUS-w390dp-h2000dp-mdpi")
+@Config(sdk = [35], qualifiers = "en-rUS-w390dp-h840dp-mdpi")
 class ThreadScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    @Test fun dark() = capture("dark", AppearancePreference.Dark, scale = 1f)
+    @Test fun dark() = capture("dark", AppearancePreference.Dark, scale = 1f, content = fixture())
 
-    @Test fun amoled() = capture("amoled", AppearancePreference.Amoled, scale = 1f)
+    @Test fun amoled() = capture("amoled", AppearancePreference.Amoled, scale = 1f, content = fixture())
 
-    @Test fun light() = capture("light", AppearancePreference.Light, scale = 1f)
+    @Test fun light() = capture("light", AppearancePreference.Light, scale = 1f, content = fixture())
 
-    @Test fun darkLargestFont() = capture("dark_large", AppearancePreference.Dark, scale = 2f)
+    @Test fun darkLargestFont() = capture("dark_large", AppearancePreference.Dark, scale = 2f, content = fixture())
+
+    @Test
+    fun firstVisitLight() = capture("first_visit_light", AppearancePreference.Light, scale = 1f, content = firstVisit())
+
+    @Test
+    fun firstVisitDark() = capture("first_visit_dark", AppearancePreference.Dark, scale = 1f, content = firstVisit())
+
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w320dp-h640dp-mdpi")
+    fun depth20() = capture("depth20", AppearancePreference.Dark, scale = 2f, content = deep(), width = 320)
 
     private fun capture(
         name: String,
         preference: AppearancePreference,
         scale: Float,
+        content: ThreadContent,
+        width: Int = SCREEN,
     ) {
         composeRule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 OrbinTheme(preference = preference, textScale = scale) {
                     ThreadScreen(
-                        state = ScreenState.Content(fixture()),
+                        state = ScreenState.Content(content),
                         onIntent = {},
-                        modifier = Modifier.width(SCREEN.dp),
+                        modifier = Modifier.width(width.dp),
                     )
                 }
             }
@@ -104,6 +116,8 @@ private fun fixture(): ThreadContent =
                     media = listOf(media(index = 1, spoiler = true)),
                     actions = listOf(ThreadAction.Collapse, ThreadAction.CopyText),
                 ),
+                reply(id = 3, depth = 2, fresh = false, text = "One level deeper."),
+                reply(id = 4, depth = 6, fresh = false, text = "Still on the fourth rail.", parentId = 2),
             ),
         newCount = 1,
         highlightId = 2,
@@ -114,6 +128,58 @@ private fun fixture(): ThreadContent =
         fromSavedCopy = false,
         refreshError = null,
         effect = null,
+    )
+
+private fun firstVisit(): ThreadContent =
+    fixture().copy(
+        posts = fixture().posts.map { it.copy(fresh = false) },
+        newCount = 0,
+        highlightId = null,
+    )
+
+private fun deep(): ThreadContent =
+    ThreadContent(
+        title = "Deep",
+        board = "g",
+        posts =
+            listOf(
+                reply(id = 1, depth = 0, fresh = false, text = "Opening.", opening = true),
+                reply(id = 20, depth = 20, fresh = false, text = "Twenty levels down.", parentId = 19),
+            ),
+        newCount = 0,
+        highlightId = null,
+        search = "",
+        textSelect = false,
+        saved = false,
+        watched = false,
+        fromSavedCopy = false,
+        refreshError = null,
+        effect = null,
+    )
+
+private fun reply(
+    id: Long,
+    depth: Int,
+    fresh: Boolean,
+    text: String,
+    parentId: Long? = null,
+    opening: Boolean = false,
+): ThreadPost =
+    ThreadPost(
+        id = id,
+        opening = opening,
+        author = if (opening) "op" else "reader",
+        time = "1970-01-01 00:05",
+        depth = depth,
+        originalPoster = opening,
+        fresh = fresh,
+        parentId = parentId,
+        collapsed = false,
+        hiddenChildren = 0,
+        body = listOf(ThreadRun.Words(text, ThreadStyle.Plain)),
+        plain = text,
+        media = emptyList(),
+        actions = listOf(ThreadAction.Collapse),
     )
 
 private fun media(

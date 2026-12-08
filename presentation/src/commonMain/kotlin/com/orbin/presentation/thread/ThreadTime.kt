@@ -14,11 +14,21 @@ private const val MONTH_SHIFT = 3
 private const val MONTH_BACK = 9
 private const val FEBRUARY = 2
 
-/** UTC clock time for a post, `yyyy-MM-dd HH:mm`. Empty when the post has no time. */
+/**
+ * Local clock time for a post, `yyyy-MM-dd HH:mm`.
+ * [zoneOffsetMillis] is the device offset at [epochMillis]. Tests pass a fixed offset.
+ */
+internal fun formatLibraryTime(
+    epochMillis: Long,
+    zoneOffsetMillis: Int = localOffsetMillis(epochMillis),
+): String = formatThreadTime(epochMillis + zoneOffsetMillis)
+
+internal expect fun localOffsetMillis(epochMillis: Long): Int
+
+/** Civil clock time for an instant already shifted into a zone, `yyyy-MM-dd HH:mm`. */
 internal fun formatThreadTime(epochMillis: Long): String {
-    if (epochMillis < 0L) return ""
-    val day = epochMillis / MILLIS_PER_DAY
-    val minuteOfDay = ((epochMillis % MILLIS_PER_DAY) / MILLIS_PER_MINUTE).toInt()
+    val day = floorDiv(epochMillis, MILLIS_PER_DAY)
+    val minuteOfDay = (floorMod(epochMillis, MILLIS_PER_DAY) / MILLIS_PER_MINUTE).toInt()
     val date = civil(day)
     val hour = minuteOfDay / MINUTES_PER_HOUR
     val minute = minuteOfDay % MINUTES_PER_HOUR
@@ -55,6 +65,20 @@ private fun civil(days: Long): Civil {
     if (month <= FEBRUARY) year += 1
     return Civil(year, month, day)
 }
+
+private fun floorDiv(
+    value: Long,
+    divisor: Long,
+): Long {
+    val quotient = value / divisor
+    val remainder = value % divisor
+    return if (remainder != 0L && value xor divisor < 0L) quotient - 1 else quotient
+}
+
+private fun floorMod(
+    value: Long,
+    divisor: Long,
+): Long = value - floorDiv(value, divisor) * divisor
 
 private fun Int.pad(width: Int): String = toString().padStart(width, '0')
 
