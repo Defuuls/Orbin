@@ -46,6 +46,7 @@ import com.orbin.ui.resources.boards_following
 import com.orbin.ui.resources.boards_nsfw
 import com.orbin.ui.resources.boards_open
 import com.orbin.ui.resources.boards_unfavorite
+import com.orbin.ui.text.isolateEmbeds
 import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles

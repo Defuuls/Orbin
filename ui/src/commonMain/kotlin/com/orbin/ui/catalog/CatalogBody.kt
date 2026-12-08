@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.catalog.CatalogMedia
 import com.orbin.presentation.catalog.CatalogRow
-import com.orbin.ui.boards.isolateEmbeds
 import com.orbin.ui.chrome.OrbinBadge
 import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.media.MediaImage
@@ -52,6 +51,7 @@ import com.orbin.ui.resources.ui_gif
 import com.orbin.ui.resources.ui_replies
 import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.StateIcon
+import com.orbin.ui.text.isolateEmbeds
 import com.orbin.ui.text.isolateLtr
 import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme

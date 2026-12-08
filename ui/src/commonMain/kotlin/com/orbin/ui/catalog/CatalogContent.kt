@@ -31,7 +31,6 @@ import com.orbin.presentation.catalog.CatalogData
 import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.boards.BoardCodeTile
-import com.orbin.ui.boards.isolateEmbeds
 import com.orbin.ui.chrome.BarAction
 import com.orbin.ui.chrome.OrbinIconButton
 import com.orbin.ui.chrome.OrbinIcons
@@ -64,6 +63,7 @@ import com.orbin.ui.resources.catalog_unstar
 import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.StateIcon
+import com.orbin.ui.text.isolateEmbeds
 import com.orbin.ui.text.isolateLtr
 import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
