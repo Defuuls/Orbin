@@ -40,6 +40,7 @@ import com.orbin.presentation.feed.FeedPost
 import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.media.LocalMediaRenderer
 import com.orbin.ui.media.MediaImage
+import com.orbin.ui.media.MediaKind
 import com.orbin.ui.media.MediaRenderer
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.feed_files
@@ -139,7 +140,7 @@ private fun CardMedia(
     val ratio = FeedCardMetrics.MEDIA_WIDTH_PARTS.toFloat() / FeedCardMetrics.MEDIA_HEIGHT_PARTS
     Box {
         MediaImage(
-            media = media.toVisual(open),
+            media = media.toVisual(open).copy(kind = MediaKind.Still),
             revealed = open,
             onReveal = { onIntent(FeedIntent.RevealMedia(postId)) },
             onRetry = { onIntent(FeedIntent.Refresh) },
@@ -150,7 +151,6 @@ private fun CardMedia(
                     .aspectRatio(ratio)
                     .testTag(FeedTags.CARD_MEDIA),
             cornerRadius = FeedCardMetrics.mediaRadius.dp,
-            showKindBadge = false,
             renderer = renderer,
         )
         val label = mediaBadge(media)
@@ -206,7 +206,7 @@ private fun CardCounts(post: FeedPost) {
     val scheme = LocalScheme.current
     val style = LocalTextRoles.current.figures.copy(color = scheme.muted)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        CountMark(OrbinIcons.Chat, scheme.muted)
+        CountMark(FeedReplyMark, scheme.muted)
         Spacer(Modifier.width(OrbinMetrics.EDGE.dp))
         BasicText(text = pluralStringResource(Res.plurals.ui_replies, post.replies, post.replies), style = style)
         Spacer(Modifier.width(FeedCardMetrics.countGap.dp))

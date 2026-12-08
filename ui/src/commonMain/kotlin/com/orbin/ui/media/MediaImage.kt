@@ -1,13 +1,10 @@
 package com.orbin.ui.media
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,19 +18,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.ui_gif
 import com.orbin.ui.resources.ui_play
@@ -61,7 +54,6 @@ fun MediaImage(
     onClick: () -> Unit = {},
     cornerRadius: Dp = OrbinMetrics.THUMB_RADIUS.dp,
     contentScale: ContentScale = ContentScale.Crop,
-    showKindBadge: Boolean = true,
     renderer: MediaRenderer = LocalMediaRenderer.current,
 ) {
     val scheme = LocalScheme.current
@@ -97,7 +89,7 @@ fun MediaImage(
                     Box(Modifier.fillMaxSize().testTag(MediaTags.REQUEST)) {
                         renderer.Render(media, contentScale)
                     }
-                    if (showKindBadge) KindBadge(media.kind, Modifier.align(Alignment.TopEnd))
+                    KindBadge(media.kind, Modifier.align(Alignment.TopEnd))
                 }
             }
         }
@@ -108,40 +100,24 @@ fun MediaImage(
 private fun SpoilerCover() {
     val scheme = LocalScheme.current
     val action = stringResource(Res.string.ui_spoiler_action)
-    val crowded = LocalDensity.current.fontScale >= CROWDED_FONT
-    Column(
+    Box(
         Modifier
             .fillMaxSize()
             .background(scheme.surface)
             .semantics { contentDescription = action }
             .testTag(MediaTags.SPOILER),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        contentAlignment = Alignment.Center,
     ) {
-        Image(
-            imageVector = OrbinIcons.EyeOff,
-            contentDescription = null,
-            modifier = Modifier.size(OrbinMetrics.ICON.dp),
-            colorFilter = ColorFilter.tint(scheme.text),
+        BasicText(
+            text = stringResource(Res.string.ui_spoiler),
+            style =
+                LocalTextRoles.current.caption.copy(
+                    color = scheme.text,
+                    letterSpacing = OrbinMetrics.EMPHASIS_TRACKING.sp,
+                ),
         )
-        if (!crowded) {
-            BasicText(
-                text = stringResource(Res.string.ui_spoiler),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Clip,
-                style =
-                    LocalTextRoles.current.caption.copy(
-                        color = scheme.text,
-                        letterSpacing = OrbinMetrics.EMPHASIS_TRACKING.sp,
-                    ),
-            )
-        }
     }
 }
-
-/** The largest font no longer fits "SPOILER" inside a list thumbnail, so the cover keeps the icon only. */
-private const val CROWDED_FONT = 1.5f
 
 @Composable
 private fun FailedMedia() {

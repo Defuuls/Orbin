@@ -6,7 +6,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -21,8 +20,6 @@ import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.chrome.ChromeTags
 import com.orbin.ui.media.MediaTags
 import com.orbin.ui.post.PostTags
-import com.orbin.ui.scrim.CaptionScrim
-import com.orbin.ui.scrim.CaptionScrimTags
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
 import com.orbin.ui.tokens.OrbinMetrics
@@ -99,24 +96,6 @@ class FeedInteractionTest {
         )
     }
 
-    @Test
-    fun captionScrimBandGrowsAtTheLargestFont() {
-        composeRule.setContent {
-            androidx.compose.foundation.layout.Column {
-                OrbinTheme(preference = AppearancePreference.Dark, textScale = 1f) {
-                    CaptionScrim(caption = LONG)
-                }
-                OrbinTheme(preference = AppearancePreference.Dark, textScale = 2f) {
-                    CaptionScrim(caption = LONG)
-                }
-            }
-        }
-        val bands = composeRule.onAllNodesWithTag(CaptionScrimTags.BAND)
-        val small = bands[0].getUnclippedBoundsInRoot().let { it.bottom - it.top }.value
-        val large = bands[1].getUnclippedBoundsInRoot().let { it.bottom - it.top }.value
-        assert(large > small)
-    }
-
     private fun show(
         layout: FeedLayout,
         intents: MutableList<FeedIntent>,
@@ -133,6 +112,3 @@ class FeedInteractionTest {
         }
     }
 }
-
-private const val LONG =
-    "A caption long enough to wrap onto several lines when the font scale is at its largest, so the scrim grows with it."

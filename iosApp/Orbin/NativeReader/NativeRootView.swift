@@ -164,7 +164,6 @@ struct NativeRootView: View {
     @State private var selectedThreadId: String?
     @State private var sharedThread: SharedOpenedThread?
     @State private var sharedPlayback: SharedPlayback?
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var selectedTab: NativeTab = .posts
     @State private var showJumpBar: Bool = false
     @State private var activeBoardTitle: String = "Home"
