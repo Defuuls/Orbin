@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -51,13 +52,16 @@ internal object FirstRunTags {
 }
 
 @Composable
-internal fun FirstRunTitle(text: String) {
+internal fun FirstRunTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     BasicText(
         text = text,
         style = roles.header.copy(color = scheme.text),
-        modifier = Modifier.semantics { heading() },
+        modifier = modifier.semantics { heading() },
     )
 }
 
@@ -101,19 +105,27 @@ internal fun FirstRunButton(
     filled: Boolean,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    outlined: Boolean = false,
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
-    val background = if (filled) scheme.accent.fill else scheme.raised
+    val background = if (filled) scheme.accent.fill else Color.Transparent
     val foreground = if (filled) scheme.accent.onFill else scheme.text
+    val shape = RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp)
     Box(
         modifier
             .touchTarget()
             .heightIn(min = OrbinMetrics.BUTTON_PRIMARY.dp)
             .alpha(if (enabled) 1f else OrbinMetrics.DISABLED_ROW_ALPHA)
-            .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
+            .clip(shape)
             .background(background)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(
+                if (outlined) {
+                    Modifier.border(BorderStroke(OrbinMetrics.DIVIDER.dp, scheme.hairline), shape)
+                } else {
+                    Modifier
+                },
+            ).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = OrbinMetrics.SCREEN.dp),
         contentAlignment = Alignment.Center,
     ) {

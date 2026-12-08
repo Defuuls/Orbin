@@ -31,12 +31,12 @@ import com.orbin.ui.chrome.OrbinTabSpec
 import com.orbin.ui.chrome.OrbinTabs
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.first_run_adult
-import com.orbin.ui.resources.first_run_empty_boards
-import com.orbin.ui.resources.first_run_empty_title
 import com.orbin.ui.resources.first_run_follow
 import com.orbin.ui.resources.first_run_following
 import com.orbin.ui.resources.first_run_following_action
 import com.orbin.ui.resources.first_run_load_failed
+import com.orbin.ui.resources.first_run_no_boards_body
+import com.orbin.ui.resources.first_run_no_boards_title
 import com.orbin.ui.resources.first_run_saving
 import com.orbin.ui.resources.first_run_start
 import com.orbin.ui.state.ErrorState
@@ -89,9 +89,9 @@ internal fun FirstRunBoardPicker(
                 is FirstRunBoards.Ready ->
                     if (boards.boards.isEmpty()) {
                         FirstRunEmpty(
-                            title = stringResource(Res.string.first_run_empty_title),
-                            body = stringResource(Res.string.first_run_empty_boards),
-                            icon = OrbinIcons.HomeEmpty,
+                            title = stringResource(Res.string.first_run_no_boards_title),
+                            body = stringResource(Res.string.first_run_no_boards_body),
+                            icon = OrbinIcons.Boards,
                         )
                     } else {
                         BoardList(boards.boards, state.following, onIntent)
@@ -207,6 +207,7 @@ private fun BoardRow(
                 ),
             onClick = { onIntent(FirstRunIntent.SetFollow(board.id, !followed)) },
             filled = followed,
+            outlined = !followed,
         )
     }
 }

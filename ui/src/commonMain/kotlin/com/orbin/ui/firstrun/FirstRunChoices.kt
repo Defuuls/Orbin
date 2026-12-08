@@ -4,11 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.orbin.presentation.firstrun.FirstRun
 import com.orbin.presentation.firstrun.FirstRunIntent
 import com.orbin.presentation.firstrun.FirstRunSheet
@@ -28,6 +30,7 @@ import com.orbin.ui.resources.first_run_theme_system
 import com.orbin.ui.resources.ui_close
 import com.orbin.ui.settings.SettingsSwitchRow
 import com.orbin.ui.theme.LocalScheme
+import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -63,7 +66,10 @@ private fun ThemeSheet(
     state: FirstRun,
     onIntent: (FirstRunIntent) -> Unit,
 ) {
-    FirstRunTitle(stringResource(Res.string.first_run_section_theme))
+    FirstRunTitle(
+        stringResource(Res.string.first_run_section_theme),
+        Modifier.padding(horizontal = OrbinMetrics.SCREEN.dp),
+    )
     ThemeRow(FirstRunTheme.System, stringResource(Res.string.first_run_theme_system), state, onIntent)
     ThemeRow(FirstRunTheme.Light, stringResource(Res.string.first_run_theme_light), state, onIntent)
     ThemeRow(FirstRunTheme.Dark, stringResource(Res.string.first_run_theme_dark), state, onIntent)
@@ -89,7 +95,10 @@ private fun PrivacySheet(
     state: FirstRun,
     onIntent: (FirstRunIntent) -> Unit,
 ) {
-    FirstRunTitle(stringResource(Res.string.first_run_section_privacy))
+    FirstRunTitle(
+        stringResource(Res.string.first_run_section_privacy),
+        Modifier.padding(horizontal = OrbinMetrics.SCREEN.dp),
+    )
     SettingsSwitchRow(
         label = stringResource(Res.string.first_run_history),
         checked = state.saveHistory,

@@ -58,46 +58,48 @@ fun FirstRunScreen(
         } else {
             backAction { onIntent(FirstRunIntent.CloseBoards) }.copy(tag = FirstRunTags.BACK)
         }
-    Column(modifier.fillMaxSize().background(scheme.ground)) {
-        OrbinTopBar(
-            title = if (onHome) homeTitle else boardsTitle,
-            back = back,
-            insets = insets,
-        )
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when (state) {
-                ScreenState.Loading -> SkeletonState()
-                is ScreenState.Empty ->
-                    FirstRunEmpty(
-                        title = stringResource(Res.string.first_run_empty_title),
-                        body = stringResource(Res.string.first_run_no_sites),
-                        icon = OrbinIcons.HomeEmpty,
-                    )
-                is ScreenState.Failed ->
-                    ErrorState(
-                        title = stringResource(Res.string.first_run_load_failed),
-                        body = loadText(state.error),
-                        onRetry = { onIntent(FirstRunIntent.RetryBoards) },
-                        icon = OrbinIcons.NoConnection,
-                    )
-                is ScreenState.Content ->
-                    when (state.data.step) {
-                        FirstRunStep.Home -> FirstRunHome(state.data, onIntent)
-                        FirstRunStep.Boards -> FirstRunBoardPicker(state.data, onIntent)
-                    }
-            }
-            if (content != null) FirstRunSheets(content.data, onIntent)
-        }
-        OrbinBottomNav(
-            selected = OrbinTab.Home,
-            onSelect = { tab ->
-                when {
-                    tab == OrbinTab.Home && !onHome -> onIntent(FirstRunIntent.CloseBoards)
-                    tab != OrbinTab.Home -> onIntent(FirstRunIntent.Browse)
+    Box(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(scheme.ground)) {
+            OrbinTopBar(
+                title = if (onHome) homeTitle else boardsTitle,
+                back = back,
+                insets = insets,
+            )
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (state) {
+                    ScreenState.Loading -> SkeletonState()
+                    is ScreenState.Empty ->
+                        FirstRunEmpty(
+                            title = stringResource(Res.string.first_run_empty_title),
+                            body = stringResource(Res.string.first_run_no_sites),
+                            icon = OrbinIcons.HomeEmpty,
+                        )
+                    is ScreenState.Failed ->
+                        ErrorState(
+                            title = stringResource(Res.string.first_run_load_failed),
+                            body = loadText(state.error),
+                            onRetry = { onIntent(FirstRunIntent.RetryBoards) },
+                            icon = OrbinIcons.NoConnection,
+                        )
+                    is ScreenState.Content ->
+                        when (state.data.step) {
+                            FirstRunStep.Home -> FirstRunHome(state.data, onIntent)
+                            FirstRunStep.Boards -> FirstRunBoardPicker(state.data, onIntent)
+                        }
                 }
-            },
-            insets = insets,
-        )
+            }
+            OrbinBottomNav(
+                selected = OrbinTab.Home,
+                onSelect = { tab ->
+                    when {
+                        tab == OrbinTab.Home && !onHome -> onIntent(FirstRunIntent.CloseBoards)
+                        tab != OrbinTab.Home -> onIntent(FirstRunIntent.Browse)
+                    }
+                },
+                insets = insets,
+            )
+        }
+        if (content != null) FirstRunSheets(content.data, onIntent)
     }
 }
 
