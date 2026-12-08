@@ -17,7 +17,7 @@ class LibraryTime(
     fun format(epochMillis: Long): String {
         if (epochMillis <= 0L) return ""
         val local = Instant.fromEpochMilliseconds(epochMillis).toLocalDateTime(zone)
-        return "${four(local.year)}-${two(local.monthNumber)}-${two(local.day)} " +
+        return "${four(local.year)}-${two(local.month.ordinal + 1)}-${two(local.day)} " +
             "${two(local.hour)}:${two(local.minute)}"
     }
 
