@@ -17,23 +17,27 @@ struct RedesignThreadHost: View {
             threadId: threadId,
             title: title,
             onOpen: { request in
-                presented = RedesignPresentedMedia(
-                    items: Array(request.files).compactMap { file -> NativeMediaItem? in
-                        guard let parsed = URL(string: file.url) else { return nil }
-                        let kind = NativeViewerPlaybackKt.nativeViewerMediaKind(
-                            url: file.url,
-                            isVideo: file.video,
-                            isAnimated: file.animated
-                        )
-                        return NativeMediaItem(
+                var items: [NativeMediaItem] = []
+                for file in request.files {
+                    guard let parsed = URL(string: file.url) else { continue }
+                    let kind = NativeViewerPlaybackKt.nativeViewerMediaKind(
+                        url: file.url,
+                        isVideo: file.video,
+                        isAnimated: file.animated
+                    )
+                    items.append(
+                        NativeMediaItem(
                             id: "\(file.postId)-\(file.url)",
                             url: parsed,
-                            isVideo: file.video || kind == "WEBM" || kind == "AUDIO",
-                            kind: kind,
+                            isVideo: file.video || kind == .webm || kind == .audio,
+                            kind: kind.name,
                             isSpoiler: file.spoiler,
                             postId: file.postId
                         )
-                    },
+                    )
+                }
+                presented = RedesignPresentedMedia(
+                    items: items,
                     initialIndex: Int(request.index),
                     fallbackPost: request.postId,
                     fallbackUrl: request.url
