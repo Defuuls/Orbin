@@ -207,7 +207,7 @@ Strings the reader sees come from Compose resources.
 
 Header rows, rails, and chrome follow the layout direction. Post text does not. `TextStyle.userText()` sets `textDirection` to `TextDirection.Content` and `textAlign` to `TextAlign.Start`, so a Latin post sits on the left in a right-to-left layout and an Arabic or Hebrew post sits on the right. `OrbinUserText` draws with that style.
 
-`String.isolateLtr()` wraps a run in U+2066 and U+2069. `AnnotatedString.Builder.appendLtrIsolated` does the same inside a paragraph. URLs, quote-number links, dates, times, and counts use it, so each of those runs reads left to right inside a Hebrew or Arabic sentence. `String.isolateEmbeds()` finds each URL and each quote-number link in a paragraph and wraps that run with `isolateLtr()`. Screen-local direction logic is not a substitute.
+`String.isolateLtr()` wraps a run in U+2066 and U+2069. `AnnotatedString.Builder.appendLtrIsolated` does the same inside a paragraph. URLs, quote-number links, dates, times, and counts use it, so each of those runs reads left to right inside a Hebrew or Arabic sentence. `String.isolateEmbeds()` finds each URL, each quote-number link, and each cross-board quote link in a paragraph and wraps that run with `isolateLtr()`. Screen-local direction logic is not a substitute.
 
 ## Gestures
 

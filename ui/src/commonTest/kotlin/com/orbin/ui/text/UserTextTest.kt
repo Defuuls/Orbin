@@ -88,6 +88,24 @@ class UserTextTest {
     }
 
     @Test
+    fun hebrewCrossBoardQuoteIsOneIsolate() {
+        val text = "תוצאה >>15 >>>/g/123".isolateEmbeds()
+        assertEquals("תוצאה \u2066>>15\u2069 \u2066>>>/g/123\u2069", text)
+        assertEmbeds(text, ">>15", ">>>/g/123")
+        assertEquals('\u2066', text[text.indexOf(">>>/g/123") - 1])
+        assertEquals('\u2069', text[text.indexOf(">>>/g/123") + ">>>/g/123".length])
+    }
+
+    @Test
+    fun arabicCrossBoardQuoteIsOneIsolate() {
+        val text = "نتيجة >>9 >>>/g/123".isolateEmbeds()
+        assertEquals("نتيجة \u2066>>9\u2069 \u2066>>>/g/123\u2069", text)
+        assertEmbeds(text, ">>9", ">>>/g/123")
+        assertEquals('\u2066', text[text.indexOf(">>>/g/123") - 1])
+        assertEquals('\u2069', text[text.indexOf(">>>/g/123") + ">>>/g/123".length])
+    }
+
+    @Test
     fun hebrewSentencePeriodStaysOutsideTheUrlIsolate() {
         val text = "ראה https://example.com/a.".isolateEmbeds()
         assertEquals("ראה \u2066https://example.com/a\u2069.", text)

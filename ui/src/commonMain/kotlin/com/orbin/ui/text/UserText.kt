@@ -58,7 +58,7 @@ fun AnnotatedString.Builder.appendLtrIsolated(text: String) {
 
 private val embeddedLtr =
     Regex(
-        "https?://[^\\s$LTR_ISOLATE$POP_ISOLATE]+|>>\\d+",
+        "https?://[^\\s$LTR_ISOLATE$POP_ISOLATE]+|>>>/[A-Za-z0-9]+/\\d+|>>\\d+",
         RegexOption.IGNORE_CASE,
     )
 
@@ -66,7 +66,7 @@ private val embeddedLtr =
 private const val URL_TRAILING_PUNCTUATION = ".,;:!?]}'\""
 
 /**
- * Isolate each URL and each >>N quote link inside user text.
+ * Isolate each URL, each >>N quote link, and each cross-board >>>/board/N link inside user text.
  * The scheme match ignores case. The surrounding sentence stays as written.
  * Each new match is wrapped with [isolateLtr]. A run already inside U+2066…U+2069 is left as written.
  * Trailing .,;:!?]}"' stays outside the isolate. A trailing ')' stays outside only while
