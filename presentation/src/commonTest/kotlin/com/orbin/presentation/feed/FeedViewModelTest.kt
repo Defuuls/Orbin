@@ -2,6 +2,7 @@
 
 package com.orbin.presentation.feed
 
+import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
 import com.orbin.presentation.flags.DestinationFlags
 import com.orbin.presentation.state.ScreenState
@@ -136,8 +137,54 @@ class FeedViewModelTest {
             val model = feed(homeSite(thread("alpha", "g", 1)), reader)
             model.onIntent(FeedIntent.SetLayout(FeedLayout.Grid))
             advanceUntilIdle()
-            assertEquals(FeedLayout.Grid, reader.layouts.value)
+            assertEquals(FeedLayout.Grid, reader.overrides.value["home"])
+            assertEquals(FeedLayout.Compact, reader.layouts.value)
             assertEquals(FeedLayout.Grid, model.shown().layout)
+        }
+
+    @Test
+    fun layoutFallsBackToTheCatalogModeUntilASurfaceStoresItsOwn() =
+        runFeed {
+            val reader =
+                FakeFeedReader().apply {
+                    follow("alpha", "g")
+                    layouts.value = FeedLayout.Grid
+                }
+            val model = feed(homeSite(thread("alpha", "g", 1)), reader)
+            assertEquals(FeedLayout.Grid, model.shown().layout)
+            model.onIntent(FeedIntent.SetLayout(FeedLayout.Card))
+            advanceUntilIdle()
+            assertEquals(FeedLayout.Card, model.shown().layout)
+            model.onIntent(FeedIntent.SetTarget(FeedTarget.Board(ProviderId("alpha"), BoardId("g"))))
+            advanceUntilIdle()
+            assertEquals(FeedLayout.Grid, model.shown().layout)
+            model.onIntent(FeedIntent.SetTarget(FeedTarget.Home))
+            advanceUntilIdle()
+            assertEquals(FeedLayout.Card, model.shown().layout)
+        }
+
+    @Test
+    fun aCollectorThatStartsAfterAnEffectWasDeliveredSeesNothing() =
+        runFeed {
+            val model = feed(homeSite(thread("alpha", "g", 4, subject = "Once")))
+            val id =
+                model
+                    .shown()
+                    .posts
+                    .single()
+                    .id
+            val delivered = mutableListOf<FeedEffect>()
+            val watching = launch { model.effects.collect { delivered += it } }
+            advanceUntilIdle()
+            model.onIntent(FeedIntent.OpenPost(id))
+            advanceUntilIdle()
+            assertIs<FeedEffect.Open>(delivered.single())
+            watching.cancel()
+            val late = mutableListOf<FeedEffect>()
+            val again = launch { model.effects.collect { late += it } }
+            advanceUntilIdle()
+            assertTrue(late.isEmpty())
+            again.cancel()
         }
 
     @Test

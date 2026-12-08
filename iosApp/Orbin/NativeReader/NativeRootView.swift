@@ -128,10 +128,43 @@ private enum NativeHiddenThreadsStore {
 }
 
 /// Native SwiftUI 5-tab reader shell for Orbin on iOS, backed by `NativeReaderController`.
+private struct SharedOpenedThread: Identifiable, Hashable {
+    let provider: String
+    let board: String
+    let thread: Int64
+    let title: String
+    var id: String { "\(provider)/\(board)/\(thread)" }
+}
+
+private struct SharedPlayback: Identifiable, Hashable {
+    let provider: String
+    let board: String
+    let thread: Int64
+    let url: String
+    var id: String { "\(provider)/\(board)/\(thread)/\(url)" }
+}
+
+/// The shared feed controller. Shown in the posts tab only while the feed flag is on.
+private struct SharedFeedPane: UIViewControllerRepresentable {
+    var onOpen: (String, String, String, String) -> Void
+    var onPlay: (String, String, String, String) -> Void
+    var onChooseBoards: () -> Void
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        FeedHostKt.newFeedController(onOpen: onOpen, onPlay: onPlay, onChooseBoards: onChooseBoards)
+            ?? UIViewController()
+    }
+
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+}
+
 struct NativeRootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedThreadId: String?
+    @State private var sharedThread: SharedOpenedThread?
+    @State private var sharedPlayback: SharedPlayback?
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var selectedTab: NativeTab = .posts
     @State private var showJumpBar: Bool = false
     @State private var activeBoardTitle: String = "Home"
@@ -415,7 +448,17 @@ struct NativeRootView: View {
                 settingsView
             }
         } detail: {
-            if let selectedPost = feedPosts.first(where: { $0.id == selectedThreadId })
+            if selectedTab == .posts, let opened = sharedThread {
+                NativeThreadView(
+                    providerId: opened.provider,
+                    boardCode: opened.board,
+                    threadId: opened.thread,
+                    threadTitle: opened.title,
+                    webUrl: "",
+                    commentTheme: commentTheme
+                )
+                .id(opened.id)
+            } else if let selectedPost = feedPosts.first(where: { $0.id == selectedThreadId })
                 ?? libraryPosts.first(where: { $0.id == selectedThreadId }) {
                 NativeThreadView(
                     providerId: selectedPost.providerId,
@@ -439,8 +482,12 @@ struct NativeRootView: View {
         }
     }
 
+    @ViewBuilder
     private func postsFeedView(selectedThreadId: Binding<String?>?) -> some View {
-        NativeFeedListView(
+        if FeedHostKt.newFeedScreenEnabled().boolValue {
+            sharedFeed()
+        } else {
+            NativeFeedListView(
             boardTitle: activeBoardTitle,
             posts: cachedVisiblePosts,
             isFavoriteBoard: activeBoardIsFavorite,
@@ -456,7 +503,58 @@ struct NativeRootView: View {
             onExecuteAction: { postId, action in
                 executePostAction(postId: postId, action: action.name)
             }
-        )
+            )
+        }
+    }
+
+    /// The shared feed, inside the posts tab. Open, play and choose boards use the navigation already on this screen.
+    @ViewBuilder
+    private func sharedFeed() -> some View {
+        let pane =
+            SharedFeedPane(
+                onOpen: { provider, board, thread, title in
+                    sharedThread = SharedOpenedThread(
+                        provider: provider,
+                        board: board,
+                        thread: Int64(thread) ?? 0,
+                        title: title
+                    )
+                },
+                onPlay: { provider, board, thread, url in
+                    sharedPlayback = SharedPlayback(
+                        provider: provider,
+                        board: board,
+                        thread: Int64(thread) ?? 0,
+                        url: url
+                    )
+                },
+                onChooseBoards: { selectedTab = .boards }
+            )
+            .fullScreenCover(item: $sharedPlayback) { play in
+                if let url = URL(string: play.url) {
+                    NativeMediaViewer(
+                        items: [NativeMediaItem(id: play.url, url: url, isVideo: true, kind: "VIDEO")],
+                        providerId: play.provider,
+                        boardCode: play.board,
+                        threadId: play.thread,
+                        onDismiss: { sharedPlayback = nil }
+                    )
+                }
+            }
+        if horizontalSizeClass == .compact {
+            pane.navigationDestination(item: $sharedThread) { opened in
+                NativeThreadView(
+                    providerId: opened.provider,
+                    boardCode: opened.board,
+                    threadId: opened.thread,
+                    threadTitle: opened.title,
+                    webUrl: "",
+                    commentTheme: commentTheme
+                )
+            }
+        } else {
+            pane
+        }
     }
 
     private func setBoardFavorite(_ board: NativeBoardItem, favorite: Bool) {

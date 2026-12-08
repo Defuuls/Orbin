@@ -1,6 +1,7 @@
 package com.orbin.ui.feed
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -55,6 +56,8 @@ object FeedTags {
     const val FAILURE = "feed-failure"
     const val CHOOSE = "feed-choose-boards"
     const val LAYOUT = "feed-layout"
+    const val SORT = "feed-sort"
+    const val CARD_ITEM = "feed-card-item"
     const val SHEET = "feed-layout-sheet"
 }
 
@@ -119,6 +122,7 @@ internal fun FeedGrid(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FeedTile(
     post: FeedPost,
@@ -132,7 +136,11 @@ private fun FeedTile(
     Column(
         Modifier
             .semantics { customActions = actions }
-            .clickable(role = Role.Button, onClick = { onIntent(FeedIntent.OpenPost(post.id)) }),
+            .combinedClickable(
+                role = Role.Button,
+                onClick = { onIntent(FeedIntent.OpenPost(post.id)) },
+                onLongClick = { onIntent(FeedIntent.OpenMenu(post.id)) },
+            ),
     ) {
         post.media?.let { media ->
             MediaImage(

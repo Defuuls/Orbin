@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ui_try_again">Try again</string>
-    <string name="ui_spoiler">Spoiler</string>
+    <string name="ui_spoiler">SPOILER</string>
     <string name="ui_spoiler_action">Show spoiler</string>
     <string name="ui_play">Play</string>
     <string name="ui_gif">GIF</string>
@@ -33,6 +33,9 @@
     <string name="feed_compact">Compact</string>
     <string name="feed_immersive">Immersive</string>
     <string name="feed_layout_for">Layout for /%1$s/</string>
+    <string name="feed_layout_for_home">Layout for Home</string>
+    <string name="feed_layout_for_named">Layout for %1$s</string>
+    <string name="feed_layout_action">Layout</string>
     <string name="feed_layout_footer">Each board remembers its own layout.</string>
     <string name="feed_layout_card_sub">Full-width media with title and counts</string>
     <string name="feed_layout_compact_sub">Small thumbnails, most threads per screen</string>

@@ -20,6 +20,18 @@ sealed interface FeedTarget {
     ) : FeedTarget
 }
 
+/**
+ * Storage key for this surface. Home, Starred and All are their own surfaces.
+ * A board is `provider/board`. A missing key falls back to the global catalog mode.
+ */
+fun FeedTarget.surfaceKey(): String =
+    when (this) {
+        FeedTarget.Home -> "home"
+        FeedTarget.Starred -> "starred"
+        FeedTarget.All -> "all"
+        is FeedTarget.Board -> "${providerId.value}/${boardId.value}"
+    }
+
 /** Compact is the list. Card sizes live in one object in `:ui` until that layout's spec arrives. */
 enum class FeedLayout {
     Compact,

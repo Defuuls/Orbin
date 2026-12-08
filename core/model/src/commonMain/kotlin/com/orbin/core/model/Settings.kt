@@ -245,8 +245,16 @@ data class AppSettings(
     val unfoldedFeedColumns: Int = DEFAULT_WIDE_FEED_COLUMNS,
     /** Feed columns on a tablet, 1–4. */
     val tabletFeedColumns: Int = DEFAULT_WIDE_FEED_COLUMNS,
-    /** Catalog presentation is shared by every board and saved on this device. */
+    /**
+     * Fallback layout for a feed surface that has not stored its own.
+     * An upgrade leaves this value as it is, so the current mode does not change.
+     */
     val catalogMode: CatalogMode = CatalogMode.GRID,
+    /**
+     * Layout stored for one feed surface. The key is `home`, `starred`, `all`, or `provider/board`.
+     * A missing key uses [catalogMode].
+     */
+    val feedLayoutBySurface: Map<String, CatalogMode> = emptyMap(),
     /** Whether card and grid views may load full-size still images. Default is Wi-Fi only. */
     val sharpPreviews: SharpPreviewsMode = SharpPreviewsMode.WIFI_ONLY,
     val playbackPreferences: PlaybackPreferences = PlaybackPreferences(),

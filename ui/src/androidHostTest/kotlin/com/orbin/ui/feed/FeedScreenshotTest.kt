@@ -2,13 +2,18 @@ package com.orbin.ui.feed
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.orbin.core.model.BoardId
@@ -26,8 +31,10 @@ import com.orbin.presentation.feed.FeedSortChoice
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.media.MediaRenderer
 import com.orbin.ui.scrim.CaptionScrim
+import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
+import com.orbin.ui.tokens.OrbinMetrics
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Rule
 import org.junit.Test
@@ -73,7 +80,44 @@ class FeedScreenshotTest {
 
     @Test fun gridLight() = capture("grid_light", AppearancePreference.Light, 1f, FeedLayout.Grid, sheet = false)
 
+    @Test fun gridDarkLarge() =
+        capture(
+            "grid_dark_large",
+            AppearancePreference.Dark,
+            LARGE,
+            FeedLayout.Grid,
+            sheet = false,
+        )
+
+    @Test fun cardRtl() = capture("card_rtl", AppearancePreference.Dark, 1f, FeedLayout.Card, sheet = false, rtl = true)
+
+    @Test fun listRtl() =
+        capture(
+            "list_rtl",
+            AppearancePreference.Dark,
+            1f,
+            FeedLayout.Compact,
+            sheet = false,
+            rtl = true,
+        )
+
+    @Test fun gridRtl() = capture("grid_rtl", AppearancePreference.Dark, 1f, FeedLayout.Grid, sheet = false, rtl = true)
+
     @Test fun layoutSheetDark() = capture("sheet_dark", AppearancePreference.Dark, 1f, FeedLayout.Card, sheet = true)
+
+    @Test fun layoutSheetLight() = capture("sheet_light", AppearancePreference.Light, 1f, FeedLayout.Card, sheet = true)
+
+    @Test fun layoutSheetAmoled() =
+        capture(
+            "sheet_amoled",
+            AppearancePreference.Amoled,
+            1f,
+            FeedLayout.Card,
+            sheet = true,
+        )
+
+    @Test fun layoutSheetDarkLarge() =
+        capture("sheet_dark_large", AppearancePreference.Dark, LARGE, FeedLayout.Card, sheet = true)
 
     @Test fun captionScrimLargeDark() = scrim("scrim_dark_large", AppearancePreference.Dark)
 
@@ -87,15 +131,20 @@ class FeedScreenshotTest {
         scale: Float,
         layout: FeedLayout,
         sheet: Boolean,
+        rtl: Boolean = false,
     ) {
         composeRule.setContent {
-            OrbinTheme(preference = preference, textScale = scale) {
-                FeedScreen(
-                    state = ScreenState.Content(sample(layout, sheet)),
-                    onIntent = {},
-                    modifier = Modifier.fillMaxSize(),
-                    renderer = swatch,
-                )
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+            ) {
+                OrbinTheme(preference = preference, textScale = scale) {
+                    FeedScreen(
+                        state = ScreenState.Content(sample(layout, sheet)),
+                        onIntent = {},
+                        modifier = Modifier.fillMaxSize(),
+                        renderer = swatch,
+                    )
+                }
             }
         }
         composeRule.waitForIdle()
@@ -108,10 +157,16 @@ class FeedScreenshotTest {
     ) {
         composeRule.setContent {
             OrbinTheme(preference = preference, textScale = LARGE) {
-                Box(Modifier.width(PHONE.dp).background(Color.White)) {
-                    Column {
-                        CaptionScrim(caption = LONG_CAPTION)
-                    }
+                Box(
+                    Modifier
+                        .width(PHONE.dp)
+                        .height(OrbinMetrics.BLOCK.dp * SCRIM_FRAME)
+                        .background(LocalScheme.current.ground),
+                ) {
+                    CaptionScrim(
+                        caption = LONG_CAPTION,
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                    )
                 }
             }
         }
@@ -210,6 +265,7 @@ private fun post(
     )
 
 private const val PHONE = 390
+private const val SCRIM_FRAME = 5
 private const val LARGE = 2f
 private const val LONG_CAPTION =
     "A caption long enough to wrap onto several lines when the font scale is at its largest, so the scrim grows with it."

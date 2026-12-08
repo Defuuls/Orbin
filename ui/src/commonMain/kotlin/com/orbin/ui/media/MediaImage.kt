@@ -3,8 +3,10 @@ package com.orbin.ui.media
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,10 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -101,24 +105,34 @@ fun MediaImage(
 private fun SpoilerCover() {
     val scheme = LocalScheme.current
     val action = stringResource(Res.string.ui_spoiler_action)
-    Box(
+    val crowded = LocalDensity.current.fontScale >= CROWDED_FONT
+    Column(
         Modifier
             .fillMaxSize()
             .background(scheme.surface)
             .semantics { contentDescription = action }
             .testTag(MediaTags.SPOILER),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        BasicText(
-            text = stringResource(Res.string.ui_spoiler),
-            style =
-                LocalTextRoles.current.caption.copy(
-                    color = scheme.text,
-                    letterSpacing = OrbinMetrics.EMPHASIS_TRACKING.sp,
-                ),
-        )
+        if (!crowded) {
+            BasicText(
+                text = stringResource(Res.string.ui_spoiler),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                style =
+                    LocalTextRoles.current.caption.copy(
+                        color = scheme.text,
+                        letterSpacing = OrbinMetrics.EMPHASIS_TRACKING.sp,
+                    ),
+            )
+        }
     }
 }
+
+/** The largest font no longer fits "SPOILER" inside a list thumbnail, so the cover keeps the icon only. */
+private const val CROWDED_FONT = 1.5f
 
 @Composable
 private fun FailedMedia() {

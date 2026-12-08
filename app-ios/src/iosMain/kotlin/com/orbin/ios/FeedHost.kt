@@ -14,9 +14,13 @@ fun newFeedScreenEnabled(): Boolean = DestinationFlags.FEED
 
 /**
  * The shared feed, or null while [DestinationFlags.FEED] is off.
- * Swift hosts this controller instead of the existing reader only when it is non-null.
+ * Swift embeds this controller in the posts tab. The callbacks are the existing thread, player and boards tab.
  */
-fun newFeedController(): UIViewController? {
+fun newFeedController(
+    onOpen: (String, String, String, String) -> Unit,
+    onPlay: (String, String, String, String) -> Unit,
+    onChooseBoards: () -> Unit,
+): UIViewController? {
     if (!DestinationFlags.FEED) return null
     val graph = AppGraph
     val model =
@@ -33,7 +37,7 @@ fun newFeedController(): UIViewController? {
             initialTarget = FeedTarget.Home,
             now = { (NSDate().timeIntervalSince1970 * MILLIS_PER_SECOND).toLong() },
         )
-    return feedViewController(model)
+    return feedViewController(model, onOpen, onPlay, onChooseBoards)
 }
 
 private const val MILLIS_PER_SECOND = 1000.0

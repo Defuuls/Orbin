@@ -1,5 +1,6 @@
 package com.orbin.app.navigation
 
+import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -7,10 +8,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -23,6 +26,11 @@ import androidx.navigation.toRoute
 import com.orbin.app.LocalOrbinSnackbarHostState
 import com.orbin.app.R
 import com.orbin.core.model.ThreadPresentation
+import com.orbin.domain.repository.BoardPreferencesRepository
+import com.orbin.domain.repository.BookmarkRepository
+import com.orbin.domain.repository.HistoryRepository
+import com.orbin.domain.repository.SavedThreadRepository
+import com.orbin.domain.repository.SettingsRepository
 import com.orbin.feature.board.NextBoardScreen
 import com.orbin.feature.downloads.DownloadsScreen
 import com.orbin.feature.gallery.GalleryScreen
@@ -36,11 +44,18 @@ import com.orbin.feature.search.NextSearchScreen
 import com.orbin.feature.settings.NextSettingsScreen
 import com.orbin.feature.settings.sites.SitesScreen
 import com.orbin.feature.thread.NextThreadScreen
+import com.orbin.presentation.feed.FeedReader
+import com.orbin.presentation.feed.RepositoryFeedReader
 import com.orbin.presentation.flags.DestinationFlags
+import com.orbin.provider.api.ProviderRegistry
 import com.orbin.uinext.components.LibrarySection
 import com.orbin.uinext.components.LocalOrbinNavigationAtSide
 import com.orbin.uinext.components.NextDestination
 import com.orbin.uinext.components.readerKeyboardShortcuts
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
 
 internal const val THREAD_MEDIA_SCROLL_INDEX_KEY = "threadMediaScrollIndex"
 internal const val NO_THREAD_MEDIA_SCROLL_INDEX = -1
@@ -162,8 +177,11 @@ fun OrbinNavHost(
                 onDestination = onDestination,
             ) { sourceOpenThread ->
                 if (DestinationFlags.FEED) {
+                    val wiring = rememberFeedWiring()
                     FeedDestination(
                         target = homeFeedTarget(),
+                        sites = wiring.sites,
+                        reader = wiring.reader,
                         onOpenThread = sourceOpenThread,
                         onPlay = { provider, board, thread, attachment ->
                             navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
@@ -268,8 +286,11 @@ fun OrbinNavHost(
         composable<Route.Board> { backStackEntry ->
             val boardRoute = backStackEntry.toRoute<Route.Board>()
             if (DestinationFlags.FEED) {
+                val wiring = rememberFeedWiring()
                 FeedDestination(
                     target = boardFeedTarget(boardRoute.provider, boardRoute.board),
+                    sites = wiring.sites,
+                    reader = wiring.reader,
                     onOpenThread = openThread,
                     onPlay = { provider, board, thread, attachment ->
                         navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
@@ -663,6 +684,48 @@ internal fun NavHostController.openPrimaryDestination(
     if (currentDestination?.hasRoute(Route.Settings::class) == true) return
     navigate(Route.Settings) { launchSingleTop = true }
 }
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+internal interface FeedHostGraph {
+    fun providerRegistry(): ProviderRegistry
+
+    fun boardPreferencesRepository(): BoardPreferencesRepository
+
+    fun bookmarkRepository(): BookmarkRepository
+
+    fun savedThreadRepository(): SavedThreadRepository
+
+    fun settingsRepository(): SettingsRepository
+
+    fun historyRepository(): HistoryRepository
+}
+
+internal class FeedWiring(
+    val sites: ProviderRegistry,
+    val reader: FeedReader,
+)
+
+/** Repositories stay in this allowlisted file. [FeedDestination] never touches Hilt. */
+@Composable
+internal fun rememberFeedWiring(): FeedWiring {
+    val app = LocalContext.current.applicationContext
+    val graph = remember(app) { feedHostGraph(app) }
+    val reader =
+        remember(graph) {
+            RepositoryFeedReader(
+                preferences = graph.boardPreferencesRepository(),
+                bookmarkRepository = graph.bookmarkRepository(),
+                savedThreads = graph.savedThreadRepository(),
+                settingsRepository = graph.settingsRepository(),
+                historyRepository = graph.historyRepository(),
+            )
+        }
+    return remember(graph, reader) { FeedWiring(graph.providerRegistry(), reader) }
+}
+
+private fun feedHostGraph(app: Context): FeedHostGraph =
+    EntryPointAccessors.fromApplication(app, FeedHostGraph::class.java)
 
 /** Choosing the board already in view retains its paging generation, sort and scroll state. */
 internal fun NavHostController.selectCatalogBoard(board: Route.Board) {

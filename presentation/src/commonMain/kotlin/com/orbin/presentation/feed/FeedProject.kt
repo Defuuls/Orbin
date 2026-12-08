@@ -16,12 +16,16 @@ import com.orbin.presentation.state.ScreenState
 import kotlinx.collections.immutable.toPersistentList
 
 internal data class ReaderSnapshot(
-    val layout: FeedLayout = FeedLayout.Compact,
+    val catalog: FeedLayout = FeedLayout.Compact,
+    val overrides: Map<String, FeedLayout> = emptyMap(),
     val hidePatterns: List<String> = emptyList(),
     val bookmarks: List<Bookmark> = emptyList(),
     val savedKeys: Set<ThreadKey> = emptySet(),
     val readKeys: Set<ThreadKey> = emptySet(),
-)
+) {
+    /** A surface with no stored choice keeps the global catalog mode. */
+    fun layoutFor(target: FeedTarget): FeedLayout = overrides[target.surfaceKey()] ?: catalog
+}
 
 internal data class LoadSnapshot(
     val sites: Map<com.orbin.core.model.ProviderId, SiteCatalog> = emptyMap(),
@@ -116,7 +120,7 @@ private fun feedContent(
     FeedContent(
         heading = heading(target),
         posts = posts.toPersistentList(),
-        layout = reader.layout,
+        layout = reader.layoutFor(target),
         sort = session.sort,
         target = target,
         newCount = posts.sumOf { it.unread },

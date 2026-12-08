@@ -41,6 +41,7 @@ internal class FakeFeedReader : FeedReader {
     val saved = MutableStateFlow<Set<ThreadKey>>(emptySet())
     val read = MutableStateFlow<Set<ThreadKey>>(emptySet())
     val layouts = MutableStateFlow(FeedLayout.Compact)
+    val overrides = MutableStateFlow<Map<String, FeedLayout>>(emptyMap())
     val patterns = MutableStateFlow<List<String>>(emptyList())
     val watched = mutableListOf<Pair<ThreadKey, Boolean>>()
     val saves = mutableListOf<Boolean>()
@@ -71,11 +72,15 @@ internal class FakeFeedReader : FeedReader {
     override val bookmarks: Flow<List<Bookmark>> = marks
     override val savedKeys: Flow<Set<ThreadKey>> = saved
     override val readKeys: Flow<Set<ThreadKey>> = read
-    override val layout: Flow<FeedLayout> = layouts
+    override val catalogLayout: Flow<FeedLayout> = layouts
+    override val layoutOverrides: Flow<Map<String, FeedLayout>> = overrides
     override val hidePatterns: Flow<List<String>> = patterns
 
-    override suspend fun setLayout(layout: FeedLayout) {
-        layouts.value = layout
+    override suspend fun setSurfaceLayout(
+        surface: String,
+        layout: FeedLayout,
+    ) {
+        overrides.value = overrides.value + (surface to layout)
     }
 
     override suspend fun setWatched(

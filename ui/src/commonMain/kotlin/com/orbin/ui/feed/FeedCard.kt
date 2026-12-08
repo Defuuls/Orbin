@@ -1,8 +1,9 @@
 package com.orbin.ui.feed
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import com.orbin.ui.resources.ui_meta_dot
 import com.orbin.ui.resources.ui_replies
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.theme.TABULAR_FIGURES
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -80,6 +82,7 @@ internal fun FeedCards(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FeedCard(
     post: FeedPost,
@@ -97,9 +100,13 @@ private fun FeedCard(
             .clip(shape)
             .border(FeedCardMetrics.edge.dp, scheme.hairline, shape)
             .background(FeedCardMetrics.fill(scheme))
+            .testTag(FeedTags.CARD_ITEM)
             .semantics { customActions = actions }
-            .clickable(role = Role.Button, onClick = { onIntent(FeedIntent.OpenPost(post.id)) })
-            .padding(FeedCardMetrics.padding.dp),
+            .combinedClickable(
+                role = Role.Button,
+                onClick = { onIntent(FeedIntent.OpenPost(post.id)) },
+                onLongClick = { onIntent(FeedIntent.OpenMenu(post.id)) },
+            ).padding(FeedCardMetrics.padding.dp),
     ) {
         post.media?.let { media ->
             CardMedia(media, open, onIntent, post.id, renderer)
@@ -184,7 +191,7 @@ private fun CardMeta(post: FeedPost) {
                         fontWeight =
                             androidx.compose.ui.text.font
                                 .FontWeight(OrbinMetrics.caption.weight),
-                        fontFeatureSettings = "tnum",
+                        fontFeatureSettings = TABULAR_FIGURES,
                     ),
             )
         }

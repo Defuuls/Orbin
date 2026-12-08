@@ -29,16 +29,18 @@ import com.orbin.presentation.feed.FeedHeading
 import com.orbin.presentation.feed.FeedIntent
 import com.orbin.presentation.feed.FeedLayout
 import com.orbin.ui.resources.Res
+import com.orbin.ui.resources.feed_all
 import com.orbin.ui.resources.feed_card
 import com.orbin.ui.resources.feed_compact
 import com.orbin.ui.resources.feed_grid
-import com.orbin.ui.resources.feed_immersive
 import com.orbin.ui.resources.feed_layout_card_sub
 import com.orbin.ui.resources.feed_layout_compact_sub
 import com.orbin.ui.resources.feed_layout_footer
 import com.orbin.ui.resources.feed_layout_for
+import com.orbin.ui.resources.feed_layout_for_home
+import com.orbin.ui.resources.feed_layout_for_named
 import com.orbin.ui.resources.feed_layout_grid_sub
-import com.orbin.ui.resources.feed_layout_immersive_sub
+import com.orbin.ui.resources.feed_starred
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
@@ -69,7 +71,7 @@ internal fun LayoutSheet(
                 .padding(bottom = OrbinMetrics.SCREEN.dp),
         ) {
             BasicText(
-                text = stringResource(Res.string.feed_layout_for, sheetBoard(content)),
+                text = sheetTitle(content),
                 modifier = Modifier.padding(OrbinMetrics.SCREEN.dp),
                 style = LocalTextRoles.current.title.copy(color = scheme.text),
             )
@@ -94,13 +96,6 @@ internal fun LayoutSheet(
             ) {
                 onIntent(FeedIntent.SetLayout(FeedLayout.Grid))
             }
-            SheetRow(
-                stringResource(Res.string.feed_immersive),
-                stringResource(Res.string.feed_layout_immersive_sub),
-                selected = false,
-            ) {
-                onIntent(FeedIntent.OpenImmersive)
-            }
             BasicText(
                 text = stringResource(Res.string.feed_layout_footer),
                 modifier = Modifier.padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
@@ -122,7 +117,7 @@ private fun SheetRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = FeedCardMetrics.sheetRow.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { this.selected = selected }
             .padding(horizontal = OrbinMetrics.SCREEN.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -150,13 +145,11 @@ private fun CheckMark() {
     }
 }
 
-private fun sheetBoard(content: FeedContent): String =
+@Composable
+private fun sheetTitle(content: FeedContent): String =
     when (val heading = content.heading) {
-        is FeedHeading.Board -> heading.code
-        else ->
-            content.posts
-                .firstOrNull()
-                ?.board
-                ?.trim('/')
-                ?.ifBlank { null } ?: "home"
+        FeedHeading.Home -> stringResource(Res.string.feed_layout_for_home)
+        is FeedHeading.Board -> stringResource(Res.string.feed_layout_for, heading.code)
+        FeedHeading.Starred -> stringResource(Res.string.feed_layout_for_named, stringResource(Res.string.feed_starred))
+        FeedHeading.All -> stringResource(Res.string.feed_layout_for_named, stringResource(Res.string.feed_all))
     }

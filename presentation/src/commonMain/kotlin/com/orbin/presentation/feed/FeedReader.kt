@@ -30,10 +30,18 @@ interface FeedReader {
     val bookmarks: Flow<List<Bookmark>>
     val savedKeys: Flow<Set<ThreadKey>>
     val readKeys: Flow<Set<ThreadKey>>
-    val layout: Flow<FeedLayout>
+
+    /** Global catalog mode. A surface uses this until it stores its own layout. */
+    val catalogLayout: Flow<FeedLayout>
+
+    /** Layouts a surface has chosen. The key is [FeedTarget.surfaceKey]. */
+    val layoutOverrides: Flow<Map<String, FeedLayout>>
     val hidePatterns: Flow<List<String>>
 
-    suspend fun setLayout(layout: FeedLayout)
+    suspend fun setSurfaceLayout(
+        surface: String,
+        layout: FeedLayout,
+    )
 
     suspend fun setWatched(
         key: ThreadKey,
@@ -48,7 +56,10 @@ interface FeedReader {
     )
 }
 
-/** Adapts the shared repositories. Layout is the stored catalog mode, so the key does not change. */
+/**
+ * Adapts the shared repositories. A surface with no stored layout reads [catalogLayout],
+ * which is the existing catalog mode, so an upgrade does not change what is on screen.
+ */
 class RepositoryFeedReader(
     private val preferences: BoardPreferencesRepository,
     private val bookmarkRepository: BookmarkRepository,
@@ -73,12 +84,20 @@ class RepositoryFeedReader(
     override val readKeys: Flow<Set<ThreadKey>> =
         historyRepository.observeHistory().map { entries -> entries.map { it.key }.toSet() }
 
-    override val layout: Flow<FeedLayout> = settingsRepository.settings.map { it.catalogMode.toFeedLayout() }
+    override val catalogLayout: Flow<FeedLayout> = settingsRepository.settings.map { it.catalogMode.toFeedLayout() }
+
+    override val layoutOverrides: Flow<Map<String, FeedLayout>> =
+        settingsRepository.settings.map { settings ->
+            settings.feedLayoutBySurface.mapValues { (_, mode) -> mode.toFeedLayout() }
+        }
 
     override val hidePatterns: Flow<List<String>> = settingsRepository.settings.map { it.hiddenThreadPatterns }
 
-    override suspend fun setLayout(layout: FeedLayout) {
-        settingsRepository.setCatalogMode(layout.toCatalogMode())
+    override suspend fun setSurfaceLayout(
+        surface: String,
+        layout: FeedLayout,
+    ) {
+        settingsRepository.setFeedLayout(surface, layout.toCatalogMode())
     }
 
     override suspend fun setWatched(

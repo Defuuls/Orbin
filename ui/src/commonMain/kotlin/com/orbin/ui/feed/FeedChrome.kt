@@ -2,15 +2,16 @@ package com.orbin.ui.feed
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -22,25 +23,23 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.feed.FeedContent
 import com.orbin.presentation.feed.FeedHeading
 import com.orbin.presentation.feed.FeedIntent
-import com.orbin.presentation.feed.FeedLayout
 import com.orbin.presentation.feed.FeedPost
 import com.orbin.presentation.feed.FeedSortChoice
 import com.orbin.presentation.state.PartialFailure
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.feed_actions
 import com.orbin.ui.resources.feed_all
-import com.orbin.ui.resources.feed_card
 import com.orbin.ui.resources.feed_choose_boards
 import com.orbin.ui.resources.feed_close
-import com.orbin.ui.resources.feed_compact
-import com.orbin.ui.resources.feed_grid
 import com.orbin.ui.resources.feed_hide
 import com.orbin.ui.resources.feed_hide_read
 import com.orbin.ui.resources.feed_home
+import com.orbin.ui.resources.feed_layout_action
 import com.orbin.ui.resources.feed_most_media
 import com.orbin.ui.resources.feed_most_replies
 import com.orbin.ui.resources.feed_new_count
@@ -60,6 +59,7 @@ import com.orbin.ui.resources.feed_watch
 import com.orbin.ui.resources.ui_try_again
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.theme.TABULAR_FIGURES
 import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.pluralStringResource
@@ -92,6 +92,9 @@ internal fun FeedTopBar(
                         .padding(horizontal = OrbinMetrics.INSET.dp),
                 style = roles.header.copy(color = scheme.text),
             )
+            ChromeButton(stringResource(Res.string.feed_layout_action), FeedTags.LAYOUT) {
+                onIntent(FeedIntent.OpenLayout)
+            }
             ChromeButton(stringResource(Res.string.feed_refresh), FeedTags.REFRESH) {
                 onIntent(FeedIntent.Refresh)
             }
@@ -113,7 +116,9 @@ private fun SortRow(
     onIntent: (FeedIntent) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = OrbinMetrics.TOUCH_ANDROID.dp),
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SortTab(stringResource(Res.string.feed_recent), content.sort == FeedSortChoice.Recent) {
@@ -125,44 +130,47 @@ private fun SortRow(
         SortTab(stringResource(Res.string.feed_most_media), content.sort == FeedSortChoice.Media) {
             onIntent(FeedIntent.SetSort(FeedSortChoice.Media))
         }
-        ChromeButton(layoutName(content.layout), FeedTags.LAYOUT) { onIntent(FeedIntent.OpenLayout) }
     }
 }
 
 @Composable
-private fun layoutName(layout: FeedLayout): String =
-    when (layout) {
-        FeedLayout.Compact -> stringResource(Res.string.feed_compact)
-        FeedLayout.Grid -> stringResource(Res.string.feed_grid)
-        FeedLayout.Card -> stringResource(Res.string.feed_card)
-    }
-
-@Composable
-private fun RowScope.SortTab(
+private fun SortTab(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
-    Column(
+    Box(
         Modifier
-            .weight(1f)
-            .height(OrbinMetrics.TABS.dp)
+            .testTag(FeedTags.SORT)
             .touchTarget()
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics { this.selected = selected },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        contentAlignment = Alignment.Center,
     ) {
-        BasicText(text = label, style = roles.label.copy(color = if (selected) scheme.accentText else scheme.muted))
-        Box(
+        Column(
             Modifier
-                .padding(top = OrbinMetrics.EDGE.dp)
-                .fillMaxWidth()
-                .height(OrbinMetrics.TAB_INDICATOR.dp)
-                .background(if (selected) scheme.accent.mark else scheme.ground),
-        )
+                .heightIn(min = OrbinMetrics.TABS.dp)
+                .padding(horizontal = OrbinMetrics.INSET.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Bottom,
+        ) {
+            BasicText(
+                text = label,
+                maxLines = 1,
+                overflow = TextOverflow.Clip,
+                softWrap = false,
+                style = roles.label.copy(color = if (selected) scheme.accentText else scheme.muted),
+            )
+            Box(
+                Modifier
+                    .padding(top = OrbinMetrics.EDGE.dp)
+                    .fillMaxWidth()
+                    .height(OrbinMetrics.TAB_INDICATOR.dp)
+                    .background(if (selected) scheme.accent.mark else scheme.ground),
+            )
+        }
     }
 }
 
@@ -195,7 +203,7 @@ internal fun NewPill(
                 style =
                     LocalTextRoles.current.label.copy(
                         color = scheme.accent.onFill,
-                        fontFeatureSettings = "tnum",
+                        fontFeatureSettings = TABULAR_FIGURES,
                     ),
             )
         }

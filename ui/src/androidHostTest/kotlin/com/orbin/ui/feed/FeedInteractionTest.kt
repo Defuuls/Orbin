@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -59,12 +60,26 @@ class FeedInteractionTest {
     }
 
     @Test
-    fun cardOpensTheThreadAndTheSheetListsImmersive() {
+    fun tappingACardOpensThePost() {
         val intents = mutableListOf<FeedIntent>()
-        show(FeedLayout.Card, intents, sheet = true)
-        composeRule.onNodeWithText("Immersive").assertIsDisplayed()
-        composeRule.onNodeWithText("Immersive").performClick()
-        assert(intents.last() is FeedIntent.OpenImmersive)
+        show(FeedLayout.Card, intents)
+        composeRule.onAllNodesWithTag(FeedTags.CARD_ITEM)[0].performClick()
+        assert(intents.last() is FeedIntent.OpenPost)
+    }
+
+    @Test
+    fun sortTabHitAreaIsAtLeastTheTouchTarget() {
+        show(FeedLayout.Card, mutableListOf())
+        composeRule
+            .onAllNodesWithTag(FeedTags.SORT)[0]
+            .assertHeightIsAtLeast(OrbinMetrics.TOUCH_ANDROID.dp)
+    }
+
+    @Test
+    fun layoutSheetNamesHomeAndHidesImmersive() {
+        show(FeedLayout.Card, mutableListOf(), sheet = true)
+        composeRule.onNodeWithText("Layout for Home").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Immersive").assertCountEquals(0)
     }
 
     @Test
@@ -72,7 +87,7 @@ class FeedInteractionTest {
         val intents = mutableListOf<FeedIntent>()
         show(FeedLayout.Compact, intents)
         composeRule.onNodeWithText("Most replies").performClick()
-        composeRule.onNodeWithText("Refresh").performClick()
+        composeRule.onNodeWithTag(FeedTags.REFRESH).performClick()
         assertEquals(
             listOf(
                 FeedIntent.SetSort(com.orbin.presentation.feed.FeedSortChoice.Replies),

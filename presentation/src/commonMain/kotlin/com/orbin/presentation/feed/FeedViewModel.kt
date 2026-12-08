@@ -12,13 +12,14 @@ import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -47,8 +48,18 @@ class FeedViewModel(
     private val stateFlow = MutableStateFlow<ScreenState<FeedContent>>(ScreenState.Loading)
     override val state: StateFlow<ScreenState<FeedContent>> = stateFlow.asStateFlow()
 
-    private val effectsFlow = MutableSharedFlow<FeedEffect>(replay = 1, extraBufferCapacity = EFFECT_BUFFER)
-    val effects: SharedFlow<FeedEffect> = effectsFlow
+    private val effectChannel = Channel<FeedEffect>(capacity = EFFECT_BUFFER)
+
+    /**
+     * Each effect is received once. A collector that starts after the screen comes back
+     * does not see an effect the previous collector already took.
+     */
+    val effects: Flow<FeedEffect> =
+        flow {
+            while (true) {
+                emit(effectChannel.receive())
+            }
+        }
 
     init {
         viewModelScope.launch { observe() }
@@ -62,16 +73,21 @@ class FeedViewModel(
         when (intent) {
             FeedIntent.Refresh -> refresh()
             is FeedIntent.RetrySite -> retry(intent.siteId)
-            is FeedIntent.OpenPost -> post?.let { effectsFlow.tryEmit(FeedEffect.Open(it)) }
-            is FeedIntent.PlayPost -> post?.let { effectsFlow.tryEmit(FeedEffect.Play(it)) }
-            FeedIntent.ChooseBoards -> effectsFlow.tryEmit(FeedEffect.ChooseBoards)
-            is FeedIntent.SetLayout -> viewModelScope.launch { reader.setLayout(intent.layout) }
-            FeedIntent.OpenImmersive -> effectsFlow.tryEmit(FeedEffect.Immersive)
+            is FeedIntent.OpenPost -> post?.let { emit(FeedEffect.Open(it)) }
+            is FeedIntent.PlayPost -> post?.let { emit(FeedEffect.Play(it)) }
+            FeedIntent.ChooseBoards -> emit(FeedEffect.ChooseBoards)
+            is FeedIntent.SetLayout ->
+                viewModelScope.launch { reader.setSurfaceLayout(target.value.surfaceKey(), intent.layout) }
+            FeedIntent.OpenImmersive -> emit(FeedEffect.Immersive)
             is FeedIntent.SetWatched -> post?.let { watch(it, intent.watched) }
             is FeedIntent.SetSaved -> post?.let { save(it, intent.saved) }
             is FeedIntent.SetTarget -> target.value = intent.target
             else -> Unit
         }
+    }
+
+    private fun emit(effect: FeedEffect) {
+        effectChannel.trySend(effect)
     }
 
     private suspend fun observe() {
@@ -195,9 +211,16 @@ private fun FeedIntent.intentId(): String? =
     }
 
 private fun FeedReader.snapshot() =
-    combine(layout, hidePatterns, bookmarks, savedKeys, readKeys) { layout, patterns, marks, saved, read ->
+    combine(
+        combine(catalogLayout, layoutOverrides) { catalog, overrides -> catalog to overrides },
+        hidePatterns,
+        bookmarks,
+        savedKeys,
+        readKeys,
+    ) { layouts, patterns, marks, saved, read ->
         ReaderSnapshot(
-            layout = layout,
+            catalog = layouts.first,
+            overrides = layouts.second,
             hidePatterns = patterns,
             bookmarks = marks,
             savedKeys = saved,

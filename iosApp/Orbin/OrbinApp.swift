@@ -157,25 +157,10 @@ private struct LockedNativeRoot: View {
     let isCovered: Bool
 
     var body: some View {
-        Group {
-            if FeedHostKt.newFeedScreenEnabled().boolValue {
-                SharedFeedHost()
-            } else {
-                NativeRootView()
-            }
-        }
+        NativeRootView()
         .accessibilityHidden(isCovered)
         .allowsHitTesting(!isCovered)
     }
-}
-
-/// The shared feed. Reached only when the feed flag is on; the flag stays off until that screen is released.
-private struct SharedFeedHost: UIViewControllerRepresentable {
-    func makeUIViewController(context: Context) -> UIViewController {
-        FeedHostKt.newFeedController() ?? UIViewController()
-    }
-
-    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
 }
 
 /// The app lock's state from Kotlin, on the main thread.
