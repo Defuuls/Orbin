@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -109,7 +110,8 @@ class LibraryInteractionTest {
         show(downloadPage()) { intents += it }
         composeRule.onNodeWithTag(LibraryTags.retry(7)).performClick()
         assertEquals(7L, (intents.last() as LibraryIntent.RetryTransfer).id)
-        composeRule.onNodeWithTag(LibraryTags.CLEAR).performClick()
+        composeRule.onNodeWithContentDescription("More").performClick()
+        composeRule.onNodeWithText("Clear").performClick()
         assertTrue(intents.last() is LibraryIntent.RequestClear)
     }
 
