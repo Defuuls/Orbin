@@ -9,9 +9,8 @@ this note only adds what changed since the plan was written and where other work
 - **Phase 0 is done.** The spike is draft PR #1076 on `claude/jolly-lamport-910r0u`, kept open for
   reference and not to be merged. Its results and the decision to use one Compose UI on iOS too are
   in the plan under Phase 0.
-- **Phases 1 to 4 have not started.** There is no `:ui`, `:presentation` or `:platform` module on
-  `main`. A local `ui/` folder holding only build output may be left over from the spike; it is not
-  tracked.
+- **Phase 1 is in progress.** `:presentation` (#1083) and `:ui` (#1084) are on `main`.
+  `:platform` has not started.
 
 ## Owed from Phase 0
 

@@ -23,7 +23,7 @@ This document summarizes the complete Android and iOS interface redesign, shared
   - Added the `native-networking` check to `scripts/validate_repo.py` to prevent direct `URLSession`, `AsyncImage`, `AVPlayer(url:)`, `SFSafariViewController`, `WKWebView`, or `openURL` usage in Swift.
   - Placed the biometric app lock and privacy cover in a dedicated top-level window covering all presented sheets, media viewers, and in-app browsers.
   - Applied content filters, sticky-thread rules, and NSFW hiding to the native iOS feed.
-- **Documentation & Hero Assets (`#970`):** Refreshed `README.md` and added the side-by-side Android & iOS hero illustration (`docs/assets/orbin-hero-screenshot.svg`).
+- **Documentation & Hero Assets (`#970`):** Refreshed `README.md` and the marketing images (`docs/assets/orbin-hero-screenshot.png`, `docs/assets/orbin-thread-screenshot.png`).
 
 ### 2. Android Material 3 Expressive Reader Parity (`v227` – `v229`, Phase 2)
 - **Feed & Post Cards (`#980`, `#982`, `#986`, `#977`):**

@@ -1,8 +1,7 @@
 # Settings Guide
 
 Open Settings from primary navigation or the Feed menu. The single scrolling
-page follows NekoSurf's grouped layout with Orbin's identity and accent colors.
-Changes take effect immediately. Search settings finds labels, values, choices,
+page groups the controls. Changes take effect immediately. Search settings finds labels, values, choices,
 explanations and section names; clear the search to return to the complete page.
 
 Text follows Android's system font setting or iOS Dynamic Type. Labels and values
@@ -18,6 +17,7 @@ returns to Settings before leaving the screen.
 | AMOLED black | Uses pure black backgrounds in dark mode. |
 | Catalog view | Selects List, Grid or Card for Home and board catalogs. |
 | Enabled sites / Followed boards | Opens the board directory to browse sources and manage real board follows. |
+| Your sites | Adds an image board by its address. Added sites stay on this device and are not included in backups. Removing a site keeps its saved threads and offers Add again. |
 
 Platform-specific controls appear when supplied by that platform. A new setting
 remains reachable even when it has not yet been assigned to a named group.
@@ -46,7 +46,8 @@ remains reachable even when it has not yet been assigned to a named group.
 
 | Setting or action | What it does |
 | --- | --- |
-| Save search history / Save browsing history | Controls whether recent searches and visited threads are recorded locally. |
+| Save search history | Android only. Stores recent searches on the device. iOS keeps no recent searches, so it has no switch. |
+| Save browsing history | Controls whether visited threads are recorded locally. |
 | View browsing history / Downloads | Opens the existing history or downloads destination. |
 | Clear local activity | Clears browsing history, download records and cached images; Android also clears recent searches. Tap again within four seconds to confirm. Saved files in system storage remain. |
 | Clear image cache | Clears cached images, which can download again. Android displays the cache size. |
