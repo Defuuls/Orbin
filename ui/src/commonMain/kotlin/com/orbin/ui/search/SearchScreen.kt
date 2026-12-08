@@ -16,6 +16,7 @@ import com.orbin.presentation.search.SearchScopeChoice
 import com.orbin.presentation.search.SearchTab
 import com.orbin.presentation.state.PartialFailure
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.search_follow_body
 import com.orbin.ui.resources.search_follow_title
@@ -33,6 +34,7 @@ import com.orbin.ui.resources.search_web_blocked_title
 import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.SkeletonState
+import com.orbin.ui.state.StateIcon
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
@@ -68,6 +70,21 @@ fun SearchScreen(
             PartialBanner(partials)
         }
         SearchBody(content, refreshing, onIntent, webContent, Modifier.weight(1f).fillMaxWidth())
+    }
+}
+
+@Composable
+private fun SearchEmpty(
+    title: String,
+    body: String,
+    modifier: Modifier,
+) {
+    Column(modifier) {
+        StateIcon(
+            OrbinIcons.Search,
+            Modifier.padding(start = OrbinMetrics.SECTION.dp, top = OrbinMetrics.SECTION.dp),
+        )
+        EmptyState(title, body)
     }
 }
 
@@ -110,7 +127,7 @@ private fun SavedBody(
     modifier: Modifier,
 ) {
     if (content.saved.isEmpty()) {
-        EmptyState(
+        SearchEmpty(
             stringResource(Res.string.search_saved_empty_title),
             stringResource(Res.string.search_saved_empty_body),
             modifier,
@@ -127,7 +144,7 @@ private fun HistoryBody(
     modifier: Modifier,
 ) {
     if (content.recentQueries.isEmpty()) {
-        EmptyState(
+        SearchEmpty(
             stringResource(Res.string.search_history_empty_title),
             stringResource(Res.string.search_history_empty_body),
             modifier,
@@ -145,25 +162,25 @@ private fun ResultsBody(
 ) {
     when (content.phase) {
         SearchResultsPhase.IDLE ->
-            EmptyState(
+            SearchEmpty(
                 stringResource(Res.string.search_idle_title),
                 stringResource(Res.string.search_idle_body),
                 modifier,
             )
         SearchResultsPhase.NO_BOARDS ->
-            EmptyState(
+            SearchEmpty(
                 stringResource(Res.string.search_follow_title),
                 stringResource(Res.string.search_follow_body),
                 modifier,
             )
         SearchResultsPhase.NO_MATCHES ->
-            EmptyState(
+            SearchEmpty(
                 stringResource(Res.string.search_no_matches_title),
                 stringResource(Res.string.search_no_matches_body),
                 modifier,
             )
         SearchResultsPhase.WEB_BLOCKED ->
-            EmptyState(
+            SearchEmpty(
                 stringResource(Res.string.search_web_blocked_title),
                 stringResource(Res.string.search_web_blocked_body),
                 modifier,
@@ -172,7 +189,7 @@ private fun ResultsBody(
             ErrorState(searchErrorText(content.failure), { onIntent(SearchIntent.Retry) }, modifier)
         SearchResultsPhase.HITS ->
             if (content.rows.isEmpty()) {
-                EmptyState(
+                SearchEmpty(
                     stringResource(Res.string.search_no_matches_title),
                     stringResource(Res.string.search_no_matches_body),
                     modifier,

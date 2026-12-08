@@ -34,6 +34,7 @@ import com.orbin.presentation.search.SearchResultsPhase
 import com.orbin.presentation.search.SearchTab
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.UiError
+import com.orbin.ui.chrome.ChromeTags
 import com.orbin.ui.media.MediaTags
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.OrbinMetrics
@@ -67,10 +68,10 @@ class SearchInteractionTest {
         show(idle())
         val visual =
             composeRule
-                .onAllNodesWithTag(SearchTags.TAB_VISUAL, useUnmergedTree = true)[0]
+                .onNodeWithTag(ChromeTags.tabVisual("RESULTS"), useUnmergedTree = true)
                 .getUnclippedBoundsInRoot()
         assertEquals(OrbinMetrics.TABS.dp, visual.bottom - visual.top)
-        val tab = composeRule.onNodeWithTag(SearchTags.TAB + "RESULTS").getUnclippedBoundsInRoot()
+        val tab = composeRule.onNodeWithTag(ChromeTags.tab("RESULTS")).getUnclippedBoundsInRoot()
         assertTrue(tab.tallAtLeast(OrbinMetrics.TOUCH_ANDROID.dp))
     }
 
@@ -153,7 +154,7 @@ class SearchInteractionTest {
     fun everyTabIsDisplayedWithWidth() {
         show(idle())
         SearchTab.entries.forEach { tab ->
-            val node = composeRule.onNodeWithTag(SearchTags.TAB + tab.name)
+            val node = composeRule.onNodeWithTag(ChromeTags.tab(tab.name))
             node.assertIsDisplayed()
             val bounds = node.getUnclippedBoundsInRoot()
             assertTrue(bounds.right - bounds.left > 0.dp)
@@ -171,11 +172,11 @@ class SearchInteractionTest {
                 )
             }
         }
-        val selected = composeRule.onNodeWithTag(SearchTags.TAB + SearchTab.RESULTS.name)
+        val selected = composeRule.onNodeWithTag(ChromeTags.tab(SearchTab.RESULTS.name))
         assertFullyVisible(selected)
         composeRule.onNodeWithText("Results").assertIsDisplayed()
         SearchTab.entries.forEach { tab ->
-            val node = composeRule.onNodeWithTag(SearchTags.TAB + tab.name)
+            val node = composeRule.onNodeWithTag(ChromeTags.tab(tab.name))
             node.performScrollTo()
             assertFullyVisible(node)
         }
