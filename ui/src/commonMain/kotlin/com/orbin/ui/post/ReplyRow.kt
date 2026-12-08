@@ -104,6 +104,7 @@ fun ReplyRow(
                 }
                 OrbinUserText(
                     text = reply.body.withIsolatedMachineRuns(),
+                    modifier = Modifier.fillMaxWidth(),
                     style = roles.body,
                     color = scheme.text,
                 )

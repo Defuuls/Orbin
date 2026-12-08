@@ -98,7 +98,12 @@ private fun SiteLine(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            OrbinUserText(text = host.isolateLtr(), style = roles.label, color = scheme.text)
+            OrbinUserText(
+                text = host.isolateLtr(),
+                modifier = Modifier.fillMaxWidth(),
+                style = roles.label,
+                color = scheme.text,
+            )
             if (!readable) {
                 BasicText(settingsText(SettingsCopy.UNREADABLE), style = roles.meta.copy(color = scheme.muted))
             }

@@ -100,7 +100,12 @@ internal fun PostCopy(
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
-        OrbinUserText(text = post.title, style = roles.title, color = scheme.text)
+        OrbinUserText(
+            text = post.title,
+            modifier = Modifier.fillMaxWidth(),
+            style = roles.title,
+            color = scheme.text,
+        )
         PostMeta(post, roles.figures.copy(color = scheme.muted))
     }
 }
