@@ -14,6 +14,7 @@ private fun appearanceToggles(): List<ToggleSpec> =
             SettingsSection.APPEARANCE,
             SettingsCopy.AMOLED,
             "amoled",
+            hint = { SettingsCopy.AMOLED_SUMMARY },
             read = { it.amoled },
             write = { setAmoled(it) },
         ),

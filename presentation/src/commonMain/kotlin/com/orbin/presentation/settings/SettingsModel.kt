@@ -43,6 +43,7 @@ enum class SettingsCopy {
     ABOUT,
     THEME,
     AMOLED,
+    AMOLED_SUMMARY,
     CATALOG,
     SHARP_PREVIEWS,
     FEED_LAYOUT,

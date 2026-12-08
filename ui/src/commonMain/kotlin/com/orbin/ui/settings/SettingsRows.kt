@@ -3,6 +3,7 @@ package com.orbin.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,7 +37,6 @@ import com.orbin.presentation.settings.SettingRow
 import com.orbin.presentation.settings.SettingValue
 import com.orbin.presentation.settings.SettingsCopy
 import com.orbin.presentation.settings.SettingsIntent
-import com.orbin.ui.text.UserTextFieldBox
 import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
@@ -226,7 +226,10 @@ internal fun DraftField(
                     .fillMaxWidth()
                     .heightIn(min = OrbinMetrics.SETTINGS_SEARCH.dp)
                     .padding(top = OrbinMetrics.EDGE.dp),
-            decorator = TextFieldDecorator { inner -> UserTextFieldBox { inner() } },
+            decorator =
+                TextFieldDecorator { inner ->
+                    Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) { inner() }
+                },
         )
     }
 }

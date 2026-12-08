@@ -6,6 +6,7 @@ import com.orbin.ui.resources.settings_about
 import com.orbin.ui.resources.settings_add_again
 import com.orbin.ui.resources.settings_add_site
 import com.orbin.ui.resources.settings_amoled
+import com.orbin.ui.resources.settings_amoled_summary
 import com.orbin.ui.resources.settings_animate_collapse
 import com.orbin.ui.resources.settings_animate_hide
 import com.orbin.ui.resources.settings_animate_transitions
@@ -231,6 +232,7 @@ internal object SettingsCopyText {
             SettingsCopy.ABOUT to Res.string.settings_about,
             SettingsCopy.THEME to Res.string.settings_theme,
             SettingsCopy.AMOLED to Res.string.settings_amoled,
+            SettingsCopy.AMOLED_SUMMARY to Res.string.settings_amoled_summary,
             SettingsCopy.CATALOG to Res.string.settings_catalog,
             SettingsCopy.SHARP_PREVIEWS to Res.string.settings_sharp_previews,
             SettingsCopy.FEED_LAYOUT to Res.string.settings_feed_layout,

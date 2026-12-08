@@ -2,6 +2,7 @@ package com.orbin.ui.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,7 +47,7 @@ import com.orbin.ui.resources.ui_error_body
 import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.SkeletonState
-import com.orbin.ui.text.UserTextFieldBox
+import com.orbin.ui.state.StateIcon
 import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
@@ -72,11 +73,19 @@ fun SettingsScreen(
         when (state) {
             ScreenState.Loading -> SkeletonState()
             is ScreenState.Empty ->
-                EmptyState(
-                    title = settingsText(state.reason.toCopy()),
-                    body = stringResource(Res.string.ui_empty_body),
-                    icon = OrbinIcons.Settings,
-                )
+                Column(Modifier.fillMaxWidth()) {
+                    StateIcon(
+                        OrbinIcons.Settings,
+                        Modifier.padding(
+                            start = OrbinMetrics.SECTION.dp,
+                            top = OrbinMetrics.SECTION.dp,
+                        ),
+                    )
+                    EmptyState(
+                        title = settingsText(state.reason.toCopy()),
+                        body = stringResource(Res.string.ui_empty_body),
+                    )
+                }
             is ScreenState.Failed ->
                 ErrorState(
                     title = settingsText(state.error.detail.toCopy()),
@@ -129,7 +138,7 @@ private fun SettingsBody(
                         .semantics { contentDescription = query },
                 decorator =
                     TextFieldDecorator { inner ->
-                        UserTextFieldBox {
+                        Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) {
                             if (queryState.text.isEmpty()) {
                                 BasicText(
                                     query,
