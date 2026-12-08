@@ -55,7 +55,7 @@ class ThreadInteractionTest {
         composeRule.onNodeWithTag(ThreadTags.rail(2)).assertLeftPositionInRootIsEqualTo(16.dp)
         composeRule.onNodeWithTag(ThreadTags.fresh(2)).assertWidthIsEqualTo(2.dp)
         composeRule.onNodeWithTag(ThreadTags.quote(2, 1)).performClick()
-        composeRule.onNodeWithTag(ThreadTags.JUMP_NEXT).assertHeightIsAtLeast(32.dp).performClick()
+        composeRule.onNodeWithTag(ThreadTags.JUMP_NEXT).assertHeightIsAtLeast(48.dp).performClick()
         composeRule.onNodeWithTag(ThreadTags.JUMP_PREVIOUS).performClick()
         composeRule.onNodeWithTag(ThreadTags.action(2, ThreadAction.Collapse.name)).performClick()
         composeRule.onNodeWithTag(ThreadTags.media(1, 0)).performClick()
@@ -105,16 +105,32 @@ class ThreadInteractionTest {
                 ThreadScreen(ScreenState.Content(depthFixture()), onIntent = { intents += it })
             }
         }
-        composeRule.onNodeWithText("0 new").assertDoesNotExist()
-        composeRule.onNodeWithTag(ThreadTags.JUMP_NEXT).assertDoesNotExist()
-        composeRule.onNodeWithTag(ThreadTags.JUMP_PREVIOUS).assertExists()
         composeRule.onNodeWithContentDescription("Quote of post 99, not in this thread").assertExists()
         composeRule.onNodeWithTag(ThreadTags.rail(8)).assertLeftPositionInRootIsEqualTo(52.dp)
         composeRule.onNodeWithText(">>4").performClick()
         val user = intents.filter { it !is ThreadIntent.MarkSeen && it !is ThreadIntent.SaveAnchor }
         assertEquals(ThreadIntent.JumpTo(4), user.last())
     }
+
+    @Test
+    fun theJumpPillIsAbsentOnAFirstVisit() {
+        composeRule.setContent {
+            OrbinTheme {
+                ThreadScreen(ScreenState.Content(firstVisitFixture()), onIntent = {})
+            }
+        }
+        composeRule.onNodeWithText("0 new").assertDoesNotExist()
+        composeRule.onNodeWithTag(ThreadTags.JUMP_NEXT).assertDoesNotExist()
+        composeRule.onNodeWithTag(ThreadTags.JUMP_PREVIOUS).assertExists()
+    }
 }
+
+private fun firstVisitFixture(): ThreadContent =
+    fixture().copy(
+        posts = fixture().posts.map { it.copy(fresh = false) },
+        newCount = 0,
+        highlightId = null,
+    )
 
 private fun depthFixture(): ThreadContent =
     fixture().copy(

@@ -1,20 +1,32 @@
 @file:Suppress("MagicNumber")
 
-package com.orbin.ui.chrome
+package com.orbin.ui.thread
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.orbin.ui.theme.touchTarget
+import com.orbin.ui.tokens.OrbinMetrics
 
 /**
- * Original 24-grid icons drawn for this design system. They are not imported from an icon
- * library. [HomeEmpty] is the 28 dp glyph used inside [StateIcon].
+ * Stand-in marks for this screen until the shared chrome icons land.
+ * Reply actions and Previous are tinted by the caller, which passes [color.text].
  */
-object OrbinIcons {
+internal object ThreadIcons {
     val Back = icon("Back") { chevron(left = true) }
-
     val Refresh =
         icon("Refresh") {
             moveTo(12f, 5f)
@@ -32,119 +44,13 @@ object OrbinIcons {
             lineTo(8f, 9f)
             close()
         }
-
     val Overflow =
         icon("Overflow") {
             dot(12f, 5f)
             dot(12f, 12f)
             dot(12f, 19f)
         }
-
-    val Layout =
-        icon("Layout") {
-            square(4f, 4f, 7f)
-            square(13f, 4f, 7f)
-            square(4f, 13f, 7f)
-            square(13f, 13f, 7f)
-        }
-
-    val Sort =
-        icon("Sort") {
-            bar(4f, 6f, 16f)
-            bar(4f, 11f, 12f)
-            bar(4f, 16f, 8f)
-        }
-
-    val Search =
-        icon("Search") {
-            moveTo(10f, 4f)
-            curveTo(6.7f, 4f, 4f, 6.7f, 4f, 10f)
-            curveTo(4f, 13.3f, 6.7f, 16f, 10f, 16f)
-            curveTo(11.4f, 16f, 12.7f, 15.5f, 13.7f, 14.7f)
-            lineTo(18f, 19f)
-            lineTo(19.4f, 17.6f)
-            lineTo(15.1f, 13.3f)
-            curveTo(15.9f, 12.3f, 16.4f, 11.2f, 16.4f, 10f)
-            curveTo(16.4f, 6.7f, 13.7f, 4f, 10.4f, 4f)
-            close()
-            moveTo(10f, 6f)
-            curveTo(12.2f, 6f, 14f, 7.8f, 14f, 10f)
-            curveTo(14f, 12.2f, 12.2f, 14f, 10f, 14f)
-            curveTo(7.8f, 14f, 6f, 12.2f, 6f, 10f)
-            curveTo(6f, 7.8f, 7.8f, 6f, 10f, 6f)
-            close()
-        }
-
-    val Clear =
-        icon("Clear") {
-            moveTo(6f, 5f)
-            lineTo(5f, 6f)
-            lineTo(11f, 12f)
-            lineTo(5f, 18f)
-            lineTo(6f, 19f)
-            lineTo(12f, 13f)
-            lineTo(18f, 19f)
-            lineTo(19f, 18f)
-            lineTo(13f, 12f)
-            lineTo(19f, 6f)
-            lineTo(18f, 5f)
-            lineTo(12f, 11f)
-            close()
-        }
-
-    val EyeOff =
-        icon("EyeOff") {
-            moveTo(3f, 7f)
-            lineTo(4.4f, 5.6f)
-            lineTo(18.4f, 19.6f)
-            lineTo(17f, 21f)
-            lineTo(14.2f, 18.2f)
-            curveTo(13.5f, 18.4f, 12.8f, 18.5f, 12f, 18.5f)
-            curveTo(7f, 18.5f, 3.2f, 15.4f, 2f, 12f)
-            curveTo(2.6f, 10.3f, 3.7f, 8.8f, 5.1f, 7.6f)
-            close()
-            moveTo(12f, 8f)
-            curveTo(14.2f, 8f, 16f, 9.8f, 16f, 12f)
-            curveTo(16f, 12.6f, 15.9f, 13.1f, 15.6f, 13.6f)
-            lineTo(10.4f, 8.4f)
-            curveTo(10.9f, 8.1f, 11.4f, 8f, 12f, 8f)
-            close()
-        }
-
-    val Home = icon("Home") { house() }
-
-    val Boards =
-        icon("Boards") {
-            roundRect(4f, 4f, 16f, 6f)
-            roundRect(4f, 12f, 16f, 6f)
-        }
-
-    val Library =
-        icon("Library") {
-            moveTo(6f, 4f)
-            lineTo(10f, 4f)
-            lineTo(10f, 20f)
-            lineTo(6f, 20f)
-            close()
-            moveTo(12f, 6f)
-            lineTo(18f, 4f)
-            lineTo(18f, 18f)
-            lineTo(12f, 20f)
-            close()
-        }
-
-    val Settings =
-        icon("Settings") {
-            bar(4f, 7f, 16f)
-            bar(4f, 12f, 16f)
-            bar(4f, 17f, 16f)
-            knob(8f, 7f)
-            knob(15f, 12f)
-            knob(11f, 17f)
-        }
-
     val Collapse = icon("Collapse") { chevron(left = false) }
-
     val Previous =
         icon("Previous") {
             moveTo(8f, 15f)
@@ -155,7 +61,6 @@ object OrbinIcons {
             lineTo(6.6f, 13.6f)
             close()
         }
-
     val Share =
         icon("Share") {
             moveTo(14f, 4f)
@@ -180,20 +85,21 @@ object OrbinIcons {
             lineTo(6f, 18f)
             close()
         }
-
-    val Image = icon("Image") { square(4f, 6f, 16f) }
-
-    val Check =
-        icon("Check") {
-            moveTo(5f, 12.5f)
-            lineTo(7f, 10.5f)
-            lineTo(10f, 13.5f)
-            lineTo(17f, 6.5f)
-            lineTo(19f, 8.5f)
-            lineTo(10f, 17.5f)
+    val OpenExternal =
+        icon("OpenExternal") {
+            moveTo(14f, 5f)
+            lineTo(19f, 5f)
+            lineTo(19f, 10f)
+            lineTo(17f, 10f)
+            lineTo(17f, 8.4f)
+            lineTo(11f, 14.4f)
+            lineTo(9.6f, 13f)
+            lineTo(15.6f, 7f)
+            lineTo(14f, 7f)
             close()
+            square(5f, 9f, 10f)
         }
-
+    val Image = icon("Image") { square(4f, 6f, 16f) }
     val Copy =
         icon("Copy") {
             roundRect(7f, 7f, 12f, 12f)
@@ -205,7 +111,6 @@ object OrbinIcons {
             lineTo(7f, 15f)
             close()
         }
-
     val Watch =
         icon("Watch") {
             moveTo(2f, 12f)
@@ -221,7 +126,6 @@ object OrbinIcons {
             curveTo(15f, 10.3f, 13.7f, 9f, 12f, 9f)
             close()
         }
-
     val Save =
         icon("Save") {
             moveTo(7f, 3f)
@@ -231,40 +135,53 @@ object OrbinIcons {
             lineTo(7f, 21f)
             close()
         }
-
-    /** Shown at 28 dp inside the empty-home [StateIcon]. */
-    val HomeEmpty =
-        icon("HomeEmpty", size = 28.dp) { house() }
+    val EyeOff =
+        icon("EyeOff") {
+            moveTo(3f, 7f)
+            lineTo(4.4f, 5.6f)
+            lineTo(18.4f, 19.6f)
+            lineTo(17f, 21f)
+            lineTo(14.2f, 18.2f)
+            curveTo(13.5f, 18.4f, 12.8f, 18.5f, 12f, 18.5f)
+            curveTo(7f, 18.5f, 3.2f, 15.4f, 2f, 12f)
+            curveTo(2.6f, 10.3f, 3.7f, 8.8f, 5.1f, 7.6f)
+            close()
+        }
 }
 
-private fun androidx.compose.ui.graphics.vector.PathBuilder.house() {
-    moveTo(4f, 11f)
-    lineTo(12f, 4f)
-    lineTo(20f, 11f)
-    lineTo(20f, 20f)
-    lineTo(14f, 20f)
-    lineTo(14f, 14f)
-    lineTo(10f, 14f)
-    lineTo(10f, 20f)
-    lineTo(4f, 20f)
-    close()
+@Composable
+internal fun ThreadIconButton(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier
+            .size(OrbinMetrics.ICON_BUTTON.dp)
+            .touchTarget()
+            .semantics { contentDescription = label }
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(OrbinMetrics.ICON_DEFAULT.dp),
+            colorFilter = ColorFilter.tint(tint),
+        )
+    }
 }
 
 private fun icon(
     name: String,
-    size: androidx.compose.ui.unit.Dp = 24.dp,
     block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit,
 ): ImageVector =
     ImageVector
-        .Builder(
-            name = name,
-            defaultWidth = size,
-            defaultHeight = size,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).apply {
-            path(fill = SolidColor(Color.Black), pathBuilder = block)
-        }.build()
+        .Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+        .apply { path(fill = SolidColor(androidx.compose.ui.graphics.Color.Black), pathBuilder = block) }
+        .build()
 
 private fun androidx.compose.ui.graphics.vector.PathBuilder.chevron(left: Boolean) {
     if (left) {
@@ -310,18 +227,6 @@ private fun androidx.compose.ui.graphics.vector.PathBuilder.square(
     close()
 }
 
-private fun androidx.compose.ui.graphics.vector.PathBuilder.bar(
-    x: Float,
-    y: Float,
-    width: Float,
-) {
-    moveTo(x, y - 1f)
-    lineTo(x + width, y - 1f)
-    lineTo(x + width, y + 1f)
-    lineTo(x, y + 1f)
-    close()
-}
-
 private fun androidx.compose.ui.graphics.vector.PathBuilder.roundRect(
     x: Float,
     y: Float,
@@ -336,17 +241,5 @@ private fun androidx.compose.ui.graphics.vector.PathBuilder.roundRect(
     lineTo(x + 1f, y + height)
     lineTo(x, y + height - 1f)
     lineTo(x, y + 1f)
-    close()
-}
-
-private fun androidx.compose.ui.graphics.vector.PathBuilder.knob(
-    cx: Float,
-    cy: Float,
-) {
-    moveTo(cx, cy - 2.2f)
-    curveTo(cx + 1.2f, cy - 2.2f, cx + 2.2f, cy - 1.2f, cx + 2.2f, cy)
-    curveTo(cx + 2.2f, cy + 1.2f, cx + 1.2f, cy + 2.2f, cx, cy + 2.2f)
-    curveTo(cx - 1.2f, cy + 2.2f, cx - 2.2f, cy + 1.2f, cx - 2.2f, cy)
-    curveTo(cx - 2.2f, cy - 1.2f, cx - 1.2f, cy - 2.2f, cx, cy - 2.2f)
     close()
 }

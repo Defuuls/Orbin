@@ -15,13 +15,6 @@
     <string name="ui_saved">Saved</string>
     <string name="ui_watched">Watched</string>
     <string name="ui_meta_dot"> · </string>
-    <string name="ui_back">Back</string>
-    <string name="ui_more">More</string>
-    <string name="ui_close">Close</string>
-    <string name="ui_nav_home">Home</string>
-    <string name="ui_nav_boards">Boards</string>
-    <string name="ui_nav_library">Library</string>
-    <string name="ui_nav_settings">Settings</string>
     <plurals name="ui_replies">
         <item quantity="one">%1$d reply</item>
         <item quantity="other">%1$d replies</item>
@@ -29,6 +22,7 @@
     <string name="thread_back">Back</string>
     <string name="thread_refresh">Refresh</string>
     <string name="thread_jump_next">Next reply</string>
+    <string name="thread_jump_new">Jump to new reply</string>
     <string name="thread_jump_previous">Previous reply</string>
     <string name="thread_search">Search in thread</string>
     <string name="thread_select">Select text</string>

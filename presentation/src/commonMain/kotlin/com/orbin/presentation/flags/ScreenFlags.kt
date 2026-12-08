@@ -7,6 +7,3 @@ package com.orbin.presentation.flags
 object ScreenFlags {
     const val THREAD = false
 }
-
-/** Whether the shared Thread screen is the one the hosts should show. */
-fun threadScreenEnabled(): Boolean = ScreenFlags.THREAD

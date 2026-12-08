@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -22,7 +23,10 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,24 +34,25 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.thread.ThreadContent
 import com.orbin.presentation.thread.ThreadIntent
-import com.orbin.ui.chrome.BarAction
-import com.orbin.ui.chrome.OrbinIconButton
-import com.orbin.ui.chrome.OrbinIcons
-import com.orbin.ui.chrome.OrbinTopBar
 import com.orbin.ui.resources.Res
+import com.orbin.ui.resources.thread_back
+import com.orbin.ui.resources.thread_jump_new
 import com.orbin.ui.resources.thread_jump_previous
+import com.orbin.ui.resources.thread_more
 import com.orbin.ui.resources.thread_new_count
 import com.orbin.ui.resources.thread_refresh
 import com.orbin.ui.resources.thread_search
 import com.orbin.ui.resources.thread_select
 import com.orbin.ui.resources.thread_select_on
-import com.orbin.ui.resources.ui_back
+import com.orbin.ui.resources.ui_empty_title
 import com.orbin.ui.resources.ui_try_again
 import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.ErrorState
@@ -74,7 +79,8 @@ fun ThreadScreen(
     Box(modifier.fillMaxSize().background(scheme.ground)) {
         when (state) {
             ScreenState.Loading -> SkeletonState()
-            is ScreenState.Empty -> EmptyState(title = state.reason.text(), body = state.reason.text())
+            is ScreenState.Empty ->
+                EmptyState(title = stringResource(Res.string.ui_empty_title), body = state.reason.text())
             is ScreenState.Failed ->
                 ErrorState(
                     message = errorCopy(state.error.title.text(), state.error.detail.text(), state.error.hint?.text()),
@@ -162,36 +168,59 @@ private fun ThreadBar(
     val roles = LocalTextRoles.current
     val searchLabel = stringResource(Res.string.thread_search)
     val select = stringResource(if (content.textSelect) Res.string.thread_select_on else Res.string.thread_select)
+    var menu by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().background(scheme.surface)) {
-        OrbinTopBar(
-            title = content.title,
-            back =
-                BarAction(
-                    icon = OrbinIcons.Back,
-                    label = stringResource(Res.string.ui_back),
-                    onClick = { onIntent(ThreadIntent.Close) },
-                    tag = ThreadTags.BACK,
-                ),
-            actions =
-                listOf(
-                    BarAction(
-                        icon = OrbinIcons.Refresh,
-                        label = stringResource(Res.string.thread_refresh),
-                        onClick = { onIntent(ThreadIntent.Refresh) },
-                        tag = ThreadTags.REFRESH,
-                    ),
-                ),
-            overflow =
-                listOf(
-                    BarAction(
-                        icon = OrbinIcons.Check,
-                        label = select,
-                        onClick = { onIntent(ThreadIntent.ToggleTextSelect) },
-                        tag = ThreadTags.SELECT,
-                    ),
-                ),
-            overflowTag = ThreadTags.MORE,
-        )
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = OrbinMetrics.TOP_BAR.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ThreadIconButton(
+                icon = ThreadIcons.Back,
+                label = stringResource(Res.string.thread_back),
+                tint = scheme.text,
+                onClick = { onIntent(ThreadIntent.Close) },
+                modifier = Modifier.testTag(ThreadTags.BACK),
+            )
+            BasicText(
+                text = content.title,
+                modifier = Modifier.weight(1f).semantics { heading() },
+                style = roles.label.copy(color = scheme.text),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            ThreadIconButton(
+                icon = ThreadIcons.Refresh,
+                label = stringResource(Res.string.thread_refresh),
+                tint = scheme.text,
+                onClick = { onIntent(ThreadIntent.Refresh) },
+                modifier = Modifier.testTag(ThreadTags.REFRESH),
+            )
+            Box {
+                ThreadIconButton(
+                    icon = ThreadIcons.Overflow,
+                    label = stringResource(Res.string.thread_more),
+                    tint = scheme.text,
+                    onClick = { menu = !menu },
+                    modifier = Modifier.testTag(ThreadTags.MORE),
+                )
+                if (menu) {
+                    BasicText(
+                        text = select,
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = OrbinMetrics.ICON_BUTTON.dp)
+                                .testTag(ThreadTags.SELECT)
+                                .background(scheme.raised)
+                                .clickable(role = Role.Button) {
+                                    menu = false
+                                    onIntent(ThreadIntent.ToggleTextSelect)
+                                }.padding(OrbinMetrics.INSET.dp),
+                        style = roles.label.copy(color = scheme.text),
+                    )
+                }
+            }
+        }
         val query = rememberTextFieldState(content.search)
         val latestQuery by rememberUpdatedState(content.search)
         val latestIntent by rememberUpdatedState(onIntent)
@@ -269,6 +298,7 @@ private fun JumpControls(
 ) {
     val scheme = LocalScheme.current
     val previous = stringResource(Res.string.thread_jump_previous)
+    val jumpLabel = stringResource(Res.string.thread_jump_new)
     Row(
         modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -280,38 +310,47 @@ private fun JumpControls(
                 Box(
                     Modifier
                         .testTag(ThreadTags.JUMP_NEXT)
-                        .heightIn(min = JUMP_PILL_MIN.dp)
-                        .background(scheme.accent.fill, RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
+                        .sizeIn(minWidth = JUMP_TOUCH.dp, minHeight = JUMP_TOUCH.dp)
                         .combinedClickable(
                             role = Role.Button,
+                            onClickLabel = jumpLabel,
                             onClick = { onIntent(ThreadIntent.JumpNext) },
                             onLongClick = { onIntent(ThreadIntent.JumpPrevious) },
                             onLongClickLabel = previous,
-                        ).padding(horizontal = OrbinMetrics.INSET.dp),
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    BasicText(
-                        text = count,
-                        style =
-                            LocalTextRoles.current.label.copy(
-                                color = scheme.accent.onFill,
-                                fontWeight = FontWeight.W700,
-                            ),
-                    )
+                    Box(
+                        Modifier
+                            .heightIn(min = JUMP_PILL_MIN.dp)
+                            .background(scheme.accent.fill, RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
+                            .padding(horizontal = OrbinMetrics.INSET.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = count,
+                            style =
+                                LocalTextRoles.current.label.copy(
+                                    color = scheme.accent.onFill,
+                                    fontWeight = FontWeight.W700,
+                                ),
+                        )
+                    }
                 }
             }
         }
-        OrbinIconButton(
-            icon = OrbinIcons.Previous,
+        ThreadIconButton(
+            icon = ThreadIcons.Previous,
             label = previous,
+            tint = scheme.text,
             onClick = { onIntent(ThreadIntent.JumpPrevious) },
             modifier = Modifier.testTag(ThreadTags.JUMP_PREVIOUS),
-            tint = scheme.text,
         )
     }
 }
 
 private const val JUMP_PILL_MIN = 32
+private const val JUMP_TOUCH = 48
 
 private fun errorCopy(
     title: String,

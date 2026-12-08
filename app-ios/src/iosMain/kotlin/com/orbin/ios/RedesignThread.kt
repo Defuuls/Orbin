@@ -4,7 +4,7 @@ import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
-import com.orbin.presentation.flags.threadScreenEnabled
+import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.thread.ThreadEffect
 import com.orbin.presentation.thread.ThreadReaderPorts
 import com.orbin.presentation.thread.ThreadViewModel
@@ -15,7 +15,7 @@ import platform.UIKit.UIPasteboard
 import platform.UIKit.UIViewController
 
 /** The shared Thread screen is off until its release. Swift reads this before replacing the old screen. */
-fun redesignThreadEnabled(): Boolean = threadScreenEnabled()
+fun redesignThreadEnabled(): Boolean = ScreenFlags.THREAD
 
 /**
  * The shared Thread screen, or unused while [redesignThreadEnabled] is false.

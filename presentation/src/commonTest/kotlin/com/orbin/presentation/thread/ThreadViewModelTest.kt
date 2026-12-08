@@ -27,7 +27,6 @@ import com.orbin.domain.repository.ThreadRepository
 import com.orbin.presentation.FakeSiteRegistry
 import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.flags.ScreenFlags
-import com.orbin.presentation.flags.threadScreenEnabled
 import com.orbin.presentation.runOnMain
 import com.orbin.presentation.state.ScreenState
 import kotlinx.collections.immutable.persistentListOf
@@ -53,7 +52,6 @@ class ThreadViewModelTest {
     @Test
     fun threadScreenStaysOff() {
         assertFalse(ScreenFlags.THREAD)
-        assertFalse(threadScreenEnabled())
     }
 
     @Test

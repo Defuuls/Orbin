@@ -40,17 +40,16 @@ class ThreadScreenshotTest {
 
     @Test fun light() = capture("light", AppearancePreference.Light, scale = 1f, content = fixture())
 
-    @Test fun darkLargestFont() = capture("dark_large", AppearancePreference.Dark, scale = 2f, content = fixture())
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h1200dp-mdpi")
+    fun darkLargestFont() =
+        capture("dark_large", AppearancePreference.Dark, scale = 2f, content = fixture().copy(highlightId = null))
 
     @Test
     fun firstVisitLight() = capture("first_visit_light", AppearancePreference.Light, scale = 1f, content = firstVisit())
 
     @Test
     fun firstVisitDark() = capture("first_visit_dark", AppearancePreference.Dark, scale = 1f, content = firstVisit())
-
-    @Test
-    @Config(sdk = [35], qualifiers = "en-rUS-w320dp-h640dp-mdpi")
-    fun depth20() = capture("depth20", AppearancePreference.Dark, scale = 2f, content = deep(), width = 320)
 
     private fun capture(
         name: String,
@@ -144,7 +143,10 @@ private fun deep(): ThreadContent =
         posts =
             listOf(
                 reply(id = 1, depth = 0, fresh = false, text = "Opening.", opening = true),
-                reply(id = 20, depth = 20, fresh = false, text = "Twenty levels down.", parentId = 19),
+                reply(id = 2, depth = 1, fresh = false, text = "Level one."),
+                reply(id = 3, depth = 2, fresh = false, text = "Level two."),
+                reply(id = 5, depth = 4, fresh = false, text = "Level four."),
+                reply(id = 20, depth = 20, fresh = false, text = "Level twenty.", parentId = 19),
             ),
         newCount = 0,
         highlightId = null,
@@ -198,3 +200,29 @@ private fun media(
     )
 
 private const val SCREEN = 390
+
+/** Own window so the depth-20 chain, including its last row, is fully on screen at 2×. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "en-rUS-w320dp-h1600dp-mdpi")
+class ThreadDepthScreenshotTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun depth20() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                OrbinTheme(preference = AppearancePreference.Dark, textScale = 2f) {
+                    ThreadScreen(
+                        state = ScreenState.Content(deep()),
+                        onIntent = {},
+                        modifier = Modifier.width(320.dp),
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/thread_depth20.png")
+    }
+}

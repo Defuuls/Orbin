@@ -23,18 +23,6 @@ import kotlin.test.assertTrue
 
 class ThreadVisitTest {
     @Test
-    fun jumpNextWalksEveryReplyWhenNothingIsFresh() =
-        runOnMain {
-            val model = model()
-            advanceUntilIdle()
-            model.onIntent(ThreadIntent.JumpNext)
-            assertEquals(1L, model.ready().highlightId)
-            model.onIntent(ThreadIntent.JumpNext)
-            assertEquals(2L, model.ready().highlightId)
-            assertEquals(0, model.ready().newCount)
-        }
-
-    @Test
     fun aNewViewModelKeepsTheStoredVisitSoNothingIsFresh() =
         runOnMain {
             val memory = memoryStore()

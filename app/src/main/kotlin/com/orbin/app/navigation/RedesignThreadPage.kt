@@ -17,7 +17,7 @@ import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
-import com.orbin.presentation.flags.threadScreenEnabled
+import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.thread.ThreadEffect
 import com.orbin.presentation.thread.ThreadIntent
@@ -39,7 +39,7 @@ internal fun OrbinThreadPage(
     onOpenMedia: (Int) -> Unit,
     legacy: @Composable () -> Unit,
 ) {
-    if (!threadScreenEnabled()) {
+    if (!ScreenFlags.THREAD) {
         legacy()
     } else {
         RedesignThreadPage(
