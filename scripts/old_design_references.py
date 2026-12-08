@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Fail when a new file picks up the old design or the old DI.
+"""Fail when a file outside the Phase 4 allowlist picks up an old reference.
 
-The allowlist is the Phase 4 section of docs/redesign-plan.md (three fences).
-A match under ``allow-design`` is a leftover deleted with the old stacks.
-A Hilt or kotlin-inject match under ``allow-di`` stays until SharedGraph is the
-only composition root; an orange hex or an old name there still fails.
-``allow-keep`` is attribution, upgrade migrations, the changelog and release
-codenames: not old design, and not deleted.
+The allowlist is ``scripts/old_design_allowlist.txt``: one file path per line,
+the files that still contain a banned reference. A folder prefix does not count.
+The check fails when a file that is not listed contains a reference, and when a
+listed file no longer contains one, so the list can only shrink.
 
-This file, its test and the plan are not scanned. They name the patterns so the
-check can describe them.
+kotlin-inject is banned, the same as Hilt and the old design names.
+
+This file, its test, the plan and the allowlist are not scanned. They name the
+patterns, or they list the files that contain them.
 """
 
 from __future__ import annotations
@@ -21,10 +21,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PLAN = ROOT / "docs" / "redesign-plan.md"
+ALLOWLIST = ROOT / "scripts" / "old_design_allowlist.txt"
 EXEMPT = frozenset(
     {
         "docs/redesign-plan.md",
+        "scripts/old_design_allowlist.txt",
         "scripts/old_design_references.py",
         "scripts/tests/test_old_design_references.py",
     }
@@ -53,7 +54,6 @@ TEXT_SUFFIXES = {
     ".yaml",
     ".yml",
 }
-DI_KINDS = frozenset({"hilt", "kotlin-inject"})
 
 ORANGE = re.compile(r"(?i)(?<![0-9a-f])(?:c2410c|fb923c|fdba74|ea580c|431407)(?![0-9a-f])")
 PALETTE = re.compile(r"AccentPalettes?")
@@ -89,39 +89,20 @@ class Hit:
     text: str
 
 
-def fence(plan: str, tag: str) -> list[str]:
-    match = re.search(rf"```{tag}\n(.*?)```", plan, re.S)
-    if not match:
-        raise ValueError(f"docs/redesign-plan.md is missing the ```{tag} fence in Phase 4")
-    paths = []
-    for raw in match.group(1).splitlines():
-        line = raw.strip()
-        if line and not line.startswith("#"):
-            paths.append(line)
-    if not paths:
-        raise ValueError(f"```{tag} is empty")
+def load_allowlist(text: str | None = None) -> list[str]:
+    raw = ALLOWLIST.read_text(encoding="utf-8") if text is None else text
+    paths: list[str] = []
+    for line in raw.splitlines():
+        entry = line.strip()
+        if not entry or entry.startswith("#"):
+            continue
+        paths.append(entry)
     return paths
 
 
-def covers(path: str, prefixes: list[str]) -> bool:
-    for prefix in prefixes:
-        if prefix.endswith("/"):
-            if path.startswith(prefix):
-                return True
-        elif path == prefix:
-            return True
-    return False
-
-
-def bucket(hit: Hit, design: list[str], di: list[str], keep: list[str]) -> str:
-    """``violation`` is a new reference. ``phase4`` and ``keep`` are allowed."""
-    if hit.kind not in DI_KINDS and covers(hit.path, keep):
-        return "keep"
-    if covers(hit.path, design):
-        return "phase4"
-    if hit.kind in DI_KINDS and covers(hit.path, di):
-        return "phase4"
-    return "violation"
+def tracked_files() -> list[str]:
+    out = subprocess.check_output(["git", "ls-files"], cwd=ROOT, text=True)
+    return [line for line in out.splitlines() if line and line not in EXEMPT]
 
 
 def hits_in(path: str, text: str) -> list[Hit]:
@@ -133,22 +114,6 @@ def hits_in(path: str, text: str) -> list[Hit]:
     if LOGO.search(path):
         found.append(Hit(path, 0, "logo", path))
     return found
-
-
-def tracked_files() -> list[str]:
-    out = subprocess.check_output(["git", "ls-files"], cwd=ROOT, text=True)
-    return [line for line in out.splitlines() if line and line not in EXEMPT]
-
-
-def missing_prefixes(files: list[str], prefixes: list[str]) -> list[str]:
-    missing = []
-    for prefix in prefixes:
-        if prefix.endswith("/"):
-            if not any(path.startswith(prefix) for path in files):
-                missing.append(prefix)
-        elif prefix not in files:
-            missing.append(prefix)
-    return missing
 
 
 def scan(files: list[str] | None = None) -> list[Hit]:
@@ -168,44 +133,55 @@ def scan(files: list[str] | None = None) -> list[Hit]:
         if b"\0" in data:
             continue
         text = data.decode("utf-8", errors="replace")
-        for number, line in enumerate(text.splitlines(), 1):
-            for kind, pattern in CONTENT_PATTERNS:
-                if pattern.search(line):
-                    found.append(Hit(rel, number, kind, line.strip()[:160]))
+        found.extend(hit for hit in hits_in(rel, text) if hit.line)
     return found
 
 
-def classify(hits: list[Hit], design: list[str], di: list[str], keep: list[str]) -> dict[str, list[Hit]]:
-    groups: dict[str, list[Hit]] = {"violation": [], "phase4": [], "keep": []}
-    for hit in hits:
-        groups[bucket(hit, design, di, keep)].append(hit)
-    return groups
+def files_with_references(hits: list[Hit]) -> set[str]:
+    return {hit.path for hit in hits}
+
+
+def unexpected(allowlist: list[str], hits: list[Hit]) -> list[Hit]:
+    """References in files the allowlist does not name. A folder does not cover its children."""
+    allowed = set(allowlist)
+    return [hit for hit in hits if hit.path not in allowed]
+
+
+def stale(allowlist: list[str], hits: list[Hit]) -> list[str]:
+    """Listed files that no longer contain a banned reference, including folder prefixes."""
+    present = files_with_references(hits)
+    return [path for path in allowlist if path not in present]
+
+
+def render_allowlist(paths: set[str]) -> str:
+    body = "\n".join(sorted(paths))
+    return (
+        "# Files that still contain a banned old-design reference.\n"
+        "# One path per line. A folder does not cover the files inside it.\n"
+        "# Remove a line once that file no longer contains one. Do not add a line for a new file.\n"
+        f"{body}\n"
+    )
 
 
 def main() -> int:
-    plan = PLAN.read_text(encoding="utf-8")
     try:
-        design, di, keep = fence(plan, "allow-design"), fence(plan, "allow-di"), fence(plan, "allow-keep")
-    except ValueError as error:
-        print(error)
+        allowlist = load_allowlist()
+    except OSError as error:
+        print(f"cannot read {ALLOWLIST.relative_to(ROOT)}: {error}")
         return 1
-    files = tracked_files()
-    stale = missing_prefixes(files, design + di + keep)
-    hits = scan(files)
-    groups = classify(hits, design, di, keep)
-    violations = groups["violation"]
+    hits = scan()
+    fresh = unexpected(allowlist, hits)
+    leftover = stale(allowlist, hits)
     print(
-        f"old-design check: {len(groups['phase4'])} on the Phase 4 list, "
-        f"{len(groups['keep'])} kept, {len(violations)} new"
+        f"old-design check: {len(files_with_references(hits))} files with a reference, "
+        f"{len(fresh)} not allowlisted, {len(leftover)} stale allowlist entries"
     )
-    if stale:
-        print("allowlist paths that are not in the tree:")
-        for path in stale:
-            print(f"  {path}")
-    for hit in violations:
+    for hit in fresh:
         where = f"{hit.path}:{hit.line}" if hit.line else hit.path
-        print(f"{where}: {hit.kind}: {hit.text}")
-    return 1 if violations or stale else 0
+        print(f"not allowlisted: {where}: {hit.kind}: {hit.text}")
+    for path in leftover:
+        print(f"stale allowlist entry (no banned reference left): {path}")
+    return 1 if fresh or leftover else 0
 
 
 if __name__ == "__main__":

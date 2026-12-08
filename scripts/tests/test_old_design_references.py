@@ -13,10 +13,7 @@ import old_design_references as check
 
 class OldDesignReferenceTest(unittest.TestCase):
     def setUp(self) -> None:
-        plan = check.PLAN.read_text(encoding="utf-8")
-        self.design = check.fence(plan, "allow-design")
-        self.di = check.fence(plan, "allow-di")
-        self.keep = check.fence(plan, "allow-keep")
+        self.allowlist = check.load_allowlist()
 
     def test_patterns_catch_each_old_reference(self) -> None:
         sample = "\n".join(
@@ -34,43 +31,38 @@ class OldDesignReferenceTest(unittest.TestCase):
             {"orange", "palette", "midnight", "nekosurf", "optic", "logo", "chevron", "hilt", "kotlin-inject"},
         )
 
-    def test_new_orange_outside_the_allowlist_fails(self) -> None:
-        hit = check.Hit("notes/brand-new.md", 4, "orange", "#FB923C")
-        self.assertEqual(check.bucket(hit, self.design, self.di, self.keep), "violation")
+    def test_new_file_inside_an_allowlisted_folder_fails(self) -> None:
+        self.assertTrue(any(path.startswith("feature/") for path in self.allowlist))
+        new_file = "feature/settings/src/main/kotlin/com/orbin/feature/settings/BrandNew.kt"
+        self.assertNotIn(new_file, self.allowlist)
+        hilt = check.Hit(new_file, 1, "hilt", "@HiltViewModel")
+        inject = check.Hit(new_file, 2, "kotlin-inject", "kotlin-inject")
+        self.assertEqual(check.unexpected(self.allowlist, [hilt]), [hilt])
+        self.assertEqual(check.unexpected(self.allowlist, [inject]), [inject])
 
-    def test_same_orange_in_ui_next_is_phase4(self) -> None:
-        hit = check.Hit("ui-next/src/commonMain/kotlin/New.kt", 1, "orange", "#FB923C")
-        self.assertEqual(check.bucket(hit, self.design, self.di, self.keep), "phase4")
+    def test_a_folder_prefix_does_not_allow_a_child(self) -> None:
+        allow = ["feature/"]
+        hit = check.Hit("feature/settings/src/main/kotlin/com/orbin/feature/settings/BrandNew.kt", 1, "hilt", "Hilt")
+        self.assertEqual(check.unexpected(allow, [hit]), [hit])
+        self.assertEqual(check.stale(allow, [hit]), ["feature/"])
 
-    def test_hilt_in_the_app_stays_and_orange_there_does_not(self) -> None:
-        hilt = check.Hit("app/src/main/kotlin/com/orbin/app/MainActivity.kt", 10, "hilt", "@HiltAndroidApp")
-        orange = check.Hit("app/src/main/kotlin/com/orbin/app/MainActivity.kt", 11, "orange", "#C2410C")
-        self.assertEqual(check.bucket(hilt, self.design, self.di, self.keep), "phase4")
-        self.assertEqual(check.bucket(orange, self.design, self.di, self.keep), "violation")
+    def test_stale_allowlist_entry_fails(self) -> None:
+        kept = check.Hit("feature/A.kt", 1, "hilt", "@HiltViewModel")
+        self.assertEqual(check.stale(["feature/A.kt", "feature/Gone.kt"], [kept]), ["feature/Gone.kt"])
+        self.assertEqual(check.unexpected(["feature/A.kt", "feature/Gone.kt"], [kept]), [])
 
-    def test_kept_attribution_is_not_a_violation(self) -> None:
-        hit = check.Hit(
-            "core/model/src/commonMain/kotlin/com/orbin/core/model/Settings.kt",
-            349,
-            "nekosurf",
-            "matching NekoSurf",
-        )
-        self.assertEqual(check.bucket(hit, self.design, self.di, self.keep), "keep")
+    def test_listed_file_with_a_reference_is_not_a_violation(self) -> None:
+        listed = next(path for path in self.allowlist if path.startswith("feature/"))
+        hit = check.Hit(listed, 1, "hilt", "@HiltViewModel")
+        self.assertEqual(check.unexpected(self.allowlist, [hit]), [])
+        self.assertNotIn(listed, check.stale(self.allowlist, [hit]))
 
-    def test_a_new_hilt_use_outside_the_di_list_fails(self) -> None:
-        hit = check.Hit("presentation/src/FeedViewModel.kt", 1, "hilt", "@HiltViewModel")
-        self.assertEqual(check.bucket(hit, self.design, self.di, self.keep), "violation")
-
-    def test_stale_allowlist_entry_is_reported(self) -> None:
-        self.assertEqual(check.missing_prefixes(["ui-next/A.kt"], ["ui-next/", "gone/Old.kt"]), ["gone/Old.kt"])
-
-    def test_current_tree_has_no_new_reference(self) -> None:
-        plan = check.PLAN.read_text(encoding="utf-8")
-        files = check.tracked_files()
-        stale = check.missing_prefixes(files, self.design + self.di + self.keep)
-        groups = check.classify(check.scan(files), self.design, self.di, self.keep)
-        problems = [f"stale allowlist: {path}" for path in stale]
-        problems += [f"{hit.path}:{hit.line}: {hit.kind}: {hit.text}" for hit in groups["violation"]]
+    def test_current_tree_matches_the_allowlist(self) -> None:
+        hits = check.scan(check.tracked_files())
+        fresh = check.unexpected(self.allowlist, hits)
+        leftover = check.stale(self.allowlist, hits)
+        problems = [f"not allowlisted: {hit.path}:{hit.line}: {hit.kind}" for hit in fresh]
+        problems += [f"stale: {path}" for path in leftover]
         self.assertEqual(problems, [], "\n".join(problems))
 
 

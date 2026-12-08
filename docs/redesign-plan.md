@@ -316,77 +316,20 @@ released.
 
 ### Old-design check
 
-`scripts/old_design_references.py` reads the fences below. A match outside them fails.
-This plan, the script and its test are not scanned: they name the patterns on purpose.
+`scripts/old_design_references.py` reads `scripts/old_design_allowlist.txt`, one file per line:
+the files that still contain a banned reference. A folder does not cover the files inside it.
+The check fails when a file that is not listed contains a reference, and when a listed file no
+longer contains one, so the list can only shrink.
 
-Design references, deleted with the old stacks. Orange accent hexes are `#C2410C`, `#FB923C`,
-`#FDBA74`, `#EA580C` and `#431407`. Names are `AccentPalettes`, `Midnight Electric`, `NekoSurf`
-and `OPTIC-26`. Logo files are the quote-chevron marks and the retired showcase, card-stack and
-pre-hexagon launcher art. The chevron path is `M192,262 L294,262`.
+Banned references: orange accent hexes `#C2410C`, `#FB923C`, `#FDBA74`, `#EA580C` and `#431407`;
+`AccentPalettes`; `Midnight Electric`; `NekoSurf`; `OPTIC-26`; the old mark file names and the
+`>>` chevron path; Hilt; kotlin-inject. kotlin-inject stays banned.
 
-```allow-design
-ui-next/
-ui-sync/
-feature/settings/src/main/kotlin/com/orbin/feature/settings/ColorPickerDialog.kt
-app/src/release/generated/baselineProfiles/
-docs/design-system/
-docs/brand.md
-docs/audit-2026-11.md
-docs/launcher-icons.md
-docs/assets/orbin-icon-mark.svg
-docs/assets/orbin-icon-mark-small.svg
-```
-
-Hilt and kotlin-inject, removed when `SharedGraph` is the only composition root. An orange hex
-or an old name in these paths still fails.
-
-```allow-di
-feature/
-app/
-data/
-network/
-media/
-core/common-android/
-core/common/build.gradle.kts
-core/graph/
-core/testing/
-domain/build.gradle.kts
-storage/build.gradle.kts
-provider/lynxchan/build.gradle.kts
-provider/vichan/build.gradle.kts
-build-logic/
-build.gradle.kts
-gradle/libs.versions.toml
-scripts/run-orbin/
-scripts/validate_architecture.py
-app-ios/src/iosMain/kotlin/com/orbin/ios/AppGraph.kt
-docs/redesign-handoff.md
-docs/architecture/
-docs/agp-9-upgrade.md
-docs/development-setup.md
-docs/wiki/Developer-Guide.md
-docs/wiki/Troubleshooting.md
-CONTRIBUTING.md
-CHANGELOG.md
-```
-
-Kept. Not old design, and not deleted: upgrade migrations that read a saved accent name,
-licence and provenance notes, the changelog, release codenames, and the site-content quote style.
-
-```allow-keep
-CHANGELOG.md
-release/codenames.txt
-core/model/src/commonMain/kotlin/com/orbin/core/model/Settings.kt
-core/model/src/commonMain/kotlin/com/orbin/core/model/PostComment.kt
-storage/src/commonMain/kotlin/com/orbin/data/settings/SettingsStore.kt
-storage/src/commonMain/kotlin/com/orbin/data/settings/LegacyThemeMigration.kt
-storage/src/commonTest/kotlin/com/orbin/data/settings/SettingsStoreTest.kt
-storage/src/commonTest/kotlin/com/orbin/data/settings/LegacyThemeMigrationTest.kt
-iosApp/Packages/OrbinFFmpegNative/
-media/src/main/kotlin/com/orbin/media/video/MediaVideo.kt
-media/src/main/kotlin/com/orbin/media/video/VideoServer.kt
-media/src/main/kotlin/com/orbin/media/video/VideoPlayers.kt
-```
+Some listed files stay for attribution rather than because Phase 4 deletes them: `CHANGELOG.md`,
+`Settings.kt` (the cache-size note), the FFmpeg package notes, and `MediaVideo.kt`,
+`VideoServer.kt` and `VideoPlayers.kt`. The upgrade migrations and `PostComment.QUOTE_TEXT` do
+not contain a banned token, so they are not listed. Remove a line once its file no longer
+contains a banned reference.
 
 ## Risks
 
