@@ -121,7 +121,7 @@ class CatalogInteractionTest {
             OrbinTheme(preference = AppearancePreference.Dark) {
                 CatalogContent(
                     "/wsg/",
-                    ScreenState.Empty(com.orbin.presentation.copy.MessageKey.EMPTY_NO_THREADS),
+                    ScreenState.Empty(com.orbin.presentation.copy.MessageKey.CATALOG_EMPTY_NO_THREADS),
                     onIntent = {},
                 )
             }

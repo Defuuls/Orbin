@@ -48,7 +48,7 @@ internal fun projectFeed(
     val selected = load.sites.values.sumOf { it.selectedBoards }
     earlyState(load, failures, selected)?.let { return it }
     val posts = projectPosts(load, reader, session, now)
-    if (posts.isEmpty() && failures.isEmpty()) return ScreenState.Empty(MessageKey.EMPTY_NO_THREADS)
+    if (posts.isEmpty() && failures.isEmpty()) return ScreenState.Empty(MessageKey.FEED_EMPTY_NO_THREADS)
     return ScreenState.Content(
         data = feedContent(load.target, posts, reader, session),
         refreshing = session.refreshing,
@@ -160,7 +160,7 @@ private fun emptyReason(target: FeedTarget): MessageKey =
     when (target) {
         FeedTarget.Home -> MessageKey.EMPTY_CHOOSE_BOARDS
         FeedTarget.Starred -> MessageKey.EMPTY_NO_STARS
-        FeedTarget.All, is FeedTarget.Board -> MessageKey.EMPTY_NO_THREADS
+        FeedTarget.All, is FeedTarget.Board -> MessageKey.FEED_EMPTY_NO_THREADS
     }
 
 internal fun postId(thread: CatalogThread): String =

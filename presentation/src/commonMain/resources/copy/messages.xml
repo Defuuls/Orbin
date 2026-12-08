@@ -34,7 +34,8 @@
     <message id="search_web_blocked_body">Strict encrypted DNS is on, so search stays inside the boards you follow. The web search would use the device's own resolver.</message>
     <message id="empty_choose_boards">Follow a board and its threads show up here.</message>
     <message id="empty_no_boards">No boards to show</message>
-    <message id="empty_no_threads">Nothing to show yet.</message>
+    <message id="feed_empty_no_threads">Nothing to show yet.</message>
+    <message id="catalog_empty_no_threads">Nothing to show yet.</message>
     <message id="empty_no_stars">No starred boards yet.</message>
     <message id="thread_anonymous">Anonymous</message>
     <message id="thread_empty">This thread has no posts.</message>
