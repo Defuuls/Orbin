@@ -171,14 +171,13 @@ class SearchInteractionTest {
                 )
             }
         }
+        val selected = composeRule.onNodeWithTag(SearchTags.TAB + SearchTab.RESULTS.name)
+        assertFullyVisible(selected)
+        composeRule.onNodeWithText("Results").assertIsDisplayed()
         SearchTab.entries.forEach { tab ->
             val node = composeRule.onNodeWithTag(SearchTags.TAB + tab.name)
             node.performScrollTo()
-            node.assertIsDisplayed()
-            val visible = node.getBoundsInRoot()
-            val full = node.getUnclippedBoundsInRoot()
-            assertEquals(full.right - full.left, visible.right - visible.left)
-            assertTrue(visible.right - visible.left > 0.dp)
+            assertFullyVisible(node)
         }
         composeRule.onNodeWithText("History").assertIsDisplayed()
     }
@@ -280,6 +279,14 @@ class SearchInteractionTest {
 }
 
 private fun DpRect.tallAtLeast(min: androidx.compose.ui.unit.Dp) = bottom - top >= min
+
+private fun SearchInteractionTest.assertFullyVisible(node: androidx.compose.ui.test.SemanticsNodeInteraction) {
+    node.assertIsDisplayed()
+    val visible = node.getBoundsInRoot()
+    val full = node.getUnclippedBoundsInRoot()
+    assertEquals(full.right - full.left, visible.right - visible.left)
+    assertTrue(visible.right - visible.left > 0.dp)
+}
 
 private fun idle() = ScreenState.Content(SearchContent())
 
