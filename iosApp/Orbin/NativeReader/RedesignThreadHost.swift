@@ -18,7 +18,7 @@ struct RedesignThreadHost: View {
             title: title,
             onOpen: { request in
                 presented = RedesignPresentedMedia(
-                    items: Array(request.files).compactMap { file -> NativeMediaItem? in
+                    items: request.files.compactMap { file -> NativeMediaItem? in
                         guard let parsed = URL(string: file.url) else { return nil }
                         let kind = NativeViewerPlaybackKt.nativeViewerMediaKind(
                             url: file.url,
