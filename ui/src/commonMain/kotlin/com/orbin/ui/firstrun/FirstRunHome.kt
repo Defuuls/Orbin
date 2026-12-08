@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.firstrun.FirstRun
 import com.orbin.presentation.firstrun.FirstRunIntent
+import com.orbin.presentation.firstrun.FirstRunSheet
 import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.first_run_choose_boards
@@ -44,6 +45,15 @@ internal fun FirstRunHome(
             .padding(OrbinMetrics.SCREEN.dp),
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.SCREEN.dp),
     ) {
+        val error = state.saveError
+        if (error != null && state.sheet == FirstRunSheet.None && !state.saveNoticeDismissed) {
+            SaveFailureRow(
+                message = saveFailureMessage(error),
+                onRetry = { onIntent(FirstRunIntent.RetrySave) },
+                onDismiss = { onIntent(FirstRunIntent.DismissSaveNotice) },
+                inset = false,
+            )
+        }
         if (!state.choicesSeen) MakeItYoursCard(onIntent)
         StateIcon(OrbinIcons.HomeEmpty)
         FirstRunTitle(stringResource(Res.string.first_run_empty_title))

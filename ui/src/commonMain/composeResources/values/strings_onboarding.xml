@@ -24,6 +24,8 @@
     <string name="first_run_need_follow">Follow at least one board to finish setup.</string>
     <string name="first_run_save_failed">Couldn't save your followed boards. Try again.</string>
     <string name="first_run_finish_failed">Couldn't finish setup. Try again.</string>
+    <string name="first_run_theme_save_failed">Couldn't save your theme. Try again.</string>
+    <string name="first_run_privacy_save_failed">Couldn't save your privacy settings. Try again.</string>
     <string name="first_run_offline">Orbin couldn't reach the site. Orbin only connects over encrypted DNS. If this network blocks it, pick another provider in Settings.</string>
     <string name="first_run_load_failed">Couldn't load boards.</string>
     <string name="first_run_no_boards_title">No boards to follow</string>

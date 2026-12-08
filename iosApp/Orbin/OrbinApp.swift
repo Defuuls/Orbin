@@ -111,10 +111,16 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
     /// install has not finished setup. #999 left iOS without the Compose first run. Existing
     /// readers, who already follow a board, stay on the native reader.
     private func makeRoot(in scene: UIWindowScene) -> UIViewController {
-        if FirstRunHostKt.redesignOnboardingEnabled() && FirstRunHostKt.iosReaderNeedsFirstRun() {
-            return firstRunRoot(in: scene)
+        let root = nativeRoot(in: scene)
+        if FirstRunHostKt.redesignOnboardingEnabled() {
+            FirstRunHostKt.iosReaderNeedsFirstRun { [weak self] needs in
+                guard needs.boolValue, let self, let window = self.window, let active = window.windowScene else {
+                    return
+                }
+                window.rootViewController = self.firstRunRoot(in: active)
+            }
         }
-        return nativeRoot(in: scene)
+        return root
     }
 
     private func firstRunRoot(in scene: UIWindowScene) -> UIViewController {

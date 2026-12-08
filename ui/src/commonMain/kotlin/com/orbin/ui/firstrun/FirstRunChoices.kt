@@ -13,10 +13,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.firstrun.FirstRun
 import com.orbin.presentation.firstrun.FirstRunIntent
+import com.orbin.presentation.firstrun.FirstRunSaveError
 import com.orbin.presentation.firstrun.FirstRunSheet
 import com.orbin.presentation.firstrun.FirstRunTheme
 import com.orbin.ui.chrome.OrbinSheet
 import com.orbin.ui.chrome.OrbinSheetRow
+import com.orbin.ui.onboarding.OnboardingSwitchRow
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.first_run_history
 import com.orbin.ui.resources.first_run_section_privacy
@@ -66,6 +68,14 @@ private fun ThemeSheet(
     state: FirstRun,
     onIntent: (FirstRunIntent) -> Unit,
 ) {
+    if (state.saveError == FirstRunSaveError.Theme) {
+        SaveFailureRow(
+            message = saveFailureMessage(FirstRunSaveError.Theme),
+            onRetry = { onIntent(FirstRunIntent.RetrySave) },
+            onDismiss = null,
+            modifier = Modifier.padding(bottom = OrbinMetrics.TIGHT.dp),
+        )
+    }
     FirstRunTitle(
         stringResource(Res.string.first_run_section_theme),
         Modifier.padding(horizontal = OrbinMetrics.SCREEN.dp),
@@ -95,6 +105,14 @@ private fun PrivacySheet(
     state: FirstRun,
     onIntent: (FirstRunIntent) -> Unit,
 ) {
+    if (state.saveError == FirstRunSaveError.Privacy) {
+        SaveFailureRow(
+            message = saveFailureMessage(FirstRunSaveError.Privacy),
+            onRetry = { onIntent(FirstRunIntent.RetrySave) },
+            onDismiss = null,
+            modifier = Modifier.padding(bottom = OrbinMetrics.TIGHT.dp),
+        )
+    }
     FirstRunTitle(
         stringResource(Res.string.first_run_section_privacy),
         Modifier.padding(horizontal = OrbinMetrics.SCREEN.dp),
@@ -104,9 +122,9 @@ private fun PrivacySheet(
         checked = state.saveHistory,
         onCheckedChange = { onIntent(FirstRunIntent.SetSaveHistory(it)) },
     )
-    SettingsSwitchRow(
+    OnboardingSwitchRow(
         label = stringResource(Res.string.first_run_strict_dns),
-        subtitle = stringResource(Res.string.first_run_strict_dns_summary),
+        summary = stringResource(Res.string.first_run_strict_dns_summary),
         checked = state.strictDns,
         onCheckedChange = { onIntent(FirstRunIntent.SetStrictDns(it)) },
     )

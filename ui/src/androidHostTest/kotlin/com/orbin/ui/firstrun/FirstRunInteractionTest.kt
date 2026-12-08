@@ -28,6 +28,7 @@ import com.orbin.presentation.firstrun.FirstRun
 import com.orbin.presentation.firstrun.FirstRunBoard
 import com.orbin.presentation.firstrun.FirstRunBoards
 import com.orbin.presentation.firstrun.FirstRunIntent
+import com.orbin.presentation.firstrun.FirstRunSaveError
 import com.orbin.presentation.firstrun.FirstRunSheet
 import com.orbin.presentation.firstrun.FirstRunSite
 import com.orbin.presentation.firstrun.FirstRunStep
@@ -166,6 +167,39 @@ class FirstRunInteractionTest {
         assertEquals('\u2069', text[link + ">>12".length])
         assertEquals(TextDirection.Content, TextStyle().userText().textDirection)
         assertEquals(TextAlign.Start, TextStyle().userText().textAlign)
+    }
+
+    @Test
+    fun themeSaveFailureStaysInTheSheetAndOffersRetry() {
+        val intents = mutableListOf<FirstRunIntent>()
+        show(
+            ScreenState.Content(
+                sample(FirstRunStep.Home).copy(
+                    sheet = FirstRunSheet.Theme,
+                    theme = FirstRunTheme.Dark,
+                    saveError = FirstRunSaveError.Theme,
+                ),
+            ),
+            intents::add,
+        )
+        composeRule.onNodeWithText("Couldn't save your theme. Try again.").assertExists()
+        composeRule.onNodeWithText("Dark").assertExists()
+        composeRule.onNodeWithTag(FirstRunTags.SAVE_RETRY).performClick()
+        assertEquals(FirstRunIntent.RetrySave, intents.single())
+    }
+
+    @Test
+    fun homeSaveNoticeDismisses() {
+        val intents = mutableListOf<FirstRunIntent>()
+        show(
+            ScreenState.Content(
+                sample(FirstRunStep.Home).copy(saveError = FirstRunSaveError.Theme),
+            ),
+            intents::add,
+        )
+        composeRule.onNodeWithText("Couldn't save your theme. Try again.").assertExists()
+        composeRule.onNodeWithTag(FirstRunTags.SAVE_DISMISS).performClick()
+        assertEquals(FirstRunIntent.DismissSaveNotice, intents.single())
     }
 
     private fun show(

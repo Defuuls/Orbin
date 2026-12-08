@@ -125,7 +125,8 @@ class FirstRunViewModelTest {
             model.onIntent(FirstRunIntent.SetTheme(FirstRunTheme.Light))
             advanceUntilIdle()
 
-            assertEquals(FirstRunProblem.Finish, content(model).problem)
+            assertEquals(FirstRunSaveError.Theme, content(model).saveError)
+            assertEquals(null, content(model).problem)
             assertEquals(FirstRunTheme.System, content(model).theme)
         }
 

@@ -71,6 +71,11 @@ class FirstRunViewModel(
     private val browsing = MutableStateFlow(false)
     private val step = MutableStateFlow(FirstRunStep.Home)
     private val sheet = MutableStateFlow(FirstRunSheet.None)
+    private val saveError = MutableStateFlow<FirstRunSaveError?>(null)
+    private var saveNoticeDismissed = false
+    private var failedTheme: FirstRunTheme? = null
+    private var failedHistory: Boolean? = null
+    private var failedDns: Boolean? = null
     private var cardDismissed = false
     private var latest = AppSettings()
     private var settingsReady = false
@@ -124,8 +129,8 @@ class FirstRunViewModel(
             is FirstRunIntent.SelectSite -> selectSite(intent.id)
             is FirstRunIntent.SetFollow -> setFollow(intent.boardId, intent.follow)
             is FirstRunIntent.SetTheme -> setTheme(intent.theme)
-            is FirstRunIntent.SetSaveHistory -> persist { settingsRepository.setSaveBrowsingHistory(intent.enabled) }
-            is FirstRunIntent.SetStrictDns -> persist { settingsRepository.setStrictDohEnabled(intent.enabled) }
+            is FirstRunIntent.SetSaveHistory -> savePrivacy(history = intent.enabled, dns = null)
+            is FirstRunIntent.SetStrictDns -> savePrivacy(history = null, dns = intent.enabled)
             FirstRunIntent.DismissChoices -> dismissChoices()
             FirstRunIntent.OpenTheme -> openSheet(FirstRunSheet.Theme)
             FirstRunIntent.OpenPrivacy -> openSheet(FirstRunSheet.Privacy)
@@ -135,6 +140,11 @@ class FirstRunViewModel(
             FirstRunIntent.Complete -> complete()
             FirstRunIntent.Browse -> {
                 browsing.value = true
+                publish()
+            }
+            FirstRunIntent.RetrySave -> retrySave()
+            FirstRunIntent.DismissSaveNotice -> {
+                saveNoticeDismissed = true
                 publish()
             }
         }
@@ -183,24 +193,55 @@ class FirstRunViewModel(
     }
 
     private fun setTheme(theme: FirstRunTheme) {
-        persist {
-            val mode = if (theme == FirstRunTheme.Light) AppThemeMode.LIGHT else AppThemeMode.DARK
-            val resolved = if (theme == FirstRunTheme.System) AppThemeMode.SYSTEM else mode
-            settingsRepository.setThemeMode(resolved)
-            settingsRepository.setAmoled(theme == FirstRunTheme.Amoled)
-        }
-    }
-
-    private fun persist(write: suspend () -> Unit) {
         viewModelScope.launch {
             try {
-                write()
+                val mode = if (theme == FirstRunTheme.Light) AppThemeMode.LIGHT else AppThemeMode.DARK
+                val resolved = if (theme == FirstRunTheme.System) AppThemeMode.SYSTEM else mode
+                settingsRepository.setThemeMode(resolved)
+                settingsRepository.setAmoled(theme == FirstRunTheme.Amoled)
+                failedTheme = null
+                if (saveError.value == FirstRunSaveError.Theme) saveError.value = null
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                problem.value = FirstRunProblem.Finish
+                failedTheme = theme
+                saveError.value = FirstRunSaveError.Theme
+                saveNoticeDismissed = false
                 publish()
             }
+        }
+    }
+
+    private fun savePrivacy(
+        history: Boolean?,
+        dns: Boolean?,
+    ) {
+        viewModelScope.launch {
+            try {
+                if (history != null) settingsRepository.setSaveBrowsingHistory(history)
+                if (dns != null) settingsRepository.setStrictDohEnabled(dns)
+                if (history != null) failedHistory = null
+                if (dns != null) failedDns = null
+                if (saveError.value == FirstRunSaveError.Privacy && failedHistory == null && failedDns == null) {
+                    saveError.value = null
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (history != null) failedHistory = history
+                if (dns != null) failedDns = dns
+                saveError.value = FirstRunSaveError.Privacy
+                saveNoticeDismissed = false
+                publish()
+            }
+        }
+    }
+
+    private fun retrySave() {
+        when (saveError.value) {
+            FirstRunSaveError.Theme -> failedTheme?.let(::setTheme)
+            FirstRunSaveError.Privacy -> savePrivacy(failedHistory, failedDns)
+            null -> Unit
         }
     }
 
@@ -362,6 +403,8 @@ class FirstRunViewModel(
             browsing = browsing.value,
             sheet = sheet.value,
             choicesSeen = cardDismissed || latest.firstRunChoicesSeen,
+            saveError = saveError.value,
+            saveNoticeDismissed = saveNoticeDismissed,
         )
 }
 

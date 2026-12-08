@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +29,7 @@ import com.orbin.ui.resources.first_run_load_failed
 import com.orbin.ui.resources.first_run_need_follow
 import com.orbin.ui.resources.first_run_offline
 import com.orbin.ui.resources.first_run_save_failed
+import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.touchTarget
@@ -49,6 +51,8 @@ internal object FirstRunTags {
     fun boardTitle(id: String) = "first-run-board-title-$id"
 
     const val CARD = "first-run-card"
+    const val SAVE_RETRY = "first-run-save-retry"
+    const val SAVE_DISMISS = "first-run-save-dismiss"
 }
 
 @Composable
@@ -69,7 +73,11 @@ internal fun FirstRunTitle(
 internal fun FirstRunBody(text: String) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
-    BasicText(text = text, style = roles.body.copy(color = scheme.muted))
+    BasicText(
+        text = text,
+        modifier = Modifier.fillMaxWidth(),
+        style = roles.body.userText().copy(color = scheme.muted),
+    )
 }
 
 @Composable

@@ -78,6 +78,14 @@ class FirstRunScreenshotTest {
 
     @Test fun themeDarkLarge() = capture("theme_dark_large", AppearancePreference.Dark, LARGE, themeSheet())
 
+    @Test fun themeFailedDark() = capture("theme_failed_dark", AppearancePreference.Dark, DEFAULT, themeFailed())
+
+    @Test fun privacyDark() = capture("privacy_dark", AppearancePreference.Dark, DEFAULT, privacySheet())
+
+    @Test
+    fun boardsDarkRtl() =
+        capture("boards_dark_rtl", AppearancePreference.Dark, DEFAULT, hebrewBoards(), LayoutDirection.Rtl)
+
     private fun capture(
         name: String,
         preference: AppearancePreference,
@@ -111,6 +119,30 @@ private fun home(): ScreenState<FirstRun> = ScreenState.Content(sample(step = Fi
 
 private fun themeSheet(): ScreenState<FirstRun> =
     ScreenState.Content(sample(step = FirstRunStep.Home).copy(sheet = FirstRunSheet.Theme, theme = FirstRunTheme.Dark))
+
+private fun themeFailed(): ScreenState<FirstRun> =
+    ScreenState.Content(
+        sample(step = FirstRunStep.Home).copy(
+            sheet = FirstRunSheet.Theme,
+            theme = FirstRunTheme.Dark,
+            saveError = com.orbin.presentation.firstrun.FirstRunSaveError.Theme,
+        ),
+    )
+
+private fun privacySheet(): ScreenState<FirstRun> =
+    ScreenState.Content(
+        sample(step = FirstRunStep.Home).copy(sheet = FirstRunSheet.Privacy, saveHistory = true, strictDns = true),
+    )
+
+private fun hebrewBoards(): ScreenState<FirstRun> =
+    ScreenState.Content(
+        sample(step = FirstRunStep.Boards).copy(
+            boards =
+                FirstRunBoards.Ready(
+                    listOf(FirstRunBoard("h", "שלום", "ראו >>12", adult = false)),
+                ),
+        ),
+    )
 
 private fun boards(): ScreenState<FirstRun> =
     ScreenState.Content(

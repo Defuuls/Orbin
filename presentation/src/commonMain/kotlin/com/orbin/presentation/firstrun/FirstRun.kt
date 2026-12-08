@@ -30,6 +30,12 @@ enum class FirstRunProblem {
     Finish,
 }
 
+/** A theme or privacy write failed. The control stays on the last saved value. */
+enum class FirstRunSaveError {
+    Theme,
+    Privacy,
+}
+
 /** One site the picker can switch to. */
 data class FirstRunSite(
     val id: String,
@@ -78,6 +84,9 @@ data class FirstRun(
     val sheet: FirstRunSheet = FirstRunSheet.None,
     /** The Make it yours card was dismissed, or a previous launch already offered it. */
     val choicesSeen: Boolean = false,
+    val saveError: FirstRunSaveError? = null,
+    /** The Home notice was closed. The sheet still shows [saveError] while it is open. */
+    val saveNoticeDismissed: Boolean = false,
 )
 
 /** What the reader can do. The screen does not change state itself. */
@@ -120,4 +129,8 @@ sealed interface FirstRunIntent {
     data object Complete : FirstRunIntent
 
     data object Browse : FirstRunIntent
+
+    data object RetrySave : FirstRunIntent
+
+    data object DismissSaveNotice : FirstRunIntent
 }
