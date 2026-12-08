@@ -175,7 +175,6 @@ internal object AppGraph {
         ThreadPages(shared.threadArchive, threadsDir)
     }
     val downloadDao = database.downloadDao()
-    val settings = shared.settings
     val boards = shared.boards
 
     /**
