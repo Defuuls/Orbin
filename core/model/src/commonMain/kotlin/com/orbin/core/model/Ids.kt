@@ -51,11 +51,3 @@ data class ThreadKey(
     val board: BoardId,
     val thread: ThreadId,
 )
-
-/** Globally-unique address of a single post. */
-@Serializable
-data class PostKey(
-    val provider: ProviderId,
-    val board: BoardId,
-    val post: PostId,
-)
