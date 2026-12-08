@@ -1,16 +1,12 @@
 package com.orbin.ui.boards
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -32,6 +27,9 @@ import com.orbin.presentation.boards.BoardsData
 import com.orbin.presentation.boards.BoardsIntent
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.UiError
+import com.orbin.ui.chrome.BarAction
+import com.orbin.ui.chrome.OrbinIcons
+import com.orbin.ui.chrome.OrbinTopBar
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.boards_empty_body
 import com.orbin.ui.resources.boards_no_match
@@ -40,7 +38,10 @@ import com.orbin.ui.resources.boards_search
 import com.orbin.ui.resources.boards_site_failed
 import com.orbin.ui.resources.boards_title
 import com.orbin.ui.state.EmptyState
+import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.SkeletonState
+import com.orbin.ui.state.StateIcon
+import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.touchTarget
@@ -64,17 +65,13 @@ fun BoardsContent(
         when (state) {
             ScreenState.Loading -> SkeletonState()
             is ScreenState.Empty ->
-                MarkedStatus(
-                    title = state.reason.text(),
-                    body = stringResource(Res.string.boards_empty_body),
-                    mark = LocalMark.Boards,
-                )
+                ScreenEmpty(state.reason.text(), stringResource(Res.string.boards_empty_body))
             is ScreenState.Failed ->
-                MarkedStatus(
+                ErrorState(
                     title = state.error.title.text(),
                     body = state.error.detail.text(),
-                    mark = LocalMark.Offline,
                     onRetry = { onIntent(BoardsIntent.Retry) },
+                    icon = OrbinIcons.NoConnection,
                 )
             is ScreenState.Content -> BoardSections(state, onIntent)
         }
@@ -83,29 +80,29 @@ fun BoardsContent(
 
 @Composable
 private fun BoardsBar(onIntent: (BoardsIntent) -> Unit) {
-    val scheme = LocalScheme.current
-    val roles = LocalTextRoles.current
     val refresh = stringResource(Res.string.boards_refresh)
-    Row(
-        Modifier.fillMaxWidth().height(OrbinMetrics.TOP_BAR.dp).padding(horizontal = OrbinMetrics.SCREEN.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BasicText(
-            text = stringResource(Res.string.boards_title),
-            modifier = Modifier.weight(1f),
-            style = roles.header.copy(color = scheme.text),
-        )
-        Box(
-            Modifier
-                .size(OrbinMetrics.ICON_BUTTON.dp)
-                .touchTarget()
-                .testTag(BoardTags.REFRESH)
-                .semantics { contentDescription = refresh }
-                .clickable(role = Role.Button) { onIntent(BoardsIntent.Refresh) },
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(text = "↻", style = roles.title.copy(color = scheme.accentText))
-        }
+    OrbinTopBar(
+        title = stringResource(Res.string.boards_title),
+        actions =
+            listOf(
+                BarAction(
+                    icon = OrbinIcons.Refresh,
+                    label = refresh,
+                    tag = BoardTags.REFRESH,
+                    onClick = { onIntent(BoardsIntent.Refresh) },
+                ),
+            ),
+    )
+}
+
+@Composable
+private fun ScreenEmpty(
+    title: String,
+    body: String,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        StateIcon(OrbinIcons.Boards)
+        EmptyState(title, body)
     }
 }
 
@@ -189,11 +186,11 @@ private fun SiteFailure(
     detail: String,
     onRetry: () -> Unit,
 ) {
-    MarkedStatus(
+    ErrorState(
         title = stringResource(Res.string.boards_site_failed, site),
         body = detail,
-        mark = LocalMark.Offline,
         onRetry = onRetry,
+        icon = OrbinIcons.NoConnection,
         modifier = Modifier.testTag(BoardTags.RETRY),
     )
 }

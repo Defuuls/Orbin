@@ -2,13 +2,11 @@
 <resources>
     <string name="catalog_empty_title">No threads</string>
     <string name="catalog_empty_body">This board has no threads.</string>
-    <string name="catalog_back">Back</string>
+    <string name="catalog_spoiler">Spoiler</string>
     <string name="catalog_search">Search this board</string>
     <string name="catalog_star">Star board</string>
     <string name="catalog_unstar">Unstar board</string>
     <string name="catalog_about">About this board</string>
-    <string name="catalog_close_about">Close about</string>
-    <string name="catalog_close_sort">Close sort</string>
     <string name="catalog_no_match">No threads match that search.</string>
     <string name="catalog_sort">Sort</string>
     <string name="catalog_sort_newest">Newest</string>
@@ -25,7 +23,6 @@
     <string name="catalog_sort_newest_title">Newest threads</string>
     <string name="catalog_sort_newest_sub">By when the thread was started</string>
     <string name="catalog_sort_sticky_footer">Sticky threads always stay at the top.</string>
-    <string name="catalog_threads_joiner">%1$s · %2$s</string>
     <string name="catalog_sticky">Sticky</string>
     <string name="catalog_closed">Closed</string>
     <plurals name="catalog_threads">

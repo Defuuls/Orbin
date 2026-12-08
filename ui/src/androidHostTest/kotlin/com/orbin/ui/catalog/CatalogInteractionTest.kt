@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -33,6 +34,7 @@ import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.catalog.CatalogMedia
 import com.orbin.presentation.catalog.CatalogRow
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.chrome.ChromeTags
 import com.orbin.ui.media.CoilMediaRenderer
 import com.orbin.ui.media.LocalCoilImageLoader
 import com.orbin.ui.media.LocalMediaRenderer
@@ -68,7 +70,7 @@ class CatalogInteractionTest {
         }
         composeRule
             .onNodeWithTag(
-                CatalogTags.tab(CatalogSort.BUMP_ORDER.name),
+                ChromeTags.tab(CatalogSort.BUMP_ORDER.name),
             ).assertHeightIsAtLeast(OrbinMetrics.TOUCH_ANDROID.dp)
         composeRule.onNodeWithTag(CatalogTags.row(1)).performClick()
         assertEquals(1L, assertIs<CatalogIntent.OpenThread>(intent).threadId)
@@ -86,8 +88,9 @@ class CatalogInteractionTest {
         composeRule.onNodeWithContentDescription("Sort").performClick()
         shown = shown.copy(sortOpen = true)
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag(CatalogTags.SHEET).assertExists()
-        composeRule.onNodeWithTag(CatalogTags.option(CatalogSort.REPLY_COUNT.name)).performClick()
+        composeRule.onNodeWithTag(ChromeTags.SHEET).assertExists()
+        val rows = composeRule.onAllNodesWithText("Most replies", useUnmergedTree = true)
+        rows[rows.fetchSemanticsNodes().lastIndex].performClick()
         assertTrue(intents.any { it is CatalogIntent.SetSort && it.sort == CatalogSort.REPLY_COUNT })
     }
 
@@ -118,14 +121,14 @@ class CatalogInteractionTest {
             }
         }
         composeRule.onNodeWithContentDescription("Sort").assertIsDisplayed()
-        val row = composeRule.onNodeWithTag(CatalogTags.ROW).getUnclippedBoundsInRoot()
+        val row = composeRule.onNodeWithTag(ChromeTags.TAB_ROW).getUnclippedBoundsInRoot()
         listOf(
             CatalogSort.BUMP_ORDER,
             CatalogSort.REPLY_COUNT,
             CatalogSort.IMAGE_COUNT,
             CatalogSort.CREATION_DATE,
         ).forEach { sort ->
-            val node = composeRule.onNodeWithTag(CatalogTags.tab(sort.name), useUnmergedTree = true)
+            val node = composeRule.onNodeWithTag(ChromeTags.tab(sort.name), useUnmergedTree = true)
             node.performScrollTo().assertIsDisplayed()
             val bounds = node.getUnclippedBoundsInRoot()
             assertTrue(bounds.left >= row.left && bounds.right <= row.right, sort.name)

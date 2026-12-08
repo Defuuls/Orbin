@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,7 +27,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,6 +43,7 @@ import com.orbin.ui.resources.boards_following
 import com.orbin.ui.resources.boards_nsfw
 import com.orbin.ui.resources.boards_open
 import com.orbin.ui.resources.boards_unfavorite
+import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.touchTarget
@@ -133,12 +134,7 @@ fun BoardDirectoryRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    BasicText(
-                        text = rowMeta(row),
-                        style = roles.meta.copy(color = scheme.muted).userText(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    BoardMeta(row)
                 }
             }
             BoardAction(
@@ -159,16 +155,27 @@ fun BoardDirectoryRow(
 }
 
 @Composable
-private fun rowMeta(row: BoardRow): AnnotatedString {
-    val title = row.board.title.isolateEmbeds()
-    if (!row.board.isNsfw) return title
-    val nsfw = stringResource(Res.string.boards_nsfw)
-    return AnnotatedString
-        .Builder()
-        .apply {
-            append(title)
-            append(" · $nsfw")
-        }.toAnnotatedString()
+private fun BoardMeta(row: BoardRow) {
+    val roles = LocalTextRoles.current
+    val scheme = LocalScheme.current
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+        verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+    ) {
+        BasicText(
+            text = row.board.title.isolateEmbeds(),
+            style = roles.meta.copy(color = scheme.muted).userText(),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (row.board.isNsfw) {
+            BasicText(
+                text = stringResource(Res.string.boards_nsfw),
+                style = roles.meta.copy(color = scheme.muted),
+                maxLines = 1,
+            )
+        }
+    }
 }
 
 @Composable
@@ -179,7 +186,7 @@ private fun BoardMark(code: String) {
         Modifier
             .size(OrbinMetrics.LEADING_ICON.dp)
             .clip(RoundedCornerShape(OrbinMetrics.THUMB_RADIUS.dp))
-            .background(scheme.raised),
+            .background(scheme.placeholder),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
