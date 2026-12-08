@@ -1,6 +1,11 @@
 package com.orbin.ui.search
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -10,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.DpRect
@@ -67,7 +73,7 @@ class SearchInteractionTest {
         val intents = mutableListOf<SearchIntent>()
         show(withHits()) { intents += it }
         composeRule.onNodeWithTag(SearchTags.FIELD).performTextInput("cat")
-        composeRule.onNodeWithTag(SearchTags.SUBMIT).performClick()
+        composeRule.onNodeWithTag(SearchTags.FIELD).performImeAction()
         composeRule.onNodeWithText("Saved searches").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.onAllNodesWithTag(SearchTags.RESULT)[0].performClick()
         assertEquals(
@@ -77,11 +83,37 @@ class SearchInteractionTest {
     }
 
     @Test
-    fun clearSendsClearQuery() {
+    fun imeSearchRunsAndClearEmptiesTheField() {
+        var query by mutableStateOf("example")
         val intents = mutableListOf<SearchIntent>()
-        show(ScreenState.Content(withHits().data.copy(query = "cat"))) { intents += it }
+        composeRule.setContent {
+            OrbinTheme {
+                SearchScreen(
+                    state = ScreenState.Content(SearchContent(query = query, phase = SearchResultsPhase.IDLE)),
+                    onIntent = { intent ->
+                        intents += intent
+                        when (intent) {
+                            is SearchIntent.QueryChanged -> query = intent.text
+                            SearchIntent.ClearQuery -> query = ""
+                            else -> Unit
+                        }
+                    },
+                )
+            }
+        }
+        composeRule.onNodeWithTag(SearchTags.FIELD).performImeAction()
+        assertTrue(intents.contains(SearchIntent.Submit))
         composeRule.onNodeWithTag(SearchTags.CLEAR).performClick()
-        assertEquals(SearchIntent.ClearQuery, intents.single())
+        composeRule.waitForIdle()
+        val text =
+            composeRule
+                .onNodeWithTag(SearchTags.FIELD)
+                .fetchSemanticsNode()
+                .config
+                .getOrNull(SemanticsProperties.EditableText)
+                ?.text
+        assertEquals("", text)
+        assertTrue(composeRule.onAllNodesWithTag(SearchTags.CLEAR).fetchSemanticsNodes().isEmpty())
     }
 
     @Test
