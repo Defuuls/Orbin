@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.orbin.core.model.AccentTheme
 import com.orbin.core.model.AppSettings
+import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.settings.SettingPlatform
 import com.orbin.presentation.settings.SettingRow
 import com.orbin.presentation.settings.SettingValue
@@ -24,6 +25,7 @@ import com.orbin.presentation.settings.SettingsSection
 import com.orbin.presentation.settings.SettingsSnapshot
 import com.orbin.presentation.settings.SiteRow
 import com.orbin.presentation.state.ScreenState
+import com.orbin.presentation.state.UiError
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
 import org.junit.Rule
@@ -62,13 +64,26 @@ class SettingsScreenshotTest {
 
     @Test fun disabledDark() = captureDisabled("disabled_dark")
 
+    @Test fun loadingDark() = captureState("loading_dark", ScreenState.Loading)
+
+    @Test fun emptyDark() = captureState("empty_dark", ScreenState.Empty(MessageKey.EMPTY_NO_SITES))
+
+    @Test fun errorDark() =
+        captureState(
+            "error_dark",
+            ScreenState.Failed(UiError(MessageKey.ERROR_OFFLINE_TITLE, MessageKey.ERROR_OFFLINE_DETAIL)),
+        )
+
+    @Test fun typedDark() =
+        capture("typed_dark", AppearancePreference.Dark, 1f, page = previewPage().copy(query = "example.org"))
+
     private fun capture(
         name: String,
         preference: AppearancePreference,
         textScale: Float,
         direction: LayoutDirection = LayoutDirection.Ltr,
+        page: SettingsPage = previewPage(),
     ) {
-        val page = previewPage()
         val blocks = page.rows.size + page.sites.size + page.removedHosts.size + SECTIONS
         val row = if (textScale > 1f) LARGE_ROW else ROW
         composeRule.setContent {
@@ -77,6 +92,21 @@ class SettingsScreenshotTest {
                     Box(Modifier.size(WIDTH.dp, (CHROME + blocks * row).dp)) {
                         SettingsScreen(ScreenState.Content(page), onIntent = {})
                     }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/settings_$name.png")
+    }
+
+    private fun captureState(
+        name: String,
+        state: ScreenState<SettingsPage>,
+    ) {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                Box(Modifier.width(WIDTH.dp)) {
+                    SettingsScreen(state, onIntent = {})
                 }
             }
         }

@@ -100,7 +100,6 @@ private fun SiteLine(
         Column(Modifier.weight(1f)) {
             OrbinUserText(
                 text = host.isolateLtr(),
-                modifier = Modifier.fillMaxWidth(),
                 style = roles.label,
                 color = scheme.text,
             )

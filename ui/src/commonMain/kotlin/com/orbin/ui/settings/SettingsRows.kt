@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldDecorator
@@ -26,6 +27,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -63,6 +66,14 @@ internal fun SettingsFieldText(
         }
     }
 }
+
+internal fun Modifier.settingsFieldChrome(fill: Color): Modifier =
+    this
+        .fillMaxWidth()
+        .heightIn(min = OrbinMetrics.ICON_BUTTON.dp)
+        .clip(RoundedCornerShape(OrbinMetrics.SHEET_RADIUS.dp))
+        .background(fill)
+        .padding(OrbinMetrics.SCREEN.dp)
 
 internal const val ROW_TAG = "settings-row"
 
@@ -242,12 +253,24 @@ internal fun DraftField(
             state = state,
             textStyle = roles.body.userText().copy(color = scheme.text),
             cursorBrush = SolidColor(scheme.text),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = OrbinMetrics.SETTINGS_SEARCH.dp)
-                    .padding(top = OrbinMetrics.EDGE.dp),
-            decorator = TextFieldDecorator { inner -> SettingsFieldText { inner() } },
+            modifier = Modifier.padding(top = OrbinMetrics.EDGE.dp).settingsFieldChrome(scheme.raised),
+            decorator =
+                TextFieldDecorator { inner ->
+                    SettingsFieldText(
+                        placeholder =
+                            if (state.text.isEmpty()) {
+                                {
+                                    BasicText(
+                                        label,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        style = roles.body.copy(color = scheme.muted),
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                    ) { inner() }
+                },
         )
     }
 }

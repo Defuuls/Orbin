@@ -247,6 +247,7 @@ sealed interface SettingValue {
     data class Choice(
         val selected: Int,
         val options: List<String>,
+        val appDefaultIndex: Int = -1,
     ) : SettingValue
 
     data class Text(

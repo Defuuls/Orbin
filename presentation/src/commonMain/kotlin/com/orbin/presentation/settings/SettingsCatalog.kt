@@ -90,6 +90,12 @@ private sealed interface Placed {
                     SettingValue.Choice(
                         selected = spec.selected(snapshot),
                         options = spec.options(snapshot),
+                        appDefaultIndex =
+                            if (spec.id == "playbackScope") {
+                                snapshot.playbackScopes.indexOfFirst { it.scope.isApp }
+                            } else {
+                                -1
+                            },
                     ),
             )
     }

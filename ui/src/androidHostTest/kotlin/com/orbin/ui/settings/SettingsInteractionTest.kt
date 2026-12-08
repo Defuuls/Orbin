@@ -112,11 +112,11 @@ class SettingsInteractionTest {
             OFF_SWITCH_COPY_ALPHA,
             composeRule.onNodeWithText("Black ground", useUnmergedTree = true).renderedAlpha(),
         )
-        assertEquals(1f, composeRule.onNodeWithText("Peek media", useUnmergedTree = true).renderedAlpha())
-        assertEquals(1f, composeRule.onNodeWithText("Hold a thumbnail", useUnmergedTree = true).renderedAlpha())
+        composeRule.onNodeWithText("Peek media", useUnmergedTree = true).assertNotDimmed()
+        composeRule.onNodeWithText("Hold a thumbnail", useUnmergedTree = true).assertNotDimmed()
         val switches = composeRule.onAllNodesWithTag(SettingsSwitchTags.SWITCH, useUnmergedTree = true)
-        assertEquals(1f, switches[0].renderedAlpha())
-        assertEquals(1f, switches[1].renderedAlpha())
+        switches[0].assertNotDimmed()
+        switches[1].assertNotDimmed()
     }
 
     @Test
@@ -212,7 +212,7 @@ private fun switchRow(
     value = SettingValue.Switch(on),
 )
 
-/** Opacity of the first graphics layer drawn over this node, or 1 when the row does not fade it. */
+/** Opacity of the first graphics layer drawn over this node. Fails when the node is not faded. */
 private fun androidx.compose.ui.test.SemanticsNodeInteraction.renderedAlpha(): Float {
     val node = fetchSemanticsNode()
     var layout: Any? = node.invokeNoArg { it.startsWith("getLayoutNode$") }
@@ -222,7 +222,12 @@ private fun androidx.compose.ui.test.SemanticsNodeInteraction.renderedAlpha(): F
         if (alpha != null) return alpha
         layout = layout.invokeNoArg { it.startsWith("getParent$") }
     }
-    return 1f
+    error("No graphics-layer alpha on this node")
+}
+
+private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertNotDimmed() {
+    val alpha = runCatching { renderedAlpha() }.getOrNull() ?: return
+    assertEquals(1f, alpha)
 }
 
 private fun Any.invokeNoArg(match: (String) -> Boolean): Any? =

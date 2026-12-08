@@ -2,16 +2,15 @@ package com.orbin.ui.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldDecorator
@@ -19,7 +18,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
@@ -43,14 +41,12 @@ import com.orbin.ui.chrome.backAction
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.ui_empty_body
 import com.orbin.ui.resources.ui_error_body
-import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.SkeletonState
 import com.orbin.ui.state.StateIcon
 import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
-import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
@@ -72,17 +68,20 @@ fun SettingsScreen(
         when (state) {
             ScreenState.Loading -> SkeletonState()
             is ScreenState.Empty ->
-                Column(Modifier.fillMaxWidth()) {
-                    StateIcon(
-                        OrbinIcons.Settings,
-                        Modifier.padding(
-                            start = OrbinMetrics.SECTION.dp,
-                            top = OrbinMetrics.SECTION.dp,
-                        ),
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(OrbinMetrics.SECTION.dp),
+                    verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+                ) {
+                    StateIcon(OrbinIcons.Settings)
+                    BasicText(
+                        settingsText(state.reason.toCopy()),
+                        style = LocalTextRoles.current.header.copy(color = scheme.text),
                     )
-                    EmptyState(
-                        title = settingsText(state.reason.toCopy()),
-                        body = stringResource(Res.string.ui_empty_body),
+                    BasicText(
+                        stringResource(Res.string.ui_empty_body),
+                        style = LocalTextRoles.current.body.copy(color = scheme.muted),
                     )
                 }
             is ScreenState.Failed ->
@@ -110,12 +109,7 @@ private fun SettingsBody(
             modifier =
                 Modifier
                     .padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp)
-                    .fillMaxWidth()
-                    .touchTarget()
-                    .heightIn(min = OrbinMetrics.SETTINGS_SEARCH.dp)
-                    .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
-                    .background(scheme.surface)
-                    .padding(horizontal = OrbinMetrics.INSET.dp, vertical = OrbinMetrics.TIGHT.dp),
+                    .settingsFieldChrome(scheme.raised),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val queryState = rememberSyncedField(page.query) { onIntent(SettingsIntent.Query(it)) }
@@ -190,7 +184,14 @@ private fun SettingsBody(
             val row = page.rows.firstOrNull { it.id == id }
             val choice = row?.value as? SettingValue.Choice
             if (row != null && choice != null) {
-                ChoiceDialog(settingsText(row.label), choice.options, choice.selected, onIntent, row.id)
+                ChoiceDialog(
+                    settingsText(row.label),
+                    choice.options,
+                    choice.selected,
+                    choice.appDefaultIndex,
+                    onIntent,
+                    row.id,
+                )
             }
         }
     }
@@ -210,6 +211,7 @@ private fun ChoiceDialog(
     title: String,
     options: List<String>,
     selected: Int,
+    appDefaultIndex: Int,
     onIntent: (SettingsIntent) -> Unit,
     id: String,
 ) {
@@ -223,7 +225,7 @@ private fun ChoiceDialog(
                 modifier = Modifier.padding(OrbinMetrics.TIGHT.dp),
             )
             options.forEachIndexed { index, option ->
-                val label = if (option == "App defaults") settingsText(SettingsCopy.PLAYBACK_SCOPE) else option
+                val label = if (index == appDefaultIndex) settingsText(SettingsCopy.PLAYBACK_SCOPE) else option
                 OrbinSheetRow(
                     label = label,
                     selected = index == selected,
