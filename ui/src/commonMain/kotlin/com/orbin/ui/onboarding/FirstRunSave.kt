@@ -68,10 +68,7 @@ internal fun SaveFailureRow(
         Box(
             Modifier
                 .testTag(FirstRunTags.SAVE_RETRY)
-                .sizeIn(
-                    minWidth = OrbinMetrics.TOUCH_ANDROID.dp,
-                    minHeight = OrbinMetrics.TOUCH_ANDROID.dp,
-                )
+                .sizeIn(minWidth = OrbinMetrics.TOUCH_ANDROID.dp, minHeight = OrbinMetrics.TOUCH_ANDROID.dp)
                 .clickable(role = Role.Button, onClick = onRetry),
             contentAlignment = Alignment.Center,
         ) {
