@@ -19,11 +19,13 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -175,7 +177,7 @@ private fun BoardMeta(row: BoardRow) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
         ) {
             BoardTitle(row, Modifier.weight(1f))
             BasicText(
@@ -196,11 +198,12 @@ private fun BoardTitle(
 ) {
     val roles = LocalTextRoles.current
     val scheme = LocalScheme.current
+    val fontScale = LocalDensity.current.fontScale
     BasicText(
         text = row.board.title.isolateEmbeds(),
         modifier = modifier,
         style = roles.meta.copy(color = scheme.muted).userText(),
-        maxLines = 1,
+        maxLines = if (fontScale >= TITLE_WRAP_FROM) 2 else 1,
         overflow = TextOverflow.Ellipsis,
     )
 }
@@ -208,12 +211,12 @@ private fun BoardTitle(
 @Composable
 internal fun BoardCodeTile(code: String) {
     val scheme = LocalScheme.current
-    val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     Box(
         Modifier
             .size(OrbinMetrics.LEADING_ICON.dp)
             .clip(RoundedCornerShape(OrbinMetrics.THUMB_RADIUS.dp))
-            .background(scheme.placeholder),
+            .background(scheme.placeholder)
+            .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
@@ -223,7 +226,7 @@ internal fun BoardCodeTile(code: String) {
             style =
                 TextStyle(
                     color = scheme.accentText,
-                    fontSize = (AVATAR_SP / scale).sp,
+                    fontSize = with(LocalDensity.current) { AVATAR_DP.dp.toSp() },
                     textAlign = TextAlign.Center,
                 ),
         )
@@ -237,8 +240,14 @@ private fun FollowButton(
     onClick: () -> Unit,
 ) {
     val scheme = LocalScheme.current
-    val label = stringResource(if (followed) Res.string.boards_following else Res.string.boards_follow)
+    val follow = stringResource(Res.string.boards_follow)
+    val following = stringResource(Res.string.boards_following)
+    val label = if (followed) following else follow
     val shape = RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp)
+    val style =
+        LocalTextRoles.current.label.copy(
+            color = if (followed) scheme.accent.onFill else scheme.text,
+        )
     Box(
         Modifier.touchTarget().testTag(tag).semantics { contentDescription = label }.clickable(
             role = Role.Button,
@@ -261,18 +270,25 @@ private fun FollowButton(
                 ).padding(horizontal = OrbinMetrics.INSET.dp),
             contentAlignment = Alignment.Center,
         ) {
-            BasicText(
-                text = label,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                style =
-                    LocalTextRoles.current.label.copy(
-                        color = if (followed) scheme.accent.onFill else scheme.text,
-                    ),
-            )
+            FollowLabel(follow, shown = !followed, style = style)
+            FollowLabel(following, shown = followed, style = style)
         }
     }
+}
+
+@Composable
+private fun FollowLabel(
+    text: String,
+    shown: Boolean,
+    style: TextStyle,
+) {
+    BasicText(
+        text = text,
+        modifier = if (shown) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
+        maxLines = 1,
+        softWrap = false,
+        style = style,
+    )
 }
 
 @Composable
@@ -298,4 +314,5 @@ private fun BoardAction(
 }
 
 private const val AVATAR_LETTERS = 3
-private const val AVATAR_SP = 10f
+private const val AVATAR_DP = 10
+private const val TITLE_WRAP_FROM = 1.3f

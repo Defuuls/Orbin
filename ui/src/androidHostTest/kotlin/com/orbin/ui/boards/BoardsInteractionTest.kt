@@ -1,12 +1,16 @@
 package com.orbin.ui.boards
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import com.orbin.core.model.Board
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
@@ -63,6 +67,38 @@ class BoardsInteractionTest {
         }
         composeRule.onNodeWithContentDescription("Follow").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Following").assertIsDisplayed()
+        assertEquals(1, composeRule.onAllNodesWithText("Follow").fetchSemanticsNodes().size)
+        assertEquals(1, composeRule.onAllNodesWithText("Following").fetchSemanticsNodes().size)
+        val follow = composeRule.onNodeWithContentDescription("Follow").getUnclippedBoundsInRoot()
+        val following = composeRule.onNodeWithContentDescription("Following").getUnclippedBoundsInRoot()
+        assertEquals(following.right.value - following.left.value, follow.right.value - follow.left.value, 0.5f)
+    }
+
+    @Test
+    fun boardTitleStaysOneLineBelowLargeText() {
+        showTitle(LONG_TITLE, scale = 1.2f)
+        assertEquals(1, lineCount(LONG_TITLE))
+    }
+
+    @Test
+    fun boardTitleUsesTwoLinesFromLargeTextAndKeepsTheCodeOnOne() {
+        showTitle(LONG_TITLE, scale = 1.3f, nsfw = true)
+        assertEquals(2, lineCount(LONG_TITLE))
+        assertEquals(1, lineCount("/g/"))
+        val title = composeRule.onNodeWithText(LONG_TITLE, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val nsfw = composeRule.onNodeWithText("NSFW", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(title.top.value, nsfw.top.value, 0.5f)
+    }
+
+    @Test
+    fun codeTileInitialsAreDecorative() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                BoardsContent(ScreenState.Content(sample()), onIntent = {})
+            }
+        }
+        assertEquals(0, composeRule.onAllNodesWithText("g").fetchSemanticsNodes().size)
+        composeRule.onNodeWithContentDescription("Open /g/, Technology, 4chan", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -109,6 +145,52 @@ class BoardsInteractionTest {
     }
 }
 
+private fun BoardsInteractionTest.showTitle(
+    title: String,
+    scale: Float,
+    nsfw: Boolean = false,
+) {
+    composeRule.setContent {
+        OrbinTheme(preference = AppearancePreference.Dark, textScale = scale) {
+            BoardsContent(
+                ScreenState.Content(
+                    BoardsData(
+                        query = "",
+                        sections =
+                            listOf(
+                                BoardSection(
+                                    BoardSectionKind.Site,
+                                    "4chan",
+                                    listOf(
+                                        BoardRow(
+                                            providerId = ProviderId("fourchan"),
+                                            siteName = "4chan",
+                                            baseUrl = "https://boards.4chan.org",
+                                            board = Board(BoardId("g"), title, isNsfw = nsfw),
+                                            favorite = false,
+                                            followed = false,
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        noMatch = false,
+                        request = null,
+                    ),
+                ),
+                onIntent = {},
+            )
+        }
+    }
+}
+
+private fun BoardsInteractionTest.lineCount(label: String): Int {
+    val layouts = mutableListOf<TextLayoutResult>()
+    composeRule
+        .onNodeWithText(label, useUnmergedTree = true)
+        .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    return layouts.single().lineCount
+}
+
 private fun BoardsInteractionTest.assertIconLinesUpWith(title: String) {
     val icon = composeRule.onNodeWithTag(StateTags.ICON, useUnmergedTree = true).getUnclippedBoundsInRoot()
     val label = composeRule.onNodeWithText(title).getUnclippedBoundsInRoot()
@@ -152,3 +234,5 @@ private fun sample(followed: Boolean = false) =
         noMatch = false,
         request = null,
     )
+
+private const val LONG_TITLE = "Favorites example title that wraps onto a second line"
