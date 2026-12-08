@@ -35,6 +35,7 @@ import com.orbin.presentation.settings.SettingRow
 import com.orbin.presentation.settings.SettingValue
 import com.orbin.presentation.settings.SettingsCopy
 import com.orbin.presentation.settings.SettingsIntent
+import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
@@ -216,7 +217,7 @@ internal fun DraftField(
         BasicText(label, style = roles.label.copy(color = scheme.text))
         BasicTextField(
             state = state,
-            textStyle = roles.body.copy(color = scheme.text),
+            textStyle = roles.body.userText().copy(color = scheme.text),
             cursorBrush = SolidColor(scheme.text),
             modifier =
                 Modifier

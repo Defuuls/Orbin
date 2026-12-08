@@ -8,8 +8,8 @@ import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.ProviderId
 import com.orbin.domain.sites.SiteListModel
 import com.orbin.domain.sites.keptThreadKeys
-import com.orbin.presentation.ScreenFlags
 import com.orbin.presentation.ScreenViewModel
+import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.state.PartialFailure
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.toUiError

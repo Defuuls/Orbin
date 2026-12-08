@@ -26,6 +26,9 @@ import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.ui_new
 import com.orbin.ui.resources.ui_new_reply
 import com.orbin.ui.resources.ui_op
+import com.orbin.ui.text.OrbinUserText
+import com.orbin.ui.text.isolateLtr
+import com.orbin.ui.text.withIsolatedMachineRuns
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.TextRoles
@@ -83,7 +86,7 @@ fun ReplyRow(
                 verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp)) {
-                    BasicText(text = reply.author, style = roles.label.copy(color = scheme.text))
+                    OrbinUserText(text = reply.author, style = roles.label, color = scheme.text)
                     if (reply.originalPoster) {
                         BasicText(text = op, style = marker(roles, OrbinMetrics.opLabel, scheme.live))
                     }
@@ -97,9 +100,13 @@ fun ReplyRow(
                             style = marker(roles, OrbinMetrics.newLabel, scheme.live),
                         )
                     }
-                    BasicText(text = reply.time, style = roles.figures.copy(color = scheme.muted))
+                    BasicText(text = reply.time.isolateLtr(), style = roles.figures.copy(color = scheme.muted))
                 }
-                BasicText(text = reply.body, style = roles.body.copy(color = scheme.text))
+                OrbinUserText(
+                    text = reply.body.withIsolatedMachineRuns(),
+                    style = roles.body,
+                    color = scheme.text,
+                )
             }
         }
         Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(scheme.hairline))

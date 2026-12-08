@@ -4,7 +4,7 @@ import com.orbin.core.model.AccentTheme
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.ReaderFont
 import com.orbin.core.model.ReaderFonts
-import com.orbin.presentation.ScreenFlags
+import com.orbin.presentation.flags.ScreenFlags
 
 /** A saved look, as text the reader can share. One line per field, with a fixed header. */
 internal object ThemeText {

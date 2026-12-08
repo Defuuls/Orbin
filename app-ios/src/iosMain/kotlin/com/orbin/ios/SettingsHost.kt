@@ -3,7 +3,7 @@ package com.orbin.ios
 import com.orbin.core.model.DownloadMediaContext
 import com.orbin.core.model.DownloadRecord
 import com.orbin.domain.repository.DownloadRepository
-import com.orbin.presentation.ScreenFlags
+import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.settings.BackupImportCounts
 import com.orbin.presentation.settings.DeviceSyncState
 import com.orbin.presentation.settings.SettingPlatform

@@ -66,6 +66,7 @@ fun EmptyState(
     title: String,
     body: String,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
@@ -74,6 +75,7 @@ fun EmptyState(
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
     ) {
+        if (icon != null) StateIcon(icon)
         BasicText(text = title, style = roles.header.copy(color = scheme.text))
         BasicText(text = body, style = roles.body.copy(color = scheme.muted))
     }

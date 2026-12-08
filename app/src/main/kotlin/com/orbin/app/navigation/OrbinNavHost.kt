@@ -493,7 +493,7 @@ fun OrbinNavHost(
         }
 
         composable<Route.Settings> {
-            if (com.orbin.presentation.ScreenFlags.SETTINGS) {
+            if (com.orbin.presentation.flags.ScreenFlags.SETTINGS) {
                 val graph = settingsGraph()
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) {

@@ -2,7 +2,6 @@ package com.orbin.ui.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,12 +36,23 @@ import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.SettingsPage
 import com.orbin.presentation.settings.SettingsSection
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.chrome.OrbinIcons
+import com.orbin.ui.chrome.OrbinSheet
+import com.orbin.ui.chrome.OrbinSheetRow
+import com.orbin.ui.chrome.OrbinTopBar
+import com.orbin.ui.chrome.backAction
+import com.orbin.ui.resources.Res
+import com.orbin.ui.resources.ui_empty_body
+import com.orbin.ui.resources.ui_error_body
+import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.SkeletonState
+import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
+import org.jetbrains.compose.resources.stringResource
 
 const val SETTINGS_SCREEN = "settings-screen"
 
@@ -55,19 +65,25 @@ fun SettingsScreen(
 ) {
     val scheme = LocalScheme.current
     Column(modifier.fillMaxSize().background(scheme.ground).testTag(SETTINGS_SCREEN)) {
-        SettingsTopBar(
+        OrbinTopBar(
             title = settingsText(SettingsCopy.TITLE),
-            back = onBack?.let { settingsBackAction(it) },
+            back = onBack?.let { backAction(it) },
         )
         when (state) {
             ScreenState.Loading -> SkeletonState()
             is ScreenState.Empty ->
-                ErrorState(
-                    settingsText(state.reason.toCopy()),
-                    onRetry = { onIntent(SettingsIntent.Retry) },
+                EmptyState(
+                    title = settingsText(state.reason.toCopy()),
+                    body = stringResource(Res.string.ui_empty_body),
+                    icon = OrbinIcons.Settings,
                 )
             is ScreenState.Failed ->
-                ErrorState(settingsText(state.error.detail.toCopy()), onRetry = { onIntent(SettingsIntent.Retry) })
+                ErrorState(
+                    title = settingsText(state.error.detail.toCopy()),
+                    body = stringResource(Res.string.ui_error_body),
+                    onRetry = { onIntent(SettingsIntent.Retry) },
+                    icon = OrbinIcons.NoConnection,
+                )
             is ScreenState.Content -> SettingsBody(state.data, onIntent)
         }
     }
@@ -96,14 +112,14 @@ private fun SettingsBody(
         ) {
             val queryState = rememberSyncedField(page.query) { onIntent(SettingsIntent.Query(it)) }
             Image(
-                imageVector = SettingsIcons.Search,
+                imageVector = OrbinIcons.Search,
                 contentDescription = null,
                 modifier = Modifier.size(OrbinMetrics.ICON_SMALL.dp),
                 colorFilter = ColorFilter.tint(scheme.muted),
             )
             BasicTextField(
                 state = queryState,
-                textStyle = roles.body.copy(color = scheme.text),
+                textStyle = roles.body.userText().copy(color = scheme.text),
                 lineLimits = TextFieldLineLimits.SingleLine,
                 cursorBrush = SolidColor(scheme.text),
                 modifier =
@@ -188,12 +204,7 @@ private fun ChoiceDialog(
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     Dialog(onDismissRequest = { onIntent(SettingsIntent.CloseChoice) }) {
-        Column(
-            Modifier
-                .clip(RoundedCornerShape(OrbinMetrics.SHEET_RADIUS.dp))
-                .background(scheme.raised)
-                .padding(OrbinMetrics.TIGHT.dp),
-        ) {
+        OrbinSheet(onDismiss = { onIntent(SettingsIntent.CloseChoice) }) {
             BasicText(
                 title,
                 style = roles.header.copy(color = scheme.text),
@@ -201,15 +212,10 @@ private fun ChoiceDialog(
             )
             options.forEachIndexed { index, option ->
                 val label = if (option == "App defaults") settingsText(SettingsCopy.PLAYBACK_SCOPE) else option
-                BasicText(
-                    text = label,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = OrbinMetrics.TOUCH_ANDROID.dp)
-                            .clickable { onIntent(SettingsIntent.Choose(id, index)) }
-                            .padding(OrbinMetrics.TIGHT.dp),
-                    style = roles.label.copy(color = if (index == selected) scheme.accentText else scheme.text),
+                OrbinSheetRow(
+                    label = label,
+                    selected = index == selected,
+                    onClick = { onIntent(SettingsIntent.Choose(id, index)) },
                 )
             }
         }

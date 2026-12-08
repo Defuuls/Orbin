@@ -4,9 +4,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.orbin.core.model.AccentTheme
@@ -39,6 +42,8 @@ class SettingsScreenshotTest {
 
     @Test fun dark() = capture("dark", AppearancePreference.Dark, 1f)
 
+    @Test fun darkRtl() = capture("dark_rtl", AppearancePreference.Dark, 1f, LayoutDirection.Rtl)
+
     @Test fun amoled() = capture("amoled", AppearancePreference.Amoled, 1f)
 
     @Test fun light() = capture("light", AppearancePreference.Light, 1f)
@@ -61,14 +66,17 @@ class SettingsScreenshotTest {
         name: String,
         preference: AppearancePreference,
         textScale: Float,
+        direction: LayoutDirection = LayoutDirection.Ltr,
     ) {
         val page = previewPage()
         val blocks = page.rows.size + page.sites.size + page.removedHosts.size + SECTIONS
         val row = if (textScale > 1f) LARGE_ROW else ROW
         composeRule.setContent {
-            OrbinTheme(preference = preference, textScale = textScale) {
-                Box(Modifier.size(WIDTH.dp, (CHROME + blocks * row).dp)) {
-                    SettingsScreen(ScreenState.Content(page), onIntent = {})
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                OrbinTheme(preference = preference, textScale = textScale) {
+                    Box(Modifier.size(WIDTH.dp, (CHROME + blocks * row).dp)) {
+                        SettingsScreen(ScreenState.Content(page), onIntent = {})
+                    }
                 }
             }
         }

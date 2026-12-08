@@ -12,7 +12,7 @@ import com.orbin.core.model.UpdateStatus
 import com.orbin.domain.repository.InMemoryThreadMemoryRepository
 import com.orbin.domain.sites.AddSiteUseCase
 import com.orbin.presentation.FakeSiteRegistry
-import com.orbin.presentation.ScreenFlags
+import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.runOnMain
 import com.orbin.presentation.state.ScreenState
 import com.orbin.provider.api.EngineKind

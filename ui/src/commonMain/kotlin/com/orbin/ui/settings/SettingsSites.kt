@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.dp
 import com.orbin.presentation.settings.SettingsCopy
 import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.SettingsPage
+import com.orbin.ui.text.OrbinUserText
+import com.orbin.ui.text.isolateLtr
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.touchTarget
@@ -96,7 +98,7 @@ private fun SiteLine(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            BasicText(host, style = roles.label.copy(color = scheme.text))
+            OrbinUserText(text = host.isolateLtr(), style = roles.label, color = scheme.text)
             if (!readable) {
                 BasicText(settingsText(SettingsCopy.UNREADABLE), style = roles.meta.copy(color = scheme.muted))
             }

@@ -122,7 +122,7 @@ internal fun AppContent(
             .toLong() and 0xFFFFFFFFL
     val hostAccent =
         settingsHostAccent(
-            redesign = com.orbin.presentation.ScreenFlags.SETTINGS,
+            redesign = com.orbin.presentation.flags.ScreenFlags.SETTINGS,
             syncDynamicColor = settings.syncDynamicColor,
             accentName = settings.accentTheme.name,
             customColorArgb = settings.customColorArgb,

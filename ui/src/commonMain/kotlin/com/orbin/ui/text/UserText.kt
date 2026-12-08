@@ -46,6 +46,13 @@ fun OrbinUserText(
 private const val LTR_ISOLATE = "\u2066"
 private const val POP_ISOLATE = "\u2069"
 
+private val MACHINE_RUN = Regex("""https?://\S+|>>\d+""")
+
+/**
+ * Leaves the surrounding sentence in its own direction and isolates each URL and >>N run.
+ */
+fun String.withIsolatedMachineRuns(): String = MACHINE_RUN.replace(this) { match -> match.value.isolateLtr() }
+
 /** Wrap [this] so it reads left to right inside a Hebrew or Arabic paragraph. */
 fun String.isolateLtr(): String = LTR_ISOLATE + this + POP_ISOLATE
 

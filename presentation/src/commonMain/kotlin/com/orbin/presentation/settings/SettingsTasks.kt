@@ -4,7 +4,7 @@ import com.orbin.core.common.result.OrbinResult
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.UpdateStatus
 import com.orbin.domain.repository.SettingsRepository
-import com.orbin.presentation.ScreenFlags
+import com.orbin.presentation.flags.ScreenFlags
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
