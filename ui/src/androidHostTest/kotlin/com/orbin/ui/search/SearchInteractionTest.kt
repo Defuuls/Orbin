@@ -213,8 +213,8 @@ class SearchInteractionTest {
                 )
             }
         }
-        val filesNode = composeRule.onNodeWithText("30 files", useUnmergedTree = true)
-        val freshNode = composeRule.onNodeWithText("+4\u00A0new", useUnmergedTree = true)
+        val filesNode = composeRule.onNodeWithText("\u206630 files\u2069", useUnmergedTree = true)
+        val freshNode = composeRule.onNodeWithText("\u2066+4\u00A0new\u2069", useUnmergedTree = true)
         val boardNode = composeRule.onNodeWithText("/wsg/", useUnmergedTree = true)
         listOf(filesNode, freshNode, boardNode).forEach { node ->
             val visible = node.getBoundsInRoot()
