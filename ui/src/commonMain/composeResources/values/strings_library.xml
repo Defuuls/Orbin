@@ -32,10 +32,10 @@
     <string name="library_empty_history_body">Threads you open show up here.</string>
     <string name="library_empty_downloads_title">No downloads</string>
     <string name="library_empty_downloads_body">Media you download shows up here.</string>
-    <string name="library_error_title">Couldn\'t load Library</string>
+    <string name="library_error_title">Couldn't load Library</string>
     <string name="library_error_body">Something went wrong reading your Library.</string>
     <string name="library_clear_title">Clear history?</string>
-    <string name="library_clear_body">This removes every thread from History. It can\'t be undone.</string>
+    <string name="library_clear_body">This removes every thread from History. It can't be undone.</string>
     <string name="library_cancel">Cancel</string>
     <plurals name="library_new_replies">
         <item quantity="one">%1$d new reply</item>

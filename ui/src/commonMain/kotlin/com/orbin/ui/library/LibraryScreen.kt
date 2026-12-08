@@ -42,6 +42,7 @@ import com.orbin.ui.resources.library_refresh
 import com.orbin.ui.resources.library_remove_deleted
 import com.orbin.ui.resources.library_title
 import com.orbin.ui.resources.library_transfers
+import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.SkeletonState
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
@@ -161,7 +162,7 @@ private fun LibraryBody(
     when (state) {
         ScreenState.Loading -> SkeletonState()
         is ScreenState.Failed -> LibraryError(onRetry = { onIntent(LibraryIntent.Refresh) })
-        is ScreenState.Empty -> LibraryEmpty(tab)
+        is ScreenState.Empty -> LibraryTabEmpty(tab)
         is ScreenState.Content ->
             if (!state.data.ready) {
                 SkeletonState()
@@ -182,7 +183,7 @@ private fun LibraryLists(
     }
     val empty = page.threads.isEmpty() && page.transfers.isEmpty() && page.files.isEmpty()
     if (empty) {
-        LibraryEmpty(page.tab)
+        LibraryTabEmpty(page.tab)
         return
     }
     val markRead = page.tab == LibraryTab.WATCHED || page.tab == LibraryTab.SAVED
@@ -222,10 +223,19 @@ private fun LibraryLists(
 }
 
 @Composable
+private fun LibraryTabEmpty(tab: LibraryTab) {
+    val (title, body) = emptyCopy(tab)
+    EmptyState(title = title, body = body, icon = OrbinIcons.Library)
+}
+
+@Composable
 private fun SectionLabel(text: String) {
     BasicText(
         text = text,
-        modifier = Modifier.padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
         style =
             LocalTextRoles.current.meta.copy(
                 color = LocalScheme.current.muted,

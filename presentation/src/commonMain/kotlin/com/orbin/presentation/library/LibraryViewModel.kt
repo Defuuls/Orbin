@@ -59,7 +59,7 @@ class LibraryViewModel(
 ) : ScreenViewModel<LibraryPage, LibraryIntent>(sites) {
     private val chrome =
         MutableStateFlow(
-            LibraryChrome(tab = initialTab),
+            LibrarySelection(tab = initialTab),
         )
     private val events = MutableSharedFlow<LibraryEffect>(extraBufferCapacity = EFFECT_BUFFER)
     val effects: SharedFlow<LibraryEffect> = events.asSharedFlow()
@@ -258,7 +258,7 @@ class LibraryViewModel(
     }
 }
 
-private data class LibraryChrome(
+private data class LibrarySelection(
     val tab: LibraryTab,
     val pendingClear: Boolean = false,
     val revealedFileIds: Set<String> = emptySet(),
@@ -286,7 +286,7 @@ private fun emptyLists(): LibraryLists =
         showSavedFiles = true,
     )
 
-private fun LibraryChrome.toPage(
+private fun LibrarySelection.toPage(
     lists: LibraryLists,
     refreshing: Boolean,
     ready: Boolean,

@@ -523,7 +523,7 @@ struct NativeRootView: View {
 
     private struct LibraryComposeHost: UIViewControllerRepresentable {
         let section: String
-        let onOpenThread: (String, String, Int64, String) -> Void
+        let onOpenThread: (String, String, KotlinLong, String) -> Void
 
         func makeUIViewController(context: Context) -> UIViewController {
             LibraryHostKt.makeLibraryController(
@@ -548,14 +548,15 @@ struct NativeRootView: View {
     /// The shared Library screen. Shown only while the per-destination flag is on.
     private func sharedLibrary(selectedThreadId: Binding<String?>?) -> some View {
         LibraryComposeHost(section: librarySection.rawValue) { provider, board, thread, title in
+            let threadId = thread.int64Value
             if let selected = selectedThreadId {
-                selected.wrappedValue = "\(provider)/\(board)/\(thread)"
+                selected.wrappedValue = "\(provider)/\(board)/\(threadId)"
             }
             openedLibraryThread = NativeFeedPost(
-                id: "\(provider)/\(board)/\(thread)",
+                id: "\(provider)/\(board)/\(threadId)",
                 providerId: provider,
                 boardCode: board,
-                threadId: thread,
+                threadId: threadId,
                 siteLabel: "",
                 title: title,
                 excerpt: "",

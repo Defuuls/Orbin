@@ -89,6 +89,22 @@ class LibraryScreenshotTest {
             state = content(downloadsPage()),
         )
 
+    @Test fun downloadsRtlDark() =
+        capture(
+            "downloads_rtl_dark",
+            AppearancePreference.Dark,
+            rtl = true,
+            state = content(downloadsPage()),
+        )
+
+    @Test fun downloadsLarge() =
+        capture(
+            "downloads_dark_large",
+            AppearancePreference.Dark,
+            textScale = LARGE,
+            state = content(downloadsPage()),
+        )
+
     @Test fun emptyWatchedDark() =
         capture("empty_watched_dark", AppearancePreference.Dark, state = content(emptyPage(LibraryTab.WATCHED)))
 

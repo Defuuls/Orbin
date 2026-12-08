@@ -39,6 +39,7 @@ import com.orbin.presentation.library.LibraryThreadRow
 import com.orbin.presentation.library.LibraryTransferRow
 import com.orbin.presentation.library.LibraryTransferStatus
 import com.orbin.presentation.state.ScreenState
+import com.orbin.presentation.state.UiError
 import com.orbin.ui.chrome.ChromeTags
 import com.orbin.ui.media.MediaTags
 import com.orbin.ui.theme.OrbinTheme
@@ -264,18 +265,47 @@ class LibraryInteractionTest {
         assertUserText("דיון")
         assertUserText("مثال")
         assertUserText("דנה")
-        val hebrew = textOf("דיון")
-        assertTrue(hebrew.contains("\u2066https://example.com/a\u2069"))
-        assertTrue(hebrew.contains("\u2066>>42\u2069"))
-        assertTrue(!hebrew.startsWith("\u2066"))
+        assertEquals(
+            "דיון \u2066https://example.com/a\u2069 \u2066>>42\u2069",
+            textOf("דיון"),
+        )
+        assertUserText("Foo_(bar)")
+        val transferColumn = columns[3].getUnclippedBoundsInRoot()
+        val transfer =
+            composeRule.onNodeWithText("Foo_(bar)", substring = true, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(transferColumn.left, transfer.left)
+        assertEquals(
+            "See \u2066https://example.com/Foo_(bar)\u2069.",
+            textOf("Foo_(bar)"),
+        )
+        assertUserText("clip.jpg")
+        val fileColumn = columns[4].getUnclippedBoundsInRoot()
+        val file = composeRule.onNodeWithText("clip.jpg", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(fileColumn.left, file.left)
         val times = composeRule.onAllNodesWithTag(LibraryTags.TIME, useUnmergedTree = true)
         assertTrue(times.fetchSemanticsNodes().isNotEmpty())
         times.fetchSemanticsNodes().forEach { node ->
             val text = node.config[SemanticsProperties.Text].joinToString { it.text }
-            assertTrue(text.contains("\u20662023-11-14 17:13\u2069"))
+            assertEquals("\u20662023-11-14 17:13\u2069", text)
         }
         val tab = layoutOf("Watched").layoutInput.style
         assertTrue(tab.textDirection != TextDirection.Content)
+    }
+
+    @Test
+    fun errorAndSheetCopyHaveNoBackslash() {
+        showState(ScreenState.Failed(UiError(MessageKey.ERROR_UNKNOWN_TITLE, MessageKey.ERROR_UNKNOWN_DETAIL))) {}
+        val error = textOf("Couldn't load Library")
+        assertEquals("Couldn't load Library", error)
+        assertTrue(!error.contains('\\'))
+    }
+
+    @Test
+    fun clearCopyHasNoBackslash() {
+        show(watchedPage().copy(pendingClear = true)) {}
+        val body = textOf("This removes every thread from History.")
+        assertEquals("This removes every thread from History. It can't be undone.", body)
+        assertTrue(!body.contains('\\'))
     }
 
     @Test
@@ -350,6 +380,30 @@ private fun bidiPage(): LibraryPage =
                 thread(id = "site/g/3", title = "Sunset on the roof", site = "Example", unread = 0),
                 thread(id = "site/a/8", title = "غروب على السطح", site = "مثال", unread = 0),
                 thread(id = "site/h/9", title = "דיון https://example.com/a >>42", site = "דנה", unread = 1),
+            ),
+        transfers =
+            listOf(
+                LibraryTransferRow(
+                    id = 7,
+                    fileName = "See https://example.com/Foo_(bar).",
+                    status = LibraryTransferStatus.FAILED,
+                    progress = null,
+                    timeMillis = TIME,
+                ),
+            ),
+        files =
+            listOf(
+                LibraryFileRow(
+                    id = "clip",
+                    fileName = "clip.jpg",
+                    boardId = "g",
+                    timeMillis = TIME,
+                    covered = false,
+                    width = 4,
+                    height = 3,
+                    kind = LibraryMediaKind.STILL,
+                    imageKey = null,
+                ),
             ),
     )
 

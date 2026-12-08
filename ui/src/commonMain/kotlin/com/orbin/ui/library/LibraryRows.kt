@@ -62,16 +62,51 @@ import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-private fun userParagraph(value: String): AnnotatedString =
+internal fun userParagraph(value: String): AnnotatedString =
     buildAnnotatedString {
         var cursor = 0
         EMBEDDED_LTR.findAll(value).forEach { match ->
+            val raw = match.value
+            val kept = raw.withoutTrailingPunctuation()
             append(value.substring(cursor, match.range.first))
-            appendLtrIsolated(match.value)
+            if (kept.isNotEmpty()) appendLtrIsolated(kept)
+            append(raw.substring(kept.length))
             cursor = match.range.last + 1
         }
         append(value.substring(cursor))
     }
+
+private fun String.withoutTrailingPunctuation(): String {
+    var end = length
+    while (end > 0 && this[end - 1] in TRAILING_PUNCTUATION) {
+        val keepCloser = this[end - 1] in CLOSERS && substring(0, end).bracketsBalanced()
+        if (keepCloser) break
+        end--
+    }
+    return substring(0, end)
+}
+
+private fun String.bracketsBalanced(): Boolean {
+    var round = 0
+    var square = 0
+    var curly = 0
+    var doubleQuote = 0
+    var singleQuote = 0
+    for (ch in this) {
+        when (ch) {
+            '(' -> round++
+            ')' -> round--
+            '[' -> square++
+            ']' -> square--
+            '{' -> curly++
+            '}' -> curly--
+            '"' -> doubleQuote++
+            '\'' -> singleQuote++
+        }
+        if (round < 0 || square < 0 || curly < 0) return false
+    }
+    return round == 0 && square == 0 && curly == 0 && doubleQuote % 2 == 0 && singleQuote % 2 == 0
+}
 
 @Composable
 internal fun LibraryThreadRow(
@@ -120,13 +155,17 @@ internal fun LibraryThreadRow(
                     }
             },
     ) {
-        Column(
+        Row(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
-            verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.INSET.dp),
         ) {
-            Column(Modifier.fillMaxWidth().testTag(LibraryTags.TITLE_COLUMN)) {
+            Column(
+                Modifier.weight(1f).testTag(LibraryTags.TITLE_COLUMN),
+                verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
+            ) {
                 OrbinUserText(
                     text = userParagraph(row.title),
                     modifier = Modifier.fillMaxWidth(),
@@ -135,14 +174,12 @@ internal fun LibraryThreadRow(
                 )
                 LibraryMeta(row = row, modifier = Modifier.fillMaxWidth())
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                OrbinIconButton(
-                    icon = OrbinIcons.Clear,
-                    label = remove,
-                    onClick = onRemove,
-                    tint = scheme.muted,
-                )
-            }
+            OrbinIconButton(
+                icon = OrbinIcons.Clear,
+                label = remove,
+                onClick = onRemove,
+                tint = scheme.muted,
+            )
         }
         Hairline()
     }
@@ -166,7 +203,10 @@ internal fun LibraryTransferRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.INSET.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
+        Column(
+            Modifier.weight(1f).testTag(LibraryTags.TITLE_COLUMN),
+            verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
+        ) {
             OrbinUserText(
                 text = userParagraph(row.fileName),
                 modifier = Modifier.fillMaxWidth(),
@@ -180,7 +220,13 @@ internal fun LibraryTransferRow(
             )
         }
         if (row.status == LibraryTransferStatus.FAILED) {
-            LibraryTextButton(label = retry, onClick = onRetry, tag = LibraryTags.retry(row.id))
+            OrbinIconButton(
+                icon = OrbinIcons.Refresh,
+                label = retry,
+                onClick = onRetry,
+                modifier = Modifier.testTag(LibraryTags.retry(row.id)),
+                tint = scheme.text,
+            )
         }
     }
 }
@@ -239,7 +285,10 @@ internal fun LibraryFileRow(
             modifier = Modifier.size(OrbinMetrics.LIST_THUMB_SIZE.dp),
             cornerRadius = OrbinMetrics.LIST_THUMB_RADIUS.dp,
         )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
+        Column(
+            Modifier.weight(1f).testTag(LibraryTags.TITLE_COLUMN),
+            verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
+        ) {
             OrbinUserText(
                 text = userParagraph(row.fileName),
                 modifier = Modifier.fillMaxWidth(),
@@ -307,27 +356,6 @@ internal fun LibraryMeta(
 }
 
 @Composable
-internal fun LibraryTextButton(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    tag: String? = null,
-) {
-    val scheme = LocalScheme.current
-    Box(
-        modifier
-            .then(if (tag != null) Modifier.testTag(tag) else Modifier)
-            .touchTarget()
-            .heightIn(min = OrbinMetrics.BUTTON_OUTLINED.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = OrbinMetrics.INSET.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(text = label, style = LocalTextRoles.current.label.copy(color = scheme.text))
-    }
-}
-
-@Composable
 private fun Hairline() {
     Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(LocalScheme.current.hairline))
 }
@@ -377,4 +405,6 @@ private fun LibraryMediaKind.toMediaKind(): MediaKind =
     }
 
 private const val PERCENT = 100
+private val TRAILING_PUNCTUATION = setOf('.', ',', ';', ':', '!', '?', ')', ']', '}', '"', '\'')
+private val CLOSERS = setOf(')', ']', '}', '"', '\'')
 private val EMBEDDED_LTR = Regex("""https?://\S+|>>>?/[A-Za-z0-9]+/\d+|>>\d+""")

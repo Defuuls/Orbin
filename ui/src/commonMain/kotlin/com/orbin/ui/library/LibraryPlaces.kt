@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,28 +36,11 @@ import com.orbin.ui.resources.library_empty_watched_title
 import com.orbin.ui.resources.library_error_body
 import com.orbin.ui.resources.library_error_title
 import com.orbin.ui.state.ErrorState
-import com.orbin.ui.state.StateIcon
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
-
-@Composable
-internal fun LibraryEmpty(tab: LibraryTab) {
-    val (title, body) = emptyCopy(tab)
-    val scheme = LocalScheme.current
-    val roles = LocalTextRoles.current
-    Column(
-        Modifier.fillMaxWidth().padding(OrbinMetrics.SECTION.dp),
-        horizontalAlignment = Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
-    ) {
-        StateIcon(OrbinIcons.Library)
-        BasicText(text = title, style = roles.header.copy(color = scheme.text))
-        BasicText(text = body, style = roles.body.copy(color = scheme.muted))
-    }
-}
 
 @Composable
 internal fun LibraryError(onRetry: () -> Unit) {
@@ -70,7 +52,7 @@ internal fun LibraryError(onRetry: () -> Unit) {
     )
 }
 
-/** Clear confirmation on the shared sheet. Cancel is text colour and Clear is caution. */
+/** Clear confirmation on the shared sheet. Cancel is text colour and Clear is danger. */
 @Composable
 internal fun LibraryClearSheet(
     onConfirm: () -> Unit,
@@ -108,7 +90,7 @@ internal fun LibraryClearSheet(
                 )
                 SheetLabel(
                     label = stringResource(Res.string.library_clear),
-                    color = scheme.caution,
+                    color = scheme.danger,
                     tag = LibraryTags.CONFIRM,
                     onClick = onConfirm,
                 )
