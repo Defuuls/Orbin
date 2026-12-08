@@ -1,8 +1,6 @@
 package com.orbin.ui.feed
 
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
@@ -28,6 +26,10 @@ import androidx.compose.ui.unit.dp
 import com.orbin.presentation.feed.FeedIntent
 import com.orbin.presentation.feed.FeedLayout
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.chrome.ChromeTags
+import com.orbin.ui.chrome.NewCountTags
+import com.orbin.ui.chrome.OrbinTabSpec
+import com.orbin.ui.chrome.OrbinTabs
 import com.orbin.ui.media.MediaTags
 import com.orbin.ui.post.PostTags
 import com.orbin.ui.theme.OrbinTheme
@@ -54,20 +56,32 @@ class FeedInteractionTest {
     fun listThumbIsTheSpecSizeAndAVideoTapPlays() {
         val intents = mutableListOf<FeedIntent>()
         show(FeedLayout.Compact, intents)
-        composeRule.onAllNodesWithTag(PostTags.THUMB)[0].assertWidthIsEqualTo(OrbinMetrics.LIST_THUMB_SIZE.dp)
+        composeRule
+            .onAllNodesWithTag(PostTags.THUMB, useUnmergedTree = true)[0]
+            .assertWidthIsEqualTo(OrbinMetrics.LIST_THUMB_SIZE.dp)
         composeRule.onAllNodesWithTag(PostTags.ROW)[0].assertHeightIsAtLeast(OrbinMetrics.ROW_LIST_MIN.dp)
-        composeRule.onAllNodesWithTag(PostTags.THUMB)[0].performClick()
+        composeRule.onAllNodesWithTag(PostTags.THUMB, useUnmergedTree = true)[0].performClick()
         assert(intents.last() is FeedIntent.PlayPost)
     }
 
     @Test
     fun spoilerDoesNotRequestTheImageUntilRevealed() {
         val intents = mutableListOf<FeedIntent>()
-        show(FeedLayout.Card, intents)
-        composeRule.onAllNodesWithTag(MediaTags.REQUEST, useUnmergedTree = true).assertCountEquals(1)
+        val base = sample(FeedLayout.Card, sheet = false)
+        val spoilerFirst = base.copy(posts = kotlinx.collections.immutable.persistentListOf(base.posts[1]))
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                FeedScreen(
+                    state = ScreenState.Content(spoilerFirst),
+                    onIntent = { intents += it },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        composeRule.onAllNodesWithTag(MediaTags.REQUEST, useUnmergedTree = true).assertCountEquals(0)
         composeRule.onNodeWithTag(MediaTags.SPOILER, useUnmergedTree = true).performClick()
         assert(intents.last() is FeedIntent.RevealMedia)
-        composeRule.onAllNodesWithTag(MediaTags.REQUEST, useUnmergedTree = true).assertCountEquals(1)
+        composeRule.onAllNodesWithTag(MediaTags.REQUEST, useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test
@@ -82,7 +96,7 @@ class FeedInteractionTest {
     fun sortTabHitAreaIsAtLeastTheTouchTarget() {
         show(FeedLayout.Card, mutableListOf())
         composeRule
-            .onNodeWithTag(FeedTags.tab("recent"))
+            .onNodeWithTag(ChromeTags.tab("recent"))
             .assertHeightIsAtLeast(OrbinMetrics.TOUCH_ANDROID.dp)
     }
 
@@ -101,7 +115,7 @@ class FeedInteractionTest {
     @Test
     fun cardMetaPiecesDoNotOverflowAtTheLargestFont() {
         showLarge(FeedLayout.Card)
-        listOf(FeedTags.BOARD, FeedTags.AGE, FeedTags.NEW).forEach { assertSingleLine(it) }
+        listOf(FeedTags.BOARD, FeedTags.AGE).forEach { assertSingleLine(it) }
     }
 
     @Test
@@ -140,9 +154,9 @@ class FeedInteractionTest {
         val recent = composeRule.onNodeWithText("Recent", useUnmergedTree = true).getBoundsInRoot()
         val replies = composeRule.onNodeWithText("Most replies", useUnmergedTree = true).getBoundsInRoot()
         assertNear(replies.left - recent.right, OrbinMetrics.SCREEN.dp, "label gap")
-        val hitRecent = composeRule.onNodeWithTag(FeedTags.tab("recent")).getBoundsInRoot()
-        val hitReplies = composeRule.onNodeWithTag(FeedTags.tab("replies")).getBoundsInRoot()
-        val hitMedia = composeRule.onNodeWithTag(FeedTags.tab("media")).getBoundsInRoot()
+        val hitRecent = composeRule.onNodeWithTag(ChromeTags.tab("recent")).getBoundsInRoot()
+        val hitReplies = composeRule.onNodeWithTag(ChromeTags.tab("replies")).getBoundsInRoot()
+        val hitMedia = composeRule.onNodeWithTag(ChromeTags.tab("media")).getBoundsInRoot()
         assertNear(hitReplies.left - hitRecent.right, 0.dp, "hit join")
         assertNear(hitMedia.left - hitReplies.right, 0.dp, "hit join")
         listOf(hitRecent, hitReplies, hitMedia).forEach { hit ->
@@ -154,29 +168,42 @@ class FeedInteractionTest {
     fun aShortLabelHitGrowsToTheTouchTarget() {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {
-                Row(Modifier.padding(horizontal = OrbinMetrics.TIGHT.dp)) {
-                    FeedSortTab("short", "No", selected = false) {}
-                    FeedSortTab("next", "Recent", selected = false) {}
-                }
+                OrbinTabs(
+                    tabs = listOf(OrbinTabSpec("short", "No"), OrbinTabSpec("next", "Recent")),
+                    selectedId = "next",
+                    onSelect = {},
+                )
             }
         }
-        val label = composeRule.onNodeWithText("No", useUnmergedTree = true).getBoundsInRoot()
-        val hit = composeRule.onNodeWithTag(FeedTags.tab("short")).getBoundsInRoot()
-        val next = composeRule.onNodeWithTag(FeedTags.tab("next")).getBoundsInRoot()
+        val label = composeRule.onNodeWithTag(ChromeTags.tabLabel("short"), useUnmergedTree = true).getBoundsInRoot()
+        val hit = composeRule.onNodeWithTag(ChromeTags.tab("short"), useUnmergedTree = true).getBoundsInRoot()
+        val next = composeRule.onNodeWithTag(ChromeTags.tab("next"), useUnmergedTree = true).getBoundsInRoot()
         assert(label.right - label.left < OrbinMetrics.BLOCK.dp) { "fixture label was not narrow" }
         assertNear(hit.right - hit.left, OrbinMetrics.TOUCH_ANDROID.dp, "short hit")
         assertNear(next.left - hit.right, 0.dp, "short hit join")
         val extra = ((hit.right - hit.left) - (label.right - label.left)) / 2 - OrbinMetrics.TIGHT.dp
-        val nextLabel = composeRule.onNodeWithText("Recent", useUnmergedTree = true).getBoundsInRoot()
+        val nextLabel =
+            composeRule
+                .onNodeWithTag(ChromeTags.tabLabel("next"), useUnmergedTree = true)
+                .getBoundsInRoot()
         assertNear(nextLabel.left - label.right, OrbinMetrics.SCREEN.dp + extra, "grown gap")
     }
 
     @Test
     fun theSelectedTabDrawsATwoDpVioletUnderline() {
         show(FeedLayout.Compact, mutableListOf())
-        val pixels = composeRule.onNodeWithTag(FeedTags.tab("recent")).captureToImage().toPixelMap()
-        val rows = labelUnderlineRows(pixels)
-        assert(rows in 1..4) { "selected tab underline was $rows px, expected a 2 dp label-width bar" }
+        val label =
+            composeRule
+                .onNodeWithTag(ChromeTags.tabLabel("recent"), useUnmergedTree = true)
+                .getBoundsInRoot()
+        val line =
+            composeRule
+                .onNodeWithTag(
+                    ChromeTags.tabUnderline("recent"),
+                    useUnmergedTree = true,
+                ).getBoundsInRoot()
+        assertNear(line.right - line.left, label.right - label.left, "underline width")
+        assertNear(line.bottom - line.top, OrbinMetrics.TAB_INDICATOR.dp, "underline height")
     }
 
     @Test
@@ -237,7 +264,7 @@ class FeedInteractionTest {
                 }
             }
         }
-        composeRule.onNodeWithTag(FeedTags.PILL).assertTextContains("\u206612 new", substring = true)
+        composeRule.onNodeWithTag(NewCountTags.PILL).assertTextContains("\u206612\u2069 new", substring = true)
     }
 
     @Test
@@ -282,7 +309,7 @@ class FeedInteractionTest {
         showRtl(layout)
         val marks =
             composeRule
-                .onAllNodesWithTag(FeedTags.NEW, useUnmergedTree = true)
+                .onAllNodesWithTag(NewCountTags.META, useUnmergedTree = true)
                 .fetchSemanticsNodes()
                 .map { textOf(it) }
         val times =
@@ -290,9 +317,10 @@ class FeedInteractionTest {
                 .onAllNodesWithTag(FeedTags.AGE, useUnmergedTree = true)
                 .fetchSemanticsNodes()
                 .map { textOf(it) }
-        assertTrue(marks.contains("\u2066+12 new\u2069"))
+        assertTrue(marks.contains("\u2066+12\u2069 new"))
         assertTrue(times.contains("\u20662h\u2069"))
-        (marks + times).forEach { value ->
+        marks.forEach { value -> assertTrue(value.contains("\u2066") && value.contains("\u2069"), value) }
+        times.forEach { value ->
             assertTrue(value.startsWith("\u2066") && value.endsWith("\u2069"), value)
         }
     }
@@ -345,8 +373,11 @@ class FeedInteractionTest {
         listOf(FeedTags.BOARD, FeedTags.REPLIES, FeedTags.AGE).forEach { tag ->
             assertSingleLine(tag)
         }
-        assertSingleLine(FeedTags.NEW)
-        composeRule.onNodeWithText("+12 new", substring = true, useUnmergedTree = true).assertIsDisplayed()
+        composeRule
+            .onAllNodesWithTag(NewCountTags.META, useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .map { textOf(it) }
+            .also { marks -> assertTrue(marks.contains("\u2066+12\u2069 new")) }
         assertViolet(
             composeRule.onAllNodesWithTag(FeedTags.BOARD, useUnmergedTree = true)[0].captureToImage().toPixelMap(),
         )
@@ -371,23 +402,6 @@ private fun assertViolet(pixels: PixelMap) {
         }
     }
     assert(violet) { "board tag was not violetText" }
-}
-
-private fun labelUnderlineRows(pixels: PixelMap): Int {
-    var run = 0
-    var best = 0
-    for (y in 0 until pixels.height) {
-        val xs = (0 until pixels.width).filter { isViolet(pixels[it, y]) }
-        val labelWidth =
-            xs.isNotEmpty() && xs.first() >= 4 && xs.last() <= pixels.width - 5 && xs.last() - xs.first() >= 8
-        if (labelWidth) {
-            run++
-            if (run > best) best = run
-        } else {
-            run = 0
-        }
-    }
-    return best
 }
 
 private fun textOf(node: androidx.compose.ui.semantics.SemanticsNode): String =

@@ -4,7 +4,7 @@ package com.orbin.presentation.feed
 
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
-import com.orbin.presentation.flags.DestinationFlags
+import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.state.ScreenState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 class FeedViewModelTest {
     @Test
     fun feedFlagStaysOff() {
-        assertFalse(DestinationFlags.FEED)
+        assertFalse(ScreenFlags.FEED)
     }
 
     @Test

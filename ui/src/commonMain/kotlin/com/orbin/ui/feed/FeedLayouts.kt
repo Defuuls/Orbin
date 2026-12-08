@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -40,24 +41,30 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.ResolvedTextDirection
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.feed.FeedIntent
 import com.orbin.presentation.feed.FeedMediaKind
 import com.orbin.presentation.feed.FeedPost
+import com.orbin.ui.chrome.OrbinNewCount
 import com.orbin.ui.media.LocalMediaRenderer
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaRenderer
 import com.orbin.ui.post.PostTags
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.feed_hide
-import com.orbin.ui.resources.feed_new_mark
 import com.orbin.ui.resources.feed_save
 import com.orbin.ui.resources.feed_unsave
 import com.orbin.ui.resources.feed_unwatch
 import com.orbin.ui.resources.feed_watch
 import com.orbin.ui.resources.ui_play
 import com.orbin.ui.resources.ui_replies
+import com.orbin.ui.text.isolateEmbeds
+import com.orbin.ui.text.isolateLtr
+import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.TABULAR_FIGURES
@@ -151,16 +158,18 @@ private fun FeedListRow(
             verticalAlignment = Alignment.Top,
         ) {
             post.media?.let { media ->
-                MediaImage(
-                    media = media.toVisual(open),
-                    revealed = open,
-                    onReveal = { onIntent(FeedIntent.RevealMedia(post.id)) },
-                    onRetry = { onIntent(FeedIntent.Refresh) },
-                    onClick = { onIntent(mediaIntent(post, open)) },
-                    modifier = Modifier.size(OrbinMetrics.LIST_THUMB_SIZE.dp).testTag(PostTags.THUMB),
-                    cornerRadius = OrbinMetrics.LIST_THUMB_RADIUS.dp,
-                    renderer = renderer,
-                )
+                Box(Modifier.size(OrbinMetrics.LIST_THUMB_SIZE.dp).testTag(PostTags.THUMB)) {
+                    MediaImage(
+                        media = media.toVisual(open),
+                        revealed = open,
+                        onReveal = { onIntent(FeedIntent.RevealMedia(post.id)) },
+                        onRetry = { onIntent(FeedIntent.Refresh) },
+                        onClick = { onIntent(mediaIntent(post, open)) },
+                        modifier = Modifier.fillMaxSize(),
+                        cornerRadius = OrbinMetrics.LIST_THUMB_RADIUS.dp,
+                        renderer = renderer,
+                    )
+                }
                 Box(Modifier.width(density.gap.dp))
             }
             FeedCopy(post, Modifier.weight(1f))
@@ -212,20 +221,23 @@ private fun FeedTile(
             ),
     ) {
         post.media?.let { media ->
-            MediaImage(
-                media = media.toVisual(open),
-                revealed = open,
-                onReveal = { onIntent(FeedIntent.RevealMedia(post.id)) },
-                onRetry = { onIntent(FeedIntent.Refresh) },
-                onClick = { onIntent(mediaIntent(post, open)) },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .testTag(FeedTags.GRID_TILE),
-                cornerRadius = FeedGridMetrics.radius.dp,
-                renderer = renderer,
-            )
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .testTag(FeedTags.GRID_TILE),
+            ) {
+                MediaImage(
+                    media = media.toVisual(open),
+                    revealed = open,
+                    onReveal = { onIntent(FeedIntent.RevealMedia(post.id)) },
+                    onRetry = { onIntent(FeedIntent.Refresh) },
+                    onClick = { onIntent(mediaIntent(post, open)) },
+                    modifier = Modifier.fillMaxSize(),
+                    cornerRadius = FeedGridMetrics.radius.dp,
+                    renderer = renderer,
+                )
+            }
         }
         FeedCopy(post, Modifier.padding(top = OrbinMetrics.TIGHT.dp).fillMaxWidth())
     }
@@ -240,11 +252,7 @@ private fun FeedCopy(
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
-        UserParagraph(
-            text = post.title,
-            style = roles.title.copy(color = scheme.text),
-            tag = FeedTags.TITLE,
-        )
+        FeedTitle(post.title, roles.title.copy(color = scheme.text))
         FlowRow(
             Modifier.fillMaxWidth().testTag(FeedTags.META),
             horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
@@ -259,15 +267,36 @@ private fun FeedCopy(
             )
             MetaPiece(ageLabel(post.age, post.ageCount).isolateLtr(), scheme.muted, FeedTags.AGE, figures = true)
             if (post.unread > 0) {
-                MetaPiece(
-                    stringResource(Res.string.feed_new_mark, post.unread).isolateLtr(),
-                    scheme.live,
-                    FeedTags.NEW,
-                    figures = true,
-                )
+                OrbinNewCount(post.unread)
             }
         }
     }
+}
+
+@Composable
+internal fun FeedTitle(
+    text: String,
+    style: TextStyle,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+) {
+    var usesContent by remember(text) { mutableStateOf(false) }
+    var paragraphRtl by remember(text) { mutableStateOf(false) }
+    BasicText(
+        text = text.isolateEmbeds(),
+        modifier =
+            Modifier.testTag(FeedTags.TITLE).semantics {
+                set(FeedUsesContentDirection, usesContent)
+                set(FeedParagraphRtl, paragraphRtl)
+            },
+        style = style.userText(),
+        maxLines = maxLines,
+        overflow = overflow,
+        onTextLayout = { result ->
+            usesContent = result.layoutInput.style.textDirection == TextDirection.Content
+            paragraphRtl = result.getParagraphDirection(0) == ResolvedTextDirection.Rtl
+        },
+    )
 }
 
 @Composable

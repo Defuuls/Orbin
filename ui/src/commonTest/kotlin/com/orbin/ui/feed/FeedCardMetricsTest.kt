@@ -1,6 +1,7 @@
 package com.orbin.ui.feed
 
 import com.orbin.presentation.feed.FeedLayout
+import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.tokens.OrbinMetrics
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,9 +27,9 @@ class FeedCardMetricsTest {
 
     @Test
     fun layoutSheetUsesTheCorrectGlyph() {
-        assertSame(FeedGlyph.image, sheetIcon(FeedLayout.Card))
-        assertSame(FeedGlyph.rows, sheetIcon(FeedLayout.Compact))
-        assertSame(FeedGlyph.grid, sheetIcon(FeedLayout.Grid))
+        assertSame(OrbinIcons.Image, layoutIcon(FeedLayout.Card))
+        assertSame(OrbinIcons.Boards, layoutIcon(FeedLayout.Compact))
+        assertSame(OrbinIcons.Layout, layoutIcon(FeedLayout.Grid))
     }
 
     @Test

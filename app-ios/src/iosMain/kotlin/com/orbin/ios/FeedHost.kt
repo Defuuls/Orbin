@@ -4,7 +4,7 @@ import com.orbin.presentation.feed.FeedTarget
 import com.orbin.presentation.feed.FeedViewModel
 import com.orbin.presentation.feed.FeedViewModelLease
 import com.orbin.presentation.feed.RepositoryFeedReader
-import com.orbin.presentation.flags.DestinationFlags
+import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.ui.feed.feedViewController
 import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
@@ -12,16 +12,15 @@ import platform.UIKit.UIViewController
 
 /**
  * False until the shared feed is released. Swift keeps the existing reader while this is false.
- * This becomes ScreenFlags.FEED once #1104 is on main.
  */
-fun newFeedScreenEnabled(): Boolean = DestinationFlags.FEED
+fun newFeedScreenEnabled(): Boolean = ScreenFlags.FEED
 
 /**
- * The shared feed, or null while [DestinationFlags.FEED] is off.
+ * The shared feed, or null while [ScreenFlags.FEED] is off.
  * Swift embeds this controller in the posts tab. The callbacks are the existing thread, player and boards tab.
  */
 fun openFeedSession(): FeedViewModelLease? {
-    if (!DestinationFlags.FEED) return null
+    if (!ScreenFlags.FEED) return null
     return FeedViewModelLease { feedModel() }
 }
 

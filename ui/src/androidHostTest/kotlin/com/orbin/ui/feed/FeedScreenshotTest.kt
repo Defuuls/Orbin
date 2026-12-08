@@ -27,6 +27,8 @@ import com.orbin.presentation.feed.FeedPost
 import com.orbin.presentation.feed.FeedSortChoice
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.media.MediaRenderer
+import com.orbin.ui.scrim.CaptionScrim
+import com.orbin.ui.text.isolateEmbeds
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
 import kotlinx.collections.immutable.persistentListOf
@@ -185,7 +187,7 @@ class FeedScreenshotTest {
                         .width(PHONE.dp)
                         .background(MID_TONE),
                 ) {
-                    FeedCaptionScrim(caption = LONG_CAPTION)
+                    CaptionScrim(caption = LONG_CAPTION.isolateEmbeds())
                 }
             }
         }

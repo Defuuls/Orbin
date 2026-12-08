@@ -46,7 +46,7 @@ import com.orbin.feature.settings.sites.SitesScreen
 import com.orbin.feature.thread.NextThreadScreen
 import com.orbin.presentation.feed.FeedReader
 import com.orbin.presentation.feed.RepositoryFeedReader
-import com.orbin.presentation.flags.DestinationFlags
+import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.provider.api.ProviderRegistry
 import com.orbin.uinext.components.LibrarySection
 import com.orbin.uinext.components.LocalOrbinNavigationAtSide
@@ -176,7 +176,7 @@ fun OrbinNavHost(
                 destination = NextDestination.FEED,
                 onDestination = onDestination,
             ) { sourceOpenThread ->
-                if (DestinationFlags.FEED) {
+                if (ScreenFlags.FEED) {
                     val wiring = rememberFeedWiring()
                     FeedDestination(
                         target = homeFeedTarget(),
@@ -285,7 +285,7 @@ fun OrbinNavHost(
 
         composable<Route.Board> { backStackEntry ->
             val boardRoute = backStackEntry.toRoute<Route.Board>()
-            if (DestinationFlags.FEED) {
+            if (ScreenFlags.FEED) {
                 val wiring = rememberFeedWiring()
                 FeedDestination(
                     target = boardFeedTarget(boardRoute.provider, boardRoute.board),

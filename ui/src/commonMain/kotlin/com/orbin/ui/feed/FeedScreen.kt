@@ -26,6 +26,7 @@ import com.orbin.presentation.feed.FeedContent
 import com.orbin.presentation.feed.FeedIntent
 import com.orbin.presentation.feed.FeedLayout
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.chrome.OrbinNewCountPill
 import com.orbin.ui.media.LocalMediaRenderer
 import com.orbin.ui.media.MediaRenderer
 import com.orbin.ui.resources.Res
@@ -105,9 +106,11 @@ private fun FeedLoaded(
             }
         }
         if (content.newCount > 0 && content.layout != FeedLayout.Card) {
-            NewPill(content.newCount, {
-                onIntent(FeedIntent.ShowNew)
-            }, Modifier.align(Alignment.BottomEnd).padding(OrbinMetrics.SCREEN.dp))
+            OrbinNewCountPill(
+                count = content.newCount,
+                onClick = { onIntent(FeedIntent.ShowNew) },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(OrbinMetrics.SCREEN.dp),
+            )
         }
         content.menuPost?.let { post ->
             FeedMenu(post, onIntent, Modifier.align(Alignment.BottomCenter).padding(OrbinMetrics.SCREEN.dp))

@@ -18,7 +18,7 @@ import com.orbin.provider.api.ProviderRegistry
 import com.orbin.ui.feed.FeedScreen
 import com.orbin.ui.theme.OrbinTheme
 
-/** The shared feed, used only when [com.orbin.presentation.flags.DestinationFlags.FEED] is on. */
+/** The shared feed, used only when [com.orbin.presentation.flags.ScreenFlags.FEED] is on. */
 @Composable
 internal fun FeedDestination(
     target: FeedTarget,
