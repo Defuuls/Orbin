@@ -7,6 +7,7 @@ All notable changes to Orbin are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- Design system: a shared `:ui` module (tokens, light/dark/AMOLED theme, MediaImage, compact post row, card, reply row, state views, caption scrim) for the Compose Multiplatform redesign. The shipping apps still use the previous screens.
 - Sites: Settings > Your sites on Android and iOS adds an image board by its address. Orbin looks at the site to tell vichan from LynxChan, asks you to pick when it can't tell, and refuses addresses it won't contact (anything but HTTPS, IP addresses, local and private names, `.onion`) and sites already built in. The list stays on the device and is not backed up.
 - Sites: removing a site keeps its bookmarks and history, and the page offers to add it again.
 - Sites: the feed, home, search, board picker and Settings follow the site list as it changes, and load several sites at once, at most four at a time, each with its own time limit, retrying only the ones that failed.

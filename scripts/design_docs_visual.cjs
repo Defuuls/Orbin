@@ -17,7 +17,6 @@
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
 const DESIGN_DIR = path.join(ROOT, 'docs', 'design-system');
@@ -174,6 +173,11 @@ async function main() {
   const update = process.argv.includes('--update');
   const unknownArgs = process.argv.slice(2).filter((arg) => arg !== '--update');
   if (unknownArgs.length > 0) throw new Error(`unknown argument: ${unknownArgs.join(' ')}`);
+  if (!fs.existsSync(DIAGRAM_DIR)) {
+    console.log('No diagram set. docs/design-system/README.md and the :ui tokens are the design system.');
+    return;
+  }
+  const { chromium } = require('playwright');
 
   const css = fontCss();
   const all = targets();

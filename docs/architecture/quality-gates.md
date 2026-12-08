@@ -34,6 +34,11 @@ tests and Android lint. The cheap structural checks fail before Gradle work begi
 - feature modules do not depend on other feature modules.
 - provider implementations do not depend on app, features, data, media, UI, or another provider
   implementation.
+- `:ui` depends only on `:presentation` and `:domain` (Compose comes from the catalog). It must not
+  import `com.orbin.data`, `com.orbin.core.data`, `com.orbin.provider`, or `com.orbin.core.model`.
+  `:ui` and `:presentation` must not import the previous theme packages
+  (`com.orbin.uinext.tokens`, `com.orbin.uinext.components`, `com.orbin.core.designsystem`,
+  `com.orbin.uisync.theme`, `com.orbin.uisync.components`) or contain the previous orange accent.
 - `ui-next` stays presentation-only and cannot depend on features, repositories, networking or
   providers.
 

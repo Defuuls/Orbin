@@ -2,16 +2,19 @@
 
 **Status: passed (owner manual pass recorded 2026-11-28 on commit `8b9248f8`).**
 
-Use the [normative reader design](design-system/README.md) as the expected behavior. Simulator,
-host and screenshot tests complement this pass; they do not mark these manual checks complete.
+Use the [design system](design-system/README.md) for new UI. This checklist records a pass of the
+previous reader on 2026-11-28; it is not a sign-off of the new system. Simulator, host and
+screenshot tests complement that pass; they do not mark these manual checks complete.
 Keep an item unchecked until its expected result has been observed on the recorded build. Record
 a failure or unavailable prerequisite beside the item, together with evidence and any issue link.
 
 ## Reference and validation scope
 
-Clover 3.0.2 is the sole layout/control target. Orbin retains its name/icon and the user's chosen green branding with neutral Light/Dark/Black surfaces; the reference's fresh Yotsuba red/peach colors are not the expected Orbin palette. Use the [reference record](design-system/README.md#source-record), [installed captures](https://github.com/Defuuls/Orbin/actions/runs/43237685017) and [packaged font hashes/licenses](../ui-next/src/commonMain/composeResources/files/licenses/roboto_provenance.json).
-
-Version 199/200 screenshots and green checks are historical. Record the corrective PR/commit and release/TestFlight receipt for this pass. Current-source automated checks and app screenshots are still being completed; no checklist item or distribution result is completed by this document.
+The recorded pass checked the previous reader. The design system for new UI is
+[the design system](design-system/README.md). Version 199/200 screenshots and green checks are
+historical. Record the corrective PR/commit and release/TestFlight receipt for this pass.
+Current-source automated checks and app screenshots are still being completed; no checklist item
+or distribution result is completed by this document.
 
 ## Record the pass
 

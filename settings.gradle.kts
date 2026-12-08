@@ -73,3 +73,4 @@ include(":feature:onboarding")
 
 include(":ui-next")
 include(":ui-sync")
+include(":ui")

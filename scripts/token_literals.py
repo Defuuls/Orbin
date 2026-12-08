@@ -17,8 +17,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / "scripts" / "token_literal_baseline.json"
-SCANNED = [ROOT / "ui-next" / "src" / "commonMain" / "kotlin"]
-TOKEN_DIR = "ui-next/src/commonMain/kotlin/com/orbin/uinext/tokens/"
+SCANNED = [
+    ROOT / "ui-next" / "src" / "commonMain" / "kotlin",
+    ROOT / "ui" / "src" / "commonMain" / "kotlin",
+]
+TOKEN_DIRS = (
+    "ui-next/src/commonMain/kotlin/com/orbin/uinext/tokens/",
+    "ui/src/commonMain/kotlin/com/orbin/ui/tokens/",
+)
 # Artwork, not UI chrome: the brand mark's gradient stops are fixed by docs/brand.md.
 ALLOWLIST = {
     "ui-next/src/commonMain/kotlin/com/orbin/uinext/components/OrbinLogoMark.kt",
@@ -37,7 +43,7 @@ def count_literals() -> dict[str, dict[str, int]]:
     for base in SCANNED:
         for path in sorted(base.rglob("*.kt")):
             rel = path.relative_to(ROOT).as_posix()
-            if rel.startswith(TOKEN_DIR) or rel in ALLOWLIST:
+            if rel.startswith(TOKEN_DIRS) or rel in ALLOWLIST:
                 continue
             text = path.read_text(encoding="utf-8")
             counts = {kind: len(p.findall(text)) for kind, p in PATTERNS.items()}

@@ -14,6 +14,23 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PROJECT_DEP = re.compile(r'project\(\s*"(:[^"]+)"\s*\)')
 IMPORT = re.compile(r"^import\s+([\w.]+)", re.MULTILINE)
+# Packages that belong to the previous reader. New :ui and :presentation code must not touch them.
+OLD_DESIGN_PACKAGES = (
+    "com.orbin.uinext.tokens",
+    "com.orbin.uinext.components",
+    "com.orbin.core.designsystem",
+    "com.orbin.uisync.theme",
+    "com.orbin.uisync.components",
+)
+OLD_ORANGE_HEX = re.compile(r"C2410C|FB923C", re.IGNORECASE)
+# :ui may depend only on :presentation and :domain. Compose is not a project dependency.
+UI_ALLOWED_DEPS = {":presentation", ":domain"}
+UI_FORBIDDEN_IMPORTS = (
+    "com.orbin.data.",
+    "com.orbin.core.data.",
+    "com.orbin.provider.",
+    "com.orbin.core.model.",
+)
 
 
 def module_path(module: str) -> pathlib.Path:
@@ -78,6 +95,43 @@ def dependency_cycles(graph: dict[str, set[str]]) -> list[list[str]]:
 
 def fail(errors: list[str], message: str) -> None:
     errors.append(message)
+
+
+def kotlin_sources(module: str) -> list[tuple[str, str]]:
+    """Kotlin sources for a module, skipping Gradle build output. Missing modules yield nothing."""
+    root = module_path(module)
+    if not root.exists():
+        return []
+    found: list[tuple[str, str]] = []
+    for file in sorted(root.rglob("*.kt")):
+        if "build" in file.parts:
+            continue
+        found.append((file.relative_to(ROOT).as_posix(), file.read_text(encoding="utf-8")))
+    return found
+
+
+def ui_dependency_errors(deps: set[str]) -> list[str]:
+    """:ui may depend only on :presentation and :domain, plus Compose from the catalog."""
+    allowed = ", ".join(sorted(UI_ALLOWED_DEPS))
+    return [
+        f":ui has forbidden dependency {dep}; allowed project dependencies are {allowed}"
+        for dep in sorted(deps)
+        if dep not in UI_ALLOWED_DEPS
+    ]
+
+
+def ui_import_errors(path: str, imported: str) -> list[str]:
+    if imported.startswith(UI_FORBIDDEN_IMPORTS):
+        return [f"{path} imports forbidden module from :ui: {imported}"]
+    return []
+
+
+def old_design_errors(path: str, text: str) -> list[str]:
+    """New UI must not import the previous theme or carry the previous orange accent."""
+    errors = [f"{path} references old design package {package}" for package in OLD_DESIGN_PACKAGES if package in text]
+    if OLD_ORANGE_HEX.search(text):
+        errors.append(f"{path} contains a retired orange accent hex")
+    return errors
 
 
 def check_core_model_purity(errors: list[str]) -> None:
@@ -219,6 +273,21 @@ def main() -> int:
 
     # Prevent Android/infrastructure imports from slipping into the pure core model source tree.
     check_core_model_purity(errors)
+
+    # :ui draws with Compose and may depend only on :presentation and :domain. It must not import
+    # data, providers, or :core:model, and neither :ui nor :presentation may use the previous theme.
+    if ":ui" in modules:
+        for error in ui_dependency_errors(deps.get(":ui", set())):
+            fail(errors, error)
+        for path, text in kotlin_sources(":ui"):
+            for imported in IMPORT.findall(text):
+                for error in ui_import_errors(path, imported):
+                    fail(errors, error)
+            for error in old_design_errors(path, text):
+                fail(errors, error)
+    for path, text in kotlin_sources(":presentation"):
+        for error in old_design_errors(path, text):
+            fail(errors, error)
 
     if errors:
         print("Architecture validation failed:")
