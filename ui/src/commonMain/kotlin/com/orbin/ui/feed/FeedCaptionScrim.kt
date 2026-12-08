@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -32,7 +31,7 @@ internal fun FeedCaptionScrim(
                 .height(OrbinMetrics.SECTION.dp)
                 .background(Brush.verticalGradient(listOf(scheme.scrimClear, scheme.scrim))),
         )
-        BasicText(
+        UserParagraph(
             text = caption,
             modifier =
                 Modifier
@@ -40,6 +39,7 @@ internal fun FeedCaptionScrim(
                     .background(scheme.scrim)
                     .padding(OrbinMetrics.INSET.dp),
             style = LocalTextRoles.current.meta.copy(color = scheme.onMedia),
+            tag = FeedTags.CAPTION,
         )
     }
 }

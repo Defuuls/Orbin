@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -85,14 +86,25 @@ object FeedTags {
     const val AGE = "feed-age"
     const val NEW = "feed-new"
     const val META = "feed-meta"
+    const val TITLE = "feed-title"
+    const val CAPTION = "feed-caption"
 
     fun tab(id: String) = "feed-tab-$id"
 
     fun sheetIcon(layout: String) = "feed-sheet-icon-$layout"
 }
 
-/** Line count reported by a meta piece, so a test can fail when one piece wraps. */
+/** Line count reported by a meta piece. */
 internal val FeedLineCount = SemanticsPropertyKey<Int>("FeedLineCount")
+
+/** True when the piece's text is wider than the slot it was given. */
+internal val FeedDidOverflowWidth = SemanticsPropertyKey<Boolean>("FeedDidOverflowWidth")
+
+/** True when the laid-out style is [androidx.compose.ui.text.style.TextDirection.Content]. */
+internal val FeedUsesContentDirection = SemanticsPropertyKey<Boolean>("FeedUsesContentDirection")
+
+/** True when the first paragraph resolves right to left. */
+internal val FeedParagraphRtl = SemanticsPropertyKey<Boolean>("FeedParagraphRtl")
 
 @Composable
 internal fun FeedList(
@@ -228,23 +240,27 @@ private fun FeedCopy(
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
-        BasicText(text = post.title, style = roles.title.copy(color = scheme.text))
+        UserParagraph(
+            text = post.title,
+            style = roles.title.copy(color = scheme.text),
+            tag = FeedTags.TITLE,
+        )
         FlowRow(
             Modifier.fillMaxWidth().testTag(FeedTags.META),
             horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
             verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
         ) {
-            MetaPiece(ltrIsolate(post.board), scheme.accentText, FeedTags.BOARD, figures = false)
+            MetaPiece(post.board.isolateLtr(), scheme.accentText, FeedTags.BOARD, figures = false)
             MetaPiece(
-                ltrIsolate(pluralStringResource(Res.plurals.ui_replies, post.replies, post.replies)),
+                pluralStringResource(Res.plurals.ui_replies, post.replies, post.replies).isolateLtr(),
                 scheme.muted,
                 FeedTags.REPLIES,
                 figures = true,
             )
-            MetaPiece(ltrIsolate(ageLabel(post.age, post.ageCount)), scheme.muted, FeedTags.AGE, figures = true)
+            MetaPiece(ageLabel(post.age, post.ageCount).isolateLtr(), scheme.muted, FeedTags.AGE, figures = true)
             if (post.unread > 0) {
                 MetaPiece(
-                    ltrIsolate(stringResource(Res.string.feed_new_mark, post.unread)),
+                    stringResource(Res.string.feed_new_mark, post.unread).isolateLtr(),
                     scheme.live,
                     FeedTags.NEW,
                     figures = true,
@@ -255,7 +271,7 @@ private fun FeedCopy(
 }
 
 @Composable
-private fun MetaPiece(
+internal fun MetaPiece(
     text: String,
     color: Color,
     tag: String,
@@ -263,17 +279,24 @@ private fun MetaPiece(
 ) {
     val role = LocalTextRoles.current.meta
     var lines by remember(text) { mutableIntStateOf(1) }
+    var overflow by remember(text) { mutableStateOf(false) }
     BasicText(
         text = text,
         modifier =
             Modifier
                 .testTag(tag)
-                .semantics { set(FeedLineCount, lines) },
+                .semantics {
+                    set(FeedLineCount, lines)
+                    set(FeedDidOverflowWidth, overflow)
+                },
         style = role.copy(color = color, fontFeatureSettings = if (figures) TABULAR_FIGURES else null),
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Clip,
-        onTextLayout = { lines = it.lineCount },
+        onTextLayout = { result ->
+            lines = result.lineCount
+            overflow = result.didOverflowWidth
+        },
     )
 }
 

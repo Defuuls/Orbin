@@ -85,6 +85,8 @@ class FeedScreenshotTest {
 
     @Test fun cardRtl() = capture("card_rtl", AppearancePreference.Dark, 1f, FeedLayout.Card, sheet = false, rtl = true)
 
+    @Test fun rtlContentDark() = captureContent("rtl_content")
+
     @Test fun listRtl() =
         capture(
             "list_rtl",
@@ -126,6 +128,23 @@ class FeedScreenshotTest {
                 OrbinTheme(preference = preference, textScale = scale) {
                     FeedScreen(
                         state = ScreenState.Content(sample(layout, sheet)),
+                        onIntent = {},
+                        modifier = Modifier.fillMaxSize(),
+                        renderer = swatch,
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/feed_$name.png")
+    }
+
+    private fun captureContent(name: String) {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme(preference = AppearancePreference.Dark, textScale = 1f) {
+                    FeedScreen(
+                        state = ScreenState.Content(rtlMixed()),
                         onIntent = {},
                         modifier = Modifier.fillMaxSize(),
                         renderer = swatch,
@@ -179,6 +198,20 @@ private val swatch =
     MediaRenderer { _, _ ->
         Box(Modifier.fillMaxSize().background(Color(0xFF7C3AED)))
     }
+
+internal fun rtlMixed(): FeedContent =
+    FeedContent(
+        heading = FeedHeading.Home,
+        posts =
+            persistentListOf(
+                textPost.copy(title = "Latin title with >greentext at the start"),
+                videoPost.copy(title = "موضوع بالعربية يظهر من اليمين"),
+                spoilerPost.copy(title = "דיון בעברית https://example.com/orbin וציטוט >>42"),
+            ),
+        layout = FeedLayout.Compact,
+        sort = FeedSortChoice.Recent,
+        newCount = 12,
+    )
 
 internal fun sample(
     layout: FeedLayout,

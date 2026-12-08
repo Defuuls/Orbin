@@ -4,10 +4,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
@@ -36,6 +39,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -93,6 +98,12 @@ class FeedInteractionTest {
     }
 
     @Test
+    fun cardMetaPiecesDoNotOverflowAtTheLargestFont() {
+        showLarge(FeedLayout.Card)
+        listOf(FeedTags.BOARD, FeedTags.AGE, FeedTags.NEW).forEach { assertSingleLine(it) }
+    }
+
+    @Test
     fun largestFontTabsAreFullyVisibleAfterScroll() {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark, textScale = 2f) {
@@ -125,11 +136,22 @@ class FeedInteractionTest {
     }
 
     @Test
+    fun eachTabHitWidthIsAtLeastTheTouchTarget() {
+        show(FeedLayout.Compact, mutableListOf())
+        listOf("recent", "replies", "media").forEach { id ->
+            composeRule
+                .onNodeWithTag(FeedTags.tab(id))
+                .performScrollTo()
+                .assertWidthIsAtLeast(OrbinMetrics.TOUCH_ANDROID.dp)
+        }
+    }
+
+    @Test
     fun theSelectedTabDrawsATwoDpVioletUnderline() {
         show(FeedLayout.Compact, mutableListOf())
         val pixels = composeRule.onNodeWithTag(FeedTags.tab("recent")).captureToImage().toPixelMap()
-        val rows = violetRows(pixels)
-        assert(rows in 1..4) { "selected tab underline was $rows px, expected 2 dp" }
+        val rows = labelUnderlineRows(pixels)
+        assert(rows in 1..4) { "selected tab underline was $rows px, expected a 2 dp label-width bar" }
     }
 
     @Test
@@ -137,6 +159,42 @@ class FeedInteractionTest {
         show(FeedLayout.Compact, mutableListOf())
         assertTextInk(composeRule.onNodeWithContentDescription("Layout").captureToImage().toPixelMap())
         assertTextInk(composeRule.onNodeWithContentDescription("Refresh").captureToImage().toPixelMap())
+    }
+
+    @Test
+    fun listNewMarksAndTimesStayLeftToRight() {
+        assertMarksAndTimesStayLeftToRight(FeedLayout.Compact)
+    }
+
+    @Test
+    fun gridNewMarksAndTimesStayLeftToRight() {
+        assertMarksAndTimesStayLeftToRight(FeedLayout.Grid)
+    }
+
+    @Test
+    fun contentUsesContentDirectionAndIsolatesEmbeds() {
+        showRtlContent()
+        val latin =
+            composeRule
+                .onNodeWithText(
+                    "Latin title",
+                    substring = true,
+                    useUnmergedTree = true,
+                ).fetchSemanticsNode()
+        val arabic = composeRule.onNodeWithText("موضوع", substring = true, useUnmergedTree = true).fetchSemanticsNode()
+        val hebrew = composeRule.onNodeWithText("דיון", substring = true, useUnmergedTree = true).fetchSemanticsNode()
+        listOf(latin, arabic, hebrew).forEach { node ->
+            assertEquals(true, node.config[FeedUsesContentDirection])
+        }
+        assertEquals(false, latin.config[FeedParagraphRtl])
+        assertEquals(true, arabic.config[FeedParagraphRtl])
+        assertEquals(true, hebrew.config[FeedParagraphRtl])
+        val hebrewText = textOf(hebrew)
+        assertTrue(hebrewText.contains("\u2066https://example.com/orbin\u2069"))
+        assertTrue(hebrewText.contains("\u2066>>42\u2069"))
+        assertFalse(hebrewText.startsWith("\u2066"))
+        val home = composeRule.onNodeWithText("Home", useUnmergedTree = true).fetchSemanticsNode()
+        assertFalse(home.config.contains(FeedUsesContentDirection))
     }
 
     @Test
@@ -195,6 +253,57 @@ class FeedInteractionTest {
         }
     }
 
+    private fun assertMarksAndTimesStayLeftToRight(layout: FeedLayout) {
+        showRtl(layout)
+        val marks =
+            composeRule
+                .onAllNodesWithTag(FeedTags.NEW, useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .map { textOf(it) }
+        val times =
+            composeRule
+                .onAllNodesWithTag(FeedTags.AGE, useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .map { textOf(it) }
+        assertTrue(marks.contains("\u2066+12 new\u2069"))
+        assertTrue(times.contains("\u20662h\u2069"))
+        (marks + times).forEach { value ->
+            assertTrue(value.startsWith("\u2066") && value.endsWith("\u2069"), value)
+        }
+    }
+
+    private fun showRtl(layout: FeedLayout) {
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl,
+            ) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    FeedScreen(
+                        state = ScreenState.Content(sample(layout, sheet = false)),
+                        onIntent = {},
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun showRtlContent() {
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl,
+            ) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    FeedScreen(
+                        state = ScreenState.Content(rtlMixed()),
+                        onIntent = {},
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+    }
+
     private fun showLarge(layout: FeedLayout) {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark, textScale = 2f) {
@@ -224,6 +333,7 @@ class FeedInteractionTest {
         nodes.fetchSemanticsNodes().forEach { node ->
             val lines = node.config[FeedLineCount]
             assertEquals(1, lines, "$tag wrapped onto $lines lines")
+            assertEquals(false, node.config[FeedDidOverflowWidth], "$tag is wider than its slot")
         }
     }
 }
@@ -238,15 +348,14 @@ private fun assertViolet(pixels: PixelMap) {
     assert(violet) { "board tag was not violetText" }
 }
 
-private fun violetRows(pixels: PixelMap): Int {
+private fun labelUnderlineRows(pixels: PixelMap): Int {
     var run = 0
     var best = 0
     for (y in 0 until pixels.height) {
-        var marked = 0
-        for (x in 0 until pixels.width) {
-            if (isViolet(pixels[x, y])) marked++
-        }
-        if (marked > pixels.width / 2) {
+        val xs = (0 until pixels.width).filter { isViolet(pixels[it, y]) }
+        val labelWidth =
+            xs.isNotEmpty() && xs.first() >= 4 && xs.last() <= pixels.width - 5 && xs.last() - xs.first() >= 8
+        if (labelWidth) {
             run++
             if (run > best) best = run
         } else {
@@ -255,6 +364,12 @@ private fun violetRows(pixels: PixelMap): Int {
     }
     return best
 }
+
+private fun textOf(node: androidx.compose.ui.semantics.SemanticsNode): String =
+    node.config
+        .getOrNull(SemanticsProperties.Text)
+        .orEmpty()
+        .joinToString { it.text }
 
 private fun assertTextInk(pixels: PixelMap) {
     var light = 0

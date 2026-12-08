@@ -107,8 +107,6 @@ internal fun sheetIcon(layout: FeedLayout): ImageVector =
         FeedLayout.Grid -> FeedGlyph.grid
     }
 
-internal fun ltrIsolate(value: String): String = "\u2066$value\u2069"
-
 private fun glyph(
     name: String,
     evenOdd: Boolean = false,

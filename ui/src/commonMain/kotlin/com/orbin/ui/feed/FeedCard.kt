@@ -8,6 +8,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,11 +47,9 @@ import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.feed_files
 import com.orbin.ui.resources.feed_new_mark
 import com.orbin.ui.resources.ui_gif
-import com.orbin.ui.resources.ui_meta_dot
 import com.orbin.ui.resources.ui_replies
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
-import com.orbin.ui.theme.TABULAR_FIGURES
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -117,11 +117,12 @@ private fun FeedCard(
         }
         CardMeta(post)
         Spacer(Modifier.height(FeedCardMetrics.titleGapAbove.dp))
-        BasicText(
+        UserParagraph(
             text = post.title,
             maxLines = TITLE_LINES,
             overflow = TextOverflow.Ellipsis,
             style = LocalTextRoles.current.title.copy(color = scheme.text),
+            tag = FeedTags.TITLE,
         )
         Spacer(Modifier.height(FeedCardMetrics.titleGapBelow.dp))
         CardCounts(post)
@@ -164,37 +165,23 @@ private fun CardMedia(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CardMeta(post: FeedPost) {
     val scheme = LocalScheme.current
-    val meta = LocalTextRoles.current.meta
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        BasicText(
-            text = ltrIsolate(post.board),
-            style =
-                meta.copy(
-                    color = scheme.accentText,
-                    fontWeight =
-                        androidx.compose.ui.text.font
-                            .FontWeight(OrbinMetrics.label.weight),
-                ),
-        )
-        BasicText(
-            text = stringResource(Res.string.ui_meta_dot) + post.toSummary(revealed = true).time,
-            style = meta.copy(color = scheme.muted),
-        )
-        Spacer(Modifier.weight(1f))
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+        verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+    ) {
+        MetaPiece(post.board.isolateLtr(), scheme.accentText, FeedTags.BOARD, figures = false)
+        MetaPiece(ageLabel(post.age, post.ageCount).isolateLtr(), scheme.muted, FeedTags.AGE, figures = true)
         if (post.unread > 0) {
-            BasicText(
-                text = ltrIsolate(stringResource(Res.string.feed_new_mark, post.unread)),
-                style =
-                    meta.copy(
-                        color = scheme.live,
-                        fontWeight =
-                            androidx.compose.ui.text.font
-                                .FontWeight(OrbinMetrics.caption.weight),
-                        fontFeatureSettings = TABULAR_FIGURES,
-                    ),
+            MetaPiece(
+                stringResource(Res.string.feed_new_mark, post.unread).isolateLtr(),
+                scheme.live,
+                FeedTags.NEW,
+                figures = true,
             )
         }
     }
@@ -208,14 +195,14 @@ private fun CardCounts(post: FeedPost) {
         CountMark(FeedGlyph.reply, scheme.muted)
         Spacer(Modifier.width(OrbinMetrics.EDGE.dp))
         BasicText(
-            text = ltrIsolate(pluralStringResource(Res.plurals.ui_replies, post.replies, post.replies)),
+            text = pluralStringResource(Res.plurals.ui_replies, post.replies, post.replies).isolateLtr(),
             style = style,
         )
         Spacer(Modifier.width(FeedCardMetrics.countGap.dp))
         CountMark(FeedGlyph.image, scheme.muted)
         Spacer(Modifier.width(OrbinMetrics.EDGE.dp))
         BasicText(
-            text = ltrIsolate(pluralStringResource(Res.plurals.feed_files, post.images, post.images)),
+            text = pluralStringResource(Res.plurals.feed_files, post.images, post.images).isolateLtr(),
             style = style,
         )
     }
@@ -256,7 +243,7 @@ private fun MediaBadge(
 private fun mediaBadge(media: FeedMedia): String? =
     when (media.kind) {
         FeedMediaKind.Gif -> stringResource(Res.string.ui_gif)
-        FeedMediaKind.Video -> media.durationMs?.let { durationLabel(it) }
+        FeedMediaKind.Video -> media.durationMs?.let { durationLabel(it).isolateLtr() }
         FeedMediaKind.Still -> null
     }
 
