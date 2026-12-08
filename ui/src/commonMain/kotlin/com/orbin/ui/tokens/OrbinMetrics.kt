@@ -61,6 +61,20 @@ object OrbinMetrics {
     const val TABS = 40
     const val BOTTOM_NAV = 56
 
+    /** Active bottom-nav pill. Not the iOS touch size or the switch track. */
+    const val NAV_PILL_WIDTH = 44
+    const val NAV_PILL_HEIGHT = 28
+
+    /** Gap between the nav pill and its label. */
+    const val NAV_LABEL_GAP = 2
+
+    /** Sheet drag handle. */
+    const val SHEET_HANDLE_WIDTH = 32
+    const val SHEET_HANDLE_HEIGHT = 4
+
+    /** Sheet row. Not the bottom-nav height. */
+    const val SHEET_ROW = 56
+
     const val BUTTON_PRIMARY = 40
     const val BUTTON_OUTLINED = 36
     const val PILL_NEW = 36

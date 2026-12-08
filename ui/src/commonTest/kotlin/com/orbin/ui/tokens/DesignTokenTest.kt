@@ -191,6 +191,29 @@ class AppearanceTest {
     }
 
     @Test
+    fun badgeIsBlackAtSeventyPercentInEveryTheme() {
+        val expected = Color(0xB3000000)
+        for (mode in PaletteMode.entries) {
+            assertEquals(expected, schemeFor(mode, Accents.Violet, immersive = false).badge)
+        }
+        assertEquals(0f, expected.red)
+        assertEquals(0f, expected.green)
+        assertEquals(0f, expected.blue)
+        assertEquals(BADGE_ALPHA, expected.alpha)
+    }
+
+    @Test
+    fun placeholderIsTheLightSheetAndRaisedInDarkThemes() {
+        val light = schemeFor(PaletteMode.Light, Accents.Violet, immersive = false)
+        val dark = schemeFor(PaletteMode.Dark, Accents.Violet, immersive = false)
+        val amoled = schemeFor(PaletteMode.Amoled, Accents.Violet, immersive = false)
+        assertEquals(Color(LIGHT_PLACEHOLDER), light.placeholder)
+        assertEquals(dark.raised, dark.placeholder)
+        assertEquals(amoled.raised, amoled.placeholder)
+        assertTrue(light.placeholder != light.raised)
+    }
+
+    @Test
     fun builtInAccentIsVioletOnly() {
         assertEquals(listOf(VIOLET), Accents.builtIn.map { it.id })
         val scheme = schemeFor(PaletteMode.Dark, Accents.Violet, immersive = false)
@@ -297,3 +320,5 @@ private const val DARK_OFF_TRACK = 0xFF262432
 private const val DARK_OFF_RING = 0xFF7A73AE
 private const val VIOLET_FILL = 0xFF7C3AED
 private const val WHITE = 0xFFFFFFFF
+private const val BADGE_ALPHA = 0xB3 / 255f
+private const val LIGHT_PLACEHOLDER = 0xFFECEAF5
