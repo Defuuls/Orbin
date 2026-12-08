@@ -5,6 +5,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
@@ -42,12 +43,13 @@ class StateViewsTest {
 
     @Test
     fun errorStateShowsTheTitleAndTheBody() {
+        var retries = 0
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {
                 ErrorState(
                     title = "Couldn't load",
                     body = "This did not load.",
-                    onRetry = {},
+                    onRetry = { retries += 1 },
                     icon = OrbinIcons.HomeEmpty,
                 )
             }
@@ -55,6 +57,8 @@ class StateViewsTest {
         composeRule.onNodeWithText("Couldn't load").assertIsDisplayed()
         composeRule.onNodeWithText("This did not load.").assertIsDisplayed()
         composeRule.onNodeWithText("Try again").assertIsDisplayed()
+        composeRule.onNodeWithText("Try again").performClick()
+        assertEquals(1, retries)
         val circle = composeRule.onNodeWithTag(StateTags.ICON).getUnclippedBoundsInRoot()
         assertEquals(OrbinMetrics.STATE_ICON.toFloat(), (circle.bottom - circle.top).value, 0.5f)
     }

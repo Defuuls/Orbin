@@ -55,7 +55,7 @@ fun SkeletonState(
                     .fillMaxWidth()
                     .height(OrbinMetrics.compact.thumbnail.dp)
                     .clip(RoundedCornerShape(OrbinMetrics.THUMB_RADIUS.dp))
-                    .background(scheme.raised),
+                    .background(scheme.placeholder),
             )
         }
     }
@@ -88,25 +88,12 @@ fun ErrorState(
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
-    val retry = stringResource(Res.string.ui_try_again)
     Column(
         modifier.fillMaxWidth().padding(OrbinMetrics.SECTION.dp),
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.SCREEN.dp),
     ) {
         BasicText(text = message, style = roles.body.copy(color = scheme.text))
-        Box(
-            Modifier
-                .touchTarget()
-                .heightIn(min = OrbinMetrics.BUTTON_PRIMARY.dp)
-                .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
-                .background(scheme.accent.fill)
-                .accentFocus(focused)
-                .clickable(role = Role.Button, onClick = onRetry)
-                .padding(horizontal = OrbinMetrics.SCREEN.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(text = retry, style = roles.label.copy(color = scheme.accent.onFill))
-        }
+        TryAgainButton(onRetry = onRetry, focused = focused)
     }
 }
 
@@ -124,7 +111,6 @@ fun ErrorState(
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
-    val retry = stringResource(Res.string.ui_try_again)
     Column(
         modifier.fillMaxWidth().padding(OrbinMetrics.SECTION.dp),
         horizontalAlignment = Alignment.Start,
@@ -133,19 +119,30 @@ fun ErrorState(
         StateIcon(icon)
         BasicText(text = title, style = roles.header.copy(color = scheme.text))
         BasicText(text = body, style = roles.body.copy(color = scheme.muted))
-        Box(
-            Modifier
-                .touchTarget()
-                .heightIn(min = OrbinMetrics.BUTTON_PRIMARY.dp)
-                .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
-                .background(scheme.accent.fill)
-                .accentFocus(focused)
-                .clickable(role = Role.Button, onClick = onRetry)
-                .padding(horizontal = OrbinMetrics.SCREEN.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(text = retry, style = roles.label.copy(color = scheme.accent.onFill))
-        }
+        TryAgainButton(onRetry = onRetry, focused = focused)
+    }
+}
+
+@Composable
+private fun TryAgainButton(
+    onRetry: () -> Unit,
+    focused: Boolean,
+) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    val retry = stringResource(Res.string.ui_try_again)
+    Box(
+        Modifier
+            .touchTarget()
+            .heightIn(min = OrbinMetrics.BUTTON_PRIMARY.dp)
+            .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
+            .background(scheme.accent.fill)
+            .accentFocus(focused)
+            .clickable(role = Role.Button, onClick = onRetry)
+            .padding(horizontal = OrbinMetrics.SCREEN.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(text = retry, style = roles.label.copy(color = scheme.accent.onFill))
     }
 }
 

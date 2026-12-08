@@ -105,7 +105,7 @@ private fun NavItem(
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            Modifier.size(width = OrbinMetrics.TOUCH_IOS.dp, height = OrbinMetrics.SWITCH_TRACK_HEIGHT.dp),
+            Modifier.size(width = OrbinMetrics.NAV_PILL_WIDTH.dp, height = OrbinMetrics.NAV_PILL_HEIGHT.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (selected) {
@@ -124,7 +124,7 @@ private fun NavItem(
                 colorFilter = ColorFilter.tint(if (selected) scheme.accentText else scheme.muted),
             )
         }
-        Spacer(Modifier.height(OrbinMetrics.REPLY_RAIL.dp))
+        Spacer(Modifier.height(OrbinMetrics.NAV_LABEL_GAP.dp))
         BasicText(
             text = label,
             modifier = Modifier.testTag(ChromeTags.navLabel(tab.name)),

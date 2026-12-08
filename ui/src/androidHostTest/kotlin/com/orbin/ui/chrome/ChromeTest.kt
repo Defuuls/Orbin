@@ -7,6 +7,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -23,6 +25,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEventDispatcher
@@ -38,6 +42,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -107,9 +112,15 @@ class ChromeTest {
         }
         composeRule.onNodeWithTag(ChromeTags.tab("catalog")).assertIsSelected()
         composeRule.onNodeWithTag(ChromeTags.tab("posts")).assertIsNotSelected()
-        val posts = composeRule.onNodeWithTag(ChromeTags.tab("posts")).getUnclippedBoundsInRoot()
-        val catalog = composeRule.onNodeWithTag(ChromeTags.tab("catalog")).getUnclippedBoundsInRoot()
-        assertEquals(16f, (catalog.left - posts.right).value, 0.5f)
+        val postsLabel =
+            composeRule.onNodeWithTag(ChromeTags.tabLabel("posts"), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val catalogLabel =
+            composeRule
+                .onNodeWithTag(ChromeTags.tabLabel("catalog"), useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+        val tabs = composeRule.onNodeWithTag(ChromeTags.TABS).getUnclippedBoundsInRoot()
+        assertEquals(16f, (postsLabel.left - tabs.left).value, 0.5f)
+        assertEquals(16f, (catalogLabel.left - postsLabel.right).value, 0.5f)
         val label =
             composeRule.onNodeWithTag(ChromeTags.tabLabel("catalog"), useUnmergedTree = true).getUnclippedBoundsInRoot()
         val line =
@@ -125,7 +136,6 @@ class ChromeTest {
         assertEquals(VIOLET_MARK, underlineImage.argb(underlineImage.width / 2, underlineImage.height / 2))
         val hairline = composeRule.onNodeWithTag(ChromeTags.TAB_HAIRLINE)
         val hairlineBounds = hairline.getUnclippedBoundsInRoot()
-        val tabs = composeRule.onNodeWithTag(ChromeTags.TABS).getUnclippedBoundsInRoot()
         assertEquals(1f, (hairlineBounds.bottom - hairlineBounds.top).value, 0.5f)
         assertEquals((tabs.right - tabs.left).value, (hairlineBounds.right - hairlineBounds.left).value, 0.5f)
         val hairlineImage = hairline.captureToImage()
@@ -226,7 +236,7 @@ class ChromeTest {
     fun sheetRowsAre56AndKeepTheIconSlot() {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {
-                OrbinSheet(onDismiss = {}) {
+                OrbinSheet(onDismiss = {}, reserveIconSlot = true) {
                     OrbinSheetRow(label = "Dark", selected = true, onClick = {}, icon = OrbinIcons.Layout)
                     OrbinSheetRow(label = "Light", selected = false, onClick = {})
                     OrbinSheetRow(label = "AMOLED", selected = false, onClick = {}, icon = OrbinIcons.Watch)
@@ -309,6 +319,145 @@ class ChromeTest {
             composeRule.onNodeWithTag(tag).assertExists()
         }
         composeRule.onNodeWithContentDescription("Refresh").captureToImage().readsAs(MUTED, not = VIOLET_MARK)
+        composeRule.onNodeWithTag(ChromeTags.TITLE).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+    }
+
+    @Test
+    fun everyTabHitIsAtLeast48AndTheActiveLabelIsTextColour() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                OrbinTabs(
+                    tabs =
+                        listOf(
+                            OrbinTabSpec("posts", "Posts"),
+                            OrbinTabSpec("a", "A"),
+                            OrbinTabSpec("catalog", "Catalog"),
+                        ),
+                    selectedId = "catalog",
+                    onSelect = {},
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        listOf("posts", "a", "catalog").forEach { id ->
+            val hit = composeRule.onNodeWithTag(ChromeTags.tab(id)).getUnclippedBoundsInRoot()
+            val width = (hit.right - hit.left).value
+            assertTrue(width >= OrbinMetrics.ICON_BUTTON.toFloat(), "$id hit is $width")
+            assertEquals(OrbinMetrics.ICON_BUTTON.toFloat(), (hit.bottom - hit.top).value, 0.5f)
+        }
+        val catalogHit = composeRule.onNodeWithTag(ChromeTags.tab("catalog")).getUnclippedBoundsInRoot()
+        val catalogLabel =
+            composeRule
+                .onNodeWithTag(ChromeTags.tabLabel("catalog"), useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+        val underline =
+            composeRule
+                .onNodeWithTag(ChromeTags.tabUnderline("catalog"), useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+        val labelWidth = (catalogLabel.right - catalogLabel.left).value
+        assertEquals(labelWidth + TAB_PADDING, (catalogHit.right - catalogHit.left).value, 0.5f)
+        assertEquals(labelWidth, (underline.right - underline.left).value, 0.5f)
+        composeRule
+            .onNodeWithTag(ChromeTags.tabLabel("catalog"), useUnmergedTree = true)
+            .captureToImage()
+            .readsAs(TEXT, not = MUTED)
+    }
+
+    @Config(sdk = [35], qualifiers = "en-rUS-w360dp-mdpi")
+    @Test
+    fun navLabelsStayOneLineAt2xOnA360dpScreen() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark, textScale = LARGEST) {
+                OrbinBottomNav(selected = OrbinTab.Settings, onSelect = {}, insets = WindowInsets(0.dp))
+            }
+        }
+        val bar = composeRule.onNodeWithTag(ChromeTags.BOTTOM_NAV).getUnclippedBoundsInRoot()
+        assertEquals(NARROW_SCREEN, (bar.right - bar.left).value, 0.5f)
+        OrbinTab.entries.forEach { tab ->
+            val layout = textLayout(ChromeTags.navLabel(tab.name))
+            assertEquals(1, layout.lineCount, tab.name)
+            if (tab == OrbinTab.Settings) {
+                assertFalse(layout.isLineEllipsized(0), "Settings did not fit")
+                assertEquals(layout.layoutInput.text.length, layout.getLineEnd(0, true))
+            }
+        }
+    }
+
+    @Test
+    fun aThirdTrailingActionMovesIntoTheOverflowMenu() {
+        var tapped = ""
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                OrbinTopBar(
+                    title = "Title",
+                    actions =
+                        listOf(
+                            BarAction(OrbinIcons.Search, "Search") { tapped = "search" },
+                            BarAction(OrbinIcons.Refresh, "Refresh") { tapped = "refresh" },
+                            BarAction(OrbinIcons.Sort, "Sort", tag = "sort") { tapped = "sort" },
+                        ),
+                    insets = WindowInsets(0.dp),
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription("Search").assertExists()
+        composeRule.onNodeWithContentDescription("Refresh").assertExists()
+        composeRule.onNodeWithContentDescription("More").performClick()
+        composeRule.onNodeWithTag(ChromeTags.overflowIcon("Sort"), useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Sort").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        composeRule.onNodeWithText("Sort").performClick()
+        assertEquals("sort", tapped)
+    }
+
+    @Test
+    fun reserveIconSlotLinesLabelsUpAndDoesNotLeakBetweenSheets() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                Column {
+                    OrbinSheet(onDismiss = {}, reserveIconSlot = true) {
+                        OrbinSheetRow(label = "Plain", selected = false, onClick = {})
+                        OrbinSheetRow(label = "Marked", selected = false, onClick = {}, icon = OrbinIcons.Layout)
+                    }
+                    OrbinSheet(onDismiss = {}, reserveIconSlot = false) {
+                        OrbinSheetRow(label = "Loose", selected = false, onClick = {})
+                        OrbinSheetRow(label = "Icon", selected = false, onClick = {}, icon = OrbinIcons.Watch)
+                    }
+                }
+            }
+        }
+        val plain = composeRule.onNodeWithText("Plain", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val marked = composeRule.onNodeWithText("Marked", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(plain.left.value, marked.left.value, 0.5f)
+        val loose = composeRule.onNodeWithText("Loose", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val icon = composeRule.onNodeWithText("Icon", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(loose.left.value < icon.left.value - 8f, "an icon row reserved the slot after the fact")
+    }
+
+    @Test
+    fun sheetOpensWithoutANavigationOwnerAndEscapeStillDismissesIt() {
+        var dismissed = 0
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                OrbinSheet(onDismiss = { dismissed += 1 }) {
+                    OrbinSheetRow(label = "Dark", selected = true, onClick = {})
+                }
+            }
+        }
+        composeRule.onNodeWithTag(ChromeTags.SHEET).assertIsDisplayed()
+        composeRule.onNodeWithTag(ChromeTags.SHEET).performKeyInput {
+            keyDown(Key.Escape)
+            keyUp(Key.Escape)
+        }
+        composeRule.waitForIdle()
+        assertEquals(1, dismissed)
+    }
+
+    private fun textLayout(tag: String): TextLayoutResult {
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule
+            .onNodeWithTag(tag, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        return layouts.single()
     }
 }
 
@@ -349,6 +498,8 @@ private fun Int.dist(other: Int): Int {
 }
 
 private const val LARGEST = 2f
+private const val NARROW_SCREEN = 360f
+private const val TAB_PADDING = 24f
 private const val TEXT = 0xFFF3F1FF.toInt()
 private const val MUTED = 0xFFB9B3D9.toInt()
 private const val VIOLET_TEXT = 0xFFA78BFA.toInt()

@@ -26,7 +26,9 @@ Eight-digit values are Android `#AARRGGBB`. `color.scrim` is black at 86% opacit
 | `color.caution` | `#854D0E` | `#FDE68A` | `#FDE68A` | Warnings |
 | `color.positive` | `#065F46` | `#6EE7B7` | `#6EE7B7` | Success |
 | `color.onMedia` | `#F3F1FF` | `#F3F1FF` | `#F3F1FF` | Caption text on the scrim |
-| `color.scrim` | `#DB000000` | `#DB000000` | `#DB000000` | Caption band over media |
+| `color.scrim` | `#DB000000` | `#DB000000` | `#DB000000` | Modal shade. Black at 86% |
+| `color.badge` | `#B3000000` | `#B3000000` | `#B3000000` | Count badge and the caption band. Black at 70% |
+| `color.placeholder` | `#ECEAF5` | `#1E1850` | `#15122B` | Skeletons, media placeholders, and spoiler covers |
 | `color.hairline` | `#D9D4EE` | `#3A3468` | `#2A2448` | Thin dividers |
 | `color.immersive` | `#000000` | `#000000` | `#000000` | Immersive scroll and the media viewer, in every theme |
 | `color.switchOffThumb` | `#8F89AD` | `#B9B3D9` | `#B9B3D9` | Dimmed thumb of an off switch |
@@ -197,9 +199,15 @@ Standard easing is cubic-bezier(0.2, 0, 0, 1). Decelerate, also the emphasized c
 
 `SettingsSwitchRow` is the settings switch. Off paints `color.switchOffTrack`, `color.switchOffRing`, and `color.switchOffThumb`, and leaves the label at full strength. On paints `color.accentFill` and a white thumb. Disabled fades the whole row to 38%.
 
-`SkeletonState`, `EmptyState`, and `ErrorState` are the shared state views. ErrorState includes Try again. `CaptionScrim` puts light text on the solid scrim so the caption meets the contrast table on bright and dark media.
+`SkeletonState`, `EmptyState`, and `ErrorState` are the shared state views. ErrorState includes Try again. `CaptionScrim` puts white `type.caption` on a solid band of black at 70%, with a 24 dp fade from clear to that black directly above the band.
 
 Strings the reader sees come from Compose resources.
+
+## Reading direction
+
+Header rows, rails, and chrome follow the layout direction. Post text does not. `TextStyle.userText()` sets `textDirection` to `TextDirection.Content` and `textAlign` to `TextAlign.Start`, so a Latin post sits on the left in a right-to-left layout and an Arabic or Hebrew post sits on the right. `OrbinUserText` draws with that style.
+
+`String.isolateLtr()` wraps a run in U+2066 and U+2069. `AnnotatedString.Builder.appendLtrIsolated` does the same inside a paragraph. URLs, quote-number links, dates, times, and counts use it, so each of those runs reads left to right inside a Hebrew or Arabic sentence. Screen-local direction logic is not a substitute.
 
 ## Gestures
 

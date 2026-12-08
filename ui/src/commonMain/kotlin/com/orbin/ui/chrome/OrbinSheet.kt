@@ -18,10 +18,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,17 +52,25 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The standard sheet. A drag handle, a 48 Close button, dialog semantics, and Back or Escape
  * to dismiss. [content] is the rows.
+ *
+ * Back is installed only when [LocalNavigationEventDispatcherOwner] is already set. A host
+ * with none, such as a dialog window, still closes from Escape and the Close button. This
+ * sheet does not fail, and it does not install a navigation Back handler, in that case.
+ *
+ * [reserveIconSlot] is fixed before the rows compose. Pass true when any row has a leading
+ * icon so every row keeps the slot on the first frame.
  */
 @Composable
 fun OrbinSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    reserveIconSlot: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = LocalScheme.current
     val focus = remember { FocusRequester() }
     val close = stringResource(Res.string.ui_close)
-    val icons = remember { SheetIconLane() }
+    val icons = remember(reserveIconSlot) { SheetIconLane(reserveIconSlot) }
     LaunchedEffect(Unit) { focus.requestFocus() }
     if (LocalNavigationEventDispatcherOwner.current != null) {
         NavigationBackHandler(
@@ -101,8 +106,8 @@ fun OrbinSheet(
             Box(
                 Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = OrbinMetrics.EDGE.dp)
-                    .size(width = OrbinMetrics.BLOCK.dp, height = OrbinMetrics.EDGE.dp)
+                    .padding(top = OrbinMetrics.SHEET_HANDLE_HEIGHT.dp)
+                    .size(width = OrbinMetrics.SHEET_HANDLE_WIDTH.dp, height = OrbinMetrics.SHEET_HANDLE_HEIGHT.dp)
                     .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
                     .background(scheme.muted),
             )
@@ -135,14 +140,12 @@ fun OrbinSheetRow(
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
-    val lane = LocalSheetIconLane.current
-    val showIcon = icon != null || lane.reserved
-    if (icon != null) lane.reserved = true
+    val showIcon = icon != null || LocalSheetIconLane.current.reserved
     Row(
         modifier
             .testTag(ChromeTags.sheetRow(label))
             .fillMaxWidth()
-            .heightIn(min = OrbinMetrics.BOTTOM_NAV.dp)
+            .heightIn(min = OrbinMetrics.SHEET_ROW.dp)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = OrbinMetrics.SCREEN.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -179,9 +182,9 @@ fun OrbinSheetRow(
     }
 }
 
-/** Shared by the rows of one sheet. Set when any row carries a leading icon. */
-private class SheetIconLane {
-    var reserved by mutableStateOf(false)
-}
+/** Shared by the rows of one sheet. Decided before those rows compose. */
+private class SheetIconLane(
+    val reserved: Boolean,
+)
 
-private val LocalSheetIconLane = staticCompositionLocalOf { SheetIconLane() }
+private val LocalSheetIconLane = staticCompositionLocalOf { SheetIconLane(reserved = false) }

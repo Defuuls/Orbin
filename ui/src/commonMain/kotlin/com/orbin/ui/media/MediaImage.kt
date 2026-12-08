@@ -33,6 +33,7 @@ import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.ui_gif
 import com.orbin.ui.resources.ui_play
 import com.orbin.ui.resources.ui_spoiler_action
+import com.orbin.ui.resources.ui_spoiler_reveal
 import com.orbin.ui.resources.ui_try_again
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
@@ -60,6 +61,9 @@ fun MediaImage(
     val scheme = LocalScheme.current
     val shape = RoundedCornerShape(cornerRadius)
     val covered = media.spoiler && !revealed
+    val spoilerWording = stringResource(Res.string.ui_spoiler_action)
+    val spoilerName = spoilerWording.substringBefore(',').trim()
+    val reveal = stringResource(Res.string.ui_spoiler_reveal)
     val action =
         when {
             covered -> onReveal
@@ -71,7 +75,17 @@ fun MediaImage(
             .touchTarget()
             .clip(shape)
             .background(scheme.surface)
-            .clickable(role = Role.Button, onClick = action),
+            .then(
+                if (covered) {
+                    Modifier.testTag(MediaTags.SPOILER).semantics { contentDescription = spoilerName }
+                } else {
+                    Modifier
+                },
+            ).clickable(
+                onClickLabel = if (covered) reveal else null,
+                role = Role.Button,
+                onClick = action,
+            ),
     ) {
         val ratio = mediaAspect(media.width, media.height)
         val frame =
@@ -100,13 +114,10 @@ fun MediaImage(
 @Composable
 private fun SpoilerCover() {
     val scheme = LocalScheme.current
-    val action = stringResource(Res.string.ui_spoiler_action)
     Box(
         Modifier
             .fillMaxSize()
-            .background(scheme.raised)
-            .semantics { contentDescription = action }
-            .testTag(MediaTags.SPOILER),
+            .background(scheme.placeholder),
         contentAlignment = Alignment.Center,
     ) {
         Image(
