@@ -69,7 +69,7 @@ For the life of a playback: the source, mute, speed, loop, whether the playhead 
 
 Mute, speed, and loop apply to the live player immediately and are kept for the next player. Looping repeats the clip. Not looping plays it once and then ends.
 
-The first frame stays "shown" until a new playback is created. A later first frame clears only the silent internal Failed state and returns that playback to Playing. **Couldn't play**, once shown, is not cleared by a late first frame. Only Retry clears it. Releasing the decoder does not by itself clear either flag.
+The first frame stays "shown" until a new playback is created. A failure message already on screen, whether **Couldn't play** or **Video unavailable**, is cleared only by Retry. A late first frame never clears a visible message. Releasing the decoder does not by itself clear either flag.
 
 A background fetch may be asked for an `http` or `https` source without showing it. Any other scheme does nothing. That fetch is not interest and does not start playback.
 
@@ -92,7 +92,6 @@ Buffering  --other error-->  Failed
 Playing  --bytes stop-->  Buffering
 Buffering  --bytes resume, and a first frame was already shown-->  Playing
 Buffering  --stallTimeout after the first frame, with no new bytes-->  Couldn't play
-Failed  --later first frame-->  Playing
 Playing  --user pause or scrub start-->  Paused
 Playing  --media ends and loop is off-->  Ended
 Paused  --resume, or end of a scrub that should resume-->  Playing
@@ -105,7 +104,7 @@ Any  --last release-->  destroyed
 
 Waiting is not a failure. The still image stays. Nobody has to ask again: when a slot frees, a surface that is still interested gets a player.
 
-Couldn't play and Failed remember that playback stopped. Retry cancels any local-server retry still in flight and starts one fresh request. It does not continue a stalled download or reuse a player that has already failed. A later first frame recovers only the silent internal Failed state, returning that playback to Playing. It does not clear **Couldn't play**. Once **Couldn't play** is shown, only Retry clears it.
+Couldn't play and Failed remember that playback stopped. Retry cancels any local-server retry still in flight and starts one fresh request. It does not continue a stalled download or reuse a player that has already failed. A failure message already on screen, **Couldn't play** or **Video unavailable**, stays until the reader taps Retry. A late first frame does not clear it.
 
 Eviction and the end of the grace remember the playhead, clear the published player, and report not playing and not waiting on data.
 
@@ -306,8 +305,8 @@ There is no hidden automatic retry when `firstFrameTimeout` or `stallTimeout` ex
 | Pool cannot take a slot | No player, not playing, not a failure. The still image remains. When a slot later frees, a surface that is still interested gets a player without a new gesture. |
 | `firstFrameTimeout` expires in Opening or Buffering | The HUD shows **Couldn't play** and Retry by the end of that timeout, measured from entering Opening. Nothing reloads itself. Waiting does not start or run the clock. |
 | Stall after the first frame | The HUD shows **Couldn't play** and Retry by the end of `stallTimeout`, measured from the last byte. Before the first frame this clock does not run. Nothing reloads itself. |
-| A later first frame after the silent internal Failed state | That failure clears and playback is Playing. |
 | A later first frame after **Couldn't play** | **Couldn't play** stays. Only Retry clears it. |
+| A later first frame after **Video unavailable** | **Video unavailable** stays. Only Retry clears it. |
 | Other player error | **Video unavailable** and Retry. |
 | Origin or loopback `429` | Loopback status `429`. The viewer shows **Video rate limited. Try again later.** and a countdown. It reloads itself at most three times, so a refusing CDN is not hammered. Each wait is at least the server's `Retry-After` and at least 5 s, plus up to 3 s of jitter. After that, Retry stays until the reader asks. This visible countdown is the only automatic reload. |
 | Loopback `502`, `404`, `416` | The player fails or ends. The viewer shows **Video unavailable** unless the status was `429`. |
@@ -439,7 +438,7 @@ Each test drives observable behaviour or the signatures in [Caller compatibility
 52. With reduced motion on, the viewer open and close are a 120 ms linear crossfade, and a handoff that finishes within the handoff grace still keeps the same player and does not restart. The grace is at least the full `OrbinMotion.viewerOpen` (220 ms), not the 120 ms crossfade.
 53. A surface that is granted a player and stays in Opening, never reaching Buffering, shows **Couldn't play** and Retry within `firstFrameTimeout` (3 s), measured from entering Opening. A surface left in Waiting does not start that clock. A loading indicator at 300 ms does not count as that failure.
 54. While the local server is still retrying an early close (at most four tries, within about 15 s), pressing Retry cancels that in-flight retry and starts one fresh request.
-55. A first frame that arrives during the silent internal Failed state clears that failure and playback is Playing. The same late first frame does not clear **Couldn't play**. Once **Couldn't play** is shown, only Retry clears it.
+55. A late first frame does not clear a failure message already on screen. **Couldn't play** stays until Retry. **Video unavailable** stays until Retry.
 
 ## Similarity gate
 
@@ -474,7 +473,7 @@ Does opening today's inline loop in the fullscreen viewer start a second player,
 
 The replacement's required behaviour is separate, and is already decided: a handoff that completes within the handoff grace (at least `OrbinMotion.viewerOpen`) keeps the same player and does not restart.
 
-A missing first frame is `firstFrameTimeout` (3 s). A stall after the first frame is `stallTimeout` (5 s). `loadingIndicatorDelay` (300 ms) only shows a loading indicator. Neither fail clock is open. Both failures show **Couldn't play** and wait for Retry. A late first frame does not clear **Couldn't play**.
+A missing first frame is `firstFrameTimeout` (3 s). A stall after the first frame is `stallTimeout` (5 s). `loadingIndicatorDelay` (300 ms) only shows a loading indicator. Neither fail clock is open. Both failures show **Couldn't play** and wait for Retry. A late first frame does not clear **Couldn't play** or **Video unavailable**.
 
 ## Withdrawn sources
 
