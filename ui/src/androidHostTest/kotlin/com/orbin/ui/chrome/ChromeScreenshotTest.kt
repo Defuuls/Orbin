@@ -67,7 +67,7 @@ private fun ChromeSample() {
             actions =
                 listOf(
                     BarAction(OrbinIcons.Search, "Search") {},
-                    BarAction(OrbinIcons.Refresh, "Refresh") {},
+                    BarAction(OrbinIcons.Refresh, "Refresh", secondary = true) {},
                 ),
             overflow = listOf(BarAction(OrbinIcons.Sort, "Sort") {}),
             insets = WindowInsets(top = OrbinMetrics.TOP_INSET_ANDROID.dp),
@@ -90,7 +90,7 @@ private fun ChromeSample() {
             OrbinSheetRow(label = "AMOLED", selected = false, onClick = {}, icon = OrbinIcons.Watch)
         }
         StateIcon(OrbinIcons.HomeEmpty, Modifier.padding(OrbinMetrics.SCREEN.dp))
-        OrbinBottomNav(selected = OrbinTab.Home, onSelect = {})
+        OrbinBottomNav(selected = OrbinTab.Home, onSelect = {}, insets = WindowInsets(0.dp))
     }
 }
 

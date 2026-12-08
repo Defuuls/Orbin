@@ -16,8 +16,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +41,10 @@ import androidx.compose.ui.semantics.dialog
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.ui_close
 import com.orbin.ui.theme.LocalScheme
@@ -56,7 +65,15 @@ fun OrbinSheet(
     val scheme = LocalScheme.current
     val focus = remember { FocusRequester() }
     val close = stringResource(Res.string.ui_close)
+    val icons = remember { SheetIconLane() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    if (LocalNavigationEventDispatcherOwner.current != null) {
+        NavigationBackHandler(
+            state = rememberNavigationEventState(NavigationEventInfo.None),
+            isBackEnabled = true,
+            onBackCompleted = onDismiss,
+        )
+    }
     Column(
         modifier
             .testTag(ChromeTags.SHEET)
@@ -71,9 +88,7 @@ fun OrbinSheet(
             .focusRequester(focus)
             .focusable()
             .onPreviewKeyEvent { event ->
-                val dismiss =
-                    event.type == KeyEventType.KeyUp &&
-                        (event.key == Key.Escape || event.key == Key.Back)
+                val dismiss = event.type == KeyEventType.KeyUp && event.key == Key.Escape
                 if (dismiss) {
                     onDismiss()
                     true
@@ -95,16 +110,20 @@ fun OrbinSheet(
                 icon = OrbinIcons.Clear,
                 label = close,
                 onClick = onDismiss,
+                tint = scheme.text,
                 modifier = Modifier.align(Alignment.TopEnd).testTag(ChromeTags.SHEET_CLOSE),
             )
         }
-        content()
+        CompositionLocalProvider(LocalSheetIconLane provides icons) {
+            content()
+        }
     }
 }
 
 /**
- * A 56 dp sheet row. [icon] is an optional 24 dp leading mark. The selected row shows a
- * violet check instead of changing only its colour.
+ * A 56 dp sheet row. [icon] is an optional 24 dp leading mark. When any row in the sheet has
+ * an icon, the others keep an empty 24 slot so the labels share one line. The selected row
+ * shows a violet check.
  */
 @Composable
 fun OrbinSheetRow(
@@ -116,8 +135,12 @@ fun OrbinSheetRow(
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
+    val lane = LocalSheetIconLane.current
+    val showIcon = icon != null || lane.reserved
+    if (icon != null) lane.reserved = true
     Row(
         modifier
+            .testTag(ChromeTags.sheetRow(label))
             .fillMaxWidth()
             .heightIn(min = OrbinMetrics.BOTTOM_NAV.dp)
             .clickable(role = Role.RadioButton, onClick = onClick)
@@ -125,13 +148,17 @@ fun OrbinSheetRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.INSET.dp),
     ) {
-        if (icon != null) {
-            Image(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(OrbinMetrics.ICON_DEFAULT.dp),
-                colorFilter = ColorFilter.tint(scheme.text),
-            )
+        if (showIcon) {
+            Box(Modifier.size(OrbinMetrics.ICON_DEFAULT.dp), contentAlignment = Alignment.Center) {
+                if (icon != null) {
+                    Image(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(OrbinMetrics.ICON_DEFAULT.dp),
+                        colorFilter = ColorFilter.tint(scheme.text),
+                    )
+                }
+            }
         }
         BasicText(
             text = label,
@@ -151,3 +178,10 @@ fun OrbinSheetRow(
         }
     }
 }
+
+/** Shared by the rows of one sheet. Set when any row carries a leading icon. */
+private class SheetIconLane {
+    var reserved by mutableStateOf(false)
+}
+
+private val LocalSheetIconLane = staticCompositionLocalOf { SheetIconLane() }

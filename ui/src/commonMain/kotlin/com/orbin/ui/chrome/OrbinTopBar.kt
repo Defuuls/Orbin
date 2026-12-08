@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,10 +36,14 @@ import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
-/** One icon action in a top bar or its overflow menu. [label] is required. */
+/**
+ * One icon action in a top bar or its overflow menu. [label] is required.
+ * A [secondary] action is muted. Every other icon is color.text. Violet is not used here.
+ */
 data class BarAction(
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val icon: ImageVector,
     val label: String,
+    val secondary: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -50,10 +55,24 @@ object ChromeTags {
     const val SHEET = "orbin-sheet"
     const val SHEET_CLOSE = "orbin-sheet-close"
     const val SHEET_CHECK = "orbin-sheet-check"
+    const val TAB_HAIRLINE = "orbin-tab-hairline"
+    const val NAV_BAR = "orbin-nav-bar"
+    const val NAV_HAIRLINE = "orbin-nav-hairline"
+    const val NAV_PILL = "orbin-nav-pill"
 
     fun tab(id: String) = "orbin-tab-$id"
 
+    fun tabLabel(id: String) = "orbin-tab-label-$id"
+
+    fun tabUnderline(id: String) = "orbin-tab-underline-$id"
+
+    fun tabVisual(id: String) = "orbin-tab-visual-$id"
+
+    fun navItem(tab: String) = "orbin-nav-item-$tab"
+
     fun navLabel(tab: String) = "orbin-nav-label-$tab"
+
+    fun sheetRow(label: String) = "orbin-sheet-row-$label"
 }
 
 /**
@@ -80,7 +99,12 @@ fun OrbinTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (back != null) {
-                OrbinIconButton(icon = back.icon, label = back.label, onClick = back.onClick)
+                OrbinIconButton(
+                    icon = back.icon,
+                    label = back.label,
+                    onClick = back.onClick,
+                    tint = iconTint(back.secondary),
+                )
             } else {
                 Spacer(Modifier.width(OrbinMetrics.SCREEN.dp))
             }
@@ -93,11 +117,21 @@ fun OrbinTopBar(
                 softWrap = false,
             )
             actions.take(TRAILING_LIMIT).forEach { action ->
-                OrbinIconButton(icon = action.icon, label = action.label, onClick = action.onClick)
+                OrbinIconButton(
+                    icon = action.icon,
+                    label = action.label,
+                    onClick = action.onClick,
+                    tint = iconTint(action.secondary),
+                )
             }
             if (overflow.isNotEmpty()) {
                 Box {
-                    OrbinIconButton(icon = OrbinIcons.Overflow, label = more, onClick = { menu = true })
+                    OrbinIconButton(
+                        icon = OrbinIcons.Overflow,
+                        label = more,
+                        onClick = { menu = true },
+                        tint = scheme.text,
+                    )
                     if (menu) {
                         Popup(alignment = Alignment.TopEnd, onDismissRequest = { menu = false }) {
                             Column(
@@ -128,6 +162,10 @@ fun OrbinTopBar(
 
 /** Default back action. Callers pass their own [onClick]; the label stays "Back". */
 @Composable
-fun backAction(onClick: () -> Unit): BarAction = BarAction(OrbinIcons.Back, stringResource(Res.string.ui_back), onClick)
+fun backAction(onClick: () -> Unit): BarAction =
+    BarAction(OrbinIcons.Back, stringResource(Res.string.ui_back), onClick = onClick)
+
+@Composable
+private fun iconTint(secondary: Boolean) = if (secondary) LocalScheme.current.muted else LocalScheme.current.text
 
 private const val TRAILING_LIMIT = 2
