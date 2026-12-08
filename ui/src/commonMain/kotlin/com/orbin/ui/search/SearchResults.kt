@@ -125,9 +125,9 @@ private fun SearchResultRow(
             Column(Modifier.weight(1f)) {
                 MetaLine(hit)
                 BasicText(
-                    hit.title,
+                    hit.title.isolatingEmbeds(),
                     Modifier.padding(vertical = OrbinMetrics.EDGE.dp),
-                    style = roles.title.copy(color = scheme.text),
+                    style = roles.title.userText().copy(color = scheme.text),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -177,9 +177,9 @@ private fun MetaLine(hit: SearchHit) {
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
     ) {
         BasicText(
-            "/${hit.board}/",
+            "/${hit.board}/".isolatingEmbeds(),
             style =
-                roles.meta.copy(
+                roles.meta.userText().copy(
                     color = scheme.accentText,
                     fontWeight = FontWeight(OrbinMetrics.title.weight),
                 ),
@@ -189,7 +189,7 @@ private fun MetaLine(hit: SearchHit) {
         )
         if (hit.time.isNotBlank()) {
             BasicText(
-                hit.time,
+                hit.time.isolateLtr(),
                 style = roles.figures.copy(color = scheme.muted),
                 maxLines = 1,
                 softWrap = false,
@@ -197,8 +197,8 @@ private fun MetaLine(hit: SearchHit) {
             )
         } else if (hit.providerLabel.isNotBlank()) {
             BasicText(
-                hit.providerLabel,
-                style = roles.meta.copy(color = scheme.muted),
+                hit.providerLabel.isolatingEmbeds(),
+                style = roles.meta.userText().copy(color = scheme.muted),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Visible,
@@ -218,7 +218,7 @@ private fun CountsLine(hit: SearchHit) {
     ) {
         hit.replies?.let { count ->
             BasicText(
-                pluralStringResource(Res.plurals.ui_replies, count, count),
+                pluralStringResource(Res.plurals.ui_replies, count, count).isolateLtr(),
                 style = roles.figures.copy(color = scheme.muted),
                 maxLines = 1,
                 softWrap = false,
@@ -227,7 +227,7 @@ private fun CountsLine(hit: SearchHit) {
         }
         hit.files?.let { count ->
             BasicText(
-                pluralStringResource(Res.plurals.search_files, count, count),
+                pluralStringResource(Res.plurals.search_files, count, count).isolateLtr(),
                 style = roles.figures.copy(color = scheme.muted),
                 maxLines = 1,
                 softWrap = false,
@@ -236,8 +236,8 @@ private fun CountsLine(hit: SearchHit) {
         }
         if (hit.replies == null && hit.snippet.isNotBlank()) {
             BasicText(
-                hit.snippet,
-                style = roles.meta.copy(color = scheme.muted),
+                hit.snippet.isolatingEmbeds(),
+                style = roles.meta.userText().copy(color = scheme.muted),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Visible,
@@ -245,7 +245,7 @@ private fun CountsLine(hit: SearchHit) {
         }
         hit.freshCount?.let { count ->
             BasicText(
-                stringResource(Res.string.search_new_count, count),
+                stringResource(Res.string.search_new_count, count).isolateLtr(),
                 style =
                     roles.meta.copy(
                         color = scheme.live,
@@ -317,9 +317,9 @@ private fun PlainSearchRow(
                 BasicText(title.take(1).uppercase(), style = roles.label.copy(color = scheme.accentText))
             }
             BasicText(
-                title,
+                title.isolatingEmbeds(),
                 Modifier.weight(1f),
-                style = roles.title.copy(color = scheme.text),
+                style = roles.title.userText().copy(color = scheme.text),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

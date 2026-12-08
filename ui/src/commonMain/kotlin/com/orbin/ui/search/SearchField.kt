@@ -89,7 +89,7 @@ internal fun SearchQueryRow(
     ) {
         BasicTextField(
             state = state,
-            textStyle = roles.body.copy(color = scheme.text),
+            textStyle = roles.body.userText().copy(color = scheme.text),
             cursorBrush = SolidColor(scheme.accent.mark),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             onKeyboardAction = { currentIntent(SearchIntent.Submit) },

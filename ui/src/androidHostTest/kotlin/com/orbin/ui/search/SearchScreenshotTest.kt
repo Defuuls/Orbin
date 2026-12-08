@@ -1,9 +1,18 @@
 package com.orbin.ui.search
 
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.orbin.presentation.search.SavedQuery
@@ -19,6 +28,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** Results and no-matches, in each theme and at the largest font. */
 @RunWith(RobolectricTestRunner::class)
@@ -29,6 +41,28 @@ class SearchScreenshotTest {
     val composeRule = createComposeRule()
 
     @Test fun resultsDark() = capture("results_dark", AppearancePreference.Dark, 1f, results())
+
+    @Test
+    fun resultsDarkRtl() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    SearchScreen(state = rtlResults(), onIntent = {}, modifier = Modifier.width(390.dp))
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        assertContentDirection("> example greentext stays at the start")
+        assertContentDirection("نتيجة بحث عربية")
+        assertContentDirection("תוצאה")
+        val hebrew = annotated("תוצאה").text
+        assertTrue(hebrew.contains("\u2066https://example.com/a\u2069"))
+        assertTrue(hebrew.contains("\u2066>>15\u2069"))
+        assertFalse(hebrew.startsWith("\u2066"))
+        assertIsolatedTime("3h")
+        assertIsolatedTime("00:05")
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/search_results_dark_rtl.png")
+    }
 
     @Test fun resultsAmoled() = capture("results_amoled", AppearancePreference.Amoled, 1f, results())
 
@@ -69,15 +103,37 @@ class SearchScreenshotTest {
         preference: AppearancePreference,
         textScale: Float,
         state: ScreenState<SearchContent>,
+        direction: LayoutDirection = LayoutDirection.Ltr,
     ) {
         composeRule.setContent {
-            OrbinTheme(preference = preference, textScale = textScale) {
-                SearchScreen(state = state, onIntent = {}, modifier = Modifier.width(390.dp))
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                OrbinTheme(preference = preference, textScale = textScale) {
+                    SearchScreen(state = state, onIntent = {}, modifier = Modifier.width(390.dp))
+                }
             }
         }
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/search_$name.png")
     }
+
+    private fun assertContentDirection(sample: String) {
+        val paragraph = annotated(sample).paragraphStyles.first().item
+        assertEquals(TextDirection.Content, paragraph.textDirection)
+        assertEquals(TextAlign.Start, paragraph.textAlign)
+    }
+
+    private fun assertIsolatedTime(time: String) {
+        assertTrue(annotated(time).text.contains("\u2066$time\u2069"))
+    }
+
+    private fun annotated(sample: String): AnnotatedString =
+        composeRule
+            .onNodeWithText(sample, substring = true, useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config
+            .getOrNull(SemanticsProperties.Text)
+            ?.first()
+            ?: error("no text for $sample")
 }
 
 private const val LARGE_FONT = 2f
@@ -119,6 +175,24 @@ private fun results(): ScreenState<SearchContent> {
                     SavedQuery(1, "example saved search"),
                     SavedQuery(2, "another saved search"),
                 ),
+        ),
+    )
+}
+
+private fun rtlResults(): ScreenState<SearchContent> {
+    val rows =
+        listOf(
+            hit("g", "3h", "> example greentext stays at the start", 12, 2),
+            hit("a", "9h", "نتيجة بحث عربية", 4, 1),
+            hit("b", "00:05", "תוצאה https://example.com/a >>15", 1, 1),
+        )
+    return ScreenState.Content(
+        SearchContent(
+            query = "example",
+            matches = rows,
+            rows = rows,
+            phase = SearchResultsPhase.HITS,
+            saved = listOf(SavedQuery(1, "example"), SavedQuery(2, "بحث")),
         ),
     )
 }
