@@ -289,6 +289,39 @@ class ValidateRepoTest(unittest.TestCase):
 
         self.assertEqual([], validate_repo.failures)
 
+    def test_kotlin_boolean_direct_return_must_not_use_bool_value(self) -> None:
+        validate_repo.check_kotlin_boolean_bool_value(
+            {
+                "shared/src/commonMain/kotlin/Flags.kt": "fun redesignFeedEnabled(): Boolean = true\n",
+                "iosApp/Orbin/App.swift": "let on = redesignFeedEnabled().boolValue\n",
+            }
+        )
+        self.assertEqual(len(validate_repo.failures), 1)
+        self.assertIn("redesignFeedEnabled().boolValue", validate_repo.failures[0])
+        self.assertIn("Swift Bool", validate_repo.failures[0])
+
+    def test_kotlin_boolean_callback_parameter_may_use_bool_value(self) -> None:
+        validate_repo.check_kotlin_boolean_bool_value(
+            {
+                "app-ios/src/iosMain/kotlin/Bridge.kt": "fun load(onUpdate: (Boolean) -> Unit) {}\n",
+                "iosApp/Orbin/App.swift": "let loadingValue = loading.boolValue\n",
+            }
+        )
+        self.assertEqual(validate_repo.failures, [])
+
+    def test_kotlin_boolean_suspend_result_may_use_bool_value(self) -> None:
+        validate_repo.check_kotlin_boolean_bool_value(
+            {
+                "shared/src/commonMain/kotlin/Flags.kt": "suspend fun redesignFeedEnabled(): Boolean = true\n",
+                "iosApp/Orbin/App.swift": "let on = (try await redesignFeedEnabled()).boolValue\n",
+            }
+        )
+        self.assertEqual(validate_repo.failures, [])
+
+    def test_kotlin_boolean_passes_for_the_repository_as_it_is(self) -> None:
+        validate_repo.check_kotlin_boolean_bool_value()
+        self.assertEqual(validate_repo.failures, [])
+
     def test_privacy_hosts_passes_for_the_repository_as_it_is(self) -> None:
         validate_repo.check_privacy_hosts()
 

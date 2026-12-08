@@ -131,7 +131,9 @@ fun accentGradient(scheme: UiScheme): Brush = Brush.linearGradient(listOf(scheme
 
 private val scrim = Color(0xDB000000)
 private val scrimClear = Color(0x00000000)
-private val onMedia = Color(0xFFF3F1FF)
+
+/** White in every theme. Text and icons drawn on media, the caption band, and badges. */
+private val onMedia = Color(0xFFFFFFFF)
 
 /** Black at 70% (`0xB3` / 255). Media badges and the caption band. */
 private val badge = Color(0xB3000000)

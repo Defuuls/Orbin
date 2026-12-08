@@ -18,7 +18,10 @@ import androidx.compose.ui.unit.dp
 object OrbinIcons {
     val Back = icon("Back") { chevron(left = true) }
 
-    /** Open ring and an arrow head. The ring does not cut back to the centre. */
+    /**
+     * Open ring. The head is an open chevron: two 2 dp round-cap strokes, each 5 dp, at 90°,
+     * sitting on the end of the arc. There is no filled wedge.
+     */
     val Refresh =
         vector("Refresh") {
             path(
@@ -27,14 +30,12 @@ object OrbinIcons {
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
             ) {
-                moveTo(17.2f, 8.4f)
-                arcTo(6.2f, 6.2f, 0f, true, true, 15.4f, 6.6f)
-            }
-            path(fill = SolidColor(Color.Black)) {
-                moveTo(13.6f, 3.8f)
-                lineTo(18.0f, 7.6f)
-                lineTo(13.2f, 9.0f)
-                close()
+                moveTo(16.5f, 14.8f)
+                arcTo(5.7f, 5.7f, 0f, true, true, 16f, 8f)
+                moveTo(16f, 8f)
+                lineTo(16f, 3f)
+                moveTo(16f, 8f)
+                lineTo(11f, 8f)
             }
         }
 
@@ -119,9 +120,6 @@ object OrbinIcons {
     val Home = icon("Home") { house() }
 
     val Boards = icon("Boards") { boards() }
-
-    /** The boards mark used inside [com.orbin.ui.state.StateIcon]. */
-    val BoardsState = icon("BoardsState") { boards() }
 
     val Library =
         icon("Library") {

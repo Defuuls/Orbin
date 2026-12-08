@@ -114,13 +114,15 @@ private fun ChromeSample() {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             StateIcon(OrbinIcons.HomeEmpty, Modifier.padding(OrbinMetrics.SCREEN.dp))
-            StateIcon(OrbinIcons.BoardsState, Modifier.padding(OrbinMetrics.SCREEN.dp))
+            StateIcon(OrbinIcons.Boards, Modifier.padding(OrbinMetrics.SCREEN.dp))
             StateIcon(OrbinIcons.NoConnection, Modifier.padding(OrbinMetrics.SCREEN.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             listOf(
                 OrbinIcons.NoConnection to "No connection",
-                OrbinIcons.BoardsState to "Boards",
+                OrbinIcons.Boards to "Boards",
+                OrbinIcons.EyeOff to "Hidden",
+                OrbinIcons.Refresh to "Refresh",
                 OrbinIcons.Sort to "Sort",
                 OrbinIcons.Library to "Library",
             ).forEach { (glyph, name) ->

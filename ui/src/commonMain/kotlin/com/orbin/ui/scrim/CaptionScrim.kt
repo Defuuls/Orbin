@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,7 +45,7 @@ fun CaptionScrim(
                         .fillMaxWidth()
                         .background(scheme.badge)
                         .padding(OrbinMetrics.INSET.dp),
-                style = LocalTextRoles.current.caption.copy(color = Color.White),
+                style = LocalTextRoles.current.caption.copy(color = scheme.onMedia),
                 overflow = TextOverflow.Visible,
             )
         }

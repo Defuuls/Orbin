@@ -538,6 +538,145 @@ def check_maven_mirror(files: dict[str, str] | None = None) -> None:
         fail("maven-mirror", "build.gradle.kts does not point Robolectric's downloads at the mirror")
 
 
+_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+_LINE_COMMENT = re.compile(r"//.*?$", re.M)
+_KOTLIN_STRING = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\])*"')
+_FUN_BOOLEAN = re.compile(
+    r"(?P<mods>(?:(?:public|private|internal|protected|override|open|final|suspend|inline|"
+    r"operator|infix|actual|expect|abstract)\s+)*)"
+    r"fun\s+(?P<generic><[^>]*>\s*)?(?:[\w.]+\.)?(?P<name>\w+)\s*\([^)]*\)\s*:\s*(?P<ret>[^\s={]+)"
+)
+_PROP_BOOLEAN = re.compile(
+    r"(?:val|var)\s+(?P<name>\w+)\s*:\s*(?P<ret>[^\s={]+)"
+)
+_SWIFT_BOOL_VALUE = r"\b{name}\s*(?:\([^)]*\))?\s*\.boolValue\b"
+
+
+def _kotlin_source(text: str) -> str:
+    text = _BLOCK_COMMENT.sub("", text)
+    text = _KOTLIN_STRING.sub('""', text)
+    return _LINE_COMMENT.sub("", text)
+
+
+def _scope_kind(header: str) -> str:
+    if re.search(r"\b(class|interface)\b", header):
+        return "class"
+    if re.search(r"\bobject\b", header) and not re.search(r"\bfun\b", header):
+        return "object"
+    if re.search(r"\bfun\b", header):
+        return "fun"
+    return "other"
+
+
+def _accepts_boolean_api(stack: list[str]) -> bool:
+    return all(kind == "object" for kind in stack)
+
+
+def _blank_parens(text: str) -> str:
+    """Hide constructor and parameter lists so their Boolean properties are not an API."""
+    chars = list(text)
+    depth = 0
+    start = None
+    for index, char in enumerate(chars):
+        if char == "(":
+            if depth == 0:
+                start = index
+            depth += 1
+        elif char == ")" and depth:
+            depth -= 1
+            if depth == 0 and start is not None:
+                for cursor in range(start + 1, index):
+                    if chars[cursor] != "\n":
+                        chars[cursor] = " "
+                start = None
+    return "".join(chars)
+
+
+def _names_in(header: str) -> set[str]:
+    """Direct non-null Boolean getters. Suspend, nullable, generic, and Flow results are KotlinBoolean."""
+    header = _blank_parens(header)
+    names: set[str] = set()
+    for match in _FUN_BOOLEAN.finditer(header):
+        if "suspend" in match.group("mods").split() or match.group("generic"):
+            continue
+        if match.group("ret") == "Boolean":
+            names.add(match.group("name"))
+    for match in _PROP_BOOLEAN.finditer(header):
+        if match.group("ret") == "Boolean":
+            names.add(match.group("name"))
+    return names
+
+
+def direct_boolean_names(source: str) -> set[str]:
+    """Top-level and object members whose declared return type is exactly Boolean."""
+    code = _kotlin_source(source)
+    names: set[str] = set()
+    stack: list[str] = []
+    start = 0
+    for index, char in enumerate(code):
+        if char not in "{}":
+            continue
+        chunk = code[start:index]
+        if char == "{":
+            if _accepts_boolean_api(stack):
+                names.update(_names_in(chunk))
+            stack.append(_scope_kind(chunk))
+        else:
+            if _accepts_boolean_api(stack):
+                names.update(_names_in(chunk))
+            if stack:
+                stack.pop()
+        start = index + 1
+    if _accepts_boolean_api(stack):
+        names.update(_names_in(code[start:]))
+    return names
+
+
+def _shared_kotlin(rel: str) -> bool:
+    path = rel.replace("\\", "/")
+    return path.endswith(".kt") and (
+        "/commonMain/" in f"/{path}" or "/iosMain/" in f"/{path}" or path.startswith("shared/")
+    )
+
+
+def check_kotlin_boolean_bool_value(files: dict[str, str] | None = None) -> None:
+    """A direct non-null Boolean is Swift Bool. Callbacks, suspend, and nullables stay KotlinBoolean.
+
+    Only `fun name(): Boolean` and `val name: Boolean` at file scope or in an object are checked.
+    Swift may still call `.boolValue` on a lambda parameter, a generic, a Flow, or a suspend result.
+    """
+    if files is None:
+        tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
+        files = {
+            rel: read(rel)
+            for rel in tracked
+            if rel.endswith(".swift") or _shared_kotlin(rel)
+        }
+    names: set[str] = set()
+    swift: dict[str, str] = {}
+    for rel, text in files.items():
+        path = rel.replace("\\", "/")
+        if _shared_kotlin(path):
+            names.update(direct_boolean_names(text))
+        elif path.endswith(".swift"):
+            swift[path] = text
+    if not names:
+        return
+    pattern = re.compile("|".join(_SWIFT_BOOL_VALUE.format(name=re.escape(name)) for name in sorted(names, key=len, reverse=True)))
+    for rel, text in sorted(swift.items()):
+        for number, line in enumerate(text.splitlines(), start=1):
+            if ".boolValue" not in line:
+                continue
+            match = pattern.search(line)
+            if match:
+                fail(
+                    "kotlin-boolean",
+                    f"{rel}:{number} reads {match.group(0)}; a Kotlin non-null Boolean is Swift Bool, "
+                    "so drop .boolValue. Callback parameters, generics, Flows, and suspend results "
+                    "are KotlinBoolean and may keep it",
+                )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--fix-links", action="store_true", help="backfill missing CHANGELOG link refs")
@@ -559,6 +698,7 @@ def main() -> int:
     check_fixture_privacy()
     check_native_networking()
     check_maven_mirror()
+    check_kotlin_boolean_bool_value()
 
     for note in notes:
         print(f"note: {note}")

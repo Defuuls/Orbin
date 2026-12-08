@@ -261,7 +261,7 @@ private fun StatesColumn() {
             title = "Couldn't load",
             body = stringResource(Res.string.ui_error_body),
             onRetry = {},
-            icon = OrbinIcons.HomeEmpty,
+            icon = OrbinIcons.NoConnection,
         )
         SettingsSwitchRow(label = "Show previews", checked = false, onCheckedChange = {})
         SettingsSwitchRow(label = "Show previews", checked = true, onCheckedChange = {})

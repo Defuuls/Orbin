@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.orbin.ui.chrome.OrbinBadge
 import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.ui_gif
@@ -155,11 +156,15 @@ private fun KindBadge(
     val scheme = LocalScheme.current
     val play = stringResource(Res.string.ui_play)
     val gif = stringResource(Res.string.ui_gif)
+    if (kind != MediaKind.Video) {
+        OrbinBadge(gif, modifier.padding(OrbinMetrics.EDGE.dp))
+        return
+    }
     Box(
         modifier
             .padding(OrbinMetrics.EDGE.dp)
             .clip(RoundedCornerShape(OrbinMetrics.BADGE_RADIUS.dp))
-            .background(scheme.scrim)
+            .background(scheme.badge)
             .padding(horizontal = OrbinMetrics.TIGHT.dp, vertical = OrbinMetrics.EDGE.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -178,11 +183,6 @@ private fun KindBadge(
                     }
                 drawPath(path, scheme.onMedia)
             }
-        } else {
-            BasicText(
-                text = gif,
-                style = LocalTextRoles.current.caption.copy(color = scheme.onMedia),
-            )
         }
     }
 }

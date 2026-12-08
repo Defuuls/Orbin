@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.selection.selectable
@@ -127,7 +128,10 @@ private fun NavItem(
         Spacer(Modifier.height(OrbinMetrics.NAV_LABEL_GAP.dp))
         BasicText(
             text = label,
-            modifier = Modifier.testTag(ChromeTags.navLabel(tab.name)),
+            modifier =
+                Modifier
+                    .testTag(ChromeTags.navLabel(tab.name))
+                    .padding(bottom = OrbinMetrics.NAV_LABEL_GAP.dp),
             style =
                 roles.caption.copy(
                     fontWeight = FontWeight(OrbinMetrics.label.weight),

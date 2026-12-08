@@ -121,6 +121,10 @@ class ChromeTest {
         val tabs = composeRule.onNodeWithTag(ChromeTags.TABS).getUnclippedBoundsInRoot()
         assertEquals(16f, (postsLabel.left - tabs.left).value, 0.5f)
         assertEquals(16f, (catalogLabel.left - postsLabel.right).value, 0.5f)
+        val postsHit = composeRule.onNodeWithTag(ChromeTags.tab("posts")).getUnclippedBoundsInRoot()
+        val catalogHit = composeRule.onNodeWithTag(ChromeTags.tab("catalog")).getUnclippedBoundsInRoot()
+        assertEquals(postsHit.right.value, catalogHit.left.value, 0.5f)
+        assertTrue(postsHit.right.value <= catalogHit.left.value + 0.5f)
         val label =
             composeRule.onNodeWithTag(ChromeTags.tabLabel("catalog"), useUnmergedTree = true).getUnclippedBoundsInRoot()
         val line =
@@ -331,6 +335,7 @@ class ChromeTest {
                         listOf(
                             OrbinTabSpec("posts", "Posts"),
                             OrbinTabSpec("a", "A"),
+                            OrbinTabSpec("ok", "OK"),
                             OrbinTabSpec("catalog", "Catalog"),
                         ),
                     selectedId = "catalog",
@@ -339,7 +344,7 @@ class ChromeTest {
                 )
             }
         }
-        listOf("posts", "a", "catalog").forEach { id ->
+        listOf("posts", "a", "ok", "catalog").forEach { id ->
             val hit = composeRule.onNodeWithTag(ChromeTags.tab(id)).getUnclippedBoundsInRoot()
             val width = (hit.right - hit.left).value
             assertTrue(width >= OrbinMetrics.ICON_BUTTON.toFloat(), "$id hit is $width")
@@ -499,7 +504,7 @@ private fun Int.dist(other: Int): Int {
 
 private const val LARGEST = 2f
 private const val NARROW_SCREEN = 360f
-private const val TAB_PADDING = 24f
+private const val TAB_PADDING = 16f
 private const val TEXT = 0xFFF3F1FF.toInt()
 private const val MUTED = 0xFFB9B3D9.toInt()
 private const val VIOLET_TEXT = 0xFFA78BFA.toInt()

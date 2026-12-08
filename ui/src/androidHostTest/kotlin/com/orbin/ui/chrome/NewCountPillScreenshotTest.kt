@@ -1,7 +1,8 @@
 package com.orbin.ui.chrome
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,7 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** "+12 new" in light, dark, and AMOLED, at the largest font, and in RTL. */
+/** Jump pill and inline "+N new" in light, dark, and AMOLED, at the largest font, and in RTL. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h400dp-mdpi")
@@ -65,11 +66,16 @@ class NewCountPillScreenshotTest {
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 OrbinTheme(preference = preference, textScale = scale) {
                     val scheme = LocalScheme.current
-                    Box(
-                        Modifier.width(FRAME_WIDTH.dp).height(FRAME_HEIGHT.dp).background(scheme.ground),
-                        contentAlignment = Alignment.CenterStart,
+                    Column(
+                        Modifier
+                            .width(FRAME_WIDTH.dp)
+                            .height(FRAME_HEIGHT.dp)
+                            .background(scheme.ground),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.Start,
                     ) {
-                        OrbinNewCountPill(12)
+                        OrbinNewCountPill(count = 12, onClick = {})
+                        OrbinNewCount(12)
                     }
                 }
             }
@@ -80,4 +86,4 @@ class NewCountPillScreenshotTest {
 
 private const val LARGEST = 2f
 private const val FRAME_WIDTH = 280
-private const val FRAME_HEIGHT = 96
+private const val FRAME_HEIGHT = 140

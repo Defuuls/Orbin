@@ -25,7 +25,7 @@ Eight-digit values are Android `#AARRGGBB`. `color.scrim` is black at 86% opacit
 | `color.danger` | `#9F1239` | `#FECDD3` | `#FECDD3` | Errors |
 | `color.caution` | `#854D0E` | `#FDE68A` | `#FDE68A` | Warnings |
 | `color.positive` | `#065F46` | `#6EE7B7` | `#6EE7B7` | Success |
-| `color.onMedia` | `#F3F1FF` | `#F3F1FF` | `#F3F1FF` | Caption text on the scrim |
+| `color.onMedia` | `#FFFFFF` | `#FFFFFF` | `#FFFFFF` | Text and icons on media, the caption band, and badges |
 | `color.scrim` | `#DB000000` | `#DB000000` | `#DB000000` | Modal shade. Black at 86% |
 | `color.badge` | `#B3000000` | `#B3000000` | `#B3000000` | Count badge and the caption band. Black at 70% |
 | `color.placeholder` | `#ECEAF5` | `#1E1850` | `#15122B` | Skeletons, media placeholders, and spoiler covers |
