@@ -42,7 +42,11 @@ internal object FirstRunTags {
     const val THEME = "first-run-theme"
     const val PRIVACY = "first-run-privacy"
     const val BACK = "first-run-back"
-    const val BOARD_TEXT = "first-run-board-text"
+
+    fun boardText(id: String) = "first-run-board-text-$id"
+
+    fun boardTitle(id: String) = "first-run-board-title-$id"
+
     const val CARD = "first-run-card"
 }
 

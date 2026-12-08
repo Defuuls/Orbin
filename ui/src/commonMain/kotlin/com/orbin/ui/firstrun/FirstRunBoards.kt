@@ -169,14 +169,13 @@ private fun BoardRow(
     ) {
         Column(
             Modifier
-                .testTag(FirstRunTags.BOARD_TEXT)
-                .weight(1f)
-                .fillMaxWidth(),
+                .testTag(FirstRunTags.boardText(board.id))
+                .weight(1f),
             verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
         ) {
             OrbinUserText(
                 text = board.title,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag(FirstRunTags.boardTitle(board.id)),
                 style = roles.title,
                 color = scheme.text,
             )

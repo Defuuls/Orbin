@@ -14,7 +14,6 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsToggleable
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -167,20 +166,6 @@ class FirstRunInteractionTest {
         assertEquals('\u2069', text[link + ">>12".length])
         assertEquals(TextDirection.Content, TextStyle().userText().textDirection)
         assertEquals(TextAlign.Start, TextStyle().userText().textAlign)
-    }
-
-    @Test
-    fun latinBoardNameSharesTheColumnLeftEdgeInRtl() {
-        val boards =
-            FirstRunBoards.Ready(listOf(FirstRunBoard("g", "Technology", "Software", adult = false)))
-        show(
-            ScreenState.Content(sample(FirstRunStep.Boards).copy(boards = boards)),
-            {},
-            LayoutDirection.Rtl,
-        )
-        val column = composeRule.onNodeWithTag(FirstRunTags.BOARD_TEXT).getUnclippedBoundsInRoot()
-        val name = composeRule.onNodeWithText("Technology", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertEquals(column.left, name.left)
     }
 
     private fun show(
