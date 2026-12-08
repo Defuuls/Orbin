@@ -25,9 +25,11 @@ Phase 0 missed the swipe and memory budgets when too many videos were prepared, 
 
 Guidance, not a pass/fail number: a player may start once a short stretch of media is buffered, should not hold a long stretch ahead, and should resume after a rebuffer without waiting for the whole file. Playhead position is published at least four times a second while playing and not scrubbing.
 
-`firstFrameTimeout` is a named, testable duration. It is derived from the tolerance on the 300 ms swipe-to-video budget. It is not a ten-second watchdog. QA's test plan sets the value. The clock starts when the surface enters Opening, which is when it has been granted a player, and keeps running through Buffering until the first frame. It does not run while Waiting, when the pool has refused a player. If it expires in Opening or in Buffering, the reader sees **Couldn't play** and Retry, as in [Failures the reader sees](#failures-the-reader-sees).
+`loadingIndicatorDelay` is 300 ms. After that long without a first frame, or without new bytes once playback has started, a loading indicator may appear. It is display only. It is never a failure, and it does not start or change either fail clock.
 
-`stallTimeout` is a separate named duration. QA's test plan sets its value. It covers a stall after headers and a stall in the middle of playback: once headers have arrived, the clock starts when bytes stop. On expiry the reader sees **Couldn't play** and Retry. Nothing reloads itself.
+`firstFrameTimeout` is 3 s. The clock starts when the surface enters Opening, which is when it has been granted a player, and keeps running through Buffering until the first frame. It does not run while Waiting, when the pool has refused a player. If it expires in Opening or in Buffering, the reader sees **Couldn't play** and Retry, as in [Failures the reader sees](#failures-the-reader-sees).
+
+`stallTimeout` is 5 s. It applies only after the first frame. When bytes stop during playback, the clock starts at the last byte. On expiry the reader sees **Couldn't play** and Retry. Nothing reloads itself. Before the first frame, only `firstFrameTimeout` applies.
 
 ## Motion tokens
 
@@ -35,12 +37,12 @@ Design owns the viewer transitions. Their names and values:
 
 | Token | Duration | Curve |
 | --- | --- | --- |
-| `OrbinMotion.viewerOpen` | 220 ms | Decelerate |
-| `OrbinMotion.viewerClose` | 180 ms | Accelerate |
+| `OrbinMotion.viewerOpen` | 220 ms | Decelerate `cubic-bezier(0.05, 0.7, 0.1, 1.0)` |
+| `OrbinMotion.viewerClose` | 180 ms | Accelerate `cubic-bezier(0.3, 0.0, 0.8, 0.15)` |
 
 Playback does not define a grace duration of its own. Where this document says the handoff grace, it means a window at least as long as `OrbinMotion.viewerOpen`.
 
-With reduced motion on, the viewer open and the viewer close are a 120 ms crossfade. That shorter animation does not shorten the handoff. The grace still lasts at least the full `OrbinMotion.viewerOpen` (220 ms).
+With reduced motion on, both the viewer open and the viewer close become a 120 ms linear crossfade. That shorter animation does not shorten the handoff. The grace still lasts at least the full `OrbinMotion.viewerOpen` (220 ms).
 
 ## One playback per source
 
@@ -57,9 +59,9 @@ Surfaces declare interest. They do not own the decoder.
 - While any surface remains interested, loudness and importance update immediately and the player stays.
 - When the last surface loses interest, the player is kept for the handoff grace. Interest that returns within the handoff grace (at least `OrbinMotion.viewerOpen`) keeps the same player, the same playhead, and the same local stream. No new origin fetch starts for a stream that was already open.
 - The grace is not a permanent hold. After it ends with nobody interested, the decoder is released and the source is no longer treated as on screen. The playhead is remembered on that playback so a later interest seeks back to it.
-- Importance is the strongest interest. A surface that may be heard outranks any silent surface. A silent surface contributes only its on-screen fraction. Fullscreen may be heard. Inline may not.
+- Importance is the strongest interest. A surface that may be heard outranks any silent surface. A silent surface is ranked by its on-screen fraction. Fullscreen may be heard. Inline may not.
 
-Opening the same source from inline into fullscreen, and closing it again, within the handoff grace (at least `OrbinMotion.viewerOpen`) is this handoff. The same player survives. Playback does not restart. Reduced motion does not change that: the grace is still the full open token, not the 120 ms crossfade.
+Opening the same source from inline into fullscreen, and closing it again, within the handoff grace (at least `OrbinMotion.viewerOpen`) is this handoff. The same player survives. Playback does not restart. Reduced motion does not change that: the grace is still the full open token (220 ms), not the 120 ms linear crossfade.
 
 ### What a caller can observe
 
@@ -67,7 +69,7 @@ For the life of a playback: the source, mute, speed, loop, whether the playhead 
 
 Mute, speed, and loop apply to the live player immediately and are kept for the next player. Looping repeats the clip. Not looping plays it once and then ends.
 
-The first frame stays "shown" until a new playback is created, except that a later first frame also clears failure. Failure stays set until a later first frame or a new playback. Releasing the decoder does not by itself clear either flag.
+The first frame stays "shown" until a new playback is created. A failure message already on screen, whether **Couldn't play** or **Video unavailable**, is cleared only by Retry. A late first frame never clears a visible message. Releasing the decoder does not by itself clear either flag.
 
 A background fetch may be asked for an `http` or `https` source without showing it. Any other scheme does nothing. That fetch is not interest and does not start playback.
 
@@ -89,7 +91,7 @@ Buffering  --firstFrameTimeout expires (same clock, started in Opening)-->  Coul
 Buffering  --other error-->  Failed
 Playing  --bytes stop-->  Buffering
 Buffering  --bytes resume, and a first frame was already shown-->  Playing
-Playing or Buffering  --stallTimeout with no new bytes after headers-->  Couldn't play
+Buffering  --stallTimeout after the first frame, with no new bytes-->  Couldn't play
 Playing  --user pause or scrub start-->  Paused
 Playing  --media ends and loop is off-->  Ended
 Paused  --resume, or end of a scrub that should resume-->  Playing
@@ -102,7 +104,7 @@ Any  --last release-->  destroyed
 
 Waiting is not a failure. The still image stays. Nobody has to ask again: when a slot frees, a surface that is still interested gets a player.
 
-Couldn't play and Failed remember that playback stopped. Retry starts a new request. It does not continue a stalled download or reuse a player that has already failed.
+Couldn't play and Failed remember that playback stopped. Retry cancels any local-server retry still in flight and starts one fresh request. It does not continue a stalled download or reuse a player that has already failed. A failure message already on screen, **Couldn't play** or **Video unavailable**, stays until the reader taps Retry. A late first frame does not clear it.
 
 Eviction and the end of the grace remember the playhead, clear the published player, and report not playing and not waiting on data.
 
@@ -116,7 +118,7 @@ One player is active (its playhead may advance). The process may also retain a s
 
 - When a slot is free, a request gets a player.
 - When the ceiling is full, the least important player is the one that can be taken. If several are tied, any one of them may be taken.
-- A player that a surface still wants is taken only by a request that is clearly more important. A request that is only marginally more important gets nothing, and no player changes.
+- A player that a surface still wants is taken only by a request that is clearly more important. Between two silent surfaces, "clearly" means the request's on-screen fraction is at least `silentTakeoverRatio` times the holder's. `silentTakeoverRatio = 2`, and the comparison is multiplicative. A holder at fraction 0 is taken by any visible request (fraction greater than 0). A request that may be heard always takes a silent holder. A silent request never takes a holder that may be heard. Anything short of that gets nothing, and no player changes.
 - A player that nobody wants may be taken by any new request.
 - The surface that loses its player is told on the main thread. The notice must not deadlock if it asks for another player. After the call, the pool is still within its ceiling.
 - Mute at the moment of creation decides whether this player asks for audio focus. Loudness can change later.
@@ -225,9 +227,9 @@ The body is readable as it arrives. A client blocked on a byte that is not yet p
 
 If the origin answers `429`, the loopback client receives `429` and that download is not retried inside the server. If the origin never sends headers, the client receives `502` within about 10 s.
 
-If the origin closes before the promised length, or fails another way that is not a rate limit, the server retries at most four more times. The total time spent waiting is bounded (no more than about 15 s). Progress may be followed by another attempt inside that same budget. When the budget is exhausted the client receives `502` if nothing was stored, or the bytes that were stored and then a completed response. The connection does not stay open.
+If the origin closes before the promised length, or fails another way that is not a rate limit, the server retries at most four more times. The total time spent waiting is bounded (no more than about 15 s). Progress may be followed by another attempt inside that same budget. When the budget is exhausted the client receives `502` if nothing was stored, or the bytes that were stored and then a completed response. The connection does not stay open. Pressing Retry cancels any of those server retries still in flight and starts one fresh request.
 
-If headers have arrived and then no new bytes arrive, that is a stall, including a stall that begins during playback. It is not retried in the background. `stallTimeout` starts when the bytes stop. When it expires, the reader sees **Couldn't play** and Retry.
+Before the first frame, a silent connection is only `firstFrameTimeout`. After the first frame, if bytes stop, `stallTimeout` starts at the last byte. It is not retried in the background. When it expires, the reader sees **Couldn't play** and Retry.
 
 If the origin ignores a range request and returns `200`, the stored file is still byte-exact: the download starts again from the first byte.
 
@@ -296,13 +298,15 @@ Save-to-Photos uses the same size ceiling, keeps the original, and the caller ow
 
 ## Failures the reader sees
 
-There is no hidden automatic retry when `firstFrameTimeout` or `stallTimeout` expires. The reader sees **Couldn't play** and Retry. Retry starts a fresh request. It never resumes the stalled transfer and it never reuses the failed player.
+There is no hidden automatic retry when `firstFrameTimeout` or `stallTimeout` expires. The reader sees **Couldn't play** and Retry. Retry cancels any local-server retry still in flight and starts one fresh request. It never resumes the stalled transfer and it never reuses the failed player.
 
 | Situation | What the reader observes |
 | --- | --- |
 | Pool cannot take a slot | No player, not playing, not a failure. The still image remains. When a slot later frees, a surface that is still interested gets a player without a new gesture. |
 | `firstFrameTimeout` expires in Opening or Buffering | The HUD shows **Couldn't play** and Retry by the end of that timeout, measured from entering Opening. Nothing reloads itself. Waiting does not start or run the clock. |
-| Stall after headers, or a stall during playback | The HUD shows **Couldn't play** and Retry by the end of `stallTimeout`, measured from the last byte. Nothing reloads itself. |
+| Stall after the first frame | The HUD shows **Couldn't play** and Retry by the end of `stallTimeout`, measured from the last byte. Before the first frame this clock does not run. Nothing reloads itself. |
+| A later first frame after **Couldn't play** | **Couldn't play** stays. Only Retry clears it. |
+| A later first frame after **Video unavailable** | **Video unavailable** stays. Only Retry clears it. |
 | Other player error | **Video unavailable** and Retry. |
 | Origin or loopback `429` | Loopback status `429`. The viewer shows **Video rate limited. Try again later.** and a countdown. It reloads itself at most three times, so a refusing CDN is not hammered. Each wait is at least the server's `Retry-After` and at least 5 s, plus up to 3 s of jitter. After that, Retry stays until the reader asks. This visible countdown is the only automatic reload. |
 | Loopback `502`, `404`, `416` | The player fails or ends. The viewer shows **Video unavailable** unless the status was `429`. |
@@ -380,7 +384,7 @@ Each test drives observable behaviour or the signatures in [Caller compatibility
 7. A scrub past a known duration clamps to the end. During the scrub, the scrub target follows the finger and the polled playhead does not. Ending the scrub resumes only if the clip was playing and the user had not paused.
 8. Silent interest stays at volume zero. Audible interest plays at full volume even when the muted flag is set. Dropping the audible surface restores silence while the muted flag remains set.
 9. A prefetch of a `file` URI does not create a download. A prefetch of an `https` URL can finish into a cached file without a player.
-10. With the ceiling full, a request only marginally more important than the least important wanted player gets nothing. A clearly more important request takes that player, the owner is told on the main thread, and a later interest resumes at the stored playhead. A player nobody wants can be taken even when its importance is higher. A tie may take any of the tied least-important players.
+10. With the ceiling full, silent takeover uses `silentTakeoverRatio` (2). A silent request at 0.40 takes a silent holder at 0.20. A silent request at 0.39 does not take a silent holder at 0.20. A silent request at 0.51 does not take a silent holder at 0.50. A full-screen silent request takes a silent holder that is only a sliver (the holder's fraction is at most half). A silent holder at 0 is taken by any visible request. A request that may be heard takes any silent holder. A silent request does not take a holder that may be heard. The owner who loses the player is told on the main thread, and a later interest resumes at the stored playhead. A player nobody wants can be taken by any new request. A tie may take any of the tied least-important players.
 11. **Device only.** Releasing eight players in one frame does not delay that frame with decoder teardown. Live players never exceed the ceiling, and the ceiling is at most four.
 
 ### Local server
@@ -420,9 +424,9 @@ Each test drives observable behaviour or the signatures in [Caller compatibility
 38. A surface that was refused a player receives one when another player is released or no longer wanted, without a new reader gesture. The refusal itself is not shown as an error.
 39. An origin that answers `200` to a ranged resume still leaves a byte-exact file, restarted from the first byte.
 40. After shutdown, the port no longer accepts connections and in-flight downloads are cancelled.
-41. No first frame within `firstFrameTimeout` shows **Couldn't play** and Retry by the end of that timeout, measured from entering Opening, including a surface that stays in Opening and never reaches Buffering. The clock does not run while Waiting. Nothing reloads on its own.
-42. A stall after headers, and a stall during playback after the first frame, each show **Couldn't play** and Retry by the end of `stallTimeout`, measured from the last byte. Nothing reloads on its own.
-43. Retry after Couldn't play issues a new request. It does not resume the stalled transfer and does not reuse the failed player.
+41. No first frame within `firstFrameTimeout` (3 s) shows **Couldn't play** and Retry by the end of that timeout, measured from entering Opening, including a surface that stays in Opening and never reaches Buffering. The loading indicator may appear after `loadingIndicatorDelay` (300 ms) and is not itself a failure. The fail clock does not run while Waiting. Nothing reloads on its own.
+42. A stall after the first frame shows **Couldn't play** and Retry by the end of `stallTimeout` (5 s), measured from the last byte. Before the first frame, silence is only `firstFrameTimeout` (3 s). Nothing reloads on its own.
+43. Retry after Couldn't play issues one fresh request. It cancels any local-server retry still in flight, does not resume the stalled transfer, and does not reuse the failed player.
 44. **Device only.** Killing the process mid-download and launching again deletes leftover incomplete files. They do not appear in the cache size. Playhead and session mute start over.
 45. **Device only.** With almost no free space, a download fails, incomplete files from the attempt are removed, the reader sees the normal error and Retry, and the app stays responsive.
 46. A cached file truncated or altered on disk is discarded. The source loads once more through the normal loading state. If that load fails, the reader sees **Couldn't play** and Retry. There is no further silent attempt.
@@ -431,8 +435,10 @@ Each test drives observable behaviour or the signatures in [Caller compatibility
 49. **Device only.** A muted video does not interrupt music in another app. An unmuted video takes focus. A transient interruption ducks or pauses and can resume. A call pauses playback.
 50. Shared inline playback pauses when the app leaves the foreground or its screen stops, and it does not enter picture-in-picture. The viewer may remain in picture-in-picture. Returning resumes inline playback only if the surface is active and the reader had not paused.
 51. **Device only.** Immersive scrolling keeps at least 99% of frames on time at 120 Hz. A 1,000-reply thread that includes video stays under 300 MB.
-52. With reduced motion on, the viewer open and close are a 120 ms crossfade, and a handoff that finishes within the handoff grace still keeps the same player and does not restart. The grace is at least the full `OrbinMotion.viewerOpen` (220 ms), not the 120 ms crossfade.
-53. A surface that is granted a player and stays in Opening, never reaching Buffering, shows **Couldn't play** and Retry within `firstFrameTimeout`, measured from entering Opening. A surface left in Waiting does not start that clock.
+52. With reduced motion on, the viewer open and close are a 120 ms linear crossfade, and a handoff that finishes within the handoff grace still keeps the same player and does not restart. The grace is at least the full `OrbinMotion.viewerOpen` (220 ms), not the 120 ms crossfade.
+53. A surface that is granted a player and stays in Opening, never reaching Buffering, shows **Couldn't play** and Retry within `firstFrameTimeout` (3 s), measured from entering Opening. A surface left in Waiting does not start that clock. A loading indicator at 300 ms does not count as that failure.
+54. While the local server is still retrying an early close (at most four tries, within about 15 s), pressing Retry cancels that in-flight retry and starts one fresh request.
+55. A late first frame does not clear a failure message already on screen. **Couldn't play** stays until Retry. **Video unavailable** stays until Retry.
 
 ## Similarity gate
 
@@ -467,7 +473,7 @@ Does opening today's inline loop in the fullscreen viewer start a second player,
 
 The replacement's required behaviour is separate, and is already decided: a handoff that completes within the handoff grace (at least `OrbinMotion.viewerOpen`) keeps the same player and does not restart.
 
-A silent origin after headers, and a missing first frame, are not open. Both show **Couldn't play** and wait for Retry. There is no hidden retry and no ten-second first-frame watchdog.
+A missing first frame is `firstFrameTimeout` (3 s). A stall after the first frame is `stallTimeout` (5 s). `loadingIndicatorDelay` (300 ms) only shows a loading indicator. Neither fail clock is open. Both failures show **Couldn't play** and wait for Retry. A late first frame does not clear **Couldn't play** or **Video unavailable**.
 
 ## Withdrawn sources
 
