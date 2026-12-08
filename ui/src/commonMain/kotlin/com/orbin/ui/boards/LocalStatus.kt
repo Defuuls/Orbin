@@ -36,6 +36,11 @@ import org.jetbrains.compose.resources.stringResource
 
 internal enum class LocalMark { Boards, Offline }
 
+/** Local stand-in for the chrome badge token. Delete this when that token lands. */
+internal val BoardsBadge = Color.Black.copy(alpha = BADGE_ALPHA)
+
+private const val BADGE_ALPHA = 0.7f
+
 /**
  * Title, muted body, and a 56 dp circle until the shared state icon from chrome is on main.
  * The glyph is 24 dp in muted. It is a placeholder for OrbinIcons.
