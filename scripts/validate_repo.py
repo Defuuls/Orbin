@@ -662,6 +662,220 @@ def repositories_blocks(text: str) -> list[tuple[int, str]]:
     return blocks
 
 
+def _mask_comments(text: str) -> str:
+    """Replace comments with spaces, leaving strings and newlines in place so later indexes match."""
+    out: list[str] = []
+    index = 0
+    length = len(text)
+    while index < length:
+        if text[index] == '"':
+            end = index + 1
+            while end < length:
+                if text[end] == "\\":
+                    end += 2
+                    continue
+                if text[end] == '"':
+                    end += 1
+                    break
+                end += 1
+            out.append(text[index:end])
+            index = end
+            continue
+        if text.startswith("//", index):
+            end = text.find("\n", index)
+            if end == -1:
+                out.append(" " * (length - index))
+                break
+            out.append(" " * (end - index))
+            index = end
+            continue
+        if text.startswith("/*", index):
+            end = text.find("*/", index + 2)
+            if end == -1:
+                out.append(" " * (length - index))
+                break
+            chunk = text[index : end + 2]
+            out.append("".join("\n" if char == "\n" else " " for char in chunk))
+            index = end + 2
+            continue
+        out.append(text[index])
+        index += 1
+    return "".join(out)
+
+
+def _identifier_at(text: str, start: int, token: str) -> bool:
+    end = start + len(token)
+    before = start == 0 or not (text[start - 1].isalnum() or text[start - 1] == "_")
+    after = end == len(text) or not (text[end].isalnum() or text[end] == "_")
+    return before and after
+
+
+def _brace_bodies(text: str, token: str) -> list[tuple[int, int, str]]:
+    """(start, end, inner) of each `token { ... }`. `end` is just past the closing brace."""
+    found: list[tuple[int, int, str]] = []
+    index = 0
+    length = len(text)
+    while index < length:
+        start = text.find(token, index)
+        if start == -1:
+            break
+        end = start + len(token)
+        if not _identifier_at(text, start, token):
+            index = end
+            continue
+        brace = end
+        while brace < length and text[brace] in " \t\r\n":
+            brace += 1
+        if brace >= length or text[brace] != "{":
+            index = end
+            continue
+        depth, cursor = 1, brace + 1
+        while depth and cursor < length:
+            depth += {"{": 1, "}": -1}.get(text[cursor], 0)
+            cursor += 1
+        found.append((start, cursor, text[brace + 1 : cursor - 1]))
+        index = cursor
+    return found
+
+
+_INCLUDE_CALL = re.compile(r"\b(include\w*)\s*\(")
+
+
+def _call_arguments(text: str, open_paren: int) -> tuple[str, int] | None:
+    """(argument text, index just past the closing paren). `text[open_paren]` is `(`."""
+    depth = 0
+    index = open_paren
+    length = len(text)
+    while index < length:
+        char = text[index]
+        if char == '"':
+            index += 1
+            while index < length:
+                if text[index] == "\\":
+                    index += 2
+                    continue
+                if text[index] == '"':
+                    index += 1
+                    break
+                index += 1
+            continue
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return text[open_paren + 1 : index], index + 1
+        index += 1
+    return None
+
+
+def _literal_arguments(arguments: str) -> list[str] | None:
+    """String values when `arguments` is only comma-separated `"..."` literals."""
+    values: list[str] = []
+    index = 0
+    length = len(arguments)
+    while index < length:
+        while index < length and arguments[index] in " \t\r\n":
+            index += 1
+        if index >= length:
+            break
+        if arguments[index] != '"':
+            return None
+        index += 1
+        chars: list[str] = []
+        while index < length and arguments[index] != '"':
+            if arguments[index] == "\\":
+                if index + 1 >= length:
+                    return None
+                chars.append(arguments[index + 1])
+                index += 2
+                continue
+            chars.append(arguments[index])
+            index += 1
+        if index >= length:
+            return None
+        index += 1
+        values.append("".join(chars))
+        while index < length and arguments[index] in " \t\r\n":
+            index += 1
+        if index < length and arguments[index] == ",":
+            index += 1
+            continue
+        if index < length:
+            return None
+    return values
+
+
+def _specific_group_or_module(name: str, arguments: str) -> bool:
+    """True for includeGroup("name") or includeModule("group", "module") with literal names.
+
+    A name must be non-empty and must not contain `*`, so `.*` and other wildcards stay out.
+    includeGroupByRegex, includeModuleByRegex, and includeGroupAndSubgroups are prefix or regex
+    matches. An empty includeGroupAndSubgroups prefix, or a very broad one such as "org" or "com",
+    would stand in for Maven Central, so none of those calls qualify.
+    """
+    if name == "includeGroup":
+        count = 1
+    elif name == "includeModule":
+        count = 2
+    else:
+        return False
+    values = _literal_arguments(arguments)
+    if values is None or len(values) != count:
+        return False
+    return all(value.strip() and "*" not in value for value in values)
+
+
+def _filter_names_specific_groups(filter_body: str) -> bool:
+    """True when the filter has includes and every one is a literal group or module."""
+    saw = False
+    index = 0
+    while True:
+        match = _INCLUDE_CALL.search(filter_body, index)
+        if not match:
+            return saw
+        parsed = _call_arguments(filter_body, match.end() - 1)
+        if parsed is None or not _specific_group_or_module(match.group(1), parsed[0]):
+            return False
+        saw = True
+        index = parsed[1]
+
+
+def exclusive_content_is_specific(block: str) -> bool:
+    """True when every `filter { }` names specific groups and there is at least one filter."""
+    filters = _brace_bodies(block, "filter")
+    if not filters:
+        return False
+    return all(_filter_names_specific_groups(inner) for _, _, inner in filters)
+
+
+def without_exclusive_content(body: str) -> str:
+    """Drop an `exclusiveContent { ... }` block only when its filter names specific artifacts.
+
+    The block is skipped when `filter { }` contains at least one `includeGroup("...")` or
+    `includeModule("...", "...")` and every include is one of those, with a literal non-empty
+    name and no `*`. The mirror does not carry those artifacts, so that repository may precede it.
+
+    Every other block stays in the text and is scanned like a general repository. That includes no
+    filter, an empty filter, `includeGroupByRegex`, `includeModuleByRegex`, `includeGroupAndSubgroups`
+    (an empty prefix or a very broad one such as "org" or "com", and any other prefix), and any
+    value containing `*` or `.*`. A `gradlePluginPortal()` or `mavenCentral()` inside such a block
+    still has to follow the mirror.
+    """
+    masked = _mask_comments(body)
+    out: list[str] = []
+    index = 0
+    for start, end, inner in _brace_bodies(masked, "exclusiveContent"):
+        if start < index:
+            continue
+        out.append(masked[index:start])
+        if not exclusive_content_is_specific(inner):
+            out.append(masked[start:end])
+        index = end
+    out.append(masked[index:])
+    return "".join(out)
+
+
 def check_violet_role_parity() -> None:
     from violet_role_parity import parity_problems
 
@@ -683,6 +897,10 @@ def check_maven_mirror(files: dict[str, str] | None = None) -> None:
     the next one, so the mirror only helps when it comes first. It is wired in by hand in each
     settings file and in the root build file (for Robolectric's own downloads), which cannot share
     code, so this check keeps the copies from drifting apart.
+
+    `exclusiveContent` is exempt only when its filter names specific groups or modules with
+    `includeGroup("...")` or `includeModule("...", "...")`. A portal or Maven Central listed in
+    any broader exclusive block still has to follow the mirror.
     """
     if files is None:
         names = (MIRROR_FILE, *MIRROR_SETTINGS, "build.gradle.kts")
@@ -698,11 +916,14 @@ def check_maven_mirror(files: dict[str, str] | None = None) -> None:
             # their jars to Maven Central: the mirror would never be tried for them.
             fail("maven-mirror", f"{rel} has no pluginManagement repositories listing the mirror")
         for line, body in repositories_blocks(text):
-            # The plugin portal redirects to Maven Central, so the mirror must come before it too.
-            upstream = [i for i in (body.find("mavenCentral()"), body.find("gradlePluginPortal()")) if i != -1]
+            # The plugin portal redirects to Maven Central, so the mirror must come before a
+            # general portal too. exclusiveContent is removed only when its filter names specific
+            # groups or modules; a catch-all portal stays in this scan.
+            scanned = without_exclusive_content(body)
+            upstream = [i for i in (scanned.find("mavenCentral()"), scanned.find("gradlePluginPortal()")) if i != -1]
             if not upstream:
                 continue
-            mirror = body.find('name = "MavenCentralMirror"')
+            mirror = scanned.find('name = "MavenCentralMirror"')
             if mirror == -1 or mirror > min(upstream):
                 fail("maven-mirror", f"{rel}:{line} lists Maven Central or the plugin portal without the mirror before it")
     root = files.get("build.gradle.kts", "")
