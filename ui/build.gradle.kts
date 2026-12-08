@@ -17,6 +17,8 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            implementation(project(":presentation"))
+            implementation(libs.lifecycle.viewmodel)
             implementation(libs.cmp.resources)
             implementation(libs.coil.compose)
         }

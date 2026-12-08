@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -23,6 +24,9 @@ import androidx.navigation.toRoute
 import com.orbin.app.LocalOrbinSnackbarHostState
 import com.orbin.app.R
 import com.orbin.core.model.ThreadPresentation
+import com.orbin.domain.repository.BoardPreferencesRepository
+import com.orbin.domain.repository.BoardRepository
+import com.orbin.domain.repository.SettingsRepository
 import com.orbin.feature.board.NextBoardScreen
 import com.orbin.feature.downloads.DownloadsScreen
 import com.orbin.feature.gallery.GalleryScreen
@@ -36,10 +40,17 @@ import com.orbin.feature.search.NextSearchScreen
 import com.orbin.feature.settings.NextSettingsScreen
 import com.orbin.feature.settings.sites.SitesScreen
 import com.orbin.feature.thread.NextThreadScreen
+import com.orbin.presentation.RedesignFlags
+import com.orbin.provider.api.ProviderRegistry
+import com.orbin.ui.firstrun.FirstRunBound
 import com.orbin.uinext.components.LibrarySection
 import com.orbin.uinext.components.LocalOrbinNavigationAtSide
 import com.orbin.uinext.components.NextDestination
 import com.orbin.uinext.components.readerKeyboardShortcuts
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
 
 internal const val THREAD_MEDIA_SCROLL_INDEX_KEY = "threadMediaScrollIndex"
 internal const val NO_THREAD_MEDIA_SCROLL_INDEX = -1
@@ -510,19 +521,66 @@ fun OrbinNavHost(
         }
 
         composable<Route.Onboarding> {
-            OnboardingScreen(
-                onFinish = {
-                    onOnboardingCompleted()
-                    navController.navigate(Route.NextFeed) {
-                        popUpTo(navController.graph.id) {
-                            inclusive = true
-                            saveState = false
-                        }
+            val leave: () -> Unit = {
+                onOnboardingCompleted()
+                navController.navigate(Route.NextFeed) {
+                    popUpTo(navController.graph.id) {
+                        inclusive = true
+                        saveState = false
                     }
-                },
-            )
+                }
+            }
+            if (RedesignFlags.ONBOARDING) {
+                val deps = firstRunDependencies()
+                FirstRunBound(
+                    registry = deps.registry,
+                    boards = deps.boards,
+                    preferences = deps.preferences,
+                    settings = deps.settings,
+                    onLeave = leave,
+                )
+            } else {
+                OnboardingScreen(onFinish = leave)
+            }
         }
     }
+}
+
+@Composable
+private fun firstRunDependencies(): FirstRunDependencies {
+    val application = LocalContext.current.applicationContext
+    return androidx.compose.runtime.remember(application) {
+        val point =
+            EntryPointAccessors.fromApplication(
+                application,
+                FirstRunDependenciesPoint::class.java,
+            )
+        FirstRunDependencies(
+            point.providerRegistry(),
+            point.boardRepository(),
+            point.boardPreferencesRepository(),
+            point.settingsRepository(),
+        )
+    }
+}
+
+private data class FirstRunDependencies(
+    val registry: ProviderRegistry,
+    val boards: BoardRepository,
+    val preferences: BoardPreferencesRepository,
+    val settings: SettingsRepository,
+)
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+internal interface FirstRunDependenciesPoint {
+    fun providerRegistry(): ProviderRegistry
+
+    fun boardRepository(): BoardRepository
+
+    fun boardPreferencesRepository(): BoardPreferencesRepository
+
+    fun settingsRepository(): SettingsRepository
 }
 
 /** The view model belongs to the current navigation entry; progress bytes never change this state. */

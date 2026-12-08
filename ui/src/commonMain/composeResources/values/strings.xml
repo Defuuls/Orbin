@@ -19,4 +19,38 @@
         <item quantity="one">%1$d reply</item>
         <item quantity="other">%1$d replies</item>
     </plurals>
+    <string name="first_run_choices_title">Choose how Orbin looks</string>
+    <string name="first_run_choices_body">You can change these later in Settings. Reading stays available.</string>
+    <string name="first_run_section_theme">Theme</string>
+    <string name="first_run_section_privacy">Privacy</string>
+    <string name="first_run_theme_system">System</string>
+    <string name="first_run_theme_light">Light</string>
+    <string name="first_run_theme_dark">Dark</string>
+    <string name="first_run_theme_amoled">AMOLED</string>
+    <string name="first_run_history">Save browsing history</string>
+    <string name="first_run_strict_dns">Strict encrypted DNS</string>
+    <string name="first_run_privacy_body">Every request uses encrypted DNS. Strict mode blocks anything that would use the network's own resolver.</string>
+    <string name="first_run_continue">Continue</string>
+    <string name="first_run_not_now">Not now</string>
+    <string name="first_run_home_title">Home</string>
+    <string name="first_run_home_body">Nothing followed yet. Choose boards to fill Home. A star is kept separate and does not finish setup.</string>
+    <string name="first_run_choose_boards">Choose Boards</string>
+    <string name="first_run_browse">Browse</string>
+    <string name="first_run_boards_title">Choose boards</string>
+    <string name="first_run_boards_body">Follow a board to fill Home on this device.</string>
+    <string name="first_run_back">Back</string>
+    <string name="first_run_start">Start</string>
+    <string name="first_run_adult">Adult</string>
+    <string name="first_run_saving">Saving</string>
+    <string name="first_run_need_follow">Follow at least one board to start browsing.</string>
+    <string name="first_run_save_failed">Couldn't save your followed boards. Try again.</string>
+    <string name="first_run_finish_failed">Couldn't finish setup. Try again.</string>
+    <string name="first_run_offline">Orbin couldn't reach the site. Orbin only connects over encrypted DNS. If this network blocks it, pick another provider in Settings.</string>
+    <string name="first_run_load_failed">Couldn't load boards. Try again.</string>
+    <string name="first_run_empty_boards">This site has no boards to follow.</string>
+    <string name="first_run_no_sites">No sites to read yet.</string>
+    <plurals name="first_run_following">
+        <item quantity="one">Following %1$d board</item>
+        <item quantity="other">Following %1$d boards</item>
+    </plurals>
 </resources>

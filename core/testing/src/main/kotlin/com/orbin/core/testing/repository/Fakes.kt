@@ -361,6 +361,10 @@ class FakeSettingsRepository(
         update { copy(onboardingCompleted = completed) }
     }
 
+    override suspend fun setFirstRunChoicesSeen(seen: Boolean) {
+        update { copy(firstRunChoicesSeen = seen) }
+    }
+
     override suspend fun setActiveProviderId(id: ProviderId) {
         update { copy(activeProviderId = id.value) }
     }

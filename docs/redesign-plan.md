@@ -171,9 +171,13 @@ a row is open.
   and the website favicon already use the hexagon ring.
 
 ### First run
-- A fresh install opens on an empty Home that offers Choose Boards; starring or following a board
-  fills it; the choice survives a cold start. Theme and privacy choices are offered once, without
-  blocking reading.
+- [x] A fresh install opens on an empty Home that offers Choose Boards.
+- [x] Following a board fills Home, and that follow survives a cold start.
+- [x] Starring a board is not a follow and does not finish setup. The current iOS reader still
+  fills Home from a star; the new screen writes a follow, which both readers already load.
+- [x] Theme and privacy are offered once. Not now and Browse leave reading available.
+- [x] The iOS first run removed by #999 is this screen, wired into both hosts. The per-destination
+  flag stays off, so the current reader remains until the flag is flipped.
 
 ## Behaviour that must carry over
 
@@ -273,7 +277,8 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
 7. **Library** (watched, saved, history, downloads)
 8. **Settings** (the declarative schema), including Your sites
    ([redesign-handoff.md](redesign-handoff.md); `SiteListMessages` moves into resources here)
-9. **Onboarding and first run** (fixes the iOS first run left by #999)
+9. **Onboarding and first run** (fixes the iOS first run left by #999). The screen, ViewModel and
+   both hosts are in. The per-destination flag stays off, so the current reader remains.
 
 For every screen: characterization tests ported (T4), a ViewModel with a test per intent (T1),
 screenshots and interaction tests (T2), budgets re-measured, then the flag flipped on both apps and
