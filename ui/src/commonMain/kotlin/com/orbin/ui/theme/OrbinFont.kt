@@ -19,8 +19,9 @@ fun rememberLatinFontFamily(): FontFamily {
     val regular = fontAt(OrbinMetrics.body.weight)
     val medium = fontAt(OrbinMetrics.meta.weight)
     val semibold = fontAt(OrbinMetrics.title.weight)
-    val bold = fontAt(OrbinMetrics.headline.weight)
-    return FontFamily(regular, medium, semibold, bold)
+    val bold = fontAt(OrbinMetrics.header.weight)
+    val extraBold = fontAt(OrbinMetrics.newLabel.weight)
+    return FontFamily(regular, medium, semibold, bold, extraBold)
 }
 
 @Composable

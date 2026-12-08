@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -48,7 +49,7 @@ fun SkeletonState(
                     .fillMaxWidth()
                     .height(OrbinMetrics.compact.thumbnail.dp)
                     .clip(RoundedCornerShape(OrbinMetrics.THUMB_RADIUS.dp))
-                    .background(scheme.surface),
+                    .background(scheme.raised),
             )
         }
     }
@@ -67,7 +68,7 @@ fun EmptyState(
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
     ) {
-        BasicText(text = title, style = roles.headline.copy(color = scheme.text))
+        BasicText(text = title, style = roles.header.copy(color = scheme.text))
         BasicText(text = body, style = roles.body.copy(color = scheme.muted))
     }
 }
@@ -90,6 +91,7 @@ fun ErrorState(
         Box(
             Modifier
                 .touchTarget()
+                .heightIn(min = OrbinMetrics.BUTTON_PRIMARY.dp)
                 .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
                 .background(scheme.accent.fill)
                 .accentFocus(focused)

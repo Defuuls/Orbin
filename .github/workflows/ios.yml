@@ -10,6 +10,9 @@ on:
       - 'app-ios/**'
       - 'iosApp/**'
       - 'ui-next/**'
+      # Phase 2 screens and the new player will bring :ui and :media into the iOS app.
+      - 'ui/**'
+      - 'media/**'
       - 'core/designsystem/**'
       - 'core/ui/**'
       - 'core/reader/**'

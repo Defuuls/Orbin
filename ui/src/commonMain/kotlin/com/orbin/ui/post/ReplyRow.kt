@@ -14,18 +14,23 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.ui_new
 import com.orbin.ui.resources.ui_new_reply
 import com.orbin.ui.resources.ui_op
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
+import com.orbin.ui.theme.TextRoles
 import com.orbin.ui.tokens.OrbinMetrics
-import com.orbin.ui.tokens.depthSurface
+import com.orbin.ui.tokens.TypeStep
 import org.jetbrains.compose.resources.stringResource
 
 object ReplyTags {
@@ -33,7 +38,7 @@ object ReplyTags {
 }
 
 /**
- * Flat reply. Depth is a tint from the accent, not a deep indent.
+ * Flat reply. Depth is a muted rail at every level, not a tint and not a deep indent.
  * A new reply has a thin live-colored edge and a visible NEW label.
  */
 @Composable
@@ -53,15 +58,15 @@ fun ReplyRow(
             if (reply.depth > 0) {
                 Box(
                     Modifier
-                        .width(density.newEdge.dp)
+                        .width(OrbinMetrics.REPLY_RAIL.dp)
                         .fillMaxHeight()
-                        .background(depthSurface(scheme.surface, scheme.accentText, reply.depth)),
+                        .background(scheme.muted),
                 )
             }
             if (reply.fresh) {
                 Box(
                     Modifier
-                        .width(density.newEdge.dp)
+                        .width(OrbinMetrics.NEW_REPLY_EDGE.dp)
                         .fillMaxHeight()
                         .background(scheme.live),
                 )
@@ -80,7 +85,7 @@ fun ReplyRow(
                 Row(horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp)) {
                     BasicText(text = reply.author, style = roles.label.copy(color = scheme.text))
                     if (reply.originalPoster) {
-                        BasicText(text = op, style = roles.caption.copy(color = scheme.live))
+                        BasicText(text = op, style = marker(roles, OrbinMetrics.opLabel, scheme.live))
                     }
                     if (reply.fresh) {
                         BasicText(
@@ -89,7 +94,7 @@ fun ReplyRow(
                                 Modifier
                                     .testTag(ReplyTags.FRESH)
                                     .semantics { contentDescription = newReply },
-                            style = roles.caption.copy(color = scheme.live),
+                            style = marker(roles, OrbinMetrics.newLabel, scheme.live),
                         )
                     }
                     BasicText(text = reply.time, style = roles.figures.copy(color = scheme.muted))
@@ -100,3 +105,16 @@ fun ReplyRow(
         Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(scheme.hairline))
     }
 }
+
+private fun marker(
+    roles: TextRoles,
+    step: TypeStep,
+    color: Color,
+): TextStyle =
+    roles.caption.copy(
+        color = color,
+        fontSize = step.size.sp,
+        lineHeight = step.line.sp,
+        fontWeight = FontWeight(step.weight),
+        letterSpacing = step.tracking.sp,
+    )

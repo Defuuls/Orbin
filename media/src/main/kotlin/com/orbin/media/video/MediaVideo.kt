@@ -23,6 +23,7 @@ import kotlin.math.max
  *
  * Opening a video fullscreen continues the exact same playback and [VideoServer] stream without
  * reloading from scratch, and closing returns control smoothly within a 250ms grace window.
+ * That window stays above the 220ms viewer open, including when reduced motion uses a 120ms crossfade.
  */
 class MediaVideo private constructor(
     val source: String,
@@ -325,6 +326,7 @@ class MediaVideo private constructor(
         EntryPointAccessors.fromApplication(context.applicationContext, VideoMediaEntryPoint::class.java).videoServer()
 
     companion object {
+        /** Above the 220 ms viewer open, so the 120 ms reduced-motion crossfade does not shorten it. */
         private const val PAUSE_GRACE_MS = 250L
         private const val PROGRESS_POLL_INTERVAL_MS = 50L
         private val allVideos = mutableMapOf<String, MediaVideo>()

@@ -117,6 +117,9 @@ class Spec:
         values: dict[str, float] = {}
         for rows in self.find(["Token", "Value", "Use"]):
             for row in rows:
+                # A pill is a shape, not a dp count. Callers assert the word.
+                if row[1] == "pill":
+                    continue
                 values[row[0]] = number(row[1])
         return values
 
@@ -386,36 +389,157 @@ class CurrentDesignTest(unittest.TestCase):
             Path(__file__).resolve().parents[2]
             / "ui/src/commonMain/kotlin/com/orbin/ui/tokens/OrbinMetrics.kt"
         ).read_text(encoding="utf-8")
-        exempt = {"size.touchIos", "size.divider"}
-        for name, value in spec.measures().items():
+        measures = spec.measures()
+        # Spacing and layout sizes stay on a 4 dp grid. Type is pinned above that grid.
+        # Each named exception is an exact value. Nothing else leaves the grid.
+        pinned_odd = {
+            "size.focusRing": 1.5,
+            "size.switchOffRing": 1.5,
+            "size.switchThumb": 22.0,
+            "size.switchInset": 3.0,
+            "size.topInsetIos": 54.0,
+            "size.bottomInsetIos": 34.0,
+            "size.topInsetAndroid": 32.0,
+            "size.bottomInsetAndroid": 24.0,
+        }
+        for name, expected in pinned_odd.items():
+            self.assertEqual(measures[name], expected, name)
+        exempt = {"size.touchIos", "size.divider", *pinned_odd}
+        for name, value in measures.items():
             if name in exempt or name.startswith("motion."):
                 continue
             self.assertEqual(value % 4, 0, name)
-        self.assertEqual(spec.measures()["size.compactThumbnail"], 64)
-        self.assertEqual(spec.measures()["shape.thumbnail"], 8)
-        self.assertEqual(spec.measures()["shape.control"], 16)
-        self.assertEqual(spec.measures()["shape.card"], 20)
-        self.assertEqual(spec.measures()["shape.sheet"], 28)
-        self.assertEqual(spec.measures()["size.touchAndroid"], 48)
-        self.assertEqual(spec.measures()["size.touchIos"], 44)
-        for token, const in (
-            ("shape.thumbnail", "THUMB_RADIUS"),
-            ("shape.control", "CONTROL_RADIUS"),
-            ("shape.card", "CARD_RADIUS"),
-            ("shape.sheet", "SHEET_RADIUS"),
-            ("size.compactThumbnail", "thumbnail"),
-        ):
-            self.assertIn(f"{const} = {int(spec.measures()[token])}", metrics)
+        self.assertEqual(measures["size.compactThumbnail"], 64)
+        self.assertEqual(measures["shape.listThumb"], 4)
+        self.assertEqual(measures["shape.badge"], 4)
+        self.assertEqual(measures["shape.thumbnail"], 8)
+        self.assertEqual(measures["shape.sheet"], 12)
+        self.assertEqual(measures["shape.card"], 12)
+        self.assertEqual(spec.raw_values()["shape.control"], "pill")
+        self.assertNotIn("shape.control", measures)
+        self.assertEqual(measures["size.touchAndroid"], 48)
+        self.assertEqual(measures["size.touchIos"], 44)
+        self.assertIn("THUMB_RADIUS = 8", metrics)
+        self.assertIn("LIST_THUMB_RADIUS = 4", metrics)
+        self.assertIn("BADGE_RADIUS = 4", metrics)
+        self.assertIn("SHEET_RADIUS = 12", metrics)
+        self.assertIn("CARD_RADIUS = SHEET_RADIUS", metrics)
+        self.assertIn("CONTROL_RADIUS = PILL", metrics)
+        self.assertIn("LIST_THUMB_SIZE = 64", metrics)
+        self.assertIn("thumbnail = LIST_THUMB_SIZE", metrics)
+        self.assertIn("FOCUS_RING = 1.5f", metrics)
+        self.assertIn("SWITCH_OFF_RING = 1.5f", metrics)
+        self.assertIn("SWITCH_THUMB = 22", metrics)
+        self.assertIn("SWITCH_INSET = 3", metrics)
+        self.assertIn("TOP_INSET_IOS = 54", metrics)
+        self.assertIn("BOTTOM_INSET_IOS = 34", metrics)
+        self.assertIn("TOP_INSET_ANDROID = 32", metrics)
+        self.assertIn("BOTTOM_INSET_ANDROID = 24", metrics)
+        self.assertIn(
+            "val opLabel = TypeStep(size = 11, line = 14, weight = 800, tracking = EMPHASIS_TRACKING)",
+            metrics,
+        )
+        self.assertIn(
+            "val newLabel = TypeStep(size = 11, line = 14, weight = 800, tracking = EMPHASIS_TRACKING)",
+            metrics,
+        )
+        self.assertIn("EMPHASIS_TRACKING = 0.4f", metrics)
+        strokes = {row[0]: number(row[1]) for row in spec.one(["Token", "Stroke", "Use"])}
+        self.assertEqual(
+            strokes,
+            {
+                "size.replyRail": 2.0,
+                "size.newReplyEdge": 2.0,
+                "size.tabIndicator": 2.0,
+                "size.chipRing": 1.0,
+            },
+        )
+        self.assertEqual(
+            {row[0]: number(row[1]) for row in spec.one(["Token", "Glyph", "Use"])},
+            {"size.iconBadge": 10.0},
+        )
+        self.assertEqual(
+            {row[0]: number(row[1]) for row in spec.one(["Token", "Frame", "Use"])},
+            {"frame.screenWidthPhone": 390.0},
+        )
         types = spec.types()
         self.assertEqual(len(types), 7)
+        self.assertEqual(
+            types,
+            {
+                "type.caption": (11.0, 14.0, 700),
+                "type.meta": (12.0, 16.0, 500),
+                "type.label": (13.0, 16.0, 600),
+                "type.body": (14.0, 20.0, 400),
+                "type.title": (15.0, 20.0, 600),
+                "type.header": (17.0, 22.0, 700),
+                "type.display": (22.0, 28.0, 700),
+            },
+        )
         for name, (size, line, weight) in types.items():
-            self.assertEqual(size % 4, 0, name)
             self.assertIsNotNone(line)
-            self.assertEqual(line % 4, 0, name)
             self.assertGreaterEqual(line / size, 1.2, name)
-            self.assertIn(weight, (400, 500, 600, 700), name)
-        self.assertEqual(types["type.caption"][0], 12)
-        self.assertEqual(types["type.display"][0], 28)
+            self.assert_role_weight(name, weight)
+        markers = spec.one(["Token", "Size", "Line height", "Weight", "Tracking", "Use"])
+        self.assertEqual(
+            markers,
+            [
+                ["type.opLabel", "11sp", "14sp", "800", "0.4", "OP label"],
+                ["type.newLabel", "11sp", "14sp", "800", "0.4", "NEW reply label"],
+            ],
+        )
+        for token, size, line, weight, tracking, _use in markers:
+            self.assertEqual(number(size), 11.0, token)
+            self.assertEqual(number(line), 14.0, token)
+            self.assertGreaterEqual(number(line) / number(size), 1.2, token)
+            self.assertEqual(number(tracking), 0.4, token)
+            self.assert_role_weight(token, int(weight))
+
+    def assert_role_weight(self, name: str, weight: int) -> None:
+        """Roles stay in 400–700. `type.opLabel` and `type.newLabel` are the named exceptions, both pinned at 800."""
+        if name in {"type.opLabel", "type.newLabel"}:
+            self.assertEqual(weight, 800, name)
+            return
+        self.assertIn(weight, (400, 500, 600, 700), name)
+
+    def test_list_thumb_radius_and_switch_tokens(self) -> None:
+        spec = Spec()
+        palette = (
+            Path(__file__).resolve().parents[2] / "ui/src/commonMain/kotlin/com/orbin/ui/tokens/OrbinPalette.kt"
+        ).read_text(encoding="utf-8")
+        metrics = (
+            Path(__file__).resolve().parents[2] / "ui/src/commonMain/kotlin/com/orbin/ui/tokens/OrbinMetrics.kt"
+        ).read_text(encoding="utf-8")
+        self.assertEqual(spec.measures()["shape.listThumb"], 4)
+        self.assertIn("LIST_THUMB_RADIUS = 4", metrics)
+        colors = spec.colors()
+        self.assertEqual(
+            colors["color.switchOffThumb"],
+            {"Light": "#8F89AD", "Dark": "#B9B3D9", "AMOLED": "#B9B3D9"},
+        )
+        self.assertEqual(
+            colors["color.switchOffTrack"],
+            {"Light": "#FFFFFF", "Dark": "#262432", "AMOLED": "#262432"},
+        )
+        self.assertEqual(
+            colors["color.switchOffRing"],
+            {"Light": "#726B90", "Dark": "#7A73AE", "AMOLED": "#7A73AE"},
+        )
+        for themes in (
+            colors["color.switchOffThumb"],
+            colors["color.switchOffTrack"],
+            colors["color.switchOffRing"],
+        ):
+            for value in themes.values():
+                self.assertEqual(len(value), 7, value)
+                self.assertIn(f"0xFF{value[1:]}", palette)
+        self.assertEqual(spec.measures()["size.switchOffRing"], 1.5)
+        self.assertEqual(spec.measures()["size.switchThumb"], 22)
+        self.assertEqual(spec.measures()["size.switchInset"], 3)
+        self.assertIn("SWITCH_OFF_RING = 1.5f", metrics)
+        self.assertIn("switchOffThumb", palette)
+        self.assertIn("switchOffTrack", palette)
+        self.assertIn("switchOffRing", palette)
 
     def test_motion_durations(self) -> None:
         motion = {name: value for name, value in Spec().measures().items() if name.startswith("motion.")}

@@ -23,6 +23,9 @@ on:
       - 'scripts/boot_ios_simulator.py'
       # Presentation-only PRs still run this job's simulator tests.
       - 'presentation/**'
+      # Phase 2 screens and the new player will bring :ui and :media into the iOS app.
+      - 'ui/**'
+      - 'media/**'
   pull_request:
     paths: *xcode-27-paths
   workflow_dispatch:

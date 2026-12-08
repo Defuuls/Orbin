@@ -74,6 +74,9 @@ data class UiScheme(
     val accent: AccentChoice,
     val dark: Boolean,
     val amoled: Boolean,
+    val switchOffThumb: Color,
+    val switchOffTrack: Color,
+    val switchOffRing: Color,
 ) {
     val ground: Color get() = surfaces.ground
     val surface: Color get() = surfaces.surface
@@ -178,11 +181,49 @@ private val amoledSurfaces =
         scrimClear = scrimClear,
     )
 
+/**
+ * Off switch, painted as flat colour. The on track stays [AccentChoice.fill] with a white thumb
+ * and no ring. Dark and AMOLED share one set.
+ */
+private val lightSwitchOffThumb = Color(0xFF8F89AD)
+private val lightSwitchOffTrack = Color(0xFFFFFFFF)
+private val lightSwitchOffRing = Color(0xFF726B90)
+private val darkSwitchOffThumb = Color(0xFFB9B3D9)
+private val darkSwitchOffTrack = Color(0xFF262432)
+private val darkSwitchOffRing = Color(0xFF7A73AE)
+
 private fun lightScheme(accent: AccentChoice) =
-    UiScheme(surfaces = lightSurfaces, ink = lightInk, accent = accent, dark = false, amoled = false)
+    UiScheme(
+        surfaces = lightSurfaces,
+        ink = lightInk,
+        accent = accent,
+        dark = false,
+        amoled = false,
+        switchOffThumb = lightSwitchOffThumb,
+        switchOffTrack = lightSwitchOffTrack,
+        switchOffRing = lightSwitchOffRing,
+    )
 
 private fun darkScheme(accent: AccentChoice) =
-    UiScheme(surfaces = darkSurfaces, ink = darkInk, accent = accent, dark = true, amoled = false)
+    UiScheme(
+        surfaces = darkSurfaces,
+        ink = darkInk,
+        accent = accent,
+        dark = true,
+        amoled = false,
+        switchOffThumb = darkSwitchOffThumb,
+        switchOffTrack = darkSwitchOffTrack,
+        switchOffRing = darkSwitchOffRing,
+    )
 
 private fun amoledScheme(accent: AccentChoice) =
-    UiScheme(surfaces = amoledSurfaces, ink = darkInk, accent = accent, dark = true, amoled = true)
+    UiScheme(
+        surfaces = amoledSurfaces,
+        ink = darkInk,
+        accent = accent,
+        dark = true,
+        amoled = true,
+        switchOffThumb = darkSwitchOffThumb,
+        switchOffTrack = darkSwitchOffTrack,
+        switchOffRing = darkSwitchOffRing,
+    )
