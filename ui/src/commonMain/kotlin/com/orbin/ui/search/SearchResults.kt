@@ -5,13 +5,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -171,10 +171,13 @@ private fun ResultThumb(
 private fun MetaLine(hit: SearchHit) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
-    Row(horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp)) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+        verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+    ) {
         BasicText(
             "/${hit.board}/",
-            modifier = Modifier.wrapContentWidth(unbounded = true),
             style =
                 roles.meta.copy(
                     color = scheme.accentText,
@@ -182,22 +185,23 @@ private fun MetaLine(hit: SearchHit) {
                 ),
             maxLines = 1,
             softWrap = false,
+            overflow = TextOverflow.Visible,
         )
         if (hit.time.isNotBlank()) {
             BasicText(
                 hit.time,
-                modifier = Modifier.wrapContentWidth(unbounded = true),
                 style = roles.figures.copy(color = scheme.muted),
                 maxLines = 1,
                 softWrap = false,
+                overflow = TextOverflow.Visible,
             )
         } else if (hit.providerLabel.isNotBlank()) {
             BasicText(
                 hit.providerLabel,
-                modifier = Modifier.wrapContentWidth(unbounded = true),
                 style = roles.meta.copy(color = scheme.muted),
                 maxLines = 1,
                 softWrap = false,
+                overflow = TextOverflow.Visible,
             )
         }
     }
@@ -207,23 +211,27 @@ private fun MetaLine(hit: SearchHit) {
 private fun CountsLine(hit: SearchHit) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
-    Row(horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp)) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+        verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+    ) {
         hit.replies?.let { count ->
             BasicText(
                 pluralStringResource(Res.plurals.ui_replies, count, count),
-                modifier = Modifier.wrapContentWidth(unbounded = true),
                 style = roles.figures.copy(color = scheme.muted),
                 maxLines = 1,
                 softWrap = false,
+                overflow = TextOverflow.Visible,
             )
         }
         hit.files?.let { count ->
             BasicText(
                 pluralStringResource(Res.plurals.search_files, count, count),
-                modifier = Modifier.wrapContentWidth(unbounded = true),
                 style = roles.figures.copy(color = scheme.muted),
                 maxLines = 1,
                 softWrap = false,
+                overflow = TextOverflow.Visible,
             )
         }
         if (hit.replies == null && hit.snippet.isNotBlank()) {
@@ -231,13 +239,13 @@ private fun CountsLine(hit: SearchHit) {
                 hit.snippet,
                 style = roles.meta.copy(color = scheme.muted),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+                overflow = TextOverflow.Visible,
             )
         }
         hit.freshCount?.let { count ->
             BasicText(
                 stringResource(Res.string.search_new_count, count),
-                modifier = Modifier.wrapContentWidth(unbounded = true),
                 style =
                     roles.meta.copy(
                         color = scheme.live,
@@ -245,6 +253,7 @@ private fun CountsLine(hit: SearchHit) {
                     ),
                 softWrap = false,
                 maxLines = 1,
+                overflow = TextOverflow.Visible,
             )
         }
     }

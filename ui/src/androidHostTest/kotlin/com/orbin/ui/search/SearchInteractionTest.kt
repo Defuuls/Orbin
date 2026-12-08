@@ -1,12 +1,15 @@
 package com.orbin.ui.search
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -14,8 +17,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.DpRect
@@ -153,6 +158,77 @@ class SearchInteractionTest {
             val bounds = node.getUnclippedBoundsInRoot()
             assertTrue(bounds.right - bounds.left > 0.dp)
         }
+    }
+
+    @Test
+    fun everyTabIsFullyVisibleAtTheLargestFont() {
+        composeRule.setContent {
+            OrbinTheme(textScale = 2f) {
+                SearchScreen(
+                    state = ScreenState.Content(SearchContent()),
+                    onIntent = {},
+                    modifier = Modifier.width(390.dp),
+                )
+            }
+        }
+        SearchTab.entries.forEach { tab ->
+            val node = composeRule.onNodeWithTag(SearchTags.TAB + tab.name)
+            node.performScrollTo()
+            node.assertIsDisplayed()
+            val visible = node.getBoundsInRoot()
+            val full = node.getUnclippedBoundsInRoot()
+            assertEquals(full.right - full.left, visible.right - visible.left)
+            assertTrue(visible.right - visible.left > 0.dp)
+        }
+        composeRule.onNodeWithText("History").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w390dp-h800dp-mdpi")
+    fun freshCountWrapsBelowTheFileCountAtTheLargestFont() {
+        composeRule.setContent {
+            OrbinTheme(textScale = 2f) {
+                SearchScreen(
+                    state =
+                        withHits().let { hits ->
+                            val row =
+                                SearchHit(
+                                    id = "wrap",
+                                    providerId = "fourchan",
+                                    providerLabel = "4chan",
+                                    board = "wsg",
+                                    thread = 1,
+                                    post = 1,
+                                    title = "A longer title",
+                                    snippet = "",
+                                    thumbnailUrl = null,
+                                    time = "6h",
+                                    replies = 120,
+                                    files = 30,
+                                    freshCount = 4,
+                                )
+                            hits.copy(data = hits.data.copy(rows = listOf(row), matches = listOf(row)))
+                        },
+                    onIntent = {},
+                    modifier = Modifier.width(390.dp),
+                )
+            }
+        }
+        val filesNode = composeRule.onNodeWithText("30 files", useUnmergedTree = true)
+        val freshNode = composeRule.onNodeWithText("+4\u00A0new", useUnmergedTree = true)
+        val boardNode = composeRule.onNodeWithText("/wsg/", useUnmergedTree = true)
+        listOf(filesNode, freshNode, boardNode).forEach { node ->
+            val visible = node.getBoundsInRoot()
+            val full = node.getUnclippedBoundsInRoot()
+            assertEquals(full.right - full.left, visible.right - visible.left, "clipped: $full vs $visible")
+        }
+        val files = filesNode.getUnclippedBoundsInRoot()
+        val fresh = freshNode.getUnclippedBoundsInRoot()
+        assertTrue(fresh.top >= files.bottom, "fresh=$fresh files=$files")
+        assertTrue(fresh.left <= files.left)
+        val root = composeRule.onRoot().getBoundsInRoot()
+        assertTrue(fresh.right <= root.right)
+        assertTrue(files.right <= root.right)
     }
 
     @Test
