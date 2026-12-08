@@ -67,7 +67,7 @@ class NewCountPillTest {
         val capsule = composeRule.onNodeWithTag(NewCountTags.CAPSULE, useUnmergedTree = true)
         val capsuleBounds = capsule.getUnclippedBoundsInRoot()
         assertTrue((capsuleBounds.bottom - capsuleBounds.top).value >= OrbinMetrics.CHIP - 0.5f)
-        capsule.captureToImage().hasFill(VIOLET_MARK)
+        capsule.captureToImage().hasFill(VIOLET_FILL)
         val label = composeRule.onNodeWithTag(NewCountTags.LABEL, useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertEquals(OrbinMetrics.INSET.toFloat(), (label.left - capsuleBounds.left).value, 1f)
         assertEquals(OrbinMetrics.INSET.toFloat(), (capsuleBounds.right - label.right).value, 1f)
@@ -123,5 +123,5 @@ private fun ImageBitmap.hasFill(color: Int) {
 }
 
 private const val LARGEST = 2f
-private const val VIOLET_MARK = 0xFF8B5CF6.toInt()
+private const val VIOLET_FILL = 0xFF7C3AED.toInt()
 private val CYAN = Color(0xFF22D3EE)

@@ -131,13 +131,13 @@ internal object AppGraph {
 
     val settingsStore = shared.settingsStore
     val boardPreferences = shared.boardPreferences
+    val boardRepository = shared.boards
     val bookmarks = shared.bookmarks
     val history = shared.history
     val userSites = shared.userSites
     val addSite = shared.addSite
     val providerRegistry = shared.providerRegistry
     val searchRepository = shared.search
-    val boardRepository = shared.boards
     val settingsRepository = shared.settings
     val boardPreferencesRepository = shared.boardPreferencesRepository
     val threadMemory = shared.threadMemory

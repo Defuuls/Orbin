@@ -166,6 +166,10 @@ class SettingsStore(
         edit { it[Keys.onboardingCompleted] = completed }
     }
 
+    override suspend fun setFirstRunChoicesSeen(seen: Boolean) {
+        edit { it[Keys.firstRunChoicesSeen] = seen }
+    }
+
     override suspend fun setActiveProviderId(id: ProviderId) {
         edit { it[Keys.activeProviderId] = id.value }
     }
@@ -357,6 +361,7 @@ class SettingsStore(
             saveBrowsingHistory = this[Keys.saveBrowsingHistory] ?: true,
             activeProviderId = this[Keys.activeProviderId] ?: "",
             onboardingCompleted = this[Keys.onboardingCompleted] ?: false,
+            firstRunChoicesSeen = this[Keys.firstRunChoicesSeen] ?: false,
             unfoldedFeedColumns = this[Keys.unfoldedFeedColumns] ?: DEFAULT_WIDE_FEED_COLUMNS,
             tabletFeedColumns = this[Keys.tabletFeedColumns] ?: DEFAULT_WIDE_FEED_COLUMNS,
             catalogMode = CatalogMode.entries.firstOrNull { it.name == this[Keys.catalogMode] } ?: CatalogMode.GRID,
@@ -485,6 +490,7 @@ class SettingsStore(
         val saveBrowsingHistory = booleanPreferencesKey("save_browsing_history")
         val activeProviderId = stringPreferencesKey("active_provider_id")
         val onboardingCompleted = booleanPreferencesKey("onboarding_completed")
+        val firstRunChoicesSeen = booleanPreferencesKey("first_run_choices_seen")
         val unfoldedFeedColumns = intPreferencesKey("unfolded_feed_columns")
         val tabletFeedColumns = intPreferencesKey("tablet_feed_columns")
         val catalogMode = stringPreferencesKey("catalog_mode")
