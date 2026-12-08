@@ -21,10 +21,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,25 +29,24 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.thread.ThreadContent
 import com.orbin.presentation.thread.ThreadIntent
-import com.orbin.ui.icon.GlyphButton
-import com.orbin.ui.icon.OrbinGlyph
+import com.orbin.ui.chrome.BarAction
+import com.orbin.ui.chrome.OrbinIconButton
+import com.orbin.ui.chrome.OrbinIcons
+import com.orbin.ui.chrome.OrbinTopBar
 import com.orbin.ui.resources.Res
-import com.orbin.ui.resources.thread_back
 import com.orbin.ui.resources.thread_jump_previous
-import com.orbin.ui.resources.thread_more
 import com.orbin.ui.resources.thread_new_count
 import com.orbin.ui.resources.thread_refresh
 import com.orbin.ui.resources.thread_search
 import com.orbin.ui.resources.thread_select
 import com.orbin.ui.resources.thread_select_on
+import com.orbin.ui.resources.ui_back
 import com.orbin.ui.resources.ui_try_again
 import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.ErrorState
@@ -164,57 +160,37 @@ private fun ThreadBar(
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     val searchLabel = stringResource(Res.string.thread_search)
-    var menu by remember { mutableStateOf(false) }
     val select = stringResource(if (content.textSelect) Res.string.thread_select_on else Res.string.thread_select)
-    Column(
-        Modifier.fillMaxWidth().background(scheme.surface),
-        verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            GlyphButton(
-                glyph = OrbinGlyph.Back,
-                label = stringResource(Res.string.thread_back),
-                tag = ThreadTags.BACK,
-                onClick = { onIntent(ThreadIntent.Close) },
-            )
-            BasicText(
-                text = content.title,
-                modifier = Modifier.weight(1f).semantics { heading() },
-                style = roles.label.copy(color = scheme.text),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            GlyphButton(
-                glyph = OrbinGlyph.Refresh,
-                label = stringResource(Res.string.thread_refresh),
-                tag = ThreadTags.REFRESH,
-                onClick = { onIntent(ThreadIntent.Refresh) },
-            )
-            Box {
-                GlyphButton(
-                    glyph = OrbinGlyph.Overflow,
-                    label = stringResource(Res.string.thread_more),
-                    tag = ThreadTags.MORE,
-                    onClick = { menu = !menu },
-                )
-                if (menu) {
-                    BasicText(
-                        text = select,
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = OrbinMetrics.ICON_BUTTON.dp)
-                                .testTag(ThreadTags.SELECT)
-                                .background(scheme.raised)
-                                .clickable(role = Role.Button) {
-                                    menu = false
-                                    onIntent(ThreadIntent.ToggleTextSelect)
-                                }.padding(OrbinMetrics.INSET.dp),
-                        style = roles.label.copy(color = scheme.text),
-                    )
-                }
-            }
-        }
+    Column(Modifier.fillMaxWidth().background(scheme.surface)) {
+        OrbinTopBar(
+            title = content.title,
+            back =
+                BarAction(
+                    icon = OrbinIcons.Back,
+                    label = stringResource(Res.string.ui_back),
+                    onClick = { onIntent(ThreadIntent.Close) },
+                    tag = ThreadTags.BACK,
+                ),
+            actions =
+                listOf(
+                    BarAction(
+                        icon = OrbinIcons.Refresh,
+                        label = stringResource(Res.string.thread_refresh),
+                        onClick = { onIntent(ThreadIntent.Refresh) },
+                        tag = ThreadTags.REFRESH,
+                    ),
+                ),
+            overflow =
+                listOf(
+                    BarAction(
+                        icon = OrbinIcons.Check,
+                        label = select,
+                        onClick = { onIntent(ThreadIntent.ToggleTextSelect) },
+                        tag = ThreadTags.SELECT,
+                    ),
+                ),
+            overflowTag = ThreadTags.MORE,
+        )
         val query = rememberTextFieldState(content.search)
         val latestQuery by rememberUpdatedState(content.search)
         val latestIntent by rememberUpdatedState(onIntent)
@@ -319,11 +295,11 @@ private fun JumpControls(
                     ),
             )
         }
-        GlyphButton(
-            glyph = OrbinGlyph.Previous,
+        OrbinIconButton(
+            icon = OrbinIcons.Previous,
             label = previous,
-            tag = ThreadTags.JUMP_PREVIOUS,
             onClick = { onIntent(ThreadIntent.JumpPrevious) },
+            modifier = Modifier.testTag(ThreadTags.JUMP_PREVIOUS),
         )
     }
 }

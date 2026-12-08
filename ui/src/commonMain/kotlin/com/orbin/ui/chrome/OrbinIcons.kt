@@ -145,6 +145,44 @@ object OrbinIcons {
 
     val Collapse = icon("Collapse") { chevron(left = false) }
 
+    val Previous =
+        icon("Previous") {
+            moveTo(8f, 15f)
+            lineTo(12f, 11f)
+            lineTo(16f, 15f)
+            lineTo(17.4f, 13.6f)
+            lineTo(12f, 8.2f)
+            lineTo(6.6f, 13.6f)
+            close()
+        }
+
+    val Share =
+        icon("Share") {
+            moveTo(14f, 4f)
+            lineTo(20f, 4f)
+            lineTo(20f, 10f)
+            lineTo(18f, 10f)
+            lineTo(18f, 7.4f)
+            lineTo(11f, 14.4f)
+            lineTo(9.6f, 13f)
+            lineTo(16.6f, 6f)
+            lineTo(14f, 6f)
+            close()
+            moveTo(6f, 6f)
+            lineTo(12f, 6f)
+            lineTo(12f, 8f)
+            lineTo(8f, 8f)
+            lineTo(8f, 16f)
+            lineTo(16f, 16f)
+            lineTo(16f, 12f)
+            lineTo(18f, 12f)
+            lineTo(18f, 18f)
+            lineTo(6f, 18f)
+            close()
+        }
+
+    val Image = icon("Image") { square(4f, 6f, 16f) }
+
     val Check =
         icon("Check") {
             moveTo(5f, 12.5f)

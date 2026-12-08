@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,8 +38,9 @@ import org.jetbrains.compose.resources.stringResource
 
 /** One icon action in a top bar or its overflow menu. [label] is required. */
 data class BarAction(
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val icon: ImageVector,
     val label: String,
+    val tag: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -67,6 +69,7 @@ fun OrbinTopBar(
     back: BarAction? = null,
     actions: List<BarAction> = emptyList(),
     overflow: List<BarAction> = emptyList(),
+    overflowTag: String? = null,
     insets: WindowInsets = WindowInsets.statusBars,
 ) {
     val scheme = LocalScheme.current
@@ -80,7 +83,12 @@ fun OrbinTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (back != null) {
-                OrbinIconButton(icon = back.icon, label = back.label, onClick = back.onClick)
+                OrbinIconButton(
+                    icon = back.icon,
+                    label = back.label,
+                    onClick = back.onClick,
+                    modifier = Modifier.tagged(back.tag),
+                )
             } else {
                 Spacer(Modifier.width(OrbinMetrics.SCREEN.dp))
             }
@@ -93,11 +101,21 @@ fun OrbinTopBar(
                 softWrap = false,
             )
             actions.take(TRAILING_LIMIT).forEach { action ->
-                OrbinIconButton(icon = action.icon, label = action.label, onClick = action.onClick)
+                OrbinIconButton(
+                    icon = action.icon,
+                    label = action.label,
+                    onClick = action.onClick,
+                    modifier = Modifier.tagged(action.tag),
+                )
             }
             if (overflow.isNotEmpty()) {
                 Box {
-                    OrbinIconButton(icon = OrbinIcons.Overflow, label = more, onClick = { menu = true })
+                    OrbinIconButton(
+                        icon = OrbinIcons.Overflow,
+                        label = more,
+                        onClick = { menu = true },
+                        modifier = Modifier.tagged(overflowTag),
+                    )
                     if (menu) {
                         Popup(alignment = Alignment.TopEnd, onDismissRequest = { menu = false }) {
                             Column(
@@ -110,6 +128,7 @@ fun OrbinTopBar(
                                         text = item.label,
                                         modifier =
                                             Modifier
+                                                .tagged(item.tag)
                                                 .clickable {
                                                     menu = false
                                                     item.onClick()
@@ -128,6 +147,9 @@ fun OrbinTopBar(
 
 /** Default back action. Callers pass their own [onClick]; the label stays "Back". */
 @Composable
-fun backAction(onClick: () -> Unit): BarAction = BarAction(OrbinIcons.Back, stringResource(Res.string.ui_back), onClick)
+fun backAction(onClick: () -> Unit): BarAction =
+    BarAction(OrbinIcons.Back, stringResource(Res.string.ui_back), onClick = onClick)
+
+private fun Modifier.tagged(tag: String?): Modifier = if (tag == null) this else testTag(tag)
 
 private const val TRAILING_LIMIT = 2

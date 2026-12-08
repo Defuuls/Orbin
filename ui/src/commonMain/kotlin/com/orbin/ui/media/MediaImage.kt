@@ -1,6 +1,7 @@
 package com.orbin.ui.media
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -26,8 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.orbin.ui.icon.Glyph
-import com.orbin.ui.icon.OrbinGlyph
+import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.ui_gif
 import com.orbin.ui.resources.ui_play
@@ -108,7 +109,12 @@ private fun SpoilerCover() {
             .testTag(MediaTags.SPOILER),
         contentAlignment = Alignment.Center,
     ) {
-        Glyph(OrbinGlyph.EyeOff, scheme.text, Modifier.size(OrbinMetrics.ICON_DEFAULT.dp))
+        Image(
+            imageVector = OrbinIcons.EyeOff,
+            contentDescription = null,
+            modifier = Modifier.size(OrbinMetrics.ICON_DEFAULT.dp),
+            colorFilter = ColorFilter.tint(scheme.text),
+        )
     }
 }
 

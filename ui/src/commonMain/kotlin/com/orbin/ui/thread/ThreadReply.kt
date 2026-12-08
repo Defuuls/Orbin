@@ -49,8 +49,8 @@ import com.orbin.presentation.thread.ThreadIntent
 import com.orbin.presentation.thread.ThreadMedia
 import com.orbin.presentation.thread.ThreadMediaKind
 import com.orbin.presentation.thread.ThreadPost
-import com.orbin.ui.icon.GlyphButton
-import com.orbin.ui.icon.OrbinGlyph
+import com.orbin.ui.chrome.OrbinIconButton
+import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaKind
 import com.orbin.ui.media.MediaVisual
@@ -280,27 +280,27 @@ private fun ActionRow(
                 } else {
                     label
                 }
-            GlyphButton(
-                glyph = glyphFor(action),
+            OrbinIconButton(
+                icon = iconFor(action),
                 label = shown,
-                tag = ThreadTags.action(post.id, action.name),
                 onClick = { onIntent(intentFor(post, action)) },
+                modifier = Modifier.testTag(ThreadTags.action(post.id, action.name)),
             )
         }
     }
 }
 
-private fun glyphFor(action: ThreadAction): OrbinGlyph =
+private fun iconFor(action: ThreadAction) =
     when (action) {
-        ThreadAction.Watch -> OrbinGlyph.Watch
-        ThreadAction.Save -> OrbinGlyph.Save
-        ThreadAction.Hide -> OrbinGlyph.EyeOff
-        ThreadAction.Collapse -> OrbinGlyph.Collapse
-        ThreadAction.Share -> OrbinGlyph.Share
-        ThreadAction.OpenMedia -> OrbinGlyph.Image
-        ThreadAction.CopyLink -> OrbinGlyph.Link
-        ThreadAction.CopyText -> OrbinGlyph.Copy
-        ThreadAction.OpenBrowser -> OrbinGlyph.Share
+        ThreadAction.Watch -> OrbinIcons.Watch
+        ThreadAction.Save -> OrbinIcons.Save
+        ThreadAction.Hide -> OrbinIcons.EyeOff
+        ThreadAction.Collapse -> OrbinIcons.Collapse
+        ThreadAction.Share -> OrbinIcons.Share
+        ThreadAction.OpenMedia -> OrbinIcons.Image
+        ThreadAction.CopyLink -> OrbinIcons.Copy
+        ThreadAction.CopyText -> OrbinIcons.Copy
+        ThreadAction.OpenBrowser -> OrbinIcons.Share
     }
 
 @Composable
