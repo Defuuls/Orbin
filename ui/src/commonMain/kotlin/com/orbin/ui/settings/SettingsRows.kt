@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,6 +42,7 @@ import com.orbin.presentation.settings.SettingRow
 import com.orbin.presentation.settings.SettingValue
 import com.orbin.presentation.settings.SettingsCopy
 import com.orbin.presentation.settings.SettingsIntent
+import com.orbin.ui.text.isolateLtr
 import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
@@ -49,6 +51,7 @@ import com.orbin.ui.tokens.OrbinMetrics
 internal const val SETTINGS_SWITCH = "settings-switch"
 internal const val SETTINGS_FIELD = "settings-field"
 internal const val SETTINGS_FIELD_TEXT = "settings-field-text"
+internal const val SETTINGS_VALUE = "settings-value"
 
 /** Centres the field text in the control. The inner box fills the width and only as much height as the text. */
 @Composable
@@ -161,7 +164,7 @@ private fun SwitchRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = OrbinMetrics.ROW_SETTINGS_MIN.dp)
-            .alpha(settingsControlAlpha(row.enabled))
+            .graphicsLayer(alpha = settingsControlAlpha(row.enabled))
             .toggleable(
                 value = checked,
                 enabled = row.enabled,
@@ -174,7 +177,7 @@ private fun SwitchRow(
         LabelBlock(
             label,
             hint,
-            Modifier.weight(1f).alpha(copyAlpha),
+            Modifier.weight(1f).graphicsLayer(alpha = copyAlpha),
             roles.label.copy(color = scheme.text),
             roles.meta.copy(color = scheme.muted),
         )
@@ -218,7 +221,13 @@ private fun ValueRow(
             roles.meta.copy(color = scheme.muted),
         )
         if (trailing.isNotBlank()) {
-            BasicText(trailing, style = roles.meta.copy(color = scheme.muted))
+            BasicText(
+                text = trailing.isolateLtr(),
+                modifier = Modifier.testTag(SETTINGS_VALUE + "-" + row.id),
+                style = roles.meta.copy(color = scheme.muted),
+                softWrap = false,
+                maxLines = 1,
+            )
         }
     }
 }

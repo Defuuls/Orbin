@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -111,7 +112,10 @@ class SettingsScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/settings_$name.png")
+        composeRule
+            .onNodeWithTag(
+                SETTINGS_CONTENT,
+            ).captureRoboImage("src/androidHostTest/screenshots/settings_$name.png")
     }
 
     private fun captureSwitches(

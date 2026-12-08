@@ -226,8 +226,7 @@ private fun androidx.compose.ui.test.SemanticsNodeInteraction.renderedAlpha(): F
 }
 
 private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertNotDimmed() {
-    val alpha = runCatching { renderedAlpha() }.getOrNull() ?: return
-    assertEquals(1f, alpha)
+    assertEquals(1f, renderedAlpha())
 }
 
 private fun Any.invokeNoArg(match: (String) -> Boolean): Any? =

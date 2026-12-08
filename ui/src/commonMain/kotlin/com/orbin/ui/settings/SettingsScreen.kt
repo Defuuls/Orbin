@@ -2,13 +2,13 @@ package com.orbin.ui.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
@@ -39,8 +39,10 @@ import com.orbin.ui.chrome.OrbinSheetRow
 import com.orbin.ui.chrome.OrbinTopBar
 import com.orbin.ui.chrome.backAction
 import com.orbin.ui.resources.Res
-import com.orbin.ui.resources.ui_empty_body
-import com.orbin.ui.resources.ui_error_body
+import com.orbin.ui.resources.settings_empty_body
+import com.orbin.ui.resources.settings_error_body
+import com.orbin.ui.resources.settings_error_title
+import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.SkeletonState
 import com.orbin.ui.state.StateIcon
@@ -51,6 +53,8 @@ import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
 const val SETTINGS_SCREEN = "settings-screen"
+const val SETTINGS_CONTENT = "settings-content"
+const val SETTINGS_EMPTY = "settings-empty"
 
 @Composable
 fun SettingsScreen(
@@ -61,37 +65,36 @@ fun SettingsScreen(
 ) {
     val scheme = LocalScheme.current
     Column(modifier.fillMaxSize().background(scheme.ground).testTag(SETTINGS_SCREEN)) {
-        OrbinTopBar(
-            title = settingsText(SettingsCopy.TITLE),
-            back = onBack?.let { backAction(it) },
-        )
-        when (state) {
-            ScreenState.Loading -> SkeletonState()
-            is ScreenState.Empty ->
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(OrbinMetrics.SECTION.dp),
-                    verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
-                ) {
-                    StateIcon(OrbinIcons.Settings)
-                    BasicText(
-                        settingsText(state.reason.toCopy()),
-                        style = LocalTextRoles.current.header.copy(color = scheme.text),
+        Column(Modifier.fillMaxWidth().wrapContentHeight().testTag(SETTINGS_CONTENT)) {
+            OrbinTopBar(
+                title = settingsText(SettingsCopy.TITLE),
+                back = onBack?.let { backAction(it) },
+            )
+            when (state) {
+                ScreenState.Loading -> SkeletonState()
+                is ScreenState.Empty ->
+                    Column(
+                        Modifier.fillMaxWidth().testTag(SETTINGS_EMPTY),
+                        horizontalAlignment = Alignment.Start,
+                    ) {
+                        StateIcon(
+                            OrbinIcons.Settings,
+                            Modifier.padding(start = OrbinMetrics.SECTION.dp, top = OrbinMetrics.SECTION.dp),
+                        )
+                        EmptyState(
+                            title = settingsText(state.reason.toCopy()),
+                            body = stringResource(Res.string.settings_empty_body),
+                        )
+                    }
+                is ScreenState.Failed ->
+                    ErrorState(
+                        title = stringResource(Res.string.settings_error_title),
+                        body = stringResource(Res.string.settings_error_body),
+                        onRetry = { onIntent(SettingsIntent.Retry) },
+                        icon = OrbinIcons.NoConnection,
                     )
-                    BasicText(
-                        stringResource(Res.string.ui_empty_body),
-                        style = LocalTextRoles.current.body.copy(color = scheme.muted),
-                    )
-                }
-            is ScreenState.Failed ->
-                ErrorState(
-                    title = settingsText(state.error.detail.toCopy()),
-                    body = stringResource(Res.string.ui_error_body),
-                    onRetry = { onIntent(SettingsIntent.Retry) },
-                    icon = OrbinIcons.NoConnection,
-                )
-            is ScreenState.Content -> SettingsBody(state.data, onIntent)
+                is ScreenState.Content -> SettingsBody(state.data, onIntent)
+            }
         }
     }
 }

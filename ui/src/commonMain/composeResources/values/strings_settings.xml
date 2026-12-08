@@ -137,6 +137,9 @@
     <string name="settings_mark_read">Mark read on scroll</string>
     <string name="settings_mark_read_needs_history">Turn on browsing history to mark threads read as you scroll.</string>
     <string name="settings_your_sites">Your sites</string>
+    <string name="settings_empty_body">Add a site address to start.</string>
+    <string name="settings_error_title">Couldn't load settings</string>
+    <string name="settings_error_body">Check your connection and try again.</string>
     <string name="settings_site_address">Site address</string>
     <string name="settings_add_site">Add site</string>
     <string name="settings_remove_site">Remove</string>

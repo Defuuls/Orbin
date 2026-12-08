@@ -78,10 +78,11 @@ class SettingsFieldTest {
                 .getUnclippedBoundsInRoot()
         val text = composeRule.onNodeWithText(value, useUnmergedTree = true)
         val bounds = text.getUnclippedBoundsInRoot()
-        val line = textLayout(value)
-        val lineMid = bounds.top.value + (line.getLineTop(0) + line.getLineBottom(0)) / 2f
+        val layout = textLayout(value)
+        val ink = layout.getPathForRange(0, layout.layoutInput.text.length).getBounds()
+        val inkMid = bounds.top.value + (ink.top + ink.bottom) / 2f
         val fieldMid = (field.top.value + field.bottom.value) / 2f
-        assertTrue(abs(lineMid - fieldMid) <= 1f, "text centre $lineMid field centre $fieldMid")
+        assertTrue(abs(inkMid - fieldMid) <= 1f, "ink centre $inkMid field centre $fieldMid")
     }
 
     private fun textLayout(value: String): TextLayoutResult {

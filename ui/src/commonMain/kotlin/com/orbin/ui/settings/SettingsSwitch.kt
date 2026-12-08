@@ -34,8 +34,8 @@ object SettingsSwitchTags {
 }
 
 /**
- * Off: flat track, 1.5 dp ring, dimmed thumb. On: accent fill, white thumb, no ring.
- * This graphic leaves the label at full strength. The caller dims the row.
+ * Off: flat track, 1.5 dp ring, dimmed thumb. On: violet fill, white thumb, no ring.
+ * The label is not part of this graphic, so turning the switch off does not fade the row.
  */
 @Composable
 fun SettingsSwitch(
@@ -77,8 +77,8 @@ fun SettingsSwitch(
 }
 
 /**
- * Settings row. The switch leaves the label at full strength. The caller dims the row.
- * Disabled fades the whole row to 38%.
+ * Settings row. Off dims only the switch. Disabled fades the label and the switch together,
+ * which is the state a reader can tell from off.
  */
 @Composable
 fun SettingsSwitchRow(

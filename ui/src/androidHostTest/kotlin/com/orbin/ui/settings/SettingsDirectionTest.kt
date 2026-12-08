@@ -1,22 +1,37 @@
 package com.orbin.ui.settings
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orbin.core.model.AppSettings
+import com.orbin.presentation.copy.MessageKey
+import com.orbin.presentation.settings.EngineOption
 import com.orbin.presentation.settings.SettingPlatform
+import com.orbin.presentation.settings.SettingRow
+import com.orbin.presentation.settings.SettingValue
+import com.orbin.presentation.settings.SettingsCopy
 import com.orbin.presentation.settings.SettingsPage
+import com.orbin.presentation.settings.SettingsSection
 import com.orbin.presentation.settings.SettingsSnapshot
 import com.orbin.presentation.settings.SiteRow
+import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.state.StateTags
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
 import com.orbin.ui.tokens.OrbinMetrics
@@ -42,6 +57,89 @@ class SettingsDirectionTest {
     fun aHostRowSitsOnTheStartEdgeInRtl() = assertHostOnTheStartEdge(LayoutDirection.Rtl)
 
     @Test
+    fun aFormattedSizeAndATimeReadLeftToRightInRtl() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    Box(Modifier.width(390.dp)) {
+                        Column {
+                            valueRow(
+                                "clearImageCache",
+                                SettingsCopy.CLEAR_IMAGES,
+                                SettingValue.Action("300 MB"),
+                                "Clear image cache",
+                            )
+                            valueRow(
+                                "nightStart",
+                                SettingsCopy.NIGHT_START,
+                                SettingValue.Choice(selected = 0, options = listOf("22:00")),
+                                "Night starts",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        assertIsolated("clearImageCache", "300 MB")
+        assertIsolated("nightStart", "22:00")
+    }
+
+    @Test
+    fun versionAndReleaseNotesStayOnOneLineAtTheLargestFont() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark, textScale = 2f) {
+                Box(Modifier.width(240.dp)) {
+                    Column {
+                        versionRow("version")
+                        versionRow("releaseNotes")
+                    }
+                }
+            }
+        }
+        assertEquals(
+            1,
+            textLayout(composeRule.onNodeWithTag(SETTINGS_VALUE + "-version", useUnmergedTree = true)).lineCount,
+        )
+        assertEquals(
+            1,
+            textLayout(composeRule.onNodeWithTag(SETTINGS_VALUE + "-releaseNotes", useUnmergedTree = true)).lineCount,
+        )
+    }
+
+    @Test
+    fun actionControlsCentreOnTheirRowText() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    Box(Modifier.width(390.dp)) {
+                        SettingsSites(
+                            SettingsPage(
+                                snapshot = SettingsSnapshot(AppSettings(), SettingPlatform.ANDROID),
+                                rows = emptyList(),
+                                sites = listOf(SiteRow("site:example.org", "example.org", readable = true)),
+                                removedHosts = listOf("gone.example"),
+                                engines = listOf(EngineOption("vichan", SettingsCopy.ENGINE_VICHAN)),
+                            ),
+                            onIntent = {},
+                        )
+                    }
+                }
+            }
+        }
+        assertControlCentred(SETTINGS_ACTION_ADD, "Add site")
+        assertControlCentred(SETTINGS_ACTION_CANCEL, "Cancel")
+        assertControlCentred(SETTINGS_ACTION_ENGINE + "-vichan", "vichan")
+        assertControlCentred(SETTINGS_ACTION_REMOVE, "example.org")
+        assertControlCentred(SETTINGS_ACTION_AGAIN, "gone.example")
+    }
+
+    @Test
+    fun theEmptyIconSharesTheTitleStartEdgeInLtr() = assertEmptyIcon(LayoutDirection.Ltr)
+
+    @Test
+    fun theEmptyIconSharesTheTitleStartEdgeInRtl() = assertEmptyIcon(LayoutDirection.Rtl)
+
+    @Test
     fun typedLatinFieldTextSitsOnTheLeftEdgeInRtl() {
         composeRule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -53,6 +151,21 @@ class SettingsDirectionTest {
         val field = composeRule.onNodeWithTag(SETTINGS_FIELD, useUnmergedTree = true).getUnclippedBoundsInRoot()
         val text = composeRule.onNodeWithText("example.org", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertEquals(field.left.value, text.left.value, 1f)
+    }
+
+    @Test
+    fun aHebrewFieldValueSitsOnTheRightEdgeInRtl() {
+        val hebrew = "שלום"
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    DraftField(label = "Address", text = hebrew, onChange = {})
+                }
+            }
+        }
+        val field = composeRule.onNodeWithTag(SETTINGS_FIELD, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val text = composeRule.onNodeWithText(hebrew, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(field.right.value, text.right.value, 1f)
     }
 
     private fun assertHostOnTheStartEdge(direction: LayoutDirection) {
@@ -73,13 +186,17 @@ class SettingsDirectionTest {
             }
         }
         val row = composeRule.onNodeWithTag("host-row").getUnclippedBoundsInRoot()
-        val host =
-            composeRule
-                .onNodeWithText(
-                    "example.org",
-                    substring = true,
-                    useUnmergedTree = true,
-                ).getUnclippedBoundsInRoot()
+        val hostNode =
+            composeRule.onNodeWithText(
+                "example.org",
+                substring = true,
+                useUnmergedTree = true,
+            )
+        val hostText = textLayout(hostNode).layoutInput.text.text
+        assertEquals('\u2066', hostText.first())
+        assertEquals('\u2069', hostText.last())
+        assertEquals("\u2066example.org\u2069", hostText)
+        val host = hostNode.getUnclippedBoundsInRoot()
         val inset = OrbinMetrics.SCREEN.toFloat()
         if (direction == LayoutDirection.Ltr) {
             assertEquals(row.left.value + inset, host.left.value, 1f)
@@ -87,4 +204,115 @@ class SettingsDirectionTest {
             assertEquals(row.right.value - inset, host.right.value, 1f)
         }
     }
+
+    private fun assertEmptyIcon(direction: LayoutDirection) {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    Box(Modifier.width(390.dp)) {
+                        SettingsScreen(ScreenState.Empty(MessageKey.EMPTY_NO_SITES), onIntent = {})
+                    }
+                }
+            }
+        }
+        val block = composeRule.onNodeWithTag(SETTINGS_EMPTY).getUnclippedBoundsInRoot()
+        val icon = composeRule.onNodeWithTag(StateTags.ICON).getUnclippedBoundsInRoot()
+        val title = composeRule.onNodeWithText("Your sites", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(block.top.value + OrbinMetrics.SECTION, icon.top.value, 1f)
+        if (direction == LayoutDirection.Ltr) {
+            assertEquals(title.left.value, icon.left.value, 1f)
+        } else {
+            assertEquals(title.right.value, icon.right.value, 1f)
+        }
+    }
+
+    private fun assertIsolated(
+        id: String,
+        raw: String,
+    ) {
+        val shown =
+            textLayout(
+                composeRule.onNodeWithTag(SETTINGS_VALUE + "-" + id, useUnmergedTree = true),
+            ).layoutInput.text.text
+        assertEquals('\u2066', shown.first())
+        assertEquals('\u2069', shown.last())
+        assertEquals("\u2066$raw\u2069", shown)
+    }
+
+    private fun assertControlCentred(
+        tag: String,
+        rowText: String,
+    ) {
+        val control = composeRule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val textNode = textNode(rowText)
+        val bounds = textNode.getUnclippedBoundsInRoot()
+        val layout = textLayout(textNode)
+        val ink = layout.getPathForRange(0, layout.layoutInput.text.length).getBounds()
+        val textMid = bounds.top.value + (ink.top + ink.bottom) / 2f
+        val controlMid = (control.top.value + control.bottom.value) / 2f
+        assertEquals(textMid, controlMid, 1f)
+    }
+
+    private fun textNode(rowText: String): SemanticsNodeInteraction {
+        val nodes = composeRule.onAllNodesWithText(rowText, substring = true, useUnmergedTree = true)
+        val count = nodes.fetchSemanticsNodes().size
+        for (index in 0 until count) {
+            val candidate = nodes[index]
+            val layouts = mutableListOf<TextLayoutResult>()
+            val found =
+                runCatching {
+                    candidate.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                }.isSuccess
+            if (found &&
+                layouts
+                    .single()
+                    .layoutInput.text.text
+                    .contains(rowText)
+            ) {
+                return candidate
+            }
+        }
+        error("No text layout for $rowText")
+    }
+
+    private fun textLayout(node: SemanticsNodeInteraction): TextLayoutResult {
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        return layouts.single()
+    }
+}
+
+@Composable
+private fun valueRow(
+    id: String,
+    label: SettingsCopy,
+    value: SettingValue,
+    title: String,
+) {
+    SettingsRows(
+        row = SettingRow(id = id, section = SettingsSection.DATA, label = label, value = value),
+        label = title,
+        hint = null,
+        onIntent = {},
+        themeName = "",
+        importText = "",
+    )
+}
+
+@Composable
+private fun versionRow(id: String) {
+    SettingsRows(
+        row =
+            SettingRow(
+                id = id,
+                section = SettingsSection.ABOUT,
+                label = if (id == "version") SettingsCopy.VERSION else SettingsCopy.RELEASE_NOTES,
+                value = SettingValue.Info("1-Test"),
+            ),
+        label = if (id == "version") "Version" else "Release notes",
+        hint = null,
+        onIntent = {},
+        themeName = "",
+        importText = "",
+    )
 }
