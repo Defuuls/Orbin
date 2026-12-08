@@ -12,8 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 
 /**
- * In-app Midnight Electric Orbin mark (`>>` quote chevrons + interlocking play spark)
- * matching `docs/assets/orbin-icon-mark.svg`.
+ * In-app Midnight Electric Orbin mark (`>>` quote chevrons + interlocking play spark).
  */
 @Composable
 fun OrbinLogoMark(modifier: Modifier = Modifier) {

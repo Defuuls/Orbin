@@ -24,8 +24,8 @@ python3 scripts/generate_launcher_icons.py --check  # fail if a committed icon i
 
 ## Notification icon
 
-`data/src/main/res/drawable/ic_stat_notify_thread.xml` is a 24dp white hexagon ring on a transparent ground. The status bar tints it.
+`data/src/main/res/drawable/ic_stat_notify_thread.xml` is that silhouette in white on a transparent 24dp canvas, inside a 2dp margin. The status bar tints the alpha.
 
-## Previous mark, still linked
+## Mark silhouette
 
-`docs/assets/orbin-icon-mark.svg` and `docs/assets/orbin-icon-mark-small.svg` are the previous quote-chevron mark. `docs/brand.md` still links them, and that page is being replaced with the new tokens, so the two files stay until that page no longer points at them.
+`docs/assets/orbin-icon-mark.svg` and `docs/assets/orbin-icon-mark-small.svg` are the same hexagon, outer ring and core, filled with `#7C3AED`. The full-colour artwork stays [`docs/assets/orbin-app-icon.png`](assets/orbin-app-icon.png).

@@ -163,6 +163,7 @@ class ThreadArchiveTest {
         assertTrue("--bg: #f4f5f7; --raised: #ffffff;" in light)
         assertTrue("--ink: #14161f; --muted: #5a5478;" in light)
         assertTrue("--accent: #6b28d0;" in light)
+        assertTrue("--author: #6b28d0;" in light)
         assertTrue("--bg: #0e0b24; --raised: #16123a;" in dark)
         assertTrue("--ink: #e8eaf0; --muted: #b9b3d9;" in dark)
         assertTrue("--accent: #a78bfa;" in dark)

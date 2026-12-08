@@ -126,6 +126,7 @@ network/src/main/kotlin/com/orbin/network/di/NetworkBindsModule.kt
 network/src/main/kotlin/com/orbin/network/di/NetworkModule.kt
 provider/lynxchan/build.gradle.kts
 provider/vichan/build.gradle.kts
+README.md
 scripts/run-orbin/README.md
 scripts/run-orbin/drive.init.gradle
 scripts/run-orbin/src/com/orbin/app/drive/DriveOrbin.kt
