@@ -80,10 +80,19 @@ private fun assembleRows(
                 aboutOpen = chrome.aboutOpen,
                 refreshError = chrome.refreshError,
                 request = chrome.request,
+                sorts = catalogSortChoices.filter { it in target.supportedSorts },
             ),
         refreshing = chrome.refreshing,
     )
 }
+
+internal val catalogSortChoices =
+    listOf(
+        com.orbin.core.model.CatalogSort.BUMP_ORDER,
+        com.orbin.core.model.CatalogSort.REPLY_COUNT,
+        com.orbin.core.model.CatalogSort.IMAGE_COUNT,
+        com.orbin.core.model.CatalogSort.CREATION_DATE,
+    )
 
 fun catalogSort(name: String): com.orbin.core.model.CatalogSort =
     com.orbin.core.model.CatalogSort.entries
@@ -110,6 +119,7 @@ private fun CatalogThread.toRow(marks: CatalogMarks): CatalogRow {
         mediaWidth = attachment?.width ?: 0,
         mediaHeight = attachment?.height ?: 0,
         spoiler = attachment?.isSpoiler == true,
+        thumbnailUrl = attachment?.thumbnailUrl,
         watched = id in marks.watched,
         saved = id in marks.saved,
         visited = id in marks.visited,

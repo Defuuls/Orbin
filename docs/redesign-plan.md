@@ -128,6 +128,9 @@ a row is open.
 - [ ] Jump Bar (Home, All, favourites, type any board code and go, ⌘L, open on launch)
 - [x] Board about sheet (intent; the catalog's visible sheet is the sort sheet)
 - [x] Links open in the system browser; open a board in the browser
+- [ ] Flag-flip blocker: the iOS host ignores a board tap (`NativeRootView` boards list) and a
+  thread tap (`NativeRootView` catalog). Wire those before `ScreenFlags.BOARDS` or
+  `ScreenFlags.CATALOG` is turned on.
 - [ ] Backlog: drawer with sections, reorderable favourites, most visited and A–Z search; long-press a
   board to open it on top; reorderable More Actions tiles; swipe from one thread to the next.
 

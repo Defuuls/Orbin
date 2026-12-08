@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package com.orbin.presentation.catalog
 
 import androidx.lifecycle.SavedStateHandle
@@ -288,6 +290,24 @@ class CatalogViewModelTest {
             model.onIntent(CatalogIntent.OpenThread(1))
             model.onIntent(CatalogIntent.ConsumeRequest)
             assertNull(model.content().request)
+        }
+
+    @Test
+    fun sortsFollowWhatTheSiteSupports() =
+        runOnMain {
+            val model =
+                model(
+                    target =
+                        CompanionTarget.copy(
+                            supportedSorts =
+                                setOf(
+                                    CatalogSort.BUMP_ORDER,
+                                    CatalogSort.REPLY_COUNT,
+                                ),
+                        ),
+                )
+            advanceUntilIdle()
+            assertEquals(listOf(CatalogSort.BUMP_ORDER, CatalogSort.REPLY_COUNT), model.content().sorts)
         }
 
     @Test

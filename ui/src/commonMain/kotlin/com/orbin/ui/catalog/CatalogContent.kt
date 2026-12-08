@@ -2,9 +2,11 @@ package com.orbin.ui.catalog
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,20 +14,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.orbin.core.model.CatalogSort
 import com.orbin.presentation.catalog.CatalogData
@@ -37,11 +43,16 @@ import com.orbin.ui.resources.boards_open_browser
 import com.orbin.ui.resources.catalog_about
 import com.orbin.ui.resources.catalog_back
 import com.orbin.ui.resources.catalog_close_about
+import com.orbin.ui.resources.catalog_close_sort
 import com.orbin.ui.resources.catalog_search
 import com.orbin.ui.resources.catalog_sort
+import com.orbin.ui.resources.catalog_sort_az
+import com.orbin.ui.resources.catalog_sort_latest
 import com.orbin.ui.resources.catalog_sort_media_sub
+import com.orbin.ui.resources.catalog_sort_newest
 import com.orbin.ui.resources.catalog_sort_newest_sub
 import com.orbin.ui.resources.catalog_sort_newest_title
+import com.orbin.ui.resources.catalog_sort_oldest
 import com.orbin.ui.resources.catalog_sort_recent_sub
 import com.orbin.ui.resources.catalog_sort_recent_title
 import com.orbin.ui.resources.catalog_sort_replies_sub
@@ -83,13 +94,6 @@ object CatalogTags {
     fun option(name: String) = "catalog-option-$name"
 }
 
-private val TABS =
-    listOf(
-        CatalogSort.BUMP_ORDER to Res.string.catalog_tab_recent,
-        CatalogSort.REPLY_COUNT to Res.string.catalog_tab_replies,
-        CatalogSort.IMAGE_COUNT to Res.string.catalog_tab_media,
-    )
-
 /** Board catalog: header, two-column grid, badges, and the sort sheet. */
 @Composable
 fun CatalogContent(
@@ -120,11 +124,13 @@ fun CatalogContent(
             }
         }
         if (data?.sortOpen == true) {
+            val closeSort = stringResource(Res.string.catalog_close_sort)
             Box(
                 Modifier
                     .fillMaxSize()
                     .background(scheme.scrim)
-                    .clickable { onIntent(CatalogIntent.ToggleSort) },
+                    .semantics { contentDescription = closeSort }
+                    .clickable(role = Role.Button) { onIntent(CatalogIntent.ToggleSort) },
             )
             SortSheet(data, onIntent, Modifier.align(Alignment.BottomCenter))
         }
@@ -193,11 +199,7 @@ private fun BoardHeader(data: CatalogData) {
         Column(Modifier.weight(1f)) {
             BasicText(
                 text = data.title,
-                style =
-                    roles.title.copy(
-                        color = scheme.text,
-                        fontWeight = FontWeight(OrbinMetrics.meta.weight),
-                    ),
+                style = roles.title.copy(color = scheme.text),
                 maxLines = 1,
             )
             BasicText(sub, style = roles.meta.copy(color = scheme.muted), maxLines = 1)
@@ -210,37 +212,61 @@ private fun SortTabs(
     data: CatalogData,
     onIntent: (CatalogIntent) -> Unit,
 ) {
-    val scheme = LocalScheme.current
     Row(Modifier.fillMaxWidth().height(CatalogMetrics.tabHit.dp), verticalAlignment = Alignment.CenterVertically) {
-        TABS.forEach { (sort, label) ->
-            val text = stringResource(label)
-            val selected = data.sort == sort
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(CatalogMetrics.tabHit.dp)
-                    .touchTarget()
-                    .testTag(CatalogTags.tab(sort.name))
-                    .semantics { contentDescription = text }
-                    .clickable(role = Role.Tab) { onIntent(CatalogIntent.SetSort(sort)) },
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                Box(Modifier.fillMaxWidth().height(CatalogMetrics.tabs.dp), contentAlignment = Alignment.Center) {
-                    BasicText(
-                        text,
-                        style = LocalTextRoles.current.label.copy(color = if (selected) scheme.text else scheme.muted),
-                    )
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(CatalogMetrics.tabIndicator.dp)
-                            .background(if (selected) scheme.accent.mark else scheme.ground),
-                    )
+        Row(
+            Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            data.sorts.forEach { sort ->
+                val label = sort.readerLabel()
+                SortTab(label, data.sort == sort, CatalogTags.tab(sort.name)) {
+                    onIntent(CatalogIntent.SetSort(sort))
                 }
             }
         }
-        BarButton(stringResource(Res.string.catalog_sort), "↕", CatalogTags.SORT) { onIntent(CatalogIntent.ToggleSort) }
+        SortControl { onIntent(CatalogIntent.ToggleSort) }
+    }
+}
+
+@Composable
+private fun SortTab(
+    label: String,
+    selected: Boolean,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    val scheme = LocalScheme.current
+    Column(
+        Modifier
+            .width(IntrinsicSize.Max)
+            .height(CatalogMetrics.tabHit.dp)
+            .touchTarget()
+            .testTag(tag)
+            .semantics {
+                contentDescription = label
+                this.selected = selected
+            }.clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = CatalogMetrics.headerGap.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Bottom,
+    ) {
+        Box(Modifier.height(CatalogMetrics.tabs.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            BasicText(
+                text = label,
+                style = LocalTextRoles.current.label.copy(color = if (selected) scheme.text else scheme.muted),
+                maxLines = 1,
+                softWrap = false,
+            )
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(CatalogMetrics.tabIndicator.dp)
+                    .background(if (selected) scheme.accent.mark else scheme.ground),
+            )
+        }
     }
 }
 
@@ -269,6 +295,7 @@ private fun SortSheet(
     ) {
         options.forEach { (pair, sub) ->
             val (sort, title) = pair
+            if (sort !in data.sorts) return@forEach
             val selected = data.sort == sort
             Row(
                 Modifier
@@ -331,15 +358,49 @@ private fun AboutSheet(
 }
 
 @Composable
+private fun SortControl(onClick: () -> Unit) {
+    val scheme = LocalScheme.current
+    val label = stringResource(Res.string.catalog_sort)
+    Row(
+        Modifier
+            .height(CatalogMetrics.tabHit.dp)
+            .touchTarget()
+            .testTag(CatalogTags.SORT)
+            .semantics { contentDescription = label }
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = CatalogMetrics.headerGap.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CatalogMetrics.badgeInset.dp),
+    ) {
+        BasicText(label, style = LocalTextRoles.current.label.copy(color = scheme.text))
+        Box(Modifier.size(OrbinMetrics.ICON.dp), contentAlignment = Alignment.Center) {
+            BasicText("↕", style = LocalTextRoles.current.label.copy(color = scheme.accentText))
+        }
+    }
+}
+
+@Composable
 private fun CatalogSearch(
     query: String,
     onQuery: (String) -> Unit,
 ) {
     val scheme = LocalScheme.current
     val label = stringResource(Res.string.catalog_search)
+    val field = rememberTextFieldState(query)
+    val currentQuery by androidx.compose.runtime.rememberUpdatedState(query)
+    val currentChange by androidx.compose.runtime.rememberUpdatedState(onQuery)
+    androidx.compose.runtime.LaunchedEffect(query) {
+        if (field.text.toString() != query) {
+            field.edit { replace(0, length, query) }
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(field) {
+        androidx.compose.runtime.snapshotFlow { field.text.toString() }.collect { text ->
+            if (text != currentQuery) currentChange(text)
+        }
+    }
     BasicTextField(
-        value = query,
-        onValueChange = onQuery,
+        state = field,
         textStyle = LocalTextRoles.current.body.copy(color = scheme.text),
         modifier =
             Modifier
@@ -351,12 +412,15 @@ private fun CatalogSearch(
                 .clip(RoundedCornerShape(percent = 50))
                 .background(scheme.raised)
                 .padding(horizontal = CatalogMetrics.headerPadding.dp),
-        decorationBox = { inner ->
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) BasicText(label, style = LocalTextRoles.current.body.copy(color = scheme.muted))
-                inner()
-            }
-        },
+        decorator =
+            TextFieldDecorator { inner ->
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        BasicText(label, style = LocalTextRoles.current.body.copy(color = scheme.muted))
+                    }
+                    inner()
+                }
+            },
     )
 }
 
@@ -381,3 +445,15 @@ private fun BarButton(
 }
 
 private const val HEADER_LINES = 8
+
+@Composable
+private fun CatalogSort.readerLabel(): String =
+    when (this) {
+        CatalogSort.BUMP_ORDER -> stringResource(Res.string.catalog_tab_recent)
+        CatalogSort.REPLY_COUNT -> stringResource(Res.string.catalog_tab_replies)
+        CatalogSort.IMAGE_COUNT -> stringResource(Res.string.catalog_tab_media)
+        CatalogSort.CREATION_DATE -> stringResource(Res.string.catalog_sort_newest)
+        CatalogSort.LAST_REPLY -> stringResource(Res.string.catalog_sort_latest)
+        CatalogSort.SUBJECT -> stringResource(Res.string.catalog_sort_az)
+        CatalogSort.OLDEST -> stringResource(Res.string.catalog_sort_oldest)
+    }

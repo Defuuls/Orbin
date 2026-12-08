@@ -16,7 +16,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,9 +107,19 @@ private fun BoardsSearch(
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     val label = stringResource(Res.string.boards_search)
+    val field = rememberTextFieldState(query)
+    val currentQuery by androidx.compose.runtime.rememberUpdatedState(query)
+    val currentChange by androidx.compose.runtime.rememberUpdatedState(onQuery)
+    androidx.compose.runtime.LaunchedEffect(query) {
+        if (field.text.toString() != query) field.edit { replace(0, length, query) }
+    }
+    androidx.compose.runtime.LaunchedEffect(field) {
+        androidx.compose.runtime.snapshotFlow { field.text.toString() }.collect { text ->
+            if (text != currentQuery) currentChange(text)
+        }
+    }
     BasicTextField(
-        value = query,
-        onValueChange = onQuery,
+        state = field,
         textStyle = roles.body.copy(color = scheme.text),
         modifier =
             Modifier
@@ -119,14 +132,15 @@ private fun BoardsSearch(
                 .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
                 .background(scheme.raised)
                 .padding(horizontal = OrbinMetrics.SCREEN.dp),
-        decorationBox = { inner ->
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) {
-                    BasicText(text = label, style = roles.body.copy(color = scheme.muted))
+        decorator =
+            TextFieldDecorator { inner ->
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        BasicText(text = label, style = roles.body.copy(color = scheme.muted))
+                    }
+                    inner()
                 }
-                inner()
-            }
-        },
+            },
     )
 }
 

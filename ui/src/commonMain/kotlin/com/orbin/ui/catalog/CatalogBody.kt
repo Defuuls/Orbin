@@ -1,5 +1,6 @@
 package com.orbin.ui.catalog
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,15 +13,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -35,7 +44,6 @@ import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaKind
 import com.orbin.ui.media.MediaVisual
 import com.orbin.ui.resources.Res
-import com.orbin.ui.resources.catalog_archived
 import com.orbin.ui.resources.catalog_closed
 import com.orbin.ui.resources.catalog_files
 import com.orbin.ui.resources.catalog_no_match
@@ -127,12 +135,18 @@ private fun CatalogCell(
     val metrics = CatalogMetrics
     val replies = pluralStringResource(Res.plurals.ui_replies, row.replies, row.replies)
     val files = pluralStringResource(Res.plurals.catalog_files, row.files, row.files)
+    val sticky = if (row.sticky) stringResource(Res.string.catalog_sticky) else null
+    val closed = if (row.closed) stringResource(Res.string.catalog_closed) else null
+    val spoiler = if (row.spoiler) stringResource(Res.string.ui_spoiler) else null
+    val described =
+        listOfNotNull(row.title, replies, files, sticky, closed, row.durationLabel, spoiler).joinToString(". ")
+    var revealed by remember(row.threadId) { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxWidth()
             .touchTarget()
             .testTag(CatalogTags.row(row.threadId))
-            .semantics { contentDescription = "${row.title}. $replies. $files" }
+            .semantics { contentDescription = described }
             .clickable(role = Role.Button) { onIntent(CatalogIntent.OpenThread(row.threadId)) },
         verticalArrangement = Arrangement.spacedBy(metrics.badgeInset.dp),
     ) {
@@ -142,18 +156,16 @@ private fun CatalogCell(
                 .aspectRatio(metrics.THUMB_WIDTH_PARTS.toFloat() / metrics.THUMB_HEIGHT_PARTS)
                 .clip(RoundedCornerShape(metrics.thumbRadius.dp)),
         ) {
-            if (row.media != CatalogMedia.None && !row.spoiler) {
+            if (row.media != CatalogMedia.None) {
                 MediaImage(
                     media = row.visual(),
-                    revealed = true,
-                    onReveal = {},
+                    revealed = revealed || !row.spoiler,
+                    onReveal = { revealed = true },
                     onRetry = {},
                     onClick = { onIntent(CatalogIntent.OpenThread(row.threadId)) },
                     modifier = Modifier.fillMaxSize(),
                     cornerRadius = metrics.thumbRadius.dp,
                 )
-            } else if (row.spoiler) {
-                SpoilerCover()
             } else {
                 Box(Modifier.fillMaxSize().background(scheme.raised))
             }
@@ -174,32 +186,13 @@ private fun CatalogCell(
 }
 
 @Composable
-private fun SpoilerCover() {
-    val scheme = LocalScheme.current
-    Box(
-        Modifier.fillMaxSize().background(scheme.surface).testTag(CatalogTags.SPOILER),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(
-            text = stringResource(Res.string.ui_spoiler),
-            style =
-                LocalTextRoles.current.caption.copy(
-                    color = scheme.text,
-                    letterSpacing = OrbinMetrics.EMPHASIS_TRACKING.sp,
-                ),
-        )
-    }
-}
-
-@Composable
 private fun StatusBadges(
     row: CatalogRow,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(CatalogMetrics.badgeInset.dp)) {
-        if (row.sticky) Badge(stringResource(Res.string.catalog_sticky))
-        if (row.closed) Badge(stringResource(Res.string.catalog_closed))
-        if (row.archived) Badge(stringResource(Res.string.catalog_archived))
+        if (row.sticky) Badge(stringResource(Res.string.catalog_sticky), BadgeMark.Pin)
+        if (row.closed) Badge(stringResource(Res.string.catalog_closed), BadgeMark.Lock)
     }
 }
 
@@ -214,28 +207,78 @@ private fun MediaBadge(
             row.media == CatalogMedia.Gif -> stringResource(Res.string.ui_gif)
             else -> row.durationLabel
         } ?: return
-    Badge(label, modifier)
+    Badge(label, BadgeMark.None, modifier)
 }
+
+private enum class BadgeMark { None, Pin, Lock }
 
 @Composable
 private fun Badge(
     label: String,
+    mark: BadgeMark,
     modifier: Modifier = Modifier,
 ) {
     val scheme = LocalScheme.current
-    BasicText(
-        text = label,
-        modifier =
-            modifier
-                .clip(RoundedCornerShape(CatalogMetrics.badgeRadius.dp))
-                .background(scheme.scrim)
-                .padding(horizontal = CatalogMetrics.badgeInset.dp, vertical = CatalogMetrics.badgeInset.dp),
-        style =
-            LocalTextRoles.current.caption.copy(
-                color = scheme.onMedia,
-                letterSpacing = 0.sp,
-            ),
-    )
+    Row(
+        modifier
+            .clip(RoundedCornerShape(CatalogMetrics.badgeRadius.dp))
+            .background(scheme.badge)
+            .padding(horizontal = CatalogMetrics.badgeInset.dp, vertical = CatalogMetrics.badgeInset.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
+    ) {
+        when (mark) {
+            BadgeMark.Pin -> PinGlyph(scheme.onMedia)
+            BadgeMark.Lock -> LockGlyph(scheme.onMedia)
+            BadgeMark.None -> Unit
+        }
+        BasicText(
+            text = label,
+            style =
+                LocalTextRoles.current.caption.copy(
+                    color = scheme.onMedia,
+                    letterSpacing = 0.sp,
+                ),
+        )
+    }
+}
+
+@Composable
+private fun PinGlyph(color: androidx.compose.ui.graphics.Color) {
+    Canvas(Modifier.size(OrbinMetrics.ICON_BADGE.dp)) {
+        val head = size.minDimension * PIN_HEAD
+        drawCircle(color, radius = head, center = Offset(size.width / 2f, head + size.height * PIN_TOP))
+        drawLine(
+            color = color,
+            start = Offset(size.width / 2f, head * 2f),
+            end = Offset(size.width / 2f, size.height),
+            strokeWidth = size.minDimension * PIN_STROKE,
+        )
+    }
+}
+
+@Composable
+private fun LockGlyph(color: androidx.compose.ui.graphics.Color) {
+    Canvas(Modifier.size(OrbinMetrics.ICON_BADGE.dp)) {
+        val stroke = size.minDimension * PIN_STROKE
+        drawArc(
+            color = color,
+            startAngle = LOCK_START,
+            sweepAngle = LOCK_SWEEP,
+            useCenter = false,
+            topLeft = Offset(size.width * LOCK_INSET, 0f),
+            size = Size(size.width * LOCK_BODY, size.height * LOCK_BODY),
+            style = Stroke(width = stroke),
+        )
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(0f, size.height * LOCK_BODY),
+            size = Size(size.width, size.height * LOCK_BODY),
+            cornerRadius =
+                androidx.compose.ui.geometry
+                    .CornerRadius(stroke),
+        )
+    }
 }
 
 private fun CatalogRow.visual(): MediaVisual =
@@ -248,9 +291,18 @@ private fun CatalogRow.visual(): MediaVisual =
                 CatalogMedia.Gif -> MediaKind.Gif
                 CatalogMedia.Still, CatalogMedia.None -> MediaKind.Still
             },
-        spoiler = false,
+        spoiler = spoiler,
         description = title,
+        model = thumbnailUrl,
     )
+
+private const val PIN_HEAD = 0.22f
+private const val PIN_TOP = 0.08f
+private const val PIN_STROKE = 0.16f
+private const val LOCK_START = 180f
+private const val LOCK_SWEEP = 180f
+private const val LOCK_INSET = 0.2f
+private const val LOCK_BODY = 0.6f
 
 private const val SKELETON_BARS = 3
 private const val HALF = 0.6f

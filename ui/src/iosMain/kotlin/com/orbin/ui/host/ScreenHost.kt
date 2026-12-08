@@ -1,8 +1,10 @@
 package com.orbin.ui.host
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.window.ComposeUIViewController
+import coil3.ImageLoader
 import com.orbin.presentation.boards.BoardsIntent
 import com.orbin.presentation.boards.BoardsRequest
 import com.orbin.presentation.boards.BoardsViewModel
@@ -12,6 +14,9 @@ import com.orbin.presentation.catalog.CatalogViewModel
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.boards.BoardsContent
 import com.orbin.ui.catalog.CatalogContent
+import com.orbin.ui.media.CoilMediaRenderer
+import com.orbin.ui.media.LocalCoilImageLoader
+import com.orbin.ui.media.LocalMediaRenderer
 import com.orbin.ui.theme.OrbinTheme
 import platform.UIKit.UIViewController
 
@@ -37,6 +42,7 @@ fun boardsController(
 fun catalogController(
     model: CatalogViewModel,
     title: String,
+    images: ImageLoader,
     onOpenThread: (Long, String) -> Unit,
     onBrowse: (String) -> Unit,
     onBack: () -> Unit,
@@ -53,5 +59,12 @@ fun catalogController(
             }
             if (request != null) model.onIntent(CatalogIntent.ConsumeRequest)
         }
-        OrbinTheme { CatalogContent(title, state, model::onIntent) }
+        OrbinTheme {
+            CompositionLocalProvider(
+                LocalCoilImageLoader provides images,
+                LocalMediaRenderer provides CoilMediaRenderer,
+            ) {
+                CatalogContent(title, state, model::onIntent)
+            }
+        }
     }

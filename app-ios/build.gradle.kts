@@ -43,6 +43,8 @@ kotlin {
             implementation(libs.kotlinx.immutable)
         }
         iosMain.dependencies {
+            implementation(libs.coil.compose)
+            implementation(libs.coil.network.ktor3)
             implementation(libs.ktor.client.darwin)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.room.runtime)

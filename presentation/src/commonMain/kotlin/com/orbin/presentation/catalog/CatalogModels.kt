@@ -14,6 +14,13 @@ data class CatalogTarget(
     val bumpLimit: Int? = null,
     val imageLimit: Int? = null,
     val pageCount: Int? = null,
+    val supportedSorts: Set<CatalogSort> =
+        setOf(
+            CatalogSort.BUMP_ORDER,
+            CatalogSort.REPLY_COUNT,
+            CatalogSort.IMAGE_COUNT,
+            CatalogSort.CREATION_DATE,
+        ),
 )
 
 enum class CatalogMedia { None, Still, Gif, Video }
@@ -37,6 +44,7 @@ data class CatalogRow(
     val sticky: Boolean,
     val closed: Boolean,
     val archived: Boolean,
+    val thumbnailUrl: String? = null,
 )
 
 data class CatalogData(
@@ -60,6 +68,13 @@ data class CatalogData(
     val aboutOpen: Boolean,
     val refreshError: com.orbin.presentation.state.UiError?,
     val request: CatalogNavigation?,
+    val sorts: List<CatalogSort> =
+        listOf(
+            CatalogSort.BUMP_ORDER,
+            CatalogSort.REPLY_COUNT,
+            CatalogSort.IMAGE_COUNT,
+            CatalogSort.CREATION_DATE,
+        ),
 )
 
 sealed interface CatalogNavigation {

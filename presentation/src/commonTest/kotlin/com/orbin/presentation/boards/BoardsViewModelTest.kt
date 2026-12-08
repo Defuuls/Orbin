@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package com.orbin.presentation.boards
 
 import com.orbin.core.common.result.DataError

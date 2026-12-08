@@ -84,6 +84,13 @@ data class UiScheme(
     val hairline: Color get() = surfaces.hairline
     val scrim: Color get() = surfaces.scrim
     val scrimClear: Color get() = surfaces.scrimClear
+
+    /**
+     * Media badge ground. Phase 2 spec: black at 70% (`rgba(0,0,0,.7)`), the same in every theme.
+     * Captions keep [scrim], which is black at 86%.
+     */
+    val badge: Color
+        get() = mediaBadge
     val text: Color get() = ink.text
     val muted: Color get() = ink.muted
     val live: Color get() = ink.live
@@ -127,6 +134,11 @@ fun accentGradient(scheme: UiScheme): Brush = Brush.linearGradient(listOf(scheme
 
 private val scrim = Color(0xDB000000)
 private val scrimClear = Color(0x00000000)
+
+/** Phase 2 spec media badge background: black at 70%. */
+private val mediaBadge = Color(red = 0f, green = 0f, blue = 0f, alpha = BADGE_ALPHA)
+
+private const val BADGE_ALPHA = 0.7f
 private val onMedia = Color(0xFFF3F1FF)
 
 private val lightSurfaces =

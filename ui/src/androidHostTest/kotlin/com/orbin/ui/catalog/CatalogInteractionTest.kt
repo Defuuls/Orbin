@@ -18,6 +18,7 @@ import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.catalog.CatalogMedia
 import com.orbin.presentation.catalog.CatalogRow
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.media.MediaTags
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
 import com.orbin.ui.tokens.OrbinMetrics
@@ -85,7 +86,7 @@ class CatalogInteractionTest {
         }
         composeRule.onNodeWithContentDescription("Back").performClick()
         composeRule.onNodeWithContentDescription("Star board").performClick()
-        composeRule.onNodeWithTag(CatalogTags.SPOILER, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag(MediaTags.SPOILER, useUnmergedTree = true).assertExists()
         assertTrue(intents.any { it is CatalogIntent.Back })
         assertTrue(intents.any { it is CatalogIntent.StarBoard })
     }

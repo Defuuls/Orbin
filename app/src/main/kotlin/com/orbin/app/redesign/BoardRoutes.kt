@@ -1,11 +1,15 @@
 package com.orbin.app.redesign
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.SingletonImageLoader
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
 import com.orbin.graph.SharedGraph
@@ -22,6 +26,9 @@ import com.orbin.presentation.catalog.RepositoryCatalogPreferences
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.boards.BoardsContent
 import com.orbin.ui.catalog.CatalogContent
+import com.orbin.ui.media.CoilMediaRenderer
+import com.orbin.ui.media.LocalCoilImageLoader
+import com.orbin.ui.media.LocalMediaRenderer
 import com.orbin.ui.theme.OrbinTheme
 
 @Composable
@@ -63,8 +70,12 @@ fun CatalogRoute(
     val model =
         viewModel(key = "$providerId/$boardId") {
             val site = graph.providerRegistry.get(provider)
+            val target =
+                CatalogTarget(provider, board, title, site?.metadata?.displayName.orEmpty()).let { base ->
+                    site?.let { base.copy(supportedSorts = it.capabilities.supportedSortOptions) } ?: base
+                }
             CatalogViewModel(
-                target = CatalogTarget(provider, board, title, site?.metadata?.displayName.orEmpty()),
+                target = target,
                 savedState = savedState,
                 loader = RegistryCatalogLoader(graph.providerRegistry),
                 preferences = RepositoryCatalogPreferences(graph.settings),
@@ -85,5 +96,14 @@ fun CatalogRoute(
         }
         if (request != null) model.onIntent(CatalogIntent.ConsumeRequest)
     }
-    OrbinTheme { CatalogContent("/$boardId/", state, model::onIntent) }
+    val context = LocalContext.current
+    val images = remember(context) { SingletonImageLoader.get(context) }
+    OrbinTheme {
+        CompositionLocalProvider(
+            LocalCoilImageLoader provides images,
+            LocalMediaRenderer provides CoilMediaRenderer,
+        ) {
+            CatalogContent("/$boardId/", state, model::onIntent)
+        }
+    }
 }

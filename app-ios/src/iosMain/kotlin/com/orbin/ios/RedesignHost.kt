@@ -1,6 +1,9 @@
 package com.orbin.ios
 
 import androidx.lifecycle.SavedStateHandle
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.network.ktor3.KtorNetworkFetcherFactory
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
 import com.orbin.presentation.boards.BoardsViewModel
@@ -36,9 +39,13 @@ fun redesignCatalogController(
     val provider = ProviderId(providerId)
     val board = BoardId(boardId)
     val site = AppGraph.providerRegistry.get(provider)
+    val target =
+        CatalogTarget(provider, board, title, siteName).let { base ->
+            site?.let { base.copy(supportedSorts = it.capabilities.supportedSortOptions) } ?: base
+        }
     val model =
         CatalogViewModel(
-            target = CatalogTarget(provider, board, title, siteName),
+            target = target,
             savedState = SavedStateHandle(),
             loader = RegistryCatalogLoader(AppGraph.providerRegistry),
             preferences = RepositoryCatalogPreferences(AppGraph.readerSettings),
@@ -47,5 +54,19 @@ fun redesignCatalogController(
             membership = AppGraph.boardMembership,
             boardUrl = { boardWebUrl(site?.metadata?.id?.value, site?.metadata?.baseUrl, boardId) },
         )
-    return catalogController(model, "/$boardId/", onOpenThread, { url -> NativeUiLinks.open(url) }, onBack)
+    return catalogController(
+        model,
+        "/$boardId/",
+        catalogImages(),
+        onOpenThread,
+        { url -> NativeUiLinks.open(url) },
+        onBack,
+    )
 }
+
+private fun catalogImages(): ImageLoader =
+    ImageLoader
+        .Builder(PlatformContext.INSTANCE)
+        .components {
+            add(KtorNetworkFetcherFactory(httpClient = { AppGraph.client }))
+        }.build()
