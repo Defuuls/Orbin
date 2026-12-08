@@ -1,6 +1,7 @@
 # Redesign plan: one GUI on Android, iPhone and iPad
 
-Status: approved plan, not started. Supersedes the per-platform parity plan in
+Status: approved plan; Phase 0 done, Phases 1 to 4 handed over (see
+[redesign-handoff.md](redesign-handoff.md)). Supersedes the per-platform parity plan in
 [redesign-status.md](redesign-status.md) (Sync-style Android, Apollo-style SwiftUI iOS).
 
 ## Goal
