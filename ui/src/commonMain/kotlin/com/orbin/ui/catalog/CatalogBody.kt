@@ -172,6 +172,7 @@ private fun CatalogCell(
         }
         BasicText(
             text = row.title.isolateEmbeds(),
+            modifier = Modifier.fillMaxWidth(),
             style = roles.title.copy(color = scheme.text).userText(),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

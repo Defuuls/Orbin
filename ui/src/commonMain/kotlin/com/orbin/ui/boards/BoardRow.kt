@@ -164,6 +164,7 @@ private fun BoardMeta(row: BoardRow) {
     ) {
         BasicText(
             text = row.board.title.isolateEmbeds(),
+            modifier = Modifier.fillMaxWidth(),
             style = roles.meta.copy(color = scheme.muted).userText(),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

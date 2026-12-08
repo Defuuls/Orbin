@@ -3,7 +3,9 @@ package com.orbin.ui.catalog
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
@@ -70,6 +72,32 @@ class ReadingDirectionTest {
         val replies = layout("12").layoutInput.text.text
         assertTrue(replies.startsWith("\u2066") && replies.endsWith("\u2069"), replies)
         assertNotEquals(TextDirection.Content, layout("Recent").layoutInput.style.textDirection)
+        assertEdge("Example thread", CatalogTags.row(1), start = true)
+        assertEdge("موضوع", CatalogTags.row(2), start = false)
+    }
+
+    @Test
+    fun latinSearchQueryFillsTheFieldInRtl() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    CatalogContent(
+                        "/wsg/",
+                        ScreenState.Content(rtlCatalog(searching = true, query = "Zebra")),
+                        onIntent = {},
+                    )
+                }
+            }
+        }
+        assertUserText("Zebra")
+        val field =
+            composeRule.onNodeWithTag(CatalogTags.QUERY, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val query = composeRule.onNodeWithText("Zebra", substring = true, useUnmergedTree = true)
+        val queryBounds = query.getUnclippedBoundsInRoot()
+        val glyphLeft =
+            queryBounds.left +
+                with(composeRule.density) { layout("Zebra").getBoundingBox(0).left.toDp() }
+        assertEquals(field.left.value, glyphLeft.value, 0.5f)
     }
 
     @Test
@@ -123,6 +151,25 @@ class ReadingDirectionTest {
         )
         assertNotEquals(TextDirection.Content, layout("Boards").layoutInput.style.textDirection)
         assertUserText("חיפוש")
+    }
+
+    private fun assertEdge(
+        label: String,
+        columnTag: String,
+        start: Boolean,
+    ) {
+        val column = composeRule.onNodeWithTag(columnTag).getUnclippedBoundsInRoot()
+        val node = composeRule.onNodeWithText(label, substring = true, useUnmergedTree = true)
+        val bounds = node.getUnclippedBoundsInRoot()
+        val text = layout(label)
+        val edge =
+            if (start) {
+                bounds.left + with(composeRule.density) { text.getBoundingBox(0).left.toDp() }
+            } else {
+                bounds.left + with(composeRule.density) { text.getLineRight(0).toDp() }
+            }
+        val expected = if (start) column.left else column.right
+        assertEquals(expected.value, edge.value, 0.5f, label)
     }
 
     private fun assertUserText(label: String) {

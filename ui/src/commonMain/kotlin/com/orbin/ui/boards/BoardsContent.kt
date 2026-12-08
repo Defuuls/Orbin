@@ -16,7 +16,6 @@ import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
@@ -141,7 +140,7 @@ private fun BoardsSearch(
                 .padding(horizontal = OrbinMetrics.SCREEN.dp),
         decorator =
             TextFieldDecorator { inner ->
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) {
                     if (query.isEmpty()) {
                         BasicText(text = label, style = roles.body.copy(color = scheme.muted))
                     }

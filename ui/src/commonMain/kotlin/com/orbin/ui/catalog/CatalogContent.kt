@@ -223,6 +223,7 @@ private fun BoardHeader(data: CatalogData) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp)) {
             BasicText(
                 text = data.title.isolateEmbeds(),
+                modifier = Modifier.fillMaxWidth(),
                 style = roles.title.copy(color = scheme.text).userText(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -308,6 +309,7 @@ private fun AboutSheet(
         if (data.description.isNotBlank()) {
             BasicText(
                 data.description.isolateEmbeds(),
+                modifier = Modifier.fillMaxWidth(),
                 style =
                     LocalTextRoles.current.body
                         .copy(color = LocalScheme.current.text)
@@ -349,13 +351,15 @@ private fun CatalogSearch(
                 .padding(horizontal = CatalogMetrics.headerPadding.dp, vertical = CatalogMetrics.badgeInset.dp)
                 .heightIn(min = CatalogMetrics.field.dp)
                 .touchTarget()
-                .testTag(CatalogTags.QUERY)
                 .clip(RoundedCornerShape(percent = 50))
                 .background(scheme.raised)
                 .padding(horizontal = CatalogMetrics.headerPadding.dp),
         decorator =
             TextFieldDecorator { inner ->
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                Box(
+                    Modifier.fillMaxWidth().testTag(CatalogTags.QUERY),
+                    propagateMinConstraints = true,
+                ) {
                     if (query.isEmpty()) {
                         BasicText(label, style = LocalTextRoles.current.body.copy(color = scheme.muted))
                     }
