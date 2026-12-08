@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -36,9 +37,12 @@ data class OrbinTabSpec(
 )
 
 /**
- * Sideways tab row. Each tab's hit target is 48 tall, with the spare space inside that target
- * above a 40 visual row, so the underline sits on the hairline. Tabs are 16 apart. The active
- * label is color.text and its underline is 2 dp of violetIcon with a 2 dp rounded top.
+ * Sideways tab row. Each hit target is at least 48 by 48. A normal label has 8 dp of padding on
+ * each side, so labels stay 16 apart and neighbouring hit rects meet edge to edge. A label
+ * narrower than 32 dp grows that padding equally until the hit rect is 48; only that extra
+ * padding widens the gap to the next label. The first label starts 16 from the edge. The
+ * underline is the label width. The spare space above the 40 visual row keeps the underline on
+ * the hairline. The active label is color.text and its underline is 2 dp of violetIcon.
  */
 @Composable
 fun OrbinTabs(
@@ -54,9 +58,9 @@ fun OrbinTabs(
                 .testTag(ChromeTags.TAB_ROW)
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = OrbinMetrics.SCREEN.dp)
+                .padding(horizontal = OrbinMetrics.TIGHT.dp)
                 .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.SCREEN.dp),
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             tabs.forEach { tab ->
                 TabCell(
@@ -88,6 +92,7 @@ private fun TabCell(
         Modifier
             .testTag(ChromeTags.tab(tab.id))
             .height(OrbinMetrics.ICON_BUTTON.dp)
+            .widthIn(min = OrbinMetrics.ICON_BUTTON.dp)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(top = OrbinMetrics.TIGHT.dp),
         contentAlignment = Alignment.BottomCenter,
@@ -95,6 +100,7 @@ private fun TabCell(
         Column(
             Modifier
                 .testTag(ChromeTags.tabVisual(tab.id))
+                .padding(horizontal = OrbinMetrics.TIGHT.dp)
                 .width(IntrinsicSize.Max)
                 .height(OrbinMetrics.TABS.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

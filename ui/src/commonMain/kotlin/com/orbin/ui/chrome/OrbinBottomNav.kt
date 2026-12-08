@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.selection.selectable
@@ -105,7 +106,7 @@ private fun NavItem(
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            Modifier.size(width = OrbinMetrics.TOUCH_IOS.dp, height = OrbinMetrics.SWITCH_TRACK_HEIGHT.dp),
+            Modifier.size(width = OrbinMetrics.NAV_PILL_WIDTH.dp, height = OrbinMetrics.NAV_PILL_HEIGHT.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (selected) {
@@ -124,10 +125,13 @@ private fun NavItem(
                 colorFilter = ColorFilter.tint(if (selected) scheme.accentText else scheme.muted),
             )
         }
-        Spacer(Modifier.height(OrbinMetrics.REPLY_RAIL.dp))
+        Spacer(Modifier.height(OrbinMetrics.NAV_LABEL_GAP.dp))
         BasicText(
             text = label,
-            modifier = Modifier.testTag(ChromeTags.navLabel(tab.name)),
+            modifier =
+                Modifier
+                    .testTag(ChromeTags.navLabel(tab.name))
+                    .padding(bottom = OrbinMetrics.NAV_LABEL_GAP.dp),
             style =
                 roles.caption.copy(
                     fontWeight = FontWeight(OrbinMetrics.label.weight),

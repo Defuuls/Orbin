@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
@@ -17,22 +18,25 @@ import androidx.compose.ui.unit.dp
 object OrbinIcons {
     val Back = icon("Back", autoMirror = true) { chevron(left = true) }
 
+    /**
+     * Open ring. The head is an open chevron: two 2 dp round-cap strokes, each 5 dp, at 90°,
+     * sitting on the end of the arc. There is no filled wedge.
+     */
     val Refresh =
-        icon("Refresh") {
-            moveTo(12f, 5f)
-            curveTo(8.1f, 5f, 5f, 8.1f, 5f, 12f)
-            lineTo(7.2f, 12f)
-            curveTo(7.2f, 9.3f, 9.3f, 7.2f, 12f, 7.2f)
-            curveTo(14.7f, 7.2f, 16.8f, 9.3f, 16.8f, 12f)
-            curveTo(16.8f, 14.7f, 14.7f, 16.8f, 12f, 16.8f)
-            lineTo(12f, 19f)
-            curveTo(15.9f, 19f, 19f, 15.9f, 19f, 12f)
-            curveTo(19f, 8.1f, 15.9f, 5f, 12f, 5f)
-            close()
-            moveTo(4f, 13f)
-            lineTo(8f, 17f)
-            lineTo(8f, 9f)
-            close()
+        vector("Refresh") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(16.5f, 14.8f)
+                arcTo(5.7f, 5.7f, 0f, true, true, 16f, 8f)
+                moveTo(16f, 8f)
+                lineTo(16f, 3f)
+                moveTo(16f, 8f)
+                lineTo(11f, 8f)
+            }
         }
 
     val Overflow =
@@ -132,11 +136,7 @@ object OrbinIcons {
 
     val Home = icon("Home") { house() }
 
-    val Boards =
-        icon("Boards") {
-            roundRect(4f, 4f, 16f, 6f)
-            roundRect(4f, 12f, 16f, 6f)
-        }
+    val Boards = icon("Boards") { boards() }
 
     val Library =
         icon("Library") {
@@ -256,7 +256,7 @@ object OrbinIcons {
             lineTo(18.7f, 15.5f)
             lineTo(10.2f, 15.5f)
             lineTo(6.2f, 20.2f)
-            lineTo(8.2f, 15.5f)
+            lineTo(7.2f, 15.5f)
             lineTo(5.3f, 15.5f)
             lineTo(3.5f, 13.7f)
             lineTo(3.5f, 5.3f)
@@ -266,6 +266,69 @@ object OrbinIcons {
             lineTo(20.5f - stroke, 15.5f - stroke)
             lineTo(20.5f - stroke, 3.5f + stroke)
             close()
+        }
+
+    /**
+     * Outlined cloud and a diagonal slash. Both strokes are 2 dp, and the outline stops 2 dp
+     * short of the slash where they would meet.
+     */
+    val NoConnection =
+        vector("NoConnection") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Butt,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(10.25f, 16.81f)
+                lineTo(11.09f, 16.91f)
+                lineTo(11.93f, 16.96f)
+                lineTo(12.77f, 16.95f)
+                lineTo(13.61f, 16.89f)
+                lineTo(14.44f, 16.75f)
+                lineTo(15.25f, 16.51f)
+                lineTo(16.03f, 16.18f)
+                lineTo(16.77f, 15.79f)
+                lineTo(17.49f, 15.34f)
+                lineTo(18.17f, 14.85f)
+                lineTo(18.82f, 14.32f)
+                lineTo(19.38f, 13.69f)
+                lineTo(19.59f, 12.90f)
+                lineTo(19.23f, 12.14f)
+                lineTo(18.69f, 11.50f)
+                lineTo(18.09f, 10.91f)
+                lineTo(17.32f, 10.60f)
+                lineTo(16.60f, 10.21f)
+                moveTo(14.31f, 7.86f)
+                lineTo(13.68f, 8.39f)
+                lineTo(13.14f, 7.84f)
+                lineTo(12.73f, 7.12f)
+                lineTo(12.06f, 6.62f)
+                lineTo(11.33f, 6.21f)
+                lineTo(10.52f, 6.00f)
+                lineTo(9.73f, 6.22f)
+                lineTo(9.03f, 6.69f)
+                lineTo(8.46f, 7.29f)
+                lineTo(8.46f, 8.09f)
+                lineTo(8.80f, 8.86f)
+                lineTo(8.38f, 9.40f)
+                lineTo(7.54f, 9.46f)
+                lineTo(6.76f, 9.73f)
+                lineTo(6.05f, 10.17f)
+                lineTo(5.42f, 10.72f)
+                lineTo(4.97f, 11.43f)
+                lineTo(4.71f, 12.22f)
+                lineTo(4.60f, 13.05f)
+                lineTo(4.76f, 13.86f)
+                lineTo(5.20f, 14.57f)
+            }
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(3.07f, 21.34f)
+                lineTo(1.73f, 19.86f)
+                lineTo(20.93f, 2.66f)
+                lineTo(22.27f, 4.14f)
+                close()
+            }
         }
 
     val Check =
@@ -322,6 +385,11 @@ object OrbinIcons {
         icon("HomeEmpty", size = 28.dp) { house() }
 }
 
+private fun androidx.compose.ui.graphics.vector.PathBuilder.boards() {
+    roundRect(4f, 4f, 16f, 6f)
+    roundRect(4f, 12f, 16f, 6f)
+}
+
 private fun androidx.compose.ui.graphics.vector.PathBuilder.house() {
     moveTo(4f, 11f)
     lineTo(12f, 4f)
@@ -334,6 +402,21 @@ private fun androidx.compose.ui.graphics.vector.PathBuilder.house() {
     lineTo(4f, 20f)
     close()
 }
+
+private fun vector(
+    name: String,
+    size: androidx.compose.ui.unit.Dp = 24.dp,
+    block: ImageVector.Builder.() -> Unit,
+): ImageVector =
+    ImageVector
+        .Builder(
+            name = name,
+            defaultWidth = size,
+            defaultHeight = size,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply(block)
+        .build()
 
 private fun icon(
     name: String,

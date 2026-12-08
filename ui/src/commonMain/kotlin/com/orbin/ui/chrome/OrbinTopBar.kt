@@ -1,7 +1,9 @@
 package com.orbin.ui.chrome
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -23,8 +26,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.popup
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -74,6 +82,8 @@ object ChromeTags {
 
     fun navLabel(tab: String) = "orbin-nav-label-$tab"
 
+    fun overflowIcon(label: String) = "orbin-overflow-icon-$label"
+
     fun sheetRow(label: String) = "orbin-sheet-row-$label"
 }
 
@@ -114,13 +124,15 @@ fun OrbinTopBar(
             }
             BasicText(
                 text = title,
-                modifier = Modifier.weight(1f).testTag(ChromeTags.TITLE),
+                modifier = Modifier.weight(1f).testTag(ChromeTags.TITLE).semantics { heading() },
                 style = roles.header.copy(color = scheme.text),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 softWrap = false,
             )
-            actions.take(TRAILING_LIMIT).forEach { action ->
+            val trailing = actions.take(TRAILING_LIMIT)
+            val menuItems = actions.drop(TRAILING_LIMIT) + overflow
+            trailing.forEach { action ->
                 OrbinIconButton(
                     icon = action.icon,
                     label = action.label,
@@ -129,7 +141,7 @@ fun OrbinTopBar(
                     modifier = Modifier.tagged(action.tag),
                 )
             }
-            if (overflow.isNotEmpty()) {
+            if (menuItems.isNotEmpty()) {
                 Box {
                     OrbinIconButton(
                         icon = OrbinIcons.Overflow,
@@ -142,21 +154,39 @@ fun OrbinTopBar(
                         Popup(alignment = Alignment.TopEnd, onDismissRequest = { menu = false }) {
                             Column(
                                 Modifier
+                                    .semantics { popup() }
                                     .clip(RoundedCornerShape(OrbinMetrics.SHEET_RADIUS.dp))
                                     .background(scheme.raised),
                             ) {
-                                overflow.forEach { item ->
-                                    BasicText(
-                                        text = item.label,
-                                        modifier =
-                                            Modifier
-                                                .tagged(item.tag)
-                                                .clickable {
-                                                    menu = false
-                                                    item.onClick()
-                                                }.padding(OrbinMetrics.SCREEN.dp),
-                                        style = roles.label.copy(color = scheme.text),
-                                    )
+                                menuItems.forEach { item ->
+                                    Row(
+                                        Modifier
+                                            .tagged(item.tag)
+                                            .fillMaxWidth()
+                                            .clickable(role = Role.Button) {
+                                                menu = false
+                                                item.onClick()
+                                            }.padding(OrbinMetrics.SCREEN.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.INSET.dp),
+                                    ) {
+                                        Image(
+                                            imageVector = item.icon,
+                                            contentDescription = null,
+                                            modifier =
+                                                Modifier
+                                                    .size(OrbinMetrics.ICON_DEFAULT.dp)
+                                                    .testTag(ChromeTags.overflowIcon(item.label)),
+                                            colorFilter = ColorFilter.tint(iconTint(item.secondary)),
+                                        )
+                                        BasicText(
+                                            text = item.label,
+                                            style = roles.label.copy(color = scheme.text),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                             }
                         }

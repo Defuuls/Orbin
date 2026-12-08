@@ -15,6 +15,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -110,7 +111,7 @@ private fun ChromeSample() {
             onSelect = {},
             modifier = Modifier.fillMaxWidth(),
         )
-        OrbinSheet(onDismiss = {}) {
+        OrbinSheet(onDismiss = {}, reserveIconSlot = true) {
             OrbinSheetRow(label = "Dark", selected = true, onClick = {}, icon = OrbinIcons.Layout)
             OrbinSheetRow(label = "Light", selected = false, onClick = {})
             OrbinSheetRow(label = "AMOLED", selected = false, onClick = {}, icon = OrbinIcons.Watch)
@@ -130,8 +131,42 @@ private fun ChromeSample() {
                 )
             }
         }
-        StateIcon(OrbinIcons.HomeEmpty, Modifier.padding(OrbinMetrics.SCREEN.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StateIcon(OrbinIcons.HomeEmpty, Modifier.padding(OrbinMetrics.SCREEN.dp))
+            StateIcon(OrbinIcons.Boards, Modifier.padding(OrbinMetrics.SCREEN.dp))
+            StateIcon(OrbinIcons.NoConnection, Modifier.padding(OrbinMetrics.SCREEN.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            listOf(
+                OrbinIcons.NoConnection to "No connection",
+                OrbinIcons.Boards to "Boards",
+                OrbinIcons.EyeOff to "Hidden",
+                OrbinIcons.Refresh to "Refresh",
+                OrbinIcons.Sort to "Sort",
+                OrbinIcons.Library to "Library",
+            ).forEach { (glyph, name) ->
+                Glyph(glyph, name, OrbinMetrics.ICON_DEFAULT.dp)
+                Glyph(glyph, name, OrbinMetrics.ICON.dp)
+            }
+        }
         OrbinBottomNav(selected = OrbinTab.Home, onSelect = {}, insets = WindowInsets(0.dp))
+    }
+}
+
+@Composable
+private fun Glyph(
+    icon: ImageVector,
+    name: String,
+    size: androidx.compose.ui.unit.Dp,
+) {
+    val scheme = LocalScheme.current
+    Box(Modifier.size(OrbinMetrics.ICON_BUTTON.dp), contentAlignment = Alignment.Center) {
+        Image(
+            imageVector = icon,
+            contentDescription = "$name at ${size.value.toInt()}",
+            modifier = Modifier.size(size),
+            colorFilter = ColorFilter.tint(scheme.text),
+        )
     }
 }
 
