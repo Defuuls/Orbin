@@ -53,6 +53,7 @@ object ChromeTags {
     const val TITLE = "orbin-top-title"
     const val BOTTOM_NAV = "orbin-bottom-nav"
     const val TABS = "orbin-tabs"
+    const val TAB_ROW = "orbin-tab-row"
     const val SHEET = "orbin-sheet"
     const val SHEET_CLOSE = "orbin-sheet-close"
     const val SHEET_CHECK = "orbin-sheet-check"

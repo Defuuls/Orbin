@@ -152,12 +152,18 @@ class ChromeTest {
                 )
             }
         }
+        val row = composeRule.onNodeWithTag(ChromeTags.TAB_ROW).getUnclippedBoundsInRoot()
         specs.forEach { tab ->
             val node = composeRule.onNodeWithTag(ChromeTags.tab(tab.id))
             node.performScrollTo()
             node.assertIsDisplayed()
-            val width = node.getUnclippedBoundsInRoot().let { it.right - it.left }.value
+            val bounds = node.getUnclippedBoundsInRoot()
+            val width = (bounds.right - bounds.left).value
             assertTrue(width > 0f, "${tab.id} laid out at $width")
+            assertTrue(bounds.left.value >= row.left.value - 0.5f, "${tab.id} starts before the row")
+            assertTrue(bounds.right.value <= row.right.value + 0.5f, "${tab.id} ends past the row")
+            assertTrue(bounds.top.value >= row.top.value - 0.5f, "${tab.id} sits above the row")
+            assertTrue(bounds.bottom.value <= row.bottom.value + 0.5f, "${tab.id} sits below the row")
             val line =
                 composeRule
                     .onNodeWithTag(ChromeTags.tabUnderline(tab.id), useUnmergedTree = true)

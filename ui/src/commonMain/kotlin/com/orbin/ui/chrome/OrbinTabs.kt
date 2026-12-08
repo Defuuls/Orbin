@@ -51,6 +51,7 @@ fun OrbinTabs(
     Column(modifier.testTag(ChromeTags.TABS).fillMaxWidth().background(scheme.ground)) {
         Row(
             Modifier
+                .testTag(ChromeTags.TAB_ROW)
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = OrbinMetrics.SCREEN.dp)
