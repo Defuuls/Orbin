@@ -2102,7 +2102,7 @@ struct RedesignCatalog: UIViewControllerRepresentable {
     let boardId: String
     let title: String
     let siteName: String
-    var onOpenThread: (Int64, String) -> Void = { _, _ in }
+    var onOpenThread: (KotlinLong, String) -> Void = { _, _ in }
     var onBack: () -> Void = {}
 
     func makeUIViewController(context: Context) -> UIViewController {
