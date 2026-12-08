@@ -42,6 +42,7 @@ import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.UiError
 import com.orbin.ui.chrome.ChromeTags
 import com.orbin.ui.media.MediaTags
+import com.orbin.ui.state.StateTags
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.OrbinMetrics
 import kotlinx.datetime.TimeZone
@@ -122,7 +123,7 @@ class LibraryInteractionTest {
     }
 
     @Test
-    fun theTimestampStaysOnOneLineWithItsSeparator() {
+    fun theTimestampStaysOnOneLine() {
         show(watchedPage()) {}
         val times = composeRule.onAllNodesWithTag(LibraryTags.TIME, useUnmergedTree = true)
         assertTrue(times.fetchSemanticsNodes().isNotEmpty())
@@ -171,6 +172,28 @@ class LibraryInteractionTest {
         composeRule.onNodeWithText("Downloads").performClick()
         composeRule.onNodeWithText("No downloads").assertIsDisplayed()
         composeRule.onNodeWithText("Media you download shows up here.").assertIsDisplayed()
+    }
+
+    @Test
+    fun theEmptyIconSharesTheTitleStartEdge() {
+        showState(ScreenState.Empty(MessageKey.EMPTY_NO_SITES)) {}
+        assertEmptyIconAligned(startOnTheLeft = true)
+    }
+
+    @Test
+    fun theEmptyIconSharesTheTitleStartEdgeInRtl() {
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalLibraryTime provides pinnedLibraryTime(),
+                LocalLayoutDirection provides LayoutDirection.Rtl,
+            ) {
+                OrbinTheme {
+                    LibraryScreen(state = ScreenState.Empty(MessageKey.EMPTY_NO_SITES), onIntent = {})
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        assertEmptyIconAligned(startOnTheLeft = false)
     }
 
     @Test
@@ -312,6 +335,18 @@ class LibraryInteractionTest {
     fun newRepliesAreVisible() {
         show(watchedPage()) {}
         composeRule.onNodeWithText("new", substring = true).assertIsDisplayed()
+    }
+
+    private fun assertEmptyIconAligned(startOnTheLeft: Boolean) {
+        val icon = composeRule.onNodeWithTag(StateTags.ICON).getUnclippedBoundsInRoot()
+        val title = composeRule.onNodeWithText("Nothing watched yet").getUnclippedBoundsInRoot()
+        if (startOnTheLeft) {
+            assertEquals(icon.left, title.left)
+        } else {
+            assertEquals(icon.right, title.right)
+        }
+        val divider = composeRule.onNodeWithTag(ChromeTags.TAB_HAIRLINE).getUnclippedBoundsInRoot()
+        assertEquals(OrbinMetrics.SECTION.dp, icon.top - divider.bottom)
     }
 
     private fun assertUserText(sample: String) {

@@ -227,8 +227,12 @@ private fun LibraryLists(
 @Composable
 private fun LibraryTabEmpty(tab: LibraryTab) {
     val (title, body) = emptyCopy(tab)
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        StateIcon(OrbinIcons.Library)
+    val inset = OrbinMetrics.SECTION.dp
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+        StateIcon(
+            OrbinIcons.Library,
+            Modifier.padding(start = inset, top = inset),
+        )
         EmptyState(title = title, body = body)
     }
 }

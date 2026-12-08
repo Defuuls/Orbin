@@ -141,6 +141,16 @@ class LibraryScreenshotTest {
     @Test fun emptyDownloadsAmoled() =
         capture("empty_downloads_amoled", AppearancePreference.Amoled, state = content(emptyPage(LibraryTab.DOWNLOADS)))
 
+    @Test fun emptyRtlDark() =
+        capture(
+            "empty_rtl_dark",
+            AppearancePreference.Dark,
+            rtl = true,
+            state = content(emptyPage(LibraryTab.WATCHED)),
+        )
+
+    @Test fun sortDark() = capture("sort_dark", AppearancePreference.Dark, state = content(sortPage()))
+
     @Test fun errorDark() = capture("error_dark", AppearancePreference.Dark, state = failed())
 
     @Test fun errorLight() = capture("error_light", AppearancePreference.Light, state = failed())
@@ -282,6 +292,26 @@ private fun bidiPage(): LibraryPage =
             ),
     )
 
+private fun sortPage(): LibraryPage =
+    samplePage().copy(
+        newestFirst = false,
+        threads =
+            listOf(
+                watchedFixture.copy(
+                    id = "site/g/old",
+                    title = "Older thread",
+                    timeMillis = TIME - DAY,
+                    unread = 0,
+                ),
+                watchedFixture.copy(
+                    id = "site/g/new",
+                    title = "Newer thread",
+                    timeMillis = TIME,
+                    unread = 0,
+                ),
+            ),
+    )
+
 private fun emptyPage(tab: LibraryTab): LibraryPage =
     samplePage().copy(tab = tab, watchedUnread = 0, threads = emptyList(), transfers = emptyList(), files = emptyList())
 
@@ -289,6 +319,7 @@ private const val PHONE_WIDTH = 390
 private const val PHONE_HEIGHT = 844
 private const val LARGE = 2f
 private const val TIME = 1_700_000_000_000L
+private const val DAY = 86_400_000L
 private const val PINNED_ZONE = "America/New_York"
 
 private fun pinnedLibraryTime(): LibraryTime =
