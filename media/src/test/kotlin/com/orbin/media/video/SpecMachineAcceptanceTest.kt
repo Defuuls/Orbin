@@ -336,11 +336,11 @@ class SpecMachineAcceptanceTest {
 
     @Test
     fun `acceptance 52 reduced motion does not shorten the handoff grace`() {
-        val open = viewerMotionSpec<Float>(opening = true, reduceMotion = true)
-        val close = viewerMotionSpec<Float>(opening = false, reduceMotion = true)
-        assertThat((open as TweenSpec).durationMillis).isEqualTo(OrbinMotion.viewerReducedCrossfade)
-        assertThat((close as TweenSpec).durationMillis).isEqualTo(OrbinMotion.viewerReducedCrossfade)
-        assertThat((open as TweenSpec).easing).isEqualTo(LinearEasing)
+        val open = viewerMotionSpec<Float>(opening = true, reduceMotion = true) as TweenSpec<Float>
+        val close = viewerMotionSpec<Float>(opening = false, reduceMotion = true) as TweenSpec<Float>
+        assertThat(open.durationMillis).isEqualTo(OrbinMotion.viewerReducedCrossfade)
+        assertThat(close.durationMillis).isEqualTo(OrbinMotion.viewerReducedCrossfade)
+        assertThat(open.easing).isEqualTo(LinearEasing)
         assertThat(PlaybackBudgets.handoffGraceMs).isEqualTo(OrbinMotion.viewerOpen.toLong())
         val clock = ManualClock()
         val machine = PlaybackMachine(true, clock)
