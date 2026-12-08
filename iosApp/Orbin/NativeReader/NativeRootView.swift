@@ -174,6 +174,10 @@ struct NativeRootView: View {
     }
 
     private var nativeAccentColor: Color {
+        if SettingsHostKt.settingsRedesignEnabled() {
+            let packed = Int(IosAccentKt.iosAccentArgb(redesign: true, accentName: accentThemeName, customColorArgb: 0))
+            return color(from: packed)
+        }
         switch accentThemeName {
         case "CYAN": return .cyan
         case "BLUE": return .blue
@@ -186,6 +190,15 @@ struct NativeRootView: View {
         case "TEAL": return .teal
         default: return .accentColor
         }
+    }
+
+    /// [argb] is the packed violet token from the shared palette, not a colour written in this file.
+    private func color(from argb: Int) -> Color {
+        let value = UInt32(truncatingIfNeeded: argb)
+        let red = Double((value >> 16) & 0xFF) / 255.0
+        let green = Double((value >> 8) & 0xFF) / 255.0
+        let blue = Double(value & 0xFF) / 255.0
+        return Color(red: red, green: green, blue: blue)
     }
 
     private var nativeDynamicTypeSize: DynamicTypeSize? {
@@ -700,12 +713,16 @@ struct NativeRootView: View {
         .navigationTitle("Search")
     }
 
-    private var settingsView: some View {
-        NativeSettingsView(
-            revision: gestureRevision,
-            commentTheme: commentThemeBinding,
-            compactMode: $compactMode
-        )
+    @ViewBuilder private var settingsView: some View {
+        if SettingsHostKt.settingsRedesignEnabled() {
+            SettingsComposeView()
+        } else {
+            NativeSettingsView(
+                revision: gestureRevision,
+                commentTheme: commentThemeBinding,
+                compactMode: $compactMode
+            )
+        }
     }
 
     @ViewBuilder private var keyboardShortcuts: some View {
@@ -2083,6 +2100,14 @@ struct NativeLoadStatus: View {
         .padding(32)
         .frame(maxWidth: 480)
     }
+}
+
+private struct SettingsComposeView: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> UIViewController {
+        SettingsHostKt.makeSettingsController()
+    }
+
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
 }
 
 /// Shared board list. Shown only when the boards flag is on.

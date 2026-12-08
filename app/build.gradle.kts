@@ -92,8 +92,8 @@ dependencies {
     // Providers (registered via Hilt @IntoSet)
 
     // Feature modules
-    implementation(project(":ui"))
     implementation(project(":presentation"))
+    implementation(project(":ui"))
     implementation(project(":ui-next"))
     implementation(project(":ui-sync"))
     implementation(project(":feature:home"))
