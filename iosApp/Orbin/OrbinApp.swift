@@ -107,6 +107,9 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     private func nativeRoot(in scene: UIWindowScene) -> UIViewController {
+        if DevicePerfLaunch.requested() {
+            return UIHostingController(rootView: DevicePerfRoot())
+        }
         let lock = lockModel ?? AppLockModel()
         lockModel = lock
         let rootHost = UIHostingController(rootView: LockedNativeRoot(isCovered: lock.covered))

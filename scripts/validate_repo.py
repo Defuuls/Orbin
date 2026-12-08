@@ -460,7 +460,16 @@ PLACEHOLDER_HOSTS = {"www.apache.org"}
 PLACEHOLDER_SUFFIXES = (".example", ".invalid", ".test", "example.org", "example.com")
 # Production source only: tests, build logic and tooling name hosts the shipped app never reaches.
 NON_SHIPPED_PARTS = {"test", "androidTest", "jvmTest", "commonTest", "iosTest", "androidHostTest", "benchmark"}
-NON_SHIPPED_PREFIXES = ("scripts/", "build-logic/", "benchmark/", "core/testing/", "iosApp/OrbinNativeTests/", "iosApp/OrbinUITests/")
+NON_SHIPPED_PREFIXES = (
+    "scripts/",
+    "build-logic/",
+    "benchmark/",
+    "core/testing/",
+    "fixtures/device-perf/",
+    "iosApp/OrbinNativeTests/",
+    "iosApp/OrbinUITests/",
+    "iosApp/OrbinPerfTests/",
+)
 HOST_PATTERN = re.compile(r"https://([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
 
 

@@ -112,6 +112,11 @@ fun VideoPlayer(
     onPlaybackEnded: (() -> Unit)? = null,
     /** Pinch to zoom into the picture and drag to pan while zoomed, as in the image viewer. */
     zoomable: Boolean = false,
+    /**
+     * When set, records a `VideoFirstFrame` trace from the play request to the first rendered
+     * frame. Null in every production call, so startup timing is unchanged.
+     */
+    perfClipId: String? = null,
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -180,9 +185,20 @@ fun VideoPlayer(
                 .apply {
                     repeatMode = repeatModeFor(loop ?: shouldLoop(0L))
                     volume = if (muted) 0f else 1f
-                    playWhenReady = playbackSession.shouldPlay(active, hasError = false)
+                    val shouldPlay = playbackSession.shouldPlay(active, hasError = false)
+                    if (shouldPlay) {
+                        VideoFirstFrameTrace.onPlayRequested(perfClipId, playbackState == Player.STATE_READY)
+                    }
+                    playWhenReady = shouldPlay
                 }
         }
+
+    val applyPlay: (Boolean) -> Unit = { shouldPlay ->
+        if (shouldPlay && !exoPlayer.playWhenReady) {
+            VideoFirstFrameTrace.onPlayRequested(perfClipId, exoPlayer.playbackState == Player.STATE_READY)
+        }
+        exoPlayer.playWhenReady = shouldPlay
+    }
 
     val currentActive by rememberUpdatedState(active)
     val reportEnded by rememberUpdatedState(onPlaybackEnded)
@@ -200,11 +216,12 @@ fun VideoPlayer(
                     }
                     Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> {
                         currentSession.setForeground(true)
-                        exoPlayer.playWhenReady =
+                        applyPlay(
                             currentSession.shouldPlay(
                                 currentActive,
                                 hasError = currentPlaybackError != null,
-                            )
+                            ),
+                        )
                     }
                     else -> {}
                 }
@@ -259,7 +276,7 @@ fun VideoPlayer(
         exoPlayer.setMediaItem(MediaItem.fromUri(resolvedUri))
         exoPlayer.prepare()
         exoPlayer.seekTo(PlaybackPositions.resumeAt(url))
-        exoPlayer.playWhenReady = playbackSession.shouldPlay(active, hasError = false)
+        applyPlay(playbackSession.shouldPlay(active, hasError = false))
         controlsVisible = !playbackSession.requestedPlaying
     }
 
@@ -280,7 +297,7 @@ fun VideoPlayer(
 
     // Pause as soon as this page is no longer active so audio never plays over the next video.
     LaunchedEffect(active, autoPlay, playbackError) {
-        exoPlayer.playWhenReady = playbackSession.shouldPlay(active, hasError = playbackError != null)
+        applyPlay(playbackSession.shouldPlay(active, hasError = playbackError != null))
     }
 
     LaunchedEffect(exoPlayer, isMuted) {
@@ -363,11 +380,17 @@ fun VideoPlayer(
     }
 
     DisposableEffect(exoPlayer, url) {
+        VideoFirstFrameTrace.playerCreated()
         val listener =
             object : Player.Listener {
+                override fun onRenderedFirstFrame() {
+                    VideoFirstFrameTrace.onFirstFrame()
+                }
+
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     isBuffering = playbackState == Player.STATE_BUFFERING
                     if (playbackState == Player.STATE_READY) {
+                        perfClipId?.let(VideoFirstFrameTrace::markPrepared)
                         durationMs = exoPlayer.duration.coerceAtLeast(0L)
                         positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
                         bufferedProgress = (exoPlayer.bufferedPercentage / PERCENT_DIVISOR).coerceIn(0f, 1f)
@@ -431,6 +454,7 @@ fun VideoPlayer(
             activity?.disableAutomaticVideoPip()
             PlaybackPositions.remember(url, exoPlayer.currentPosition, exoPlayer.duration)
             exoPlayer.removeListener(listener)
+            VideoFirstFrameTrace.playerReleased()
             // Off the frame that disposed the tile: release() waits on the playback thread.
             OffFrameRelease.Main.retire(exoPlayer)
         }
@@ -471,7 +495,7 @@ fun VideoPlayer(
         playRequested = playbackSession.requestedPlaying
         onPlayIntentChange?.invoke(playbackSession.requestedPlaying)
         if (!playbackSession.requestedPlaying) activity?.disableAutomaticVideoPip()
-        exoPlayer.playWhenReady = playbackSession.shouldPlay(active, hasError = playbackError != null)
+        applyPlay(playbackSession.shouldPlay(active, hasError = playbackError != null))
         if (playbackSession.requestedPlaying) {
             controlsVisible = false
             onControlsToggle?.invoke(false)
