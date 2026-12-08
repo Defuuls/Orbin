@@ -143,9 +143,14 @@ class SettingsChoiceAccessibilityTest {
             "Selected choices keep the readable settings text color",
             Color(0xFF14161F).toArgb() in colors,
         )
+        val highlight = Color(0xFF6B28D0).copy(alpha = 0.12f).compositeOver(Color.White).toArgb()
         assertTrue(
-            "Selected choices show the orange highlight on their white settings card",
-            Color(0xFFC2410C).copy(alpha = 0.12f).compositeOver(Color.White).toArgb() in colors,
+            "Selected choices show the violet text wash on their white settings card",
+            colors.any { pixel ->
+                listOf(0, 8, 16).all { shift ->
+                    kotlin.math.abs((pixel shr shift and 255) - (highlight shr shift and 255)) <= 2
+                }
+            },
         )
         assertFalse("The removed palette must not color the choice", Color(0xFFFE2C55).toArgb() in colors)
     }

@@ -30,6 +30,9 @@ import androidx.navigation.toRoute
 import com.orbin.app.LocalOrbinSnackbarHostState
 import com.orbin.app.R
 import com.orbin.app.di.LibraryBindings
+import com.orbin.app.di.ScreenGraphPoint
+import com.orbin.app.redesign.BoardListRoute
+import com.orbin.app.redesign.CatalogRoute
 import com.orbin.core.model.ThreadPresentation
 import com.orbin.domain.repository.BoardPreferencesRepository
 import com.orbin.domain.repository.BoardRepository
@@ -47,6 +50,7 @@ import com.orbin.feature.search.NextSearchScreen
 import com.orbin.feature.settings.NextSettingsScreen
 import com.orbin.feature.settings.sites.SitesScreen
 import com.orbin.feature.thread.NextThreadScreen
+import com.orbin.graph.SharedGraph
 import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.library.LibraryTab
 import com.orbin.presentation.library.LibraryViewModel
@@ -205,23 +209,34 @@ fun OrbinNavHost(
         }
 
         composable<Route.BoardGallery> {
-            BoardGalleryScreen(
-                onOpenThread = openThread,
-                downloadBadge = primaryDownloadBadge(),
-                onOpenBoard = { provider, board, title ->
-                    navController.navigate(Route.Board(provider, board, title))
-                },
-                onOpenFeed = { navController.navigateToTab(Route.NextFeed) },
-                onOpenDownloads = { openPrimary(NextDestination.DOWNLOADS) },
-                onOpenSaved = { onDestination(NextDestination.SAVED) },
-                onOpenWatched = { onDestination(NextDestination.WATCHED) },
-                onOpenLibrary = { onDestination(NextDestination.LIBRARY) },
-                watchedBadge = primaryWatchedBadge(),
-                onOpenSettings = { openPrimary(NextDestination.SETTINGS) },
-                onOpenSearch = { navController.navigateToTab(Route.Search) },
-                hideRailOnScroll = chromeHidesOnScroll,
-                onChromeVisibleChange = onChromeVisibleChange,
-            )
+            if (ScreenFlags.BOARDS) {
+                val browse = LocalUriHandler.current
+                BoardListRoute(
+                    graph = rememberScreenGraph(),
+                    onOpenBoard = { provider, board, title ->
+                        navController.navigate(Route.Board(provider, board, title))
+                    },
+                    onBrowse = browse::openUri,
+                )
+            } else {
+                BoardGalleryScreen(
+                    onOpenThread = openThread,
+                    downloadBadge = primaryDownloadBadge(),
+                    onOpenBoard = { provider, board, title ->
+                        navController.navigate(Route.Board(provider, board, title))
+                    },
+                    onOpenFeed = { navController.navigateToTab(Route.NextFeed) },
+                    onOpenDownloads = { openPrimary(NextDestination.DOWNLOADS) },
+                    onOpenSaved = { onDestination(NextDestination.SAVED) },
+                    onOpenWatched = { onDestination(NextDestination.WATCHED) },
+                    onOpenLibrary = { onDestination(NextDestination.LIBRARY) },
+                    watchedBadge = primaryWatchedBadge(),
+                    onOpenSettings = { openPrimary(NextDestination.SETTINGS) },
+                    onOpenSearch = { navController.navigateToTab(Route.Search) },
+                    hideRailOnScroll = chromeHidesOnScroll,
+                    onChromeVisibleChange = onChromeVisibleChange,
+                )
+            }
         }
 
         composable<Route.Search> { backStackEntry ->
@@ -275,6 +290,20 @@ fun OrbinNavHost(
 
         composable<Route.Board> { backStackEntry ->
             val boardRoute = backStackEntry.toRoute<Route.Board>()
+            if (ScreenFlags.CATALOG && !twoPaneBoardDetail) {
+                val browse = LocalUriHandler.current
+                CatalogRoute(
+                    graph = rememberScreenGraph(),
+                    providerId = boardRoute.provider,
+                    boardId = boardRoute.board,
+                    title = boardRoute.title,
+                    onOpenThread = openThread,
+                    onBrowse = browse::openUri,
+                    onBack = { navController.navigateUp() },
+                    savedState = backStackEntry.savedStateHandle,
+                )
+                return@composable
+            }
             val mediaScrollIndex by
                 backStackEntry.savedStateHandle
                     .getStateFlow(THREAD_MEDIA_SCROLL_INDEX_KEY, NO_THREAD_MEDIA_SCROLL_INDEX)
@@ -784,6 +813,14 @@ internal fun NavHostController.openPrimaryDestination(
     if (destination != NextDestination.SETTINGS) return openDestination(destination, memory)
     if (currentDestination?.hasRoute(Route.Settings::class) == true) return
     navigate(Route.Settings) { launchSingleTop = true }
+}
+
+@Composable
+internal fun rememberScreenGraph(): SharedGraph {
+    val context = LocalContext.current.applicationContext
+    return androidx.compose.runtime.remember(context) {
+        EntryPointAccessors.fromApplication(context, ScreenGraphPoint::class.java).sharedGraph()
+    }
 }
 
 /** Choosing the board already in view retains its paging generation, sort and scroll state. */

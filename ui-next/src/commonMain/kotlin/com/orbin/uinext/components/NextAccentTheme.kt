@@ -17,4 +17,5 @@ enum class NextAccentTheme {
     GREEN,
     EMERALD,
     TEAL,
+    ORANGE,
 }

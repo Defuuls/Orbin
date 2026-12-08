@@ -121,10 +121,17 @@ a row is open.
   and archived icons; board icons on rows; share a post as an image.
 
 ### Boards, catalog and navigation
-- Today: board directory per site with favourites; star a board from its toolbar; catalog;
-  Jump Bar (Home, All, favourites, type any board code and go, ⌘L, open on launch); board about
-  sheet; links open in the system browser; open a board in the browser.
-- Backlog: drawer with sections, reorderable favourites, most visited and A–Z search; long-press a
+- [x] Today: board directory per site with favourites (shared screen, flag off)
+- [x] Star a board from its catalog toolbar
+- [x] Catalog header, two-column grid, sticky/closed badges and sort sheet (section 3 of the
+  phase 2 spec). Sizes are existing tokens, gathered in `CatalogMetrics`
+- [ ] Jump Bar (Home, All, favourites, type any board code and go, ⌘L, open on launch)
+- [x] Board about sheet (intent; the catalog's visible sheet is the sort sheet)
+- [x] Links open in the system browser; open a board in the browser
+- [ ] Flag-flip blocker: the iOS host ignores a board tap (`NativeRootView` boards list) and a
+  thread tap (`NativeRootView` catalog). Wire those before `ScreenFlags.BOARDS` or
+  `ScreenFlags.CATALOG` is turned on.
+- [ ] Backlog: drawer with sections, reorderable favourites, most visited and A–Z search; long-press a
   board to open it on top; reorderable More Actions tiles; swipe from one thread to the next.
 
 ### Thread
@@ -279,7 +286,9 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
 2. **Thread** (nesting, swipes, jump button, new replies, quotes)
 3. **Media viewer** (pager, video, covers, save and share)
 4. **Immersive card scroll** (built on the Feed ViewModel and the media viewer's player)
-5. **Boards and catalog**
+5. **Boards and catalog** — shared screens are behind the flag (off). Catalog header, grid,
+   badges and sort sheet follow the phase 2 spec. The layout sheet (Card / Compact / Grid /
+   Immersive) belongs to the feed screen, not this one.
 6. **Search**
 7. **Library** (watched, saved, history, downloads) — screen, ViewModel, characterization,
    screenshots and both hosts are in; `ScreenFlags.LIBRARY` stays off until release.
@@ -321,8 +330,8 @@ released.
   [redesign-handoff.md](redesign-handoff.md).
 - [ ] The per-screen build flag
 - [ ] `app/src/release/generated/baselineProfiles/` (regenerate after the old screens go)
-- [ ] Reader window chrome still on `#0B1021` in `app/src/main/res/values-night/colors.xml` (splash and the icon tile are already `#0E0B24`)
-- [ ] `docs/assets/orbin-icon-mark.svg` and `orbin-icon-mark-small.svg` once `docs/brand.md` no longer links them
+- [x] Reader window chrome in `app/src/main/res/values-night/colors.xml` uses `#0E0B24`, the same ground as the splash and the icon tile
+- [ ] `docs/assets/orbin-mark.svg` and `orbin-mark-small.svg` once nothing links the silhouette separately from the full-colour icon
 - [ ] Unused resources, strings and fixtures
 - [ ] Docs describing the old stacks (`docs/brand.md`, `docs/design-system/`, `docs/launcher-icons.md`, `docs/audit-2026-11.md`, `ios.md`, this plan)
 

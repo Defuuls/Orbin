@@ -22,20 +22,24 @@ class PillContrastTest {
         )
 
     @Test
-    fun oneOrangeAccentInLightAndItsLighterToneInDarkThemes() {
-        assertEquals(Color(0xFFC2410C), ReaderLightColors.accent)
-        assertEquals(Color(0xFFFFFFFF), ReaderLightColors.onAccent)
-        for (colors in listOf(ReaderDarkColors, ReaderAmoledColors)) {
-            assertEquals(Color(0xFFFB923C), colors.accent)
-            assertEquals(Color(0xFF431407), colors.onAccent)
+    fun rolesStaySplitInEveryTheme() {
+        assertEquals(Color(0xFF6B28D0), ReaderLightColors.accent)
+        assertEquals(Color(0xFFA78BFA), ReaderDarkColors.accent)
+        assertEquals(Color(0xFFA78BFA), ReaderAmoledColors.accent)
+        for (colors in themes.values) {
+            assertEquals(Color(0xFF7C3AED), colors.accentFill)
+            assertEquals(Color.White, colors.onAccent)
+            assertEquals(Color(0xFF8B5CF6), colors.accentMark)
+            assertTrue(contrast(Color.White, colors.accentFill) >= MIN_TEXT_CONTRAST)
         }
-    }
-
-    @Test
-    fun whiteOnTheDarkThemeTintWouldFailSoItsTextIsDark() {
-        assertTrue(contrast(Color.White, Color(0xFFFB923C)) < MIN_TEXT_CONTRAST)
-        assertTrue(contrast(Color(0xFF431407), Color(0xFFFB923C)) >= MIN_TEXT_CONTRAST)
-        assertTrue(contrast(Color.White, Color(0xFFC2410C)) >= MIN_TEXT_CONTRAST)
+        listOf(Color(0xFF0E0B24), Color(0xFF16123A), Color(0xFF1E1850), Color.Black).forEach { ground ->
+            assertTrue(contrast(Color(0xFFA78BFA), ground) >= MIN_TEXT_CONTRAST)
+            assertTrue(contrast(Color(0xFF8B5CF6), ground) >= MIN_MARK_CONTRAST)
+        }
+        listOf(Color(0xFFF7F6FC), Color.White).forEach { ground ->
+            assertTrue(contrast(Color(0xFF6B28D0), ground) >= MIN_TEXT_CONTRAST)
+            assertTrue(contrast(Color(0xFF8B5CF6), ground) >= MIN_MARK_CONTRAST)
+        }
     }
 
     @Test
@@ -76,5 +80,6 @@ class PillContrastTest {
 
     private companion object {
         const val MIN_TEXT_CONTRAST = 4.5f
+        const val MIN_MARK_CONTRAST = 3f
     }
 }

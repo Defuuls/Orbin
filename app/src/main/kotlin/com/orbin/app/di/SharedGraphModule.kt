@@ -173,3 +173,9 @@ class LibraryBindings
         val downloads: DownloadRepository,
         val statuses: BookmarkStatusRefresher,
     ) : ViewModel()
+
+@dagger.hilt.EntryPoint
+@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
+interface ScreenGraphPoint {
+    fun sharedGraph(): SharedGraph
+}

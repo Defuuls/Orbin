@@ -1,19 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar icon: themed-icon silhouette in white on transparent.
+     Hexagon and ring strokes are 2dp on this 24dp canvas. The core is solid.
+     The stroke's outer edge stays inside a 2dp margin. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Status icon: white hexagon ring and inner ring. The launcher tints the alpha. -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M12,3 L19.8,7.5 L19.8,16.5 L12,21 L4.2,16.5 L4.2,7.5 Z"
+        android:pathData="M12,3 L19.785,7.5 L19.785,16.5 L12,21 L4.215,16.5 L4.215,7.5 Z"
         android:strokeColor="#FFFFFF"
         android:strokeLineJoin="round"
-        android:strokeWidth="1.6" />
+        android:strokeWidth="2" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M12,6.6 A5.4,5.4 0 1,1 12,17.4 A5.4,5.4 0 1,1 12,6.6 Z"
+        android:pathData="M12,6.32 A5.68,5.68 0 1,1 12,17.68 A5.68,5.68 0 1,1 12,6.32 Z"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="1.6" />
+        android:strokeWidth="2" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,8.942 A3.058,3.058 0 1,1 12,15.058 A3.058,3.058 0 1,1 12,8.942 Z" />
 </vector>

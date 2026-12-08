@@ -265,8 +265,8 @@ data class AppSettings(
     val syncNavigationStyle: SyncNavigationStyle = SyncNavigationStyle.BOTTOM_BAR,
     /** Android Sync for Reddit v22 primary FAB action. */
     val syncFabAction: SyncFabAction = SyncFabAction.MORE_ACTIONS,
-    /** Android Material You dynamic color toggle. */
-    val syncDynamicColor: Boolean = true,
+    /** Android Material You dynamic color toggle. Off until a new install stores a choice. */
+    val syncDynamicColor: Boolean = false,
     /** Android: the toolbar and bottom bar hide while the feed scrolls down, and return on scroll up. */
     val hideBarsOnScroll: Boolean = false,
     /** Android: Back on Home opens the board drawer instead of leaving the app. */
