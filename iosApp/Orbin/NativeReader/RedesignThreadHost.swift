@@ -28,8 +28,8 @@ struct RedesignThreadHost: View {
                         return NativeMediaItem(
                             id: "\(file.postId)-\(file.url)",
                             url: parsed,
-                            isVideo: file.video || kind == "WEBM" || kind == "AUDIO",
-                            kind: kind,
+                            isVideo: file.video || kind == .webm || kind == .audio,
+                            kind: kind.name,
                             isSpoiler: file.spoiler,
                             postId: file.postId
                         )
