@@ -1,6 +1,9 @@
 package com.orbin.ui.firstrun
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +22,8 @@ import com.orbin.presentation.firstrun.FirstRunViewModel
 import com.orbin.presentation.state.ScreenState
 import com.orbin.provider.api.ProviderRegistry
 import com.orbin.ui.resources.Res
+import com.orbin.ui.resources.first_run_boards_title
+import com.orbin.ui.resources.first_run_empty_title
 import com.orbin.ui.resources.first_run_home_title
 import com.orbin.ui.resources.first_run_load_failed
 import com.orbin.ui.resources.first_run_no_sites
@@ -34,27 +39,40 @@ fun FirstRunScreen(
     state: ScreenState<FirstRun>,
     onIntent: (FirstRunIntent) -> Unit,
     modifier: Modifier = Modifier,
+    insets: WindowInsets = WindowInsets.safeDrawing,
 ) {
-    when (state) {
-        ScreenState.Loading -> SkeletonState(modifier.fillMaxSize())
-        is ScreenState.Empty ->
-            EmptyState(
-                title = stringResource(Res.string.first_run_home_title),
-                body = stringResource(Res.string.first_run_no_sites),
-                modifier = modifier,
-            )
-        is ScreenState.Failed ->
-            ErrorState(
-                message = stringResource(Res.string.first_run_load_failed),
-                onRetry = { onIntent(FirstRunIntent.RetryBoards) },
-                modifier = modifier,
-            )
-        is ScreenState.Content ->
-            when (state.data.step) {
-                FirstRunStep.Choices -> FirstRunChoices(state.data, onIntent, modifier)
-                FirstRunStep.Home -> FirstRunHome(onIntent, modifier)
-                FirstRunStep.Boards -> FirstRunBoardPicker(state.data, onIntent, modifier)
+    val homeTitle = stringResource(Res.string.first_run_home_title)
+    val boardsTitle = stringResource(Res.string.first_run_boards_title)
+    val content = state as? ScreenState.Content
+    val onHome = content?.data?.step != FirstRunStep.Boards
+    Box(modifier.fillMaxSize()) {
+        FirstRunFrame(
+            title = if (onHome) homeTitle else boardsTitle,
+            insets = insets,
+            showNav = onHome,
+        ) {
+            when (state) {
+                ScreenState.Loading -> SkeletonState()
+                is ScreenState.Empty ->
+                    EmptyState(
+                        title = stringResource(Res.string.first_run_empty_title),
+                        body = stringResource(Res.string.first_run_no_sites),
+                    )
+                is ScreenState.Failed ->
+                    ErrorState(
+                        message = stringResource(Res.string.first_run_load_failed),
+                        onRetry = { onIntent(FirstRunIntent.RetryBoards) },
+                    )
+                is ScreenState.Content ->
+                    when (state.data.step) {
+                        FirstRunStep.Home -> FirstRunHome(state.data, onIntent)
+                        FirstRunStep.Boards -> FirstRunBoardPicker(state.data, onIntent)
+                    }
             }
+        }
+        if (content != null) {
+            FirstRunSheets(content.data, onIntent)
+        }
     }
 }
 

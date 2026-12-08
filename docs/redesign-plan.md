@@ -175,7 +175,7 @@ a row is open.
 - [x] Following a board fills Home, and that follow survives a cold start.
 - [x] Starring a board is not a follow and does not finish setup. The current iOS reader still
   fills Home from a star; the new screen writes a follow, which both readers already load.
-- [x] Theme and privacy are offered once. Not now and Browse leave reading available.
+- [x] Theme and privacy are offered once, on a card over the empty Home. Not now dismisses that card and does not finish setup.
 - [x] The iOS first run removed by #999 is this screen, wired into both hosts. The per-destination
   flag stays off, so the current reader remains until the flag is flipped.
 

@@ -1,6 +1,8 @@
 package com.orbin.ui.firstrun
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,11 +16,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.firstrun.FirstRunProblem
 import com.orbin.presentation.state.UiError
@@ -40,10 +42,12 @@ internal object FirstRunTags {
     const val BOARDS = "first-run-boards"
     const val START = "first-run-start"
     const val CHOOSE = "first-run-choose"
-    const val BROWSE = "first-run-browse"
-    const val CONTINUE = "first-run-continue"
     const val NOT_NOW = "first-run-not-now"
+    const val THEME = "first-run-theme"
+    const val PRIVACY = "first-run-privacy"
+    const val THEME_CHECK = "first-run-theme-check"
     const val BACK = "first-run-back"
+    const val CARD = "first-run-card"
 }
 
 @Composable
@@ -65,17 +69,67 @@ internal fun FirstRunBody(text: String) {
 }
 
 @Composable
-internal fun FirstRunSection(text: String) {
+internal fun FirstRunRingedButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
-    BasicText(
-        text = text.uppercase(),
-        style =
-            roles.caption.copy(
-                color = scheme.muted,
-                letterSpacing = OrbinMetrics.SECTION_TRACKING.sp,
-            ),
-    )
+    Box(
+        modifier
+            .touchTarget()
+            .heightIn(min = OrbinMetrics.BUTTON_OUTLINED.dp)
+            .alpha(if (enabled) 1f else OrbinMetrics.DISABLED_ROW_ALPHA)
+            .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
+            .border(
+                BorderStroke(OrbinMetrics.FOCUS_RING.dp, scheme.accent.mark),
+                RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp),
+            ).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = OrbinMetrics.SCREEN.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(text = label, style = roles.label.copy(color = scheme.text))
+    }
+}
+
+@Composable
+internal fun FirstRunPill(
+    label: String,
+    onClick: () -> Unit,
+    filled: Boolean,
+    modifier: Modifier = Modifier,
+    height: Int = OrbinMetrics.BUTTON_OUTLINED,
+) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    val shape = RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp)
+    Box(
+        modifier.touchTarget().clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .height(height.dp)
+                .clip(shape)
+                .then(
+                    if (filled) {
+                        Modifier.background(scheme.accent.fill)
+                    } else {
+                        Modifier
+                            .border(BorderStroke(OrbinMetrics.FOCUS_RING.dp, scheme.hairline), shape)
+                            .background(Color.Transparent)
+                    },
+                ).padding(horizontal = OrbinMetrics.INSET.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                text = label,
+                style = roles.label.copy(color = if (filled) scheme.accent.onFill else scheme.text),
+            )
+        }
+    }
 }
 
 @Composable

@@ -69,8 +69,9 @@ class FirstRunViewModel(
     private val problem = MutableStateFlow<FirstRunProblem?>(null)
     private val completed = MutableStateFlow(false)
     private val browsing = MutableStateFlow(false)
-    private val step = MutableStateFlow(FirstRunStep.Choices)
-    private var stepChosen = false
+    private val step = MutableStateFlow(FirstRunStep.Home)
+    private val sheet = MutableStateFlow(FirstRunSheet.None)
+    private var cardDismissed = false
     private var latest = AppSettings()
     private var settingsReady = false
     private val writes = Mutex()
@@ -96,7 +97,6 @@ class FirstRunViewModel(
             settingsRepository.settings.collect { settings ->
                 latest = settings
                 settingsReady = true
-                if (!stepChosen && settings.firstRunChoicesSeen) step.value = FirstRunStep.Home
                 publish()
             }
         }
@@ -127,6 +127,9 @@ class FirstRunViewModel(
             is FirstRunIntent.SetSaveHistory -> persist { settingsRepository.setSaveBrowsingHistory(intent.enabled) }
             is FirstRunIntent.SetStrictDns -> persist { settingsRepository.setStrictDohEnabled(intent.enabled) }
             FirstRunIntent.DismissChoices -> dismissChoices()
+            FirstRunIntent.OpenTheme -> openSheet(FirstRunSheet.Theme)
+            FirstRunIntent.OpenPrivacy -> openSheet(FirstRunSheet.Privacy)
+            FirstRunIntent.CloseSheet -> openSheet(FirstRunSheet.None)
             FirstRunIntent.OpenBoards -> chooseStep(FirstRunStep.Boards)
             FirstRunIntent.CloseBoards -> chooseStep(FirstRunStep.Home)
             FirstRunIntent.Complete -> complete()
@@ -153,13 +156,20 @@ class FirstRunViewModel(
     }
 
     private fun chooseStep(next: FirstRunStep) {
-        stepChosen = true
         step.value = next
+        sheet.value = FirstRunSheet.None
+        publish()
+    }
+
+    private fun openSheet(next: FirstRunSheet) {
+        sheet.value = next
         publish()
     }
 
     private fun dismissChoices() {
-        chooseStep(FirstRunStep.Home)
+        cardDismissed = true
+        sheet.value = FirstRunSheet.None
+        publish()
         viewModelScope.launch {
             try {
                 settingsRepository.setFirstRunChoicesSeen(true)
@@ -350,6 +360,8 @@ class FirstRunViewModel(
             problem = problem.value,
             completed = completed.value,
             browsing = browsing.value,
+            sheet = sheet.value,
+            choicesSeen = cardDismissed || latest.firstRunChoicesSeen,
         )
 }
 

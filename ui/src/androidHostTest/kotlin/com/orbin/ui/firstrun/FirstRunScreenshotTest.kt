@@ -1,6 +1,7 @@
 package com.orbin.ui.firstrun
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
@@ -12,6 +13,7 @@ import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.firstrun.FirstRun
 import com.orbin.presentation.firstrun.FirstRunBoard
 import com.orbin.presentation.firstrun.FirstRunBoards
+import com.orbin.presentation.firstrun.FirstRunSheet
 import com.orbin.presentation.firstrun.FirstRunSite
 import com.orbin.presentation.firstrun.FirstRunStep
 import com.orbin.presentation.firstrun.FirstRunTheme
@@ -19,6 +21,7 @@ import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.UiError
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
+import com.orbin.ui.tokens.OrbinMetrics
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,18 +37,6 @@ class FirstRunScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    @Test fun choicesDark() = capture("choices_dark", AppearancePreference.Dark, DEFAULT, choices())
-
-    @Test fun choicesAmoled() = capture("choices_amoled", AppearancePreference.Amoled, DEFAULT, choices())
-
-    @Test fun choicesLight() = capture("choices_light", AppearancePreference.Light, DEFAULT, choices())
-
-    @Test fun choicesDarkLarge() = capture("choices_dark_large", AppearancePreference.Dark, LARGE, choices())
-
-    @Test fun choicesAmoledLarge() = capture("choices_amoled_large", AppearancePreference.Amoled, LARGE, choices())
-
-    @Test fun choicesLightLarge() = capture("choices_light_large", AppearancePreference.Light, LARGE, choices())
-
     @Test fun homeDark() = capture("home_dark", AppearancePreference.Dark, DEFAULT, home())
 
     @Test fun homeAmoled() = capture("home_amoled", AppearancePreference.Amoled, DEFAULT, home())
@@ -53,6 +44,10 @@ class FirstRunScreenshotTest {
     @Test fun homeLight() = capture("home_light", AppearancePreference.Light, DEFAULT, home())
 
     @Test fun homeDarkLarge() = capture("home_dark_large", AppearancePreference.Dark, LARGE, home())
+
+    @Test fun homeAmoledLarge() = capture("home_amoled_large", AppearancePreference.Amoled, LARGE, home())
+
+    @Test fun homeLightLarge() = capture("home_light_large", AppearancePreference.Light, LARGE, home())
 
     @Test fun boardsDark() = capture("boards_dark", AppearancePreference.Dark, DEFAULT, boards())
 
@@ -70,6 +65,14 @@ class FirstRunScreenshotTest {
 
     @Test fun boardsEmptyDark() = capture("boards_empty_dark", AppearancePreference.Dark, DEFAULT, emptyBoards())
 
+    @Test fun themeDark() = capture("theme_dark", AppearancePreference.Dark, DEFAULT, themeSheet())
+
+    @Test fun themeLight() = capture("theme_light", AppearancePreference.Light, DEFAULT, themeSheet())
+
+    @Test fun themeAmoled() = capture("theme_amoled", AppearancePreference.Amoled, DEFAULT, themeSheet())
+
+    @Test fun themeDarkLarge() = capture("theme_dark_large", AppearancePreference.Dark, LARGE, themeSheet())
+
     private fun capture(
         name: String,
         preference: AppearancePreference,
@@ -79,7 +82,15 @@ class FirstRunScreenshotTest {
         composeRule.setContent {
             OrbinTheme(preference = preference, textScale = textScale) {
                 Box(Modifier.width(PHONE.dp).height(PHONE_HEIGHT.dp)) {
-                    FirstRunScreen(state, onIntent = {})
+                    FirstRunScreen(
+                        state,
+                        onIntent = {},
+                        insets =
+                            WindowInsets(
+                                top = OrbinMetrics.TOP_INSET_ANDROID.dp,
+                                bottom = OrbinMetrics.BOTTOM_INSET_ANDROID.dp,
+                            ),
+                    )
                 }
             }
         }
@@ -88,9 +99,10 @@ class FirstRunScreenshotTest {
     }
 }
 
-private fun choices(): ScreenState<FirstRun> = ScreenState.Content(sample(step = FirstRunStep.Choices))
-
 private fun home(): ScreenState<FirstRun> = ScreenState.Content(sample(step = FirstRunStep.Home))
+
+private fun themeSheet(): ScreenState<FirstRun> =
+    ScreenState.Content(sample(step = FirstRunStep.Home).copy(sheet = FirstRunSheet.Theme, theme = FirstRunTheme.Dark))
 
 private fun boards(): ScreenState<FirstRun> =
     ScreenState.Content(

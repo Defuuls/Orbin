@@ -2,11 +2,17 @@ package com.orbin.presentation.firstrun
 
 import com.orbin.presentation.state.UiError
 
-/** Where first run is. Choices are offered once. Home does not require a follow. */
+/** Where first run is. It opens on Home. A follow is what finishes setup. */
 enum class FirstRunStep {
-    Choices,
     Home,
     Boards,
+}
+
+/** The sheet a pill on the Home card opened. None means the card is showing, or already dismissed. */
+enum class FirstRunSheet {
+    None,
+    Theme,
+    Privacy,
 }
 
 /** Theme offered on first run. AMOLED is dark with the black ground. */
@@ -69,6 +75,9 @@ data class FirstRun(
     val problem: FirstRunProblem?,
     val completed: Boolean,
     val browsing: Boolean,
+    val sheet: FirstRunSheet = FirstRunSheet.None,
+    /** The Make it yours card was dismissed, or a previous launch already offered it. */
+    val choicesSeen: Boolean = false,
 )
 
 /** What the reader can do. The screen does not change state itself. */
@@ -97,6 +106,12 @@ sealed interface FirstRunIntent {
     ) : FirstRunIntent
 
     data object DismissChoices : FirstRunIntent
+
+    data object OpenTheme : FirstRunIntent
+
+    data object OpenPrivacy : FirstRunIntent
+
+    data object CloseSheet : FirstRunIntent
 
     data object OpenBoards : FirstRunIntent
 
