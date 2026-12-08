@@ -25,7 +25,7 @@ class StateViewsTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun stateIconIsA56CircleAroundA24Glyph() {
+    fun stateIconIsA56CircleAroundA28Glyph() {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {
                 StateIcon(OrbinIcons.HomeEmpty)
@@ -35,8 +35,8 @@ class StateViewsTest {
         assertEquals(OrbinMetrics.STATE_ICON.toFloat(), (circle.bottom - circle.top).value, 0.5f)
         assertEquals(OrbinMetrics.STATE_ICON.toFloat(), (circle.right - circle.left).value, 0.5f)
         val glyph = composeRule.onNodeWithTag(StateTags.GLYPH, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertEquals(OrbinMetrics.ICON_DEFAULT.toFloat(), (glyph.bottom - glyph.top).value, 0.5f)
-        assertEquals(OrbinMetrics.ICON_DEFAULT.toFloat(), (glyph.right - glyph.left).value, 0.5f)
+        assertEquals(OrbinMetrics.ICON_STATE_MIN.toFloat(), (glyph.bottom - glyph.top).value, 0.5f)
+        assertEquals(OrbinMetrics.ICON_STATE_MIN.toFloat(), (glyph.right - glyph.left).value, 0.5f)
         composeRule.onNodeWithTag(StateTags.ICON).assertIsDisplayed()
     }
 

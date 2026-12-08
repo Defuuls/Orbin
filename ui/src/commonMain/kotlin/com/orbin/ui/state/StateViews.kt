@@ -149,7 +149,7 @@ fun ErrorState(
     }
 }
 
-/** 56 dp circle. The glyph is 24 dp in textMuted. */
+/** 56 dp circle. The glyph is [OrbinMetrics.ICON_STATE_MIN] (28 dp) in textMuted. */
 @Composable
 fun StateIcon(
     icon: ImageVector,
@@ -167,7 +167,7 @@ fun StateIcon(
         Image(
             imageVector = icon,
             contentDescription = null,
-            modifier = Modifier.testTag(StateTags.GLYPH).size(OrbinMetrics.ICON_DEFAULT.dp),
+            modifier = Modifier.testTag(StateTags.GLYPH).size(OrbinMetrics.ICON_STATE_MIN.dp),
             colorFilter = ColorFilter.tint(scheme.muted),
         )
     }
