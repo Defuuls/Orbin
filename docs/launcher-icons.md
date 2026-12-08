@@ -24,8 +24,8 @@ python3 scripts/generate_launcher_icons.py --check  # fail if a committed icon i
 
 ## Notification icon
 
-`data/src/main/res/drawable/ic_stat_notify_thread.xml` is that silhouette in white on a transparent 24dp canvas, inside a 2dp margin. The status bar tints the alpha.
+`data/src/main/res/drawable/ic_stat_notify_thread.xml` is that silhouette in white on a transparent 24dp canvas. The hexagon and the ring are 2dp strokes and the core is solid; the stroke stays inside a 2dp margin. The status bar tints the alpha.
 
 ## Mark silhouette
 
-`docs/assets/orbin-icon-mark.svg` and `docs/assets/orbin-icon-mark-small.svg` are the same hexagon, outer ring and core, filled with `#7C3AED`. The full-colour artwork stays [`docs/assets/orbin-app-icon.png`](assets/orbin-app-icon.png).
+[`docs/assets/orbin-mark.svg`](assets/orbin-mark.svg) and [`docs/assets/orbin-mark-small.svg`](assets/orbin-mark-small.svg) are the same hexagon, outer ring and core, filled with `#7C3AED`. The full-colour artwork stays [`docs/assets/orbin-app-icon.png`](assets/orbin-app-icon.png).

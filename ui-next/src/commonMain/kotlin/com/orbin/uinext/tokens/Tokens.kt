@@ -106,7 +106,7 @@ object NextMaterials {
 }
 
 /**
- * OPTIC-26 critically damped mechanical motion.
+ * Critically damped mechanical motion.
  *
  * Zero bounce (`DampingRatioNoBouncy`) across every transition, toggle, and dock switch so the UI
  * responds like a precision optical shutter rather than a playful spring.

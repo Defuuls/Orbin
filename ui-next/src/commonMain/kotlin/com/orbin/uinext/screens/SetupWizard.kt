@@ -276,7 +276,7 @@ internal fun AppearanceSetupStep(
             step = 2,
             totalSteps = 4,
             title = "Choose your theme",
-            subtitle = "Midnight Electric across Light, Dark, and AMOLED.",
+            subtitle = "Violet on Light, Dark and AMOLED.",
         )
         Column(
             modifier =

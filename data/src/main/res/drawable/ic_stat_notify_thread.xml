@@ -1,35 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Status-bar icon: the themed-icon silhouette (hexagon, outer ring and core)
-     in white on transparent. The 108dp paths are scaled into the 20dp safe
-     area of this 24dp canvas, leaving a 2dp margin. The status bar tints the alpha. -->
+<!-- Status-bar icon: themed-icon silhouette in white on transparent.
+     Hexagon and ring strokes are 2dp on this 24dp canvas. The core is solid.
+     The stroke's outer edge stays inside a 2dp margin. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:scaleX="0.456621"
-        android:scaleY="0.456621"
-        android:translateX="-42"
-        android:translateY="-42">
-        <!-- Hexagon outline, pointy top, circumradius 20.6. -->
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M54,33.4 L71.84,43.7 L71.84,64.3 L54,74.6 L36.16,64.3 L36.16,43.7 Z"
-            android:strokeColor="#FFFFFF"
-            android:strokeLineJoin="round"
-            android:strokeWidth="2.6" />
-        <!-- Outer ring, radius 13. -->
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M54,41 A13,13 0 1,1 54,67 A13,13 0 1,1 54,41 Z"
-            android:strokeColor="#FFFFFF"
-            android:strokeWidth="2.4" />
-        <!-- Core, radius 7. -->
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M54,47 A7,7 0 1,1 54,61 A7,7 0 1,1 54,47 Z" />
-    </group>
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,3 L19.785,7.5 L19.785,16.5 L12,21 L4.215,16.5 L4.215,7.5 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,6.32 A5.68,5.68 0 1,1 12,17.68 A5.68,5.68 0 1,1 12,6.32 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,8.942 A3.058,3.058 0 1,1 12,15.058 A3.058,3.058 0 1,1 12,8.942 Z" />
 </vector>

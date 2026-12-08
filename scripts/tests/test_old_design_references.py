@@ -55,8 +55,30 @@ class OldDesignReferenceTest(unittest.TestCase):
         ]
         for sample in samples:
             self.assertTrue(check.ORANGE.search(sample), sample)
-        for kept in ("#6b28d0", "#a78bfa", "#0e0b24", "#5a5478", "#b9b3d9"):
+        for kept in ("#6b28d0", "#a78bfa", "#0e0b24", "#5a5478", "#b9b3d9", "#8b5cf6", "#7c3aed", "#f7f6fc"):
             self.assertIsNone(check.ORANGE.search(kept), kept)
+
+    def test_retired_palette_hexes_match_including_android_literals(self) -> None:
+        samples = [
+            "#0B1021",
+            "#141b33",
+            "#0A0A0C",
+            "#F4F2ED",
+            "#9E3608",
+            "#ff7a3d",
+            "#00D4FF",
+            "Color(0xFF0B1021)",
+            "Color(0xFF141B33)",
+            "0xFF00D4FF",
+            "#0B1021FF",
+        ]
+        for sample in samples:
+            self.assertTrue(check.OLD_HEX.search(sample), sample)
+        for kept in ("#0E0B24", "#16123A", "#22D3EE", "#8B5CF6", "#F7F6FC", "#6D28D9"):
+            self.assertIsNone(check.OLD_HEX.search(kept), kept)
+        # The current mark filenames are not the retired asset names.
+        for name in ("docs/assets/orbin-mark.svg", "docs/assets/orbin-mark-small.svg"):
+            self.assertIsNone(check.LOGO.search(name), name)
 
     def test_a_swift_file_with_an_orange_hex_is_banned(self) -> None:
         swift = "iosApp/Orbin/BrandNew.swift"

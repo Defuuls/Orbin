@@ -81,6 +81,23 @@ ORANGE = re.compile(
     + "|".join(ORANGE_RAMP)
     + ")(?:[0-9a-f]{2})?(?![0-9a-f])"
 )
+# Grounds and accents from the retired palettes. The orange ramp is separate.
+# 0B1021 midnight navy, 141B33 its raised pair, 0A0A0C / F4F2ED the obsidian and
+# titanium grounds, 9E3608 / FF7A3D international orange, 00D4FF the old electric cyan.
+OLD_PALETTE = (
+    "0b1021",
+    "141b33",
+    "0a0a0c",
+    "f4f2ed",
+    "9e3608",
+    "ff7a3d",
+    "00d4ff",
+)
+OLD_HEX = re.compile(
+    "(?i)(?<![0-9a-f])(?:[0-9a-f]{1,2})?(?:"
+    + "|".join(OLD_PALETTE)
+    + ")(?:[0-9a-f]{2})?(?![0-9a-f])"
+)
 # Consumers of the old UI modules. Files inside ui-next/ and ui-sync/ are the modules
 # themselves; this flags everyone else, including Gradle project() dependencies.
 OLD_UI_IMPORT = re.compile(
@@ -103,6 +120,7 @@ INJECT = re.compile(r"(?i)kotlin-inject|kotlinInject|me\.tatarka\.inject")
 
 CONTENT_PATTERNS = (
     ("orange", ORANGE),
+    ("old-palette", OLD_HEX),
     ("palette", PALETTE),
     ("midnight", MIDNIGHT),
     ("nekosurf", NEKOSURF),

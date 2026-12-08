@@ -308,8 +308,8 @@ released.
   [redesign-handoff.md](redesign-handoff.md).
 - [ ] The per-screen build flag
 - [ ] `app/src/release/generated/baselineProfiles/` (regenerate after the old screens go)
-- [ ] Reader window chrome still on `#0B1021` in `app/src/main/res/values-night/colors.xml` (splash and the icon tile are already `#0E0B24`)
-- [ ] `docs/assets/orbin-icon-mark.svg` and `orbin-icon-mark-small.svg` once `docs/brand.md` no longer links them
+- [x] Reader window chrome in `app/src/main/res/values-night/colors.xml` uses `#0E0B24`, the same ground as the splash and the icon tile
+- [ ] `docs/assets/orbin-mark.svg` and `orbin-mark-small.svg` once nothing links the silhouette separately from the full-colour icon
 - [ ] Unused resources, strings and fixtures
 - [ ] Docs describing the old stacks (`docs/brand.md`, `docs/design-system/`, `docs/launcher-icons.md`, `docs/audit-2026-11.md`, `ios.md`, this plan)
 

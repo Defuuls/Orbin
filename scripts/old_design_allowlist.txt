@@ -60,12 +60,9 @@ docs/agp-9-upgrade.md
 docs/architecture/README.md
 docs/architecture/kmp-migration.md
 docs/architecture/module-map.md
-docs/assets/orbin-icon-mark-small.svg
-docs/assets/orbin-icon-mark.svg
 docs/audit-2026-11.md
 docs/design-system/IMPLEMENTATION.md
 docs/development-setup.md
-docs/launcher-icons.md
 docs/redesign-handoff.md
 docs/wiki/Developer-Guide.md
 docs/wiki/Troubleshooting.md
@@ -126,7 +123,6 @@ network/src/main/kotlin/com/orbin/network/di/NetworkBindsModule.kt
 network/src/main/kotlin/com/orbin/network/di/NetworkModule.kt
 provider/lynxchan/build.gradle.kts
 provider/vichan/build.gradle.kts
-README.md
 scripts/run-orbin/README.md
 scripts/run-orbin/drive.init.gradle
 scripts/run-orbin/src/com/orbin/app/drive/DriveOrbin.kt
@@ -137,15 +133,10 @@ ui-next/src/androidHostTest/kotlin/com/orbin/uinext/PillContrastTest.kt
 ui-next/src/androidHostTest/kotlin/com/orbin/uinext/ReaderControlPaletteTest.kt
 ui-next/src/androidHostTest/kotlin/com/orbin/uinext/ReaderTokenContrastTest.kt
 ui-next/src/androidHostTest/kotlin/com/orbin/uinext/SettingsChoiceAccessibilityTest.kt
-ui-next/src/androidHostTest/kotlin/com/orbin/uinext/screens/SetupWizardTest.kt
 ui-next/src/commonMain/kotlin/com/orbin/uinext/components/OrbinAdaptiveNavigation.kt
-ui-next/src/commonMain/kotlin/com/orbin/uinext/components/OrbinLogoMark.kt
-ui-next/src/commonMain/kotlin/com/orbin/uinext/components/OrbinStyle.kt
 ui-next/src/commonMain/kotlin/com/orbin/uinext/components/ReaderMediaControls.kt
 ui-next/src/commonMain/kotlin/com/orbin/uinext/components/ReaderMediaToolbar.kt
 ui-next/src/commonMain/kotlin/com/orbin/uinext/screens/SettingsList.kt
-ui-next/src/commonMain/kotlin/com/orbin/uinext/screens/SetupWizard.kt
-ui-next/src/commonMain/kotlin/com/orbin/uinext/screens/WhatsNew.kt
 ui-next/src/commonMain/kotlin/com/orbin/uinext/tokens/AccentPalettes.kt
 ui-next/src/commonMain/kotlin/com/orbin/uinext/tokens/ReaderTokens.kt
 ui-next/src/commonMain/kotlin/com/orbin/uinext/tokens/Tokens.kt

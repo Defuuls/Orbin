@@ -258,7 +258,7 @@ private const val SPOILER_OPEN_TAG =
 internal const val ARCHIVE_CSS = """:root {
   --bg: #f4f5f7; --raised: #ffffff; --placeholder: #f5f3ff;
   --ink: #14161f; --muted: #5a5478; --line: rgba(0, 0, 0, 0.06);
-  --accent: #6b28d0; --link: #0369a1; --author: #6b28d0; --subject: #14161f;
+  --accent: #6b28d0; --link: #0e7490; --author: #6b28d0; --subject: #14161f;
   --green: #2e7d32; --error: #be185d; --spoiler: #14161f; --on-spoiler: #ffffff;
   --hero-start: rgba(107, 40, 208, 0.24); --hero-end: rgba(34, 211, 238, 0.14);
   --shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
@@ -267,7 +267,7 @@ internal const val ARCHIVE_CSS = """:root {
 @media (prefers-color-scheme: dark) {
   :root { --bg: #0e0b24; --raised: #16123a; --placeholder: #241e42;
     --ink: #e8eaf0; --muted: #b9b3d9; --line: rgba(255, 255, 255, 0.07);
-    --accent: #a78bfa; --link: #7dd3fc; --author: #a78bfa; --subject: #e8eaf0;
+    --accent: #a78bfa; --link: #22d3ee; --author: #a78bfa; --subject: #e8eaf0;
     --green: #34d399; --error: #f472b6; --spoiler: #e8eaf0; --on-spoiler: #16123a;
     --hero-start: rgba(167, 139, 250, 0.22); --hero-end: rgba(34, 211, 238, 0.12);
     --shadow: none; }
