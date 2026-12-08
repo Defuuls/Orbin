@@ -187,12 +187,20 @@ class SettingsStoreTest {
         }
 
     @Test
-    fun aSavedOrangeAccentMigratesToTheOrangeDefault() =
+    fun aStoredOrbinAccentRestoresToTheVioletDefault() =
+        runTest {
+            val dataStore = backgroundScope.dataStore()
+            dataStore.edit { it[stringPreferencesKey("accent_theme")] = "ORBIN" }
+            assertEquals(AccentTheme.ORBIN, SettingsStore(dataStore).settings.first().accentTheme)
+            assertEquals(AccentTheme.ORBIN, storedAccentTheme("ORBIN"))
+        }
+
+    fun aSavedOrangeAccentStaysTheOptInOrangePalette() =
         runTest {
             val dataStore = backgroundScope.dataStore()
             dataStore.edit { it[stringPreferencesKey("accent_theme")] = "ORANGE" }
-            assertEquals(AccentTheme.ORBIN, SettingsStore(dataStore).settings.first().accentTheme)
-            assertTrue(AccentTheme.entries.none { it.name == "ORANGE" })
+            assertEquals(AccentTheme.ORANGE, SettingsStore(dataStore).settings.first().accentTheme)
+            assertEquals(AccentTheme.ORBIN, storedAccentTheme(null))
             assertEquals(AccentTheme.TEAL, storedAccentTheme("TEAL"))
         }
 
@@ -438,6 +446,17 @@ class SettingsStoreTest {
             assertEquals(CatalogMode.GRID, SettingsStore(dataStore).settings.first().catalogMode)
             assertTrue(LegacyThemeMigration.COLOR_THEME !in dataStore.data.first())
             assertEquals(-1, dataStore.data.first()[intPreferencesKey("tablet_catalog_columns")])
+        }
+
+    @Test
+    fun aNewInstallLeavesDynamicColorOffAndAStoredValueStays() =
+        runTest {
+            assertEquals(false, SettingsStore(backgroundScope.dataStore()).settings.first().syncDynamicColor)
+            val dataStore = backgroundScope.dataStore()
+            dataStore.edit { it[booleanPreferencesKey("sync_dynamic_color")] = true }
+            assertEquals(true, SettingsStore(dataStore).settings.first().syncDynamicColor)
+            dataStore.edit { it[booleanPreferencesKey("sync_dynamic_color")] = false }
+            assertEquals(false, SettingsStore(dataStore).settings.first().syncDynamicColor)
         }
 
     @Test

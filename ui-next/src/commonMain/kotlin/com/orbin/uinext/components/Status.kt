@@ -130,7 +130,7 @@ fun NextLinearProgress(
                     Modifier
                         .fillMaxHeight()
                         .fillMaxWidth(progress.coerceIn(0f, 1f))
-                        .background(next.accent),
+                        .background(next.accentMark),
             )
         } else {
             val transition = rememberInfiniteTransition(label = "nextLinearIndeterminate")
@@ -152,7 +152,7 @@ fun NextLinearProgress(
                         .fillMaxHeight()
                         .width(barWidth)
                         .offset { IntOffset((-barWidth + travel * shift).roundToPx(), 0) }
-                        .background(next.accent),
+                        .background(next.accentMark),
             )
         }
     }

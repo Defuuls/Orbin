@@ -78,6 +78,9 @@ interface SettingsRepository {
 
     suspend fun setOnboardingCompleted(completed: Boolean)
 
+    /** Records that first-run theme and privacy were offered. Does not finish setup. */
+    suspend fun setFirstRunChoicesSeen(seen: Boolean) {}
+
     suspend fun setActiveProviderId(id: ProviderId)
 
     /** Saves the feed's column count for [formFactor]'s wide screen. A phone has no choice. */

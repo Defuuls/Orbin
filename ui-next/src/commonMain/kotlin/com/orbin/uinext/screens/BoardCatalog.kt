@@ -262,7 +262,7 @@ fun BoardScreen(
                 Modifier
                     .fillMaxWidth()
                     .height(ReaderSize.progress)
-                    .background(colors.accent)
+                    .background(colors.accentMark)
                     .testTag(CatalogTags.PROGRESS),
             )
         }
@@ -1083,7 +1083,7 @@ private fun CatalogCardHeader(
             Modifier
                 .size(28.dp)
                 .background(
-                    if (selected) colors.accent else colors.accent.copy(alpha = 0.16f),
+                    if (selected) colors.accentFill else colors.accent.copy(alpha = 0.16f),
                     CircleShape,
                 ),
             contentAlignment = Alignment.Center,
