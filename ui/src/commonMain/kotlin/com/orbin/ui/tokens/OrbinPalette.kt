@@ -77,6 +77,10 @@ data class UiScheme(
     val switchOffThumb: Color,
     val switchOffTrack: Color,
     val switchOffRing: Color,
+    /** Black at 70%. The same in every theme. */
+    val badge: Color,
+    /** Skeleton, media placeholder, and spoiler fill. */
+    val placeholder: Color,
 ) {
     val ground: Color get() = surfaces.ground
     val surface: Color get() = surfaces.surface
@@ -127,7 +131,14 @@ fun accentGradient(scheme: UiScheme): Brush = Brush.linearGradient(listOf(scheme
 
 private val scrim = Color(0xDB000000)
 private val scrimClear = Color(0x00000000)
-private val onMedia = Color(0xFFF3F1FF)
+
+/** White in every theme. Text and icons drawn on media, the caption band, and badges. */
+private val onMedia = Color(0xFFFFFFFF)
+
+/** Black at 70% (`0xB3` / 255). Media badges and the caption band. */
+private val badge = Color(0xB3000000)
+
+private val lightPlaceholder = Color(0xFFECEAF5)
 
 private val lightSurfaces =
     SurfaceColors(
@@ -202,6 +213,8 @@ private fun lightScheme(accent: AccentChoice) =
         switchOffThumb = lightSwitchOffThumb,
         switchOffTrack = lightSwitchOffTrack,
         switchOffRing = lightSwitchOffRing,
+        badge = badge,
+        placeholder = lightPlaceholder,
     )
 
 private fun darkScheme(accent: AccentChoice) =
@@ -214,6 +227,8 @@ private fun darkScheme(accent: AccentChoice) =
         switchOffThumb = darkSwitchOffThumb,
         switchOffTrack = darkSwitchOffTrack,
         switchOffRing = darkSwitchOffRing,
+        badge = badge,
+        placeholder = darkSurfaces.raised,
     )
 
 private fun amoledScheme(accent: AccentChoice) =
@@ -226,4 +241,6 @@ private fun amoledScheme(accent: AccentChoice) =
         switchOffThumb = darkSwitchOffThumb,
         switchOffTrack = darkSwitchOffTrack,
         switchOffRing = darkSwitchOffRing,
+        badge = badge,
+        placeholder = amoledSurfaces.raised,
     )
