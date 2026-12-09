@@ -230,8 +230,8 @@ private fun patternMatcher(
 }
 
 /**
- * Time for one filter pass and for the JVM match deadline. A test moves [ManualFilterClock]
- * instead of waiting. Not safe to share across threads.
+ * Time for one filter pass and for the JVM match deadline. A test supplies its own clock and
+ * moves that clock instead of waiting. Not safe to share across threads.
  */
 fun interface FilterClock {
     fun mark(): FilterMark
@@ -240,16 +240,6 @@ fun interface FilterClock {
 /** Elapsed time since [FilterClock.mark]. */
 fun interface FilterMark {
     fun elapsed(): Duration
-}
-
-/** A clock whose [now] only changes when a test sets it. */
-class ManualFilterClock(
-    var now: Duration = Duration.ZERO,
-) : FilterClock {
-    override fun mark(): FilterMark {
-        val origin = now
-        return FilterMark { now - origin }
-    }
 }
 
 val MonotonicFilterClock: FilterClock =

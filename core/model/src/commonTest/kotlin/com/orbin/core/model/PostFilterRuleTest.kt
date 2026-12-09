@@ -12,8 +12,6 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.measureTime
 
 class PostFilterRuleTest {
     @Test
@@ -264,7 +262,29 @@ class PostFilterRuleTest {
             PostFilterPatternRejection.RUNAWAY,
             rejected(validatePostFilterPattern("([a[b]c)]+)+", regex = true)),
         )
-        assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("[a[b]c]+", regex = true))
+        listOf(
+            "([[a]]+)+",
+            "([[a][b]]+)+",
+            "(([[a]])+)+",
+            "([[a]]|b)+",
+            "([[a]]+)*",
+            "([[a]]a+)+",
+            "(?:[[a]]+)+",
+            "([^[a]]+)+",
+            "([[^a]]+)+",
+        ).forEach { pattern ->
+            assertEquals(
+                PostFilterPatternRejection.RUNAWAY,
+                rejected(validatePostFilterPattern(pattern, regex = true)),
+                pattern,
+            )
+        }
+        listOf("[[a]]+", "[a&&[b]]+", "[a[b]c]+", "[^]]", "[]a]", "\\[a\\]", "[a\\]]+", "[\\[]+").forEach { pattern ->
+            assertIs<PostFilterPatternValidation.Accepted>(
+                validatePostFilterPattern(pattern, regex = true),
+                pattern,
+            )
+        }
     }
 
     @Test
@@ -327,12 +347,20 @@ class PostFilterRuleTest {
     fun nestedQuantifierOnALongNearMissDoesNotRunAway() {
         val input = "a".repeat(256) + "b"
         val post = samplePost(text = input, subject = null)
-        val elapsed =
-            measureTime {
-                assertFalse(post.matchesUserPostFilter(rule("(a+)+$", PostFilterField.TEXT, regex = true)))
-            }
-        assertTrue(elapsed < 5.seconds)
-        assertTrue(post.matchesUserPostFilter(rule("a+b", PostFilterField.TEXT, regex = true)))
+        val clock = ManualFilterClock()
+        val runaway =
+            UserContentFilters(
+                listOf(rule("(a+)+$", PostFilterField.TEXT, regex = true)),
+                clock = clock,
+            )
+        assertNull(runaway.reasonFor(post))
+        assertEquals(0.milliseconds, clock.now)
+        val matching =
+            UserContentFilters(
+                listOf(rule("a+b", PostFilterField.TEXT, regex = true)),
+                clock = clock,
+            )
+        assertEquals("Hidden · a+b", matching.reasonFor(post))
     }
 
     private fun rejected(validation: PostFilterPatternValidation): PostFilterPatternRejection =

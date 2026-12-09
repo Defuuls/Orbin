@@ -17,8 +17,9 @@ import com.orbin.core.model.Bookmark
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.CatalogSort
 import com.orbin.core.model.CatalogThread
+import com.orbin.core.model.FilterClock
+import com.orbin.core.model.FilterMark
 import com.orbin.core.model.HistoryEntry
-import com.orbin.core.model.ManualFilterClock
 import com.orbin.core.model.MediaAttachment
 import com.orbin.core.model.MediaFilter
 import com.orbin.core.model.MediaType
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val PROVIDER = "fourchan"
@@ -460,6 +462,16 @@ class BoardViewModelTest {
         sourceUrl = "https://example.org/$id",
         thumbnailUrl = "https://example.org/$id/thumb",
     )
+}
+
+/** The model test clock, copied here because that class lives in the model test source set. */
+private class ManualFilterClock(
+    var now: Duration = Duration.ZERO,
+) : FilterClock {
+    override fun mark(): FilterMark {
+        val origin = now
+        return FilterMark { now - origin }
+    }
 }
 
 private object FakeCatalogRepository : CatalogRepository {

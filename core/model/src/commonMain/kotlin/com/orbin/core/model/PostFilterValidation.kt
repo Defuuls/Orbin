@@ -156,7 +156,11 @@ private class RunawayRegexScanner(
         val char = pattern[index]
         val justOpened = classFrames.last()
         when {
-            char == '[' -> classFrames.addLast(true)
+            char == '[' -> {
+                // The outer '[' has a character now, so its following ']' is a closer.
+                classFrames[classFrames.lastIndex] = false
+                classFrames.addLast(true)
+            }
             char == ']' && justOpened -> classFrames[classFrames.lastIndex] = false
             char == ']' -> classFrames.removeLast()
             else -> classFrames[classFrames.lastIndex] = char == '^' && justOpened
