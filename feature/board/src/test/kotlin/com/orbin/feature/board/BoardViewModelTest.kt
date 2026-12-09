@@ -4,7 +4,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.paging.LoadState
 import androidx.paging.LoadStates
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
 import androidx.paging.PagingData
+import androidx.paging.PagingSource
+import androidx.paging.PagingState
 import androidx.paging.testing.asSnapshot
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
@@ -14,6 +18,7 @@ import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.CatalogSort
 import com.orbin.core.model.CatalogThread
 import com.orbin.core.model.HistoryEntry
+import com.orbin.core.model.ManualFilterClock
 import com.orbin.core.model.MediaAttachment
 import com.orbin.core.model.MediaFilter
 import com.orbin.core.model.MediaType
@@ -36,6 +41,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val PROVIDER = "fourchan"
 private const val BOARD = "g"
@@ -327,6 +333,60 @@ class BoardViewModelTest {
         historyRepository = historyRepository,
         settingsRepository = settingsRepository,
     )
+
+    @Test
+    fun aLaterCatalogPageStillHidesAfterTheBudgetWouldHaveExpired() =
+        runTest {
+            val clock = ManualFilterClock()
+
+            fun subjectThread(
+                id: Long,
+                subject: String,
+            ): CatalogThread {
+                val base = catalogThread(BOARD, id)
+                return base.copy(originalPost = base.originalPost.copy(subject = subject))
+            }
+
+            val source =
+                object : PagingSource<Int, CatalogThread>() {
+                    override fun getRefreshKey(state: PagingState<Int, CatalogThread>): Int? = null
+
+                    override suspend fun load(params: LoadParams<Int>): LoadResult<Int, CatalogThread> {
+                        val page = params.key ?: 0
+                        if (page > 0) clock.now += 600.milliseconds
+                        val threads =
+                            if (page == 0) {
+                                listOf(subjectThread(1, "keep me"), subjectThread(2, "garden talk"))
+                            } else {
+                                listOf(subjectThread(3, "garden talk"), subjectThread(4, "open discussion"))
+                            }
+                        return LoadResult.Page(
+                            data = threads,
+                            prevKey = null,
+                            nextKey = if (page == 0) 1 else null,
+                        )
+                    }
+                }
+            val settings =
+                CatalogPresentationSettings(
+                    hiddenTokens = emptySet(),
+                    mediaFilter = MediaFilter.ALL,
+                    mediaScroll = true,
+                    hiddenThreadPatterns = listOf("garden"),
+                )
+            val shown =
+                Pager(
+                    PagingConfig(
+                        pageSize = 1,
+                        initialLoadSize = 10,
+                        prefetchDistance = 5,
+                    ),
+                ) { source }
+                    .flow
+                    .presentedBy(flowOf(settings), clock)
+                    .asSnapshot()
+            assertThat(shown.map { it.originalPost.subject }).containsExactly("keep me", "open discussion").inOrder()
+        }
 
     private fun presentation(
         filter: MediaFilter,

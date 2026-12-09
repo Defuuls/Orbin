@@ -64,6 +64,7 @@ private fun projectPosts(
 ): List<FeedPost> {
     val marks = reader.bookmarks.associateBy { it.key }
     val patterns = UserContentFilters(threadPatterns = reader.hidePatterns)
+    patterns.beginPass()
     return load.sites.values
         .flatMap { it.threads }
         .filter { thread -> keep(thread, reader, session, patterns) }

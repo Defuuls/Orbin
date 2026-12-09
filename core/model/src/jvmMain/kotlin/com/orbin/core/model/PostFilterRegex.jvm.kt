@@ -1,22 +1,29 @@
 package com.orbin.core.model
 
-private const val REGEX_MATCH_DEADLINE_NANOS = 100L * 1_000_000L
+import kotlin.time.Duration.Companion.milliseconds
+
+private val REGEX_MATCH_DEADLINE = 100.milliseconds
 
 /**
- * Java's matcher reads the input through [CharSequence.get]. Checking the clock there aborts a
- * runaway expression once [REGEX_MATCH_DEADLINE_NANOS] has passed; the match is treated as a miss.
+ * Java's matcher reads the input through [CharSequence.get]. Checking [clock] there aborts a
+ * runaway expression once [REGEX_MATCH_DEADLINE] has passed; the match is treated as a miss.
  */
-internal actual fun containsRegexMatch(
+internal actual fun matchRegex(
     regex: Regex,
     input: CharSequence,
-): Boolean {
-    val deadlineNanos = System.nanoTime() + REGEX_MATCH_DEADLINE_NANOS
+    clock: FilterClock,
+): RegexMatchResult {
+    val started = clock.mark()
     return try {
-        regex.containsMatchIn(DeadlineCharSequence(input, deadlineNanos))
+        if (regex.containsMatchIn(DeadlineCharSequence(input, started))) {
+            RegexMatchResult.MATCH
+        } else {
+            RegexMatchResult.MISS
+        }
     } catch (_: RegexDeadlineExceeded) {
-        false
+        RegexMatchResult.DEADLINE
     } catch (_: StackOverflowError) {
-        false
+        RegexMatchResult.MISS
     }
 }
 
@@ -26,18 +33,18 @@ private class RegexDeadlineExceeded : RuntimeException() {
 
 private class DeadlineCharSequence(
     private val source: CharSequence,
-    private val deadlineNanos: Long,
+    private val started: FilterMark,
 ) : CharSequence {
     override val length: Int
         get() = source.length
 
     override fun get(index: Int): Char {
-        if (System.nanoTime() > deadlineNanos) throw RegexDeadlineExceeded()
+        if (started.elapsed() > REGEX_MATCH_DEADLINE) throw RegexDeadlineExceeded()
         return source[index]
     }
 
     override fun subSequence(
         startIndex: Int,
         endIndex: Int,
-    ): CharSequence = DeadlineCharSequence(source.subSequence(startIndex, endIndex), deadlineNanos)
+    ): CharSequence = DeadlineCharSequence(source.subSequence(startIndex, endIndex), started)
 }

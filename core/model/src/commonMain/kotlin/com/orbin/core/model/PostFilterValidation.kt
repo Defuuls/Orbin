@@ -20,7 +20,9 @@ sealed interface PostFilterPatternValidation {
 }
 
 /**
- * Checks a pattern before it is saved.
+ * What the editor flags beside a pattern. Saving does not delete a stored thread pattern that
+ * this rejects: the text stays on disk, matching skips it, and filtering PR 2 shows
+ * [PostFilterPatternRejection].
  *
  * Every platform refuses nested repeats, a `|` inside a repeated group, and backreferences.
  * A repeat is `*`, `+`, `{n,}`, or `{n,m}` with an upper bound above 1. `?` and `{0,1}` are not
@@ -63,8 +65,8 @@ private class RunawayRegexScanner(
     private val pattern: String,
 ) {
     private var index = 0
-    private var inClass = false
-    private var classJustOpened = false
+    private val classFrames = ArrayDeque<Boolean>()
+    private val inClass: Boolean get() = classFrames.isNotEmpty()
     private var quoted = false
     private val groups = ArrayDeque<GroupFrame>()
     private var atomContainsQuantifier = false
@@ -125,21 +127,21 @@ private class RunawayRegexScanner(
     private fun readEscape(): Boolean {
         if (index + 1 >= pattern.length) {
             index = pattern.length
-            classJustOpened = false
+            noteClassAdvanced()
             return false
         }
         val escaped = pattern[index + 1]
         if (escaped == 'Q') {
             quoted = true
             index += 2
-            classJustOpened = false
+            noteClassAdvanced()
             return false
         }
         if (isBackreference(escaped)) return true
         atomContainsQuantifier = false
         atomContainsAlternation = false
         previousWasQuantifier = false
-        classJustOpened = false
+        noteClassAdvanced()
         index += 2
         return false
     }
@@ -152,9 +154,18 @@ private class RunawayRegexScanner(
 
     private fun readClassChar() {
         val char = pattern[index]
-        if (char == ']' && !classJustOpened) inClass = false
-        classJustOpened = char == '^' && classJustOpened
+        val justOpened = classFrames.last()
+        when {
+            char == '[' -> classFrames.addLast(true)
+            char == ']' && justOpened -> classFrames[classFrames.lastIndex] = false
+            char == ']' -> classFrames.removeLast()
+            else -> classFrames[classFrames.lastIndex] = char == '^' && justOpened
+        }
         index++
+    }
+
+    private fun noteClassAdvanced() {
+        if (classFrames.isNotEmpty()) classFrames[classFrames.lastIndex] = false
     }
 
     private fun readGroupOpen(): Boolean {
@@ -252,8 +263,7 @@ private class RunawayRegexScanner(
     }
 
     private fun readClassOpen() {
-        inClass = true
-        classJustOpened = true
+        classFrames.addLast(true)
         atomContainsQuantifier = false
         atomContainsAlternation = false
         previousWasQuantifier = false

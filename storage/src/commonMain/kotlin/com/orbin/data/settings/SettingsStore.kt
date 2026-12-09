@@ -35,7 +35,6 @@ import com.orbin.core.model.SyncNavigationStyle
 import com.orbin.core.model.SyncViewMode
 import com.orbin.core.model.ThreadLayout
 import com.orbin.core.model.ThreadReadingSettings
-import com.orbin.core.model.acceptedThreadPatterns
 import com.orbin.core.model.migrateSwipeSettings
 import com.orbin.core.model.toEdgeSwipeSet
 import com.orbin.core.model.toLegacySwipeConfig
@@ -106,8 +105,10 @@ class SettingsStore(
     }
 
     override suspend fun setHiddenThreadPatterns(value: List<String>) {
-        val accepted = acceptedThreadPatterns(value).distinct()
-        edit { it[Keys.hiddenThreadPatterns] = playbackJson.encodeToString(accepted) }
+        // Keep every pattern the reader stored, including ones matching now rejects. The editor
+        // flags those; matching skips them. Trimming is the only rewrite.
+        val stored = value.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        edit { it[Keys.hiddenThreadPatterns] = playbackJson.encodeToString(stored) }
     }
 
     override suspend fun setPostFilterRules(value: List<PostFilterRule>) {

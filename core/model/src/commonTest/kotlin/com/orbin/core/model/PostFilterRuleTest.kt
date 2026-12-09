@@ -10,7 +10,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -261,6 +260,11 @@ class PostFilterRuleTest {
         assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("^(foo|bar)$", regex = true))
         assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("[a|b]+", regex = true))
         assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("\\|", regex = true))
+        assertEquals(
+            PostFilterPatternRejection.RUNAWAY,
+            rejected(validatePostFilterPattern("([a[b]c)]+)+", regex = true)),
+        )
+        assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("[a[b]c]+", regex = true))
     }
 
     @Test
@@ -288,7 +292,7 @@ class PostFilterRuleTest {
 
     @Test
     fun aPassBudgetFailsOpenMidPassAndANewPassStartsAgain() {
-        val clock = MutablePassClock()
+        val clock = ManualFilterClock()
         val first = samplePost()
         val second = first.copy(id = PostId(9))
         val filters =
@@ -384,15 +388,6 @@ private fun samplePost(
             ),
         attachments = if (md5 == null) persistentListOf() else persistentListOf(attachment(md5)),
     )
-
-private class MutablePassClock : RegexPassClock {
-    var now: Duration = Duration.ZERO
-
-    override fun mark(): RegexPassMark {
-        val started = now
-        return RegexPassMark { now - started }
-    }
-}
 
 private fun attachment(md5: String): MediaAttachment =
     MediaAttachment(
