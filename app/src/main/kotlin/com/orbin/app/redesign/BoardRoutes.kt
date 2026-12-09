@@ -10,6 +10,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.SingletonImageLoader
+import com.orbin.app.navigation.CatalogOpenedThread
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
 import com.orbin.graph.SharedGraph
@@ -63,6 +64,7 @@ fun CatalogRoute(
     onOpenThread: (String, String, Long, String) -> Unit,
     onBrowse: (String) -> Unit,
     onBack: () -> Unit,
+    onOpenMedia: (Long, Int) -> Unit = { _, _ -> },
     savedState: SavedStateHandle = SavedStateHandle(),
 ) {
     val provider = ProviderId(providerId)
@@ -103,7 +105,22 @@ fun CatalogRoute(
             LocalCoilImageLoader provides images,
             LocalMediaRenderer provides CoilMediaRenderer,
         ) {
-            CatalogContent("/$boardId/", state, model::onIntent)
+            val rows = (state as? ScreenState.Content)?.data?.rows
+            CatalogContent(
+                title = "/$boardId/",
+                state = state,
+                onIntent = model::onIntent,
+                threadPane = { threadId ->
+                    val threadTitle = rows?.firstOrNull { it.threadId == threadId }?.title ?: title
+                    CatalogOpenedThread(
+                        provider = providerId,
+                        board = boardId,
+                        thread = threadId,
+                        title = threadTitle,
+                        onOpenMedia = { index -> onOpenMedia(threadId, index) },
+                    )
+                },
+            )
         }
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -20,10 +21,12 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.CatalogSort
+import com.orbin.core.model.showsTwoPanes
 import com.orbin.presentation.catalog.CatalogData
 import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.state.ScreenState
@@ -67,6 +71,8 @@ import com.orbin.ui.resources.catalog_tab_recent
 import com.orbin.ui.resources.catalog_tab_replies
 import com.orbin.ui.resources.catalog_threads
 import com.orbin.ui.resources.catalog_unstar
+import com.orbin.ui.resources.ui_empty_body
+import com.orbin.ui.resources.ui_empty_title
 import com.orbin.ui.state.EmptyState
 import com.orbin.ui.state.ErrorState
 import com.orbin.ui.state.StateIcon
@@ -79,6 +85,7 @@ import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 object CatalogTags {
     const val BACK = "catalog-back"
@@ -96,10 +103,6 @@ object CatalogTags {
     const val SPOILER = "catalog-spoiler"
     const val GRID = "catalog-grid"
     const val THREADS = "catalog-threads"
-    const val THREAD = "catalog-thread"
-    const val THREAD_BACK = "catalog-thread-back"
-    const val THREAD_TITLE = "catalog-thread-title"
-    const val THREAD_TIME = "catalog-thread-time"
     const val DETAIL_EMPTY = "catalog-detail-empty"
 
     fun row(id: Long) = "catalog-row-$id"
@@ -110,9 +113,16 @@ object CatalogTags {
 }
 
 /**
+ * Closes the thread open beside the catalog. The thread screen's own back calls this.
+ * A narrow window never selects a row, so this stays unused there.
+ */
+val LocalCatalogDetailClose = staticCompositionLocalOf<() -> Unit> { {} }
+
+/**
  * Board catalog: header, grid or list, badges, and the sort sheet.
  *
- * A window at least 700 dp wide and 600 dp tall shows this list beside the open thread.
+ * A window at least 700 dp wide and 600 dp tall shows this list beside [threadPane].
+ * A narrower window does not select a row: a tap sends [CatalogIntent.OpenThread].
  * The list scroll state lives here, so it survives closing the thread and a resize across
  * 700 dp. Back closes the open thread first, then leaves the board.
  */
@@ -122,6 +132,7 @@ fun CatalogContent(
     state: ScreenState<CatalogData>,
     onIntent: (CatalogIntent) -> Unit,
     modifier: Modifier = Modifier,
+    threadPane: @Composable (Long) -> Unit = {},
 ) {
     val scheme = LocalScheme.current
     val data = (state as? ScreenState.Content)?.data
@@ -131,31 +142,35 @@ fun CatalogContent(
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val closeDetail = { selectedRaw = NO_SELECTION }
     val leave = { onIntent(CatalogIntent.Back) }
-    Box(modifier.fillMaxSize().background(scheme.ground)) {
-        OrbinTwoPane(
-            selected = selectedId != null,
-            onCloseDetail = closeDetail,
-            onBack = leave,
-            list = {
-                CatalogColumn(
-                    title = data?.boardId?.value?.let { "/$it/" } ?: title,
-                    state = state,
-                    onIntent = onIntent,
-                    selectedId = selectedId,
-                    gridState = gridState,
-                    listState = listState,
-                    onOpen = { selectedRaw = it },
-                    onBack = { if (selectedId != null) closeDetail() else leave() },
-                )
-            },
-            detail = {
-                CatalogThreadPane(
-                    row = data?.rows?.firstOrNull { it.threadId == selectedId },
-                    onClose = closeDetail,
-                )
-            },
-            detailEmpty = { CatalogDetailEmpty() },
-        )
+    BoxWithConstraints(modifier.fillMaxSize().background(scheme.ground)) {
+        val twoPane = showsTwoPanes(maxWidth.value.roundToInt(), maxHeight.value.roundToInt())
+        val openRow = { id: Long ->
+            if (twoPane) selectedRaw = id else onIntent(CatalogIntent.OpenThread(id))
+        }
+        CompositionLocalProvider(LocalCatalogDetailClose provides closeDetail) {
+            OrbinTwoPane(
+                selected = selectedId != null,
+                onCloseDetail = closeDetail,
+                onBack = leave,
+                list = {
+                    CatalogColumn(
+                        title = data?.boardId?.value?.let { "/$it/" } ?: title,
+                        state = state,
+                        onIntent = onIntent,
+                        selectedId = selectedId,
+                        gridState = gridState,
+                        listState = listState,
+                        onOpen = openRow,
+                        onBack = { if (selectedId != null) closeDetail() else leave() },
+                    )
+                },
+                detail = {
+                    val id = selectedId
+                    if (id != null) threadPane(id)
+                },
+                detailEmpty = { CatalogDetailEmpty() },
+            )
+        }
         if (data?.sortOpen == true) {
             Box(
                 Modifier
@@ -452,6 +467,25 @@ private fun CatalogSearch(
                 }
             },
     )
+}
+
+@Composable
+private fun CatalogDetailEmpty() {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(LocalScheme.current.ground)
+            .testTag(CatalogTags.DETAIL_EMPTY),
+    ) {
+        StateIcon(
+            OrbinIcons.Chat,
+            Modifier.padding(start = OrbinMetrics.SECTION.dp, top = OrbinMetrics.SECTION.dp),
+        )
+        EmptyState(
+            title = stringResource(Res.string.ui_empty_title),
+            body = stringResource(Res.string.ui_empty_body),
+        )
+    }
 }
 
 private const val NO_SELECTION = -1L

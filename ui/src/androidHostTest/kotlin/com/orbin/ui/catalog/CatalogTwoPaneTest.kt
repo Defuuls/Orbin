@@ -2,6 +2,7 @@ package com.orbin.ui.catalog
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,7 +17,9 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
@@ -38,8 +41,17 @@ import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.catalog.CatalogMedia
 import com.orbin.presentation.catalog.CatalogRow
 import com.orbin.presentation.state.ScreenState
+import com.orbin.presentation.thread.ThreadAction
+import com.orbin.presentation.thread.ThreadContent
+import com.orbin.presentation.thread.ThreadIntent
+import com.orbin.presentation.thread.ThreadPost
+import com.orbin.presentation.thread.ThreadRun
+import com.orbin.presentation.thread.ThreadStyle
+import com.orbin.ui.catalog.LocalCatalogDetailClose
 import com.orbin.ui.chrome.OrbinTwoPaneTags
 import com.orbin.ui.theme.OrbinTheme
+import com.orbin.ui.thread.ThreadScreen
+import com.orbin.ui.thread.ThreadTags
 import com.orbin.ui.tokens.Accents
 import com.orbin.ui.tokens.AppearancePreference
 import org.junit.Rule
@@ -75,13 +87,18 @@ class CatalogTwoPaneTest {
             CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides owner) {
                 OrbinTheme(preference = AppearancePreference.Dark) {
                     Box(Modifier.size(WIDE.dp, PANE_HEIGHT.dp)) {
-                        CatalogContent("/wsg/", ScreenState.Content(board()), onIntent = { intents += it })
+                        CatalogContent(
+                            "/wsg/",
+                            ScreenState.Content(board()),
+                            onIntent = { intents += it },
+                            threadPane = { OpenedThread(it) },
+                        )
                     }
                 }
             }
         }
         composeRule.onNodeWithTag(CatalogTags.row(1)).performClick()
-        composeRule.onNodeWithTag(CatalogTags.THREAD).assertIsDisplayed()
+        composeRule.onNodeWithTag(ThreadTags.LIST).assertIsDisplayed()
         val input = DirectNavigationEventInput()
         composeRule.runOnUiThread {
             dispatcher.addInput(input)
@@ -89,7 +106,7 @@ class CatalogTwoPaneTest {
         }
         composeRule.waitForIdle()
         assertTrue(intents.none { it is CatalogIntent.Back }, "first back left the board")
-        composeRule.onNodeWithTag(CatalogTags.THREAD).assertDoesNotExist()
+        composeRule.onNodeWithTag(ThreadTags.LIST).assertDoesNotExist()
         composeRule.onNodeWithTag(CatalogTags.DETAIL_EMPTY).assertIsDisplayed()
         composeRule.onNodeWithTag(CatalogTags.GRID).assertIsDisplayed()
         composeRule.runOnUiThread { input.backCompleted() }
@@ -104,7 +121,12 @@ class CatalogTwoPaneTest {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {
                 Box(Modifier.size(WIDE.dp, PANE_HEIGHT.dp)) {
-                    CatalogContent("/wsg/", ScreenState.Content(board()), onIntent = { intents += it })
+                    CatalogContent(
+                        "/wsg/",
+                        ScreenState.Content(board()),
+                        onIntent = { intents += it },
+                        threadPane = { OpenedThread(it) },
+                    )
                 }
             }
         }
@@ -124,7 +146,12 @@ class CatalogTwoPaneTest {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {
                 Box(Modifier.size(width, PANE_HEIGHT.dp)) {
-                    CatalogContent("/wsg/", ScreenState.Content(board(count = 24)), onIntent = {})
+                    CatalogContent(
+                        "/wsg/",
+                        ScreenState.Content(board(count = 24)),
+                        onIntent = {},
+                        threadPane = { OpenedThread(it) },
+                    )
                 }
             }
         }
@@ -132,10 +159,14 @@ class CatalogTwoPaneTest {
         width = NARROW.dp
         composeRule.waitForIdle()
         assertScrolledGrid()
+        width = WIDE.dp
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag(CatalogTags.row(FAR_ROW.toLong())).performClick()
         composeRule.waitForIdle()
+        width = NARROW.dp
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag(CatalogTags.GRID).assertDoesNotExist()
-        composeRule.onNodeWithTag(CatalogTags.THREAD_BACK).performClick()
+        composeRule.onNodeWithTag(ThreadTags.BACK).performClick()
         composeRule.waitForIdle()
         assertScrolledGrid()
         width = WIDER.dp
@@ -151,7 +182,12 @@ class CatalogTwoPaneTest {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {
                 Box(Modifier.size(width, PANE_HEIGHT.dp)) {
-                    CatalogContent("/wsg/", ScreenState.Content(shown), onIntent = {})
+                    CatalogContent(
+                        "/wsg/",
+                        ScreenState.Content(shown),
+                        onIntent = {},
+                        threadPane = { OpenedThread(it) },
+                    )
                 }
             }
         }
@@ -160,8 +196,14 @@ class CatalogTwoPaneTest {
         assertScrolledList()
         width = NARROW.dp
         composeRule.waitForIdle()
+        assertScrolledList()
+        width = WIDE.dp
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag(CatalogTags.row(FAR_ROW.toLong())).performClick()
-        composeRule.onNodeWithTag(CatalogTags.THREAD_BACK).performClick()
+        composeRule.waitForIdle()
+        width = NARROW.dp
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(ThreadTags.BACK).performClick()
         composeRule.waitForIdle()
         assertScrolledList()
         width = WIDER.dp
@@ -179,7 +221,12 @@ class CatalogTwoPaneTest {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {
                 Box(Modifier.size(width, PANE_HEIGHT.dp)) {
-                    CatalogContent("/wsg/", ScreenState.Content(board()), onIntent = {})
+                    CatalogContent(
+                        "/wsg/",
+                        ScreenState.Content(board()),
+                        onIntent = {},
+                        threadPane = { OpenedThread(it) },
+                    )
                 }
             }
         }
@@ -188,19 +235,20 @@ class CatalogTwoPaneTest {
         composeRule.onNodeWithTag(CatalogTags.row(1)).assertIsSelected()
         composeRule.onNodeWithTag(CatalogTags.row(2)).assertIsNotSelected()
         composeRule.onNodeWithTag(OrbinTwoPaneTags.DIVIDER).assertIsDisplayed()
-        composeRule.onNodeWithTag(CatalogTags.THREAD).assertIsDisplayed()
+        composeRule.onNodeWithTag(ThreadTags.LIST).assertIsDisplayed()
+        composeRule.onNodeWithText("Opening post with a wide picture.").assertIsDisplayed()
 
         width = NARROW.dp
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(OrbinTwoPaneTags.DIVIDER).assertDoesNotExist()
         composeRule.onNodeWithTag(CatalogTags.GRID).assertDoesNotExist()
-        composeRule.onNodeWithTag(CatalogTags.THREAD_TITLE).assertIsDisplayed()
+        composeRule.onNodeWithText("Opening post with a wide picture.").assertIsDisplayed()
 
         width = WIDER.dp
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(OrbinTwoPaneTags.DIVIDER).assertIsDisplayed()
         composeRule.onNodeWithTag(CatalogTags.row(1)).assertIsSelected()
-        composeRule.onNodeWithTag(CatalogTags.THREAD).assertIsDisplayed()
+        composeRule.onNodeWithTag(ThreadTags.LIST).assertIsDisplayed()
         composeRule.onNodeWithTag(CatalogTags.DETAIL_EMPTY).assertDoesNotExist()
     }
 
@@ -209,7 +257,12 @@ class CatalogTwoPaneTest {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {
                 Box(Modifier.size(WIDE.dp, PANE_HEIGHT.dp)) {
-                    CatalogContent("/wsg/", ScreenState.Content(board()), onIntent = {})
+                    CatalogContent(
+                        "/wsg/",
+                        ScreenState.Content(board()),
+                        onIntent = {},
+                        threadPane = { OpenedThread(it) },
+                    )
                 }
             }
         }
@@ -231,25 +284,37 @@ class CatalogTwoPaneTest {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 OrbinTheme(preference = AppearancePreference.Dark) {
                     Box(Modifier.size(WIDE.dp, PANE_HEIGHT.dp)) {
-                        CatalogContent("/wsg/", ScreenState.Content(hebrewBoard()), onIntent = {})
+                        CatalogContent(
+                            "/wsg/",
+                            ScreenState.Content(hebrewBoard()),
+                            onIntent = {},
+                            threadPane = { OpenedThread(it) },
+                        )
                     }
                 }
             }
         }
         composeRule.onNodeWithTag(CatalogTags.row(3)).performClick()
         composeRule.waitForIdle()
-        val layouts = mutableListOf<TextLayoutResult>()
-        composeRule.onNodeWithTag(CatalogTags.THREAD_TITLE).performSemanticsAction(
-            SemanticsActions.GetTextLayoutResult,
-        ) { it(layouts) }
-        val layout = layouts.single()
+        composeRule.onNodeWithText("Opening post with a wide picture.").assertIsDisplayed()
+        val titles = composeRule.onAllNodesWithText(">>15", substring = true, useUnmergedTree = true)
+        val layout =
+            (0 until titles.fetchSemanticsNodes().size)
+                .map { index ->
+                    val layouts = mutableListOf<TextLayoutResult>()
+                    titles[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                    layouts.single()
+                }.first {
+                    it.layoutInput.text.text
+                        .contains("\u2066")
+                }
         val text = layout.layoutInput.text.text
         assertEquals(TextDirection.Content, layout.layoutInput.style.textDirection)
         assertEquals(TextAlign.Start, layout.layoutInput.style.textAlign)
         assertTrue(text.contains("\u2066>>15\u2069"), text)
         assertTrue(text.contains("\u2066https://example.com/orbin\u2069"), text)
         val times = mutableListOf<TextLayoutResult>()
-        composeRule.onNodeWithTag(CatalogTags.THREAD_TIME).performSemanticsAction(
+        composeRule.onNodeWithText("14:30", substring = true, useUnmergedTree = true).performSemanticsAction(
             SemanticsActions.GetTextLayoutResult,
         ) { it(times) }
         assertEquals(
@@ -277,6 +342,71 @@ class CatalogTwoPaneTest {
         composeRule.onNodeWithTag(CatalogTags.row(0L)).assertDoesNotExist()
     }
 }
+
+@Composable
+private fun OpenedThread(id: Long) {
+    val close = LocalCatalogDetailClose.current
+    ThreadScreen(
+        state = ScreenState.Content(threadFixture(id)),
+        onIntent = { intent ->
+            if (intent == ThreadIntent.Close) close()
+        },
+    )
+}
+
+private fun threadFixture(id: Long): ThreadContent =
+    ThreadContent(
+        title = if (id == 3L) "דיון >>15 https://example.com/orbin" else "Thread $id",
+        board = "wsg",
+        posts =
+            listOf(
+                ThreadPost(
+                    id = 1,
+                    opening = true,
+                    author = "op",
+                    time = "1970-01-01 00:00",
+                    depth = 0,
+                    originalPoster = true,
+                    fresh = false,
+                    collapsed = false,
+                    hiddenChildren = 0,
+                    body = listOf(ThreadRun.Words("Opening post with a wide picture.", ThreadStyle.Plain)),
+                    plain = "Opening post with a wide picture.",
+                    media = emptyList(),
+                    actions = listOf(ThreadAction.Watch, ThreadAction.Save),
+                ),
+                ThreadPost(
+                    id = 2,
+                    opening = false,
+                    author = "reader",
+                    time = "1970-01-01 00:05",
+                    depth = 1,
+                    originalPoster = false,
+                    fresh = true,
+                    parentId = 1,
+                    collapsed = false,
+                    hiddenChildren = 0,
+                    body =
+                        listOf(
+                            ThreadRun.Quote(postId = 1, label = ">>1", reachable = true),
+                            ThreadRun.Break,
+                            ThreadRun.Words("A reply under the opening post.", ThreadStyle.Plain),
+                        ),
+                    plain = ">>1 A reply under the opening post.",
+                    media = emptyList(),
+                    actions = listOf(ThreadAction.Collapse),
+                ),
+            ),
+        newCount = 1,
+        highlightId = null,
+        search = "",
+        textSelect = false,
+        saved = false,
+        watched = false,
+        fromSavedCopy = false,
+        refreshError = null,
+        effect = null,
+    )
 
 private fun ImageBitmap.contains(argb: Int): Boolean {
     val buffer = IntArray(width * height)

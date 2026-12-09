@@ -1,5 +1,6 @@
 package com.orbin.ui.host
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,6 +47,7 @@ fun catalogController(
     onOpenThread: (Long, String) -> Unit,
     onBrowse: (String) -> Unit,
     onBack: () -> Unit,
+    threadPane: @Composable (Long) -> Unit = {},
 ): UIViewController =
     ComposeUIViewController {
         val state by model.state.collectAsState()
@@ -64,7 +66,7 @@ fun catalogController(
                 LocalCoilImageLoader provides images,
                 LocalMediaRenderer provides CoilMediaRenderer,
             ) {
-                CatalogContent(title, state, model::onIntent)
+                CatalogContent(title, state, model::onIntent, threadPane = threadPane)
             }
         }
     }

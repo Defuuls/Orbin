@@ -336,6 +336,9 @@ fun OrbinNavHost(
                     onOpenThread = openThread,
                     onBrowse = browse::openUri,
                     onBack = { navController.navigateUp() },
+                    onOpenMedia = { thread, index ->
+                        navController.navigate(Route.Gallery(boardRoute.provider, boardRoute.board, thread, index))
+                    },
                     savedState = backStackEntry.savedStateHandle,
                 )
                 return@composable

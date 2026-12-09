@@ -27,12 +27,18 @@ import com.orbin.presentation.catalog.CatalogData
 import com.orbin.presentation.catalog.CatalogMedia
 import com.orbin.presentation.catalog.CatalogRow
 import com.orbin.presentation.state.ScreenState
+import com.orbin.presentation.thread.ThreadAction
+import com.orbin.presentation.thread.ThreadContent
+import com.orbin.presentation.thread.ThreadPost
+import com.orbin.presentation.thread.ThreadRun
+import com.orbin.presentation.thread.ThreadStyle
 import com.orbin.ui.chrome.OrbinTwoPaneTags
 import com.orbin.ui.media.CoilMediaRenderer
 import com.orbin.ui.media.LocalCoilImageLoader
 import com.orbin.ui.media.LocalMediaRenderer
 import com.orbin.ui.theme.DensityChoice
 import com.orbin.ui.theme.OrbinTheme
+import com.orbin.ui.thread.ThreadScreen
 import com.orbin.ui.tokens.AppearancePreference
 import org.junit.Rule
 import org.junit.Test
@@ -66,7 +72,7 @@ class CatalogTwoPaneScreenshotTest {
 
     @Test fun darkLarge1024() = capture("dark_large_1024", AppearancePreference.Dark, LARGE, width = 1024)
 
-    @Test fun single640() = capture("single_640", AppearancePreference.Dark, 1f, width = 640, split = false)
+    @Test fun single640() = capture("single_640", AppearancePreference.Dark, 1f, width = 640, open = false)
 
     private fun capture(
         name: String,
@@ -74,11 +80,11 @@ class CatalogTwoPaneScreenshotTest {
         scale: Float,
         width: Int,
         rtl: Boolean = false,
-        split: Boolean = true,
+        open: Boolean = true,
     ) {
         val direction = if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
         val data = if (rtl) rtlFixture() else fixture()
-        val open = if (rtl) RTL_ROW else OPEN_ROW
+        val selected = if (rtl) RTL_ROW else OPEN_ROW
         composeRule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 OrbinTheme(preference = preference, density = DensityChoice.Compact, textScale = scale) {
@@ -91,6 +97,12 @@ class CatalogTwoPaneScreenshotTest {
                                 title = "/wsg/",
                                 state = ScreenState.Content(data),
                                 onIntent = {},
+                                threadPane = { id ->
+                                    ThreadScreen(
+                                        state = ScreenState.Content(threadFixture(id, rtl)),
+                                        onIntent = {},
+                                    )
+                                },
                             )
                         }
                     }
@@ -98,11 +110,13 @@ class CatalogTwoPaneScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag(CatalogTags.row(open)).performScrollTo().performClick()
-        composeRule.waitForIdle()
+        if (open) {
+            composeRule.onNodeWithTag(CatalogTags.row(selected)).performScrollTo().performClick()
+            composeRule.waitForIdle()
+        }
         composeRule.mainClock.advanceTimeBy(FRAME)
         composeRule.waitForIdle()
-        val file = if (split) "catalog_two_pane_$name" else "catalog_single_pane_640"
+        val file = if (open) "catalog_two_pane_$name" else "catalog_single_pane_640"
         composeRule.onNodeWithTag(OrbinTwoPaneTags.ROOT).captureRoboImage(
             "src/androidHostTest/screenshots/$file.png",
         )
@@ -211,6 +225,70 @@ private fun row(
     archived = false,
     thumbnailUrl = "https://example.org/thumb/$id",
 )
+
+private fun threadFixture(
+    id: Long,
+    rtl: Boolean,
+): ThreadContent {
+    val title =
+        if (rtl && id == RTL_ROW) {
+            "דיון >>15 https://example.com/orbin"
+        } else {
+            "Sticky: board rules and example announcement"
+        }
+    return ThreadContent(
+        title = title,
+        board = "wsg",
+        posts =
+            listOf(
+                ThreadPost(
+                    id = 1,
+                    opening = true,
+                    author = "op",
+                    time = "1970-01-01 00:00",
+                    depth = 0,
+                    originalPoster = true,
+                    fresh = false,
+                    collapsed = false,
+                    hiddenChildren = 0,
+                    body = listOf(ThreadRun.Words("Opening post with a wide picture.", ThreadStyle.Plain)),
+                    plain = "Opening post with a wide picture.",
+                    media = emptyList(),
+                    actions = listOf(ThreadAction.Watch, ThreadAction.Save),
+                ),
+                ThreadPost(
+                    id = 2,
+                    opening = false,
+                    author = "reader",
+                    time = "1970-01-01 00:05",
+                    depth = 1,
+                    originalPoster = false,
+                    fresh = true,
+                    parentId = 1,
+                    collapsed = false,
+                    hiddenChildren = 0,
+                    body =
+                        listOf(
+                            ThreadRun.Quote(postId = 1, label = ">>1", reachable = true),
+                            ThreadRun.Break,
+                            ThreadRun.Words("A reply under the opening post.", ThreadStyle.Plain),
+                        ),
+                    plain = ">>1 A reply under the opening post.",
+                    media = emptyList(),
+                    actions = listOf(ThreadAction.Collapse),
+                ),
+            ),
+        newCount = 1,
+        highlightId = null,
+        search = "",
+        textSelect = false,
+        saved = false,
+        watched = false,
+        fromSavedCopy = false,
+        refreshError = null,
+        effect = null,
+    )
+}
 
 private const val FRAME = 32L
 private const val PANE_HEIGHT = 800

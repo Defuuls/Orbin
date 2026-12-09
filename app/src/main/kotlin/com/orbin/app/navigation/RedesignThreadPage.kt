@@ -22,6 +22,7 @@ import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.thread.ThreadEffect
 import com.orbin.presentation.thread.ThreadIntent
 import com.orbin.presentation.thread.ThreadViewModel
+import com.orbin.ui.catalog.LocalCatalogDetailClose
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.thread.ThreadScreen
 
@@ -51,6 +52,43 @@ internal fun OrbinThreadPage(
             onOpenMedia = onOpenMedia,
         )
     }
+}
+
+/**
+ * The shared Thread screen inside the catalog's detail pane. Its back closes that pane.
+ * A narrow catalog never calls this: the tap navigates to the thread route instead.
+ */
+@Composable
+internal fun CatalogOpenedThread(
+    provider: String,
+    board: String,
+    thread: Long,
+    title: String,
+    onOpenMedia: (Int) -> Unit,
+) {
+    val close = LocalCatalogDetailClose.current
+    val bindings = rememberThreadHostBindings()
+    val key = ThreadKey(ProviderId(provider), BoardId(board), ThreadId(thread))
+    val model =
+        viewModel(key = "$provider/$board/$thread") {
+            ThreadViewModel(bindings.sites, key, title, bindings.ports)
+        }
+    val state by model.state.collectAsStateWithLifecycle()
+    val effect = (state as? ScreenState.Content)?.data?.effect
+    val context = LocalContext.current
+    val links = LocalUriHandler.current
+    LaunchedEffect(effect) {
+        when (val current = effect) {
+            is ThreadEffect.OpenViewer -> onOpenMedia(current.index)
+            is ThreadEffect.OpenLink -> links.openUri(current.url)
+            is ThreadEffect.Share -> shareText(context, current.text)
+            is ThreadEffect.Copy -> copyText(context, current.text)
+            ThreadEffect.Close -> close()
+            null -> return@LaunchedEffect
+        }
+        model.onIntent(ThreadIntent.ConsumeEffect)
+    }
+    ThreadScreen(state = state, onIntent = model::onIntent)
 }
 
 @Composable
