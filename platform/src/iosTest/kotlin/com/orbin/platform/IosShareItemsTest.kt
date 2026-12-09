@@ -26,8 +26,9 @@ class IosShareItemsTest {
     }
 
     @Test
-    fun aLinkThatDoesNotParseIsLeftOut() {
+    fun aBlankLinkIsLeftOut() {
         assertEquals(listOf<Any>("Text"), textShareItems("Text", ""))
+        assertEquals(listOf<Any>("Text"), textShareItems("Text", "   "))
     }
 
     @Test

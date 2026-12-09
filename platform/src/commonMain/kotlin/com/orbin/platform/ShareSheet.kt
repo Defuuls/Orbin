@@ -6,8 +6,9 @@ package com.orbin.platform
  */
 interface ShareSheet {
     /**
-     * Offers [text], and [url] as a link after it when there is one. A [url] that does not parse as a
-     * link is left out on iOS; Android sends the text and the link together as plain text.
+     * Offers [text], and [url] as a link after it when there is one. A blank [url] is left out on
+     * both platforms, and on iOS so is one that does not parse as a link. Android sends the text and
+     * the link together as plain text.
      *
      * @return false when nothing on the device can show the sheet.
      */

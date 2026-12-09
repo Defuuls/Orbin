@@ -75,6 +75,12 @@ class AndroidShareSheetTest {
     }
 
     @Test
+    fun aBlankLinkIsLeftOut() {
+        assertThat(textSendIntent("Text", "").getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("Text")
+        assertThat(textSendIntent("Text", "   ").getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("Text")
+    }
+
+    @Test
     fun shareTextOpensAChooserInANewTask() {
         assertThat(AndroidShareSheet(app).shareText("Post", "https://example.test/a.png")).isTrue()
 

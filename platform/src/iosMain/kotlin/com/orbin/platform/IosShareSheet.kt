@@ -83,11 +83,11 @@ fun topViewController(): UIViewController? {
 /** What the share sheet is handed for a file: its file URL. */
 internal fun fileShareItems(path: String): List<Any> = listOf(NSURL.fileURLWithPath(path))
 
-/** The text first, then the link when it parses as one. */
+/** The text first, then the link when there is one and it parses. A blank link is left out. */
 internal fun textShareItems(
     text: String,
     url: String?,
-): List<Any> = listOfNotNull(text, url?.let { NSURL.URLWithString(it) })
+): List<Any> = listOfNotNull(text, url?.takeIf { it.isNotBlank() }?.let { NSURL.URLWithString(it) })
 
 internal fun clipboardItems(text: String): List<Map<Any?, Any>> = listOf(mapOf("public.utf8-plain-text" to text))
 

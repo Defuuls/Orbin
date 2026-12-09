@@ -56,14 +56,15 @@ internal fun fileSendIntent(
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
-/** The send intent for text, with the link on its own line after it, as plain text. */
+/** The send intent for text, with the link on its own line after it, as plain text. Blank parts are left out. */
 internal fun textSendIntent(
     text: String,
     url: String?,
 ): Intent =
     Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, listOfNotNull(text.takeIf { it.isNotBlank() }, url).joinToString("\n"))
+        val parts = listOf(text, url.orEmpty()).filter { it.isNotBlank() }
+        putExtra(Intent.EXTRA_TEXT, parts.joinToString("\n"))
     }
 
 /** Opens the system share sheet; false when no activity can show it. */
