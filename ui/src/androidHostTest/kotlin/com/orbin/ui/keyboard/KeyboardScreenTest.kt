@@ -19,6 +19,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.unit.DpRect
@@ -198,6 +199,29 @@ class KeyboardScreenTest {
         assertEquals(on.title.left, on.neighbourTitle.left)
     }
 
+    @Test
+    fun theRingDoesNotMoveAThreadReplyOrItsContent() {
+        val first = reply(1).copy(opening = false, originalPoster = false, depth = 1)
+        val page = threadPage().copy(posts = listOf(first, reply(2)), highlightId = 1L)
+        composeRule.setContent {
+            OrbinTheme {
+                ThreadScreen(state = ScreenState.Content(page), onIntent = {})
+            }
+        }
+        composeRule.waitForIdle()
+        val off = threadGeometry()
+        composeRule.onNodeWithTag(ShortcutTags.ROOT).performKeyInput { press(Key.MoveEnd) }
+        composeRule.waitForIdle()
+        val on = threadGeometry()
+        assertEquals(off.row.left, on.row.left)
+        assertEquals(off.row.top, on.row.top)
+        assertEquals(off.row.right, on.row.right)
+        assertEquals(off.row.bottom, on.row.bottom)
+        assertEquals(off.body.left, on.body.left)
+        assertEquals(off.body.top, on.body.top)
+        assertEquals(on.body.left, on.neighbourBody.left)
+    }
+
     private fun feedGeometry(): FeedGeometry {
         val rows = composeRule.onAllNodesWithTag(PostTags.ROW, useUnmergedTree = true)
         val thumbs = composeRule.onAllNodesWithTag(PostTags.THUMB, useUnmergedTree = true)
@@ -209,6 +233,13 @@ class KeyboardScreenTest {
             neighbourThumb = thumbs[1].getUnclippedBoundsInRoot(),
             neighbourTitle = titles[1].getUnclippedBoundsInRoot(),
         )
+    }
+
+    private fun threadGeometry(): ThreadGeometry {
+        val body = composeRule.onNodeWithText("Reply 1", substring = false).getUnclippedBoundsInRoot()
+        val neighbour = composeRule.onNodeWithText("Reply 2", substring = false).getUnclippedBoundsInRoot()
+        val row = composeRule.onNodeWithTag(ThreadTags.post(1), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        return ThreadGeometry(row, body, neighbour)
     }
 
     private fun exercise(
@@ -254,6 +285,12 @@ class KeyboardScreenTest {
         composeRule.onNodeWithContentDescription("Search settings").assertIsFocused()
     }
 }
+
+private data class ThreadGeometry(
+    val row: DpRect,
+    val body: DpRect,
+    val neighbourBody: DpRect,
+)
 
 private data class FeedGeometry(
     val row: DpRect,

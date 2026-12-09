@@ -91,8 +91,9 @@ data class ShortcutTitles(
  * Bridge from the iPad key-command overlay to the same handler the Compose key path uses.
  * A second delivery of the same shortcut within a few milliseconds is dropped, because the
  * overlay and the Compose key event can both see one key. Escape is special: UIKit reports it
- * on the way down and Compose reports it on the way up, so the key-up of a press the overlay
- * already ran is the same press and does not run again.
+ * on the way down and Compose reports it on the way up. The key-down marks that press consumed,
+ * and the key-up of the same press does not run again, however long the key was held. A new
+ * key-down is a new press. A missed key-up does not swallow it.
  */
 class ShortcutSlot {
     var titles: ShortcutTitles? = null
@@ -116,34 +117,26 @@ class ShortcutSlot {
         release: Boolean = false,
     ) {
         if (!accepts(shortcut)) return
-        // A different key means the outstanding Escape up was missed. Drop the flag so it
-        // cannot swallow the next Escape.
-        if (shortcut != Shortcut.Escape) escapeDown = false
-        if (pairedEscapeRelease(shortcut, release, now)) {
+        if (isPairedEscapeRelease(shortcut, release)) {
             escapeDown = false
             return
         }
         if (shortcut == last && now - lastAt < DUPLICATE_WINDOW_MS) return
+        // A new key-down consumes that press. Anything else leaves no Escape press open,
+        // so a missed key-up cannot swallow the next one.
         escapeDown = shortcut == Shortcut.Escape && !release
         last = shortcut
         lastAt = now
         handler(shortcut)
     }
 
-    /** The key-up of a press whose key-down already ran, within [ESCAPE_PAIR_MS]. */
-    private fun pairedEscapeRelease(
+    /** The Compose key-up of the press whose UIKit key-down already ran. */
+    private fun isPairedEscapeRelease(
         shortcut: Shortcut,
         release: Boolean,
-        now: Long,
-    ): Boolean {
-        if (shortcut != Shortcut.Escape || !release || !escapeDown) return false
-        return now - lastAt < ESCAPE_PAIR_MS
-    }
+    ): Boolean = shortcut == Shortcut.Escape && release && escapeDown
 
     private companion object {
         const val DUPLICATE_WINDOW_MS = 40L
-
-        /** A later Escape than this is a new press, even if the earlier key-up never arrived. */
-        const val ESCAPE_PAIR_MS = 1_000L
     }
 }
