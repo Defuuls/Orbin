@@ -9,8 +9,8 @@ import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.io.IOException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 
 /**
@@ -32,6 +32,8 @@ internal class FoolFuukaArchiveSource(
 
     override val boards: Set<String> = catalog.boards
 
+    private val gate = Mutex()
+
     private var retryAtMillis: Long = 0L
 
     private var stoppedForSession: Boolean = false
@@ -41,6 +43,13 @@ internal class FoolFuukaArchiveSource(
         number: Long,
     ): OrbinResult<ArchivedThread> {
         if (!canRequest(board, number)) return OrbinResult.Failure(DataError.NotFound())
+        return gate.withLock { load(board, number) }
+    }
+
+    private suspend fun load(
+        board: String,
+        number: Long,
+    ): OrbinResult<ArchivedThread> {
         coolingOrStopped()?.let { return it }
         return when (val fetched = fetch(threadUrl(board, number))) {
             is OrbinResult.Failure -> fetched
@@ -71,8 +80,6 @@ internal class FoolFuukaArchiveSource(
     private suspend fun fetch(url: String): OrbinResult<ArchiveHttpResult> =
         try {
             OrbinResult.Success(transport.get(url))
-        } catch (e: TimeoutCancellationException) {
-            OrbinResult.Failure(DataError.Timeout(e))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -85,7 +92,7 @@ internal class FoolFuukaArchiveSource(
     ): OrbinResult<ArchivedThread> {
         if (response.tooLarge) return OrbinResult.Failure(DataError.Parse())
         val challenge = FoolFuukaResponses.isArchiveChallenge(response.body, response.cfMitigated)
-        val retryAfterSeconds = rememberRateLimit(response)
+        val retryAfterSeconds = rememberBackoff(response, challenge)
         if (response.status == FoolFuukaResponses.HTTP_FORBIDDEN && !challenge) stoppedForSession = true
         val parsed =
             FoolFuukaResponses.interpret(
@@ -99,8 +106,13 @@ internal class FoolFuukaArchiveSource(
         return wrap(parsed)
     }
 
-    private fun rememberRateLimit(response: ArchiveHttpResult): Long? {
-        if (response.status != FoolFuukaResponses.HTTP_TOO_MANY_REQUESTS) return null
+    private fun rememberBackoff(
+        response: ArchiveHttpResult,
+        challenge: Boolean,
+    ): Long? {
+        val rateLimited = response.status == FoolFuukaResponses.HTTP_TOO_MANY_REQUESTS
+        val challengeForbidden = challenge && response.status == FoolFuukaResponses.HTTP_FORBIDDEN
+        if (!rateLimited && !challengeForbidden) return null
         val captured = now()
         retryAtMillis = retryDeadlineMillis(response.retryAfter, captured)
         val wait = (retryAtMillis - captured).coerceAtLeast(0L)
@@ -124,11 +136,8 @@ private fun Throwable.toTransportError(): DataError =
         is ConnectTimeoutException,
         is SocketTimeoutException,
         -> DataError.Timeout(this)
-        is IOException -> if (isTimeoutMessage()) DataError.Timeout(this) else DataError.Offline(this)
-        else -> if (isTimeoutMessage()) DataError.Timeout(this) else DataError.Offline(this)
+        else -> DataError.Offline(this)
     }
-
-private fun Throwable.isTimeoutMessage(): Boolean = message.orEmpty().lowercase().contains("timeout")
 
 /**
  * Asks each enabled archive that publishes the board, and nobody when none are on.

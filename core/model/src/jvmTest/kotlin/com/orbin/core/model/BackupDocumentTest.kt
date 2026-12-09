@@ -151,12 +151,12 @@ class BackupDocumentTest {
             """
             {
               "exportedAt": "2026-12-09T00:00:00Z",
-              "deletedThreadArchives": ["desuarchive.org", "archived.moe", "archive.4plebs.org"],
-              "archiveLookup": { "host": "desuarchive.org", "board": "g", "thread": 1 },
+              "deletedThreadArchives": ["archive.4plebs.org", "example.org"],
+              "archiveLookup": { "host": "example.org", "board": "g", "thread": 1 },
               "settings": {
                 "amoled": true,
                 "deletedThreadArchiveEnabled": ["4plebs"],
-                "deletedThreadArchives": { "desuarchive.org": true }
+                "deletedThreadArchives": { "archive.4plebs.org": true }
               }
             }
             """.trimIndent()
@@ -170,9 +170,8 @@ class BackupDocumentTest {
             ),
         )
         val encoded = encode(restored)
-        assertThat(encoded).doesNotContain("desuarchive.org")
-        assertThat(encoded).doesNotContain("archived.moe")
         assertThat(encoded).doesNotContain("archive.4plebs.org")
+        assertThat(encoded).doesNotContain("example.org")
         assertThat(encoded).doesNotContain("deletedThreadArchive")
         assertThat(encoded).doesNotContain("archiveLookup")
         assertThat(BACKUP_EXCLUDED_KEYS).containsAtLeast(

@@ -3,6 +3,9 @@ package com.orbin.data.deletedarchive
 /** How long to wait when an archive sends no usable `Retry-After`. */
 internal const val DEFAULT_RETRY_MILLIS: Long = 60_000L
 
+/** Longest delay a `Retry-After` seconds value is allowed to impose. */
+internal const val MAX_RETRY_SECONDS: Long = 86_400L
+
 private const val MILLIS_PER_SECOND = 1_000L
 
 private val HTTP_DATE =
@@ -19,8 +22,9 @@ private val MONTHS =
 /**
  * Absolute time, in epoch millis, before which this archive must not be contacted again.
  *
- * [header] is the raw `Retry-After` value: a delay in seconds, or an HTTP date. Anything else,
- * including a missing header, waits [DEFAULT_RETRY_MILLIS].
+ * [header] is the raw `Retry-After` value: a delay in seconds, or an HTTP date. A negative number,
+ * a value that does not parse, and a missing header all wait [DEFAULT_RETRY_MILLIS]. A seconds
+ * value is capped at [MAX_RETRY_SECONDS] so the multiplication cannot overflow.
  */
 internal fun retryDeadlineMillis(
     header: String?,
@@ -28,9 +32,22 @@ internal fun retryDeadlineMillis(
 ): Long {
     val raw = header?.trim().orEmpty()
     val seconds = raw.toLongOrNull()
-    if (seconds != null) return nowMillis + seconds.coerceAtLeast(0L) * MILLIS_PER_SECOND
-    val date = if (raw.isEmpty()) null else parseHttpDateMillis(raw)
-    return date ?: (nowMillis + DEFAULT_RETRY_MILLIS)
+    if (seconds != null) {
+        if (seconds < 0L) return addDelay(nowMillis, DEFAULT_RETRY_MILLIS)
+        val capped = seconds.coerceAtMost(MAX_RETRY_SECONDS)
+        return addDelay(nowMillis, capped * MILLIS_PER_SECOND)
+    }
+    if (raw.isEmpty()) return addDelay(nowMillis, DEFAULT_RETRY_MILLIS)
+    return parseHttpDateMillis(raw) ?: addDelay(nowMillis, DEFAULT_RETRY_MILLIS)
+}
+
+private fun addDelay(
+    nowMillis: Long,
+    delayMillis: Long,
+): Long {
+    if (delayMillis <= 0L) return nowMillis
+    if (nowMillis > Long.MAX_VALUE - delayMillis) return Long.MAX_VALUE
+    return nowMillis + delayMillis
 }
 
 /** IMF-fixdate (`Sun, 06 Nov 1994 08:49:37 GMT`), or null when [value] is not one. */

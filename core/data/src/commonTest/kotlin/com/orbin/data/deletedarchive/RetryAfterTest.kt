@@ -14,6 +14,10 @@ class RetryAfterTest {
         assertNull(parseHttpDateMillis("soon"))
         assertEquals(now + DEFAULT_RETRY_MILLIS, retryDeadlineMillis(null, now))
         assertEquals(now + DEFAULT_RETRY_MILLIS, retryDeadlineMillis("soon", now))
+        assertEquals(now + DEFAULT_RETRY_MILLIS, retryDeadlineMillis("-5", now))
+        assertEquals(now + MAX_RETRY_SECONDS * 1_000L, retryDeadlineMillis("9223372036854775807", now))
+        assertEquals(now + DEFAULT_RETRY_MILLIS, retryDeadlineMillis("not a delay", now))
+        assertEquals(Long.MAX_VALUE, retryDeadlineMillis("10", Long.MAX_VALUE - 1_000L))
     }
 
     private companion object {

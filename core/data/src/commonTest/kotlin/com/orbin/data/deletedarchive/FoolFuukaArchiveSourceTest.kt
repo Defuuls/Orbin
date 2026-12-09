@@ -6,11 +6,20 @@ import com.orbin.domain.archive.ArchiveChallenge
 import com.orbin.domain.archive.ArchivedThread
 import com.orbin.domain.archive.DeletedThreadArchiveRegistry
 import com.orbin.domain.archive.DeletedThreadArchiveSource
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -77,23 +86,107 @@ class FoolFuukaArchiveSourceTest {
         }
 
     @Test
-    fun aChallenge403DoesNotStopTheArchive() =
+    fun aChallenge403BacksOffInsteadOfStoppingForTheSession() =
         runTest {
+            val clock = FakeClock(1_000_000L)
             var calls = 0
-            val transport =
-                ArchiveTransport {
-                    calls += 1
-                    ArchiveHttpResult(
-                        FoolFuukaResponses.HTTP_FORBIDDEN,
-                        FoolFuukaFixtures.challenge,
-                    )
-                }
-            val source = FoolFuukaArchiveSource(fourplebs(), transport, enabled = true)
+            val source =
+                FoolFuukaArchiveSource(
+                    fourplebs(),
+                    ArchiveTransport {
+                        calls += 1
+                        ArchiveHttpResult(FoolFuukaResponses.HTTP_FORBIDDEN, FoolFuukaFixtures.challenge)
+                    },
+                    enabled = true,
+                    now = clock::now,
+                )
             val error = source.thread("adv", 1L).errorOrNull()
-            source.thread("adv", 1L)
+            val cooled = source.thread("adv", 1L).errorOrNull()
             assertIs<DataError.NotFound>(error)
             assertIs<ArchiveChallenge>(error.cause)
+            assertIs<DataError.RateLimited>(cooled)
+            assertEquals(1, calls)
+            clock.advance(DEFAULT_RETRY_MILLIS)
+            source.thread("adv", 1L)
             assertEquals(2, calls)
+        }
+
+    @Test
+    fun aChallenge403HonorsRetryAfter() =
+        runTest {
+            val clock = FakeClock(1_000_000L)
+            var calls = 0
+            val source =
+                FoolFuukaArchiveSource(
+                    fourplebs(),
+                    ArchiveTransport {
+                        calls += 1
+                        ArchiveHttpResult(
+                            FoolFuukaResponses.HTTP_FORBIDDEN,
+                            FoolFuukaFixtures.challenge,
+                            retryAfter = "10",
+                        )
+                    },
+                    enabled = true,
+                    now = clock::now,
+                )
+            source.thread("adv", 1L)
+            clock.advance(9_000L)
+            source.thread("adv", 1L)
+            assertEquals(1, calls)
+            clock.advance(1_000L)
+            source.thread("adv", 1L)
+            assertEquals(2, calls)
+        }
+
+    @Test
+    fun twoCallsDuringACooldownShareOneNetworkRequest() =
+        runTest {
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            var calls = 0
+            val source =
+                FoolFuukaArchiveSource(
+                    fourplebs(),
+                    ArchiveTransport {
+                        calls += 1
+                        entered.complete(Unit)
+                        release.await()
+                        ArchiveHttpResult(
+                            FoolFuukaResponses.HTTP_TOO_MANY_REQUESTS,
+                            FoolFuukaFixtures.RATE_LIMITED,
+                            "30",
+                        )
+                    },
+                    enabled = true,
+                    now = { 1_000_000L },
+                )
+            val first = async { source.thread("adv", 1L) }
+            entered.await()
+            val second = async { source.thread("adv", 1L) }
+            repeat(8) { yield() }
+            assertEquals(1, calls)
+            release.complete(Unit)
+            val results = listOf(first.await().errorOrNull(), second.await().errorOrNull())
+            assertTrue(results.all { it is DataError.RateLimited })
+            assertEquals(1, calls)
+        }
+
+    @Test
+    fun anOuterTimeoutIsRethrown() =
+        runTest {
+            val source =
+                FoolFuukaArchiveSource(
+                    fourplebs(),
+                    ArchiveTransport {
+                        delay(60_000)
+                        error("the outer timeout should have cancelled this request")
+                    },
+                    enabled = true,
+                )
+            assertFailsWith<TimeoutCancellationException> {
+                withTimeout(20) { source.thread("adv", 1L) }
+            }
         }
 
     @Test
@@ -106,6 +199,22 @@ class FoolFuukaArchiveSourceTest {
                     enabled = true,
                 ).thread("adv", 1L).errorOrNull()
             assertIs<DataError.Timeout>(timedOut)
+
+            val connect =
+                FoolFuukaArchiveSource(
+                    fourplebs(),
+                    ArchiveTransport { throw ConnectTimeoutException("connect timed out") },
+                    enabled = true,
+                ).thread("adv", 1L).errorOrNull()
+            assertIs<DataError.Timeout>(connect)
+
+            val socket =
+                FoolFuukaArchiveSource(
+                    fourplebs(),
+                    ArchiveTransport { throw SocketTimeoutException("socket timed out") },
+                    enabled = true,
+                ).thread("adv", 1L).errorOrNull()
+            assertIs<DataError.Timeout>(socket)
 
             val offline =
                 FoolFuukaArchiveSource(
