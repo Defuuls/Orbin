@@ -40,7 +40,7 @@ internal object FoolFuukaResponses {
         cfMitigated: String?,
     ): Boolean {
         if (!cfMitigated.isNullOrBlank()) return true
-        val sample = body.take(CHALLENGE_SCAN_CHARS).lowercase()
+        val sample = body.take(ARCHIVE_CHALLENGE_SCAN_CHARS).lowercase()
         val html = "<html" in sample || "<!doctype html" in sample
         return html && CHALLENGE_MARKERS.any { it in sample }
     }
@@ -54,7 +54,7 @@ internal object FoolFuukaResponses {
             "performing security verification",
         )
 
-    private const val CHALLENGE_SCAN_CHARS = 8 * 1024
+    internal const val ARCHIVE_CHALLENGE_SCAN_CHARS = 8 * 1024
 
     internal const val HTTP_OK = 200
 

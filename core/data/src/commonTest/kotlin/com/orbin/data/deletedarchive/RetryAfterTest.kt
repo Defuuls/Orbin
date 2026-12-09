@@ -20,7 +20,9 @@ class RetryAfterTest {
         assertEquals(Long.MAX_VALUE, retryDeadlineMillis("10", Long.MAX_VALUE - 1_000L))
         val day = MAX_RETRY_SECONDS * 1_000L
         assertEquals(DATE_NOW + day, retryDeadlineMillis("Thu, 01 Jan 2099 00:00:00 GMT", DATE_NOW))
+        assertEquals(DATE_NOW + day, retryDeadlineMillis("Thu, 10 Dec 2026 00:00:00 GMT", DATE_NOW))
         assertEquals(DATE_NOW + DEFAULT_RETRY_MILLIS, retryDeadlineMillis("Sun, 06 Nov 1994 08:49:37 GMT", DATE_NOW))
+        assertEquals(DATE_NOW + DEFAULT_RETRY_MILLIS, retryDeadlineMillis("Wed, 09 Dec 2026 00:00:00 GMT", DATE_NOW))
     }
 
     private companion object {

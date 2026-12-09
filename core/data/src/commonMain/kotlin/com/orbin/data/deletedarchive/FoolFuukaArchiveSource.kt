@@ -90,8 +90,8 @@ internal class FoolFuukaArchiveSource(
         board: String,
         response: ArchiveHttpResult,
     ): OrbinResult<ArchivedThread> {
-        if (response.tooLarge) return OrbinResult.Failure(DataError.Parse())
         val challenge = FoolFuukaResponses.isArchiveChallenge(response.body, response.cfMitigated)
+        if (response.tooLarge && !challenge) return OrbinResult.Failure(DataError.Parse())
         val retryAfterSeconds = rememberBackoff(response, challenge)
         if (response.status == FoolFuukaResponses.HTTP_FORBIDDEN && !challenge) stoppedForSession = true
         val parsed =

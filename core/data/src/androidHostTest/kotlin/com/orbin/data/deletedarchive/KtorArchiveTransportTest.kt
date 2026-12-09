@@ -38,4 +38,26 @@ class KtorArchiveTransportTest {
                 NetworkConfig.DEFAULT_USER_AGENT,
             )
         }
+
+    @Test
+    fun anOversizedBodyKeepsOnlyTheChallengePrefix() =
+        runTest {
+            val prefix = FoolFuukaFixtures.challenge.encodeToByteArray()
+            val overflow = prefix + ByteArray(MAX_ARCHIVE_THREAD_BYTES)
+            val engine =
+                MockEngine {
+                    respond(
+                        content = overflow,
+                        status = HttpStatusCode.OK,
+                        headers = headersOf("cf-mitigated", "challenge"),
+                    )
+                }
+            archiveHttpClient(engine).use { client ->
+                val result = KtorArchiveTransport(client).get("https://archive.4plebs.org/thread")
+                assertThat(result.tooLarge).isTrue()
+                assertThat(result.cfMitigated).isEqualTo("challenge")
+                assertThat(result.body.length).isAtMost(FoolFuukaResponses.ARCHIVE_CHALLENGE_SCAN_CHARS)
+                assertThat(result.body).contains("Just a moment")
+            }
+        }
 }

@@ -1,6 +1,5 @@
 package com.orbin.data.deletedarchive
 
-import com.orbin.network.ktor.readBoundedBytes
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
@@ -8,8 +7,10 @@ import io.ktor.client.request.header
 import io.ktor.client.request.headers
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
-import kotlinx.io.IOException
+import io.ktor.utils.io.readBuffer
+import kotlinx.io.readByteArray
 
 /** One archive HTTP call. No cookies are carried in or out. */
 fun interface ArchiveTransport {
@@ -21,7 +22,10 @@ data class ArchiveHttpResult(
     val body: String,
     /** Raw `Retry-After` header: a number of seconds, or an HTTP date. */
     val retryAfter: String? = null,
-    /** The body was larger than [MAX_ARCHIVE_THREAD_BYTES] and was not kept. */
+    /**
+     * The body was larger than [MAX_ARCHIVE_THREAD_BYTES]. [body] is then only the bounded prefix
+     * already read, long enough to recognize a challenge page and no further.
+     */
     val tooLarge: Boolean = false,
     /** Cloudflare's `cf-mitigated` header, when the response is a challenge instead of JSON. */
     val cfMitigated: String? = null,
@@ -44,7 +48,7 @@ fun archiveHttpClient(engine: HttpClientEngine): HttpClient =
 
 /**
  * GET with the app's user agent, no `Cookie` header, and no use of `Set-Cookie`. A body over
- * [MAX_ARCHIVE_THREAD_BYTES] is discarded.
+ * [MAX_ARCHIVE_THREAD_BYTES] is not kept past the challenge-page prefix already read.
  */
 class KtorArchiveTransport(
     private val client: HttpClient,
@@ -64,22 +68,21 @@ class KtorArchiveTransport(
     private suspend fun HttpResponse.toArchiveResult(): ArchiveHttpResult {
         val retryAfter = headers[HttpHeaders.RetryAfter]
         val cfMitigated = headers[CF_MITIGATED]
-        val bytes =
-            try {
-                readBoundedBytes(MAX_ARCHIVE_THREAD_BYTES)
-            } catch (_: IOException) {
-                return ArchiveHttpResult(
-                    status.value,
-                    body = "",
-                    retryAfter = retryAfter,
-                    tooLarge = true,
-                    cfMitigated = cfMitigated,
-                )
+        val channel = bodyAsChannel()
+        val bytes = channel.readBuffer((MAX_ARCHIVE_THREAD_BYTES + 1).toLong()).readByteArray()
+        val tooLarge = bytes.size > MAX_ARCHIVE_THREAD_BYTES
+        if (tooLarge) channel.cancel(null)
+        val kept =
+            if (tooLarge) {
+                bytes.copyOf(minOf(bytes.size, FoolFuukaResponses.ARCHIVE_CHALLENGE_SCAN_CHARS))
+            } else {
+                bytes
             }
         return ArchiveHttpResult(
             status = status.value,
-            body = bytes.decodeToString(),
+            body = kept.decodeToString(),
             retryAfter = retryAfter,
+            tooLarge = tooLarge,
             cfMitigated = cfMitigated,
         )
     }

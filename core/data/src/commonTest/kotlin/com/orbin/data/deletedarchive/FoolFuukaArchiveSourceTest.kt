@@ -130,6 +130,61 @@ class FoolFuukaArchiveSourceTest {
         }
 
     @Test
+    fun anOversized403WithCfMitigatedBacksOff() =
+        runTest {
+            assertChallengeBacksOff(
+                FoolFuukaResponses.HTTP_FORBIDDEN,
+                "",
+                "challenge",
+                tooLarge = true,
+            )
+        }
+
+    @Test
+    fun anOversized200WithCfMitigatedBacksOff() =
+        runTest {
+            assertChallengeBacksOff(
+                FoolFuukaResponses.HTTP_OK,
+                "",
+                "challenge",
+                tooLarge = true,
+            )
+        }
+
+    @Test
+    fun anOversizedChallengePageBacksOffFromTheBodyPrefix() =
+        runTest {
+            assertChallengeBacksOff(
+                FoolFuukaResponses.HTTP_OK,
+                FoolFuukaFixtures.challenge,
+                null,
+                tooLarge = true,
+            )
+        }
+
+    @Test
+    fun anOversizedNormalResponseStaysTooLarge() =
+        runTest {
+            var calls = 0
+            val source =
+                FoolFuukaArchiveSource(
+                    fourplebs(),
+                    ArchiveTransport {
+                        calls += 1
+                        ArchiveHttpResult(
+                            FoolFuukaResponses.HTTP_OK,
+                            FoolFuukaFixtures.normal,
+                            tooLarge = true,
+                        )
+                    },
+                    enabled = true,
+                )
+            assertIs<DataError.Parse>(source.thread("adv", 1L).errorOrNull())
+            assertIs<DataError.Parse>(source.thread("adv", 1L).errorOrNull())
+            assertEquals(2, calls)
+        }
+
+    @Test
     fun aChallenge403HonorsRetryAfter() =
         runTest {
             val clock = FakeClock(1_000_000L)
@@ -269,6 +324,7 @@ class FoolFuukaArchiveSourceTest {
         status: Int,
         body: String,
         cfMitigated: String?,
+        tooLarge: Boolean = false,
     ) {
         val clock = FakeClock(1_000_000L)
         var calls = 0
@@ -277,7 +333,7 @@ class FoolFuukaArchiveSourceTest {
                 fourplebs(),
                 ArchiveTransport {
                     calls += 1
-                    ArchiveHttpResult(status, body, cfMitigated = cfMitigated)
+                    ArchiveHttpResult(status, body, cfMitigated = cfMitigated, tooLarge = tooLarge)
                 },
                 enabled = true,
                 now = clock::now,
