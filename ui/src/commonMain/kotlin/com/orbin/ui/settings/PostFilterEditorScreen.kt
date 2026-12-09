@@ -3,6 +3,7 @@ package com.orbin.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -10,8 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldDecorator
@@ -21,14 +26,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.orbin.core.model.PostFilterAction
 import com.orbin.core.model.PostFilterKind
+import com.orbin.core.model.PostFilterPatternRejection
 import com.orbin.presentation.nav.ShortcutSink
 import com.orbin.presentation.settings.PostFilterEditorIntent
 import com.orbin.presentation.settings.PostFilterEditorPage
@@ -43,6 +52,7 @@ import com.orbin.ui.resources.settings_filter_action
 import com.orbin.ui.resources.settings_filter_add
 import com.orbin.ui.resources.settings_filter_hide
 import com.orbin.ui.resources.settings_filter_highlight
+import com.orbin.ui.resources.settings_filter_invalid
 import com.orbin.ui.resources.settings_filter_kind_country
 import com.orbin.ui.resources.settings_filter_kind_name
 import com.orbin.ui.resources.settings_filter_kind_text
@@ -52,7 +62,8 @@ import com.orbin.ui.resources.settings_filter_pattern
 import com.orbin.ui.resources.settings_filter_regex
 import com.orbin.ui.resources.settings_filter_remove
 import com.orbin.ui.resources.settings_filter_rules
-import com.orbin.ui.text.OrbinUserText
+import com.orbin.ui.resources.settings_filter_runaway
+import com.orbin.ui.resources.settings_filter_too_long
 import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
@@ -115,15 +126,19 @@ private fun StoredRule(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                OrbinUserText(
+                BasicText(
                     text = rule.rule.pattern,
                     modifier = Modifier.testTag(postFilterRuleTextTag(index)),
-                    style = roles.body,
-                    color = scheme.text,
+                    style =
+                        roles.body.copy(
+                            color = scheme.text,
+                            textAlign = TextAlign.Start,
+                            textDirection = TextDirection.Ltr,
+                        ),
                 )
                 val state = rule.state
                 if (state is PostFilterPatternState.Rejected) {
-                    RejectionLine(state.message, postFilterRuleMessageTag(index))
+                    RejectionLine(rejectionText(state.reason), postFilterRuleMessageTag(index))
                 }
                 BasicText(
                     kindLabel(rule.rule.kind) + " · " + actionLabel(rule.rule.action),
@@ -172,7 +187,7 @@ private fun DraftBlock(
         BasicText(label, style = roles.label.copy(color = scheme.text))
         BasicTextField(
             state = state,
-            textStyle = roles.body.userText().copy(color = scheme.text),
+            textStyle = roles.body.userText().copy(color = scheme.text, textDirection = TextDirection.Ltr),
             cursorBrush = SolidColor(scheme.text),
             modifier =
                 Modifier
@@ -201,7 +216,7 @@ private fun DraftBlock(
         )
         val draft = page.draftState
         if (draft is PostFilterPatternState.Rejected) {
-            RejectionLine(draft.message, POST_FILTER_MESSAGE)
+            RejectionLine(rejectionText(draft.reason), POST_FILTER_MESSAGE)
         }
         RegexRow(page.regex) { onIntent(PostFilterEditorIntent.Regex(it)) }
         BasicText(
@@ -249,6 +264,14 @@ private fun RegexRow(
 }
 
 @Composable
+private fun rejectionText(reason: PostFilterPatternRejection): String =
+    when (reason) {
+        PostFilterPatternRejection.TOO_LONG -> stringResource(Res.string.settings_filter_too_long)
+        PostFilterPatternRejection.RUNAWAY -> stringResource(Res.string.settings_filter_runaway)
+        PostFilterPatternRejection.INVALID_REGEX -> stringResource(Res.string.settings_filter_invalid)
+    }
+
+@Composable
 private fun FilterChoices(
     label: String,
     options: List<String>,
@@ -259,16 +282,27 @@ private fun FilterChoices(
     val roles = LocalTextRoles.current
     Column(Modifier.fillMaxWidth().padding(bottom = OrbinMetrics.TIGHT.dp)) {
         BasicText(label, style = roles.meta.copy(color = scheme.muted))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp)) {
+        FlowRow(
+            Modifier.fillMaxWidth().selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
+            verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
+        ) {
             options.forEachIndexed { index, option ->
-                BasicText(
-                    option,
-                    modifier =
-                        Modifier
-                            .touchTarget()
-                            .clickable(role = Role.RadioButton) { onSelect(index) },
-                    style = roles.label.copy(color = if (index == selected) scheme.accentText else scheme.text),
-                )
+                val on = index == selected
+                Box(
+                    Modifier
+                        .sizeIn(minWidth = OrbinMetrics.TOUCH_ANDROID.dp, minHeight = OrbinMetrics.TOUCH_ANDROID.dp)
+                        .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
+                        .background(if (on) scheme.raised else scheme.ground)
+                        .selectable(selected = on, role = Role.RadioButton) { onSelect(index) }
+                        .padding(horizontal = OrbinMetrics.TIGHT.dp, vertical = OrbinMetrics.EDGE.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        option,
+                        style = roles.label.copy(color = if (on) scheme.accentText else scheme.text),
+                    )
+                }
             }
         }
     }

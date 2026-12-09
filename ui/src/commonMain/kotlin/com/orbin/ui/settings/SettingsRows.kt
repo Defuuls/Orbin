@@ -1,7 +1,9 @@
 package com.orbin.ui.settings
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.toggleable
@@ -23,15 +26,24 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +57,7 @@ import com.orbin.presentation.settings.SettingValue
 import com.orbin.presentation.settings.SettingsCopy
 import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.TrailingKind
+import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.keyboard.trackTextEntry
 import com.orbin.ui.text.isolateLtr
 import com.orbin.ui.text.userText
@@ -83,6 +96,7 @@ internal fun Modifier.settingsFieldChrome(fill: Color): Modifier =
         .padding(OrbinMetrics.SCREEN.dp)
 
 internal const val ROW_TAG = "settings-row"
+internal const val POST_FILTER_OPEN = "post-filter-open"
 
 private const val WORD_VALUE_MAX = 160
 
@@ -139,7 +153,13 @@ internal fun SettingsRows(
                     onIntent(SettingsIntent.OpenChoice(row.id))
                 }
             is SettingValue.Action ->
-                ValueRow(row, label, hint, value.detail, value.trailing) { onIntent(SettingsIntent.Activate(row.id)) }
+                if (row.id == "postFilterRules") {
+                    PostFilterNavigationRow(label) { onIntent(SettingsIntent.OpenPostFilters) }
+                } else {
+                    ValueRow(row, label, hint, value.detail, value.trailing) {
+                        onIntent(SettingsIntent.Activate(row.id))
+                    }
+                }
             is SettingValue.Info -> ValueRow(row, label, hint, value.detail, value.trailing, onClick = null)
             is SettingValue.Text -> TextRow(row, label, value.text, onIntent)
         }
@@ -280,12 +300,44 @@ private fun TextRow(
     text: String,
     onIntent: (SettingsIntent) -> Unit,
 ) {
-    DraftField(label, text) { typed ->
-        if (row.id == "postFilterRules") {
-            onIntent(SettingsIntent.OpenPostFilters)
-        } else {
-            onIntent(SettingsIntent.EditText(row.id, typed))
-        }
+    DraftField(label, text) { onIntent(SettingsIntent.EditText(row.id, it)) }
+}
+
+@Composable
+private fun PostFilterNavigationRow(
+    label: String,
+    onOpen: () -> Unit,
+) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    val focus = remember { FocusRequester() }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = OrbinMetrics.ROW_SETTINGS_MIN.dp)
+            .testTag(POST_FILTER_OPEN)
+            .focusRequester(focus)
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
+                if (enter && event.type == KeyEventType.KeyUp) {
+                    onOpen()
+                    true
+                } else {
+                    false
+                }
+            }.clickable(role = Role.Button, onClick = onOpen)
+            .padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        BasicText(label, modifier = Modifier.weight(1f), style = roles.label.copy(color = scheme.text))
+        Image(
+            imageVector = OrbinIcons.Back,
+            contentDescription = null,
+            modifier = Modifier.size(OrbinMetrics.ICON_SMALL.dp).graphicsLayer { scaleX = -1f },
+            colorFilter = ColorFilter.tint(scheme.muted),
+        )
     }
 }
 

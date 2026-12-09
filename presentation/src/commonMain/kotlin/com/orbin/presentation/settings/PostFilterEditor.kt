@@ -1,6 +1,5 @@
 package com.orbin.presentation.settings
 
-import com.orbin.core.model.POST_FILTER_PATTERN_MAX_LENGTH
 import com.orbin.core.model.PostFilterAction
 import com.orbin.core.model.PostFilterKind
 import com.orbin.core.model.PostFilterPatternRejection
@@ -9,42 +8,29 @@ import com.orbin.core.model.PostFilterRule
 import com.orbin.core.model.validatePostFilterPattern
 
 /**
- * Plain words for one rejection. The editor shows [postFilterRejectionMessage] and never the
- * regular-expression engine's own text.
+ * What the editor shows for one pattern. [Rejected.reason] is the only value the screen maps to
+ * a sentence. The engine's own text never enters this state.
  */
-fun postFilterRejectionMessage(reason: PostFilterPatternRejection): String =
-    when (reason) {
-        PostFilterPatternRejection.TOO_LONG ->
-            "This pattern is longer than $POST_FILTER_PATTERN_MAX_LENGTH characters, so it does not match."
-        PostFilterPatternRejection.RUNAWAY ->
-            "This pattern repeats a group that already repeats or contains a choice, so it does not match."
-        PostFilterPatternRejection.INVALID_REGEX ->
-            "This is not a valid regular expression, so it does not match."
-    }
-
-/** What the editor shows for one pattern. [Rejected.message] is the only sentence the screen draws. */
 sealed interface PostFilterPatternState {
     data object Accepted : PostFilterPatternState
 
     data class Rejected(
         val reason: PostFilterPatternRejection,
-        val message: String,
     ) : PostFilterPatternState
 }
 
-/** Assess [pattern] with the shared validator. A blank pattern is accepted and shows no message. */
+/**
+ * Assess the trimmed pattern. Saving stores that same trimmed string, so the message and the
+ * stored rule describe one text. A blank pattern is accepted and shows no message.
+ */
 fun assessPostFilterPattern(
     pattern: String,
     regex: Boolean,
 ): PostFilterPatternState {
-    val validation = validatePostFilterPattern(pattern, regex)
+    val validation = validatePostFilterPattern(pattern.trim(), regex)
     return when (validation) {
         PostFilterPatternValidation.Accepted -> PostFilterPatternState.Accepted
-        is PostFilterPatternValidation.Rejected ->
-            PostFilterPatternState.Rejected(
-                reason = validation.reason,
-                message = postFilterRejectionMessage(validation.reason),
-            )
+        is PostFilterPatternValidation.Rejected -> PostFilterPatternState.Rejected(validation.reason)
     }
 }
 

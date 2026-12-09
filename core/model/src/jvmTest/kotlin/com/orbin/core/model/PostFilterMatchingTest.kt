@@ -30,7 +30,7 @@ class PostFilterMatchingTest {
         assertTrue(post.matchesUserPostFilter(PostFilterRule(PostFilterKind.TEXT, "[literal]")))
         assertTrue(post.matchesUserPostFilter(PostFilterRule(PostFilterKind.TEXT, "hello.*garden", regex = true)))
         assertFalse(post.matchesUserPostFilter(PostFilterRule(PostFilterKind.TEXT, "hello.*garden")))
-        assertTrue(post.matchesUserPostFilter(PostFilterRule(PostFilterKind.TEXT, "[literal", regex = true)))
+        assertFalse(post.matchesUserPostFilter(PostFilterRule(PostFilterKind.TEXT, "[literal", regex = true)))
         assertFalse(post.matchesUserPostFilter(PostFilterRule(PostFilterKind.TEXT, "  ", regex = true)))
     }
 

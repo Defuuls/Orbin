@@ -23,29 +23,27 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class PostFilterEditorTest {
     @Test
-    fun eachRejectionReasonHasItsOwnPlainWords() {
-        val messages = PostFilterPatternRejection.entries.associateWith { postFilterRejectionMessage(it) }
-        assertEquals(PostFilterPatternRejection.entries.toSet(), messages.keys)
-        assertEquals(messages.size, messages.values.toSet().size)
-        messages.values.forEach { message ->
-            assertTrue(message.isNotBlank())
-            assertFalse("Exception" in message)
-        }
+    fun eachRejectionReasonIsExposedWithoutEngineText() {
         assertEquals(
-            messages.getValue(PostFilterPatternRejection.TOO_LONG),
-            rejectedMessage("a".repeat(POST_FILTER_PATTERN_MAX_LENGTH + 1), regex = false),
+            PostFilterPatternRejection.TOO_LONG,
+            rejectedReason("a".repeat(POST_FILTER_PATTERN_MAX_LENGTH + 1), regex = false),
         )
-        assertEquals(
-            messages.getValue(PostFilterPatternRejection.RUNAWAY),
-            rejectedMessage("(a+)+", regex = true),
-        )
-        assertEquals(
-            messages.getValue(PostFilterPatternRejection.INVALID_REGEX),
-            rejectedMessage("(", regex = true),
-        )
+        assertEquals(PostFilterPatternRejection.RUNAWAY, rejectedReason("(a+)+", regex = true))
+        assertEquals(PostFilterPatternRejection.INVALID_REGEX, rejectedReason("(", regex = true))
+        assertEquals(PostFilterPatternRejection.entries.toSet().size, 3)
         assertIs<PostFilterPatternState.Accepted>(assessPostFilterPattern("(cat|dog)?", regex = true))
         assertIs<PostFilterPatternState.Accepted>(assessPostFilterPattern("(cat|dog){0,1}", regex = true))
         assertIs<PostFilterPatternState.Accepted>(assessPostFilterPattern("(a+)+", regex = false))
+        assertIs<PostFilterPatternState.Accepted>(assessPostFilterPattern("(ab)+", regex = true))
+        assertIs<PostFilterPatternState.Accepted>(assessPostFilterPattern("a+b+", regex = true))
+        assertEquals(PostFilterPatternRejection.RUNAWAY, rejectedReason("(a|aa)*", regex = true))
+        assertIs<PostFilterPatternState.Accepted>(
+            assessPostFilterPattern("a".repeat(POST_FILTER_PATTERN_MAX_LENGTH), regex = true),
+        )
+        assertEquals(
+            PostFilterPatternRejection.TOO_LONG,
+            rejectedReason("a".repeat(POST_FILTER_PATTERN_MAX_LENGTH + 1), regex = true),
+        )
     }
 
     @Test
@@ -58,13 +56,26 @@ class PostFilterEditorTest {
         val state = page.draftState
         assertIs<PostFilterPatternState.Rejected>(state)
         assertEquals(PostFilterPatternRejection.INVALID_REGEX, state.reason)
-        assertEquals(postFilterRejectionMessage(PostFilterPatternRejection.INVALID_REGEX), state.message)
         val visible = page.visibleText()
-        assertTrue(state.message in visible)
         raw.forEach { engine ->
             visible.forEach { sentence -> assertFalse(sentence.contains(engine), sentence) }
         }
         assertFalse(visible.any { "Exception" in it })
+    }
+
+    @Test
+    fun aPaddedDraftIsValidatedAndSavedAsTheTrimmedPattern() {
+        val runaway = PostFilterEditorDraft(text = "  (a+)+  ", regex = true)
+        val state = postFilterEditorPage(emptyList(), runaway).draftState
+        assertIs<PostFilterPatternState.Rejected>(state)
+        assertEquals(PostFilterPatternRejection.RUNAWAY, state.reason)
+        assertEquals("(a+)+", postFilterRulesAfterSave(emptyList(), runaway)?.single()?.pattern)
+        val padded = " " + "a".repeat(POST_FILTER_PATTERN_MAX_LENGTH) + " "
+        val longDraft = PostFilterEditorDraft(text = padded, regex = true)
+        assertIs<PostFilterPatternState.Accepted>(postFilterEditorPage(emptyList(), longDraft).draftState)
+        val saved = postFilterRulesAfterSave(emptyList(), longDraft)?.single()
+        assertEquals(POST_FILTER_PATTERN_MAX_LENGTH, saved?.pattern?.length)
+        assertIs<PostFilterPatternState.Accepted>(assessPostFilterPattern(saved!!.pattern, regex = true))
     }
 
     @Test
@@ -90,7 +101,7 @@ class PostFilterEditorTest {
         assertEquals(PostFilterAction.HIGHLIGHT, stored.rule.action)
         val state = stored.state
         assertIs<PostFilterPatternState.Rejected>(state)
-        assertEquals(postFilterRejectionMessage(PostFilterPatternRejection.INVALID_REGEX), state.message)
+        assertEquals(PostFilterPatternRejection.INVALID_REGEX, state.reason)
         assertSame(kept, page.rules[0].rule)
         assertSame(also, page.rules[1].rule)
     }
@@ -106,7 +117,7 @@ class PostFilterEditorTest {
             val opened = postFilterEditorPage(loaded, PostFilterEditorDraft())
             val flagged = opened.rules[1].state
             assertIs<PostFilterPatternState.Rejected>(flagged)
-            assertEquals(postFilterRejectionMessage(PostFilterPatternRejection.RUNAWAY), flagged.message)
+            assertEquals(PostFilterPatternRejection.RUNAWAY, flagged.reason)
             assertSame(kept, opened.rules[0].rule)
             assertSame(rejected, opened.rules[1].rule)
             val saved = postFilterRulesAfterSave(loaded, PostFilterEditorDraft(text = "garden"))
@@ -154,7 +165,7 @@ class PostFilterEditorTest {
             val editor = harness.editorPage()
             val state = editor.rules[1].state
             assertIs<PostFilterPatternState.Rejected>(state)
-            assertEquals(postFilterRejectionMessage(PostFilterPatternRejection.INVALID_REGEX), state.message)
+            assertEquals(PostFilterPatternRejection.INVALID_REGEX, state.reason)
             assertFalse(editor.visibleText().any { "rewritten" in it })
         }
 
@@ -198,25 +209,19 @@ class PostFilterEditorTest {
         }
 }
 
-private fun rejectedMessage(
+private fun rejectedReason(
     pattern: String,
     regex: Boolean,
-): String {
+): PostFilterPatternRejection {
     val state = assessPostFilterPattern(pattern, regex)
     assertIs<PostFilterPatternState.Rejected>(state)
-    return state.message
+    return state.reason
 }
 
 private fun PostFilterEditorPage.visibleText(): List<String> =
     buildList {
         add(draft)
-        val draftState = draftState
-        if (draftState is PostFilterPatternState.Rejected) add(draftState.message)
-        rules.forEach { row ->
-            add(row.rule.pattern)
-            val state = row.state
-            if (state is PostFilterPatternState.Rejected) add(state.message)
-        }
+        rules.forEach { row -> add(row.rule.pattern) }
     }
 
 private fun Harness.editorPage(): PostFilterEditorPage {

@@ -118,6 +118,9 @@
     <string name="settings_filter_kind_country">Country</string>
     <string name="settings_filter_hide">Hide</string>
     <string name="settings_filter_highlight">Highlight</string>
+    <string name="settings_filter_too_long">This pattern is longer than 256 characters, so it does not match.</string>
+    <string name="settings_filter_runaway">This pattern repeats a group that already repeats or contains a choice, so it does not match.</string>
+    <string name="settings_filter_invalid">This is not a valid regular expression, so it does not match.</string>
     <string name="settings_mute_nsfw">Mute NSFW</string>
     <string name="settings_inline_links">Inline link sources</string>
     <string name="settings_expanded_links">Expanded links</string>
