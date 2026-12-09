@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -19,6 +21,9 @@ import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.CatalogSort
 import com.orbin.presentation.catalog.CatalogData
 import com.orbin.presentation.catalog.CatalogIntent
@@ -39,6 +45,7 @@ import com.orbin.ui.chrome.OrbinSheetRow
 import com.orbin.ui.chrome.OrbinTabSpec
 import com.orbin.ui.chrome.OrbinTabs
 import com.orbin.ui.chrome.OrbinTopBar
+import com.orbin.ui.chrome.OrbinTwoPane
 import com.orbin.ui.chrome.backAction
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.boards_open_browser
@@ -87,6 +94,13 @@ object CatalogTags {
     const val ABOUT = "catalog-about"
     const val SKELETON = "catalog-skeleton"
     const val SPOILER = "catalog-spoiler"
+    const val GRID = "catalog-grid"
+    const val THREADS = "catalog-threads"
+    const val THREAD = "catalog-thread"
+    const val THREAD_BACK = "catalog-thread-back"
+    const val THREAD_TITLE = "catalog-thread-title"
+    const val THREAD_TIME = "catalog-thread-time"
+    const val DETAIL_EMPTY = "catalog-detail-empty"
 
     fun row(id: Long) = "catalog-row-$id"
 
@@ -95,7 +109,13 @@ object CatalogTags {
     fun option(name: String) = "catalog-option-$name"
 }
 
-/** Board catalog: header, two-column grid, badges, and the sort sheet. */
+/**
+ * Board catalog: header, grid or list, badges, and the sort sheet.
+ *
+ * A window at least 700 dp wide and 600 dp tall shows this list beside the open thread.
+ * The list scroll state lives here, so it survives closing the thread and a resize across
+ * 700 dp. Back closes the open thread first, then leaves the board.
+ */
 @Composable
 fun CatalogContent(
     title: String,
@@ -105,40 +125,37 @@ fun CatalogContent(
 ) {
     val scheme = LocalScheme.current
     val data = (state as? ScreenState.Content)?.data
+    var selectedRaw by rememberSaveable { mutableLongStateOf(NO_SELECTION) }
+    val selectedId = selectedRaw.takeIf { it >= 0L }
+    val gridState = rememberSaveable(saver = LazyGridState.Saver) { LazyGridState() }
+    val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val closeDetail = { selectedRaw = NO_SELECTION }
+    val leave = { onIntent(CatalogIntent.Back) }
     Box(modifier.fillMaxSize().background(scheme.ground)) {
-        Column(Modifier.fillMaxSize()) {
-            CatalogBar(data?.boardId?.value?.let { "/$it/" } ?: title, data, onIntent)
-            if (data?.searching == true) {
-                CatalogSearch(data.query) { onIntent(CatalogIntent.SetQuery(it)) }
-            }
-            if (data != null) {
-                BoardHeader(data)
-                SortTabs(data, onIntent)
-            }
-            when (state) {
-                ScreenState.Loading -> CatalogSkeleton(Modifier.weight(1f))
-                is ScreenState.Empty ->
-                    ScreenEmpty(
-                        stringResource(Res.string.catalog_empty_title),
-                        stringResource(Res.string.catalog_empty_body),
-                    )
-                is ScreenState.Failed ->
-                    ErrorState(
-                        title = state.error.title.text(),
-                        body = state.error.detail.text(),
-                        onRetry = { onIntent(CatalogIntent.Retry) },
-                        icon = OrbinIcons.NoConnection,
-                    )
-                is ScreenState.Content ->
-                    CatalogGrid(
-                        state.data.rows,
-                        state.data.noMatch,
-                        onIntent,
-                        Modifier.weight(1f),
-                        state.data.query,
-                    )
-            }
-        }
+        OrbinTwoPane(
+            selected = selectedId != null,
+            onCloseDetail = closeDetail,
+            onBack = leave,
+            list = {
+                CatalogColumn(
+                    title = data?.boardId?.value?.let { "/$it/" } ?: title,
+                    state = state,
+                    onIntent = onIntent,
+                    selectedId = selectedId,
+                    gridState = gridState,
+                    listState = listState,
+                    onOpen = { selectedRaw = it },
+                    onBack = { if (selectedId != null) closeDetail() else leave() },
+                )
+            },
+            detail = {
+                CatalogThreadPane(
+                    row = data?.rows?.firstOrNull { it.threadId == selectedId },
+                    onClose = closeDetail,
+                )
+            },
+            detailEmpty = { CatalogDetailEmpty() },
+        )
         if (data?.sortOpen == true) {
             Box(
                 Modifier
@@ -150,6 +167,71 @@ fun CatalogContent(
         }
         if (data?.aboutOpen == true) {
             AboutSheet(data, Modifier.align(Alignment.BottomCenter)) { onIntent(CatalogIntent.ToggleAbout) }
+        }
+    }
+}
+
+@Composable
+private fun CatalogColumn(
+    title: String,
+    state: ScreenState<CatalogData>,
+    onIntent: (CatalogIntent) -> Unit,
+    selectedId: Long?,
+    gridState: LazyGridState,
+    listState: LazyListState,
+    onOpen: (Long) -> Unit,
+    onBack: () -> Unit,
+) {
+    val data = (state as? ScreenState.Content)?.data
+    Column(Modifier.fillMaxSize().background(LocalScheme.current.ground)) {
+        CatalogBar(title, data, onIntent, onBack)
+        if (data?.searching == true) {
+            CatalogSearch(data.query) { onIntent(CatalogIntent.SetQuery(it)) }
+        }
+        if (data != null) {
+            BoardHeader(data)
+            SortTabs(data, onIntent)
+        }
+        when (state) {
+            ScreenState.Loading -> CatalogSkeleton(Modifier.weight(1f))
+            is ScreenState.Empty ->
+                ScreenEmpty(
+                    stringResource(Res.string.catalog_empty_title),
+                    stringResource(Res.string.catalog_empty_body),
+                )
+            is ScreenState.Failed ->
+                ErrorState(
+                    title = state.error.title.text(),
+                    body = state.error.detail.text(),
+                    onRetry = { onIntent(CatalogIntent.Retry) },
+                    icon = OrbinIcons.NoConnection,
+                )
+            is ScreenState.Content -> {
+                val rows = state.data
+                if (rows.mode == CatalogMode.LIST) {
+                    CatalogList(
+                        rows.rows,
+                        rows.noMatch,
+                        onIntent,
+                        Modifier.weight(1f),
+                        rows.query,
+                        listState,
+                        selectedId,
+                        onOpen,
+                    )
+                } else {
+                    CatalogGrid(
+                        rows.rows,
+                        rows.noMatch,
+                        onIntent,
+                        Modifier.weight(1f),
+                        rows.query,
+                        gridState,
+                        selectedId,
+                        onOpen,
+                    )
+                }
+            }
         }
     }
 }
@@ -173,13 +255,14 @@ private fun CatalogBar(
     title: String,
     data: CatalogData?,
     onIntent: (CatalogIntent) -> Unit,
+    onBack: () -> Unit,
 ) {
     val search = stringResource(Res.string.catalog_search)
     val star = stringResource(if (data?.favorite == true) Res.string.catalog_unstar else Res.string.catalog_star)
     val browser = stringResource(Res.string.boards_open_browser)
     OrbinTopBar(
         title = title,
-        back = backAction { onIntent(CatalogIntent.Back) }.copy(tag = CatalogTags.BACK),
+        back = backAction(onBack).copy(tag = CatalogTags.BACK),
         actions =
             listOf(
                 BarAction(OrbinIcons.Search, search, tag = CatalogTags.SEARCH) {
@@ -370,6 +453,8 @@ private fun CatalogSearch(
             },
     )
 }
+
+private const val NO_SELECTION = -1L
 
 @Composable
 private fun CatalogSort.readerLabel(): String =

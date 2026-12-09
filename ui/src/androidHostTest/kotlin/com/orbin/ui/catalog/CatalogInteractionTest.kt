@@ -55,7 +55,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -78,7 +77,10 @@ class CatalogInteractionTest {
                 ChromeTags.tab(CatalogSort.BUMP_ORDER.name),
             ).assertHeightIsAtLeast(OrbinMetrics.TOUCH_ANDROID.dp)
         composeRule.onNodeWithTag(CatalogTags.row(1)).performClick()
-        assertEquals(1L, assertIs<CatalogIntent.OpenThread>(intent).threadId)
+        composeRule.onNodeWithTag(CatalogTags.THREAD).assertIsDisplayed()
+        composeRule.onNodeWithTag(CatalogTags.THREAD_TITLE).assertIsDisplayed()
+        composeRule.onNodeWithTag(CatalogTags.GRID).assertDoesNotExist()
+        assertEquals(null, intent)
     }
 
     @Test

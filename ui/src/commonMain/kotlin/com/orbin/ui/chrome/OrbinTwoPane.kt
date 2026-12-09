@@ -32,8 +32,8 @@ object OrbinTwoPaneTags {
 
 /**
  * List and detail side by side when [showsTwoPanes] is true: the window is at least 700 dp
- * wide, and both sides are at least 600 dp. The list pane is the start pane. [list], [detail],
- * and [detailEmpty] are the caller's content. This chrome draws no screen copy.
+ * wide, and the split needs a height of at least 600 dp. The list pane is the start pane.
+ * [list], [detail], and [detailEmpty] are the caller's content. This chrome draws no screen copy.
  *
  * The split is [readerPaneWidths]. The list takes five twelfths of the width after the divider,
  * capped at 420 dp, and the detail pane takes the rest. A divider of that function's width

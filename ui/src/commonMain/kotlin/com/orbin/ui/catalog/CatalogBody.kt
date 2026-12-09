@@ -1,20 +1,30 @@
 package com.orbin.ui.catalog
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -29,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -67,6 +78,7 @@ import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.foundation.lazy.items as lazyItems
 
 private const val SKELETON_CELLS = 4
 
@@ -77,32 +89,66 @@ fun CatalogGrid(
     onIntent: (CatalogIntent) -> Unit,
     modifier: Modifier = Modifier,
     query: String = "",
+    gridState: LazyGridState = rememberLazyGridState(),
+    selectedId: Long? = null,
+    onOpen: (Long) -> Unit = { onIntent(CatalogIntent.OpenThread(it)) },
 ) {
     val metrics = CatalogMetrics
     if (rows.isEmpty()) {
-        val title =
-            if (noMatch) stringResource(Res.string.catalog_no_match) else stringResource(Res.string.catalog_empty_body)
-        val body =
-            if (noMatch) stringResource(Res.string.catalog_no_match_body) else stringResource(Res.string.catalog_search)
-        Column(modifier.fillMaxWidth()) {
-            StateIcon(
-                if (noMatch) OrbinIcons.Search else OrbinIcons.Boards,
-                Modifier.padding(start = OrbinMetrics.SECTION.dp, top = OrbinMetrics.SECTION.dp),
-            )
-            EmptyState(title, body)
-        }
+        CatalogPlaceholder(noMatch, modifier)
         return
     }
     LazyVerticalGrid(
         columns = GridCells.Fixed(metrics.COLUMNS),
-        modifier = modifier,
+        state = gridState,
+        modifier = modifier.testTag(CatalogTags.GRID),
         contentPadding = PaddingValues(metrics.gridPadding.dp),
         horizontalArrangement = Arrangement.spacedBy(metrics.columnGap.dp),
         verticalArrangement = Arrangement.spacedBy(metrics.rowGap.dp),
     ) {
         items(rows, key = { it.threadId }) { row ->
-            CatalogCell(row, query, onIntent)
+            CatalogCell(row, query, row.threadId == selectedId, onOpen)
         }
+    }
+}
+
+@Composable
+fun CatalogList(
+    rows: List<CatalogRow>,
+    noMatch: Boolean,
+    onIntent: (CatalogIntent) -> Unit,
+    modifier: Modifier = Modifier,
+    query: String = "",
+    listState: LazyListState = rememberLazyListState(),
+    selectedId: Long? = null,
+    onOpen: (Long) -> Unit = { onIntent(CatalogIntent.OpenThread(it)) },
+) {
+    if (rows.isEmpty()) {
+        CatalogPlaceholder(noMatch, modifier)
+        return
+    }
+    LazyColumn(state = listState, modifier = modifier.testTag(CatalogTags.THREADS)) {
+        lazyItems(rows, key = { it.threadId }) { row ->
+            CatalogListRow(row, query, row.threadId == selectedId, onOpen)
+        }
+    }
+}
+
+@Composable
+private fun CatalogPlaceholder(
+    noMatch: Boolean,
+    modifier: Modifier,
+) {
+    val title =
+        if (noMatch) stringResource(Res.string.catalog_no_match) else stringResource(Res.string.catalog_empty_body)
+    val body =
+        if (noMatch) stringResource(Res.string.catalog_no_match_body) else stringResource(Res.string.catalog_search)
+    Column(modifier.fillMaxWidth()) {
+        StateIcon(
+            if (noMatch) OrbinIcons.Search else OrbinIcons.Boards,
+            Modifier.padding(start = OrbinMetrics.SECTION.dp, top = OrbinMetrics.SECTION.dp),
+        )
+        EmptyState(title, body)
     }
 }
 
@@ -145,7 +191,8 @@ fun CatalogSkeleton(modifier: Modifier = Modifier) {
 private fun CatalogCell(
     row: CatalogRow,
     query: String,
-    onIntent: (CatalogIntent) -> Unit,
+    selected: Boolean,
+    onOpen: (Long) -> Unit,
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
@@ -161,10 +208,13 @@ private fun CatalogCell(
     Column(
         Modifier
             .fillMaxWidth()
+            .selectionOutline(selected, scheme.accent.mark)
             .touchTarget()
             .testTag(CatalogTags.row(row.threadId))
-            .semantics { contentDescription = described }
-            .clickable(role = Role.Button) { onIntent(CatalogIntent.OpenThread(row.threadId)) },
+            .semantics {
+                contentDescription = described
+                this.selected = selected
+            }.clickable(role = Role.Button) { onOpen(row.threadId) },
         verticalArrangement = Arrangement.spacedBy(metrics.badgeInset.dp),
     ) {
         Box(
@@ -179,7 +229,7 @@ private fun CatalogCell(
                     revealed = revealed || !row.spoiler,
                     onReveal = { revealed = true },
                     onRetry = {},
-                    onClick = { onIntent(CatalogIntent.OpenThread(row.threadId)) },
+                    onClick = { onOpen(row.threadId) },
                     modifier = Modifier.fillMaxSize(),
                     cornerRadius = metrics.thumbRadius.dp,
                 )
@@ -198,6 +248,76 @@ private fun CatalogCell(
             Count(files.keepWithItsUnit(), roles.figures.copy(color = scheme.muted))
         }
     }
+}
+
+@Composable
+private fun CatalogListRow(
+    row: CatalogRow,
+    query: String,
+    selected: Boolean,
+    onOpen: (Long) -> Unit,
+) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    val replies = pluralStringResource(Res.plurals.ui_replies, row.replies, row.replies).isolateLtr()
+    val files = pluralStringResource(Res.plurals.catalog_files, row.files, row.files).isolateLtr()
+    var revealed by remember(row.threadId) { mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .selectionOutline(selected, scheme.accent.mark)
+            .testTag(CatalogTags.row(row.threadId))
+            .semantics { this.selected = selected }
+            .clickable(role = Role.Button) { onOpen(row.threadId) },
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = OrbinMetrics.ROW_LIST_MIN.dp)
+                .padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
+            horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.INSET.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(OrbinMetrics.LIST_THUMB_SIZE.dp)
+                    .clip(RoundedCornerShape(OrbinMetrics.LIST_THUMB_RADIUS.dp)),
+            ) {
+                if (row.media != CatalogMedia.None) {
+                    MediaImage(
+                        media = row.visual(),
+                        revealed = revealed || !row.spoiler,
+                        onReveal = { revealed = true },
+                        onRetry = {},
+                        onClick = { onOpen(row.threadId) },
+                        modifier = Modifier.fillMaxSize(),
+                        cornerRadius = OrbinMetrics.LIST_THUMB_RADIUS.dp,
+                    )
+                } else {
+                    Box(Modifier.fillMaxSize().background(scheme.placeholder))
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
+                CatalogTitle(row.title.isolateEmbeds(), query, roles.title.copy(color = scheme.text).userText())
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(CatalogMetrics.countGap.dp)) {
+                    Count(replies.keepWithItsUnit(), roles.figures.copy(color = scheme.muted))
+                    Count(files.keepWithItsUnit(), roles.figures.copy(color = scheme.muted))
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(scheme.hairline))
+    }
+}
+
+private fun Modifier.selectionOutline(
+    selected: Boolean,
+    mark: Color,
+): Modifier {
+    if (!selected) return this
+    return border(
+        BorderStroke(OrbinMetrics.FOCUS_RING.dp, mark),
+        RoundedCornerShape(CatalogMetrics.thumbRadius.dp),
+    )
 }
 
 @Composable
@@ -307,7 +427,7 @@ private fun Count(
 
 private fun String.keepWithItsUnit(): String = replace(' ', '\u00A0')
 
-private fun CatalogRow.visual(): MediaVisual =
+internal fun CatalogRow.visual(): MediaVisual =
     MediaVisual(
         width = mediaWidth.coerceAtLeast(1),
         height = mediaHeight.coerceAtLeast(1),
