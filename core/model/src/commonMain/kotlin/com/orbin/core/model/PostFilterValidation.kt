@@ -3,22 +3,19 @@ package com.orbin.core.model
 /** The longest pattern a rule may store. Longer text is rejected and does not match. */
 const val POST_FILTER_PATTERN_MAX_LENGTH = 256
 
-/** Shown beside the pattern when it could freeze the reader. The editor displays this inline. */
-const val POST_FILTER_RUNAWAY_PATTERN_MESSAGE =
-    "This pattern could freeze the reader. Remove nested repeats or backreferences."
+/** Why a pattern cannot be saved. The editor maps each reason to its own wording. */
+enum class PostFilterPatternRejection {
+    TOO_LONG,
+    RUNAWAY,
+    INVALID_REGEX,
+}
 
-/** Shown when the pattern is longer than [POST_FILTER_PATTERN_MAX_LENGTH]. */
-const val POST_FILTER_PATTERN_TOO_LONG_MESSAGE = "Patterns are limited to 256 characters."
-
-/** Shown when a regular expression does not compile. */
-const val POST_FILTER_INVALID_REGEX_MESSAGE = "Enter a valid regular expression."
-
-/** Whether a pattern can be saved. [Rejected.message] is the inline error. */
+/** Whether a pattern can be saved. [Rejected.reason] is what the editor explains inline. */
 sealed interface PostFilterPatternValidation {
     data object Accepted : PostFilterPatternValidation
 
     data class Rejected(
-        val message: String,
+        val reason: PostFilterPatternRejection,
     ) : PostFilterPatternValidation
 }
 
@@ -35,18 +32,18 @@ fun validatePostFilterPattern(
     regex: Boolean,
 ): PostFilterPatternValidation {
     if (pattern.length > POST_FILTER_PATTERN_MAX_LENGTH) {
-        return PostFilterPatternValidation.Rejected(POST_FILTER_PATTERN_TOO_LONG_MESSAGE)
+        return PostFilterPatternValidation.Rejected(PostFilterPatternRejection.TOO_LONG)
     }
     if (!regex || pattern.isBlank()) return PostFilterPatternValidation.Accepted
     val trimmed = pattern.trim()
     if (postFilterPatternIsRunaway(trimmed)) {
-        return PostFilterPatternValidation.Rejected(POST_FILTER_RUNAWAY_PATTERN_MESSAGE)
+        return PostFilterPatternValidation.Rejected(PostFilterPatternRejection.RUNAWAY)
     }
     val compiles = runCatching { Regex(trimmed) }.isSuccess
     return if (compiles) {
         PostFilterPatternValidation.Accepted
     } else {
-        PostFilterPatternValidation.Rejected(POST_FILTER_INVALID_REGEX_MESSAGE)
+        PostFilterPatternValidation.Rejected(PostFilterPatternRejection.INVALID_REGEX)
     }
 }
 

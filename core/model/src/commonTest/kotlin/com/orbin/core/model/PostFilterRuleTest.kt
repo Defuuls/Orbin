@@ -182,7 +182,7 @@ class PostFilterRuleTest {
         val tooLong = body + "y"
         assertFalse(post.matchesUserPostFilter(rule(tooLong, PostFilterField.TEXT)))
         assertEquals(
-            POST_FILTER_PATTERN_TOO_LONG_MESSAGE,
+            PostFilterPatternRejection.TOO_LONG,
             rejected(validatePostFilterPattern(tooLong, regex = false)),
         )
         assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern(body, regex = false))
@@ -211,14 +211,14 @@ class PostFilterRuleTest {
 
     @Test
     fun nestedQuantifiersAndBackreferencesAreRejectedAtSaveTime() {
-        assertEquals(POST_FILTER_RUNAWAY_PATTERN_MESSAGE, rejected(validatePostFilterPattern("(a+)+$", regex = true)))
-        assertEquals(POST_FILTER_RUNAWAY_PATTERN_MESSAGE, rejected(validatePostFilterPattern("(a*)*", regex = true)))
-        assertEquals(POST_FILTER_RUNAWAY_PATTERN_MESSAGE, rejected(validatePostFilterPattern("((ab)+)+", regex = true)))
-        assertEquals(POST_FILTER_RUNAWAY_PATTERN_MESSAGE, rejected(validatePostFilterPattern("(?:a+)+", regex = true)))
-        assertEquals(POST_FILTER_RUNAWAY_PATTERN_MESSAGE, rejected(validatePostFilterPattern("(a)\\1", regex = true)))
-        assertEquals(POST_FILTER_RUNAWAY_PATTERN_MESSAGE, rejected(validatePostFilterPattern("\\k<id>", regex = true)))
+        assertEquals(PostFilterPatternRejection.RUNAWAY, rejected(validatePostFilterPattern("(a+)+$", regex = true)))
+        assertEquals(PostFilterPatternRejection.RUNAWAY, rejected(validatePostFilterPattern("(a*)*", regex = true)))
+        assertEquals(PostFilterPatternRejection.RUNAWAY, rejected(validatePostFilterPattern("((ab)+)+", regex = true)))
+        assertEquals(PostFilterPatternRejection.RUNAWAY, rejected(validatePostFilterPattern("(?:a+)+", regex = true)))
+        assertEquals(PostFilterPatternRejection.RUNAWAY, rejected(validatePostFilterPattern("(a)\\1", regex = true)))
+        assertEquals(PostFilterPatternRejection.RUNAWAY, rejected(validatePostFilterPattern("\\k<id>", regex = true)))
         assertEquals(
-            POST_FILTER_RUNAWAY_PATTERN_MESSAGE,
+            PostFilterPatternRejection.RUNAWAY,
             rejected(validatePostFilterPattern("(?P=name)", regex = true)),
         )
         assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("(a+)+$", regex = false))
@@ -232,7 +232,7 @@ class PostFilterRuleTest {
         assertFalse(postFilterPatternIsRunaway("(a+)"))
         assertTrue(postFilterPatternIsRunaway("(a|b+)+"))
         val invalid = validatePostFilterPattern("[", regex = true)
-        assertEquals(POST_FILTER_INVALID_REGEX_MESSAGE, rejected(invalid))
+        assertEquals(PostFilterPatternRejection.INVALID_REGEX, rejected(invalid))
     }
 
     @Test
@@ -247,8 +247,8 @@ class PostFilterRuleTest {
         assertTrue(post.matchesUserPostFilter(rule("a+b", PostFilterField.TEXT, regex = true)))
     }
 
-    private fun rejected(validation: PostFilterPatternValidation): String =
-        (validation as PostFilterPatternValidation.Rejected).message
+    private fun rejected(validation: PostFilterPatternValidation): PostFilterPatternRejection =
+        (validation as PostFilterPatternValidation.Rejected).reason
 }
 
 private fun rule(
