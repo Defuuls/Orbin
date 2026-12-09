@@ -40,7 +40,7 @@ final class ShortcutKeyHost: UIViewController {
     @objc private func goNext() { fire(.next) }
     @objc private func goPrevious() { fire(.previous) }
     @objc private func refresh() { fire(.refresh) }
-    @objc private func focusSearch() { fire(.focusSearch) }
+    @objc private func focusSearch() { fire(.search) }
     @objc private func goBack() { fire(.escape) }
 
     private func fire(_ kind: IosShortcut) {
