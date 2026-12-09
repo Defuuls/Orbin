@@ -16,8 +16,10 @@ import com.orbin.core.model.Bookmark
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.CatalogSort
 import com.orbin.core.model.CatalogThread
+import com.orbin.core.model.FilterClock
 import com.orbin.core.model.HistoryEntry
 import com.orbin.core.model.MediaFilter
+import com.orbin.core.model.MonotonicFilterClock
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.UserContentFilters
@@ -319,11 +321,15 @@ private data class BoardBookmarkState(
 
 internal fun Flow<PagingData<CatalogThread>>.presentedBy(
     settings: Flow<CatalogPresentationSettings>,
+    clock: FilterClock = MonotonicFilterClock,
 ): Flow<PagingData<CatalogThread>> =
     kotlinx.coroutines.flow.combine(this, settings) { pagingData, presentation ->
-        val filters = UserContentFilters(threadPatterns = presentation.hiddenThreadPatterns)
+        val filters = UserContentFilters(threadPatterns = presentation.hiddenThreadPatterns, clock = clock)
         pagingData
             .filter { thread ->
+                // One PagingData reuses this matcher across pages. Each item is its own pass,
+                // so a later page is not stuck on a budget that already ran out.
+                filters.beginPass()
                 withContext(Dispatchers.Default) {
                     (presentation.showStickyThreads || !thread.stats.isSticky) &&
                         !thread.matchesFilterTokens(presentation.hiddenTokens) &&

@@ -166,6 +166,7 @@ fun NextFeedScreen(
                             com.orbin.core.model.UserContentFilters(
                                 threadPatterns = settings.hiddenThreadPatterns,
                             )
+                        filters.beginPass()
                         board.copy(
                             threads =
                                 board.threads

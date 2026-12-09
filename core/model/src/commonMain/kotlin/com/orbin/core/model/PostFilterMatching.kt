@@ -1,17 +1,72 @@
 package com.orbin.core.model
 
-/** Compiles the reader's rules once per snapshot, separately from permanent content policy. */
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
+
+/**
+ * Compiles the reader's rules once per snapshot, separately from permanent content policy.
+ *
+ * A disabled, expired, over-long, or blank rule never matches. A pattern longer than
+ * [POST_FILTER_PATTERN_MAX_LENGTH] does not match. When a hide and a highlight both match the
+ * same post, the hide wins and no highlight reason is reported.
+ *
+ * Each regular expression is compiled once for the rule. A pass shares [REGEX_PASS_BUDGET], on
+ * top of the per-call deadline. The clock starts at the first regex match of the pass, not when
+ * this object is built, and [beginPass] starts it over. The budget covers that one pass and is
+ * not thread-safe. Once it is spent the pass fails open: only the earlier posts were
+ * regex-filtered, and later regex matches are misses.
+ *
+ * [nowMillis] decides expiry. Pass a fixed clock from tests.
+ */
 class UserContentFilters(
     postRules: List<PostFilterRule> = emptyList(),
     threadPatterns: List<String> = emptyList(),
+    private val nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
+    private val passBudget: Duration = REGEX_PASS_BUDGET,
+    private val clock: FilterClock = MonotonicFilterClock,
 ) {
-    private val posts = postRules.filter { it.pattern.isNotBlank() }.map { it to textMatcher(it.pattern, it.regex) }
-    private val threads = threadPatterns.filter(String::isNotBlank).map { textMatcher(it, regex = true) }
+    private var passMark: FilterMark? = null
+    private var evaluated: Post? = null
+    private var evaluatedHide: PostFilterRule? = null
+    private var evaluatedHighlight: PostFilterRule? = null
+    private val posts = postRules.map { it to postRuleMatcher(it, ::regexBudgetSpent, clock) }
+    private val threads =
+        acceptedThreadPatterns(threadPatterns).map { threadPatternMatcher(it, ::regexBudgetSpent, clock) }
 
-    fun reasonFor(post: Post): String? = firstMatch(post, PostFilterAction.HIDE)?.let { "Hidden · ${it.pattern}" }
+    /** The next regex match starts a new budget. A long-lived instance does not carry the old one. */
+    fun beginPass() {
+        passMark = null
+        evaluated = null
+    }
 
-    fun highlightReasonFor(post: Post): String? =
-        firstMatch(post, PostFilterAction.HIGHLIGHT)?.let { "Highlighted · ${it.pattern}" }
+    private fun regexBudgetSpent(): Boolean {
+        val running = passMark
+        if (running == null) {
+            passMark = clock.mark()
+            return false
+        }
+        return running.elapsed() >= passBudget
+    }
+
+    fun reasonFor(post: Post): String? {
+        evaluate(post)
+        return evaluatedHide?.let { "Hidden · ${it.pattern}" }
+    }
+
+    fun highlightReasonFor(post: Post): String? {
+        evaluate(post)
+        return evaluatedHighlight?.let { "Highlighted · ${it.pattern}" }
+    }
+
+    private fun evaluate(post: Post) {
+        if (evaluated === post) return
+        val hide = firstMatch(post, PostFilterAction.HIDE)
+        evaluated = post
+        evaluatedHide = hide
+        evaluatedHighlight = if (hide != null) null else firstMatch(post, PostFilterAction.HIGHLIGHT)
+    }
 
     private fun firstMatch(
         post: Post,
@@ -19,18 +74,7 @@ class UserContentFilters(
     ): PostFilterRule? =
         posts
             .firstOrNull { (rule, matches) ->
-                rule.action == action &&
-                    when (rule.kind) {
-                        PostFilterKind.TEXT ->
-                            matches(
-                                listOfNotNull(post.subject, post.comment.plainText()).joinToString("\n"),
-                            )
-                        PostFilterKind.NAME -> identityMatches(post.poster.name, rule, matches)
-                        PostFilterKind.TRIPCODE -> identityMatches(post.poster.tripcode, rule, matches)
-                        PostFilterKind.COUNTRY ->
-                            identityMatches(post.poster.countryName, rule, matches) ||
-                                identityMatches(post.poster.countryCode, rule, matches)
-                    }
+                rule.action == action && rule.canApply(post, nowMillis) && rule.matchesFields(post, matches)
             }?.first
 
     fun hidesThread(thread: CatalogThread): Boolean {
@@ -43,31 +87,166 @@ class UserContentFilters(
     }
 }
 
-fun Post.matchesUserPostFilter(rule: PostFilterRule): Boolean =
-    UserContentFilters(listOf(rule)).let { it.reasonFor(this) != null || it.highlightReasonFor(this) != null }
+fun Post.matchesUserPostFilter(
+    rule: PostFilterRule,
+    nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
+): Boolean =
+    UserContentFilters(listOf(rule), nowMillis = nowMillis).let {
+        it.reasonFor(this) != null || it.highlightReasonFor(this) != null
+    }
 
 fun CatalogThread.matchesUserThreadPatterns(patterns: List<String>): Boolean =
     UserContentFilters(threadPatterns = patterns).hidesThread(this)
+
+private fun PostFilterRule.canApply(
+    post: Post,
+    nowMillis: Long,
+): Boolean {
+    val expiry = expiresAtMillis
+    val live = enabled && (expiry == null || nowMillis < expiry)
+    val sized = pattern.isNotBlank() && pattern.length <= POST_FILTER_PATTERN_MAX_LENGTH
+    return live && sized && boardsAllow(post) && scopeAllows(post)
+}
+
+private fun PostFilterRule.boardsAllow(post: Post): Boolean {
+    val selected = boards.map { it.trim() }.filter { it.isNotEmpty() }
+    return selected.isEmpty() || post.board.value in selected
+}
+
+private fun PostFilterRule.scopeAllows(post: Post): Boolean =
+    appliesTo.any { target ->
+        when (target) {
+            PostFilterTarget.THREADS -> post.isOriginalPost
+            PostFilterTarget.REPLIES -> !post.isOriginalPost
+        }
+    }
+
+private fun PostFilterRule.matchesFields(
+    post: Post,
+    matches: (String) -> Boolean,
+): Boolean = effectiveFields().any { it.matches(post, this, matches) }
+
+private fun PostFilterField.matches(
+    post: Post,
+    rule: PostFilterRule,
+    matches: (String) -> Boolean,
+): Boolean =
+    when (this) {
+        PostFilterField.TEXT -> matches(post.filterText())
+        PostFilterField.NAME -> identityMatches(post.poster.name, rule, matches)
+        PostFilterField.TRIPCODE -> identityMatches(post.poster.tripcode, rule, matches)
+        PostFilterField.COUNTRY ->
+            identityMatches(post.poster.countryName, rule, matches) ||
+                identityMatches(post.poster.countryCode, rule, matches)
+        PostFilterField.POSTER_ID -> identityMatches(post.poster.posterId, rule, matches)
+        PostFilterField.MD5 -> md5Matches(post, rule)
+    }
 
 private fun identityMatches(
     value: String?,
     rule: PostFilterRule,
     matches: (String) -> Boolean,
-): Boolean = if (rule.regex) value?.let(matches) == true else value.equals(rule.pattern.trim(), ignoreCase = true)
+): Boolean =
+    if (rule.regex) {
+        value?.let(matches) == true
+    } else {
+        value.equals(rule.pattern.trim(), ignoreCase = !rule.matchCase)
+    }
 
-private fun textMatcher(
+private fun md5Matches(
+    post: Post,
+    rule: PostFilterRule,
+): Boolean {
+    val needle = rule.pattern.trim()
+    if (needle.isEmpty()) return false
+    return post.attachments.any { attachment ->
+        val digest = attachment.md5
+        !digest.isNullOrEmpty() && digest.equals(needle, ignoreCase = !rule.matchCase)
+    }
+}
+
+private fun Post.filterText(): String = listOfNotNull(subject, comment.plainText()).joinToString("\n")
+
+/**
+ * Patterns safe to compile. Saving keeps every stored thread pattern, including ones this drops.
+ * Every [UserContentFilters] built from thread patterns compiles only this list, so a rejected
+ * pattern is ignored instead of thrown. The editor flags each dropped pattern with
+ * [PostFilterPatternRejection] from [validatePostFilterPattern].
+ */
+fun acceptedThreadPatterns(patterns: List<String>): List<String> =
+    patterns.mapNotNull { pattern ->
+        val trimmed = pattern.trim()
+        val accepted =
+            trimmed.isNotEmpty() &&
+                validatePostFilterPattern(trimmed, regex = true) is PostFilterPatternValidation.Accepted
+        if (accepted) trimmed else null
+    }
+
+private fun postRuleMatcher(
+    rule: PostFilterRule,
+    budgetSpent: () -> Boolean,
+    clock: FilterClock,
+): (String) -> Boolean {
+    if (rule.pattern.isBlank() || rule.pattern.length > POST_FILTER_PATTERN_MAX_LENGTH) return { false }
+    return patternMatcher(rule.pattern, rule.regex, ignoreCase = !rule.matchCase, budgetSpent, clock)
+}
+
+/** A thread pattern that fails validation matches nothing. It is not run and not used as a literal. */
+private fun threadPatternMatcher(
     pattern: String,
-    regex: Boolean,
+    budgetSpent: () -> Boolean,
+    clock: FilterClock,
 ): (String) -> Boolean {
     val trimmed = pattern.trim()
-    val compiled = if (regex) runCatching { Regex(trimmed, RegexOption.IGNORE_CASE) }.getOrNull() else null
-    return { text ->
-        if (compiled !=
-            null
-        ) {
-            compiled.containsMatchIn(text)
+    if (validatePostFilterPattern(trimmed, regex = true) !is PostFilterPatternValidation.Accepted) return { false }
+    val compiled = Regex(trimmed, RegexOption.IGNORE_CASE)
+    return { text -> if (budgetSpent()) false else containsRegexMatch(compiled, text, clock) }
+}
+
+private fun patternMatcher(
+    pattern: String,
+    regex: Boolean,
+    ignoreCase: Boolean,
+    budgetSpent: () -> Boolean,
+    clock: FilterClock,
+): (String) -> Boolean {
+    val trimmed = pattern.trim()
+    if (regex && postFilterPatternIsRunaway(trimmed)) return { false }
+    val compiled =
+        if (regex) {
+            runCatching {
+                if (ignoreCase) Regex(trimmed, RegexOption.IGNORE_CASE) else Regex(trimmed)
+            }.getOrNull()
         } else {
-            text.contains(trimmed, ignoreCase = true)
+            null
+        }
+    return { text ->
+        when {
+            compiled == null -> text.contains(trimmed, ignoreCase)
+            budgetSpent() -> false
+            else -> containsRegexMatch(compiled, text, clock)
         }
     }
 }
+
+/**
+ * Time for one filter pass and for the JVM match deadline. A test supplies its own clock and
+ * moves that clock instead of waiting. Not safe to share across threads.
+ */
+fun interface FilterClock {
+    fun mark(): FilterMark
+}
+
+/** Elapsed time since [FilterClock.mark]. */
+fun interface FilterMark {
+    fun elapsed(): Duration
+}
+
+val MonotonicFilterClock: FilterClock =
+    FilterClock {
+        val mark = TimeSource.Monotonic.markNow()
+        FilterMark { mark.elapsedNow() }
+    }
+
+/** Shared by every regex match in one [UserContentFilters]. Five per-call deadlines, not three hundred. */
+private val REGEX_PASS_BUDGET = 500.milliseconds
