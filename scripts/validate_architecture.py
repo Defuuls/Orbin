@@ -240,8 +240,17 @@ def main() -> int:
         if dep not in allowed_core_network:
             fail(errors, f":core:network has forbidden dependency {dep}")
 
-    # :core:data may depend only on shared inner modules.
-    allowed_core_data = {":core:model", ":core:common", ":core:network", ":domain", ":storage", ":provider:api"}
+    # :core:data may depend only on shared inner modules. :provider:common is the shared media-url
+    # rules; deleted-thread archive parsing runs every media URL through them, and it is not an engine.
+    allowed_core_data = {
+        ":core:model",
+        ":core:common",
+        ":core:network",
+        ":domain",
+        ":storage",
+        ":provider:api",
+        ":provider:common",
+    }
     for dep in sorted(deps.get(":core:data", set())):
         if dep not in allowed_core_data:
             fail(errors, f":core:data has forbidden dependency {dep}")

@@ -170,7 +170,7 @@ jobs:
         env:
           SIMCTL_CHILD_ORBIN_REQUIRE_WEBM_DECODE: "1"
           SIMCTL_CHILD_ORBIN_IOS_TEST_RUNTIME: ${{ env.ORBIN_IOS_TEST_RUNTIME }}
-        run: ./gradlew :app-ios:iosSimulatorArm64Test :storage:iosSimulatorArm64Test :presentation:iosSimulatorArm64Test :ui:iosSimulatorArm64Test :core:model:iosSimulatorArm64Test
+        run: ./gradlew :app-ios:iosSimulatorArm64Test :storage:iosSimulatorArm64Test :presentation:iosSimulatorArm64Test :ui:iosSimulatorArm64Test :core:model:iosSimulatorArm64Test :core:data:iosSimulatorArm64Test
 
       - name: Set up XcodeGen
         id: setup_xcodegen
@@ -296,6 +296,8 @@ jobs:
             app-ios/build/test-results/**
             storage/build/reports/tests/**
             storage/build/test-results/**
+            core/data/build/reports/tests/**
+            core/data/build/test-results/**
           if-no-files-found: ignore
 
       # Combined cache's post-save is `success()`-only, so a failed Gradle step

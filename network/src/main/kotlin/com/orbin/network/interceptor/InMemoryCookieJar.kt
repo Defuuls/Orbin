@@ -1,5 +1,6 @@
 package com.orbin.network.interceptor
 
+import com.orbin.network.archive.DeletedThreadArchiveHosts
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
@@ -14,14 +15,24 @@ import java.util.concurrent.ConcurrentHashMap
  * Cookies are held per host and re-sent on every matching request. Expired cookies are dropped on
  * read. Nothing is persisted to disk: clearance is cheap to re-acquire and keeping it in memory
  * avoids storing site cookies at rest.
+ *
+ * Deleted-thread archives are excluded. Their hosts neither accept cookies into this jar nor
+ * receive any that were already held: an archive that demands a challenge cookie is not solved,
+ * and a cookie for it is not sent or stored.
  */
-class InMemoryCookieJar : CookieJar {
+class InMemoryCookieJar(
+    private val excludesHost: (String) -> Boolean = DeletedThreadArchiveHosts::excludes,
+) : CookieJar {
     private val store = ConcurrentHashMap<String, MutableList<Cookie>>()
 
     override fun saveFromResponse(
         url: HttpUrl,
         cookies: List<Cookie>,
     ) {
+        if (excludesHost(url.host)) {
+            store.remove(url.host)
+            return
+        }
         if (cookies.isEmpty()) return
         val now = System.currentTimeMillis()
         store.compute(url.host) { _, existing ->
@@ -38,6 +49,10 @@ class InMemoryCookieJar : CookieJar {
     }
 
     override fun loadForRequest(url: HttpUrl): List<Cookie> {
+        if (excludesHost(url.host)) {
+            store.remove(url.host)
+            return emptyList()
+        }
         val now = System.currentTimeMillis()
         var matched: List<Cookie> = emptyList()
         store.computeIfPresent(url.host) { _, existing ->
