@@ -197,10 +197,12 @@ The archive step is bounded to 90 minutes and keeps release optimizations enable
 Xcode 27 image (`runs-on: xcode-27`) is Apple silicon with 7 GB, too small for the 8 GB archive
 heap above. Until a larger Xcode 27 image exists, `.github/workflows/ios-xcode-27.yml` runs the
 simulator build and tests with Xcode 27 as an early warning. It runs nightly at 07:23 UTC
-on `main`, on demand from the Actions tab (`workflow_dispatch`), and when a release tag
-matching `release.yml` (`v*`) is pushed. Pull requests and other branch pushes leave it
-idle. The simulator job and the Release archive in `ios.yml` still run on those pull
-requests, on the current Xcode.
+on `main`, and on demand from the Actions tab (`workflow_dispatch`). `release.yml` calls
+that workflow and its publish job waits for the check, so a failing Xcode 27 run blocks
+the release. The workflow has no `v*` tag trigger of its own, so the one `xcode-27` runner
+builds each release once. Pull requests and other branch pushes leave it idle. The
+simulator job and the Release archive in `ios.yml` still run on those pull requests, on
+the current Xcode.
 
 Move the Release archive and TestFlight to an Xcode 27 runner by February 2027 at the latest.
 

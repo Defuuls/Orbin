@@ -25,13 +25,17 @@ Builds and tests the shared KMP modules and Xcode project on macOS (`Xcode 16.4`
 simulator without requiring signing secrets. The Release archive job in this workflow also
 runs on those same pull requests and `main` pushes.
 
-### `ios-xcode-27.yml` — nightly on `main`, on demand, and on `v*` release tags
+### `ios-xcode-27.yml` — nightly on `main`, on demand, and called by a release
 Builds and tests the iOS app on the simulator with Xcode 27 and the iOS 27 SDK. The schedule
 is `23 7 * * *` (07:23 UTC every day); the job continues only when that scheduled ref is
-`main`. The same workflow also runs from `workflow_dispatch` and when a `v*` tag is pushed,
-the same tag filter as `release.yml`. It does not run on pull requests or on pushes to
-branches, so the required iOS checks stay the simulator job and the Release archive in
-`ios.yml`.
+`main`. The same workflow also runs from `workflow_dispatch`, and `release.yml` calls it
+(`workflow_call`) so publish can wait for it. It has no `v*` tag trigger: a tag push would
+otherwise start this workflow and the release's call, and the one `xcode-27` runner would
+build the tag twice. Inside a call, `github.event_name` is the caller's event (`push` for a
+tag, `workflow_dispatch` for a manual release), not `workflow_call`, so the schedule guard
+(`event_name != 'schedule' || ref == refs/heads/main`) lets the release run. It does not run
+on pull requests or on pushes to branches, so the required iOS checks stay the simulator
+job and the Release archive in `ios.yml`.
 
 ### `instrumentation.yml` — on every push to `main` and every PR
 Boots API 31 and API 35 emulators (KVM on the GitHub runner) and runs `connectedDebugAndroidTest` for the
@@ -98,7 +102,10 @@ live on `main`, re-running on each subsequent release and failing its own "tag m
 exist" assertion. `validate_repo.py` fails if a `cut-<number>-*.yml` reappears.
 
 ### `release.yml` — on every `v*` tag (or manual dispatch with a tag name)
-Two jobs, so no build code ever runs next to a credential:
+Jobs stay split so no build code ever runs next to a credential. **publish** needs both
+**build** and **xcode-27**, so a failing Xcode 27 check blocks signing and publishing.
+`xcode-27` calls `ios-xcode-27.yml` with the same ref the APK is built from and passes no
+secrets. That workflow does not also trigger on the tag.
 
 **build** (`contents: read`, checkout without persisted credentials, no signing secrets)
 1. Checks out full history and validates the tag.
