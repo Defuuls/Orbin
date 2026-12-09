@@ -90,6 +90,9 @@ class SettingsViewModel(
             is SettingsIntent.ThemeName -> chrome.update { it.copy(themeName = intent.text) }
             is SettingsIntent.ImportDraft -> chrome.update { it.copy(importText = intent.text) }
             SettingsIntent.Retry -> retry()
+            SettingsIntent.OpenPostFilters -> openPostFilters()
+            SettingsIntent.ClosePostFilters -> closePostFilters()
+            is SettingsIntent.PostFilter -> editFilter(intent.intent)
         }
     }
 
@@ -141,6 +144,46 @@ class SettingsViewModel(
         val spec = SettingsCatalog.text(id) ?: return
         val snap = currentSnap() ?: return
         launch { spec.write(stores.repository, snap, text) }
+    }
+
+    private fun openPostFilters() {
+        chrome.update { it.copy(postFiltersOpen = true, filterDraft = PostFilterEditorDraft()) }
+    }
+
+    private fun closePostFilters() {
+        chrome.update { it.copy(postFiltersOpen = false, filterDraft = PostFilterEditorDraft()) }
+    }
+
+    private fun editFilter(intent: PostFilterEditorIntent) {
+        when (intent) {
+            is PostFilterEditorIntent.Draft,
+            is PostFilterEditorIntent.Regex,
+            is PostFilterEditorIntent.Kind,
+            is PostFilterEditorIntent.Action,
+            -> chrome.update { it.copy(filterDraft = reducePostFilterDraft(it.filterDraft, intent)) }
+            PostFilterEditorIntent.Save -> saveFilter()
+            is PostFilterEditorIntent.Remove -> removeFilter(intent.index)
+        }
+    }
+
+    private fun saveFilter() {
+        val rules = currentSnap()?.settings?.postFilterRules ?: return
+        val next = postFilterRulesAfterSave(rules, chrome.value.filterDraft) ?: return
+        if (next === rules) {
+            chrome.update { it.copy(filterDraft = PostFilterEditorDraft()) }
+            return
+        }
+        launch {
+            stores.repository.setPostFilterRules(next)
+            chrome.update { it.copy(filterDraft = PostFilterEditorDraft()) }
+        }
+    }
+
+    private fun removeFilter(index: Int) {
+        val rules = currentSnap()?.settings?.postFilterRules ?: return
+        if (index !in rules.indices) return
+        val next = buildList { rules.forEachIndexed { i, rule -> if (i != index) add(rule) } }
+        launch { stores.repository.setPostFilterRules(next) }
     }
 
     private fun activate(id: String) {
@@ -260,6 +303,12 @@ class SettingsViewModel(
                 pendingConfirm = local.pendingConfirm,
                 themeName = local.themeName,
                 importText = local.importText,
+                postFilterEditor =
+                    if (local.postFiltersOpen) {
+                        postFilterEditorPage(settings.postFilterRules, local.filterDraft)
+                    } else {
+                        null
+                    },
                 snapshot = snapshot,
             )
         return ScreenState.Content(page, partialFailures = local.failures)
@@ -337,4 +386,6 @@ internal data class Chrome(
     val playbackScope: PlaybackScope = PlaybackScope(),
     val boards: Map<String, List<PlaybackScopeOption>> = emptyMap(),
     val failures: List<PartialFailure> = emptyList(),
+    val postFiltersOpen: Boolean = false,
+    val filterDraft: PostFilterEditorDraft = PostFilterEditorDraft(),
 )

@@ -26,14 +26,17 @@ class UserContentFilters(
     private val nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
     private val passBudget: Duration = REGEX_PASS_BUDGET,
     private val clock: FilterClock = MonotonicFilterClock,
+    compile: (String, Set<RegexOption>) -> Regex? = ::defaultCompile,
 ) {
     private var passMark: FilterMark? = null
     private var evaluated: Post? = null
     private var evaluatedHide: PostFilterRule? = null
     private var evaluatedHighlight: PostFilterRule? = null
-    private val posts = postRules.map { it to postRuleMatcher(it, ::regexBudgetSpent, clock) }
+    private val posts = postRules.map { it to postRuleMatcher(it, ::regexBudgetSpent, clock, compile) }
     private val threads =
-        acceptedThreadPatterns(threadPatterns).map { threadPatternMatcher(it, ::regexBudgetSpent, clock) }
+        acceptedThreadPatterns(threadPatterns).map {
+            threadPatternMatcher(it, ::regexBudgetSpent, clock, compile)
+        }
 
     /** The next regex match starts a new budget. A long-lived instance does not carry the old one. */
     fun beginPass() {
@@ -90,8 +93,9 @@ class UserContentFilters(
 fun Post.matchesUserPostFilter(
     rule: PostFilterRule,
     nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
+    compile: (String, Set<RegexOption>) -> Regex? = ::defaultCompile,
 ): Boolean =
-    UserContentFilters(listOf(rule), nowMillis = nowMillis).let {
+    UserContentFilters(listOf(rule), nowMillis = nowMillis, compile = compile).let {
         it.reasonFor(this) != null || it.highlightReasonFor(this) != null
     }
 
@@ -186,9 +190,10 @@ private fun postRuleMatcher(
     rule: PostFilterRule,
     budgetSpent: () -> Boolean,
     clock: FilterClock,
+    compile: (String, Set<RegexOption>) -> Regex?,
 ): (String) -> Boolean {
     if (rule.pattern.isBlank() || rule.pattern.length > POST_FILTER_PATTERN_MAX_LENGTH) return { false }
-    return patternMatcher(rule.pattern, rule.regex, ignoreCase = !rule.matchCase, budgetSpent, clock)
+    return patternMatcher(rule.pattern, rule.regex, !rule.matchCase, budgetSpent, clock, compile)
 }
 
 /** A thread pattern that fails validation matches nothing. It is not run and not used as a literal. */
@@ -196,37 +201,42 @@ private fun threadPatternMatcher(
     pattern: String,
     budgetSpent: () -> Boolean,
     clock: FilterClock,
+    compile: (String, Set<RegexOption>) -> Regex? = ::defaultCompile,
 ): (String) -> Boolean {
     val trimmed = pattern.trim()
     if (validatePostFilterPattern(trimmed, regex = true) !is PostFilterPatternValidation.Accepted) return { false }
-    val compiled = Regex(trimmed, RegexOption.IGNORE_CASE)
+    val compiled = compile(trimmed, setOf(RegexOption.IGNORE_CASE)) ?: return { false }
     return { text -> if (budgetSpent()) false else containsRegexMatch(compiled, text, clock) }
 }
 
+/** The real compiler. Matchers use it unless a caller passes another function. */
+private fun defaultCompile(
+    pattern: String,
+    options: Set<RegexOption>,
+): Regex? = runCatching { if (options.isEmpty()) Regex(pattern) else Regex(pattern, options) }.getOrNull()
+
+/**
+ * A literal rule uses [String.contains]. A regular expression that is rejected, or that does not
+ * compile, matches nothing: it is not compiled when rejected, and a failed compile is not treated
+ * as literal text. That applies to every field that asks this matcher, including name, tripcode,
+ * and country. [compile] defaults to [defaultCompile].
+ */
 private fun patternMatcher(
     pattern: String,
     regex: Boolean,
     ignoreCase: Boolean,
     budgetSpent: () -> Boolean,
     clock: FilterClock,
+    compile: (String, Set<RegexOption>) -> Regex? = ::defaultCompile,
 ): (String) -> Boolean {
     val trimmed = pattern.trim()
-    if (regex && postFilterPatternIsRunaway(trimmed)) return { false }
-    val compiled =
-        if (regex) {
-            runCatching {
-                if (ignoreCase) Regex(trimmed, RegexOption.IGNORE_CASE) else Regex(trimmed)
-            }.getOrNull()
-        } else {
-            null
-        }
-    return { text ->
-        when {
-            compiled == null -> text.contains(trimmed, ignoreCase)
-            budgetSpent() -> false
-            else -> containsRegexMatch(compiled, text, clock)
-        }
+    if (!regex) return { text -> text.contains(trimmed, ignoreCase) }
+    if (validatePostFilterPattern(trimmed, regex = true) !is PostFilterPatternValidation.Accepted) {
+        return { false }
     }
+    val options = if (ignoreCase) setOf(RegexOption.IGNORE_CASE) else emptySet()
+    val compiled = compile(trimmed, options) ?: return { false }
+    return { text -> if (budgetSpent()) false else containsRegexMatch(compiled, text, clock) }
 }
 
 /**

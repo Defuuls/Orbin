@@ -77,6 +77,7 @@ data class SettingsPage(
     val pendingConfirm: String? = null,
     val themeName: String = "",
     val importText: String = "",
+    val postFilterEditor: PostFilterEditorPage? = null,
 )
 
 sealed interface SettingsIntent {
@@ -135,4 +136,12 @@ sealed interface SettingsIntent {
     ) : SettingsIntent
 
     data object Retry : SettingsIntent
+
+    data object OpenPostFilters : SettingsIntent
+
+    data object ClosePostFilters : SettingsIntent
+
+    data class PostFilter(
+        val intent: PostFilterEditorIntent,
+    ) : SettingsIntent
 }

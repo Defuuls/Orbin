@@ -102,6 +102,27 @@ class SettingsScreenshotTest {
     @Test fun typedDark() =
         capture("typed_dark", AppearancePreference.Dark, 1f, page = previewPage().copy(query = "example.org"))
 
+    @Test
+    @Config(qualifiers = "en-rUS-w600dp-h120dp-mdpi")
+    fun postFiltersDark600() {
+        val row =
+            SettingRow(
+                id = "postFilterRules",
+                section = SettingsSection.READING,
+                label = SettingsCopy.FILTER_RULES,
+                value = SettingValue.Action(""),
+            )
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                Box(Modifier.width(600.dp)) {
+                    SettingsRows(row, "Post filters", null, {}, "", "")
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/settings_post_filters_dark_600.png")
+    }
+
     private fun capture(
         name: String,
         preference: AppearancePreference,

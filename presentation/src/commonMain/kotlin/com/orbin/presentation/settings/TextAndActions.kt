@@ -1,9 +1,6 @@
 package com.orbin.presentation.settings
 
 import com.orbin.core.model.ApolloSwipeAction
-import com.orbin.core.model.PostFilterAction
-import com.orbin.core.model.PostFilterKind
-import com.orbin.core.model.PostFilterRule
 
 internal fun textRows(): List<TextSpec> =
     listOf(
@@ -14,16 +11,6 @@ internal fun textRows(): List<TextSpec> =
             field = "hiddenThreadPatterns",
             read = { it.settings.hiddenThreadPatterns.joinToString("\n") },
             write = { repo, _, text -> repo.setHiddenThreadPatterns(lines(text)) },
-        ),
-        TextSpec(
-            id = "postFilterRules",
-            section = SettingsSection.READING,
-            label = SettingsCopy.FILTER_RULES,
-            field = "postFilterRules",
-            read = { snap -> snap.settings.postFilterRules.joinToString("\n") { rule -> rule.pattern } },
-            write = { repo, _, text ->
-                repo.setPostFilterRules(lines(text).map { pattern -> textRule(pattern) })
-            },
         ),
         TextSpec(
             id = "nativeLaunchBoard",
@@ -55,6 +42,12 @@ internal fun textRows(): List<TextSpec> =
 
 internal fun actionRows(): List<ActionSpec> =
     listOf(
+        ActionSpec(
+            "postFilterRules",
+            SettingsSection.READING,
+            SettingsCopy.FILTER_RULES,
+            field = "postFilterRules",
+        ),
         ActionSpec("saveTheme", SettingsSection.APPEARANCE, SettingsCopy.SAVE_THEME, field = "savedThemes"),
         ActionSpec("shareTheme", SettingsSection.APPEARANCE, SettingsCopy.SHARE_THEME, field = "savedThemes"),
         ActionSpec("importTheme", SettingsSection.APPEARANCE, SettingsCopy.IMPORT_THEME, field = "savedThemes"),
@@ -204,9 +197,6 @@ internal fun platformChoices(): List<ChoiceSpec> =
     )
 
 private fun lines(text: String): List<String> = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
-
-private fun textRule(pattern: String): PostFilterRule =
-    PostFilterRule(PostFilterKind.TEXT, pattern, regex = false, action = PostFilterAction.HIDE)
 
 private fun providerChoice(): ChoiceSpec =
     ChoiceSpec(

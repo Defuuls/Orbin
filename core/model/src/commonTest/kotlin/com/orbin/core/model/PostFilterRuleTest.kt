@@ -338,6 +338,58 @@ class PostFilterRuleTest {
     }
 
     @Test
+    fun simpleRepeatsAreAcceptedAndNestedOrAlternatingRepeatsAreRunaway() {
+        assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("(ab)+", regex = true))
+        assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("a+b+", regex = true))
+        assertEquals(PostFilterPatternRejection.RUNAWAY, rejected(validatePostFilterPattern("(a+)+", regex = true)))
+        assertEquals(PostFilterPatternRejection.RUNAWAY, rejected(validatePostFilterPattern("(a|aa)*", regex = true)))
+        val accepted = "a".repeat(POST_FILTER_PATTERN_MAX_LENGTH)
+        assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern(accepted, regex = true))
+        assertEquals(
+            PostFilterPatternRejection.TOO_LONG,
+            rejected(validatePostFilterPattern(accepted + "a", regex = true)),
+        )
+    }
+
+    @Test
+    fun aRejectedPostRuleMatchesNothingAndIsNeverCompiled() {
+        val seen = mutableListOf<String>()
+        val compile: (String, Set<RegexOption>) -> Regex? = { pattern, options ->
+            seen += pattern
+            runCatching { if (options.isEmpty()) Regex(pattern) else Regex(pattern, options) }.getOrNull()
+        }
+        val post =
+            samplePost(text = "see (this) aaa", subject = null, name = "a(b").copy(
+                poster =
+                    PosterInfo(
+                        name = "a(b",
+                        tripcode = "!(trip",
+                        countryCode = "(",
+                        countryName = "U(K",
+                    ),
+            )
+        val invalid = "("
+        assertFalse(post.matchesUserPostFilter(rule(invalid, PostFilterField.TEXT, regex = true), compile = compile))
+        assertFalse(post.matchesUserPostFilter(rule(invalid, PostFilterField.NAME, regex = true), compile = compile))
+        assertFalse(
+            post.matchesUserPostFilter(rule(invalid, PostFilterField.TRIPCODE, regex = true), compile = compile),
+        )
+        assertFalse(
+            post.matchesUserPostFilter(rule(invalid, PostFilterField.COUNTRY, regex = true), compile = compile),
+        )
+        assertFalse(post.matchesUserPostFilter(rule("(a+)+", PostFilterField.TEXT, regex = true), compile = compile))
+        assertFalse(post.matchesUserPostFilter(rule("(a|aa)*", PostFilterField.TEXT, regex = true), compile = compile))
+        val tooLong = "a".repeat(POST_FILTER_PATTERN_MAX_LENGTH + 1)
+        assertFalse(post.matchesUserPostFilter(rule(tooLong, PostFilterField.TEXT, regex = true), compile = compile))
+        assertFalse(post.matchesUserPostFilter(rule(tooLong, PostFilterField.NAME, regex = false), compile = compile))
+        assertTrue(seen.isEmpty(), seen.joinToString())
+        assertTrue(post.matchesUserPostFilter(rule("see", PostFilterField.TEXT, regex = true), compile = compile))
+        assertTrue(post.matchesUserPostFilter(rule("see", PostFilterField.TEXT, regex = false), compile = compile))
+        assertTrue(post.matchesUserPostFilter(rule("a(b", PostFilterField.NAME, regex = false), compile = compile))
+        assertEquals(listOf("see"), seen)
+    }
+
+    @Test
     fun repeatedAlternationDoesNotCrashTheMatcher() {
         val post = samplePost(text = "a".repeat(64) + "b", subject = null)
         assertFalse(post.matchesUserPostFilter(rule("(a|aa)+$", PostFilterField.TEXT, regex = true)))

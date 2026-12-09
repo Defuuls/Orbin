@@ -139,7 +139,13 @@ internal fun SettingsRows(
                     onIntent(SettingsIntent.OpenChoice(row.id))
                 }
             is SettingValue.Action ->
-                ValueRow(row, label, hint, value.detail, value.trailing) { onIntent(SettingsIntent.Activate(row.id)) }
+                if (row.id == "postFilterRules") {
+                    PostFilterNavigationRow(label) { onIntent(SettingsIntent.OpenPostFilters) }
+                } else {
+                    ValueRow(row, label, hint, value.detail, value.trailing) {
+                        onIntent(SettingsIntent.Activate(row.id))
+                    }
+                }
             is SettingValue.Info -> ValueRow(row, label, hint, value.detail, value.trailing, onClick = null)
             is SettingValue.Text -> TextRow(row, label, value.text, onIntent)
         }

@@ -224,6 +224,10 @@ follow that spec and the immersive section above.
   history and offers Add again, unreadable sites stay listed. The new screen's sentences are in
   Compose resources. Screens, the old copies, and the behaviour to carry over are in
   [redesign-handoff.md](redesign-handoff.md)
+- [ ] Filtering PR 2: the post-filter editor lists each saved pattern and, when the pattern is too
+  long, repeats a group that already repeats or contains a choice, or is not a valid regular
+  expression, shows that reason in plain words under the field. The pattern stays stored and
+  matching skips it.
 - [ ] `SiteListMessages` stays hardcoded English for the flag-off screens until Phase 4
 - [ ] Saved and shared themes are still rows (`saveTheme`, `shareTheme`, `importTheme`)
 - [ ] Backlog: timed night mode and dark mode by schedule or brightness
