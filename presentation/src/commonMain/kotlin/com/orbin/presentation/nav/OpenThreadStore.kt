@@ -17,6 +17,10 @@ class OpenThreadStore {
     @PublishedApi
     internal var scoped: ScopedModel<out ViewModel>? = null
 
+    /**
+     * The model for [selection], created on the first call. Call this on the main thread only:
+     * the store is not safe for concurrent use.
+     */
     inline fun <reified T : ViewModel> modelFor(
         selection: Any,
         noinline create: () -> T,

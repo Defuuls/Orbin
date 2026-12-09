@@ -7,7 +7,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -32,6 +35,7 @@ import com.orbin.presentation.thread.ThreadContent
 import com.orbin.presentation.thread.ThreadPost
 import com.orbin.presentation.thread.ThreadRun
 import com.orbin.presentation.thread.ThreadStyle
+import com.orbin.ui.chrome.ChromeTags
 import com.orbin.ui.chrome.OrbinTwoPaneTags
 import com.orbin.ui.media.CoilMediaRenderer
 import com.orbin.ui.media.LocalCoilImageLoader
@@ -74,6 +78,14 @@ class CatalogTwoPaneScreenshotTest {
 
     @Test fun single640() = capture("single_640", AppearancePreference.Dark, 1f, width = 640, open = false)
 
+    @Test fun dark600() = capture("dark_600", AppearancePreference.Dark, 1f, width = 600, open = false)
+
+    @Test fun light600() = capture("light_600", AppearancePreference.Light, 1f, width = 600, open = false)
+
+    @Test fun dark700() = capture("dark_700", AppearancePreference.Dark, 1f, width = 700)
+
+    @Test fun light700() = capture("light_700", AppearancePreference.Light, 1f, width = 700)
+
     @Test fun listDark840() = capture("dark_840", AppearancePreference.Dark, 1f, width = 840, list = true)
 
     @Test fun listLight840() = capture("light_840", AppearancePreference.Light, 1f, width = 840, list = true)
@@ -84,6 +96,25 @@ class CatalogTwoPaneScreenshotTest {
 
     @Test
     fun listDarkRtl840() = capture("dark_rtl_840", AppearancePreference.Dark, 1f, width = 840, rtl = true, list = true)
+
+    @Test fun listDark600() = capture("dark_600", AppearancePreference.Dark, 1f, width = 600, open = false, list = true)
+
+    @Test fun listLight600() =
+        capture(
+            "light_600",
+            AppearancePreference.Light,
+            1f,
+            width = 600,
+            open = false,
+            list = true,
+        )
+
+    @Test fun listDark700() = capture("dark_700", AppearancePreference.Dark, 1f, width = 700, list = true)
+
+    @Test fun listLight700() = capture("light_700", AppearancePreference.Light, 1f, width = 700, list = true)
+
+    @Test
+    fun listDarkLarge840() = capture("dark_large_840", AppearancePreference.Dark, LARGE, width = 840, list = true)
 
     private fun capture(
         name: String,
@@ -136,11 +167,22 @@ class CatalogTwoPaneScreenshotTest {
         }
         composeRule.mainClock.advanceTimeBy(FRAME)
         composeRule.waitForIdle()
+        if (open) {
+            val expected = data.rows.first { it.threadId == selected }.title
+            val headers =
+                composeRule.onAllNodesWithTag(ChromeTags.TITLE).fetchSemanticsNodes().map { node ->
+                    node.config
+                        .getOrNull(SemanticsProperties.Text)
+                        .orEmpty()
+                        .joinToString { it.text }
+                }
+            check(expected in headers) { "pane header should be \"$expected\", saw $headers" }
+        }
         val file =
             when {
+                name == "single_640" -> "catalog_single_pane_640"
                 list -> "catalog_list_two_pane_$name"
-                open -> "catalog_two_pane_$name"
-                else -> "catalog_single_pane_640"
+                else -> "catalog_two_pane_$name"
             }
         composeRule.onNodeWithTag(OrbinTwoPaneTags.ROOT).captureRoboImage(
             "src/androidHostTest/screenshots/$file.png",
@@ -255,12 +297,8 @@ private fun threadFixture(
     id: Long,
     rtl: Boolean,
 ): ThreadContent {
-    val title =
-        if (rtl && id == RTL_ROW) {
-            "דיון >>15 https://example.com/orbin"
-        } else {
-            "Sticky: board rules and example announcement"
-        }
+    val rows = if (rtl) rtlFixture().rows else fixture().rows
+    val title = rows.first { it.threadId == id }.title
     return ThreadContent(
         title = title,
         board = "wsg",

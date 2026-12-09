@@ -316,9 +316,9 @@ private fun CatalogListRow(
 }
 
 /**
- * A 4 dp violet bar on the row's start edge. The row's screen padding already clears the
- * thumbnail and the text, and the bar stops above the hairline, so nothing is remeasured.
- * [startIsRight] follows [LocalLayoutDirection].
+ * A 4 dp bar in [mark] (`scheme.accent.mark`) on the row's start edge. The row's screen padding
+ * already clears the thumbnail and the text, and the bar stops above the hairline, so nothing
+ * is remeasured. [startIsRight] follows [LocalLayoutDirection].
  */
 private fun Modifier.selectionBar(
     selected: Boolean,
@@ -335,9 +335,9 @@ private fun Modifier.selectionBar(
 }
 
 /**
- * Violet mark drawn outside the card, with the stroke's outer edge 4 dp past the card. That band
- * fits in the 8 dp column gutter and the 12 dp grid margin. Drawing behind the card leaves the
- * text and the measured size where they were.
+ * `scheme.accent.mark` drawn outside the card, with the stroke's outer edge 4 dp past the card.
+ * That band fits in the 8 dp column gutter and the 12 dp grid margin. Drawing behind the card
+ * leaves the text and the measured size where they were.
  */
 private fun Modifier.selectionOutline(
     selected: Boolean,

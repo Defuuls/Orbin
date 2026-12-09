@@ -254,6 +254,72 @@ class CatalogTwoPaneTest {
     }
 
     @Test
+    fun closingThePaneClearsTheSelectionAndAResizeDoesNot() {
+        var width by mutableStateOf(WIDE.dp)
+        val reported = mutableListOf<Long?>()
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                Box(Modifier.size(width, PANE_HEIGHT.dp)) {
+                    CatalogContent(
+                        "/wsg/",
+                        ScreenState.Content(board()),
+                        onIntent = {},
+                        threadPane = { OpenedThread(it) },
+                        onDetailSelection = { reported += it },
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(CatalogTags.row(1)).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(null, 1L), reported.toList())
+        width = NARROW.dp
+        composeRule.waitForIdle()
+        assertEquals(listOf(null, 1L), reported.toList())
+        composeRule.onNodeWithTag(ThreadTags.BACK).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(null, 1L, null), reported.toList())
+    }
+
+    @Test
+    fun listSelectionBarIsTheAccentMarkOnTheStartEdge() {
+        listBar(LayoutDirection.Ltr)
+    }
+
+    @Test
+    fun listSelectionBarSitsOnTheEndEdgeInRtl() {
+        listBar(LayoutDirection.Rtl)
+    }
+
+    private fun listBar(direction: LayoutDirection) {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    Box(Modifier.size(WIDE.dp, PANE_HEIGHT.dp)) {
+                        CatalogContent(
+                            "/wsg/",
+                            ScreenState.Content(board(mode = CatalogMode.LIST)),
+                            onIntent = {},
+                            threadPane = { OpenedThread(it) },
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.onNodeWithTag(CatalogTags.row(1)).performClick()
+        composeRule.waitForIdle()
+        val selected = composeRule.onNodeWithTag(CatalogTags.row(1))
+        val image = selected.captureToImage()
+        val x = if (direction == LayoutDirection.Rtl) image.width - 2 else 1
+        val mid = image.height / 2
+        assertEquals(MARK, image.argb(x, mid), "the bar is scheme.accent.mark on the start edge")
+        assertTrue(image.argb(x, image.height - 1) != MARK, "the bar stops above the hairline")
+        assertFalse(composeRule.onNodeWithTag(CatalogTags.row(0)).captureToImage().contains(MARK))
+        assertFalse(composeRule.onNodeWithTag(CatalogTags.row(2)).captureToImage().contains(MARK))
+    }
+
+    @Test
     fun selectionMarkIsVioletAndTheDividerIsNot() {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {

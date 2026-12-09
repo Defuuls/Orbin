@@ -7,6 +7,7 @@ All notable changes to Orbin are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- Catalog: a wide window shows the open thread beside the list. A selected grid card is outlined in `color.accentMark` just outside the card, and a selected list row carries that mark as a bar on the start edge.
 - Design system: a shared `:ui` module (tokens, light/dark/AMOLED theme, MediaImage, compact post row, card, reply row, state views, caption scrim) for the Compose Multiplatform redesign. The shipping apps still use the previous screens.
 - Sites: Settings > Your sites on Android and iOS adds an image board by its address. Orbin looks at the site to tell vichan from LynxChan, asks you to pick when it can't tell, and refuses addresses it won't contact (anything but HTTPS, IP addresses, local and private names, `.onion`) and sites already built in. The list stays on the device and is not backed up.
 - Sites: removing a site keeps its bookmarks and history, and the page offers to add it again.

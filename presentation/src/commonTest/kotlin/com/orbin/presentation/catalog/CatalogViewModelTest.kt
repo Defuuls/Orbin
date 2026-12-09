@@ -3,6 +3,11 @@
 package com.orbin.presentation.catalog
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewModelScope
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.Bookmark
@@ -23,15 +28,18 @@ import com.orbin.domain.repository.BoardPreferencesRepository
 import com.orbin.domain.repository.BookmarkRepository
 import com.orbin.domain.repository.HistoryRepository
 import com.orbin.presentation.copy.MessageKey
+import com.orbin.presentation.nav.viewModelFactory
 import com.orbin.presentation.runOnMain
 import com.orbin.presentation.state.ScreenState
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -288,6 +296,22 @@ class CatalogViewModelTest {
         }
 
     @Test
+    fun onClearedClosesTheOpenThreadAndCancelsItsScope() =
+        runOnMain {
+            val holder = ViewModelStore()
+            val owner =
+                object : ViewModelStoreOwner {
+                    override val viewModelStore: ViewModelStore = holder
+                }
+            val catalog = ViewModelProvider.create(owner, viewModelFactory { model() })[CatalogViewModel::class]
+            val thread = catalog.detailThread.modelFor(1) { ScopeProbe() }
+            assertTrue(thread.viewModelScope.isActive)
+            holder.clear()
+            assertTrue(thread.cleared)
+            assertFalse(thread.viewModelScope.isActive)
+        }
+
+    @Test
     fun stickyThreadsStayAboveTheOthers() =
         runOnMain {
             val loader =
@@ -301,6 +325,15 @@ class CatalogViewModelTest {
             advanceUntilIdle()
             assertEquals(listOf(2L, 1L), model.rows())
         }
+
+    private class ScopeProbe : ViewModel() {
+        var cleared: Boolean = false
+            private set
+
+        override fun onCleared() {
+            cleared = true
+        }
+    }
 
     private fun model(
         loader: MemoryLoader = MemoryLoader(listOf(thread(1))),

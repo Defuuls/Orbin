@@ -12,13 +12,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.orbin.core.model.TWO_PANE_MIN_WIDTH_DP
+import com.orbin.core.model.WIDE_SCREEN_MIN_DP
 import com.orbin.core.model.readerPaneWidths
-import com.orbin.core.model.showsTwoPanes
 import com.orbin.ui.theme.LocalScheme
 import kotlin.math.roundToInt
 
@@ -77,11 +79,9 @@ fun OrbinTwoPane(
         )
     }
     BoxWithConstraints(modifier.fillMaxSize().testTag(OrbinTwoPaneTags.ROOT)) {
-        val widthDp = maxWidth.value.roundToInt()
-        val heightDp = maxHeight.value.roundToInt()
-        if (showsTwoPanes(widthDp, heightDp)) {
+        if (showsTwoPanes(maxWidth, maxHeight)) {
             TwoPaneSplit(
-                widthDp = widthDp,
+                widthDp = maxWidth.value.roundToInt(),
                 selected = selected,
                 list = list,
                 detail = detail,
@@ -141,3 +141,13 @@ private fun TwoPaneSplit(
         }
     }
 }
+
+/**
+ * List and thread share the window when [width] is at least 700 dp and [height] is at least 600 dp.
+ * The comparison uses the raw values: 699.6 dp stays one pane, and a short window stays one pane
+ * however wide it is.
+ */
+fun showsTwoPanes(
+    width: Dp,
+    height: Dp,
+): Boolean = width >= TWO_PANE_MIN_WIDTH_DP.dp && height >= WIDE_SCREEN_MIN_DP.dp

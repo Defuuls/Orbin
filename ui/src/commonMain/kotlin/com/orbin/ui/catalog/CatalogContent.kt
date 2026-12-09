@@ -37,7 +37,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.CatalogSort
-import com.orbin.core.model.showsTwoPanes
 import com.orbin.presentation.catalog.CatalogData
 import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.state.ScreenState
@@ -52,6 +51,7 @@ import com.orbin.ui.chrome.OrbinTabs
 import com.orbin.ui.chrome.OrbinTopBar
 import com.orbin.ui.chrome.OrbinTwoPane
 import com.orbin.ui.chrome.backAction
+import com.orbin.ui.chrome.showsTwoPanes
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.boards_open_browser
 import com.orbin.ui.resources.catalog_about
@@ -87,7 +87,6 @@ import com.orbin.ui.thread.LocalRetainedThreadList
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.roundToInt
 
 object CatalogTags {
     const val BACK = "catalog-back"
@@ -150,7 +149,7 @@ fun CatalogContent(
     val leave = { onIntent(CatalogIntent.Back) }
     LaunchedEffect(selectedId) { onDetailSelection(selectedId) }
     BoxWithConstraints(modifier.fillMaxSize().background(scheme.ground)) {
-        val twoPane = showsTwoPanes(maxWidth.value.roundToInt(), maxHeight.value.roundToInt())
+        val twoPane = showsTwoPanes(maxWidth, maxHeight)
         val openRow = { id: Long ->
             if (twoPane) selectedRaw = id else onIntent(CatalogIntent.OpenThread(id))
         }

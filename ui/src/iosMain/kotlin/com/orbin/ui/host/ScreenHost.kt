@@ -15,6 +15,7 @@ import com.orbin.presentation.catalog.CatalogViewModel
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.boards.BoardsContent
 import com.orbin.ui.catalog.CatalogContent
+import com.orbin.ui.catalog.CloseOpenThreadWhenReleased
 import com.orbin.ui.media.CoilMediaRenderer
 import com.orbin.ui.media.LocalCoilImageLoader
 import com.orbin.ui.media.LocalMediaRenderer
@@ -50,6 +51,7 @@ fun catalogController(
     threadPane: @Composable (Long) -> Unit = {},
 ): UIViewController =
     ComposeUIViewController {
+        CloseOpenThreadWhenReleased(model.detailThread)
         val state by model.state.collectAsState()
         val request = (state as? ScreenState.Content)?.data?.request
         androidx.compose.runtime.LaunchedEffect(request) {
