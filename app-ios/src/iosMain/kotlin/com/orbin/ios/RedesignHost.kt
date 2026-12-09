@@ -1,6 +1,7 @@
 package com.orbin.ios
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -21,10 +22,7 @@ import com.orbin.presentation.catalog.RegistryCatalogLoader
 import com.orbin.presentation.catalog.RepositoryCatalogPreferences
 import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.state.ScreenState
-import com.orbin.presentation.thread.ThreadEffect
 import com.orbin.presentation.thread.ThreadIntent
-import com.orbin.presentation.thread.ThreadReaderPorts
-import com.orbin.presentation.thread.ThreadViewModel
 import com.orbin.ui.catalog.LocalCatalogDetailClose
 import com.orbin.ui.host.boardsController
 import com.orbin.ui.host.catalogController
@@ -48,6 +46,7 @@ fun redesignCatalogController(
     siteName: String,
     onOpenThread: (Long, String) -> Unit,
     onBack: () -> Unit,
+    onOpenViewer: (Long, ThreadViewerRequest) -> Unit = { _, _ -> },
 ): UIViewController? {
     if (!ScreenFlags.CATALOG) return null
     val provider = ProviderId(providerId)
@@ -75,7 +74,9 @@ fun redesignCatalogController(
         onOpenThread,
         { url -> NativeUiLinks.open(url) },
         onBack,
-        threadPane = { threadId -> IosCatalogThread(providerId, boardId, threadId, title) },
+        threadPane = { threadId ->
+            IosCatalogThread(providerId, boardId, threadId, title, onOpenViewer)
+        },
     )
 }
 
@@ -85,35 +86,18 @@ private fun IosCatalogThread(
     boardId: String,
     threadId: Long,
     title: String,
+    onOpenViewer: (Long, ThreadViewerRequest) -> Unit,
 ) {
     val key = ThreadKey(ProviderId(providerId), BoardId(boardId), ThreadId(threadId))
-    val model =
-        remember(key) {
-            ThreadViewModel(
-                sites = AppGraph.sites,
-                key = key,
-                title = title,
-                ports =
-                    ThreadReaderPorts(
-                        threads = AppGraph.threads,
-                        bookmarks = AppGraph.bookmarks,
-                        memory = AppGraph.threadMemory,
-                        history = AppGraph.history,
-                        savedThreads = AppGraph.savedThreads,
-                        settings = AppGraph.readerSettings.settings,
-                    ),
-            )
-        }
+    val scoped = remember(key) { catalogThreadModel(key, title) }
+    DisposableEffect(scoped) { onDispose { scoped.clear() } }
+    val model = scoped.model
     val state by model.state.collectAsState()
     val effect = (state as? ScreenState.Content)?.data?.effect
     val close = LocalCatalogDetailClose.current
     LaunchedEffect(effect) {
-        when (effect) {
-            ThreadEffect.Close -> close()
-            is ThreadEffect.OpenLink -> NativeUiLinks.open(effect.url)
-            null -> return@LaunchedEffect
-            else -> Unit
-        }
+        val current = effect ?: return@LaunchedEffect
+        deliver(current, onOpenViewer = { request -> onOpenViewer(threadId, request) }, onClose = close)
         model.onIntent(ThreadIntent.ConsumeEffect)
     }
     ThreadScreen(state = state, onIntent = model::onIntent)
