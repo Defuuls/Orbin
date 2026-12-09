@@ -1,5 +1,8 @@
 package com.orbin.presentation.thread
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewModelScope
 import com.orbin.core.common.result.DataError
 import com.orbin.core.common.result.OrbinResult
@@ -14,6 +17,7 @@ import com.orbin.presentation.archive.ArchiveAccess
 import com.orbin.presentation.archive.ArchiveOffer
 import com.orbin.presentation.archive.ArchiveViewModel
 import com.orbin.presentation.copy.MessageKey
+import com.orbin.presentation.nav.viewModelFactory
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.UiError
 import com.orbin.presentation.state.toUiError
@@ -38,6 +42,7 @@ class ThreadViewModel(
     private val archives: ArchiveAccess? = null,
 ) : ScreenViewModel<ThreadContent, ThreadIntent>(sites) {
     private val states = MutableStateFlow<ScreenState<ThreadContent>>(ScreenState.Loading)
+    private val archiveModels = ViewModelStore()
     private val offers = MutableStateFlow<ArchiveOffer?>(null)
     private var hold = ThreadHold(key = key, requestedTitle = title, memory = ThreadMemory(key))
     private var loadJob: Job? = null
@@ -48,10 +53,24 @@ class ThreadViewModel(
     /** Set when this thread is gone and an archive may be asked. Null until then, and after a load. */
     val archiveOffer: StateFlow<ArchiveOffer?> = offers.asStateFlow()
 
-    /** The archive screen for [offer]. Lookup runs only after that screen's own intent. */
+    /** The archive model for [offer]. It lives in [archiveModels] and is cleared with this thread. */
     fun archiveSession(offer: ArchiveOffer): ArchiveViewModel {
         val access = checkNotNull(archives) { "Archive lookup is not wired" }
-        return ArchiveViewModel(offer.board, offer.number, access.hostName, access.lookup)
+        val owner =
+            object : ViewModelStoreOwner {
+                override val viewModelStore: ViewModelStore = archiveModels
+            }
+        return ViewModelProvider
+            .create(
+                owner,
+                viewModelFactory {
+                    ArchiveViewModel(offer.board, offer.number, access.hostName, access.lookup)
+                },
+            ).get(ArchiveViewModel::class)
+    }
+
+    override fun onCleared() {
+        archiveModels.clear()
     }
 
     init {

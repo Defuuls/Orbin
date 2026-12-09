@@ -16,7 +16,11 @@ import com.orbin.presentation.archive.ArchiveErrorKind
 import com.orbin.presentation.archive.ArchiveFailure
 import com.orbin.presentation.archive.ArchivePost
 import com.orbin.presentation.archive.ArchiveState
+import com.orbin.presentation.copy.MessageKey
+import com.orbin.presentation.state.ScreenState
+import com.orbin.presentation.state.UiError
 import com.orbin.ui.theme.OrbinTheme
+import com.orbin.ui.thread.ThreadScreen
 import com.orbin.ui.tokens.AppearancePreference
 import org.junit.Rule
 import org.junit.Test
@@ -51,7 +55,21 @@ class ArchiveScreenshotTest {
             CompositionLocalProvider(LocalLayoutDirection provides window.direction) {
                 OrbinTheme(preference = window.preference, textScale = window.scale) {
                     Box(Modifier.width(window.width.dp).height(window.height.dp)) {
-                        ArchiveScreen(state = state, onIntent = {}, onClose = {})
+                        if (state is ArchiveState.Copy) {
+                            ArchiveScreen(state = state, onIntent = {}, onClose = {})
+                        } else {
+                            ThreadScreen(
+                                state =
+                                    ScreenState.Failed(
+                                        UiError(
+                                            MessageKey.ERROR_NOT_FOUND_TITLE,
+                                            MessageKey.ERROR_NOT_FOUND_DETAIL,
+                                        ),
+                                    ),
+                                onIntent = {},
+                                belowFailure = { ArchiveFollowUp(state, {}) },
+                            )
+                        }
                     }
                 }
             }

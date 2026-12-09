@@ -10,9 +10,6 @@ import androidx.lifecycle.ViewModel
 import com.orbin.core.common.dispatchers.Dispatcher
 import com.orbin.core.common.dispatchers.OrbinDispatcher
 import com.orbin.data.database.OrbinDatabase
-import com.orbin.data.deletedarchive.ArchiveTransport
-import com.orbin.data.deletedarchive.DeletedThreadArchiveLookup
-import com.orbin.data.deletedarchive.ShippedDeletedThreadArchiveRegistry
 import com.orbin.data.settings.BoardPreferencesStore
 import com.orbin.data.settings.SettingsStore
 import com.orbin.domain.bookmarks.BookmarkStatusRefresher
@@ -36,8 +33,6 @@ import com.orbin.domain.repository.WhatsNewRepository
 import com.orbin.domain.sites.AddSiteUseCase
 import com.orbin.graph.SharedGraph
 import com.orbin.graph.createSharedGraph
-import com.orbin.presentation.archive.ArchiveAccess
-import com.orbin.presentation.archive.ArchiveLookup
 import com.orbin.presentation.thread.ThreadHostBindings
 import com.orbin.presentation.thread.ThreadReaderPorts
 import com.orbin.provider.api.ImageBoardProvider
@@ -205,22 +200,9 @@ internal fun rememberThreadHostBindings(): ThreadHostBindings {
                     savedThreads = entry.savedThreads(),
                     settings = entry.settings().settings,
                 ),
-            archives = shippedArchiveAccess(),
+            archives = null,
         )
     }
-}
-
-/** 4plebs, still off. Building this does not open a connection. */
-private fun shippedArchiveAccess(): ArchiveAccess {
-    val registry =
-        ShippedDeletedThreadArchiveRegistry(
-            ArchiveTransport { error("Deleted-thread archives are off") },
-        )
-    val lookup = DeletedThreadArchiveLookup(registry)
-    return ArchiveAccess(
-        hostName = registry.all().first().displayName,
-        lookup = ArchiveLookup { board, number -> lookup.lookup(board, number) },
-    )
 }
 
 /** Repositories the Library model reads. The Android host builds the model; the model does not. */

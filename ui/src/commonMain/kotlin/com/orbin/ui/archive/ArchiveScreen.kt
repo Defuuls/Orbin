@@ -21,7 +21,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.orbin.presentation.archive.ArchiveErrorKind
 import com.orbin.presentation.archive.ArchiveFailure
 import com.orbin.presentation.archive.ArchiveIntent
 import com.orbin.presentation.archive.ArchivePost
@@ -31,25 +30,19 @@ import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.chrome.OrbinTopBar
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.archive_anonymous
-import com.orbin.ui.resources.archive_error_not_found
-import com.orbin.ui.resources.archive_error_offline
-import com.orbin.ui.resources.archive_error_parse
-import com.orbin.ui.resources.archive_error_rate_limited
-import com.orbin.ui.resources.archive_error_rate_limited_wait
-import com.orbin.ui.resources.archive_error_server
-import com.orbin.ui.resources.archive_error_server_code
-import com.orbin.ui.resources.archive_error_timeout
-import com.orbin.ui.resources.archive_error_unknown
-import com.orbin.ui.resources.archive_from
 import com.orbin.ui.resources.archive_loading
 import com.orbin.ui.resources.archive_offer_action
 import com.orbin.ui.resources.archive_offer_body
 import com.orbin.ui.resources.archive_offer_title
+import com.orbin.ui.resources.archive_readonly
 import com.orbin.ui.resources.archive_retry
 import com.orbin.ui.resources.archive_title
 import com.orbin.ui.resources.archive_untitled
 import com.orbin.ui.resources.ui_back
 import com.orbin.ui.state.SkeletonState
+import com.orbin.ui.text.OrbinUserText
+import com.orbin.ui.text.isolateEmbeds
+import com.orbin.ui.text.isolateLtr
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.touchTarget
@@ -79,6 +72,9 @@ fun ArchiveScreen(
                 ),
             insets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
         )
+        if (state is ArchiveState.Copy) {
+            ReadOnlyBanner(state.host)
+        }
         when (state) {
             is ArchiveState.Offer -> Offer(state.hostName) { onIntent(ArchiveIntent.LookUp) }
             ArchiveState.Loading -> Loading()
@@ -86,6 +82,38 @@ fun ArchiveScreen(
             is ArchiveState.Failed -> Failed(state.failure) { onIntent(ArchiveIntent.Retry) }
         }
     }
+}
+
+/** Offer, loading, and failure under the thread's own not-found layout. */
+@Composable
+fun ArchiveFollowUp(
+    state: ArchiveState,
+    onIntent: (ArchiveIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth()) {
+        when (state) {
+            is ArchiveState.Offer -> Offer(state.hostName) { onIntent(ArchiveIntent.LookUp) }
+            ArchiveState.Loading -> Loading()
+            is ArchiveState.Failed -> Failed(state.failure) { onIntent(ArchiveIntent.Retry) }
+            is ArchiveState.Copy -> Unit
+        }
+    }
+}
+
+@Composable
+private fun ReadOnlyBanner(host: String) {
+    val scheme = LocalScheme.current
+    OrbinUserText(
+        text = stringResource(Res.string.archive_readonly, host.isolateLtr()).isolateEmbeds(),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(scheme.raised)
+                .padding(OrbinMetrics.SCREEN.dp),
+        style = LocalTextRoles.current.body,
+        color = scheme.muted,
+    )
 }
 
 @Composable
@@ -96,16 +124,18 @@ private fun Offer(
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     Column(
-        Modifier.fillMaxWidth().padding(OrbinMetrics.SECTION.dp),
+        Modifier.fillMaxWidth().padding(OrbinMetrics.SCREEN.dp),
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.SCREEN.dp),
     ) {
-        BasicText(
-            text = stringResource(Res.string.archive_offer_title),
-            style = roles.header.copy(color = scheme.text),
+        OrbinUserText(
+            text = stringResource(Res.string.archive_offer_title).isolateEmbeds(),
+            style = roles.header,
+            color = scheme.text,
         )
-        BasicText(
-            text = stringResource(Res.string.archive_offer_body, hostName),
-            style = roles.body.copy(color = scheme.muted),
+        OrbinUserText(
+            text = stringResource(Res.string.archive_offer_body, hostName.isolateLtr()).isolateEmbeds(),
+            style = roles.body,
+            color = scheme.muted,
         )
         ArchiveButton(stringResource(Res.string.archive_offer_action), onLookUp)
     }
@@ -114,10 +144,11 @@ private fun Offer(
 @Composable
 private fun Loading() {
     Column(Modifier.fillMaxWidth()) {
-        BasicText(
-            text = stringResource(Res.string.archive_loading),
-            modifier = Modifier.padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
-            style = LocalTextRoles.current.body.copy(color = LocalScheme.current.muted),
+        OrbinUserText(
+            text = stringResource(Res.string.archive_loading).isolateEmbeds(),
+            modifier = Modifier.padding(OrbinMetrics.SCREEN.dp),
+            style = LocalTextRoles.current.body,
+            color = LocalScheme.current.muted,
         )
         SkeletonState()
     }
@@ -138,13 +169,11 @@ private fun Copy(state: ArchiveState.Copy) {
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.SCREEN.dp),
     ) {
         item(key = "head", contentType = "head") {
-            Column(verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp)) {
-                BasicText(
-                    text = stringResource(Res.string.archive_from, state.host),
-                    style = roles.label.copy(color = scheme.muted),
-                )
-                BasicText(text = title, style = roles.header.copy(color = scheme.text))
-            }
+            OrbinUserText(
+                text = title.isolateEmbeds(),
+                style = roles.header,
+                color = scheme.text,
+            )
         }
         items(state.posts, key = { it.id }, contentType = { "post" }) { post ->
             PostRow(post)
@@ -158,8 +187,16 @@ private fun PostRow(post: ArchivePost) {
     val roles = LocalTextRoles.current
     val author = post.author.ifBlank { stringResource(Res.string.archive_anonymous) }
     Column(verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) {
-        BasicText(text = author, style = roles.label.copy(color = scheme.muted))
-        BasicText(text = post.body, style = roles.body.copy(color = scheme.text))
+        OrbinUserText(
+            text = author.isolateEmbeds(),
+            style = roles.label,
+            color = scheme.muted,
+        )
+        OrbinUserText(
+            text = post.body.isolateEmbeds(),
+            style = roles.body,
+            color = scheme.text,
+        )
     }
 }
 
@@ -171,41 +208,15 @@ private fun Failed(
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     Column(
-        Modifier.fillMaxWidth().padding(OrbinMetrics.SECTION.dp).testTag(ArchiveTags.ERROR),
+        Modifier.fillMaxWidth().padding(OrbinMetrics.SCREEN.dp).testTag(ArchiveTags.ERROR),
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.SCREEN.dp),
     ) {
-        BasicText(text = failure.sentence(), style = roles.body.copy(color = scheme.text))
+        OrbinUserText(
+            text = failure.sentence().isolateEmbeds(),
+            style = roles.body,
+            color = scheme.text,
+        )
         ArchiveButton(stringResource(Res.string.archive_retry), onRetry)
-    }
-}
-
-@Composable
-private fun ArchiveFailure.sentence(): String {
-    val seconds = retryAfterSeconds
-    val code = statusCode
-    return when (kind) {
-        ArchiveErrorKind.Offline ->
-            stringResource(Res.string.archive_error_offline)
-        ArchiveErrorKind.Timeout ->
-            stringResource(Res.string.archive_error_timeout)
-        ArchiveErrorKind.NotFound ->
-            stringResource(Res.string.archive_error_not_found)
-        ArchiveErrorKind.RateLimited ->
-            if (seconds != null) {
-                stringResource(Res.string.archive_error_rate_limited_wait, seconds.toString())
-            } else {
-                stringResource(Res.string.archive_error_rate_limited)
-            }
-        ArchiveErrorKind.Server ->
-            if (code != null) {
-                stringResource(Res.string.archive_error_server_code, code.toString())
-            } else {
-                stringResource(Res.string.archive_error_server)
-            }
-        ArchiveErrorKind.Parse ->
-            stringResource(Res.string.archive_error_parse)
-        ArchiveErrorKind.Unknown ->
-            stringResource(Res.string.archive_error_unknown)
     }
 }
 

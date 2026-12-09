@@ -59,12 +59,12 @@ class ArchiveScreenTest {
 
 private fun expected(failure: ArchiveFailure): String =
     when (failure.kind) {
-        ArchiveErrorKind.Offline -> "You are offline. The archive was not contacted."
+        ArchiveErrorKind.Offline -> "The archive didn't answer."
         ArchiveErrorKind.Timeout -> "The archive took too long to answer."
         ArchiveErrorKind.NotFound -> "No archived copy was found."
         ArchiveErrorKind.RateLimited ->
             if (failure.retryAfterSeconds != null) {
-                "The archive asked for a wait of ${failure.retryAfterSeconds} seconds before another request."
+                "about 1 minute"
             } else {
                 "The archive asked for a wait before another request."
             }
@@ -76,6 +76,7 @@ private fun expected(failure: ArchiveFailure): String =
             }
         ArchiveErrorKind.Parse -> "The archive response could not be read."
         ArchiveErrorKind.Unknown -> "The archived copy could not be loaded."
+        ArchiveErrorKind.Disabled -> "Archived copies are turned off."
     }
 
 private fun everyDataError(secret: String): List<DataError> =
@@ -87,12 +88,12 @@ private fun everyDataError(secret: String): List<DataError> =
         DataError.Server(code = 503, cause = IllegalStateException(secret)),
         DataError.Parse(IllegalStateException(secret)),
         DataError.Unknown(IllegalStateException(secret)),
+        DataError.Disabled(),
     )
 
-/** Exhaustive on purpose: a new [DataError] fails compilation here and in [toArchiveResource]. */
-private fun cover(error: DataError): ArchiveFailure {
-    error.toArchiveResource()
-    return when (error) {
+/** Exhaustive on purpose: a new [DataError] fails compilation here and in [com.orbin.presentation.archive.toArchiveFailure]. */
+private fun cover(error: DataError): ArchiveFailure =
+    when (error) {
         is DataError.Offline -> error.toArchiveFailure()
         is DataError.Timeout -> error.toArchiveFailure()
         is DataError.NotFound -> error.toArchiveFailure()
@@ -100,5 +101,5 @@ private fun cover(error: DataError): ArchiveFailure {
         is DataError.Server -> error.toArchiveFailure()
         is DataError.Parse -> error.toArchiveFailure()
         is DataError.Unknown -> error.toArchiveFailure()
+        is DataError.Disabled -> error.toArchiveFailure()
     }
-}

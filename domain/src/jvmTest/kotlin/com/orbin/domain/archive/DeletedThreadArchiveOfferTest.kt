@@ -55,6 +55,7 @@ class DeletedThreadArchiveOfferTest {
                 DataError.Server(code = 503),
                 DataError.Parse(),
                 DataError.Unknown(),
+                DataError.Disabled(),
             )
 
         assertThat(errors).isNotEmpty()

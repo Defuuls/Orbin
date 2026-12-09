@@ -34,7 +34,32 @@ enum class ArchiveErrorKind {
     Server,
     Parse,
     Unknown,
+    Disabled,
 }
+
+/** A rounded wait. [count] is minutes or hours, never raw seconds. */
+enum class ArchiveWaitUnit { Minutes, Hours }
+
+data class ArchiveWait(
+    val count: Int,
+    val unit: ArchiveWaitUnit,
+)
+
+/**
+ * Rounds a Retry-After to the nearest minute, and to the nearest hour once that minute count
+ * reaches an hour. Anything under about a minute is one minute.
+ */
+fun archiveWait(seconds: Long): ArchiveWait {
+    val minutes = ((seconds.coerceAtLeast(0L) + HALF_MINUTE_SECONDS) / SECONDS_PER_MINUTE).coerceAtLeast(1L)
+    if (minutes < MINUTES_PER_HOUR) return ArchiveWait(minutes.toInt(), ArchiveWaitUnit.Minutes)
+    val hours = ((minutes + HALF_HOUR_MINUTES) / MINUTES_PER_HOUR).coerceAtLeast(1L)
+    return ArchiveWait(hours.toInt(), ArchiveWaitUnit.Hours)
+}
+
+private const val HALF_MINUTE_SECONDS = 30L
+private const val SECONDS_PER_MINUTE = 60L
+private const val MINUTES_PER_HOUR = 60L
+private const val HALF_HOUR_MINUTES = 30L
 
 /** A failure with the numbers a sentence may need. Exception text is not copied. */
 data class ArchiveFailure(
@@ -93,4 +118,5 @@ fun DataError.toArchiveFailure(): ArchiveFailure =
         is DataError.Server -> ArchiveFailure(ArchiveErrorKind.Server, statusCode = code)
         is DataError.Parse -> ArchiveFailure(ArchiveErrorKind.Parse)
         is DataError.Unknown -> ArchiveFailure(ArchiveErrorKind.Unknown)
+        is DataError.Disabled -> ArchiveFailure(ArchiveErrorKind.Disabled)
     }

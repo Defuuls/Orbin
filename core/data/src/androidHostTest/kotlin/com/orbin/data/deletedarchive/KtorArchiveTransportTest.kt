@@ -59,7 +59,8 @@ class KtorArchiveTransportTest {
                     )
                 }
             archiveHttpClient(engine).use { client ->
-                val result = KtorArchiveTransport(client).get("https://archive.4plebs.org/thread")
+                val result =
+                    (KtorArchiveTransport(client).get("https://archive.4plebs.org/thread") as OrbinResult.Success).data
                 assertThat(result.tooLarge).isTrue()
                 assertThat(result.cfMitigated).isEqualTo("challenge")
                 assertThat(result.body.length).isAtMost(FoolFuukaResponses.ARCHIVE_CHALLENGE_SCAN_CHARS)

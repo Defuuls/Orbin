@@ -9,6 +9,7 @@ import com.orbin.domain.archive.DeletedThreadArchiveSource
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
@@ -24,6 +25,55 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class FoolFuukaArchiveSourceTest {
+    @Test
+    fun aServiceUnavailableHonorsRetryAfterIncludingZeroAndTheCap() =
+        runTest {
+            val clock = FakeClock(1_000_000L)
+            var calls = 0
+            val zero =
+                FoolFuukaArchiveSource(
+                    fourplebs(),
+                    replying {
+                        calls += 1
+                        ArchiveHttpResult(FoolFuukaResponses.HTTP_UNAVAILABLE, "busy", retryAfter = "0")
+                    },
+                    enabled = true,
+                    now = clock::now,
+                )
+            val limited = zero.thread("adv", 1L).errorOrNull()
+            assertIs<DataError.RateLimited>(limited)
+            assertEquals(60L, limited.retryAfterSeconds)
+            clock.advance(DEFAULT_RETRY_MILLIS - 1)
+            zero.thread("adv", 1L)
+            assertEquals(1, calls)
+            clock.advance(1L)
+            zero.thread("adv", 1L)
+            assertEquals(2, calls)
+
+            calls = 0
+            val clock2 = FakeClock(1_000_000L)
+            val capped =
+                FoolFuukaArchiveSource(
+                    fourplebs(),
+                    replying {
+                        calls += 1
+                        ArchiveHttpResult(
+                            FoolFuukaResponses.HTTP_UNAVAILABLE,
+                            "busy",
+                            retryAfter = "999999999",
+                        )
+                    },
+                    enabled = true,
+                    now = clock2::now,
+                )
+            val huge = capped.thread("adv", 1L).errorOrNull()
+            assertIs<DataError.RateLimited>(huge)
+            assertEquals(MAX_RETRY_SECONDS, huge.retryAfterSeconds)
+            clock2.advance(MAX_RETRY_SECONDS * 1_000L - 1)
+            capped.thread("adv", 1L)
+            assertEquals(1, calls)
+        }
+
     @Test
     fun retryAfterZeroWaitsTheDefaultInsteadOfRetryingImmediately() =
         runTest {
@@ -90,7 +140,7 @@ class FoolFuukaArchiveSourceTest {
         runTest {
             var calls = 0
             val transport =
-                ArchiveTransport {
+                replying {
                     calls += 1
                     ArchiveHttpResult(FoolFuukaResponses.HTTP_FORBIDDEN, "blocked")
                 }
@@ -110,7 +160,7 @@ class FoolFuukaArchiveSourceTest {
             val source =
                 FoolFuukaArchiveSource(
                     fourplebs(),
-                    ArchiveTransport {
+                    replying {
                         calls += 1
                         ArchiveHttpResult(FoolFuukaResponses.HTTP_FORBIDDEN, FoolFuukaFixtures.challenge)
                     },
@@ -186,7 +236,7 @@ class FoolFuukaArchiveSourceTest {
             val source =
                 FoolFuukaArchiveSource(
                     fourplebs(),
-                    ArchiveTransport {
+                    replying {
                         calls += 1
                         ArchiveHttpResult(
                             FoolFuukaResponses.HTTP_OK,
@@ -209,7 +259,7 @@ class FoolFuukaArchiveSourceTest {
             val source =
                 FoolFuukaArchiveSource(
                     fourplebs(),
-                    ArchiveTransport {
+                    replying {
                         calls += 1
                         ArchiveHttpResult(
                             FoolFuukaResponses.HTTP_TOO_MANY_REQUESTS,
@@ -238,7 +288,7 @@ class FoolFuukaArchiveSourceTest {
             val source =
                 FoolFuukaArchiveSource(
                     fourplebs(),
-                    ArchiveTransport {
+                    replying {
                         calls += 1
                         ArchiveHttpResult(
                             FoolFuukaResponses.HTTP_FORBIDDEN,
@@ -267,7 +317,7 @@ class FoolFuukaArchiveSourceTest {
             val source =
                 FoolFuukaArchiveSource(
                     fourplebs(),
-                    ArchiveTransport {
+                    replying {
                         calls += 1
                         entered.complete(Unit)
                         release.await()
@@ -297,7 +347,7 @@ class FoolFuukaArchiveSourceTest {
             val source =
                 FoolFuukaArchiveSource(
                     fourplebs(),
-                    ArchiveTransport {
+                    replying {
                         delay(60_000)
                         error("the outer timeout should have cancelled this request")
                     },
@@ -314,7 +364,7 @@ class FoolFuukaArchiveSourceTest {
             val timedOut =
                 FoolFuukaArchiveSource(
                     fourplebs(),
-                    ArchiveTransport { throw HttpRequestTimeoutException("https://archive.4plebs.org/x", 1_000L) },
+                    replying { throw HttpRequestTimeoutException("https://archive.4plebs.org/x", 1_000L) },
                     enabled = true,
                 ).thread("adv", 1L).errorOrNull()
             assertIs<DataError.Timeout>(timedOut)
@@ -322,7 +372,7 @@ class FoolFuukaArchiveSourceTest {
             val connect =
                 FoolFuukaArchiveSource(
                     fourplebs(),
-                    ArchiveTransport { throw ConnectTimeoutException("connect timed out") },
+                    replying { throw ConnectTimeoutException("connect timed out") },
                     enabled = true,
                 ).thread("adv", 1L).errorOrNull()
             assertIs<DataError.Timeout>(connect)
@@ -330,7 +380,7 @@ class FoolFuukaArchiveSourceTest {
             val socket =
                 FoolFuukaArchiveSource(
                     fourplebs(),
-                    ArchiveTransport { throw SocketTimeoutException("socket timed out") },
+                    replying { throw SocketTimeoutException("socket timed out") },
                     enabled = true,
                 ).thread("adv", 1L).errorOrNull()
             assertIs<DataError.Timeout>(socket)
@@ -338,7 +388,7 @@ class FoolFuukaArchiveSourceTest {
             val offline =
                 FoolFuukaArchiveSource(
                     fourplebs(),
-                    ArchiveTransport { throw IOException("connection refused") },
+                    replying { throw IOException("connection refused") },
                     enabled = true,
                 ).thread("adv", 1L).errorOrNull()
             assertIs<DataError.Offline>(offline)
@@ -346,7 +396,7 @@ class FoolFuukaArchiveSourceTest {
             val oversized =
                 FoolFuukaArchiveSource(
                     fourplebs(),
-                    ArchiveTransport { ArchiveHttpResult(FoolFuukaResponses.HTTP_OK, "", tooLarge = true) },
+                    replying { ArchiveHttpResult(FoolFuukaResponses.HTTP_OK, "", tooLarge = true) },
                     enabled = true,
                 ).thread("adv", 1L).errorOrNull()
             assertIs<DataError.Parse>(oversized)
@@ -358,7 +408,7 @@ class FoolFuukaArchiveSourceTest {
             val source =
                 FoolFuukaArchiveSource(
                     fourplebs(),
-                    ArchiveTransport { ArchiveHttpResult(FoolFuukaResponses.HTTP_OK, FoolFuukaFixtures.normal) },
+                    replying { ArchiveHttpResult(FoolFuukaResponses.HTTP_OK, FoolFuukaFixtures.normal) },
                     enabled = true,
                 )
             val hit = source.thread("adv", 100L) as OrbinResult.Success
@@ -377,7 +427,7 @@ class FoolFuukaArchiveSourceTest {
         val source =
             FoolFuukaArchiveSource(
                 fourplebs(),
-                ArchiveTransport {
+                replying {
                     calls += 1
                     ArchiveHttpResult(status, body, cfMitigated = cfMitigated, tooLarge = tooLarge)
                 },
@@ -401,7 +451,7 @@ class FoolFuukaArchiveSourceTest {
         onCall: () -> Unit,
     ) = FoolFuukaArchiveSource(
         fourplebs(),
-        ArchiveTransport {
+        replying {
             onCall()
             ArchiveHttpResult(FoolFuukaResponses.HTTP_TOO_MANY_REQUESTS, FoolFuukaFixtures.RATE_LIMITED, header)
         },
@@ -438,7 +488,7 @@ class DeletedThreadArchiveLookupTest {
                 ShippedDeletedThreadArchiveRegistry(
                     ArchiveTransport {
                         calls += 1
-                        error("disabled archive")
+                        OrbinResult.Failure(DataError.Disabled())
                     },
                 )
             assertEquals(listOf("archive.4plebs.org"), registry.all().map { it.host })
@@ -448,8 +498,28 @@ class DeletedThreadArchiveLookupTest {
                 registry.all().single().boards,
             )
             val missed = DeletedThreadArchiveLookup(registry).lookup("adv", 100L).errorOrNull()
-            assertIs<DataError.NotFound>(missed)
+            assertIs<DataError.Disabled>(missed)
             assertEquals(0, calls)
+        }
+
+    @Test
+    fun aStrayCallToTheOffTransportReturnsDisabledAndDoesNotThrow() =
+        runTest {
+            val result = disabledArchiveTransport().get("https://archive.4plebs.org/")
+            val failure = assertIs<OrbinResult.Failure>(result)
+            assertIs<DataError.Disabled>(failure.error)
+        }
+
+    @Test
+    fun cancellationIsRethrownAndNotMappedToDataError() =
+        runTest {
+            val source =
+                FoolFuukaArchiveSource(
+                    fourplebs(),
+                    ArchiveTransport { throw CancellationException("stop") },
+                    enabled = true,
+                )
+            assertFailsWith<CancellationException> { source.thread("adv", 1L) }
         }
 
     @Test

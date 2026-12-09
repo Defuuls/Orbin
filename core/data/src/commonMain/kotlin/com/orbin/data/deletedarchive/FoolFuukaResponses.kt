@@ -26,6 +26,7 @@ internal object FoolFuukaResponses {
             status == HTTP_TOO_MANY_REQUESTS -> OrbinResult.Failure(DataError.RateLimited(retryAfterSeconds))
             isArchiveChallenge(body, cfMitigated) ->
                 OrbinResult.Failure(DataError.NotFound(cause = ArchiveChallenge()))
+            status == HTTP_UNAVAILABLE -> OrbinResult.Failure(DataError.RateLimited(retryAfterSeconds))
             status == HTTP_OK -> FoolFuukaThreadParser.parse(catalog, board, body)
             status == HTTP_NOT_FOUND -> OrbinResult.Failure(DataError.NotFound())
             else -> OrbinResult.Failure(DataError.Server(status))
@@ -63,4 +64,6 @@ internal object FoolFuukaResponses {
     internal const val HTTP_NOT_FOUND = 404
 
     internal const val HTTP_TOO_MANY_REQUESTS = 429
+
+    internal const val HTTP_UNAVAILABLE = 503
 }

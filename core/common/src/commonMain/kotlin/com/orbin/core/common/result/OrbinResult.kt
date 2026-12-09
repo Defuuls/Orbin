@@ -53,6 +53,9 @@ sealed class DataError(
     class Unknown(
         cause: Throwable? = null,
     ) : DataError("Something went wrong", cause)
+
+    /** The caller asked for something this install has turned off. Nothing is contacted. */
+    class Disabled : DataError("Turned off")
 }
 
 inline fun <T, R> OrbinResult<T>.map(transform: (T) -> R): OrbinResult<R> =

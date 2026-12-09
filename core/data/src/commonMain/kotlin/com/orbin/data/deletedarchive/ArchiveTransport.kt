@@ -1,5 +1,7 @@
 package com.orbin.data.deletedarchive
 
+import com.orbin.core.common.result.DataError
+import com.orbin.core.common.result.OrbinResult
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
@@ -13,14 +15,22 @@ import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.cancel
 import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.io.readByteArray
-import kotlin.coroutines.coroutineContext
 
-/** One archive HTTP call. No cookies are carried in or out. */
+/** One archive HTTP call. No cookies are carried in or out. A failure is a [DataError], not a throw. */
 fun interface ArchiveTransport {
-    suspend fun get(url: String): ArchiveHttpResult
+    suspend fun get(url: String): OrbinResult<ArchiveHttpResult>
 }
+
+/** Wraps a finished HTTP result. Callers that throw still throw. */
+internal fun replying(body: suspend () -> ArchiveHttpResult): ArchiveTransport =
+    ArchiveTransport { OrbinResult.Success(body()) }
+
+/**
+ * The transport used while every shipped archive is off.
+ * It returns [DataError.Disabled] and does not open a connection.
+ */
+fun disabledArchiveTransport(): ArchiveTransport = ArchiveTransport { OrbinResult.Failure(DataError.Disabled()) }
 
 data class ArchiveHttpResult(
     val status: Int,
@@ -59,16 +69,18 @@ class KtorArchiveTransport(
     private val client: HttpClient,
     private val userAgent: String = archiveUserAgent(),
 ) : ArchiveTransport {
-    override suspend fun get(url: String): ArchiveHttpResult =
-        client
-            .prepareGet(url) {
-                headers {
-                    remove(HttpHeaders.Cookie)
-                }
-                header(HttpHeaders.UserAgent, userAgent)
-                header(HttpHeaders.Accept, "application/json")
-                header(HttpHeaders.CacheControl, "no-store")
-            }.execute { response -> response.toArchiveResult() }
+    override suspend fun get(url: String): OrbinResult<ArchiveHttpResult> =
+        OrbinResult.Success(
+            client
+                .prepareGet(url) {
+                    headers {
+                        remove(HttpHeaders.Cookie)
+                    }
+                    header(HttpHeaders.UserAgent, userAgent)
+                    header(HttpHeaders.Accept, "application/json")
+                    header(HttpHeaders.CacheControl, "no-store")
+                }.execute { response -> response.toArchiveResult() },
+        )
 
     @Suppress("TooGenericExceptionCaught")
     private suspend fun HttpResponse.toArchiveResult(): ArchiveHttpResult {
@@ -108,19 +120,12 @@ class KtorArchiveTransport(
  * A partial buffer is not returned: the caller must not parse or store it.
  */
 private suspend fun readArchiveBytes(channel: ByteReadChannel): ByteArray {
-    val bytes = readOrInterrupt(channel)
+    val bytes = channel.readBuffer((MAX_ARCHIVE_THREAD_BYTES + 1).toLong()).readByteArray()
     val cause = channel.closedCause
+    if (cause is CancellationException) throw cause
     if (cause != null) throw bodyFailure(cause)
     return bytes
 }
-
-private suspend fun readOrInterrupt(channel: ByteReadChannel): ByteArray =
-    try {
-        channel.readBuffer((MAX_ARCHIVE_THREAD_BYTES + 1).toLong()).readByteArray()
-    } catch (e: CancellationException) {
-        val callerCancelled = coroutineContext[Job]?.isActive == false
-        throw if (callerCancelled) e else bodyFailure(channel.closedCause ?: e)
-    }
 
 private fun bodyFailure(cause: Throwable): Exception =
     if (cause is ArchiveBodyInterrupted) cause else ArchiveBodyInterrupted(cause)

@@ -7,7 +7,7 @@ All notable changes to Orbin are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
-- Deleted threads: the new thread screen can offer an archived copy from 4plebs after the live thread is gone. The lookup runs when the reader asks. The screen shows the copy, or a fixed sentence for each failure. The archive stays off, so the request is not sent until an archive is turned on.
+- Deleted threads: the new thread screen can offer an archived copy from 4plebs after the live thread is gone. The lookup runs when the reader asks, under the thread's own not-found sentence. A copy, once found, is shown as a read-only page. The archive stays off, so nothing is offered or contacted until an archive is turned on.
 - Post filters: the editor keeps a pattern that is too long, that repeats a group which already repeats or contains a choice, or that is not a valid regular expression. Matching skips that pattern, and the editor shows the reason under the field.
 - Sheets on the new screens fill the window on iPad, Android, and desktop when the window is at least 700 points wide and 600 points tall, including every iPad orientation and Split View, Slide Over, and Stage Manager. A smaller window keeps the phone sheet. Two panes use the same rule.
 - Keyboard: on Feed and Thread, j and k move the selection and scroll that row into view. Escape closes an open detail before going back, and Command or Ctrl+R refreshes. Command or Ctrl+L focuses the search field. The violet focus ring shows only after a key and does not move the row; a pointer or a touch clears it. Holding Command on iPad lists the shortcuts. Opening the selected row in a second pane has not shipped.

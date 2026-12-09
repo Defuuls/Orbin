@@ -129,7 +129,22 @@ class ArchiveViewModelTest {
             val unwired = threadModel(OrbinResult.Failure(DataError.NotFound()), archives = null)
             advanceUntilIdle()
             assertNull(unwired.archiveOffer.value)
+            val failed = assertIs<com.orbin.presentation.state.ScreenState.Failed>(unwired.state.value)
+            assertEquals(com.orbin.presentation.copy.MessageKey.ERROR_NOT_FOUND_TITLE, failed.error.title)
         }
+
+    @Test
+    fun archiveWaitsRoundToMinutesAndHoursAtTheBoundaries() {
+        assertEquals(ArchiveWait(1, ArchiveWaitUnit.Minutes), archiveWait(0L))
+        assertEquals(ArchiveWait(1, ArchiveWaitUnit.Minutes), archiveWait(89L))
+        assertEquals(ArchiveWait(2, ArchiveWaitUnit.Minutes), archiveWait(90L))
+        assertEquals(ArchiveWait(5, ArchiveWaitUnit.Minutes), archiveWait(5L * 60L))
+        assertEquals(ArchiveWait(59, ArchiveWaitUnit.Minutes), archiveWait(59L * 60L))
+        assertEquals(ArchiveWait(1, ArchiveWaitUnit.Hours), archiveWait(60L * 60L))
+        assertEquals(ArchiveWait(1, ArchiveWaitUnit.Hours), archiveWait(89L * 60L))
+        assertEquals(ArchiveWait(2, ArchiveWaitUnit.Hours), archiveWait(90L * 60L))
+        assertEquals(ArchiveWait(24, ArchiveWaitUnit.Hours), archiveWait(24L * 60L * 60L))
+    }
 }
 
 private fun model(body: suspend () -> OrbinResult<ArchivedThread>) =
@@ -170,6 +185,7 @@ private fun everyDataError(): List<DataError> =
         DataError.Server(code = 503, cause = IllegalStateException(SECRET)),
         DataError.Parse(IllegalStateException(SECRET)),
         DataError.Unknown(IllegalStateException(SECRET)),
+        DataError.Disabled(),
     )
 
 /** Exhaustive on purpose: a new [DataError] subclass fails compilation here and in [toArchiveFailure]. */
@@ -182,6 +198,7 @@ private fun cover(error: DataError): ArchiveFailure =
         is DataError.Server -> error.toArchiveFailure()
         is DataError.Parse -> error.toArchiveFailure()
         is DataError.Unknown -> error.toArchiveFailure()
+        is DataError.Disabled -> error.toArchiveFailure()
     }
 
 private fun sample(): ArchivedThread {

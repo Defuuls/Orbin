@@ -4,11 +4,6 @@ import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
-import com.orbin.data.deletedarchive.ArchiveTransport
-import com.orbin.data.deletedarchive.DeletedThreadArchiveLookup
-import com.orbin.data.deletedarchive.ShippedDeletedThreadArchiveRegistry
-import com.orbin.presentation.archive.ArchiveAccess
-import com.orbin.presentation.archive.ArchiveLookup
 import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.thread.ThreadEffect
 import com.orbin.presentation.thread.ThreadReaderPorts
@@ -82,20 +77,7 @@ private fun threadViewModel(
                 savedThreads = graph.savedThreads,
                 settings = graph.readerSettings.settings,
             ),
-        archives = shippedArchiveAccess(),
-    )
-}
-
-/** 4plebs, still off. Building this does not open a connection. */
-private fun shippedArchiveAccess(): ArchiveAccess {
-    val registry =
-        ShippedDeletedThreadArchiveRegistry(
-            ArchiveTransport { error("Deleted-thread archives are off") },
-        )
-    val lookup = DeletedThreadArchiveLookup(registry)
-    return ArchiveAccess(
-        hostName = registry.all().first().displayName,
-        lookup = ArchiveLookup { board, number -> lookup.lookup(board, number) },
+        archives = null,
     )
 }
 

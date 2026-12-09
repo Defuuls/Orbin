@@ -28,6 +28,7 @@ class UiErrorTest {
                 DataError.Server(code = 503),
                 DataError.Parse(),
                 DataError.Unknown(),
+                DataError.Disabled(),
             )
         errors.forEach { error ->
             val ui = coverDataError(error)
@@ -120,6 +121,7 @@ private fun coverDataError(error: DataError): UiError =
         is DataError.Server -> error.toUiError()
         is DataError.Parse -> error.toUiError()
         is DataError.Unknown -> error.toUiError()
+        is DataError.Disabled -> error.toUiError()
     }
 
 /** Exhaustive on purpose: a new [BrowserFailureCause] fails compilation here and in [toUiError]. */
