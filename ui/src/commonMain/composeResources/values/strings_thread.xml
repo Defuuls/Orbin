@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="thread_refresh">Refresh</string>
+    <string name="thread_jump_previous">Previous reply</string>
+    <string name="thread_search">Search in thread</string>
+    <string name="thread_select">Select text</string>
+    <string name="thread_select_on">Text selection is on</string>
+    <string name="thread_collapse">Collapse</string>
+    <string name="thread_expand">Expand</string>
+    <string name="thread_watch">Watch</string>
+    <string name="thread_save">Save</string>
+    <string name="thread_share">Share</string>
+    <string name="thread_hide">Hide</string>
+    <string name="thread_copy">Copy text</string>
+    <string name="thread_copy_link">Copy link</string>
+    <string name="thread_open_media">Open media</string>
+    <string name="thread_open_browser">Open in browser</string>
+    <string name="thread_quote">Quote of post %1$d</string>
+    <string name="thread_quote_dead">Quote of post %1$d, not in this thread</string>
+    <string name="thread_parent">Reply to post %1$d</string>
+    <string name="thread_hidden">%1$d hidden</string>
+</resources>

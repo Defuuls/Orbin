@@ -135,14 +135,34 @@ a row is open.
   board to open it on top; reorderable More Actions tiles; swipe from one thread to the next.
 
 ### Thread
-- Today: nested replies with depth colours and collapse; jump to last seen; new-since-last-visit
-  marks; rich bodies (greentext, quote links that jump in the thread, spoilers, web links); text
-  select mode; in-thread search; watch, save, share, save page; reply swipes; inline media and
-  inline video players; Files layout.
-- Backlog: jump button (tap for the next reply, long-press for the previous, position setting);
-  auto-collapse per board; "N new" banner with highlighted replies; anchored branch collapse;
-  quote previews and backlinks; OP badge; OP-only and new-only filters; volume-key navigation;
-  live refresh interval.
+
+The shared screen is behind `ScreenFlags.THREAD`, which stays off. Depth uses the muted reply
+rail from the design spec (one colour at every level), not the old depth colours.
+
+- [x] Nested replies, the 2 dp muted rail, and collapse
+- [x] Jump to the last seen post
+- [x] New replies: 2 dp live edge and the NEW label
+- [x] Rich bodies: greentext, quote links that jump, spoilers, web links
+- [x] Text select mode
+- [x] In-thread search
+- [x] Watch, save, and share. Saving does not start a watch, and a watch is not deleted by removing a save
+- [x] Reply swipes, the same actions as buttons, and the same actions as accessibility actions
+- [x] Media taps open the existing viewer. This screen does not embed a player
+- [x] Jump button: tap for the next reply, long-press for the previous, and a previous button
+- [x] OP label
+- [x] New-count pill
+- [ ] Inline video players
+- [ ] Files layout
+- [ ] Save page
+- [ ] Auto-collapse per board
+- [ ] Anchored branch collapse beyond unfolding a quote's parents
+- [ ] Quote previews and backlinks
+- [ ] OP-only and new-only filters
+- [ ] Volume-key navigation
+- [ ] Live refresh interval
+- [ ] Jump-button position setting (the button sits at the bottom end until Settings owns that choice)
+
+Turning `ScreenFlags.THREAD` on still needs: inline video, the Files layout, live refresh, `onOpenMediaFiltered`, `mediaScrollIndex`, `initialPostId`, and `threadTabsBar`. The flag stays off until those exist.
 
 ### Media viewer
 - Today: pager through every file of a thread; images with zoom; video and WebM (system player or
@@ -153,10 +173,17 @@ a row is open.
 - Backlog: swipe-up details panel; tinted background; one-finger zoom; zoomable video; preload
   choices for thumbnails, images and clips; smart rotation lock; save WebM or GIF as MP4 or GIF.
 
-### Library, search and downloads
-- Today: Watched, Saved and History from bookmarks and reading history; downloads and the saved
-  media library with covers; board search and web search with filters; saved searches; search
-  history (setting).
+### Library
+- [x] Watched, Saved and History from bookmarks and reading history (source-qualified, newest or
+  oldest, mark read, remove, clear after confirmation, permanent filter).
+- [x] Downloads and the saved media library with covers. A poster's spoiler stays covered and does
+  not request the image until the tap. Saved files follow the saved-files setting.
+- [x] Shared screen behind `ScreenFlags.LIBRARY`, default off, on Android and iOS. The flag is not
+  flipped in this PR.
+- [ ] Turn the flag on and release.
+
+### Search and downloads settings
+- [ ] Board search and web search with filters; saved searches; search history (setting).
 
 ### Settings, privacy and app
 - Today: every `AppSettings` field reachable exactly once (C1); theme (system, light, dark),
@@ -276,16 +303,48 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
 
 ### Phase 2: screens, one PR each, in this order
 1. **Feed** (Home and board feeds; card, compact and grid layouts)
+
+   | Row | State |
+   |---|---|
+   | Compact list, 64 dp thumb, 4 dp radius, row at least 80 | In this PR, behind the flag |
+   | Grid, 8 dp tile radius | In this PR, behind the flag |
+   | Card layout from the Phase 2 card spec (12 dp inset and gap, 16:9 media, layout sheet) | In this PR, behind the flag |
+   | Layout sheet rows Card, Compact, Grid. Immersive stays hidden until the pager | In this PR, behind the flag |
+   | Layout is stored per surface and falls back to the catalog mode | In this PR, behind the flag |
+   | iOS hosts the feed in the posts tab and collects Open, Play and Choose boards | In this PR, behind the flag |
+   | Sort tabs, pull to refresh, per-card "+N new", failure and empty states | In this PR, behind the flag |
+   | Flag default | Off. The existing feed stays on screen |
 2. **Thread** (nesting, swipes, jump button, new replies, quotes)
 3. **Media viewer** (pager, video, covers, save and share)
 4. **Immersive card scroll** (built on the Feed ViewModel and the media viewer's player)
 5. **Boards and catalog** — shared screens are behind the flag (off). Catalog header, grid,
    badges and sort sheet follow the phase 2 spec. The layout sheet (Card / Compact / Grid /
    Immersive) belongs to the feed screen, not this one.
-6. **Search**
-7. **Library** (watched, saved, history, downloads)
+6. **Search** — shared screen behind `DestinationFlags.SEARCH` (default off)
+   - [x] Field 44 dp, tab strip 40 dp with a 48 dp hit area, copy in Compose resources
+   - [x] Results rows (list thumb, spoiler cover, saved searches) and the "No matches" state from the final search sheet
+   - [x] ViewModel in `:presentation`, one test per intent, characterization tests ported
+   - [x] Roborazzi in dark, AMOLED, and light, including the largest font scale; interaction tests
+   - [x] Android and iOS hosts wired, flag left off
+   - [ ] Flag flipped and released
+7. **Library** (watched, saved, history, downloads) — screen, ViewModel, characterization,
+   screenshots and both hosts are in; `ScreenFlags.LIBRARY` stays off until release.
 8. **Settings** (the declarative schema), including Your sites
    ([redesign-handoff.md](redesign-handoff.md); `SiteListMessages` moves into resources here)
+   Settings screen (this step, flag still off):
+
+   - [x] Declarative schema in `:presentation` (`SettingsCatalog`): id, label resource, kind, getter/setter, section, platform
+   - [x] Every stored `AppSettings` field is reachable from that schema, except `onboardingCompleted` (first run, step 9) and `syncDynamicColor`, `accentTheme`, and `customColorArgb` (stored, not edited; the redesigned theme stays Violet)
+   - [x] Rows are at least 52 dp. The switch is 48×28 and uses `switchOffThumb` / `switchOffTrack` / `switchOffRing`. Off dims only the switch. Disabled fades the whole row to 38%
+   - [x] Updates (`checkUpdates`, `updateOnLaunch`) stay Android-only. Search history and hide-NSFW-in-recents stay Android-only. iCloud sync stays iOS-only
+   - [x] Your sites: one add at a time, engine choice, remove keeps bookmarks and history and offers Add again, unreadable sites stay listed. The sentences live in Compose resources. `SiteListMessages` remains for the flag-off screens until Phase 4
+   - [x] ViewModel intents covered in `:presentation` `commonTest`, including clear-cache, backup, DNS warning, and playback reset
+   - [x] Roborazzi screenshots in dark, AMOLED, and light, and again at 2× text
+   - [x] Both hosts wire the screen behind `ScreenFlags.SETTINGS`, which stays off
+   - [x] Clear download history is Android-only until downloads use a shared store
+   - [x] Dynamic color, Accent, and Custom color are not rows. Wallpaper colour, the saved accent, and a custom colour do not replace Violet. The hosts apply the violet token while the flag is on
+   - [x] Settings is a root tab: the 4-tab bottom bar stays, and the root top bar has no Back button. The 48 back icon is for a page inside Settings
+
 9. **Onboarding and first run** (fixes the iOS first run left by #999). The screen, ViewModel and
    both hosts are in. The per-destination flag stays off, so the current reader remains.
 

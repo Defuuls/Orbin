@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -29,14 +30,21 @@ import androidx.lifecycle.lifecycleScope
 import com.orbin.app.navigation.Route
 import com.orbin.app.routing.IntentRoute
 import com.orbin.app.routing.parseRoute
+import com.orbin.app.search.LocalSearchBindings
+import com.orbin.app.search.SearchBindings
 import com.orbin.app.update.LocalDataNoticeDialog
 import com.orbin.core.common.lock.AppLockController
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.secureRecentsForNsfw
 import com.orbin.data.notification.NotificationLaunchToken
+import com.orbin.domain.repository.BoardPreferencesRepository
+import com.orbin.domain.repository.BoardRepository
 import com.orbin.domain.repository.DiagnosticsRepository
+import com.orbin.domain.repository.SearchRepository
+import com.orbin.domain.repository.SettingsRepository
 import com.orbin.domain.repository.VersionGuardRepository
 import com.orbin.domain.repository.WhatsNewRepository
+import com.orbin.provider.api.ProviderRegistry
 import com.orbin.uinext.screens.SetupThemeOption
 import com.orbin.uinext.screens.UpdateThemeConfig
 import com.orbin.uinext.screens.WhatsNewOnUpdate
@@ -56,6 +64,21 @@ import javax.inject.Inject
 class MainActivity : FragmentActivity() {
     @Inject
     lateinit var appLockController: AppLockController
+
+    @Inject
+    lateinit var searchRepository: SearchRepository
+
+    @Inject
+    lateinit var boardRepository: BoardRepository
+
+    @Inject
+    lateinit var boardPreferencesRepository: BoardPreferencesRepository
+
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
+
+    @Inject
+    lateinit var providerRegistry: ProviderRegistry
 
     @Inject
     lateinit var diagnosticsRepository: DiagnosticsRepository
@@ -315,52 +338,64 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        AppContent(
-            settings = settings,
-            ready = ready,
-            isOnline = isOnline,
-            shouldLock = shouldLock,
-            unlocked = unlocked,
-            unlockMessage = unlockMessage,
-            authenticationInProgress = authenticationInProgress,
-            onRetryUnlock = { requestUnlock() },
-            pendingRoute = pendingRoute,
-            onPendingRouteHandled = {
-                pendingRoute = null
-                pendingRouteConsumed = true
-            },
-            onOnboardingCompleted = viewModel::onOnboardingCompleted,
-            // Offered once the reader can see the app: never over onboarding or the lock screen.
-            updateDialog = {
-                val visible = settings.onboardingCompleted && (!shouldLock || unlocked)
-                AppUpdateDialog(viewModel, visible)
-                val whatsNewRepo = whatsNew.get()
-                WhatsNewOnUpdate(
-                    lastSeen = whatsNewRepo.lastSeen,
-                    onSeen = whatsNewRepo::markSeen,
-                    visible = visible,
-                    themeConfig =
-                        UpdateThemeConfig(
-                            theme =
-                                when {
-                                    settings.themeMode == AppThemeMode.SYSTEM -> SetupThemeOption.SYSTEM
-                                    settings.themeMode == AppThemeMode.LIGHT -> SetupThemeOption.LIGHT
-                                    settings.amoled -> SetupThemeOption.AMOLED
-                                    else -> SetupThemeOption.DARK
-                                },
-                            onThemeChange = { option ->
-                                when (option) {
-                                    SetupThemeOption.SYSTEM -> viewModel.setTheme(AppThemeMode.SYSTEM, false)
-                                    SetupThemeOption.LIGHT -> viewModel.setTheme(AppThemeMode.LIGHT, false)
-                                    SetupThemeOption.DARK -> viewModel.setTheme(AppThemeMode.DARK, false)
-                                    SetupThemeOption.AMOLED -> viewModel.setTheme(AppThemeMode.DARK, true)
-                                }
-                            },
-                        ),
+        val searchBindings =
+            remember {
+                SearchBindings(
+                    search = searchRepository,
+                    boards = boardRepository,
+                    preferences = boardPreferencesRepository,
+                    settings = settingsRepository,
+                    sites = providerRegistry,
                 )
-                LocalDataNoticeDialog(visible, onOpenSettings = { pendingRoute = Route.Settings })
-            },
-        )
+            }
+        CompositionLocalProvider(LocalSearchBindings provides searchBindings) {
+            AppContent(
+                settings = settings,
+                ready = ready,
+                isOnline = isOnline,
+                shouldLock = shouldLock,
+                unlocked = unlocked,
+                unlockMessage = unlockMessage,
+                authenticationInProgress = authenticationInProgress,
+                onRetryUnlock = { requestUnlock() },
+                pendingRoute = pendingRoute,
+                onPendingRouteHandled = {
+                    pendingRoute = null
+                    pendingRouteConsumed = true
+                },
+                onOnboardingCompleted = viewModel::onOnboardingCompleted,
+                // Offered once the reader can see the app: never over onboarding or the lock screen.
+                updateDialog = {
+                    val visible = settings.onboardingCompleted && (!shouldLock || unlocked)
+                    AppUpdateDialog(viewModel, visible)
+                    val whatsNewRepo = whatsNew.get()
+                    WhatsNewOnUpdate(
+                        lastSeen = whatsNewRepo.lastSeen,
+                        onSeen = whatsNewRepo::markSeen,
+                        visible = visible,
+                        themeConfig =
+                            UpdateThemeConfig(
+                                theme =
+                                    when {
+                                        settings.themeMode == AppThemeMode.SYSTEM -> SetupThemeOption.SYSTEM
+                                        settings.themeMode == AppThemeMode.LIGHT -> SetupThemeOption.LIGHT
+                                        settings.amoled -> SetupThemeOption.AMOLED
+                                        else -> SetupThemeOption.DARK
+                                    },
+                                onThemeChange = { option ->
+                                    when (option) {
+                                        SetupThemeOption.SYSTEM -> viewModel.setTheme(AppThemeMode.SYSTEM, false)
+                                        SetupThemeOption.LIGHT -> viewModel.setTheme(AppThemeMode.LIGHT, false)
+                                        SetupThemeOption.DARK -> viewModel.setTheme(AppThemeMode.DARK, false)
+                                        SetupThemeOption.AMOLED -> viewModel.setTheme(AppThemeMode.DARK, true)
+                                    }
+                                },
+                            ),
+                    )
+                    LocalDataNoticeDialog(visible, onOpenSettings = { pendingRoute = Route.Settings })
+                },
+            )
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

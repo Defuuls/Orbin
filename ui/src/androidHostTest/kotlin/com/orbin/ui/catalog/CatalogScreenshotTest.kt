@@ -99,7 +99,11 @@ class CatalogScreenshotTest {
     fun skeleton() = captureState("skeleton", ScreenState.Loading)
 
     @Test
-    fun empty() = captureState("empty", ScreenState.Empty(com.orbin.presentation.copy.MessageKey.EMPTY_NO_THREADS))
+    fun empty() =
+        captureState(
+            "empty",
+            ScreenState.Empty(com.orbin.presentation.copy.MessageKey.CATALOG_EMPTY_NO_THREADS),
+        )
 
     @Test
     fun error() =

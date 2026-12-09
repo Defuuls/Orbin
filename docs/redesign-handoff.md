@@ -45,7 +45,8 @@ What this means for the redesign:
 
 - **Phase 2, Settings:** `SiteListModel` already holds the page's state and actions. It can back
   the new ViewModel directly, or the ViewModel can wrap it. Its tests (`SiteListModelTest`) are the
-  characterization tests to port (T4).
+  characterization tests to port (T4). The new screen's copy is in `:ui` Compose resources.
+  `SiteListMessages` stays for the flag-off Android and iOS pages until Phase 4 deletes them.
 - **Phase 4, deletion:** add these to the checklist: the Android `sites/` screen and its Hilt
   ViewModel, `Route.Sites`, the `NativeSites*` bridge and its host test, and the Swift page.
   Remove the bridge's `AppGraph` exposures only if nothing else uses them.

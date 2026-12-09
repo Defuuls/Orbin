@@ -1,0 +1,138 @@
+package com.orbin.presentation.settings
+
+import com.orbin.domain.repository.BookmarkRepository
+import com.orbin.domain.repository.DownloadRepository
+import com.orbin.domain.repository.HistoryRepository
+import com.orbin.domain.repository.SearchRepository
+import com.orbin.domain.repository.SettingsRepository
+import com.orbin.domain.repository.ThreadMemoryRepository
+import com.orbin.domain.repository.UpdateRepository
+import com.orbin.domain.repository.UserSiteRepository
+import com.orbin.domain.sites.AddSiteUseCase
+
+/** Repositories the settings screen reads and writes. Hosts build this from the shared graph. */
+class SettingsStores(
+    val repository: SettingsRepository,
+    val history: HistoryRepository,
+    val search: SearchRepository,
+    val downloads: DownloadRepository,
+    val memory: ThreadMemoryRepository,
+    val bookmarks: BookmarkRepository,
+    val userSites: UserSiteRepository,
+    val addSite: AddSiteUseCase,
+    val updates: UpdateRepository,
+)
+
+data class SiteRow(
+    val id: String,
+    val host: String,
+    val readable: Boolean,
+)
+
+data class EngineOption(
+    val id: String,
+    val label: SettingsCopy,
+)
+
+sealed interface SettingsNotice {
+    val copy: SettingsCopy
+
+    data class Plain(
+        override val copy: SettingsCopy,
+    ) : SettingsNotice
+
+    data class Detail(
+        override val copy: SettingsCopy,
+        val detail: String,
+    ) : SettingsNotice
+
+    data class Imported(
+        val boards: Int,
+        val bookmarks: Int,
+        val searches: Int,
+    ) : SettingsNotice {
+        override val copy: SettingsCopy = SettingsCopy.BACKUP_IMPORTED
+    }
+
+    data class SiteAdded(
+        val host: String,
+        val engine: SettingsCopy,
+    ) : SettingsNotice {
+        override val copy: SettingsCopy = SettingsCopy.SITE_ADDED
+    }
+}
+
+/** What the settings screen draws. Rows come from [SettingsCatalog]. */
+data class SettingsPage(
+    val snapshot: SettingsSnapshot,
+    val rows: List<SettingRow>,
+    val query: String = "",
+    val openChoiceId: String? = null,
+    val siteDraft: String = "",
+    val sites: List<SiteRow> = emptyList(),
+    val removedHosts: List<String> = emptyList(),
+    val addingSite: Boolean = false,
+    val engines: List<EngineOption> = emptyList(),
+    val notice: SettingsNotice? = null,
+    val pendingConfirm: String? = null,
+    val themeName: String = "",
+    val importText: String = "",
+)
+
+sealed interface SettingsIntent {
+    data class Toggle(
+        val id: String,
+    ) : SettingsIntent
+
+    data class Choose(
+        val id: String,
+        val index: Int,
+    ) : SettingsIntent
+
+    data class EditText(
+        val id: String,
+        val text: String,
+    ) : SettingsIntent
+
+    data class Activate(
+        val id: String,
+    ) : SettingsIntent
+
+    data class Query(
+        val text: String,
+    ) : SettingsIntent
+
+    data class OpenChoice(
+        val id: String,
+    ) : SettingsIntent
+
+    data object CloseChoice : SettingsIntent
+
+    data class SiteDraft(
+        val text: String,
+    ) : SettingsIntent
+
+    data object AddSite : SettingsIntent
+
+    data class PickEngine(
+        val id: String,
+    ) : SettingsIntent
+
+    data object CancelEngine : SettingsIntent
+
+    data class RemoveSite(
+        val id: String,
+    ) : SettingsIntent
+
+    data object DismissNotice : SettingsIntent
+
+    data class ThemeName(
+        val text: String,
+    ) : SettingsIntent
+
+    data class ImportDraft(
+        val text: String,
+    ) : SettingsIntent
+
+    data object Retry : SettingsIntent
+}

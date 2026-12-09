@@ -1,0 +1,41 @@
+package com.orbin.ui.thread
+
+object ThreadTags {
+    const val BACK = "thread-back"
+    const val REFRESH = "thread-refresh"
+    const val JUMP_PREVIOUS = "thread-jump-previous"
+    const val SEARCH = "thread-search"
+    const val SELECT = "thread-select"
+    const val MORE = "thread-more"
+    const val LIST = "thread-list"
+    const val NOTICE = "thread-notice"
+    const val ERROR = "thread-refresh-error"
+    const val RETRY = "thread-retry"
+
+    fun post(id: Long): String = "thread-post-$id"
+
+    fun rail(id: Long): String = "thread-rail-$id"
+
+    fun fresh(id: Long): String = "thread-new-edge-$id"
+
+    fun op(id: Long): String = "thread-op-$id"
+
+    fun label(id: Long): String = "thread-new-$id"
+
+    fun quote(
+        id: Long,
+        target: Long,
+    ): String = "thread-quote-$id-$target"
+
+    fun parent(id: Long): String = "thread-parent-$id"
+
+    fun media(
+        id: Long,
+        index: Int,
+    ): String = "thread-media-$id-$index"
+
+    fun action(
+        id: Long,
+        name: String,
+    ): String = "thread-action-$id-$name"
+}

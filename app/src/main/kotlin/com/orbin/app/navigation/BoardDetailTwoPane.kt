@@ -101,7 +101,11 @@ fun BoardDetailTwoPane(
 
                         composable<Route.Thread> { entry ->
                             val route = entry.toRoute<Route.Thread>()
-                            NextThreadScreen(
+                            OrbinThreadPage(
+                                provider = route.provider,
+                                board = route.board,
+                                thread = route.thread,
+                                title = route.title,
                                 onBack = {
                                     onThreadSelected(null)
                                     detailNavController.popBackStack()
@@ -109,8 +113,19 @@ fun BoardDetailTwoPane(
                                 onOpenMedia = { index ->
                                     onOpenGallery(route.provider, route.board, route.thread, index)
                                 },
-                                mediaScrollIndex = mediaScrollIndex,
-                                onMediaScrollConsumed = onMediaScrollConsumed,
+                                legacy = {
+                                    NextThreadScreen(
+                                        onBack = {
+                                            onThreadSelected(null)
+                                            detailNavController.popBackStack()
+                                        },
+                                        onOpenMedia = { index ->
+                                            onOpenGallery(route.provider, route.board, route.thread, index)
+                                        },
+                                        mediaScrollIndex = mediaScrollIndex,
+                                        onMediaScrollConsumed = onMediaScrollConsumed,
+                                    )
+                                },
                             )
                         }
                     }

@@ -92,6 +92,14 @@ interface SettingsRepository {
     /** Saves the device-wide board catalog presentation. */
     suspend fun setCatalogMode(mode: CatalogMode)
 
+    /**
+     * Saves the layout for one feed surface. Surfaces with no stored value keep [com.orbin.core.model.AppSettings.catalogMode].
+     */
+    suspend fun setFeedLayout(
+        surface: String,
+        mode: CatalogMode,
+    ) {}
+
     /** Saves whether card and grid views may load full-size still images. */
     suspend fun setSharpPreviews(mode: SharpPreviewsMode)
 

@@ -32,7 +32,7 @@ fun assembleCatalog(
     when (loaded) {
         ScreenState.Loading -> ScreenState.Loading
         is ScreenState.Failed -> loaded
-        is ScreenState.Empty -> ScreenState.Empty(com.orbin.presentation.copy.MessageKey.EMPTY_NO_THREADS)
+        is ScreenState.Empty -> ScreenState.Empty(com.orbin.presentation.copy.MessageKey.CATALOG_EMPTY_NO_THREADS)
         is ScreenState.Content ->
             assembleRows(target, loaded.data, settings, marks, chrome)
     }

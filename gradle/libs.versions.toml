@@ -52,6 +52,7 @@ sqlcipher = "4.20.0"
 
 # Async / Serialization
 coroutines = "1.11.0"
+datetime = "0.7.1"
 serialization = "1.13.0"
 
 # Networking
@@ -176,6 +177,7 @@ androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref
 
 # Coroutines / Serialization
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "datetime" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }

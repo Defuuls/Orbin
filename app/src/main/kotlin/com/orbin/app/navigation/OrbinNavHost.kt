@@ -1,12 +1,15 @@
 package com.orbin.app.navigation
 
+import android.content.Context
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -19,6 +22,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -27,12 +31,18 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.orbin.app.LocalOrbinSnackbarHostState
 import com.orbin.app.R
+import com.orbin.app.di.LibraryBindings
 import com.orbin.app.di.ScreenGraphPoint
 import com.orbin.app.redesign.BoardListRoute
 import com.orbin.app.redesign.CatalogRoute
+import com.orbin.app.search.LocalSearchBindings
+import com.orbin.app.search.SearchRoute
 import com.orbin.core.model.ThreadPresentation
 import com.orbin.domain.repository.BoardPreferencesRepository
 import com.orbin.domain.repository.BoardRepository
+import com.orbin.domain.repository.BookmarkRepository
+import com.orbin.domain.repository.HistoryRepository
+import com.orbin.domain.repository.SavedThreadRepository
 import com.orbin.domain.repository.SettingsRepository
 import com.orbin.feature.board.NextBoardScreen
 import com.orbin.feature.downloads.DownloadsScreen
@@ -48,7 +58,11 @@ import com.orbin.feature.settings.NextSettingsScreen
 import com.orbin.feature.settings.sites.SitesScreen
 import com.orbin.feature.thread.NextThreadScreen
 import com.orbin.graph.SharedGraph
+import com.orbin.presentation.feed.FeedReader
+import com.orbin.presentation.feed.RepositoryFeedReader
 import com.orbin.presentation.flags.ScreenFlags
+import com.orbin.presentation.library.LibraryTab
+import com.orbin.presentation.library.LibraryViewModel
 import com.orbin.provider.api.ProviderRegistry
 import com.orbin.ui.onboarding.FirstRunBound
 import com.orbin.uinext.components.LibrarySection
@@ -179,6 +193,20 @@ fun OrbinNavHost(
                 destination = NextDestination.FEED,
                 onDestination = onDestination,
             ) { sourceOpenThread ->
+                if (ScreenFlags.FEED) {
+                    val wiring = rememberFeedWiring()
+                    FeedDestination(
+                        target = homeFeedTarget(),
+                        sites = wiring.sites,
+                        reader = wiring.reader,
+                        onOpenThread = sourceOpenThread,
+                        onPlay = { provider, board, thread, attachment ->
+                            navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
+                        },
+                        onChooseBoards = { navController.navigateToTab(Route.BoardGallery) },
+                    )
+                    return@SourceReaderRouteDestination
+                }
                 NextFeedWithSiteSwitcherScreen(
                     onOpenThread = sourceOpenThread,
                     onOpenThreadVideos = { provider, board, thread, _ ->
@@ -251,16 +279,29 @@ fun OrbinNavHost(
                     onBack = { navController.navigateUp() },
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
-                        NextSearchScreen(
-                            onOpenThread = sourceOpenThread,
-                            onBack = null,
-                            onOpenPost = { provider, board, thread, post, title ->
-                                backStackEntry.savedStateHandle[INITIAL_THREAD_POST_OWNER_KEY] =
-                                    "$provider/$board/$thread"
-                                backStackEntry.savedStateHandle[INITIAL_THREAD_POST_ID_KEY] = post
-                                sourceOpenThread(provider, board, thread, title)
-                            },
-                        )
+                        if (ScreenFlags.SEARCH) {
+                            SearchRoute(
+                                bindings = LocalSearchBindings.current,
+                                onOpenThread = sourceOpenThread,
+                                onOpenPost = { provider, board, thread, post, title ->
+                                    backStackEntry.savedStateHandle[INITIAL_THREAD_POST_OWNER_KEY] =
+                                        "$provider/$board/$thread"
+                                    backStackEntry.savedStateHandle[INITIAL_THREAD_POST_ID_KEY] = post
+                                    sourceOpenThread(provider, board, thread, title)
+                                },
+                            )
+                        } else {
+                            NextSearchScreen(
+                                onOpenThread = sourceOpenThread,
+                                onBack = null,
+                                onOpenPost = { provider, board, thread, post, title ->
+                                    backStackEntry.savedStateHandle[INITIAL_THREAD_POST_OWNER_KEY] =
+                                        "$provider/$board/$thread"
+                                    backStackEntry.savedStateHandle[INITIAL_THREAD_POST_ID_KEY] = post
+                                    sourceOpenThread(provider, board, thread, title)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -296,6 +337,20 @@ fun OrbinNavHost(
                     onBrowse = browse::openUri,
                     onBack = { navController.navigateUp() },
                     savedState = backStackEntry.savedStateHandle,
+                )
+                return@composable
+            }
+            if (!ScreenFlags.CATALOG && ScreenFlags.FEED) {
+                val wiring = rememberFeedWiring()
+                FeedDestination(
+                    target = boardFeedTarget(boardRoute.provider, boardRoute.board),
+                    sites = wiring.sites,
+                    reader = wiring.reader,
+                    onOpenThread = openThread,
+                    onPlay = { provider, board, thread, attachment ->
+                        navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
+                    },
+                    onChooseBoards = { navController.navigateToTab(Route.BoardGallery) },
                 )
                 return@composable
             }
@@ -423,24 +478,36 @@ fun OrbinNavHost(
                 } else {
                     null
                 }
-            NextThreadScreen(
+            OrbinThreadPage(
+                provider = route.provider,
+                board = route.board,
+                thread = route.thread,
+                title = route.title,
                 onBack = { navController.navigateUp() },
                 onOpenMedia = { index ->
                     navController.navigate(Route.Gallery(route.provider, route.board, route.thread, index))
                 },
-                onOpenMediaFiltered = { index, filter ->
-                    navController.navigate(
-                        Route.FilteredMedia(route.provider, route.board, route.thread, index, filter.name),
+                legacy = {
+                    NextThreadScreen(
+                        onBack = { navController.navigateUp() },
+                        onOpenMedia = { index ->
+                            navController.navigate(Route.Gallery(route.provider, route.board, route.thread, index))
+                        },
+                        onOpenMediaFiltered = { index, filter ->
+                            navController.navigate(
+                                Route.FilteredMedia(route.provider, route.board, route.thread, index, filter.name),
+                            )
+                        },
+                        mediaScrollIndex = mediaScrollIndex.takeIf { it != NO_THREAD_MEDIA_SCROLL_INDEX },
+                        onMediaScrollConsumed = {
+                            backStackEntry.savedStateHandle[THREAD_MEDIA_SCROLL_INDEX_KEY] =
+                                NO_THREAD_MEDIA_SCROLL_INDEX
+                        },
+                        initialPostId = initialPostId.takeIf { it > 0 },
+                        onInitialPostConsumed = { backStackEntry.savedStateHandle[INITIAL_THREAD_POST_ID_KEY] = -1L },
+                        threadTabsBar = tabsBar,
                     )
                 },
-                mediaScrollIndex = mediaScrollIndex.takeIf { it != NO_THREAD_MEDIA_SCROLL_INDEX },
-                onMediaScrollConsumed = {
-                    backStackEntry.savedStateHandle[THREAD_MEDIA_SCROLL_INDEX_KEY] =
-                        NO_THREAD_MEDIA_SCROLL_INDEX
-                },
-                initialPostId = initialPostId.takeIf { it > 0 },
-                onInitialPostConsumed = { backStackEntry.savedStateHandle[INITIAL_THREAD_POST_ID_KEY] = -1L },
-                threadTabsBar = tabsBar,
             )
         }
 
@@ -485,13 +552,21 @@ fun OrbinNavHost(
                 destination = NextDestination.SAVED,
                 onDestination = onDestination,
             ) { sourceOpenThread ->
-                ThreadCollectionsDestination(
-                    kind = CollectionKind.SAVED,
-                    title = stringResource(R.string.nav_saved),
-                    onOpenThread = sourceOpenThread,
-                    onSettings = { navController.navigate(Route.Settings) },
-                    onDestination = onDestination,
-                )
+                if (ScreenFlags.LIBRARY) {
+                    LibraryRoute(
+                        tab = LibraryTab.SAVED,
+                        onOpenThread = sourceOpenThread,
+                        bottomBar = { libraryBottomBar(NextDestination.LIBRARY, openPrimary) },
+                    )
+                } else {
+                    ThreadCollectionsDestination(
+                        kind = CollectionKind.SAVED,
+                        title = stringResource(R.string.nav_saved),
+                        onOpenThread = sourceOpenThread,
+                        onSettings = { navController.navigate(Route.Settings) },
+                        onDestination = onDestination,
+                    )
+                }
             }
         }
         composable<Route.History> { backStackEntry ->
@@ -502,12 +577,20 @@ fun OrbinNavHost(
                 title = stringResource(R.string.nav_history),
                 destination = null,
             ) { sourceOpenThread ->
-                ThreadCollectionsDestination(
-                    kind = CollectionKind.HISTORY,
-                    title = stringResource(R.string.nav_history),
-                    onOpenThread = sourceOpenThread,
-                    onBack = { navController.navigateUp() },
-                )
+                if (ScreenFlags.LIBRARY) {
+                    LibraryRoute(
+                        tab = LibraryTab.HISTORY,
+                        onOpenThread = sourceOpenThread,
+                        onBack = { navController.navigateUp() },
+                    )
+                } else {
+                    ThreadCollectionsDestination(
+                        kind = CollectionKind.HISTORY,
+                        title = stringResource(R.string.nav_history),
+                        onOpenThread = sourceOpenThread,
+                        onBack = { navController.navigateUp() },
+                    )
+                }
             }
         }
         composable<Route.Watched> { backStackEntry ->
@@ -519,34 +602,65 @@ fun OrbinNavHost(
                 destination = NextDestination.WATCHED,
                 onDestination = onDestination,
             ) { sourceOpenThread ->
-                ThreadCollectionsDestination(
-                    kind = CollectionKind.WATCHED,
-                    title = stringResource(R.string.nav_watched),
-                    onOpenThread = sourceOpenThread,
-                    onSettings = { navController.navigate(Route.Settings) },
-                    onDestination = onDestination,
-                )
+                if (ScreenFlags.LIBRARY) {
+                    LibraryRoute(
+                        tab = LibraryTab.WATCHED,
+                        onOpenThread = sourceOpenThread,
+                        bottomBar = { libraryBottomBar(NextDestination.LIBRARY, openPrimary) },
+                    )
+                } else {
+                    ThreadCollectionsDestination(
+                        kind = CollectionKind.WATCHED,
+                        title = stringResource(R.string.nav_watched),
+                        onOpenThread = sourceOpenThread,
+                        onSettings = { navController.navigate(Route.Settings) },
+                        onDestination = onDestination,
+                    )
+                }
             }
         }
         composable<Route.Downloads> {
-            DownloadsScreen(
-                onBack = null,
-                bottomBar = null,
-            )
+            if (ScreenFlags.LIBRARY) {
+                LibraryRoute(
+                    tab = LibraryTab.DOWNLOADS,
+                    onOpenThread = { provider, board, thread, title ->
+                        navController.navigate(Route.Thread(provider, board, thread, title))
+                    },
+                    bottomBar = { libraryBottomBar(NextDestination.LIBRARY, openPrimary) },
+                )
+            } else {
+                DownloadsScreen(
+                    onBack = null,
+                    bottomBar = null,
+                )
+            }
         }
 
         composable<Route.Settings> {
-            NextSettingsScreen(
-                bottomBar =
-                    if (LocalOrbinNavigationAtSide.current) {
-                        null
-                    } else {
-                        { PrimaryBottomBar(NextDestination.SETTINGS, openPrimary) }
-                    },
-                snackbarHostState = LocalOrbinSnackbarHostState.current,
-                onBack = { navController.navigateUp() },
-                onNavigate = { link -> navController.openSettingsLink(link, library, uriHandler::openUri) },
-            )
+            if (com.orbin.presentation.flags.ScreenFlags.SETTINGS) {
+                val graph = settingsGraph()
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f)) {
+                        com.orbin.app.settings
+                            .SettingsRoute(graph)
+                    }
+                    if (!LocalOrbinNavigationAtSide.current) {
+                        PrimaryBottomBar(NextDestination.SETTINGS, openPrimary)
+                    }
+                }
+            } else {
+                NextSettingsScreen(
+                    bottomBar =
+                        if (LocalOrbinNavigationAtSide.current) {
+                            null
+                        } else {
+                            { PrimaryBottomBar(NextDestination.SETTINGS, openPrimary) }
+                        },
+                    snackbarHostState = LocalOrbinSnackbarHostState.current,
+                    onBack = { navController.navigateUp() },
+                    onNavigate = { link -> navController.openSettingsLink(link, library, uriHandler::openUri) },
+                )
+            }
         }
 
         composable<Route.Sites> {
@@ -635,6 +749,37 @@ private fun primaryDownloadBadge(): Int {
     val model: FeedDownloadBadgeViewModel = hiltViewModel()
     val count by model.activeCount.collectAsStateWithLifecycle()
     return count
+}
+
+@Composable
+private fun LibraryRoute(
+    tab: LibraryTab,
+    onOpenThread: OpenSourceThread,
+    onBack: (() -> Unit)? = null,
+    bottomBar: (@Composable () -> Unit)? = null,
+) {
+    val bindings = hiltViewModel<LibraryBindings>()
+    val owner = checkNotNull(LocalViewModelStoreOwner.current)
+    val viewModel =
+        remember(owner, tab) {
+            ViewModelProvider.create(owner, libraryViewModelFactory(bindings, tab))[LibraryViewModel::class]
+        }
+    LibraryDestination(
+        viewModel = viewModel,
+        onOpenThread = onOpenThread,
+        onBack = onBack,
+        bottomBar = bottomBar,
+    )
+}
+
+@Composable
+private fun libraryBottomBar(
+    selected: NextDestination,
+    onSelect: (NextDestination) -> Unit,
+) {
+    if (!LocalOrbinNavigationAtSide.current) {
+        PrimaryBottomBar(selected, onSelect)
+    }
 }
 
 @Composable
@@ -745,6 +890,48 @@ internal fun NavHostController.openPrimaryDestination(
     navigate(Route.Settings) { launchSingleTop = true }
 }
 
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+internal interface FeedHostGraph {
+    fun providerRegistry(): ProviderRegistry
+
+    fun boardPreferencesRepository(): BoardPreferencesRepository
+
+    fun bookmarkRepository(): BookmarkRepository
+
+    fun savedThreadRepository(): SavedThreadRepository
+
+    fun settingsRepository(): SettingsRepository
+
+    fun historyRepository(): HistoryRepository
+}
+
+internal class FeedWiring(
+    val sites: ProviderRegistry,
+    val reader: FeedReader,
+)
+
+/** Repositories stay in this allowlisted file. [FeedDestination] never touches Hilt. */
+@Composable
+internal fun rememberFeedWiring(): FeedWiring {
+    val app = LocalContext.current.applicationContext
+    val graph = remember(app) { feedHostGraph(app) }
+    val reader =
+        remember(graph) {
+            RepositoryFeedReader(
+                preferences = graph.boardPreferencesRepository(),
+                bookmarkRepository = graph.bookmarkRepository(),
+                savedThreads = graph.savedThreadRepository(),
+                settingsRepository = graph.settingsRepository(),
+                historyRepository = graph.historyRepository(),
+            )
+        }
+    return remember(graph, reader) { FeedWiring(graph.providerRegistry(), reader) }
+}
+
+private fun feedHostGraph(app: Context): FeedHostGraph =
+    EntryPointAccessors.fromApplication(app, FeedHostGraph::class.java)
+
 @Composable
 internal fun rememberScreenGraph(): SharedGraph {
     val context = LocalContext.current.applicationContext
@@ -761,4 +948,73 @@ internal fun NavHostController.selectCatalogBoard(board: Route.Board) {
         popUpTo<Route.Board> { inclusive = true }
         launchSingleTop = true
     }
+}
+
+@dagger.hilt.EntryPoint
+@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
+internal interface SettingsRedesignEntryPoint {
+    fun registry(): com.orbin.provider.api.ProviderRegistry
+
+    fun settings(): com.orbin.domain.repository.SettingsRepository
+
+    fun history(): com.orbin.domain.repository.HistoryRepository
+
+    fun search(): com.orbin.domain.repository.SearchRepository
+
+    fun downloads(): com.orbin.domain.repository.DownloadRepository
+
+    fun memory(): com.orbin.domain.repository.ThreadMemoryRepository
+
+    fun bookmarks(): com.orbin.domain.repository.BookmarkRepository
+
+    fun userSites(): com.orbin.domain.repository.UserSiteRepository
+
+    fun addSite(): com.orbin.domain.sites.AddSiteUseCase
+
+    fun updates(): com.orbin.domain.repository.UpdateRepository
+
+    fun images(): com.orbin.domain.repository.ImageCacheRepository
+
+    fun videos(): com.orbin.domain.repository.VideoCacheRepository
+
+    fun webSearch(): com.orbin.domain.repository.WebSearchDataRepository
+
+    fun dns(): com.orbin.core.common.network.DnsPrivacyMonitor
+
+    fun updater(): com.orbin.domain.repository.AppUpdater
+
+    fun backup(): com.orbin.feature.settings.BackupService
+}
+
+@androidx.compose.runtime.Composable
+private fun settingsGraph(): com.orbin.app.settings.SettingsGraph {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val entry =
+        dagger.hilt.android.EntryPointAccessors.fromApplication(
+            context.applicationContext,
+            SettingsRedesignEntryPoint::class.java,
+        )
+    return com.orbin.app.settings.SettingsGraph(
+        entry.registry(),
+        com.orbin.presentation.settings.SettingsStores(
+            entry.settings(),
+            entry.history(),
+            entry.search(),
+            entry.downloads(),
+            entry.memory(),
+            entry.bookmarks(),
+            entry.userSites(),
+            entry.addSite(),
+            entry.updates(),
+        ),
+        com.orbin.app.settings.AndroidSettingsServices(
+            entry.images(),
+            entry.videos(),
+            entry.webSearch(),
+            entry.dns(),
+            entry.updater(),
+            entry.backup(),
+            context.applicationContext,
+        ),
+    )
 }

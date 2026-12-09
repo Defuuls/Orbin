@@ -24,6 +24,22 @@
     <message id="error_unrecognized_link_title">Can't open this link</message>
     <message id="error_unrecognized_link_detail">Orbin doesn't recognize this link.</message>
     <message id="empty_no_sites">No sites to read yet.</message>
+    <message id="search_idle_title">Search</message>
+    <message id="search_idle_body">Search the boards you follow.</message>
+    <message id="search_follow_title">Follow a few boards</message>
+    <message id="search_follow_body">Follow a few boards to search them</message>
+    <message id="search_no_matches_title">No matches</message>
+    <message id="search_no_matches_body">Try another word in the boards you follow.</message>
+    <message id="search_web_blocked_title">Web search is off</message>
+    <message id="search_web_blocked_body">Strict encrypted DNS is on, so search stays inside the boards you follow. The web search would use the device's own resolver.</message>
+    <message id="empty_choose_boards">Follow a board and its threads show up here.</message>
     <message id="empty_no_boards">No boards to show</message>
-    <message id="empty_no_threads">This board has no threads.</message>
+    <message id="feed_empty_no_threads">Nothing to show yet.</message>
+    <message id="catalog_empty_no_threads">Nothing to show yet.</message>
+    <message id="empty_no_stars">No starred boards yet.</message>
+    <message id="thread_anonymous">Anonymous</message>
+    <message id="thread_empty">This thread has no posts.</message>
+    <message id="thread_reply_missing">That reply is not in this thread.</message>
+    <message id="thread_reply_hidden">That reply is hidden.</message>
+    <message id="thread_reply_filtered">That reply is not in this search.</message>
 </messages>

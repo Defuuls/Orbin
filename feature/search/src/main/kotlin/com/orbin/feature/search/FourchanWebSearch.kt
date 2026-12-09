@@ -120,7 +120,7 @@ internal fun FourchanWebSearch(
  * cookies, site storage and cache WebView wrote to disk as soon as the browser is closed.
  */
 @SuppressLint("SetJavaScriptEnabled")
-internal class RetainedSearchBrowser(
+class RetainedSearchBrowser(
     context: Context,
     val session: FourchanSearchSession,
     scope: CoroutineScope,
