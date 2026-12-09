@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -54,8 +55,10 @@ import org.jetbrains.compose.resources.stringResource
  * The standard sheet. A drag handle, a 48 Close button, dialog semantics, and Back or Escape
  * to dismiss. [content] is the rows.
  *
- * On a phone window the sheet hugs its rows and keeps the top corner. On a window that
- * [showsTwoPanes], it fills that window instead of shrinking to a card.
+ * On a phone window the sheet hugs its rows, keeps the drag handle, and keeps the top corner.
+ * On a window that [showsTwoPanes], the raised ground fills the window and the handle is
+ * hidden. The close button, the title, and the rows stay in a centered column no wider than
+ * [OrbinMetrics.SHEET_CONTENT_MAX]. Close, Back, and Escape still dismiss it.
  *
  * Back is installed only when [LocalNavigationEventDispatcherOwner] is already set. A host
  * with none, such as a dialog window, still closes from Escape and the Close button. This
@@ -104,26 +107,52 @@ fun OrbinSheet(
                 }
             }.padding(bottom = OrbinMetrics.SCREEN.dp),
     ) {
-        Box(Modifier.fillMaxWidth().padding(top = OrbinMetrics.TIGHT.dp)) {
+        if (full) {
+            Column(
+                Modifier
+                    .widthIn(max = OrbinMetrics.SHEET_CONTENT_MAX.dp)
+                    .fillMaxWidth()
+                    .align(Alignment.CenterHorizontally),
+            ) {
+                SheetBody(showHandle = false, close = close, onDismiss = onDismiss, icons = icons, content = content)
+            }
+        } else {
+            SheetBody(showHandle = true, close = close, onDismiss = onDismiss, icons = icons, content = content)
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.SheetBody(
+    showHandle: Boolean,
+    close: String,
+    onDismiss: () -> Unit,
+    icons: SheetIconLane,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scheme = LocalScheme.current
+    Box(Modifier.fillMaxWidth().padding(top = OrbinMetrics.TIGHT.dp)) {
+        if (showHandle) {
             Box(
                 Modifier
+                    .testTag(ChromeTags.SHEET_HANDLE)
                     .align(Alignment.TopCenter)
                     .padding(top = OrbinMetrics.SHEET_HANDLE_HEIGHT.dp)
                     .size(width = OrbinMetrics.SHEET_HANDLE_WIDTH.dp, height = OrbinMetrics.SHEET_HANDLE_HEIGHT.dp)
                     .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
                     .background(scheme.muted),
             )
-            OrbinIconButton(
-                icon = OrbinIcons.Clear,
-                label = close,
-                onClick = onDismiss,
-                tint = scheme.text,
-                modifier = Modifier.align(Alignment.TopEnd).testTag(ChromeTags.SHEET_CLOSE),
-            )
         }
-        CompositionLocalProvider(LocalSheetIconLane provides icons) {
-            content()
-        }
+        OrbinIconButton(
+            icon = OrbinIcons.Clear,
+            label = close,
+            onClick = onDismiss,
+            tint = scheme.text,
+            modifier = Modifier.align(Alignment.TopEnd).testTag(ChromeTags.SHEET_CLOSE),
+        )
+    }
+    CompositionLocalProvider(LocalSheetIconLane provides icons) {
+        content()
     }
 }
 

@@ -124,6 +124,7 @@ The 4 dp grid covers the spacing and layout sizes below. It does not cover type.
 | `size.rowListMin` | 80dp | Feed list row |
 | `size.rowSettingsMin` | 52dp | Settings row |
 | `size.rowGenericMin` | 48dp | Boards, library, and sheet rows |
+| `size.sheetContentMax` | 560dp | Full-size sheet column. The raised ground still fills the window |
 | `size.topBar` | 48dp | Top bar |
 | `size.tabs` | 40dp | Sort tabs |
 | `size.bottomNav` | 56dp | Bottom nav, plus the bottom inset |

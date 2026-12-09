@@ -3,14 +3,22 @@ package com.orbin.ui.chrome
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.unit.Dp
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.orbin.core.model.AppSettings
 import com.orbin.presentation.settings.SettingPlatform
 import com.orbin.presentation.settings.SettingsCatalog
@@ -19,6 +27,7 @@ import com.orbin.presentation.settings.SettingsSnapshot
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.settings.SettingsScreen
 import com.orbin.ui.theme.OrbinTheme
+import com.orbin.ui.tokens.OrbinMetrics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -59,6 +68,66 @@ class SheetPresentationTest {
     @Test
     @Config(qualifiers = "en-rUS-w600dp-h640dp-mdpi")
     fun settingsChoiceStaysThePhoneDialog() = assertChoice(fills = false)
+
+    @Test
+    fun fullSizeHidesTheHandleAndStillDismisses() {
+        var dismissed = 0
+        val dispatcher = NavigationEventDispatcher()
+        val owner =
+            object : NavigationEventDispatcherOwner {
+                override val navigationEventDispatcher = dispatcher
+            }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides owner) {
+                OrbinTheme {
+                    Box(Modifier.fillMaxSize()) {
+                        OrbinSheet(onDismiss = { dismissed += 1 }, modifier = Modifier.fillMaxSize()) {
+                            OrbinSheetRow(label = "System", selected = true, onClick = {})
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(ChromeTags.SHEET_HANDLE).assertDoesNotExist()
+        val row = composeRule.onNodeWithTag(ChromeTags.sheetRow("System")).getUnclippedBoundsInRoot()
+        val root = composeRule.onRoot().getUnclippedBoundsInRoot()
+        assertEquals(OrbinMetrics.SHEET_CONTENT_MAX.toFloat(), (row.right - row.left).value, 1f)
+        assertEquals((root.left + root.right).value / 2f, (row.left + row.right).value / 2f, 1f)
+        composeRule.onNodeWithTag(ChromeTags.SHEET_CLOSE).performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, dismissed)
+        composeRule.onNodeWithTag(ChromeTags.SHEET).performKeyInput {
+            keyDown(Key.Escape)
+            keyUp(Key.Escape)
+        }
+        composeRule.waitForIdle()
+        assertEquals(2, dismissed)
+        val input = DirectNavigationEventInput()
+        composeRule.runOnUiThread {
+            dispatcher.addInput(input)
+            input.backCompleted()
+        }
+        composeRule.waitForIdle()
+        assertEquals(3, dismissed)
+        composeRule.runOnUiThread { dispatcher.removeInput(input) }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w600dp-h640dp-mdpi")
+    fun phoneSheetKeepsTheHandle() {
+        composeRule.setContent {
+            OrbinTheme {
+                Box(Modifier.fillMaxSize()) {
+                    OrbinSheet(onDismiss = {}, modifier = Modifier.align(Alignment.BottomCenter)) {
+                        OrbinSheetRow(label = "System", selected = true, onClick = {})
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(ChromeTags.SHEET_HANDLE).assertExists()
+    }
 
     private fun assertHostedSheet(fills: Boolean) {
         composeRule.setContent {

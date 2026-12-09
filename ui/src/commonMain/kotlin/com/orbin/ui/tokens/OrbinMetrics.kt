@@ -72,6 +72,12 @@ object OrbinMetrics {
     const val SHEET_HANDLE_WIDTH = 32
     const val SHEET_HANDLE_HEIGHT = 4
 
+    /**
+     * Full-size sheet column. The raised ground still fills the window. The handle area,
+     * the title, and the rows stay inside this width and are centered.
+     */
+    const val SHEET_CONTENT_MAX = 560
+
     /** Sheet row. Not the bottom-nav height. */
     const val SHEET_ROW = 56
 
@@ -187,6 +193,7 @@ object OrbinMetrics {
             THUMB_RADIUS,
             SHEET_RADIUS,
             CARD_RADIUS,
+            SHEET_CONTENT_MAX,
             LIST_THUMB_SIZE,
             THUMB_THREAD_OP,
             THUMB_FILMSTRIP,
