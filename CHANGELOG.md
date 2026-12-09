@@ -7,6 +7,7 @@ All notable changes to Orbin are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- iOS: sheets on the new screens fill the window on iPad, in every orientation and in Split View, Slide Over and Stage Manager, when the window is at least 700 points wide and 600 points tall. A smaller window keeps the phone sheet. Two panes use the same rule.
 - Keyboard: on Feed and Thread, j and k move the selection and scroll that row into view. Escape closes an open detail before going back, and Command or Ctrl+R refreshes. Command or Ctrl+L focuses the search field. The violet focus ring shows only after a key and does not move the row; a pointer or a touch clears it. Holding Command on iPad lists the shortcuts. Opening the selected row in a second pane has not shipped.
 - Deleted threads: a reader can later ask 4plebs for a thread the live site no longer has. The archive ships off, its board list is built into the app, a lookup waits until it is asked, and nothing it returns is backed up or sent with the shared cookie jar.
 - Catalog: a wide window shows the open thread beside the list. A selected grid card is outlined in `color.accentMark` just outside the card, and a selected list row carries that mark as a bar on the start edge.

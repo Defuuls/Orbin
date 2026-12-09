@@ -51,7 +51,7 @@ controls. Opening a board and following it are separate actions. Catalogs keep
 List, Grid and Card layouts, sort choices and paging. Catalog search filters the
 loaded catalog; global Search covers followed boards.
 
-When both window sides reach 600dp and its width reaches 800dp, a catalog can
+When the window is at least 700dp wide and at least 600dp tall, a catalog can
 remain beside the open thread. Resizing preserves the thread and reading state.
 
 ## Thread reader

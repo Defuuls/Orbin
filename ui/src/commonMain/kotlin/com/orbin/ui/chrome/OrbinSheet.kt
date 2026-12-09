@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -53,6 +54,9 @@ import org.jetbrains.compose.resources.stringResource
  * The standard sheet. A drag handle, a 48 Close button, dialog semantics, and Back or Escape
  * to dismiss. [content] is the rows.
  *
+ * On a phone window the sheet hugs its rows and keeps the top corner. On a window that
+ * [showsTwoPanes], it fills that window instead of shrinking to a card.
+ *
  * Back is installed only when [LocalNavigationEventDispatcherOwner] is already set. A host
  * with none, such as a dialog window, still closes from Escape and the Close button. This
  * sheet does not fail, and it does not install a navigation Back handler, in that case.
@@ -71,6 +75,8 @@ fun OrbinSheet(
     val focus = remember { FocusRequester() }
     val close = stringResource(Res.string.ui_close)
     val icons = remember(reserveIconSlot) { SheetIconLane(reserveIconSlot) }
+    val full = (LocalSheetStyle.current ?: windowSheetStyle()) == SheetStyle.FullSize
+    val corner = if (full) 0.dp else OrbinMetrics.SHEET_RADIUS.dp
     LaunchedEffect(Unit) { focus.requestFocus() }
     if (LocalNavigationEventDispatcherOwner.current != null) {
         NavigationBackHandler(
@@ -82,13 +88,9 @@ fun OrbinSheet(
     Column(
         modifier
             .testTag(ChromeTags.SHEET)
-            .fillMaxWidth()
-            .clip(
-                RoundedCornerShape(
-                    topStart = OrbinMetrics.SHEET_RADIUS.dp,
-                    topEnd = OrbinMetrics.SHEET_RADIUS.dp,
-                ),
-            ).background(scheme.raised)
+            .then(if (full) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+            .clip(RoundedCornerShape(topStart = corner, topEnd = corner))
+            .background(scheme.raised)
             .semantics { dialog() }
             .focusRequester(focus)
             .focusable()
