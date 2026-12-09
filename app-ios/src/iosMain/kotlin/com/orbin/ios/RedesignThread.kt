@@ -4,13 +4,13 @@ import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
+import com.orbin.platform.IosClipboard
+import com.orbin.platform.IosShareSheet
 import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.thread.ThreadEffect
 import com.orbin.presentation.thread.ThreadReaderPorts
 import com.orbin.presentation.thread.ThreadViewModel
 import com.orbin.ui.thread.threadComposeController
-import platform.UIKit.UIActivityViewController
-import platform.UIKit.UIPasteboard
 import platform.UIKit.UIViewController
 
 /** The shared Thread screen is off until its release. Swift reads this before replacing the old screen. */
@@ -106,13 +106,8 @@ internal fun deliver(
                 ),
             )
         is ThreadEffect.OpenLink -> NativeUiLinks.open(effect.url)
-        is ThreadEffect.Share -> shareText(effect.text)
-        is ThreadEffect.Copy -> UIPasteboard.generalPasteboard.string = effect.text
+        is ThreadEffect.Share -> IosShareSheet().shareText(effect.text)
+        is ThreadEffect.Copy -> IosClipboard().copyText(effect.text)
         ThreadEffect.Close -> onClose()
     }
-}
-
-private fun shareText(text: String) {
-    val sheet = UIActivityViewController(activityItems = listOf(text), applicationActivities = null)
-    topViewController()?.presentViewController(sheet, animated = true, completion = null)
 }

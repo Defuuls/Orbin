@@ -13,6 +13,7 @@ on:
       # Phase 2 screens and the new player will bring :ui and :media into the iOS app.
       - 'ui/**'
       - 'media/**'
+      - 'platform/**'
       - 'core/designsystem/**'
       - 'core/ui/**'
       - 'core/reader/**'
@@ -176,7 +177,7 @@ jobs:
         env:
           SIMCTL_CHILD_ORBIN_REQUIRE_WEBM_DECODE: "1"
           SIMCTL_CHILD_ORBIN_IOS_TEST_RUNTIME: ${{ env.ORBIN_IOS_TEST_RUNTIME }}
-        run: ./gradlew :app-ios:iosSimulatorArm64Test :storage:iosSimulatorArm64Test :presentation:iosSimulatorArm64Test :ui:iosSimulatorArm64Test :core:model:iosSimulatorArm64Test :core:data:iosSimulatorArm64Test
+        run: ./gradlew :app-ios:iosSimulatorArm64Test :platform:iosSimulatorArm64Test :storage:iosSimulatorArm64Test :presentation:iosSimulatorArm64Test :ui:iosSimulatorArm64Test :core:model:iosSimulatorArm64Test :core:data:iosSimulatorArm64Test
 
       - name: Set up XcodeGen
         id: setup_xcodegen

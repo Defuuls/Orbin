@@ -14,6 +14,8 @@ import com.orbin.domain.repository.VideoCacheRepository
 import com.orbin.domain.repository.WebSearchDataRepository
 import com.orbin.feature.settings.BackupService
 import com.orbin.graph.SharedGraph
+import com.orbin.platform.Clipboard
+import com.orbin.platform.ShareSheet
 import com.orbin.presentation.feed.FeedReader
 import com.orbin.presentation.feed.RepositoryFeedReader
 import com.orbin.presentation.firstrun.FirstRunViewModel
@@ -127,6 +129,8 @@ class AndroidServices(
     val dns: DnsPrivacyMonitor,
     val updater: AppUpdater,
     val backup: BackupService,
+    val shareSheet: ShareSheet,
+    val clipboard: Clipboard,
 )
 
 /**

@@ -1,10 +1,9 @@
 package com.orbin.media.share
 
-import android.content.ClipData
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
-import androidx.core.content.FileProvider
+import com.orbin.platform.AndroidShareSheet
+import com.orbin.platform.SharedFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -23,15 +22,7 @@ suspend fun sharePostImage(
     title: String,
 ) {
     val file = withContext(Dispatchers.IO) { writePostImage(context.cacheDir, image) }
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-    val send =
-        Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            clipData = ClipData.newRawUri(title, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-    context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    withContext(Dispatchers.Main) { AndroidShareSheet(context).shareFile(SharedFile(file.path, "image/png", title)) }
 }
 
 /** Writes [image] as `post.png` in a new folder under `shared-media/`, clearing old shares first. */

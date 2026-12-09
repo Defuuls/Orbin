@@ -1,9 +1,6 @@
 package com.orbin.feature.gallery
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +19,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.orbin.core.model.MediaAttachment
 import com.orbin.core.model.MediaType
+import com.orbin.platform.AndroidClipboard
+import com.orbin.platform.AndroidShareSheet
 import com.orbin.uinext.components.ReaderMediaSpeedOptions
 import com.orbin.uinext.components.reader
 import com.orbin.uinext.tokens.ReaderSize
@@ -145,20 +144,7 @@ internal fun MediaActionsMenu(
 }
 
 internal fun Context.shareLink(url: String) {
-    val send =
-        Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, url)
-        }
-    startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    AndroidShareSheet(this).shareText(url)
 }
 
-internal fun Context.copyLink(url: String) {
-    val clipboard = getSystemService(ClipboardManager::class.java) ?: return
-    val clip = ClipData.newPlainText("Orbin link", url)
-    clip.description.extras =
-        android.os.PersistableBundle().apply {
-            putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
-        }
-    clipboard.setPrimaryClip(clip)
-}
+internal fun Context.copyLink(url: String) = AndroidClipboard(this).copyText(url)

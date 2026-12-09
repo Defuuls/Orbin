@@ -17,6 +17,7 @@ dependencies {
     implementation(project(":ui-sync"))
     implementation(project(":core:reader"))
     implementation(project(":media"))
+    implementation(project(":platform"))
 
     testImplementation(project(":core:testing"))
     testImplementation(libs.robolectric)

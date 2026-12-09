@@ -1,9 +1,6 @@
 package com.orbin.feature.thread
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +14,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.orbin.core.model.SwipeAction
 import com.orbin.core.model.ThreadReadingSettings
+import com.orbin.platform.AndroidClipboard
+import com.orbin.platform.AndroidShareSheet
 import com.orbin.uinext.screens.LocalQuoteClickInterceptor
 import com.orbin.uinext.screens.LocalThreadReadingController
 import com.orbin.uinext.screens.LocalThreadReadingStyle
@@ -130,22 +129,9 @@ internal fun ThreadReadingSettings.toStyle(): ThreadReadingStyle =
         indentColors = if (colorfulIndents) ThreadReadingStyle.ColorfulIndents else emptyList(),
     )
 
-private fun Context.copyToClipboard(text: String) {
-    if (text.isBlank()) return
-    val clip = ClipData.newPlainText("Orbin post", text)
-    clip.description.extras =
-        android.os.PersistableBundle().apply {
-            putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
-        }
-    getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
-}
+private fun Context.copyToClipboard(text: String) = AndroidClipboard(this).copyText(text)
 
 private fun Context.sharePost(text: String) {
     if (text.isBlank()) return
-    val send =
-        Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, text)
-        }
-    startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    AndroidShareSheet(this).shareText(text)
 }
