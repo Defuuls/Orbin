@@ -36,6 +36,8 @@ Reviewed section by section (architecture, code, tests, performance) and approve
 | P2 | One image pipeline: Coil 3 (already multiplatform) in `:ui` on both platforms, through the app's encrypted-DNS client (`coil-network-ktor3` on iOS, OkHttp with DoH on Android). Decode is sized to the view; cache limits are set per device class; sharp previews follow `shouldLoadSharpPreview`; covered media never requests its image. One `MediaImage` component sizes its box first and lays the image over it. |
 | P3 | List rules: lazy lists with stable keys and `contentType`; UI state built off the main thread (reusing `core:reader`); immutable state (`kotlinx.immutable`); at most one active video player, from a reuse pool; the Compose compiler stability report in CI. |
 | P4 | One static iOS framework with release optimizations; size tracked per release. The first budget, no more than +15% over the pre-redesign app, was raised after Phase 0: Compose and Skia add about 24 MB to the iOS app, a one-time cost accepted for one shared UI (see Phase 0). Android baseline profiles regenerated for the new journeys (`ReaderJourneys`). iOS startup measured in the simulator job. iOS CI time cut by moving logic tests to the JVM and caching the Kotlin/Native compiler. |
+| R1 | Post-filter patterns. `?` and `{0,1}` on a group are allowed. `+`, `*`, `{n,}` and `{n,m}` with m greater than 1 on a group that contains a repeat or an alternation are rejected, including through nested groups. Patterns the user already saved are never deleted from storage: matching skips a rejected one, and filtering PR 2's editor flags it with its `PostFilterPatternRejection` reason. |
+| R2 | No archive screen shows `exception.message`. Every `DataError` maps to strings in `strings_archives.xml`. |
 
 ## Target architecture
 
@@ -412,14 +414,26 @@ is a later PR, one screen at a time, after the Phase 3 iOS sheet and presentatio
   on that navigator.
 - The last PR in this phase is the iOS sheet and presentation PR. The screen-flag step comes
   immediately after it.
-- **Exit:** verified on an iPad and a foldable; screenshots at every window class.
+- **Goldens at every window class,** accepted in the design review of #1124:
+  - Goldens: 600, 700, 840 and 1024 dp, dark and light, plus one RTL and one at the largest font.
+    The 600 golden shows the phone layout. Two panes appear when `showsTwoPanes` on raw dp sees a
+    width of at least 700 and a height of at least 600.
+  - Sidebar: a board pane at 840 dp and above, icons only from 700 to 839 dp, with the selected
+    item marked by the start-edge bar and the bar width a `:ui` token.
+  - Keyboard: the focus ring shows only for keyboard focus, Esc closes the pane before it backs
+    out, and holding Cmd on iPad lists the shortcuts.
+  - Hover: `scheme.text` at 6% alpha inside the element's bounds, with tooltips only on icon-only
+    buttons.
+  - Multi-window: state is per window and survives a resize across 700 dp, and under 700 by 600
+    the window shows the phone layout.
+- **Exit:** verified on an iPad and a foldable; screenshots at every window class, as defined above.
 
 ### Flip and release each screen flag
 
 This step comes right after the Phase 3 iOS sheet and presentation PR, and before any Phase 4
 deletion. One PR per screen, on both apps. QA checks that screen's inventory rows first. Then
 that screen's `ScreenFlags` entry is flipped, and Design gates the screen against the approved
-goldens at every window class. The old screen stays the fallback until Phase 4.
+goldens at every window class, as defined in Phase 3. The old screen stays the fallback until Phase 4.
 
 `ScreenFlags` has ten entries, all `const false`: `FEED`, `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`,
 `BOARDS`, `CATALOG`, `SEARCH`, `LIBRARY`, `SETTINGS`, `ONBOARDING`.
