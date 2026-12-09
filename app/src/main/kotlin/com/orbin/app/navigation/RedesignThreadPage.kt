@@ -6,8 +6,10 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -18,6 +20,7 @@ import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.presentation.flags.ScreenFlags
+import com.orbin.presentation.nav.scopedModel
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.thread.ThreadEffect
 import com.orbin.presentation.thread.ThreadIntent
@@ -56,7 +59,7 @@ internal fun OrbinThreadPage(
 
 /**
  * The shared Thread screen inside the catalog's detail pane. Its back closes that pane.
- * A narrow catalog never calls this: the tap navigates to the thread route instead.
+ * The model belongs to this selection: leaving the pane, or opening another thread, clears it.
  */
 @Composable
 internal fun CatalogOpenedThread(
@@ -69,10 +72,14 @@ internal fun CatalogOpenedThread(
     val close = LocalCatalogDetailClose.current
     val bindings = rememberThreadHostBindings()
     val key = ThreadKey(ProviderId(provider), BoardId(board), ThreadId(thread))
-    val model =
-        viewModel(key = "$provider/$board/$thread") {
-            ThreadViewModel(bindings.sites, key, title, bindings.ports)
+    val scoped =
+        remember(key) {
+            scopedModel {
+                ThreadViewModel(bindings.sites, key, title, bindings.ports)
+            }
         }
+    DisposableEffect(scoped) { onDispose { scoped.clear() } }
+    val model = scoped.model
     val state by model.state.collectAsStateWithLifecycle()
     val effect = (state as? ScreenState.Content)?.data?.effect
     val context = LocalContext.current

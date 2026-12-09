@@ -5,6 +5,8 @@ import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.presentation.flags.ScreenFlags
+import com.orbin.presentation.nav.ScopedModel
+import com.orbin.presentation.nav.scopedModel
 import com.orbin.presentation.thread.ThreadEffect
 import com.orbin.presentation.thread.ThreadReaderPorts
 import com.orbin.presentation.thread.ThreadViewModel

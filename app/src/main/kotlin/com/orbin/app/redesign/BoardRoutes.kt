@@ -64,7 +64,7 @@ fun CatalogRoute(
     onOpenThread: (String, String, Long, String) -> Unit,
     onBrowse: (String) -> Unit,
     onBack: () -> Unit,
-    onOpenMedia: (Long, Int) -> Unit = { _, _ -> },
+    onOpenMedia: (Long, Int) -> Unit,
     savedState: SavedStateHandle = SavedStateHandle(),
 ) {
     val provider = ProviderId(providerId)

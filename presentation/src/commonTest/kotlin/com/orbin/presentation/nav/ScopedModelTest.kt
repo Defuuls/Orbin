@@ -1,7 +1,7 @@
-package com.orbin.ios
+package com.orbin.presentation.nav
 
 import androidx.lifecycle.ViewModel
-import org.junit.Test
+import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 

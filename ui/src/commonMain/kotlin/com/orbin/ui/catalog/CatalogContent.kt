@@ -114,7 +114,6 @@ object CatalogTags {
 
 /**
  * Closes the thread open beside the catalog. The thread screen's own back calls this.
- * A narrow window never selects a row, so this stays unused there.
  */
 val LocalCatalogDetailClose = staticCompositionLocalOf<() -> Unit> { {} }
 
@@ -122,7 +121,8 @@ val LocalCatalogDetailClose = staticCompositionLocalOf<() -> Unit> { {} }
  * Board catalog: header, grid or list, badges, and the sort sheet.
  *
  * A window at least 700 dp wide and 600 dp tall shows this list beside [threadPane].
- * A narrower window does not select a row: a tap sends [CatalogIntent.OpenThread].
+ * Tapping a row on a narrower window sends [CatalogIntent.OpenThread] so the host opens
+ * that thread, instead of marking the row here.
  * The list scroll state lives here, so it survives closing the thread and a resize across
  * 700 dp. Back closes the open thread first, then leaves the board.
  */

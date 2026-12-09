@@ -75,7 +75,13 @@ fun redesignCatalogController(
         { url -> NativeUiLinks.open(url) },
         onBack,
         threadPane = { threadId ->
-            IosCatalogThread(providerId, boardId, threadId, title, onOpenViewer)
+            val rowTitle =
+                (model.state.value as? ScreenState.Content)
+                    ?.data
+                    ?.rows
+                    ?.firstOrNull { it.threadId == threadId }
+                    ?.title ?: title
+            IosCatalogThread(providerId, boardId, threadId, rowTitle, onOpenViewer)
         },
     )
 }
