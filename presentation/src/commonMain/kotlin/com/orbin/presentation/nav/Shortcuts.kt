@@ -88,6 +88,14 @@ data class ShortcutTitles(
 )
 
 /**
+ * What one shortcut asks the screen to do. A protocol, not a function type, so the iOS
+ * framework can export [ShortcutSlot].
+ */
+fun interface ShortcutHandler {
+    fun onShortcut(shortcut: Shortcut)
+}
+
+/**
  * Bridge from the iPad key-command overlay to the same handler the Compose key path uses.
  * A second delivery of the same shortcut within a few milliseconds is dropped, because the
  * overlay and the Compose key event can both see one key. Escape is special: UIKit reports it
@@ -97,7 +105,7 @@ data class ShortcutTitles(
  */
 class ShortcutSlot {
     var titles: ShortcutTitles? = null
-    var handler: (Shortcut) -> Unit = {}
+    var handler: ShortcutHandler = ShortcutHandler {}
 
     /** Set while a text field has focus. `j`, `k`, and Escape wait; refresh and search do not. */
     var textEntry: Boolean = false
@@ -127,7 +135,7 @@ class ShortcutSlot {
         escapeDown = shortcut == Shortcut.Escape && !release
         last = shortcut
         lastAt = now
-        handler(shortcut)
+        handler.onShortcut(shortcut)
     }
 
     /** The Compose key-up of the press whose UIKit key-down already ran. */

@@ -38,6 +38,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.testTag
 import com.orbin.presentation.nav.Shortcut
+import com.orbin.presentation.nav.ShortcutHandler
 import com.orbin.presentation.nav.ShortcutSlot
 import com.orbin.presentation.nav.ShortcutTitles
 import com.orbin.ui.resources.Res
@@ -154,7 +155,7 @@ fun KeyboardShortcuts(
     SideEffect {
         slot?.titles = titles
         slot?.textEntry = entry.active
-        slot?.handler = { current.value(it) }
+        slot?.handler = ShortcutHandler { current.value(it) }
     }
     val focus = remember { FocusRequester() }
     var placed by remember { mutableStateOf(false) }

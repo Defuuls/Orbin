@@ -58,7 +58,7 @@ class ShortcutTest {
     @Test
     fun slotDropsADuplicateDelivery() {
         val seen = mutableListOf<Shortcut>()
-        val slot = ShortcutSlot().apply { handler = { seen += it } }
+        val slot = ShortcutSlot().apply { handler = ShortcutHandler { seen += it } }
         slot.dispatch(Shortcut.Refresh, now = 1_000L)
         slot.dispatch(Shortcut.Refresh, now = 1_020L)
         slot.dispatch(Shortcut.Refresh, now = 1_050L)
@@ -69,7 +69,7 @@ class ShortcutTest {
     @Test
     fun slotIgnoresMovementAndEscapeWhileTyping() {
         val seen = mutableListOf<Shortcut>()
-        val slot = ShortcutSlot().apply { handler = { seen += it } }
+        val slot = ShortcutSlot().apply { handler = ShortcutHandler { seen += it } }
         slot.textEntry = true
         assertEquals(false, slot.accepts(Shortcut.Next))
         assertEquals(false, slot.accepts(Shortcut.Previous))
@@ -85,7 +85,7 @@ class ShortcutTest {
     @Test
     fun escapeKeyUpDoesNotRepeatTheKeyDown() {
         val seen = mutableListOf<Shortcut>()
-        val slot = ShortcutSlot().apply { handler = { seen += it } }
+        val slot = ShortcutSlot().apply { handler = ShortcutHandler { seen += it } }
         slot.dispatch(Shortcut.Escape, now = 1_000L, release = false)
         slot.dispatch(Shortcut.Escape, now = 1_400L, release = true)
         slot.dispatch(Shortcut.Escape, now = 1_500L, release = false)
@@ -96,7 +96,7 @@ class ShortcutTest {
     @Test
     fun aLongEscapeHoldIsOneAction() {
         val seen = mutableListOf<Shortcut>()
-        val slot = ShortcutSlot().apply { handler = { seen += it } }
+        val slot = ShortcutSlot().apply { handler = ShortcutHandler { seen += it } }
         slot.dispatch(Shortcut.Escape, now = 1_000L, release = false)
         slot.dispatch(Shortcut.Escape, now = 3_500L, release = true)
         assertEquals(listOf(Shortcut.Escape), seen)
@@ -105,7 +105,7 @@ class ShortcutTest {
     @Test
     fun aMissedEscapeKeyUpDoesNotSwallowTheNextPress() {
         val seen = mutableListOf<Shortcut>()
-        val slot = ShortcutSlot().apply { handler = { seen += it } }
+        val slot = ShortcutSlot().apply { handler = ShortcutHandler { seen += it } }
         slot.dispatch(Shortcut.Escape, now = 1_000L, release = false)
         slot.dispatch(Shortcut.Escape, now = 1_800L, release = false)
         slot.dispatch(Shortcut.Escape, now = 4_000L, release = true)
