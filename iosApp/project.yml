@@ -126,6 +126,28 @@ targets:
         # The Kotlin framework is built for Apple silicon simulators only (iosSimulatorArm64), so
         # the simulator build must not ask for an Intel slice.
         "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+    postBuildScripts:
+      - name: Bundle device perf clips
+        basedOnDependencyAnalysis: false
+        script: |
+          # Shipping Release archives (ACTION=install) never include the clips.
+          # bench_ios.sh exports ORBIN_BUNDLE_DEVICE_PERF=1. The OrbinPerf scheme
+          # pre-action leaves a marker, and an OrbinPerf target is accepted too.
+          allow=0
+          if [ "${ORBIN_BUNDLE_DEVICE_PERF:-}" = "1" ]; then allow=1; fi
+          if [ "${SCHEME_NAME:-}" = "OrbinPerf" ] || [ "${TARGET_NAME:-}" = "OrbinPerf" ]; then allow=1; fi
+          if [ -f "$SRCROOT/build/orbin-bundle-device-perf" ]; then allow=1; fi
+          if [ "${ACTION:-}" = "install" ]; then allow=0; fi
+          if [ "$allow" != "1" ]; then
+            exit 0
+          fi
+          CLIPS="$SRCROOT/../fixtures/device-perf/clips"
+          DEST="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/DevicePerfClips"
+          if [ -d "$CLIPS" ]; then
+            mkdir -p "$DEST"
+            cp "$SRCROOT/../fixtures/device-perf/feed.json" "$DEST/feed.json"
+            find "$CLIPS" -name '*.mp4' -exec cp {} "$DEST/" \;
+          fi
     preBuildScripts:
       - name: Build OrbinKit (Kotlin)
         basedOnDependencyAnalysis: false
@@ -161,9 +183,29 @@ targets:
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+  OrbinPerfTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - OrbinPerfTests
+    dependencies:
+      - target: Orbin
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(ORBIN_BUNDLE_ID).perftests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Orbin
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
 schemes:
   Orbin:
     build:
+      preActions:
+        - name: Keep device perf clips out of the shipping app
+          settingsTarget: Orbin
+          script: |
+            rm -f "${PROJECT_DIR}/build/orbin-bundle-device-perf"
       targets:
         Orbin: all
     run:
@@ -177,3 +219,24 @@ schemes:
         - OrbinUITests
     archive:
       config: Release
+  OrbinPerf:
+    build:
+      preActions:
+        - name: Allow device perf clips
+          settingsTarget: Orbin
+          script: |
+            mkdir -p "${PROJECT_DIR}/build"
+            touch "${PROJECT_DIR}/build/orbin-bundle-device-perf"
+      targets:
+        Orbin: all
+        OrbinPerfTests: [test]
+    test:
+      config: Release
+      language: en
+      region: US
+      environmentVariables:
+        - variable: ORBIN_PERF_RESULT_DIR
+          value: /tmp/orbin-device-perf-results
+          isEnabled: true
+      targets:
+        - OrbinPerfTests
