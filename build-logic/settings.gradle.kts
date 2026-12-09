@@ -7,6 +7,18 @@ pluginManagement {
     // mirror URL itself.
     val mirror = file("../gradle/maven-central-mirror.txt").readLines().map(String::trim).single { it.isNotEmpty() && !it.startsWith("#") }
     repositories {
+        // Same as the root settings: the kotlin-dsl plugin (marker org.gradle.kotlin.kotlin-dsl,
+        // implementation org.gradle.kotlin:gradle-kotlin-dsl-plugins) is Portal-only, so resolve
+        // those two groups only from the Portal and a mirror error cannot block them.
+        exclusiveContent {
+            forRepository {
+                gradlePluginPortal()
+            }
+            filter {
+                includeGroup("org.gradle.kotlin.kotlin-dsl")
+                includeGroup("org.gradle.kotlin")
+            }
+        }
         maven(mirror) { name = "MavenCentralMirror" }
         gradlePluginPortal()
     }

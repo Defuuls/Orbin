@@ -1,5 +1,5 @@
 plugins {
-    alias(libs.plugins.orbin.kmp.android)
+    alias(libs.plugins.orbin.kmp.compose)
     alias(libs.plugins.kotlin.serialization)
 }
 
@@ -26,7 +26,11 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            implementation(project(":ui"))
+            implementation(project(":presentation"))
             implementation(project(":core:reader"))
+            implementation(project(":presentation"))
+            implementation(project(":ui"))
             implementation(project(":storage"))
             implementation(project(":core:data"))
             implementation(project(":core:graph"))
@@ -35,12 +39,17 @@ kotlin {
             implementation(project(":provider:api"))
             implementation(project(":provider:vichan"))
             implementation(project(":provider:lynxchan"))
+            implementation(project(":presentation"))
             implementation(libs.ktor.client.core)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.immutable)
         }
         iosMain.dependencies {
+            implementation(project(":presentation"))
+            implementation(project(":ui"))
+            implementation(libs.coil.compose)
+            implementation(libs.coil.network.ktor3)
             implementation(libs.ktor.client.darwin)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.room.runtime)

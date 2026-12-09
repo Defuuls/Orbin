@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.orbin.core.designsystem.theme.VioletRoles
+import com.orbin.core.designsystem.theme.inkOnFill
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -42,7 +44,7 @@ data class ReaderThemeConfig(
     val dynamicColor: Boolean = true,
     val amoled: Boolean = false,
     val expressiveMotion: Boolean = true,
-    val seedArgb: Long = 0xFFC2410C,
+    val seedArgb: Long = VioletRoles.FILL_ARGB,
     val quoteColorArgb: Long = 0xFF2E7D32,
     val opBadgeArgb: Long = 0xFF0369A1,
     /** The accent theme's stable name, used when [customColor] is false. */
@@ -83,7 +85,7 @@ val LocalReaderExtendedColors =
         ReaderExtendedColors(
             quote = Color(0xFF2E7D32),
             opBadge = Color(0xFF0369A1),
-            unreadHighlight = Color(0x1FFB923C),
+            unreadHighlight = VioletRoles.unreadHighlight,
             cardBorder = Color(0x14000000),
         )
     }
@@ -121,9 +123,13 @@ fun ReaderTheme(
                 if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             }
 
-            darkTheme -> fallbackDarkColorScheme(Color(config.seedArgb), systemContrast)
-
-            else -> fallbackLightColorScheme(Color(config.seedArgb), systemContrast)
+            else ->
+                nonDynamicScheme(
+                    dark = darkTheme,
+                    seed = Color(config.seedArgb),
+                    contrast = systemContrast,
+                    violetRoles = !config.customColor && config.seedArgb == VioletRoles.FILL_ARGB,
+                )
         }
 
     val colorScheme =
@@ -147,7 +153,12 @@ fun ReaderTheme(
         ReaderExtendedColors(
             quote = if (config.dynamicColor) colorScheme.tertiary else Color(config.quoteColorArgb),
             opBadge = if (config.dynamicColor) colorScheme.secondary else Color(config.opBadgeArgb),
-            unreadHighlight = colorScheme.primaryContainer.copy(alpha = if (darkTheme) 0.28f else 0.40f),
+            unreadHighlight =
+                if (!config.dynamicColor && !config.customColor && config.seedArgb == VioletRoles.FILL_ARGB) {
+                    VioletRoles.unreadHighlight
+                } else {
+                    colorScheme.primaryContainer.copy(alpha = if (darkTheme) 0.28f else 0.40f)
+                },
             cardBorder = colorScheme.outlineVariant.copy(alpha = if (systemContrast >= 0.5f) 0.70f else 0.35f),
         )
 
@@ -215,7 +226,6 @@ private const val LIGHT_SURFACE_LOW_HEX = 0xFFF8F9FA
 private const val LIGHT_SURFACE_HEX = 0xFFF1F3F5
 private const val LIGHT_SURFACE_HIGH_HEX = 0xFFEBEDF0
 private const val LIGHT_SURFACE_HIGHEST_HEX = 0xFFE3E6EA
-private const val DARK_ON_PRIMARY_HEX = 0xFF2B0D00
 private const val DARK_BG_HEX = 0xFF0B0D11
 private const val DARK_INK_HEX = 0xFFE8EAF0
 private const val DARK_SURFACE_LOWEST_HEX = 0xFF07080B
@@ -223,6 +233,51 @@ private const val DARK_SURFACE_LOW_HEX = 0xFF101218
 private const val DARK_SURFACE_HEX = 0xFF141520
 private const val DARK_SURFACE_HIGH_HEX = 0xFF1B1D2B
 private const val DARK_SURFACE_HIGHEST_HEX = 0xFF232638
+
+/** Non-dynamic Orbin schemes after the violet text and fill override. Visible to tests. */
+internal fun nonDynamicFallbackScheme(
+    dark: Boolean,
+    contrast: Float = 0f,
+): ColorScheme = nonDynamicScheme(dark = dark, contrast = contrast)
+
+/**
+ * A non-dynamic scheme. [onPrimary] is white in every case. The default violet seed also splits
+ * text ([ColorScheme.primary]) from the fill ([ColorScheme.primaryContainer]).
+ */
+internal fun nonDynamicScheme(
+    dark: Boolean,
+    seed: Color = Color(VioletRoles.FILL_ARGB),
+    contrast: Float = 0f,
+    violetRoles: Boolean = seed == Color(VioletRoles.FILL_ARGB),
+): ColorScheme {
+    val seeded =
+        if (dark) fallbackDarkColorScheme(seed, contrast) else fallbackLightColorScheme(seed, contrast)
+    val fill = if (violetRoles) VioletRoles.fill else seed
+    val withFill =
+        seeded.copy(
+            primaryContainer = fill,
+            onPrimaryContainer = inkOnFill(fill),
+        )
+    return if (violetRoles) applyDefaultVioletRoles(withFill, dark) else withFill
+}
+
+/**
+ * A Material seed of [VioletRoles.fill] does not produce the text role. Primary stays the text
+ * role; the filled control is [ColorScheme.primaryContainer] with white [ColorScheme.onPrimaryContainer].
+ * [ColorScheme.onPrimary] is white too, so a control that still reads it is not the old orange ink.
+ */
+internal fun applyDefaultVioletRoles(
+    scheme: ColorScheme,
+    dark: Boolean,
+): ColorScheme {
+    val text = if (dark) VioletRoles.textOnDark else VioletRoles.textOnLight
+    return scheme.copy(
+        primary = text,
+        onPrimary = VioletRoles.onFill,
+        primaryContainer = VioletRoles.fill,
+        onPrimaryContainer = VioletRoles.onFill,
+    )
+}
 
 private fun fallbackLightColorScheme(
     seed: Color,
@@ -251,7 +306,7 @@ private fun fallbackDarkColorScheme(
     val highContrast = contrast >= HIGH_CONTRAST_THRESHOLD
     return darkColorScheme(
         primary = seed,
-        onPrimary = Color(DARK_ON_PRIMARY_HEX),
+        onPrimary = Color.White,
         background = if (highContrast) Color.Black else Color(DARK_BG_HEX),
         onBackground = if (highContrast) Color.White else Color(DARK_INK_HEX),
         surface = if (highContrast) Color.Black else Color(DARK_BG_HEX),

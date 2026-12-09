@@ -659,17 +659,418 @@ def mirror_url(text: str) -> str | None:
     return lines[0]
 
 
+_MIRROR_NAME_LITERAL = '"MavenCentralMirror"'
+_HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
+_STRING_ESCAPES = {
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+    "b": "\b",
+    "\\": "\\",
+    '"': '"',
+    "'": "'",
+    "$": "$",
+}
+
+
+def _raw_string_bounds(text: str, index: int) -> tuple[int, int] | None:
+    """`(content_end, span_end)` of a raw string opened at `index`.
+
+    Kotlin closes a raw string at the last three quotes of a run, so quotes before those
+    three belong to the value. `\"\"\"x\"\"\"\"` is the value `x\"` and consumes every quote.
+    None when the string is never closed.
+    """
+    length = len(text)
+    end = text.find('"""', index + 3)
+    if end == -1:
+        return None
+    run_end = end + 3
+    while run_end < length and text[run_end] == '"':
+        run_end += 1
+    return run_end - 3, run_end
+
+
+def _consume_quoted(text: str, index: int) -> int:
+    """Index just past a quote that opens at `index`.
+
+    A raw string consumes its closing run through the last quote. An ordinary string or
+    character literal stops at the closing quote or at a newline, because Kotlin does not
+    let either span lines.
+    """
+    length = len(text)
+    if text.startswith('"""', index):
+        bounds = _raw_string_bounds(text, index)
+        return length if bounds is None else bounds[1]
+    quote = text[index]
+    end = index + 1
+    while end < length:
+        if text[end] == "\n":
+            return end
+        if text[end] == "\\":
+            if end + 1 >= length or text[end + 1] == "\n":
+                newline = text.find("\n", end)
+                return length if newline == -1 else newline
+            end += 2
+            continue
+        if text[end] == quote:
+            return end + 1
+        end += 1
+    return length
+
+
+def _consume_block_comment(text: str, index: int) -> int:
+    """Index just past a block comment that opens at `index`. Kotlin block comments nest."""
+    depth = 1
+    cursor = index + 2
+    length = len(text)
+    while cursor < length and depth:
+        if text.startswith("/*", cursor):
+            depth += 1
+            cursor += 2
+            continue
+        if text.startswith("*/", cursor):
+            depth -= 1
+            cursor += 2
+            continue
+        cursor += 1
+    return min(cursor, length)
+
+
+def _kotlin_non_code_spans(text: str) -> list[tuple[str, int, int]]:
+    """`(kind, start, end)` of comments, strings, raw strings, character literals, and backtick identifiers.
+
+    Kind is `line`, `block`, `string`, `raw`, `char`, or `ident`. Spans do not cover code, and a
+    marker inside a string or a backtick identifier is not a comment or another string. Block
+    comments nest. A raw string ends on the last three quotes of its closing run, and an
+    unclosed backtick identifier stops at the next newline so it cannot hide the following line.
+    """
+    spans: list[tuple[str, int, int]] = []
+    index = 0
+    length = len(text)
+    while index < length:
+        if text.startswith('"""', index):
+            end = _consume_quoted(text, index)
+            kind = "raw"
+        elif text[index] == '"':
+            end = _consume_quoted(text, index)
+            kind = "string"
+        elif text[index] == "'":
+            end = _consume_quoted(text, index)
+            kind = "char"
+        elif text.startswith("//", index):
+            end = text.find("\n", index)
+            if end == -1:
+                end = length
+            kind = "line"
+        elif text.startswith("/*", index):
+            end = _consume_block_comment(text, index)
+            kind = "block"
+        elif text[index] == "`":
+            end = text.find("`", index + 1)
+            if end == -1:
+                newline = text.find("\n", index)
+                end = length if newline == -1 else newline
+            else:
+                end += 1
+            kind = "ident"
+        else:
+            index += 1
+            continue
+        if end <= index:
+            index += 1
+            continue
+        spans.append((kind, index, end))
+        index = end
+    return spans
+
+
+def _mask_kotlin(text: str, *, keep_mirror_name: bool) -> str:
+    """Blank comments and literals with spaces. Newlines and the string length stay put.
+
+    `keep_mirror_name` leaves the exact literal `"MavenCentralMirror"` in place so the
+    mirror assignment can still be found. Every other literal is blanked, including a raw
+    string that only contains that text.
+    """
+    chars = list(text)
+    for kind, start, end in _kotlin_non_code_spans(text):
+        if keep_mirror_name and kind == "string" and text[start:end] == _MIRROR_NAME_LITERAL:
+            continue
+        for cursor in range(start, end):
+            if chars[cursor] != "\n":
+                chars[cursor] = " "
+    return "".join(chars)
+
+
 def repositories_blocks(text: str) -> list[tuple[int, str]]:
     """(line, body) of each `repositories { ... }` block, matching braces so nested blocks such as
-    `google { content { ... } }` stay inside the body they belong to."""
+    `google { content { ... } }` stay inside the body they belong to.
+
+    Braces inside comments, strings, raw strings, and character literals do not open or close
+    the block. A `}` in a line comment, a character literal, or a raw string stays in the
+    block it was written in.
+    """
+    masked = _mask_kotlin(text, keep_mirror_name=False)
     blocks = []
-    for opening in REPOSITORIES_OPEN.finditer(text):
+    for opening in REPOSITORIES_OPEN.finditer(masked):
         depth, index = 1, opening.end()
-        while depth and index < len(text):
-            depth += {"{": 1, "}": -1}.get(text[index], 0)
+        while depth and index < len(masked):
+            depth += {"{": 1, "}": -1}.get(masked[index], 0)
             index += 1
         blocks.append((text.count("\n", 0, opening.start()) + 1, text[opening.end() : index - 1]))
     return blocks
+
+
+def _identifier_at(text: str, start: int, token: str) -> bool:
+    end = start + len(token)
+    before = start == 0 or not (text[start - 1].isalnum() or text[start - 1] == "_")
+    after = end == len(text) or not (text[end].isalnum() or text[end] == "_")
+    return before and after
+
+
+def _brace_bodies(text: str, token: str) -> list[tuple[int, int, str]]:
+    """(start, end, inner) of each `token { ... }`. `end` is just past the closing brace.
+
+    The token and the braces are read from code only. A `}` inside a string, raw string,
+    character literal, or comment does not close the body, and the inner text keeps those
+    literals so their values can still be read.
+    """
+    masked = _mask_kotlin(text, keep_mirror_name=False)
+    found: list[tuple[int, int, str]] = []
+    index = 0
+    length = len(text)
+    while index < length:
+        start = masked.find(token, index)
+        if start == -1:
+            break
+        end = start + len(token)
+        if not _identifier_at(masked, start, token):
+            index = end
+            continue
+        brace = end
+        while brace < length and masked[brace] in " \t\r\n":
+            brace += 1
+        if brace >= length or masked[brace] != "{":
+            index = end
+            continue
+        depth, cursor = 1, brace + 1
+        while depth and cursor < length:
+            depth += {"{": 1, "}": -1}.get(masked[cursor], 0)
+            cursor += 1
+        found.append((start, cursor, text[brace + 1 : cursor - 1]))
+        index = cursor
+    return found
+
+
+_INCLUDE_CALL = re.compile(r"\b(include\w*)\s*\(")
+
+
+def _call_arguments(text: str, open_paren: int) -> tuple[str, int] | None:
+    """(argument text, index just past the closing paren). `text[open_paren]` is `(`."""
+    spans = _kotlin_non_code_spans(text)
+    span_index = 0
+    depth = 0
+    index = open_paren
+    length = len(text)
+    while index < length:
+        while span_index < len(spans) and spans[span_index][2] <= index:
+            span_index += 1
+        if span_index < len(spans) and spans[span_index][1] <= index < spans[span_index][2]:
+            index = spans[span_index][2]
+            continue
+        char = text[index]
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return text[open_paren + 1 : index], index + 1
+        index += 1
+    return None
+
+
+def _is_interpolation(text: str, index: int) -> bool:
+    """True when `text[index]` is a `$` that starts a Kotlin `$name` or `${...}` template."""
+    if index >= len(text) or text[index] != "$":
+        return False
+    next_index = index + 1
+    if next_index >= len(text):
+        return False
+    char = text[next_index]
+    return char == "{" or char.isalpha() or char == "_"
+
+
+def _has_interpolation(text: str) -> bool:
+    return any(_is_interpolation(text, index) for index, char in enumerate(text) if char == "$")
+
+
+def _decode_escape(text: str, index: int) -> tuple[str, int] | None:
+    """One backslash escape at `index`, as `(decoded character, index just past it)`."""
+    if index + 1 >= len(text):
+        return None
+    char = text[index + 1]
+    if char == "u":
+        digits = text[index + 2 : index + 6]
+        if len(digits) != 4 or any(digit not in _HEX_DIGITS for digit in digits):
+            return None
+        return chr(int(digits, 16)), index + 6
+    return _STRING_ESCAPES.get(char, char), index + 2
+
+
+def _read_string_literal(text: str, index: int) -> tuple[str, int] | None:
+    """`(decoded value, index just past the literal)`, or None when it is not a pure literal.
+
+    Ordinary and triple-quoted strings are both accepted. A `$name` or `${...}` template is
+    rejected. Escape sequences in an ordinary string, including `\\uXXXX`, are decoded.
+    A raw string keeps its text, because Kotlin does not decode escapes there, and quotes
+    past the closing three stay in the value. An ordinary string that hits a newline is
+    not a literal.
+    """
+    if text.startswith('"""', index):
+        bounds = _raw_string_bounds(text, index)
+        if bounds is None:
+            return None
+        content_end, span_end = bounds
+        content = text[index + 3 : content_end]
+        if _has_interpolation(content):
+            return None
+        return content, span_end
+    if index >= len(text) or text[index] != '"':
+        return None
+    chars: list[str] = []
+    cursor = index + 1
+    length = len(text)
+    while cursor < length:
+        char = text[cursor]
+        if char == "\n":
+            return None
+        if char == "\\":
+            if cursor + 1 >= length or text[cursor + 1] == "\n":
+                return None
+            decoded = _decode_escape(text, cursor)
+            if decoded is None:
+                return None
+            chars.append(decoded[0])
+            cursor = decoded[1]
+            continue
+        if char == '"':
+            return "".join(chars), cursor + 1
+        if _is_interpolation(text, cursor):
+            return None
+        chars.append(char)
+        cursor += 1
+    return None
+
+
+def _literal_arguments(arguments: str) -> list[str] | None:
+    """Decoded string values when `arguments` is only comma-separated string literals."""
+    values: list[str] = []
+    index = 0
+    length = len(arguments)
+    while index < length:
+        while index < length and arguments[index] in " \t\r\n":
+            index += 1
+        if index >= length:
+            break
+        parsed = _read_string_literal(arguments, index)
+        if parsed is None:
+            return None
+        value, index = parsed
+        values.append(value)
+        while index < length and arguments[index] in " \t\r\n":
+            index += 1
+        if index < length and arguments[index] == ",":
+            index += 1
+            continue
+        if index < length:
+            return None
+    return values
+
+
+def _specific_group_or_module(name: str, arguments: str) -> bool:
+    """True for includeGroup("name") or includeModule("group", "module") with literal names.
+
+    A name must be non-empty and must not contain `*` after escapes are decoded, so `.*` and
+    `\\u002A` stay out. `$name` and `${...}` are templates, not literals. includeGroupByRegex,
+    includeModuleByRegex, and includeGroupAndSubgroups are prefix or regex matches. An empty
+    includeGroupAndSubgroups prefix, or a very broad one such as "org" or "com", would stand in
+    for Maven Central, so none of those calls qualify.
+    """
+    if name == "includeGroup":
+        count = 1
+    elif name == "includeModule":
+        count = 2
+    else:
+        return False
+    values = _literal_arguments(arguments)
+    if values is None or len(values) != count:
+        return False
+    return all(value.strip() and "*" not in value for value in values)
+
+
+def _filter_names_specific_groups(filter_body: str) -> bool:
+    """True when the filter has includes and every one is a literal group or module."""
+    visible = _mask_kotlin(filter_body, keep_mirror_name=False)
+    saw = False
+    index = 0
+    while True:
+        match = _INCLUDE_CALL.search(visible, index)
+        if not match:
+            return saw
+        parsed = _call_arguments(filter_body, match.end() - 1)
+        if parsed is None or not _specific_group_or_module(match.group(1), parsed[0]):
+            return False
+        saw = True
+        index = parsed[1]
+
+
+def exclusive_content_is_specific(block: str) -> bool:
+    """True when every `filter { }` names specific groups and there is at least one filter."""
+    filters = _brace_bodies(block, "filter")
+    if not filters:
+        return False
+    return all(_filter_names_specific_groups(inner) for _, _, inner in filters)
+
+
+def without_exclusive_content(body: str) -> str:
+    """Drop an `exclusiveContent { ... }` block only when its filter names specific artifacts.
+
+    The block is skipped when `filter { }` contains at least one `includeGroup("...")` or
+    `includeModule("...", "...")` and every include is one of those, with a literal non-empty
+    name and no `*`. Ordinary and triple-quoted strings both count. A `$` template does not, and
+    `\\uXXXX` in an ordinary string is decoded before the `*` test. The mirror does not carry
+    those artifacts, so that repository may precede it.
+
+    Every other block stays in the text and is scanned like a general repository. That includes no
+    filter, an empty filter, `includeGroupByRegex`, `includeModuleByRegex`, `includeGroupAndSubgroups`
+    (an empty prefix or a very broad one such as "org" or "com", and any other prefix), and any
+    value containing `*` or `.*`. A `gradlePluginPortal()` or `mavenCentral()` inside such a block
+    still has to follow the mirror.
+    """
+    out: list[str] = []
+    index = 0
+    for start, end, inner in _brace_bodies(body, "exclusiveContent"):
+        if start < index:
+            continue
+        out.append(body[index:start])
+        if not exclusive_content_is_specific(inner):
+            out.append(body[start:end])
+        index = end
+    out.append(body[index:])
+    return "".join(out)
+
+
+def check_violet_role_parity() -> None:
+    from violet_role_parity import parity_problems
+
+    for problem in parity_problems():
+        fail("violet-roles", problem)
+
+
+def check_material_control_colors() -> None:
+    from material_control_colors import material_color_problems
+
+    for problem in material_color_problems():
+        fail("material-colors", problem)
 
 
 def check_maven_mirror(files: dict[str, str] | None = None) -> None:
@@ -679,6 +1080,10 @@ def check_maven_mirror(files: dict[str, str] | None = None) -> None:
     the next one, so the mirror only helps when it comes first. It is wired in by hand in each
     settings file and in the root build file (for Robolectric's own downloads), which cannot share
     code, so this check keeps the copies from drifting apart.
+
+    `exclusiveContent` is exempt only when its filter names specific groups or modules with
+    `includeGroup("...")` or `includeModule("...", "...")`. A portal or Maven Central listed in
+    any broader exclusive block still has to follow the mirror.
     """
     if files is None:
         names = (MIRROR_FILE, *MIRROR_SETTINGS, "build.gradle.kts")
@@ -694,11 +1099,16 @@ def check_maven_mirror(files: dict[str, str] | None = None) -> None:
             # their jars to Maven Central: the mirror would never be tried for them.
             fail("maven-mirror", f"{rel} has no pluginManagement repositories listing the mirror")
         for line, body in repositories_blocks(text):
-            # The plugin portal redirects to Maven Central, so the mirror must come before it too.
-            upstream = [i for i in (body.find("mavenCentral()"), body.find("gradlePluginPortal()")) if i != -1]
+            # The plugin portal redirects to Maven Central, so the mirror must come before a
+            # general portal too. exclusiveContent is removed only when its filter names specific
+            # groups or modules; a catch-all portal stays in this scan. Comments and literals are
+            # blanked before the search, except the mirror's own name, so a portal or that name
+            # written inside a string or comment does not count.
+            scanned = _mask_kotlin(without_exclusive_content(body), keep_mirror_name=True)
+            upstream = [i for i in (scanned.find("mavenCentral()"), scanned.find("gradlePluginPortal()")) if i != -1]
             if not upstream:
                 continue
-            mirror = body.find('name = "MavenCentralMirror"')
+            mirror = scanned.find('name = "MavenCentralMirror"')
             if mirror == -1 or mirror > min(upstream):
                 fail("maven-mirror", f"{rel}:{line} lists Maven Central or the plugin portal without the mirror before it")
     root = files.get("build.gradle.kts", "")
@@ -869,6 +1279,8 @@ def main() -> int:
     check_native_networking()
     check_maven_mirror()
     check_kotlin_boolean_bool_value()
+    check_violet_role_parity()
+    check_material_control_colors()
 
     for note in notes:
         print(f"note: {note}")

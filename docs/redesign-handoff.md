@@ -7,8 +7,9 @@ this note only adds what changed since the plan was written and where other work
 ## Where things stand
 
 - **Phase 0 is done.** The spike is draft PR #1076 on `claude/jolly-lamport-910r0u`, kept open for
-  reference and not to be merged. Its results and the decision to use one Compose UI on iOS too are
-  in the plan under Phase 0.
+  reference and not to be merged. Its code and measurements are kept in the tag
+  `archive/claude/jolly-lamport-910r0u` (commit `8dd5fd49`). Its results and the decision to use one
+  Compose UI on iOS too are in the plan under Phase 0.
 - **Phase 1 is in progress.** `:presentation` (#1083) and `:ui` (#1084) are on `main`.
   `:platform` has not started.
 
@@ -22,7 +23,9 @@ Two immersive-scroll budgets from P1 were not captured in the spike's final roun
 Earlier rounds missed both because of the spike's own setup: videos were prepared only one page
 ahead, WebM was converted on the device with no limit, and the image cache was sized at a quarter
 of RAM. Phase 1 has to measure both again on the real screens, on the same devices: an iPhone with
-ProMotion, an iPad, and a Pixel 10 Pro XL.
+ProMotion, an iPad, and a Pixel 10 Pro XL. Both now live in the
+[video playback specification](media/video-playback-spec.md) under **Budgets**, with what Phase 0
+got wrong written in as forbidden outcomes, and are measured by its acceptance test CH-17.
 
 ## New since the plan: Your sites
 
@@ -42,7 +45,8 @@ What this means for the redesign:
 
 - **Phase 2, Settings:** `SiteListModel` already holds the page's state and actions. It can back
   the new ViewModel directly, or the ViewModel can wrap it. Its tests (`SiteListModelTest`) are the
-  characterization tests to port (T4).
+  characterization tests to port (T4). The new screen's copy is in `:ui` Compose resources.
+  `SiteListMessages` stays for the flag-off Android and iOS pages until Phase 4 deletes them.
 - **Phase 4, deletion:** add these to the checklist: the Android `sites/` screen and its Hilt
   ViewModel, `Route.Sites`, the `NativeSites*` bridge and its host test, and the Swift page.
   Remove the bridge's `AppGraph` exposures only if nothing else uses them.
@@ -77,5 +81,5 @@ The plan's rules stand. Two have changed since it was written, and both apply to
 - The content filter now runs where site data enters the app (`ContentPolicyProvider` at the
   registry). The permanent child sexual abuse filter can't be turned off and must stay on every
   path.
-- `validate_repo.py` checks that every host the app contacts is listed in `PRIVACY.md`. Once #1081
-  merges, it also checks that engine test fixtures carry nothing that points at a person.
+- `validate_repo.py` checks that every host the app contacts is listed in `PRIVACY.md`, and that
+  engine test fixtures carry nothing that points at a person.

@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -205,12 +206,24 @@ private fun AddSiteForm(
                     ),
                 keyboardActions = KeyboardActions(onGo = { if (!adding && input.isNotBlank()) onAdd() }),
             )
-            Button(onClick = onAdd, enabled = !adding && input.isNotBlank()) {
+            Button(
+                onClick = onAdd,
+                enabled = !adding && input.isNotBlank(),
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+            ) {
                 Text(stringResource(R.string.sites_add))
             }
         }
         if (adding) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
             Text(stringResource(R.string.sites_adding), style = MaterialTheme.typography.bodySmall)
         }
     }

@@ -166,6 +166,10 @@ class SettingsStore(
         edit { it[Keys.onboardingCompleted] = completed }
     }
 
+    override suspend fun setFirstRunChoicesSeen(seen: Boolean) {
+        edit { it[Keys.firstRunChoicesSeen] = seen }
+    }
+
     override suspend fun setActiveProviderId(id: ProviderId) {
         edit { it[Keys.activeProviderId] = id.value }
     }
@@ -185,6 +189,17 @@ class SettingsStore(
 
     override suspend fun setCatalogMode(mode: CatalogMode) {
         edit { it[Keys.catalogMode] = mode.name }
+    }
+
+    override suspend fun setFeedLayout(
+        surface: String,
+        mode: CatalogMode,
+    ) {
+        edit { prefs ->
+            val next = decodeFeedLayouts(prefs[Keys.feedLayouts]).toMutableMap()
+            next[surface] = mode
+            prefs[Keys.feedLayouts] = encodeFeedLayouts(next)
+        }
     }
 
     override suspend fun setSharpPreviews(mode: SharpPreviewsMode) {
@@ -357,9 +372,11 @@ class SettingsStore(
             saveBrowsingHistory = this[Keys.saveBrowsingHistory] ?: true,
             activeProviderId = this[Keys.activeProviderId] ?: "",
             onboardingCompleted = this[Keys.onboardingCompleted] ?: false,
+            firstRunChoicesSeen = this[Keys.firstRunChoicesSeen] ?: false,
             unfoldedFeedColumns = this[Keys.unfoldedFeedColumns] ?: DEFAULT_WIDE_FEED_COLUMNS,
             tabletFeedColumns = this[Keys.tabletFeedColumns] ?: DEFAULT_WIDE_FEED_COLUMNS,
             catalogMode = CatalogMode.entries.firstOrNull { it.name == this[Keys.catalogMode] } ?: CatalogMode.GRID,
+            feedLayoutBySurface = decodeFeedLayouts(this[Keys.feedLayouts]),
             sharpPreviews =
                 SharpPreviewsMode.entries.firstOrNull { it.name == this[Keys.sharpPreviews] }
                     ?: SharpPreviewsMode.WIFI_ONLY,
@@ -374,7 +391,7 @@ class SettingsStore(
             syncFabAction =
                 SyncFabAction.entries.firstOrNull { it.name == this[Keys.syncFabAction] }
                     ?: SyncFabAction.MORE_ACTIONS,
-            syncDynamicColor = this[Keys.syncDynamicColor] ?: true,
+            syncDynamicColor = this[Keys.syncDynamicColor] ?: false,
             hideBarsOnScroll = this[Keys.hideBarsOnScroll] ?: false,
             backOpensDrawer = this[Keys.backOpensDrawer] ?: false,
             dimScreen = this[Keys.dimScreen] ?: false,
@@ -485,9 +502,11 @@ class SettingsStore(
         val saveBrowsingHistory = booleanPreferencesKey("save_browsing_history")
         val activeProviderId = stringPreferencesKey("active_provider_id")
         val onboardingCompleted = booleanPreferencesKey("onboarding_completed")
+        val firstRunChoicesSeen = booleanPreferencesKey("first_run_choices_seen")
         val unfoldedFeedColumns = intPreferencesKey("unfolded_feed_columns")
         val tabletFeedColumns = intPreferencesKey("tablet_feed_columns")
         val catalogMode = stringPreferencesKey("catalog_mode")
+        val feedLayouts = stringPreferencesKey("feed_layout_by_surface")
         val sharpPreviews = stringPreferencesKey("sharp_previews")
         val videoCacheMegabytes = intPreferencesKey("video_cache_megabytes")
         val syncViewMode = stringPreferencesKey("sync_view_mode")
@@ -524,8 +543,24 @@ private const val ARGB_MASK = 0xFFFFFFFFL
 private val PRIVACY_DEFAULTS_MIGRATED = booleanPreferencesKey("privacy_defaults_migrated")
 
 /**
- * The saved accent by its stable name. The picker's separate Orange became Orbin's default accent, so a
- * saved `ORANGE` (and anything unknown) reads as [AccentTheme.ORBIN].
+ * The saved accent by its stable name. Unknown names read as [AccentTheme.ORBIN], the violet default.
+ * Orange is an opt-in palette, so a saved `ORANGE` stays orange.
  */
 internal fun storedAccentTheme(name: String?): AccentTheme =
     AccentTheme.entries.firstOrNull { it.name == name } ?: AccentTheme.ORBIN
+
+/** One surface per line, `key=MODE`. A blank store means every surface still uses the catalog mode. */
+internal fun encodeFeedLayouts(layouts: Map<String, CatalogMode>): String =
+    layouts.entries.joinToString("\n") { (surface, mode) -> "$surface=${mode.name}" }
+
+internal fun decodeFeedLayouts(raw: String?): Map<String, CatalogMode> {
+    if (raw.isNullOrBlank()) return emptyMap()
+    return raw
+        .lineSequence()
+        .mapNotNull { line ->
+            val split = line.split('=', limit = 2)
+            if (split.size != 2) return@mapNotNull null
+            val mode = CatalogMode.entries.firstOrNull { it.name == split[1] } ?: return@mapNotNull null
+            split[0] to mode
+        }.toMap()
+}

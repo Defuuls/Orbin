@@ -205,7 +205,7 @@ internal fun SettingsSegments(
                         .weight(1f)
                         .heightIn(min = 48.dp)
                         .background(
-                            if (selected) colors.accent else Color.Transparent,
+                            if (selected) colors.accentFill else Color.Transparent,
                             RoundedCornerShape(9.dp),
                         ).selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(index) })
                         .padding(horizontal = 4.dp, vertical = 2.dp),

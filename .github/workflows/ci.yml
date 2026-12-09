@@ -100,8 +100,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unit-test-reports
-          path: '**/build/reports/tests/**'
-          if-no-files-found: ignore
+          path: |
+            **/build/reports/tests/**
+            **/build/test-results/**/TEST-*.xml
+          if-no-files-found: warn
 
   shared-ios:
     name: Shared code (iOS targets)

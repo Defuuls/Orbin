@@ -1,0 +1,51 @@
+package com.orbin.ui.thread
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.window.ComposeUIViewController
+import com.orbin.presentation.state.ScreenState
+import com.orbin.presentation.thread.ThreadEffect
+import com.orbin.presentation.thread.ThreadIntent
+import com.orbin.presentation.thread.ThreadViewModel
+import com.orbin.ui.theme.OrbinTheme
+import kotlinx.coroutines.flow.StateFlow
+import platform.UIKit.UIViewController
+
+/** Hosts the shared Thread screen. The caller handles effects such as the existing viewer. */
+fun threadComposeController(
+    viewModel: ThreadViewModel,
+    onEffect: (ThreadEffect) -> Unit,
+): UIViewController =
+    ComposeUIViewController {
+        ThreadHost(viewModel, onEffect)
+    }
+
+@Composable
+private fun ThreadHost(
+    viewModel: ThreadViewModel,
+    onEffect: (ThreadEffect) -> Unit,
+) {
+    val state = viewModel.state.collectState()
+    val effect = (state as? ScreenState.Content)?.data?.effect
+    LaunchedEffect(effect) {
+        if (effect != null) {
+            onEffect(effect)
+            viewModel.onIntent(ThreadIntent.ConsumeEffect)
+        }
+    }
+    OrbinTheme {
+        ThreadScreen(state = state, onIntent = viewModel::onIntent)
+    }
+}
+
+@Composable
+private fun <T> StateFlow<T>.collectState(): T {
+    val flow = this
+    var value by remember(flow) { mutableStateOf(flow.value) }
+    LaunchedEffect(flow) { flow.collect { value = it } }
+    return value
+}

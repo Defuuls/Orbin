@@ -128,7 +128,7 @@ private class Loaded(
     val version: String?,
 )
 
-/** Full-screen Midnight Electric update & migration screen shown once after an app update. */
+/** Full-screen update and migration screen shown once after an app update. */
 @Composable
 fun UpdateSetupScreen(
     notes: ReleaseNotes,
@@ -260,7 +260,7 @@ private fun UpdateThemeMigrationCard(config: UpdateThemeConfig) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "Midnight Electric theme",
+                text = "New Orbin design",
                 style = OrbinType.rowTitle.withReaderFont().copy(fontWeight = FontWeight.SemiBold),
                 color = reader.ink,
             )
@@ -282,8 +282,8 @@ private fun UpdateThemeMigrationCard(config: UpdateThemeConfig) {
                                 .weight(1f)
                                 .heightIn(min = MIN_TOUCH_TARGET)
                                 .clip(shape)
-                                .background(if (selected) reader.accent else Color.Transparent)
-                                .border(1.dp, if (selected) reader.accent else reader.hairline, shape)
+                                .background(if (selected) reader.accentFill else Color.Transparent)
+                                .border(1.dp, if (selected) reader.accentFill else reader.hairline, shape)
                                 .selectable(selected = selected, role = Role.RadioButton) {
                                     config.onThemeChange(option)
                                 }.padding(horizontal = 6.dp, vertical = 8.dp),
@@ -304,7 +304,7 @@ private fun UpdateThemeMigrationCard(config: UpdateThemeConfig) {
     }
 }
 
-/** The "What's new" card shown once after an update, in Midnight Electric dialog chrome. */
+/** The "What's new" card shown once after an update. */
 @Composable
 fun WhatsNewDialog(
     notes: ReleaseNotes,

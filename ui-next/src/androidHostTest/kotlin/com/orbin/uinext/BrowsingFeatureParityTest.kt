@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.IdlingPolicies
 import com.orbin.uinext.components.NextTheme
 import com.orbin.uinext.components.OpenThreadLinkDialog
 import com.orbin.uinext.screens.BoardScreen
@@ -31,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-mdpi")
@@ -165,5 +167,26 @@ class BrowsingFeatureParityTest {
         compose.onNodeWithText("Open", substring = false).performClick()
         assertEquals("https://boards.4chan.org/g/thread/123", opened)
         assertEquals(1, dismisses)
+    }
+
+    /**
+     * This class forces a window wider than Robolectric's 320dp default. A wrap-content dialog
+     * with a text field never goes idle there; [OpenThreadLinkDialog] must stay idle while focused.
+     */
+    @Test
+    fun wideWindowThreadLinkDialogGoesIdle() {
+        val master = IdlingPolicies.getMasterIdlingPolicy()
+        IdlingPolicies.setMasterPolicyTimeout(15, TimeUnit.SECONDS)
+        try {
+            compose.setContent {
+                NextTheme {
+                    OpenThreadLinkDialog(onDismiss = {}, onOpen = { true })
+                }
+            }
+            compose.onNode(hasSetTextAction()).performTextInput("https://boards.4chan.org/g/thread/123")
+            compose.onNodeWithText("Open", substring = false).performClick()
+        } finally {
+            IdlingPolicies.setMasterPolicyTimeout(master.idleTimeout, master.idleTimeoutUnit)
+        }
     }
 }

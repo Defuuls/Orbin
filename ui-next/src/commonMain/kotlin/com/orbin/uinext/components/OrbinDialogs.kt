@@ -72,6 +72,10 @@ fun OrbinDialog(
             DialogProperties(
                 dismissOnBackPress = dismissOnBackPress,
                 dismissOnClickOutside = dismissOnClickOutside,
+                // Wrap-content width (the platform default) plus a fillMaxWidth child
+                // remeasures forever once the window is wider than Robolectric's 320dp
+                // default: each pass grows the window, which grows the child. Compose
+                // UI tests then throw AppNotIdleException. Size the window to the screen.
                 usePlatformDefaultWidth = false,
             ),
     ) {
@@ -150,7 +154,7 @@ fun OrbinFilledButton(
         when {
             !enabled -> reader.inkMuted.copy(alpha = 0.14f)
             destructive -> reader.error
-            else -> reader.accent
+            else -> reader.accentFill
         }
     val ink =
         when {

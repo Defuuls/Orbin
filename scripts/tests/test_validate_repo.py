@@ -247,6 +247,102 @@ class ValidateRepoTest(unittest.TestCase):
             validate_repo.failures,
         )
 
+    MIRROR_ORDER_FAILURE = (
+        "[maven-mirror] settings.gradle.kts:8 lists Maven Central or the plugin portal without the mirror before it"
+    )
+
+    def settings_with_exclusive_portal(self, filter_body: str | None) -> str:
+        """Plugin repositories: exclusiveContent, then the mirror, then the general portal."""
+        lines = [
+            "        exclusiveContent {\n",
+            "            forRepository { gradlePluginPortal() }\n",
+        ]
+        if filter_body is not None:
+            lines.append("            filter {\n")
+            lines.append(filter_body)
+            lines.append("            }\n")
+        lines.append('        maven(m) { name = "MavenCentralMirror" }\n')
+        lines.append("        gradlePluginPortal()\n")
+        return self.GOOD_SETTINGS.replace(
+            '        maven(m) { name = "MavenCentralMirror" }\n        gradlePluginPortal()\n',
+            "".join(lines),
+        )
+
+    def test_maven_mirror_allows_an_exclusive_portal_before_the_mirror(self) -> None:
+        # includeGroup("...") is an exact group, so that portal is not a Maven Central fallback
+        # and may precede the mirror. The general portal still follows it.
+        exclusive = self.settings_with_exclusive_portal('                includeGroup("org.example.portal-only")\n')
+
+        validate_repo.check_maven_mirror(
+            self.mirror_files(**{"settings.gradle.kts": exclusive, "build-logic/settings.gradle.kts": exclusive})
+        )
+
+        self.assertEqual([], validate_repo.failures)
+
+    def test_maven_mirror_allows_an_exclusive_module_before_the_mirror(self) -> None:
+        settings = self.settings_with_exclusive_portal(
+            '                includeModule("org.example", "portal-only")\n'
+        )
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+
+        self.assertEqual([], validate_repo.failures)
+
+    def test_maven_mirror_rejects_exclusive_content_without_a_filter(self) -> None:
+        settings = self.settings_with_exclusive_portal(None)
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+
+        self.assertEqual([self.MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_rejects_exclusive_content_with_an_empty_filter(self) -> None:
+        settings = self.settings_with_exclusive_portal("")
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+
+        self.assertEqual([self.MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_rejects_exclusive_content_with_a_catch_all_regex(self) -> None:
+        settings = self.settings_with_exclusive_portal('                includeGroupByRegex(".*")\n')
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+
+        self.assertEqual([self.MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_rejects_exclusive_content_with_a_wildcard_or_broad_prefix(self) -> None:
+        for filter_body in (
+            '                includeGroup("org.*")\n',
+            '                includeGroup("")\n',
+            '                includeModule("org.example", "")\n',
+            '                includeModuleByRegex(".*", ".*")\n',
+            '                includeGroupAndSubgroups("")\n',
+            '                includeGroupAndSubgroups("org")\n',
+            '                includeGroupAndSubgroups("com")\n',
+            '                includeGroup("org.example.portal-only")\n                includeGroupByRegex(".*")\n',
+        ):
+            with self.subTest(filter_body=filter_body):
+                validate_repo.failures.clear()
+                settings = self.settings_with_exclusive_portal(filter_body)
+                validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
+                self.assertEqual([self.MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_exclusive_content_does_not_hide_a_portal_before_the_mirror(self) -> None:
+        hidden = self.GOOD_SETTINGS.replace(
+            '        maven(m) { name = "MavenCentralMirror" }\n        gradlePluginPortal()\n',
+            "        exclusiveContent {\n"
+            "            forRepository { gradlePluginPortal() }\n"
+            "        }\n"
+            "        gradlePluginPortal()\n"
+            '        maven(m) { name = "MavenCentralMirror" }\n',
+        )
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": hidden}))
+
+        self.assertEqual(
+            ["[maven-mirror] settings.gradle.kts:8 lists Maven Central or the plugin portal without the mirror before it"],
+            validate_repo.failures,
+        )
+
     def test_maven_mirror_sees_past_nested_blocks(self) -> None:
         # The plugin repositories nest `google { content { ... } }`; a shortcut match ending at the
         # first closing brace would end the block there and never see the misplaced mirror.
@@ -287,6 +383,70 @@ class ValidateRepoTest(unittest.TestCase):
 
     def test_maven_mirror_passes_for_the_repository_as_it_is(self) -> None:
         validate_repo.check_maven_mirror()
+
+        self.assertEqual([], validate_repo.failures)
+
+    MIRROR_FIXTURES = Path(__file__).resolve().parent / "mirror_fixtures"
+    # QA's settings fixtures insert into the root pluginManagement repositories block, which opens on line 7.
+    FIXTURE_MIRROR_ORDER_FAILURE = (
+        "[maven-mirror] settings.gradle.kts:7 lists Maven Central or the plugin portal without the mirror before it"
+    )
+
+    def check_mirror_fixture(self, case: str) -> None:
+        folder = self.MIRROR_FIXTURES / case
+        validate_repo.check_maven_mirror(
+            self.mirror_files(
+                **{
+                    "settings.gradle.kts": (folder / "settings.gradle.kts").read_text(),
+                    "build-logic/settings.gradle.kts": (folder / "build-logic-settings.gradle.kts").read_text(),
+                }
+            )
+        )
+
+    def test_maven_mirror_accepts_raw_strings_char_literals_and_nested_comments(self) -> None:
+        # Triple-quoted literals, braces inside strings and char literals, and nested block comments
+        # are still a specific exclusive filter. QA cases E06, G02, G03, and G06.
+        for case in ("E06", "G02", "G03", "G06"):
+            with self.subTest(case=case):
+                validate_repo.failures.clear()
+                self.check_mirror_fixture(case)
+                self.assertEqual([], validate_repo.failures)
+
+    def test_maven_mirror_rejects_interpolation_and_decoded_star_escapes(self) -> None:
+        # `$all`, `${all}`, and `\u002E\u002A` (which decodes to `.*`) are not specific literals.
+        # QA cases E08, E09, and E12.
+        for case in ("E08", "E09", "E12"):
+            with self.subTest(case=case):
+                validate_repo.failures.clear()
+                self.check_mirror_fixture(case)
+                self.assertEqual([self.FIXTURE_MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_sees_a_portal_past_strings_and_comments(self) -> None:
+        # A `}` inside a raw string, a character literal, or a line comment does not end the
+        # repositories block, and a mirror name inside a raw string is not the mirror. QA cases G01, G04, and G05.
+        for case in ("G01", "G04", "G05"):
+            with self.subTest(case=case):
+                validate_repo.failures.clear()
+                self.check_mirror_fixture(case)
+                self.assertEqual([self.FIXTURE_MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_sees_a_portal_after_quote_runs_and_backtick_identifiers(self) -> None:
+        # A raw string consumes every quote in its closing run, and an ordinary string or
+        # character literal stops at a newline. A backtick identifier is not a string, so a
+        # quote inside it cannot hide a portal placed before the mirror.
+        for case in ("G08", "G09", "G10", "G11", "G12"):
+            with self.subTest(case=case):
+                validate_repo.failures.clear()
+                self.check_mirror_fixture(case)
+                self.assertEqual([self.FIXTURE_MIRROR_ORDER_FAILURE], validate_repo.failures)
+
+    def test_maven_mirror_accepts_a_raw_include_whose_closing_run_has_extra_quotes(self) -> None:
+        # """org.example"""" is the literal org.example" (the quote before the closing three).
+        # It is still one specific group, so the exclusive portal may precede the mirror.
+        filter_body = "                includeGroup(" + '"""' + "org.example" + '"' * 4 + ")\n"
+        settings = self.settings_with_exclusive_portal(filter_body)
+
+        validate_repo.check_maven_mirror(self.mirror_files(**{"settings.gradle.kts": settings}))
 
         self.assertEqual([], validate_repo.failures)
 

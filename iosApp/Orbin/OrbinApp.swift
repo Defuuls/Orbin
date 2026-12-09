@@ -90,6 +90,7 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
     private var lockModel: AppLockModel?
     private var lockWindow: UIWindow?
     private var lockObservation: AnyCancellable?
+    private var coveredReader: UIHostingController<LockedNativeRoot>?
 
     func scene(
         _ scene: UIScene,
@@ -101,9 +102,36 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
             _ = QuickActions.shared.perform(type: item.type)
         }
         let window = UIWindow(windowScene: windowScene)
-        window.rootViewController = nativeRoot(in: windowScene)
+        window.rootViewController = makeRoot(in: windowScene)
         self.window = window
         window.makeKeyAndVisible()
+    }
+
+    /// The shared first run replaces the reader only when the onboarding flag is on and this
+    /// install has not finished setup. #999 left iOS without the Compose first run. Existing
+    /// readers, who already follow a board, stay on the native reader.
+    private func makeRoot(in scene: UIWindowScene) -> UIViewController {
+        let root = nativeRoot(in: scene)
+        if FirstRunHostKt.redesignOnboardingEnabled() {
+            FirstRunHostKt.iosReaderNeedsFirstRun { [weak self] needs in
+                guard needs.boolValue, let self, let window = self.window, let active = window.windowScene else {
+                    return
+                }
+                window.rootViewController = self.firstRunRoot(in: active)
+            }
+        }
+        return root
+    }
+
+    private func firstRunRoot(in scene: UIWindowScene) -> UIViewController {
+        let lock = lockModel ?? AppLockModel()
+        lockModel = lock
+        let controller = FirstRunHostKt.firstRunViewController { [weak self] in
+            guard let self, let window = self.window, let active = window.windowScene else { return }
+            window.rootViewController = self.nativeRoot(in: active)
+        }
+        installLockWindow(in: scene, lock: lock, rootHost: nil)
+        return controller
     }
 
     private func nativeRoot(in scene: UIWindowScene) -> UIViewController {
@@ -113,6 +141,7 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         let lock = lockModel ?? AppLockModel()
         lockModel = lock
         let rootHost = UIHostingController(rootView: LockedNativeRoot(isCovered: lock.covered))
+        coveredReader = rootHost
         installLockWindow(in: scene, lock: lock, rootHost: rootHost)
         return rootHost
     }
@@ -123,8 +152,11 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
     private func installLockWindow(
         in scene: UIWindowScene,
         lock: AppLockModel,
-        rootHost: UIHostingController<LockedNativeRoot>
+        rootHost: UIHostingController<LockedNativeRoot>?
     ) {
+        if let rootHost {
+            coveredReader = rootHost
+        }
         guard lockWindow == nil else { return }
         let cover = UIWindow(windowScene: scene)
         cover.windowLevel = .alert + 1
@@ -138,9 +170,9 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
             .combineLatest(lock.$obscured)
             .map { !($0 || $1) }
             .removeDuplicates()
-            .sink { [weak self, weak rootHost] isHidden in
+            .sink { [weak self] isHidden in
                 self?.lockWindow?.isHidden = isHidden
-                rootHost?.rootView = LockedNativeRoot(isCovered: !isHidden)
+                self?.coveredReader?.rootView = LockedNativeRoot(isCovered: !isHidden)
             }
     }
 
@@ -161,8 +193,8 @@ private struct LockedNativeRoot: View {
 
     var body: some View {
         NativeRootView()
-            .accessibilityHidden(isCovered)
-            .allowsHitTesting(!isCovered)
+        .accessibilityHidden(isCovered)
+        .allowsHitTesting(!isCovered)
     }
 }
 

@@ -128,11 +128,72 @@ private enum NativeHiddenThreadsStore {
 }
 
 /// Native SwiftUI 5-tab reader shell for Orbin on iOS, backed by `NativeReaderController`.
+private struct SharedOpenedThread: Identifiable, Hashable {
+    let provider: String
+    let board: String
+    let thread: Int64
+    let title: String
+    var id: String { "\(provider)/\(board)/\(thread)" }
+}
+
+private struct SharedPlayback: Identifiable, Hashable {
+    let provider: String
+    let board: String
+    let thread: Int64
+    let url: String
+    var id: String { "\(provider)/\(board)/\(thread)/\(url)" }
+}
+
+/// Holds the one feed controller for the posts tab. Recreating the Swift view does not build another ViewModel.
+private final class IosFeedHostBox {
+    private let host = FeedHostKt.openIosFeedHost()
+
+    func controller(
+        onOpen: @escaping (String, String, String, String) -> Void,
+        onPlay: @escaping (String, String, String, String) -> Void,
+        onChooseBoards: @escaping () -> Void
+    ) -> UIViewController {
+        host?.controller(onOpen: onOpen, onPlay: onPlay, onChooseBoards: onChooseBoards) ?? UIViewController()
+    }
+
+    func bind(
+        onOpen: @escaping (String, String, String, String) -> Void,
+        onPlay: @escaping (String, String, String, String) -> Void,
+        onChooseBoards: @escaping () -> Void
+    ) {
+        host?.bind(onOpen: onOpen, onPlay: onPlay, onChooseBoards: onChooseBoards)
+    }
+
+    deinit {
+        host?.dispose()
+    }
+}
+
+/// The shared feed controller. Shown in the posts tab only while the feed flag is on.
+private struct SharedFeedPane: UIViewControllerRepresentable {
+    var host: IosFeedHostBox
+    var onOpen: (String, String, String, String) -> Void
+    var onPlay: (String, String, String, String) -> Void
+    var onChooseBoards: () -> Void
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        host.controller(onOpen: onOpen, onPlay: onPlay, onChooseBoards: onChooseBoards)
+    }
+
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {
+        host.bind(onOpen: onOpen, onPlay: onPlay, onChooseBoards: onChooseBoards)
+    }
+}
+
 struct NativeRootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedThreadId: String?
+    @State private var sharedThread: SharedOpenedThread?
+    @State private var sharedPlayback: SharedPlayback?
+    @State private var feedHost = IosFeedHostBox()
     @State private var selectedTab: NativeTab = .posts
+    @State private var catalogBoard: NativeBoardItem? = nil
     @State private var showJumpBar: Bool = false
     @State private var activeBoardTitle: String = "Home"
     @State private var activeProviderId: String?
@@ -156,6 +217,7 @@ struct NativeRootView: View {
     @State private var hiddenThreadSet: Set<String> = []
     @State private var sortOrder: NativeSortOrder = .recent
     @State private var librarySection: NativeLibrarySection = .watched
+    @State private var openedLibraryThread: NativeFeedPost?
     @AppStorage("orbin.native.textSize") private var textSize: String = "Normal"
     @State private var themeModeName: String = "SYSTEM"
     @State private var accentThemeName: String = "ORBIN"
@@ -173,6 +235,10 @@ struct NativeRootView: View {
     }
 
     private var nativeAccentColor: Color {
+        if SettingsHostKt.settingsRedesignEnabled() {
+            let packed = Int(IosAccentKt.iosAccentArgb(redesign: true, accentName: accentThemeName, customColorArgb: 0))
+            return color(from: packed)
+        }
         switch accentThemeName {
         case "CYAN": return .cyan
         case "BLUE": return .blue
@@ -185,6 +251,15 @@ struct NativeRootView: View {
         case "TEAL": return .teal
         default: return .accentColor
         }
+    }
+
+    /// [argb] is the packed violet token from the shared palette, not a colour written in this file.
+    private func color(from argb: Int) -> Color {
+        let value = UInt32(truncatingIfNeeded: argb)
+        let red = Double((value >> 16) & 0xFF) / 255.0
+        let green = Double((value >> 8) & 0xFF) / 255.0
+        let blue = Double(value & 0xFF) / 255.0
+        return Color(red: red, green: green, blue: blue)
     }
 
     private var nativeDynamicTypeSize: DynamicTypeSize? {
@@ -415,7 +490,17 @@ struct NativeRootView: View {
                 settingsView
             }
         } detail: {
-            if let selectedPost = feedPosts.first(where: { $0.id == selectedThreadId })
+            if selectedTab == .posts, let opened = sharedThread {
+                NativeThreadView(
+                    providerId: opened.provider,
+                    boardCode: opened.board,
+                    threadId: opened.thread,
+                    threadTitle: opened.title,
+                    webUrl: "",
+                    commentTheme: commentTheme
+                )
+                .id(opened.id)
+            } else if let selectedPost = feedPosts.first(where: { $0.id == selectedThreadId })
                 ?? libraryPosts.first(where: { $0.id == selectedThreadId }) {
                 NativeThreadView(
                     providerId: selectedPost.providerId,
@@ -439,24 +524,91 @@ struct NativeRootView: View {
         }
     }
 
+    @ViewBuilder
     private func postsFeedView(selectedThreadId: Binding<String?>?) -> some View {
-        NativeFeedListView(
-            boardTitle: activeBoardTitle,
-            posts: cachedVisiblePosts,
-            isFavoriteBoard: activeBoardIsFavorite,
-            commentTheme: commentTheme,
-            compactMode: $compactMode,
-            sortOrder: $sortOrder,
-            selectedPostId: selectedThreadId,
-            onTapTitle: { showJumpBar = true },
-            onRefresh: { refreshFeed() },
-            loading: feedLoading,
-            failure: feedFailure,
-            onToggleFavorite: { toggleActiveFavorite() },
-            onExecuteAction: { postId, action in
-                executePostAction(postId: postId, action: action.name)
+        if FeedHostKt.feedScreenEnabled() {
+            sharedFeed()
+        } else {
+            NativeFeedListView(
+                boardTitle: activeBoardTitle,
+                posts: cachedVisiblePosts,
+                isFavoriteBoard: activeBoardIsFavorite,
+                commentTheme: commentTheme,
+                compactMode: $compactMode,
+                sortOrder: $sortOrder,
+                selectedPostId: selectedThreadId,
+                onTapTitle: { showJumpBar = true },
+                onRefresh: { refreshFeed() },
+                loading: feedLoading,
+                failure: feedFailure,
+                onToggleFavorite: { toggleActiveFavorite() },
+                onExecuteAction: { postId, action in
+                    executePostAction(postId: postId, action: action.name)
+                }
+            )
+        }
+    }
+
+    /// The shared feed, inside the posts tab. Open, play and choose boards use the navigation already on this screen.
+    @ViewBuilder
+    private func sharedFeed() -> some View {
+        let pane =
+            SharedFeedPane(
+                host: feedHost,
+                onOpen: { provider, board, thread, title in
+                    guard let threadId = Int64(thread), threadId > 0 else { return }
+                    sharedThread = SharedOpenedThread(
+                        provider: provider,
+                        board: board,
+                        thread: threadId,
+                        title: title
+                    )
+                },
+                onPlay: { provider, board, thread, url in
+                    guard let threadId = Int64(thread), threadId > 0 else { return }
+                    sharedPlayback = SharedPlayback(
+                        provider: provider,
+                        board: board,
+                        thread: threadId,
+                        url: url
+                    )
+                },
+                onChooseBoards: { selectedTab = .boards }
+            )
+            .fullScreenCover(item: $sharedPlayback) { play in
+                if let url = URL(string: play.url) {
+                    NativeMediaViewer(
+                        items: [NativeMediaItem(id: play.url, url: url, isVideo: true, kind: "VIDEO")],
+                        providerId: play.provider,
+                        boardCode: play.board,
+                        threadId: play.thread,
+                        onDismiss: { sharedPlayback = nil }
+                    )
+                }
             }
-        )
+        if horizontalSizeClass == .compact {
+            pane.navigationDestination(
+                isPresented: Binding(
+                    get: { sharedThread != nil },
+                    set: { isPresented in
+                        if !isPresented { sharedThread = nil }
+                    }
+                )
+            ) {
+                if let opened = sharedThread {
+                    NativeThreadView(
+                        providerId: opened.provider,
+                        boardCode: opened.board,
+                        threadId: opened.thread,
+                        threadTitle: opened.title,
+                        webUrl: "",
+                        commentTheme: commentTheme
+                    )
+                }
+            }
+        } else {
+            pane
+        }
     }
 
     private func setBoardFavorite(_ board: NativeBoardItem, favorite: Bool) {
@@ -470,7 +622,29 @@ struct NativeRootView: View {
         }
     }
 
+    @ViewBuilder
     private var boardsView: some View {
+        Group {
+            if RedesignHostKt.redesignBoardsEnabled() {
+                RedesignBoardList { _, _, _ in }
+            } else {
+                legacyBoards
+            }
+        }
+        .sheet(item: $catalogBoard) { board in
+            if RedesignHostKt.redesignCatalogEnabled() {
+                RedesignCatalog(
+                    providerId: board.providerId,
+                    boardId: board.code,
+                    title: board.title,
+                    siteName: board.siteLabel,
+                    onBack: { catalogBoard = nil }
+                )
+            }
+        }
+    }
+
+    private var legacyBoards: some View {
         List {
             let favoriteBoards = boards.filter { $0.isFavorite }
             if !favoriteBoards.isEmpty {
@@ -520,7 +694,73 @@ struct NativeRootView: View {
         .navigationTitle("Boards")
     }
 
+    private struct LibraryComposeHost: UIViewControllerRepresentable {
+        let section: String
+        let onOpenThread: (String, String, KotlinLong, String) -> Void
+
+        func makeUIViewController(context: Context) -> UIViewController {
+            LibraryHostKt.makeLibraryController(
+                section: section,
+                onOpenThread: onOpenThread,
+                onOpenFile: { _ in }
+            )
+        }
+
+        func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+    }
+
+    @ViewBuilder
     private func libraryView(selectedThreadId: Binding<String?>?) -> some View {
+        if LibraryFlagsKt.libraryScreenEnabled() {
+            sharedLibrary(selectedThreadId: selectedThreadId)
+        } else {
+            legacyLibrary(selectedThreadId: selectedThreadId)
+        }
+    }
+
+    /// The shared Library screen. Shown only while the per-destination flag is on.
+    private func sharedLibrary(selectedThreadId: Binding<String?>?) -> some View {
+        LibraryComposeHost(section: librarySection.rawValue) { provider, board, thread, title in
+            let threadId = thread.int64Value
+            if let selected = selectedThreadId {
+                selected.wrappedValue = "\(provider)/\(board)/\(threadId)"
+            }
+            openedLibraryThread = NativeFeedPost(
+                id: "\(provider)/\(board)/\(threadId)",
+                providerId: provider,
+                boardCode: board,
+                threadId: threadId,
+                siteLabel: "",
+                title: title,
+                excerpt: "",
+                timeLabel: "",
+                replyCount: 0,
+                fileCount: 0,
+                thumbnailUrl: nil,
+                webUrl: nil
+            )
+        }
+        .navigationDestination(
+            isPresented: Binding(
+                get: { openedLibraryThread != nil && selectedThreadId == nil },
+                set: { if !$0 { openedLibraryThread = nil } }
+            )
+        ) {
+            if let post = openedLibraryThread {
+                NativeThreadView(
+                    providerId: post.providerId,
+                    boardCode: post.boardCode,
+                    threadId: post.threadId,
+                    threadTitle: post.title,
+                    webUrl: post.webUrl,
+                    commentTheme: commentTheme
+                )
+            }
+        }
+        .navigationTitle("Library")
+    }
+
+    private func legacyLibrary(selectedThreadId: Binding<String?>?) -> some View {
         VStack(spacing: 0) {
             Picker("Section", selection: $librarySection) {
                 ForEach(NativeLibrarySection.allCases) { section in
@@ -635,7 +875,16 @@ struct NativeRootView: View {
         }
     }
 
+    @ViewBuilder
     private func searchView(selectedThreadId: Binding<String?>?) -> some View {
+        if SearchDestinationKt.searchDestinationEnabled() {
+            SharedSearchHost(commentTheme: commentTheme)
+        } else {
+            legacySearchView(selectedThreadId: selectedThreadId)
+        }
+    }
+
+    private func legacySearchView(selectedThreadId: Binding<String?>?) -> some View {
         List(cachedSearchMatches) { post in
             if let selected = selectedThreadId {
                 Button {
@@ -677,12 +926,16 @@ struct NativeRootView: View {
         .navigationTitle("Search")
     }
 
-    private var settingsView: some View {
-        NativeSettingsView(
-            revision: gestureRevision,
-            commentTheme: commentThemeBinding,
-            compactMode: $compactMode
-        )
+    @ViewBuilder private var settingsView: some View {
+        if SettingsHostKt.settingsRedesignEnabled() {
+            SettingsComposeView()
+        } else {
+            NativeSettingsView(
+                revision: gestureRevision,
+                commentTheme: commentThemeBinding,
+                compactMode: $compactMode
+            )
+        }
     }
 
     @ViewBuilder private var keyboardShortcuts: some View {
@@ -970,8 +1223,12 @@ struct NativeRootView: View {
     @ViewBuilder
     private func nativeBoardRow(_ board: NativeBoardItem) -> some View {
         Button {
-            selectBoard(board)
-            selectedTab = .posts
+            if RedesignHostKt.redesignCatalogEnabled() {
+                catalogBoard = board
+            } else {
+                selectBoard(board)
+                selectedTab = .posts
+            }
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "number.circle.fill")
@@ -2056,6 +2313,48 @@ struct NativeLoadStatus: View {
         .padding(32)
         .frame(maxWidth: 480)
     }
+}
+
+private struct SettingsComposeView: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> UIViewController {
+        SettingsHostKt.makeSettingsController()
+    }
+
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+}
+
+/// Shared board list. Shown only when the boards flag is on.
+struct RedesignBoardList: UIViewControllerRepresentable {
+    var onOpen: (String, String, String) -> Void = { _, _, _ in }
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        RedesignHostKt.redesignBoardsController(onOpen: onOpen) ?? UIViewController()
+    }
+
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+}
+
+/// Shared catalog. Shown only when the catalog flag is on.
+struct RedesignCatalog: UIViewControllerRepresentable {
+    let providerId: String
+    let boardId: String
+    let title: String
+    let siteName: String
+    var onOpenThread: (KotlinLong, String) -> Void = { _, _ in }
+    var onBack: () -> Void = {}
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        RedesignHostKt.redesignCatalogController(
+            providerId: providerId,
+            boardId: boardId,
+            title: title,
+            siteName: siteName,
+            onOpenThread: onOpenThread,
+            onBack: onBack
+        ) ?? UIViewController()
+    }
+
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
 }
 
 private struct OptionalDynamicTypeSize: ViewModifier {

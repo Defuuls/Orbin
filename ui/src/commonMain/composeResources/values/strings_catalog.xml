@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalog_empty_title">No threads</string>
+    <string name="catalog_empty_body">This board has no threads.</string>
+    <string name="catalog_spoiler">Spoiler</string>
+    <string name="catalog_search">Search this board</string>
+    <string name="catalog_star">Star board</string>
+    <string name="catalog_unstar">Unstar board</string>
+    <string name="catalog_about">About this board</string>
+    <string name="catalog_no_match">No threads match that search.</string>
+    <string name="catalog_no_match_body">Try another word.</string>
+    <string name="catalog_sort">Sort</string>
+    <string name="catalog_sort_newest">Newest</string>
+    <string name="catalog_sort_latest">Latest</string>
+    <string name="catalog_sort_az">A–Z</string>
+    <string name="catalog_sort_oldest">Oldest</string>
+    <string name="catalog_tab_recent">Recent</string>
+    <string name="catalog_tab_replies">Most replies</string>
+    <string name="catalog_tab_media">Most media</string>
+    <string name="catalog_sort_recent_title">Recent activity</string>
+    <string name="catalog_sort_newest_title">Newest threads</string>
+    <string name="catalog_sort_sticky_footer">Sticky threads always stay at the top.</string>
+    <string name="catalog_sticky">Sticky</string>
+    <string name="catalog_closed">Closed</string>
+    <plurals name="catalog_threads">
+        <item quantity="one">%1$d thread</item>
+        <item quantity="other">%1$d threads</item>
+    </plurals>
+    <plurals name="catalog_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+</resources>

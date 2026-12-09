@@ -81,6 +81,8 @@ dependencies {
     implementation(libs.kermit)
     // Architecture layers
     implementation(project(":domain"))
+    implementation(project(":presentation"))
+    implementation(project(":ui"))
     implementation(project(":core:data"))
     implementation(project(":data"))
     implementation(project(":core:graph"))
@@ -95,8 +97,12 @@ dependencies {
     // Providers (registered via Hilt @IntoSet)
 
     // Feature modules
+    implementation(project(":presentation"))
+    implementation(project(":ui"))
     implementation(project(":ui-next"))
     implementation(project(":ui-sync"))
+    implementation(project(":ui"))
+    implementation(project(":presentation"))
     implementation(project(":feature:home"))
     implementation(project(":feature:board"))
     implementation(project(":feature:thread"))

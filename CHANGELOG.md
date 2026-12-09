@@ -17,6 +17,7 @@ All notable changes to Orbin are documented here. The format is based on
 - Links: the in-app browser is removed on Android and iOS, with its "Open links in the app" setting. Links open in the system browser (Custom Tabs on Android, honouring incognito custom tabs; the default browser on iOS), and still not at all under Strict DNS. The cookies, logins and cache the old browser kept are deleted the first time the updated app starts.
 
 ### Changed
+- CI: the Xcode 27 simulator check runs nightly on main (07:23 UTC), on demand from the Actions tab, and when a `v*` release tag is pushed.
 - Saved files: "Keep new saved files in Orbin" is now on by default on Android and iOS, so new saves stay in private app storage (encrypted on Android, behind App lock on iOS) unless you turn it off. Existing saves stay where they are, and a choice you already made is kept.
 - iOS: with App lock on, the system's web cache is emptied each time you leave the app, as Android empties its video cache.
 - iOS: cookies sites set are kept in memory only, as on Android, and any an earlier version stored on disk are deleted at launch.
@@ -487,11 +488,11 @@ All notable changes to Orbin are documented here. The format is based on
 ## [207-Actinolite] - 2026-11-14
 
 ### Added
-- Added a full-screen Midnight Electric welcome splash on first run that expands into Appearance, Privacy & content, and Board selection steps on Android and iOS.
+- Added a full-screen welcome splash on first run that expands into Appearance, Privacy & content, and Board selection steps on Android and iOS.
 - Added a full-screen update setup and migration screen with theme selection when updating to a new release.
 
 ### Changed
-- Refreshed board icon badges for 4chan and BBWChan boards using the Midnight Electric palette and updated visual test goldens.
+- Refreshed board icon badges for 4chan and BBWChan boards and updated visual test goldens.
 
 ### Testing
 - Added unit tests for the multi-step setup wizard and updated Android and iOS startup smoke tests for the new setup flow.
@@ -763,13 +764,13 @@ All notable changes to Orbin are documented here. The format is based on
 ## [192-Sea-Kale] - 2026-11-08
 
 ### Added
-- Full structural industrial redesign overhaul across Android and iOS (OPTIC-26): instrument chassis header with live telemetry and optical aperture emblem, modular machined spec-sheet feed cassettes with viewfinder reticles, flush tactile switchboard dock with mechanical detents and active LED bars, and multi-lane mechanical thread reply trace bus.
+- Full structural industrial redesign overhaul across Android and iOS: instrument chassis header with live telemetry and optical aperture emblem, modular machined spec-sheet feed cassettes with viewfinder reticles, flush tactile switchboard dock with mechanical detents and active LED bars, and multi-lane mechanical thread reply trace bus.
 
 
 ## [191-Agretti] - 2026-11-08
 
 ### Added
-- OPTIC-26 industrial design system across Android and iOS: machined physical corner radii, custom tabular numerals, critically damped zero-bounce motion, high-contrast dark/AMOLED surfaces, and optical aperture crosshair reticle.
+- Industrial design system across Android and iOS: machined physical corner radii, custom tabular numerals, critically damped zero-bounce motion, high-contrast dark/AMOLED surfaces, and optical aperture crosshair reticle.
 
 ### Fixed
 - Audio: muted video playback across Android and iOS no longer requests system audio focus or interrupts background audio; ended clips seek back to zero on replay.

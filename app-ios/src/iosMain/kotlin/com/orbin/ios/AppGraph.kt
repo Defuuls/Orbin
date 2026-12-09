@@ -130,12 +130,25 @@ internal object AppGraph {
     }
 
     val settingsStore = shared.settingsStore
+    val settings = shared.settings
     val boardPreferences = shared.boardPreferences
+    val boardRepository = shared.boards
     val bookmarks = shared.bookmarks
     val history = shared.history
+    val threads = shared.threads
+    val readerSettings = shared.settings
+    val sites = shared.providerRegistry
     val userSites = shared.userSites
     val addSite = shared.addSite
     val providerRegistry = shared.providerRegistry
+    val search = shared.search
+    val updates = shared.updates
+    val boardPreferencesRepository = shared.boardPreferencesRepository
+    val boardsRepository = shared.boards
+    val boardMembership = shared.boardPreferencesRepository
+    val bookmarksRepository = shared.bookmarks
+    val historyRepository = shared.history
+    val threadRepository = shared.threads
     val threadMemory = shared.threadMemory
     val mediaLibrary = shared.mediaLibrary
     val savedThreads = shared.savedThreads
@@ -160,6 +173,7 @@ internal object AppGraph {
         ThreadPages(shared.threadArchive, threadsDir)
     }
     val downloadDao = database.downloadDao()
+    val boards = shared.boards
 
     /**
      * The sites right now, read from the shared registry on each use so a site the reader adds or
