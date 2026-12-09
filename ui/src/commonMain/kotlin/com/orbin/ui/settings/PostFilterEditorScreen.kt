@@ -1,6 +1,7 @@
 package com.orbin.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldDecorator
@@ -27,6 +28,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -292,16 +294,24 @@ private fun FilterChoices(
                 Box(
                     Modifier
                         .sizeIn(minWidth = OrbinMetrics.TOUCH_ANDROID.dp, minHeight = OrbinMetrics.TOUCH_ANDROID.dp)
-                        .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
-                        .background(if (on) scheme.raised else scheme.ground)
-                        .selectable(selected = on, role = Role.RadioButton) { onSelect(index) }
-                        .padding(horizontal = OrbinMetrics.TIGHT.dp, vertical = OrbinMetrics.EDGE.dp),
+                        .selectable(selected = on, role = Role.RadioButton) { onSelect(index) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    BasicText(
-                        option,
-                        style = roles.label.copy(color = if (on) scheme.accentText else scheme.text),
-                    )
+                    Box(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(if (on) scheme.raised else Color.Transparent)
+                            .border(
+                                width = if (on) 1.dp else 0.dp,
+                                color = if (on) scheme.accent.mark else Color.Transparent,
+                                shape = CircleShape,
+                            ).padding(horizontal = PILL_PADDING_X.dp, vertical = PILL_PADDING_Y.dp),
+                    ) {
+                        BasicText(
+                            option,
+                            style = roles.label.copy(color = if (on) scheme.accentText else scheme.text),
+                        )
+                    }
                 }
             }
         }
@@ -323,6 +333,9 @@ private fun actionLabel(action: PostFilterAction): String =
         PostFilterAction.HIDE -> stringResource(Res.string.settings_filter_hide)
         PostFilterAction.HIGHLIGHT -> stringResource(Res.string.settings_filter_highlight)
     }
+
+private const val PILL_PADDING_X = 12
+private const val PILL_PADDING_Y = 6
 
 private fun kindIndex(kind: PostFilterKind): Int = PostFilterKind.entries.indexOf(kind)
 

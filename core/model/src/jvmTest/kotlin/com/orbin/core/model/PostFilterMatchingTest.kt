@@ -26,7 +26,7 @@ class PostFilterMatchingTest {
         )
 
     @Test
-    fun textRulesDistinguishKeywordsRegexAndInvalidRegexFallback() {
+    fun textRulesDistinguishKeywordsRegexAndInvalidRegexMatchesNothing() {
         assertTrue(post.matchesUserPostFilter(PostFilterRule(PostFilterKind.TEXT, "[literal]")))
         assertTrue(post.matchesUserPostFilter(PostFilterRule(PostFilterKind.TEXT, "hello.*garden", regex = true)))
         assertFalse(post.matchesUserPostFilter(PostFilterRule(PostFilterKind.TEXT, "hello.*garden")))

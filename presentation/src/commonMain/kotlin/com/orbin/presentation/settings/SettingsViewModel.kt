@@ -141,10 +141,6 @@ class SettingsViewModel(
         id: String,
         text: String,
     ) {
-        if (id == "postFilterRules") {
-            openPostFilters()
-            return
-        }
         val spec = SettingsCatalog.text(id) ?: return
         val snap = currentSnap() ?: return
         launch { spec.write(stores.repository, snap, text) }

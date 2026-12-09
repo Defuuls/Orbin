@@ -156,7 +156,7 @@ class PostFilterEditorTest {
             val rejected = PostFilterRule(PostFilterKind.TEXT, "(", regex = true)
             harness.settings.setPostFilterRules(listOf(kept, rejected))
             advanceUntilIdle()
-            harness.model.onIntent(SettingsIntent.EditText("postFilterRules", "rewritten"))
+            harness.model.onIntent(SettingsIntent.OpenPostFilters)
             advanceUntilIdle()
             val stored = harness.settings.state.value.postFilterRules
             assertEquals(listOf(kept, rejected), stored)
