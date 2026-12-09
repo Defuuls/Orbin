@@ -323,6 +323,7 @@ class CatalogTwoPaneTest {
 
     @Test
     fun chipsStayOnTheStartSideOfTheKindBadgeAt700() {
+        var width by mutableStateOf(WIDE_EDGE)
         var scale by mutableStateOf(1f)
         var rtl by mutableStateOf(false)
         var media by mutableStateOf(CatalogMedia.Video)
@@ -331,7 +332,7 @@ class CatalogTwoPaneTest {
                 LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
                 OrbinTheme(preference = AppearancePreference.Dark, density = DensityChoice.Compact, textScale = scale) {
-                    Box(Modifier.size(WIDE_EDGE.dp, PANE_HEIGHT.dp)) {
+                    Box(Modifier.size(width.dp, PANE_HEIGHT.dp)) {
                         CatalogContent(
                             "/wsg/",
                             ScreenState.Content(board(count = 1).copy(rows = listOf(chipRow(media)))),
@@ -341,29 +342,27 @@ class CatalogTwoPaneTest {
                 }
             }
         }
-        chipCases().forEach { (nextScale, nextRtl, nextMedia) ->
-            scale = nextScale
-            rtl = nextRtl
-            media = nextMedia
+        chipCases().forEach { case ->
+            width = case.width
+            scale = case.scale
+            rtl = case.rtl
+            media = case.media
             composeRule.waitForIdle()
-            assertChipsClear(nextScale, nextRtl, nextMedia)
+            assertChipsClear(case)
         }
     }
 
-    private fun assertChipsClear(
-        scale: Float,
-        rtl: Boolean,
-        media: CatalogMedia,
-    ) {
-        if (media == CatalogMedia.Still) {
+    private fun assertChipsClear(case: ChipCase) {
+        if (case.media == CatalogMedia.Still) {
             composeRule.onNodeWithTag(MediaTags.KIND).assertDoesNotExist()
             return
         }
         val mark = composeRule.onNodeWithTag(MediaTags.KIND, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val where = "${case.width}dp ${case.scale}x ${if (case.rtl) "rtl" else "ltr"}"
         listOf("Sticky", "Closed").forEach { label ->
             val chip = composeRule.onNodeWithText(label, useUnmergedTree = true).getUnclippedBoundsInRoot()
-            val clear = if (rtl) chip.left >= mark.right else chip.right <= mark.left
-            assertTrue(clear, "$label crosses the $media mark at ${scale}x ${if (rtl) "rtl" else "ltr"}")
+            val clear = if (case.rtl) chip.left >= mark.right else chip.right <= mark.left
+            assertTrue(clear, "$label crosses the ${case.media} mark at $where")
         }
     }
 
@@ -617,14 +616,27 @@ private const val WIDE = 840
 private const val WIDE_EDGE = 700
 private const val LARGEST_FONT = 2f
 
-private fun chipCases(): List<Triple<Float, Boolean, CatalogMedia>> =
-    listOf(1f, LARGEST_FONT).flatMap { scale ->
-        listOf(false, true).flatMap { rtl ->
-            listOf(CatalogMedia.Video, CatalogMedia.Gif, CatalogMedia.Still).map { media ->
-                Triple(scale, rtl, media)
+private data class ChipCase(
+    val width: Int,
+    val scale: Float,
+    val rtl: Boolean,
+    val media: CatalogMedia,
+)
+
+private fun chipCases(): List<ChipCase> {
+    val medias = listOf(CatalogMedia.Video, CatalogMedia.Gif, CatalogMedia.Still)
+    val at700 =
+        listOf(1f, LARGEST_FONT).flatMap { scale ->
+            listOf(false, true).flatMap { rtl ->
+                medias.map { ChipCase(WIDE_EDGE, scale, rtl, it) }
             }
         }
-    }
+    val at1024 =
+        listOf(false, true).flatMap { rtl ->
+            medias.map { ChipCase(WIDER, LARGEST_FONT, rtl, it) }
+        }
+    return at700 + at1024
+}
 
 private const val WIDER = 1024
 private const val NARROW = 640
