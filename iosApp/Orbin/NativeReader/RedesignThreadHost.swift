@@ -17,27 +17,7 @@ struct RedesignThreadHost: View {
             threadId: threadId,
             title: title,
             onOpen: { request in
-                presented = RedesignPresentedMedia(
-                    items: request.files.compactMap { file -> NativeMediaItem? in
-                        guard let parsed = URL(string: file.url) else { return nil }
-                        let kind = NativeViewerPlaybackKt.nativeViewerMediaKind(
-                            url: file.url,
-                            isVideo: file.video,
-                            isAnimated: file.animated
-                        )
-                        return NativeMediaItem(
-                            id: "\(file.postId)-\(file.url)",
-                            url: parsed,
-                            isVideo: file.video || kind == .webm || kind == .audio,
-                            kind: kind.name,
-                            isSpoiler: file.spoiler,
-                            postId: file.postId
-                        )
-                    },
-                    initialIndex: Int(request.index),
-                    fallbackPost: request.postId,
-                    fallbackUrl: request.url
-                )
+                presented = redesignPresentedMedia(request)
             },
             onClose: { dismiss() }
         )
@@ -77,7 +57,31 @@ private struct RedesignThreadController: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
 }
 
-private struct RedesignPresentedMedia: Identifiable {
+func redesignPresentedMedia(_ request: ThreadViewerRequest) -> RedesignPresentedMedia {
+    RedesignPresentedMedia(
+        items: request.files.compactMap { file -> NativeMediaItem? in
+            guard let parsed = URL(string: file.url) else { return nil }
+            let kind = NativeViewerPlaybackKt.nativeViewerMediaKind(
+                url: file.url,
+                isVideo: file.video,
+                isAnimated: file.animated
+            )
+            return NativeMediaItem(
+                id: "\(file.postId)-\(file.url)",
+                url: parsed,
+                isVideo: file.video || kind == .webm || kind == .audio,
+                kind: kind.name,
+                isSpoiler: file.spoiler,
+                postId: file.postId
+            )
+        },
+        initialIndex: Int(request.index),
+        fallbackPost: request.postId,
+        fallbackUrl: request.url
+    )
+}
+
+struct RedesignPresentedMedia: Identifiable {
     let id = UUID()
     let items: [NativeMediaItem]
     let initialIndex: Int

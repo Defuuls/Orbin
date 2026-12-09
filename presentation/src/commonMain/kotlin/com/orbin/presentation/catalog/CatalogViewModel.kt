@@ -14,6 +14,7 @@ import com.orbin.core.model.ThreadKey
 import com.orbin.domain.repository.BoardPreferencesRepository
 import com.orbin.domain.repository.BookmarkRepository
 import com.orbin.domain.repository.HistoryRepository
+import com.orbin.presentation.nav.OpenThreadStore
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.UiError
 import com.orbin.presentation.state.toUiError
@@ -43,6 +44,12 @@ class CatalogViewModel(
     private val boardUrl: () -> String? = { null },
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : ViewModel() {
+    /**
+     * The thread open in the detail pane. This route model outlives the pane composable, so the
+     * thread survives rotation and a width crossing. It is cleared when the pane closes.
+     */
+    val detailThread = OpenThreadStore()
+
     private val raw = MutableStateFlow<ScreenState<List<CatalogThread>>>(ScreenState.Loading)
     private val refreshing = MutableStateFlow(false)
     private val refreshError = MutableStateFlow<UiError?>(null)
@@ -79,6 +86,10 @@ class CatalogViewModel(
                     if (shown) load(catalogSort(sort))
                 }
         }
+    }
+
+    override fun onCleared() {
+        detailThread.close()
     }
 
     fun onIntent(intent: CatalogIntent) {

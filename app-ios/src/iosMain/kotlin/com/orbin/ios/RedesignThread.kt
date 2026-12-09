@@ -49,26 +49,38 @@ fun redesignThreadController(
     onClose: () -> Unit,
 ): UIViewController {
     val key = ThreadKey(ProviderId(provider), BoardId(board), ThreadId(thread))
-    val graph = AppGraph
-    val viewModel =
-        ThreadViewModel(
-            sites = graph.sites,
-            key = key,
-            title = title,
-            ports =
-                ThreadReaderPorts(
-                    threads = graph.threads,
-                    bookmarks = graph.bookmarks,
-                    memory = graph.threadMemory,
-                    history = graph.history,
-                    savedThreads = graph.savedThreads,
-                    settings = graph.readerSettings.settings,
-                ),
-        )
+    val viewModel = threadViewModel(key, title)
     return threadComposeController(viewModel) { effect -> deliver(effect, onOpenViewer, onClose) }
 }
 
-private fun deliver(
+/** One thread's model. The catalog pane keeps it in the route's [com.orbin.presentation.nav.OpenThreadStore]. */
+internal fun catalogThreadViewModel(
+    key: ThreadKey,
+    title: String,
+): ThreadViewModel = threadViewModel(key, title)
+
+private fun threadViewModel(
+    key: ThreadKey,
+    title: String,
+): ThreadViewModel {
+    val graph = AppGraph
+    return ThreadViewModel(
+        sites = graph.sites,
+        key = key,
+        title = title,
+        ports =
+            ThreadReaderPorts(
+                threads = graph.threads,
+                bookmarks = graph.bookmarks,
+                memory = graph.threadMemory,
+                history = graph.history,
+                savedThreads = graph.savedThreads,
+                settings = graph.readerSettings.settings,
+            ),
+    )
+}
+
+internal fun deliver(
     effect: ThreadEffect,
     onOpenViewer: (ThreadViewerRequest) -> Unit,
     onClose: () -> Unit,

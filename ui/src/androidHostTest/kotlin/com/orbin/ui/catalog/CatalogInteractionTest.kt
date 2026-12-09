@@ -1,15 +1,19 @@
 package com.orbin.ui.catalog
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -39,6 +43,7 @@ import com.orbin.presentation.catalog.CatalogMedia
 import com.orbin.presentation.catalog.CatalogRow
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.chrome.ChromeTags
+import com.orbin.ui.chrome.OrbinTwoPaneTags
 import com.orbin.ui.media.CoilMediaRenderer
 import com.orbin.ui.media.LocalCoilImageLoader
 import com.orbin.ui.media.LocalMediaRenderer
@@ -79,6 +84,23 @@ class CatalogInteractionTest {
             ).assertHeightIsAtLeast(OrbinMetrics.TOUCH_ANDROID.dp)
         composeRule.onNodeWithTag(CatalogTags.row(1)).performClick()
         assertEquals(1L, assertIs<CatalogIntent.OpenThread>(intent).threadId)
+    }
+
+    @Test
+    fun narrowWindowSendsOpenThreadAndDoesNotSelect() {
+        var intent: CatalogIntent? = null
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                Box(Modifier.size(640.dp, 800.dp)) {
+                    CatalogContent("/wsg/", ScreenState.Content(sample()), onIntent = { intent = it })
+                }
+            }
+        }
+        composeRule.onNodeWithTag(CatalogTags.row(1)).performClick()
+        assertEquals(1L, assertIs<CatalogIntent.OpenThread>(intent).threadId)
+        composeRule.onNodeWithTag(CatalogTags.row(1)).assertIsNotSelected()
+        composeRule.onNodeWithTag(CatalogTags.GRID).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbinTwoPaneTags.DIVIDER).assertDoesNotExist()
     }
 
     @Test

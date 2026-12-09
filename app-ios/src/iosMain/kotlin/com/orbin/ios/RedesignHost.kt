@@ -1,11 +1,17 @@
 package com.orbin.ios
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.SavedStateHandle
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
+import com.orbin.core.model.ThreadId
+import com.orbin.core.model.ThreadKey
 import com.orbin.presentation.boards.BoardsViewModel
 import com.orbin.presentation.boards.boardWebUrl
 import com.orbin.presentation.catalog.CatalogTarget
@@ -13,8 +19,13 @@ import com.orbin.presentation.catalog.CatalogViewModel
 import com.orbin.presentation.catalog.RegistryCatalogLoader
 import com.orbin.presentation.catalog.RepositoryCatalogPreferences
 import com.orbin.presentation.flags.ScreenFlags
+import com.orbin.presentation.nav.OpenThreadStore
+import com.orbin.presentation.state.ScreenState
+import com.orbin.presentation.thread.ThreadIntent
+import com.orbin.ui.catalog.LocalCatalogDetailClose
 import com.orbin.ui.host.boardsController
 import com.orbin.ui.host.catalogController
+import com.orbin.ui.thread.ThreadScreen
 import platform.UIKit.UIViewController
 
 fun redesignBoardsEnabled(): Boolean = ScreenFlags.BOARDS
@@ -34,6 +45,7 @@ fun redesignCatalogController(
     siteName: String,
     onOpenThread: (Long, String) -> Unit,
     onBack: () -> Unit,
+    onOpenViewer: (Long, ThreadViewerRequest) -> Unit = { _, _ -> },
 ): UIViewController? {
     if (!ScreenFlags.CATALOG) return null
     val provider = ProviderId(providerId)
@@ -61,7 +73,38 @@ fun redesignCatalogController(
         onOpenThread,
         { url -> NativeUiLinks.open(url) },
         onBack,
+        threadPane = { threadId ->
+            val rowTitle =
+                (model.state.value as? ScreenState.Content)
+                    ?.data
+                    ?.rows
+                    ?.firstOrNull { it.threadId == threadId }
+                    ?.title ?: title
+            IosCatalogThread(providerId, boardId, threadId, rowTitle, onOpenViewer, model.detailThread)
+        },
     )
+}
+
+@Composable
+private fun IosCatalogThread(
+    providerId: String,
+    boardId: String,
+    threadId: Long,
+    title: String,
+    onOpenViewer: (Long, ThreadViewerRequest) -> Unit,
+    store: OpenThreadStore,
+) {
+    val key = ThreadKey(ProviderId(providerId), BoardId(boardId), ThreadId(threadId))
+    val model = store.modelFor(key) { catalogThreadViewModel(key, title) }
+    val state by model.state.collectAsState()
+    val effect = (state as? ScreenState.Content)?.data?.effect
+    val close = LocalCatalogDetailClose.current
+    LaunchedEffect(effect) {
+        val current = effect ?: return@LaunchedEffect
+        deliver(current, onOpenViewer = { request -> onOpenViewer(threadId, request) }, onClose = close)
+        model.onIntent(ThreadIntent.ConsumeEffect)
+    }
+    ThreadScreen(state = state, onIntent = model::onIntent)
 }
 
 private val sharedCatalogImages: ImageLoader by lazy {
