@@ -50,6 +50,8 @@ import com.orbin.presentation.thread.ThreadRun
 import com.orbin.presentation.thread.ThreadStyle
 import com.orbin.ui.catalog.LocalCatalogDetailClose
 import com.orbin.ui.chrome.OrbinTwoPaneTags
+import com.orbin.ui.media.MediaTags
+import com.orbin.ui.theme.DensityChoice
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.thread.ThreadScreen
 import com.orbin.ui.thread.ThreadTags
@@ -320,6 +322,52 @@ class CatalogTwoPaneTest {
     }
 
     @Test
+    fun chipsStayOnTheStartSideOfTheKindBadgeAt700() {
+        var scale by mutableStateOf(1f)
+        var rtl by mutableStateOf(false)
+        var media by mutableStateOf(CatalogMedia.Video)
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+            ) {
+                OrbinTheme(preference = AppearancePreference.Dark, density = DensityChoice.Compact, textScale = scale) {
+                    Box(Modifier.size(WIDE_EDGE.dp, PANE_HEIGHT.dp)) {
+                        CatalogContent(
+                            "/wsg/",
+                            ScreenState.Content(board(count = 1).copy(rows = listOf(chipRow(media)))),
+                            onIntent = {},
+                        )
+                    }
+                }
+            }
+        }
+        chipCases().forEach { (nextScale, nextRtl, nextMedia) ->
+            scale = nextScale
+            rtl = nextRtl
+            media = nextMedia
+            composeRule.waitForIdle()
+            assertChipsClear(nextScale, nextRtl, nextMedia)
+        }
+    }
+
+    private fun assertChipsClear(
+        scale: Float,
+        rtl: Boolean,
+        media: CatalogMedia,
+    ) {
+        if (media == CatalogMedia.Still) {
+            composeRule.onNodeWithTag(MediaTags.KIND).assertDoesNotExist()
+            return
+        }
+        val mark = composeRule.onNodeWithTag(MediaTags.KIND, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        listOf("Sticky", "Closed").forEach { label ->
+            val chip = composeRule.onNodeWithText(label, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val clear = if (rtl) chip.left >= mark.right else chip.right <= mark.left
+            assertTrue(clear, "$label crosses the $media mark at ${scale}x ${if (rtl) "rtl" else "ltr"}")
+        }
+    }
+
+    @Test
     fun selectionMarkIsVioletAndTheDividerIsNot() {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {
@@ -535,6 +583,13 @@ private fun hebrewBoard() =
             ),
     )
 
+private fun chipRow(media: CatalogMedia) =
+    threadRow(id = 1, title = "Chips", video = media == CatalogMedia.Video, closed = true).copy(
+        media = media,
+        sticky = true,
+        durationLabel = if (media == CatalogMedia.Video) "0:24" else null,
+    )
+
 private fun threadRow(
     id: Long,
     title: String,
@@ -559,6 +614,18 @@ private fun threadRow(
 )
 
 private const val WIDE = 840
+private const val WIDE_EDGE = 700
+private const val LARGEST_FONT = 2f
+
+private fun chipCases(): List<Triple<Float, Boolean, CatalogMedia>> =
+    listOf(1f, LARGEST_FONT).flatMap { scale ->
+        listOf(false, true).flatMap { rtl ->
+            listOf(CatalogMedia.Video, CatalogMedia.Gif, CatalogMedia.Still).map { media ->
+                Triple(scale, rtl, media)
+            }
+        }
+    }
+
 private const val WIDER = 1024
 private const val NARROW = 640
 private const val PANE_HEIGHT = 800

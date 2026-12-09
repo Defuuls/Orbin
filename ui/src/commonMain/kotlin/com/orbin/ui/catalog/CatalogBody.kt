@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.catalog.CatalogIntent
@@ -60,6 +62,7 @@ import com.orbin.ui.chrome.OrbinBadge
 import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaKind
+import com.orbin.ui.media.MediaKindBadge
 import com.orbin.ui.media.MediaVisual
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.catalog_closed
@@ -241,7 +244,7 @@ private fun CatalogCell(
             } else {
                 Box(Modifier.fillMaxSize().background(scheme.placeholder))
             }
-            StatusBadges(row, Modifier.align(Alignment.TopStart).padding(metrics.badgeInset.dp))
+            StatusBadges(row, Modifier.align(Alignment.TopStart))
             MediaBadge(row, Modifier.align(Alignment.BottomEnd).padding(metrics.badgeInset.dp))
         }
         CatalogTitle(row.title.isolateEmbeds(), query, roles.title.copy(color = scheme.text).userText())
@@ -432,15 +435,41 @@ private fun StatusBadges(
     row: CatalogRow,
     modifier: Modifier = Modifier,
 ) {
-    FlowRow(
-        modifier,
-        horizontalArrangement = Arrangement.spacedBy(CatalogMetrics.badgeInset.dp),
-        verticalArrangement = Arrangement.spacedBy(CatalogMetrics.badgeInset.dp),
-    ) {
-        if (row.sticky) OrbinBadge(stringResource(Res.string.catalog_sticky))
-        if (row.closed) OrbinBadge(stringResource(Res.string.catalog_closed))
+    val kind = row.kindBadge()
+    SubcomposeLayout(modifier) { constraints ->
+        val badgeWidth =
+            if (kind == null) {
+                0
+            } else {
+                subcompose("kind") { MediaKindBadge(kind) }
+                    .firstOrNull()
+                    ?.measure(Constraints())
+                    ?.width ?: 0
+            }
+        val gap = if (badgeWidth > 0) CatalogMetrics.badgeInset.dp.roundToPx() else 0
+        val room = (constraints.maxWidth - badgeWidth - gap).coerceAtLeast(0)
+        val chips =
+            subcompose("chips") {
+                FlowRow(
+                    Modifier.padding(CatalogMetrics.badgeInset.dp),
+                    horizontalArrangement = Arrangement.spacedBy(CatalogMetrics.badgeInset.dp),
+                    verticalArrangement = Arrangement.spacedBy(CatalogMetrics.badgeInset.dp),
+                ) {
+                    if (row.sticky) OrbinBadge(stringResource(Res.string.catalog_sticky))
+                    if (row.closed) OrbinBadge(stringResource(Res.string.catalog_closed))
+                }
+            }.first().measure(constraints.copy(minWidth = 0, maxWidth = room))
+        layout(chips.width, chips.height) { chips.place(0, 0) }
     }
 }
+
+/** The end mark [MediaKindBadge] draws, or null when the thumbnail has none. */
+private fun CatalogRow.kindBadge(): MediaKind? =
+    when (media) {
+        CatalogMedia.Video -> MediaKind.Video
+        CatalogMedia.Gif -> MediaKind.Gif
+        CatalogMedia.Still, CatalogMedia.None -> null
+    }
 
 @Composable
 private fun MediaBadge(

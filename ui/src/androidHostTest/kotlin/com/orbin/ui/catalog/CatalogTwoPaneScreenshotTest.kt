@@ -78,13 +78,13 @@ class CatalogTwoPaneScreenshotTest {
 
     @Test fun single640() = capture("single_640", AppearancePreference.Dark, 1f, width = 640, open = false)
 
-    @Test fun dark600() = capture("dark_600", AppearancePreference.Dark, 1f, width = 600, open = false)
+    @Test fun dark600() = capture("dark_600", AppearancePreference.Dark, 1f, width = 600, open = false, chips = true)
 
-    @Test fun light600() = capture("light_600", AppearancePreference.Light, 1f, width = 600, open = false)
+    @Test fun light600() = capture("light_600", AppearancePreference.Light, 1f, width = 600, open = false, chips = true)
 
-    @Test fun dark700() = capture("dark_700", AppearancePreference.Dark, 1f, width = 700)
+    @Test fun dark700() = capture("dark_700", AppearancePreference.Dark, 1f, width = 700, chips = true)
 
-    @Test fun light700() = capture("light_700", AppearancePreference.Light, 1f, width = 700)
+    @Test fun light700() = capture("light_700", AppearancePreference.Light, 1f, width = 700, chips = true)
 
     @Test fun listDark840() = capture("dark_840", AppearancePreference.Dark, 1f, width = 840, list = true)
 
@@ -124,10 +124,16 @@ class CatalogTwoPaneScreenshotTest {
         rtl: Boolean = false,
         open: Boolean = true,
         list: Boolean = false,
+        chips: Boolean = false,
     ) {
         val direction = if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
         val base = if (rtl) rtlFixture() else fixture()
-        val data = if (list) base.copy(mode = CatalogMode.LIST) else base
+        val data =
+            when {
+                list -> base.copy(mode = CatalogMode.LIST)
+                chips -> base.copy(rows = base.rows.withKindChips())
+                else -> base
+            }
         val selected =
             if (list) {
                 MIDDLE_ROW
@@ -265,6 +271,16 @@ private fun rtlFixture() =
                 row(4, "Closed example thread", closed = true, files = 1, replies = 4),
             ),
     )
+
+/** A video row and a GIF row, each with Closed and another chip. Other rows stay as they are. */
+private fun List<CatalogRow>.withKindChips(): List<CatalogRow> =
+    map { row ->
+        when (row.threadId) {
+            2L -> row.copy(sticky = true, closed = true, media = CatalogMedia.Video, durationLabel = "0:24")
+            3L -> row.copy(sticky = true, closed = true, media = CatalogMedia.Gif, durationLabel = null)
+            else -> row
+        }
+    }
 
 private fun row(
     id: Long,
