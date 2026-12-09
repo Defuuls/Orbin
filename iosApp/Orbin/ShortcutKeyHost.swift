@@ -4,11 +4,11 @@ import UIKit
 /// Lists the shared shortcuts while Command is held, and runs the same handler as Compose.
 final class ShortcutKeyHost: UIViewController {
     private let content: UIViewController
-    private let slot: ShortcutSlot
+    private let commands: IosShortcutCommands
 
-    init(content: UIViewController, slot: ShortcutSlot) {
+    init(content: UIViewController, commands: IosShortcutCommands) {
         self.content = content
-        self.slot = slot
+        self.commands = commands
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -27,7 +27,7 @@ final class ShortcutKeyHost: UIViewController {
     }
 
     override var keyCommands: [UIKeyCommand]? {
-        guard let titles = slot.titles else { return [] }
+        guard let titles = commands.titles() else { return [] }
         return [
             command(titles.next, input: "j", flags: [], action: #selector(goNext)),
             command(titles.previous, input: "k", flags: [], action: #selector(goPrevious)),
@@ -43,11 +43,10 @@ final class ShortcutKeyHost: UIViewController {
     @objc private func focusSearch() { fire(.focusSearch) }
     @objc private func goBack() { fire(.escape) }
 
-    private func fire(_ shortcut: Shortcut) {
+    private func fire(_ kind: IosShortcut) {
         // j, k, and Escape wait while a text field is focused. The check is before dispatch.
-        guard slot.accepts(shortcut: shortcut) else { return }
-        let now = Int64(Date().timeIntervalSince1970 * 1000)
-        slot.dispatch(shortcut: shortcut, now: now, release: false)
+        guard commands.accepts(kind: kind) else { return }
+        commands.perform(kind: kind)
     }
 
     private func command(
@@ -63,8 +62,8 @@ final class ShortcutKeyHost: UIViewController {
 }
 
 /// Installed once, before any shared screen is created.
-final class ShortcutCommandInstaller: NSObject, ShortcutCommandHost {
-    func wrap(content: UIViewController, slot: ShortcutSlot) -> UIViewController {
-        ShortcutKeyHost(content: content, slot: slot)
+final class ShortcutCommandInstaller: NSObject, IosShortcutCommandHost {
+    func wrap(content: UIViewController, commands: IosShortcutCommands) -> UIViewController {
+        ShortcutKeyHost(content: content, commands: commands)
     }
 }

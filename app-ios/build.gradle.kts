@@ -21,9 +21,6 @@ kotlin {
         target.binaries.framework {
             baseName = "OrbinKit"
             isStatic = true
-            // Swift sees these types only when the framework exports the modules that declare them.
-            export(project(":ui"))
-            export(project(":presentation"))
         }
     }
 
@@ -49,8 +46,8 @@ kotlin {
             implementation(libs.kotlinx.immutable)
         }
         iosMain.dependencies {
-            api(project(":presentation"))
-            api(project(":ui"))
+            implementation(project(":presentation"))
+            implementation(project(":ui"))
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)
             implementation(libs.ktor.client.darwin)

@@ -15,7 +15,7 @@ final class OrbinAppDelegate: UIResponder, UIApplicationDelegate {
         installEncryptedDns()
         OrbinCloudSync.shared.install()
         OrbinMediaConverter.shared.install()
-        ShortcutInstallKt.installShortcutCommandHost(host: ShortcutCommandInstaller())
+        ShortcutInstallKt.installIosShortcutCommandHost(host: ShortcutCommandInstaller())
     }
 
     func application(

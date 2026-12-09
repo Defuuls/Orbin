@@ -88,8 +88,8 @@ data class ShortcutTitles(
 )
 
 /**
- * What one shortcut asks the screen to do. A protocol, not a function type, so the iOS
- * framework can export [ShortcutSlot].
+ * What one shortcut asks the screen to do. A protocol, not a function type, so a class that
+ * holds one can still be compiled for iOS.
  */
 fun interface ShortcutHandler {
     fun onShortcut(shortcut: Shortcut)
