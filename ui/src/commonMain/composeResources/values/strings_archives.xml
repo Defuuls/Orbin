@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_title">Archived copy</string>
+    <string name="archive_offer_title">This thread was deleted</string>
+    <string name="archive_offer_body">%1$s may have a copy.</string>
+    <string name="archive_offer_action">Look up the archived copy</string>
+    <string name="archive_loading">Looking up the archived copy</string>
+    <string name="archive_from">Archived copy from %1$s</string>
+    <string name="archive_anonymous">Anonymous</string>
+    <string name="archive_untitled">Archived thread</string>
+    <string name="archive_retry">Try again</string>
+    <string name="archive_error_offline">You are offline. The archive was not contacted.</string>
+    <string name="archive_error_timeout">The archive took too long to answer.</string>
+    <string name="archive_error_not_found">No archived copy was found.</string>
+    <string name="archive_error_rate_limited">The archive asked for a wait before another request.</string>
+    <string name="archive_error_rate_limited_wait">The archive asked for a wait of %1$s seconds before another request.</string>
+    <string name="archive_error_server">The archive could not return the thread.</string>
+    <string name="archive_error_server_code">The archive could not return the thread. Status %1$s.</string>
+    <string name="archive_error_parse">The archive response could not be read.</string>
+    <string name="archive_error_unknown">The archived copy could not be loaded.</string>
+</resources>

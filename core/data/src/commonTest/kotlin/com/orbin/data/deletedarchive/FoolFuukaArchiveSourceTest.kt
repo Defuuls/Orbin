@@ -25,6 +25,23 @@ import kotlin.test.assertTrue
 
 class FoolFuukaArchiveSourceTest {
     @Test
+    fun retryAfterZeroWaitsTheDefaultInsteadOfRetryingImmediately() =
+        runTest {
+            val clock = FakeClock(1_000_000L)
+            var calls = 0
+            val source = source(clock, header = "0") { calls += 1 }
+            source.thread("adv", 1L)
+            source.thread("adv", 1L)
+            assertEquals(1, calls)
+            clock.advance(DEFAULT_RETRY_MILLIS - 1)
+            source.thread("adv", 1L)
+            assertEquals(1, calls)
+            clock.advance(1L)
+            source.thread("adv", 1L)
+            assertEquals(2, calls)
+        }
+
+    @Test
     fun retryAfterSecondsBlocksThatArchiveUntilTheDeadline() =
         runTest {
             val clock = FakeClock(1_000_000L)

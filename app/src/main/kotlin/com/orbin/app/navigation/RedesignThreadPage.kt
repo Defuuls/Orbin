@@ -25,7 +25,7 @@ import com.orbin.presentation.thread.ThreadIntent
 import com.orbin.presentation.thread.ThreadViewModel
 import com.orbin.ui.catalog.LocalCatalogDetailClose
 import com.orbin.ui.theme.OrbinTheme
-import com.orbin.ui.thread.ThreadScreen
+import com.orbin.ui.thread.ThreadWithArchive
 
 /**
  * Shows the shared Thread screen when its flag is on, and the previous screen otherwise.
@@ -74,7 +74,7 @@ internal fun CatalogOpenedThread(
     val key = ThreadKey(ProviderId(provider), BoardId(board), ThreadId(thread))
     val model =
         store.modelFor(key) {
-            ThreadViewModel(bindings.sites, key, title, bindings.ports)
+            ThreadViewModel(bindings.sites, key, title, bindings.ports, archives = bindings.archives)
         }
     val state by model.state.collectAsStateWithLifecycle()
     val effect = (state as? ScreenState.Content)?.data?.effect
@@ -91,7 +91,7 @@ internal fun CatalogOpenedThread(
         }
         model.onIntent(ThreadIntent.ConsumeEffect)
     }
-    ThreadScreen(state = state, onIntent = model::onIntent)
+    ThreadWithArchive(model, onClose = close)
 }
 
 @Composable
@@ -107,7 +107,7 @@ private fun RedesignThreadPage(
     val key = ThreadKey(ProviderId(provider), BoardId(board), ThreadId(thread))
     val model =
         viewModel(key = "$provider/$board/$thread") {
-            ThreadViewModel(bindings.sites, key, title, bindings.ports)
+            ThreadViewModel(bindings.sites, key, title, bindings.ports, archives = bindings.archives)
         }
     val state by model.state.collectAsStateWithLifecycle()
     val effect = (state as? ScreenState.Content)?.data?.effect
@@ -126,7 +126,7 @@ private fun RedesignThreadPage(
     }
     BackHandler { model.onIntent(ThreadIntent.Close) }
     OrbinTheme {
-        ThreadScreen(state = state, onIntent = model::onIntent)
+        ThreadWithArchive(model, onClose = onBack)
     }
 }
 

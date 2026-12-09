@@ -10,6 +10,7 @@ import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.SavedThreadRepository
 import com.orbin.domain.repository.ThreadMemoryRepository
 import com.orbin.domain.repository.ThreadRepository
+import com.orbin.presentation.archive.ArchiveAccess
 import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.state.UiError
 import com.orbin.provider.api.ProviderRegistry
@@ -30,6 +31,7 @@ class ThreadReaderPorts(
 class ThreadHostBindings(
     val sites: ProviderRegistry,
     val ports: ThreadReaderPorts,
+    val archives: ArchiveAccess? = null,
 )
 
 /** One loaded thread, already projected for the screen. */

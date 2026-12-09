@@ -9,8 +9,13 @@ import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.cancel
 import io.ktor.utils.io.readBuffer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.io.readByteArray
+import kotlin.coroutines.coroutineContext
 
 /** One archive HTTP call. No cookies are carried in or out. */
 fun interface ArchiveTransport {
@@ -65,11 +70,21 @@ class KtorArchiveTransport(
                 header(HttpHeaders.CacheControl, "no-store")
             }.execute { response -> response.toArchiveResult() }
 
+    @Suppress("TooGenericExceptionCaught")
     private suspend fun HttpResponse.toArchiveResult(): ArchiveHttpResult {
         val retryAfter = headers[HttpHeaders.RetryAfter]
         val cfMitigated = headers[CF_MITIGATED]
         val channel = bodyAsChannel()
-        val bytes = channel.readBuffer((MAX_ARCHIVE_THREAD_BYTES + 1).toLong()).readByteArray()
+        val bytes =
+            try {
+                readArchiveBytes(channel)
+            } catch (e: CancellationException) {
+                channel.cancel(e)
+                throw e
+            } catch (e: Exception) {
+                channel.cancel(null)
+                throw ArchiveBodyInterrupted(e)
+            }
         val tooLarge = bytes.size > MAX_ARCHIVE_THREAD_BYTES
         if (tooLarge) channel.cancel(null)
         val kept =
@@ -87,6 +102,33 @@ class KtorArchiveTransport(
         )
     }
 }
+
+/**
+ * Reads the body, or throws when the stream fails after the headers.
+ * A partial buffer is not returned: the caller must not parse or store it.
+ */
+private suspend fun readArchiveBytes(channel: ByteReadChannel): ByteArray {
+    val bytes = readOrInterrupt(channel)
+    val cause = channel.closedCause
+    if (cause != null) throw bodyFailure(cause)
+    return bytes
+}
+
+private suspend fun readOrInterrupt(channel: ByteReadChannel): ByteArray =
+    try {
+        channel.readBuffer((MAX_ARCHIVE_THREAD_BYTES + 1).toLong()).readByteArray()
+    } catch (e: CancellationException) {
+        val callerCancelled = coroutineContext[Job]?.isActive == false
+        throw if (callerCancelled) e else bodyFailure(channel.closedCause ?: e)
+    }
+
+private fun bodyFailure(cause: Throwable): Exception =
+    if (cause is ArchiveBodyInterrupted) cause else ArchiveBodyInterrupted(cause)
+
+/** The body ended after the headers, before a complete document was read. */
+internal class ArchiveBodyInterrupted(
+    cause: Throwable,
+) : Exception("The archive response stopped.", cause)
 
 /** A FoolFuuka thread is one JSON document, not a media file. Four mebibytes is past any real one. */
 const val MAX_ARCHIVE_THREAD_BYTES: Int = 4 * 1024 * 1024

@@ -7,6 +7,7 @@ All notable changes to Orbin are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- Deleted threads: the new thread screen can offer an archived copy from 4plebs after the live thread is gone. The lookup runs when the reader asks. The screen shows the copy, or a fixed sentence for each failure. The archive stays off, so the request is not sent until an archive is turned on.
 - Post filters: the editor keeps a pattern that is too long, that repeats a group which already repeats or contains a choice, or that is not a valid regular expression. Matching skips that pattern, and the editor shows the reason under the field.
 - Sheets on the new screens fill the window on iPad, Android, and desktop when the window is at least 700 points wide and 600 points tall, including every iPad orientation and Split View, Slide Over, and Stage Manager. A smaller window keeps the phone sheet. Two panes use the same rule.
 - Keyboard: on Feed and Thread, j and k move the selection and scroll that row into view. Escape closes an open detail before going back, and Command or Ctrl+R refreshes. Command or Ctrl+L focuses the search field. The violet focus ring shows only after a key and does not move the row; a pointer or a touch clears it. Holding Command on iPad lists the shortcuts. Opening the selected row in a second pane has not shipped.
@@ -16,6 +17,10 @@ All notable changes to Orbin are documented here. The format is based on
 - Sites: Settings > Your sites on Android and iOS adds an image board by its address. Orbin looks at the site to tell vichan from LynxChan, asks you to pick when it can't tell, and refuses addresses it won't contact (anything but HTTPS, IP addresses, local and private names, `.onion`) and sites already built in. The list stays on the device and is not backed up.
 - Sites: removing a site keeps its bookmarks and history, and the page offers to add it again.
 - Sites: the feed, home, search, board picker and Settings follow the site list as it changes, and load several sites at once, at most four at a time, each with its own time limit, retrying only the ones that failed.
+
+### Fixed
+- Deleted threads: a `Retry-After` of 0 seconds, or any value that parses as 0, waits 60 seconds. A negative, empty, or non-numeric value also waits 60 seconds, and a longer wait stays capped at 24 hours.
+- Deleted threads: a response that stops while the body is still being read is reported as offline. No partial thread is kept.
 
 ### Removed
 - iOS: the "Save search history" setting, which did nothing because iOS keeps no recent searches.

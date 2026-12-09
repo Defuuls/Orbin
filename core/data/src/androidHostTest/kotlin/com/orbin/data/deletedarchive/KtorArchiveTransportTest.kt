@@ -1,13 +1,19 @@
 package com.orbin.data.deletedarchive
 
 import com.google.common.truth.Truth.assertThat
+import com.orbin.core.common.result.DataError
+import com.orbin.core.common.result.OrbinResult
+import com.orbin.domain.archive.ArchivedThread
 import com.orbin.network.NetworkConfig
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import org.junit.Test
 
 class KtorArchiveTransportTest {
@@ -60,4 +66,63 @@ class KtorArchiveTransportTest {
                 assertThat(result.body).contains("Just a moment")
             }
         }
+
+    @Test
+    fun anInterruptedBodyIsOfflineAndLeavesNothingBehind() =
+        runTest {
+            val marker = "PARTIAL_THREAD_MARKER"
+            val cache = linkedMapOf<String, ByteArray>()
+            val persisted = mutableListOf<ArchivedThread>()
+            val engine =
+                MockEngine {
+                    val channel = ByteChannel()
+                    channel.writeFully("""{"100":{"op":{"title":"$marker"""".encodeToByteArray())
+                    channel.cancel(IOException("connection reset"))
+                    respond(
+                        content = channel,
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            archiveHttpClient(engine).use { client ->
+                val source =
+                    FoolFuukaArchiveSource(
+                        fourplebs(),
+                        KtorArchiveTransport(client),
+                        enabled = true,
+                    )
+                val first = source.thread("adv", 1L)
+                rememberIfEmitted(first, cache, persisted)
+                val failure = first as OrbinResult.Failure
+                assertThat(failure.error).isInstanceOf(DataError.Offline::class.java)
+                assertThat(failure.error.message).doesNotContain(marker)
+                assertThat(failure.error.cause?.message ?: "").doesNotContain(marker)
+                assertThat(cache).isEmpty()
+                assertThat(persisted).isEmpty()
+                assertThat(engine.requestHistory).hasSize(1)
+                assertThat(engine.requestHistory.first().headers[HttpHeaders.CacheControl]).isEqualTo("no-store")
+
+                val second = source.thread("adv", 1L)
+                rememberIfEmitted(second, cache, persisted)
+                assertThat(second).isInstanceOf(OrbinResult.Failure::class.java)
+                assertThat((second as OrbinResult.Failure).error).isNotInstanceOf(DataError.RateLimited::class.java)
+                assertThat(engine.requestHistory).hasSize(2)
+                assertThat(cache).isEmpty()
+                assertThat(persisted).isEmpty()
+            }
+        }
+}
+
+private fun rememberIfEmitted(
+    result: OrbinResult<ArchivedThread>,
+    cache: MutableMap<String, ByteArray>,
+    persisted: MutableList<ArchivedThread>,
+) {
+    if (result is OrbinResult.Success) {
+        cache[result.data.host] =
+            result.data.thread.subject
+                .orEmpty()
+                .encodeToByteArray()
+        persisted += result.data
+    }
 }

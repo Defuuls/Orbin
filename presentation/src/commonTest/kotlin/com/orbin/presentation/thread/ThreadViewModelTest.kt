@@ -480,6 +480,7 @@ internal fun model(
     history: HistoryRepository = FakeHistory(),
     saved: SavedThreadRepository = FakeSaved(),
     settings: MutableStateFlow<AppSettings> = MutableStateFlow(AppSettings.Default),
+    archives: com.orbin.presentation.archive.ArchiveAccess? = null,
 ) = ThreadViewModel(
     sites = FakeSiteRegistry(emptyList()),
     key = threadFixtureKey,
@@ -494,6 +495,7 @@ internal fun model(
             settings = settings,
         ),
     clock = { 5_000L },
+    archives = archives,
 )
 
 internal fun memoryStore(): ThreadMemoryRepository =

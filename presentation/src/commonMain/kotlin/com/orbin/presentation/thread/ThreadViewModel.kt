@@ -7,8 +7,12 @@ import com.orbin.core.model.HistoryEntry
 import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.ThreadMemory
+import com.orbin.domain.archive.offersDeletedThreadArchive
 import com.orbin.domain.filter.ContentPolicy
 import com.orbin.presentation.ScreenViewModel
+import com.orbin.presentation.archive.ArchiveAccess
+import com.orbin.presentation.archive.ArchiveOffer
+import com.orbin.presentation.archive.ArchiveViewModel
 import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.UiError
@@ -31,13 +35,24 @@ class ThreadViewModel(
     title: String,
     private val ports: ThreadReaderPorts,
     private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val archives: ArchiveAccess? = null,
 ) : ScreenViewModel<ThreadContent, ThreadIntent>(sites) {
     private val states = MutableStateFlow<ScreenState<ThreadContent>>(ScreenState.Loading)
+    private val offers = MutableStateFlow<ArchiveOffer?>(null)
     private var hold = ThreadHold(key = key, requestedTitle = title, memory = ThreadMemory(key))
     private var loadJob: Job? = null
     private var historyWritten = false
 
     override val state: StateFlow<ScreenState<ThreadContent>> = states.asStateFlow()
+
+    /** Set when this thread is gone and an archive may be asked. Null until then, and after a load. */
+    val archiveOffer: StateFlow<ArchiveOffer?> = offers.asStateFlow()
+
+    /** The archive screen for [offer]. Lookup runs only after that screen's own intent. */
+    fun archiveSession(offer: ArchiveOffer): ArchiveViewModel {
+        val access = checkNotNull(archives) { "Archive lookup is not wired" }
+        return ArchiveViewModel(offer.board, offer.number, access.hostName, access.lookup)
+    }
 
     init {
         viewModelScope.launch {
@@ -95,6 +110,7 @@ class ThreadViewModel(
         val visible = ContentPolicy.visibleThread(thread)
         if (visible == null) {
             hold = hold.copy(thread = null, loading = false, fromSaved = false, failed = blocked())
+            offers.value = null
             publish()
             return
         }
@@ -110,6 +126,7 @@ class ThreadViewModel(
                 failed = null,
                 webUrl = ports.threads.threadWebUrl(key),
             )
+        offers.value = null
         restoreAnchor()
         publish()
         val stored = ports.memory.get(key)
@@ -124,6 +141,7 @@ class ThreadViewModel(
     private suspend fun acceptFailure(error: DataError) {
         if (hold.thread != null) {
             hold = hold.copy(loading = false, refreshError = error.toUiError())
+            offers.value = null
             publish()
             return
         }
@@ -132,8 +150,15 @@ class ThreadViewModel(
             accept(saved, fromSaved = true)
         } else {
             hold = hold.copy(loading = false, failed = error.toUiError())
+            offers.value = offerFor(error)
             publish()
         }
+    }
+
+    private fun offerFor(error: DataError): ArchiveOffer? {
+        val access = archives ?: return null
+        if (!error.offersDeletedThreadArchive()) return null
+        return ArchiveOffer(key.board.value, key.thread.value, access.hostName)
     }
 
     private suspend fun recordHistory(thread: Thread) {
