@@ -1,8 +1,8 @@
 # Redesign plan: one GUI on Android, iPhone and iPad
 
 Status: approved plan; Phase 0 done, Phases 1 to 4 handed over (see
-[redesign-handoff.md](redesign-handoff.md)). Supersedes the per-platform parity plan in
-[redesign-status.md](redesign-status.md) (Sync-style Android, Apollo-style SwiftUI iOS).
+[redesign-handoff.md](redesign-handoff.md)). Supersedes the per-platform parity plan
+(Sync-style Android, Apollo-style SwiftUI iOS).
 
 ## Goal
 
@@ -19,10 +19,11 @@ Reviewed section by section (architecture, code, tests, performance) and approve
 
 | # | Decision |
 |---|---|
-| A1 | One shared `:presentation` module: a KMP `ViewModel` per screen (`androidx.lifecycle` 2.11, already a dependency) exposing `StateFlow<ScreenState>` and intents. Replaces the 16 Hilt ViewModels in `feature/*` and the iOS presenters in `app-ios` (`NativeReaderController`, `NativeReaderPresentation`, `NativeSettings`…). |
+| A1 | One shared `:presentation` module: a KMP `ViewModel` per screen (`androidx.lifecycle` 2.11, already a dependency) exposing `StateFlow<ScreenState>` and intents. Replaces the 17 Hilt ViewModels in `feature/*` and 3 more in `:app` (`MainViewModel`, `ThreadCollectionsViewModel`, `LibraryBindings`), and the iOS presenters in `app-ios` (`NativeReaderController`, `NativeReaderPresentation`, `NativeSettings`…). |
 | A2 | A new `:ui` Compose Multiplatform module with a new design system and every screen. Both apps switch screen by screen behind a build flag; `ui-next`, `ui-sync` and the SwiftUI reader are deleted at the end. |
-| A3 | `SharedGraph` (manual DI, already exists) is the only composition root on both apps. Hilt goes; Android platform services (WorkManager, notifications) get small factories. Navigation is a small in-house typed navigator in common code (back stack, deep links, iPad and foldable split panes). No navigation library. |
+| A3 | `SharedGraph` is the only composition root on both apps. It still uses kotlin-inject; A5 moves it to manual DI. Hilt goes; Android platform services (WorkManager, notifications) get small factories. Navigation is a small in-house typed navigator in common code (back stack, deep links, iPad and foldable split panes). No navigation library. |
 | A4 | A `:platform` module with narrow `expect`/`actual` interfaces for the native islands: video (ExoPlayer; AVPlayer and the WebM page), share/Photos, App lock and privacy cover, haptics, notifications. Embedded with `AndroidView`/`UIKitView`. Reuses `NativeUiBridge`, `media` and `SystemMediaPolicy`; the `native-networking` validation keeps covering every Swift and Kotlin entry point. |
+| A5 | kotlin-inject stays banned. `SharedGraph` (`core/graph/src/commonMain/kotlin/com/orbin/graph/SharedGraph.kt`: one `@Component`, one `@Scope`, 26 `@Provides`, and a KSP run per target) moves to manual DI in a Phase 4 prep PR. `createSharedGraph` keeps its signature. That PR removes the KSP plugin from `:core:graph` and the `kotlinInject`, `kotlin-inject-runtime`, and `kotlin-inject-compiler` entries from `gradle/libs.versions.toml`. |
 | C1 | One declarative settings schema in `:presentation` (id, label resource, kind, getter/setter on `SettingsRepository`, section, platform availability) rendered by one Settings screen. Replaces `NextSettingsRegistry`, `AndroidReaderSettingsRows`, `PlaybackSettingsRows`, `ReaderSettings` and the Swift settings sections. |
 | C2 | Structure rules for `:ui` and `:presentation`, enforced by detekt from the first commit: a screen is a stateless `Content(state, onIntent)` plus small components; state lives only in the ViewModel; files stay at or under about 400 lines (`LargeClass`, `LongMethod`, `LongParameterList`). |
 | C3 | One state model: `ScreenState<T>` = `Loading`, `Content(data, refreshing, partialFailures)`, `Empty(reason)` or `Failed(UiError)`. One `UiError` maps `DataError` and `BrowserFailureCause` to user copy in resources, including the encrypted-DNS hint. Shared `LoadingState`, `EmptyState` and `ErrorState(retry)` components. No screen is ever blank without a reason. |
@@ -116,7 +117,7 @@ a row is open.
   swipe left to hide; long-press menu led by the swipe actions; long-press to peek media; hide
   the bars on scroll; tap the tab to scroll to top; back opens the drawer (option); dim screen;
   tap anywhere on a video thumbnail to play it.
-- New: the immersive card scroll (above).
+- [ ] New: the immersive card scroll. The rows are under Phase 2 step 4, and every one is open.
 - Backlog: muted autoplay in cards (Always, Wi-Fi only, Never); mark read on scroll; sticky, closed
   and archived icons; board icons on rows; share a post as an image.
 
@@ -165,13 +166,22 @@ rail from the design spec (one colour at every level), not the old depth colours
 Turning `ScreenFlags.THREAD` on still needs: inline video, the Files layout, live refresh, `onOpenMediaFiltered`, `mediaScrollIndex`, `initialPostId`, and `threadTabsBar`. The flag stays off until those exist.
 
 ### Media viewer
-- Today: pager through every file of a thread; images with zoom; video and WebM (system player or
-  staged local copy under Strict DNS; WebM page or converted MP4); mute and unmute that keeps
-  playing; loop; playback speed and hold for 2x; scrubbing; save (private saves, ask before
-  Photos, the Downloads list); share the file; covers with reveal; retry with backoff; close
-  button always visible; swipe to dismiss.
-- Backlog: swipe-up details panel; tinted background; one-finger zoom; zoomable video; preload
-  choices for thumbnails, images and clips; smart rotation lock; save WebM or GIF as MP4 or GIF.
+
+The shared viewer is unbuilt. `ScreenFlags.MEDIA_VIEWER` is `const false`. The old viewer still
+ships this behaviour; these boxes are the new screen, so they stay open. Video playback comes
+only from the gated clean-room integration. Nobody builds playback fresh from
+[docs/media/video-playback-spec.md](media/video-playback-spec.md). The viewer's non-video parts
+follow that spec and the immersive section above.
+
+- [ ] Pager through every file of a thread
+- [ ] Images with zoom
+- [ ] Video and WebM: mute and unmute that keeps playing, loop, playback speed and hold for 2x,
+  scrubbing. System player or a staged local copy under Strict DNS, and a WebM page or a converted
+  MP4, as the clean-room integration provides
+- [ ] Save (private saves, ask before Photos, the Downloads list) and share the file
+- [ ] Covers with reveal; retry with backoff; close button always visible; swipe to dismiss
+- [ ] Backlog: swipe-up details panel; tinted background; one-finger zoom; zoomable video; preload
+  choices for thumbnails, images and clips; smart rotation lock; save WebM or GIF as MP4 or GIF
 
 ### Library
 - [x] Watched, Saved and History from bookmarks and reading history (source-qualified, newest or
@@ -183,26 +193,43 @@ Turning `ScreenFlags.THREAD` on still needs: inline video, the Files layout, liv
 - [ ] Turn the flag on and release.
 
 ### Search and downloads settings
-- [ ] Board search and web search with filters; saved searches; search history (setting).
+- [x] Board search and web search, with scope and source filters; saved searches; search history.
+  The history switch is the Android-only `saveSearchHistory` row. Shared screen behind
+  `ScreenFlags.SEARCH`, which stays off.
+- [ ] Flag flipped and released
 
 ### Settings, privacy and app
-- Today: every `AppSettings` field reachable exactly once (C1); theme (system, light, dark),
-  AMOLED, accent; catalog view; sharp previews; App lock and privacy screen; encrypted DNS
-  provider and Strict DNS; the history switch, and the search history switch on Android
-  (iOS keeps no recent searches); session-only history; private saved files; ask before Photos;
-  hide NSFW in recents (Android);
-  playback per scope (autoplay, start muted, loop,
-  inherit and reset); backup export and import; iCloud and device sync; clear activity, media
-  cache and image cache; release notes; update check; app icon, splash and launch screen from
-  the new icon.
-- Today: **Your sites** (Phase 2 step 8), adding and removing a board by its address. Screens,
-  the old Android and iOS copies, and the behaviour to carry over are in
-  [redesign-handoff.md](redesign-handoff.md). `SiteListMessages` is still hardcoded English;
-  step 8 moves that copy into resources.
-- Backlog: timed night mode and dark mode by schedule or brightness; in-app text size;
-  OP and poster-ID colours; an icon picker with Orbin-original icons only. The custom colour
-  picker, saved and shared themes, and per-element fonts are dropped. The notification icon
-  and the website favicon already use the hexagon ring.
+- [x] Every stored `AppSettings` field is reachable from `SettingsCatalog` once, except
+  `onboardingCompleted` (first run) and `syncDynamicColor`, `accentTheme`, and `customColorArgb`
+  (stored, not edited)
+- [x] Theme (`themeMode`: system, light, dark) and AMOLED
+- [x] Accent, dynamic colour, and a custom colour are not rows. They do not replace Violet
+- [x] Catalog view (`catalogMode`) and sharp previews
+- [x] App lock (`biometric`) and the privacy screen (`screenPrivacy`)
+- [x] Encrypted-DNS provider (`dohProvider`) and Strict DNS (`strictDns`)
+- [x] The history switch (`saveBrowsingHistory`). The search-history switch (`saveSearchHistory`)
+  is Android-only; iOS has no recent-search row
+- [x] Session-only history (`historySessionOnly`)
+- [x] Private saved files, and ask before Photos
+- [x] Hide NSFW in recents (`hideNsfwInRecents`), Android-only
+- [x] Playback per scope: autoplay, start muted, loop, own-or-inherit (`ownPlayback`), and reset
+- [x] Backup export and import
+- [x] iOS device sync (`cloudSyncEnable`, sync now, delete). Android does not show those rows
+- [x] Clear activity, media cache, and image cache
+- [x] Release notes, and the Android update check (`checkUpdates`, `updateOnLaunch`)
+- [x] App icon, splash, and launch screen use the new hexagon artwork
+- [x] **Your sites** (Phase 2 step 8): one add at a time, engine choice, remove keeps bookmarks and
+  history and offers Add again, unreadable sites stay listed. The new screen's sentences are in
+  Compose resources. Screens, the old copies, and the behaviour to carry over are in
+  [redesign-handoff.md](redesign-handoff.md)
+- [ ] `SiteListMessages` stays hardcoded English for the flag-off screens until Phase 4
+- [ ] Saved and shared themes are still rows (`saveTheme`, `shareTheme`, `importTheme`)
+- [ ] Backlog: timed night mode and dark mode by schedule or brightness
+- [ ] Backlog: in-app text size on top of the system size. `iosTextSize` is the existing iOS size
+  list, not that control
+- [ ] Backlog: OP and poster-ID colours; an icon picker with Orbin-original icons only
+- The custom colour picker and per-element fonts stay dropped. The notification icon and the
+  website favicon already use the hexagon ring.
 
 ### First run
 - [x] A fresh install opens on an empty Home that offers Choose Boards.
@@ -295,7 +322,8 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
 - Phase 1 still has to record the two immersive-scroll budgets Phase 0 never captured (next-video
   start after a swipe, and memory over 100 swipes). Detail is in
   [redesign-handoff.md](redesign-handoff.md).
-- `:platform` interfaces and both implementations.
+- `:platform` interfaces and both implementations. Not started. It is open Phase 2 work, and Phase 4
+  does not delete the native islands until the module exists.
 - App shells: `SharedGraph` as the root on Android (Hilt removed) and iOS; one `UIViewController` host
   with the lock and privacy windows; the build flag that picks the old or new screen per destination.
 - **Exit:** both apps launch into the new shell with old screens still behind the flag; nothing
@@ -303,24 +331,44 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
 
 ### Phase 2: screens, one PR each, in this order
 1. **Feed** (Home and board feeds; card, compact and grid layouts)
-
-   | Row | State |
-   |---|---|
-   | Compact list, 64 dp thumb, 4 dp radius, row at least 80 | In this PR, behind the flag |
-   | Grid, 8 dp tile radius | In this PR, behind the flag |
-   | Card layout from the Phase 2 card spec (12 dp inset and gap, 16:9 media, layout sheet) | In this PR, behind the flag |
-   | Layout sheet rows Card, Compact, Grid. Immersive stays hidden until the pager | In this PR, behind the flag |
-   | Layout is stored per surface and falls back to the catalog mode | In this PR, behind the flag |
-   | iOS hosts the feed in the posts tab and collects Open, Play and Choose boards | In this PR, behind the flag |
-   | Sort tabs, pull to refresh, per-card "+N new", failure and empty states | In this PR, behind the flag |
-   | Flag default | Off. The existing feed stays on screen |
+   - [x] Compact list, 64 dp thumb, 4 dp radius, row at least 80. Behind `ScreenFlags.FEED`, which is off
+   - [x] Grid, 8 dp tile radius
+   - [x] Card layout: 12 dp inset and gap, 16:9 media, layout sheet
+   - [x] Layout sheet rows are Card, Compact, and Grid. Immersive stays hidden until the pager
+   - [x] Layout is stored per surface and falls back to the catalog mode
+   - [x] iOS hosts the feed in the posts tab and collects Open, Play, and Choose boards
+   - [x] Sort tabs, pull to refresh, per-card new count, failure and empty states
+   - [x] Flag default is off. The existing feed stays on screen
 2. **Thread** (nesting, swipes, jump button, new replies, quotes)
-3. **Media viewer** (pager, video, covers, save and share)
-4. **Immersive card scroll** (built on the Feed ViewModel and the media viewer's player)
+3. **Media viewer** (pager, video, covers, save and share) — unbuilt. Every inventory row above is open.
+   - [ ] Video playback comes only from the gated clean-room integration. Nobody builds it fresh from
+     [docs/media/video-playback-spec.md](media/video-playback-spec.md)
+   - [ ] Non-video parts follow that spec and the immersive section
+   - [ ] Characterization tests, a ViewModel with a test per intent, screenshots, and both hosts
+   - [ ] `ScreenFlags.MEDIA_VIEWER` stays off until the flag-flip step
+4. **Immersive card scroll** (built on the Feed ViewModel and the media viewer's player) — unbuilt.
+   Every row is open.
+   - [ ] One post per screen, media edge to edge, with the title, board, reply count and actions in
+     an overlay along the bottom that fades on tap
+   - [ ] Swipe up and down between threads. Swipe left and right between that thread's files, with a
+     segmented progress bar
+   - [ ] Video plays muted on arrival when the autoplay setting allows, loops, and pauses off screen.
+     Tap to pause, hold for 2x, tap the speaker to unmute. Images fit, with pinch to zoom. Stories
+     advance on their own only for images and GIFs, and only when the reader turns that on
+   - [ ] The same actions as the other layouts: open the thread, watch, save, share, hide, save the file
+   - [ ] A poster's spoiler stays covered and never autoplays. Strict DNS, the child-abuse filter, and
+     the reader's filters still decide what appears. A text-only thread is a full-screen text card
+   - [ ] Only the current item and one item each side are loaded or decoded. Data saver and metered
+     networks load only the current item
+   - [ ] On iPad and foldables the column stays phone-shaped and centred, with replies in a side panel
+     in the expanded layout
+   - [ ] Next, previous, and pause are also buttons. VoiceOver and TalkBack read the overlay. Reduce
+     Motion turns off auto-advance and transitions
+   - [ ] `ScreenFlags.IMMERSIVE` stays off until the flag-flip step
 5. **Boards and catalog** — shared screens are behind the flag (off). Catalog header, grid,
    badges and sort sheet follow the phase 2 spec. The layout sheet (Card / Compact / Grid /
    Immersive) belongs to the feed screen, not this one.
-6. **Search** — shared screen behind `DestinationFlags.SEARCH` (default off)
+6. **Search** — shared screen behind `ScreenFlags.SEARCH` (default off)
    - [x] Field 44 dp, tab strip 40 dp with a 48 dp hit area, copy in Compose resources
    - [x] Results rows (list thumb, spoiler cover, saved searches) and the "No matches" state from the final search sheet
    - [x] ViewModel in `:presentation`, one test per intent, characterization tests ported
@@ -328,9 +376,10 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
    - [x] Android and iOS hosts wired, flag left off
    - [ ] Flag flipped and released
 7. **Library** (watched, saved, history, downloads) — screen, ViewModel, characterization,
-   screenshots and both hosts are in; `ScreenFlags.LIBRARY` stays off until release.
+   screenshots and both hosts are in; `ScreenFlags.LIBRARY` stays off until the flag-flip step.
 8. **Settings** (the declarative schema), including Your sites
-   ([redesign-handoff.md](redesign-handoff.md); `SiteListMessages` moves into resources here)
+   ([redesign-handoff.md](redesign-handoff.md)). The new screen's copy is in resources.
+   `SiteListMessages` stays for the flag-off screens until Phase 4
    Settings screen (this step, flag still off):
 
    - [x] Declarative schema in `:presentation` (`SettingsCatalog`): id, label resource, kind, getter/setter, section, platform
@@ -348,27 +397,78 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
 9. **Onboarding and first run** (fixes the iOS first run left by #999). The screen, ViewModel and
    both hosts are in. The per-destination flag stays off, so the current reader remains.
 
+Still open in Phase 2: the media viewer (step 3), the immersive card scroll (step 4), a new iOS
+shell (shared screens are still hosted inside the SwiftUI reader), and the `:platform` module
+(it is not in the build).
+
 For every screen: characterization tests ported (T4), a ViewModel with a test per intent (T1),
-screenshots and interaction tests (T2), budgets re-measured, then the flag flipped on both apps and
-released.
+screenshots and interaction tests (T2), and budgets re-measured. The flag stays off. Flipping it
+is a later PR, one screen at a time, after the Phase 3 iOS sheet and presentation PR.
 
 ### Phase 3: iPad and foldables
 - Expanded layouts: sidebar, list and detail side by side, keyboard shortcuts (`j`/`k`, `⌘R`,
   `⌘L`, `Esc`), pointer hover and multi-window. Phone back-stack restoration and per-entry
   ViewModel scopes are a Phase 1 requirement; this phase adds expanded and multi-window state
   on that navigator.
+- The last PR in this phase is the iOS sheet and presentation PR. The screen-flag step comes
+  immediately after it.
 - **Exit:** verified on an iPad and a foldable; screenshots at every window class.
+
+### Flip and release each screen flag
+
+This step comes right after the Phase 3 iOS sheet and presentation PR, and before any Phase 4
+deletion. One PR per screen, on both apps. QA checks that screen's inventory rows first. Then
+that screen's `ScreenFlags` entry is flipped, and Design gates the screen against the approved
+goldens at every window class. The old screen stays the fallback until Phase 4.
+
+`ScreenFlags` has ten entries, all `const false`: `FEED`, `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`,
+`BOARDS`, `CATALOG`, `SEARCH`, `LIBRARY`, `SETTINGS`, `ONBOARDING`.
+
+A screen's old code can be deleted only after its flag has shipped (Gate A). The Phase 3 exit on
+a real iPad and a foldable (Gate B) is required before deleting boards, the catalog, or the shell.
 
 ### Phase 4: delete the old stacks and release
 - Remove `ui-sync`, `ui-next`, the `feature/*` screens and Hilt ViewModels, the SwiftUI reader
   (`iosApp/Orbin/NativeReader`), the iOS presenters in `app-ios`, and the build flag.
 - Remove dead resources and update docs (`ios.md`, `brand.md`, `launcher-icons.md`, this plan).
-- The notification icon and the website favicon are already the hexagon ring. The two quote-chevron SVGs stay until `docs/brand.md` stops linking them.
+- The notification icon (`data/src/main/res/drawable/ic_stat_notify_thread.xml`) and the website
+  favicon (`site/index.html`) are the hexagon ring. `docs/assets/orbin-mark.svg` and
+  `orbin-mark-small.svg` are that same ring. `docs/brand.md` does not link them. They stay while
+  `README.md` and `docs/launcher-icons.md` still link the silhouette separately from the
+  full-colour icon.
 - **Exit:** no `Sync*`, `Apollo*`, `Next*` or `Native*` screen code left; app size and startup
   within P4 budgets; release.
 
 ## Deletion checklist (Phase 4)
 
+Phase 4 prep PRs follow the QA audit's 14 steps. The iOS persisted-data migration is the first of
+those prep PRs. Gate A: a screen's old code is deleted only after its flag has shipped. Gate B:
+deleting boards, the catalog, or the shell also waits for the Phase 3 exit on a real iPad and a
+foldable.
+
+- [ ] iOS persisted-data migration, the first Phase 4 prep PR: `orbin.native.*` defaults
+  (`commentTheme`, `compactMode`, `largeCards`, `textSize`, `feedDisplayMode`, `appIcon`,
+  `hiddenThreads`) and `hidden_threads.txt`
+- [ ] The new stack stops importing the old one. `SearchRoute` stops importing `feature.search`
+  (`RetainedSearchBrowser`). `AndroidSettingsServices` stops importing `feature.settings`
+  (`BackupService`, `BackupSummary`). `app-ios` stops depending on `:core:reader`, and
+  `:core:reader` stops exporting `:ui-next`. `:media` stops depending on `:ui-next`.
+  `RedesignThreadHost.swift` stops presenting `NativeMediaViewer`. `SharedSearchHost.swift` stops
+  opening `NativeThreadView`
+- [ ] The old `Route.Sites` path: `data object Sites` in `app/src/main/kotlin/com/orbin/app/navigation/Routes.kt`,
+  `composable<Route.Sites>` in `OrbinNavHost`, and the settings-tab mapping in `LibraryNavigation`
+- [ ] Remove Hilt from `:app`, `:data`, `:network`, `:media`, and `:core:common-android`. Each applies
+  the `orbin.android.hilt` plugin. This includes the 3 `:app` ViewModels in A1
+- [ ] Move `SharedGraph` to manual DI (A5). `createSharedGraph` keeps its signature. Remove the
+  `:core:graph` KSP plugin and the kotlin-inject entries in `gradle/libs.versions.toml`.
+  kotlin-inject stays banned
+- [ ] The `:platform` module exists, and the native islands go through it, before those islands are deleted
+- [ ] Repo checks tolerate deleted modules. `scripts/validate_architecture.py` names `:ui-next`,
+  `:ui-sync`, `:feature:*`, `:media`, and `:data`. `scripts/token_literals.py`,
+  `scripts/violet_role_parity.py`, and `scripts/material_control_colors.py` read `ui-next/`.
+  `scripts/old_design_references.py` treats `ui-next/` and `ui-sync/` as the old modules
+- [ ] App-size budget check on the Phase 4 release (P4). The accepted one-time Compose and Skia cost
+  is about 24 MB on iOS. The release is measured and written down
 - [ ] `ui-sync` module, including `theme/ReaderTheme.kt`
 - [ ] `ui-next` module (anything still needed moved into `:ui` first), including `tokens/AccentPalettes.kt`, `tokens/Tokens.kt`, `tokens/ReaderTokens.kt`, `components/OrbinStyle.kt`, `components/OrbinLogoMark.kt`, `components/OrbinAdaptiveNavigation.kt`, `components/ReaderMediaControls.kt`, `components/ReaderMediaToolbar.kt`, `screens/SettingsList.kt`, `screens/SetupWizard.kt`, `screens/WhatsNew.kt`
 - [ ] `feature/*` screens, ViewModels and their Hilt modules; Hilt itself
@@ -399,7 +499,7 @@ Banned references: the old orange ramp (`#FFF7ED`, `#FFEDD5`, `#FED7AA`, `#FDBA7
 `#F97316`, `#EA580C`, `#C2410C`, `#9A3412`, `#7C2D12`, `#431407`), including Android
 `0xAARRGGBB` literals and `#RRGGBBAA` (`#FB923CFF`);
 `AccentPalettes`; `Midnight Electric`; `NekoSurf`; `OPTIC-26`; the old mark file names and the
-`>>` chevron path; Hilt; kotlin-inject. kotlin-inject stays banned.
+`>>` chevron path; Hilt; kotlin-inject. kotlin-inject stays banned (A5).
 
 Some listed files stay for attribution rather than because Phase 4 deletes them: `CHANGELOG.md`,
 `Settings.kt` (the cache-size note), the FFmpeg package notes, and `MediaVideo.kt`,
