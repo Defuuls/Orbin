@@ -6,6 +6,10 @@
             android:name="com.orbin.app.benchmark.ReaderBenchmarkActivity"
             android:exported="true"
             android:theme="@style/Theme.Orbin" />
+        <activity
+            android:name="com.orbin.app.benchmark.DevicePerfActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Orbin" />
         <profileable android:shell="true" />
     </application>
 </manifest>

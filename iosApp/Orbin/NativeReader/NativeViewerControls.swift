@@ -90,6 +90,7 @@ final class NativeAVPlayback {
 
     /// [playable] is the address `NativeUiMedia.preparePlayback` cleared for the system player.
     init(playable: URL) {
+        DevicePerfPlayers.live += 1
         player = AVPlayer(url: playable)
         player.automaticallyWaitsToMinimizeStalling = !playable.isFileURL
         player.actionAtItemEnd = .pause
@@ -142,6 +143,11 @@ final class NativeAVPlayback {
 
     private var wantsPlay = false
     private var rate: Float = 1
+    /// Set by the device-perf fixture. Production playback leaves this false, so it opens no interval.
+    var measureFirstFrame = false
+    private var awaitingFirstFrame = false
+    private var preparedFirstFrame = false
+    private var releasedPlayer = false
 
     func apply(play: Bool, muted: Bool, loop: Bool, rate: Float) {
         wantsPlay = play
@@ -162,6 +168,11 @@ final class NativeAVPlayback {
     }
 
     private func startPlaybackAtConfiguredRate() {
+        if measureFirstFrame && !awaitingFirstFrame {
+            awaitingFirstFrame = true
+            preparedFirstFrame = player.currentItem?.status == .readyToPlay
+            VideoFirstFrameSignpost.begin(prepared: preparedFirstFrame)
+        }
         player.play()
         if rate != 1.0 {
             player.rate = rate
@@ -192,6 +203,12 @@ final class NativeAVPlayback {
     }
 
     func stop() {
+        if !releasedPlayer {
+            releasedPlayer = true
+            DevicePerfPlayers.live = max(0, DevicePerfPlayers.live - 1)
+        }
+        awaitingFirstFrame = false
+        VideoFirstFrameSignpost.cancel()
         player.pause()
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
@@ -228,6 +245,23 @@ struct NativeVideoSurface: UIViewRepresentable {
 
     func updateUIView(_ view: LayerView, context: Context) {
         if view.playerLayer.player !== player { view.playerLayer.player = player }
+        if context.coordinator.readyObservation == nil {
+            context.coordinator.readyObservation = view.playerLayer.observe(\.isReadyForDisplay, options: [.new]) { layer, _ in
+                guard layer.isReadyForDisplay else { return }
+                DispatchQueue.main.async {
+                    VideoFirstFrameSignpost.end()
+                }
+            }
+        }
+        if view.playerLayer.isReadyForDisplay {
+            VideoFirstFrameSignpost.end()
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        var readyObservation: NSKeyValueObservation?
     }
 }
 

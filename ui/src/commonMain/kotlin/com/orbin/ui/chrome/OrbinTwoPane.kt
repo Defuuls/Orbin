@@ -12,13 +12,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.orbin.core.model.TWO_PANE_MIN_WIDTH_DP
+import com.orbin.core.model.WIDE_SCREEN_MIN_DP
 import com.orbin.core.model.readerPaneWidths
-import com.orbin.core.model.showsTwoPanes
 import com.orbin.ui.theme.LocalScheme
 import kotlin.math.roundToInt
 
@@ -32,8 +34,8 @@ object OrbinTwoPaneTags {
 
 /**
  * List and detail side by side when [showsTwoPanes] is true: the window is at least 700 dp
- * wide, and both sides are at least 600 dp. The list pane is the start pane. [list], [detail],
- * and [detailEmpty] are the caller's content. This chrome draws no screen copy.
+ * wide, and the split needs a height of at least 600 dp. The list pane is the start pane.
+ * [list], [detail], and [detailEmpty] are the caller's content. This chrome draws no screen copy.
  *
  * The split is [readerPaneWidths]. The list takes five twelfths of the width after the divider,
  * capped at 420 dp, and the detail pane takes the rest. A divider of that function's width
@@ -77,11 +79,9 @@ fun OrbinTwoPane(
         )
     }
     BoxWithConstraints(modifier.fillMaxSize().testTag(OrbinTwoPaneTags.ROOT)) {
-        val widthDp = maxWidth.value.roundToInt()
-        val heightDp = maxHeight.value.roundToInt()
-        if (showsTwoPanes(widthDp, heightDp)) {
+        if (showsTwoPanes(maxWidth, maxHeight)) {
             TwoPaneSplit(
-                widthDp = widthDp,
+                widthDp = maxWidth.value.roundToInt(),
                 selected = selected,
                 list = list,
                 detail = detail,
@@ -141,3 +141,13 @@ private fun TwoPaneSplit(
         }
     }
 }
+
+/**
+ * List and thread share the window when [width] is at least 700 dp and [height] is at least 600 dp.
+ * The comparison uses the raw values: 699.6 dp stays one pane, and a short window stays one pane
+ * however wide it is.
+ */
+fun showsTwoPanes(
+    width: Dp,
+    height: Dp,
+): Boolean = width >= TWO_PANE_MIN_WIDTH_DP.dp && height >= WIDE_SCREEN_MIN_DP.dp

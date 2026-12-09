@@ -326,7 +326,8 @@ fun OrbinNavHost(
 
         composable<Route.Board> { backStackEntry ->
             val boardRoute = backStackEntry.toRoute<Route.Board>()
-            if (ScreenFlags.CATALOG && !twoPaneBoardDetail) {
+            val screen = boardScreen(ScreenFlags.CATALOG, ScreenFlags.FEED, twoPaneBoardDetail)
+            if (screen == BoardScreen.RedesignCatalog) {
                 val browse = LocalUriHandler.current
                 CatalogRoute(
                     graph = rememberScreenGraph(),
@@ -336,11 +337,14 @@ fun OrbinNavHost(
                     onOpenThread = openThread,
                     onBrowse = browse::openUri,
                     onBack = { navController.navigateUp() },
+                    onOpenMedia = { thread, index ->
+                        navController.navigate(Route.Gallery(boardRoute.provider, boardRoute.board, thread, index))
+                    },
                     savedState = backStackEntry.savedStateHandle,
                 )
                 return@composable
             }
-            if (!ScreenFlags.CATALOG && ScreenFlags.FEED) {
+            if (screen == BoardScreen.Feed) {
                 val wiring = rememberFeedWiring()
                 FeedDestination(
                     target = boardFeedTarget(boardRoute.provider, boardRoute.board),
@@ -1018,3 +1022,23 @@ private fun settingsGraph(): com.orbin.app.settings.SettingsGraph {
         ),
     )
 }
+
+/** Which board screen a window gets. The redesign catalog owns the board whenever its flag is on. */
+internal enum class BoardScreen {
+    RedesignCatalog,
+    Feed,
+    LegacyTwoPane,
+    LegacyBoard,
+}
+
+internal fun boardScreen(
+    catalogEnabled: Boolean,
+    feedEnabled: Boolean,
+    twoPane: Boolean,
+): BoardScreen =
+    when {
+        catalogEnabled -> BoardScreen.RedesignCatalog
+        feedEnabled -> BoardScreen.Feed
+        twoPane -> BoardScreen.LegacyTwoPane
+        else -> BoardScreen.LegacyBoard
+    }
