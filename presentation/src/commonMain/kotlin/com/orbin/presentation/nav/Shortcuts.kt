@@ -3,9 +3,10 @@ package com.orbin.presentation.nav
 /**
  * Hardware-keyboard actions shared by the new screens.
  *
- * `j` and `k` move the selection. A move scrolls that row into view in the screen, and, when
- * [split] is true, also opens it in the other pane. Escape closes the detail pane first, then
- * goes back. Command or Ctrl+R refreshes. Command or Ctrl+L focuses the search field.
+ * `j` and `k` move the selection. Feed and Thread scroll that row into view. [openBeside] is
+ * kept for a future two-pane host: no screen passes [split], so a move does not open another
+ * pane. Escape closes an open detail first, then goes back. Command or Ctrl+R refreshes.
+ * Command or Ctrl+L focuses the search field.
  *
  * The catalog screen calls [dispatchShortcut] once its two-pane work has landed. This file does
  * not touch that screen.
@@ -35,8 +36,8 @@ sealed interface ShortcutStep {
 }
 
 /**
- * [detailOpen] is the detail pane, not a text field. [split] is a window that already shows two
- * panes, so moving the selection opens the row beside the list.
+ * [detailOpen] is the detail pane, not a text field. [split] is reserved for a future two-pane
+ * host. Every screen leaves it false, so [ShortcutStep.Move.openBeside] stays false.
  */
 fun dispatchShortcut(
     shortcut: Shortcut,
@@ -77,7 +78,7 @@ class ShortcutSink(
 
 /**
  * Titles the iPad Command overlay shows. The screen fills these from string resources.
- * [back] is Escape, which closes the detail pane before it leaves the screen.
+ * [back] is Escape: close an open pane, or go back.
  */
 data class ShortcutTitles(
     val next: String,
@@ -90,19 +91,38 @@ data class ShortcutTitles(
 /**
  * Bridge from the iPad key-command overlay to the same handler the Compose key path uses.
  * A second delivery of the same shortcut within a few milliseconds is dropped, because the
- * overlay and the Compose key event can both see one key.
+ * overlay and the Compose key event can both see one key. Escape is special: UIKit reports it
+ * on the way down and Compose reports it on the way up, so the key-up of a press the overlay
+ * already ran is the same press and does not run again.
  */
 class ShortcutSlot {
     var titles: ShortcutTitles? = null
     var handler: (Shortcut) -> Unit = {}
+
+    /** Set while a text field has focus. `j`, `k`, and Escape wait; refresh and search do not. */
+    var textEntry: Boolean = false
     private var last: Shortcut? = null
     private var lastAt: Long = 0L
+    private var escapeDown: Boolean = false
+
+    /** False for `j`, `k`, and Escape while [textEntry] is set. Call this before [dispatch]. */
+    fun accepts(shortcut: Shortcut): Boolean {
+        if (!textEntry) return true
+        return shortcut == Shortcut.Refresh || shortcut == Shortcut.FocusSearch
+    }
 
     fun dispatch(
         shortcut: Shortcut,
         now: Long,
+        release: Boolean = false,
     ) {
+        if (!accepts(shortcut)) return
+        if (shortcut == Shortcut.Escape && release && escapeDown) {
+            escapeDown = false
+            return
+        }
         if (shortcut == last && now - lastAt < DUPLICATE_WINDOW_MS) return
+        if (shortcut == Shortcut.Escape && !release) escapeDown = true
         last = shortcut
         lastAt = now
         handler(shortcut)

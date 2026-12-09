@@ -101,6 +101,63 @@ class KeyboardShortcutTest {
     }
 
     @Test
+    fun shiftJDoesNotMove() {
+        val seen = mutableListOf<Shortcut>()
+        show(field = false) { seen += it }
+        composeRule.onNodeWithTag(ShortcutTags.ROOT).performKeyInput {
+            keyDown(Key.ShiftLeft)
+            keyDown(Key.J)
+            keyUp(Key.J)
+            keyUp(Key.ShiftLeft)
+        }
+        assertTrue(seen.isEmpty(), "shift+j: $seen")
+    }
+
+    @Test
+    fun ctrlJDoesNotMove() {
+        val seen = mutableListOf<Shortcut>()
+        show(field = false) { seen += it }
+        composeRule.onNodeWithTag(ShortcutTags.ROOT).performKeyInput { chord(Key.CtrlLeft, Key.J) }
+        assertTrue(seen.isEmpty(), "ctrl+j: $seen")
+    }
+
+    @Test
+    fun aKeyShowsTheRingAndATapHidesIt() {
+        composeRule.setContent {
+            OrbinTheme {
+                KeyboardShortcuts(onShortcut = {}) {
+                    Box(
+                        Modifier
+                            .testTag(ROW)
+                            .size(80.dp)
+                            .keyboardFocusRing(selected = true),
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(ShortcutTags.ROOT).performKeyInput { press(Key.MoveEnd) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(ROW).assert(ring(true))
+        composeRule.onNodeWithTag(ROW).performTouchInput { click() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(ROW).assert(ring(false))
+    }
+
+    @Test
+    fun theSampleDrawsTheRingOnlyOnTheSelectedRow() {
+        composeRule.setContent {
+            OrbinTheme {
+                KeyboardFocusSample(listOf("First", "Second", "Third"))
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(KeyboardSampleTags.ROW + 1).assert(ring(true))
+        composeRule.onNodeWithTag(KeyboardSampleTags.ROW + 0).assert(ring(false))
+        composeRule.onNodeWithTag(KeyboardSampleTags.ROW + 2).assert(ring(false))
+    }
+
+    @Test
     fun theRingIsAbsentAfterTouchAndPresentAfterKeyboardFocus() {
         composeRule.setContent {
             OrbinTheme {

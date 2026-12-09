@@ -409,6 +409,21 @@ class FeedViewModelTest {
             assertEquals(posts[1].id, opened.post.id)
             job.cancel()
         }
+
+    @Test
+    fun moveSelectionOnAnEmptyListStaysPut() =
+        runFeed {
+            val model = feed(homeSite())
+            val before = model.state.value
+            val seen = mutableListOf<FeedEffect>()
+            val job = launch { model.effects.collect { seen += it } }
+            model.onIntent(FeedIntent.MoveSelection(forward = true, openBeside = false))
+            model.onIntent(FeedIntent.MoveSelection(forward = false, openBeside = true))
+            advanceUntilIdle()
+            assertEquals(before, model.state.value)
+            assertTrue(seen.isEmpty())
+            job.cancel()
+        }
 }
 
 private val MessageKeyEmpty = com.orbin.presentation.copy.MessageKey.EMPTY_CHOOSE_BOARDS.id

@@ -44,7 +44,10 @@ final class ShortcutKeyHost: UIViewController {
     @objc private func goBack() { fire(.escape) }
 
     private func fire(_ shortcut: Shortcut) {
-        slot.dispatch(shortcut: shortcut, now: Int64(Date().timeIntervalSince1970 * 1000))
+        // j, k, and Escape wait while a text field is focused. The check is before dispatch.
+        guard slot.accepts(shortcut: shortcut) else { return }
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        slot.dispatch(shortcut: shortcut, now: now, release: false)
     }
 
     private func command(

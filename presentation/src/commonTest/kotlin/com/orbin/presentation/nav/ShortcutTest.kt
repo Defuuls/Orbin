@@ -65,4 +65,31 @@ class ShortcutTest {
         slot.dispatch(Shortcut.Next, now = 1_060L)
         assertEquals(listOf(Shortcut.Refresh, Shortcut.Refresh, Shortcut.Next), seen)
     }
+
+    @Test
+    fun slotIgnoresMovementAndEscapeWhileTyping() {
+        val seen = mutableListOf<Shortcut>()
+        val slot = ShortcutSlot().apply { handler = { seen += it } }
+        slot.textEntry = true
+        assertEquals(false, slot.accepts(Shortcut.Next))
+        assertEquals(false, slot.accepts(Shortcut.Previous))
+        assertEquals(false, slot.accepts(Shortcut.Escape))
+        slot.dispatch(Shortcut.Next, now = 1_000L)
+        slot.dispatch(Shortcut.Previous, now = 1_010L)
+        slot.dispatch(Shortcut.Escape, now = 1_020L)
+        slot.dispatch(Shortcut.Refresh, now = 1_030L)
+        slot.dispatch(Shortcut.FocusSearch, now = 1_040L)
+        assertEquals(listOf(Shortcut.Refresh, Shortcut.FocusSearch), seen)
+    }
+
+    @Test
+    fun escapeKeyUpDoesNotRepeatTheKeyDown() {
+        val seen = mutableListOf<Shortcut>()
+        val slot = ShortcutSlot().apply { handler = { seen += it } }
+        slot.dispatch(Shortcut.Escape, now = 1_000L, release = false)
+        slot.dispatch(Shortcut.Escape, now = 1_400L, release = true)
+        slot.dispatch(Shortcut.Escape, now = 1_500L, release = false)
+        slot.dispatch(Shortcut.Escape, now = 1_700L, release = true)
+        assertEquals(listOf(Shortcut.Escape, Shortcut.Escape), seen)
+    }
 }

@@ -1,6 +1,8 @@
 package com.orbin.ui.keyboard
 
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -31,13 +33,15 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.testTag
 import com.orbin.presentation.nav.Shortcut
 import com.orbin.presentation.nav.ShortcutSlot
 import com.orbin.presentation.nav.ShortcutTitles
 import com.orbin.ui.resources.Res
-import com.orbin.ui.resources.shortcut_back
+import com.orbin.ui.resources.shortcut_close
 import com.orbin.ui.resources.shortcut_next
 import com.orbin.ui.resources.shortcut_previous
 import com.orbin.ui.resources.shortcut_refresh
@@ -145,10 +149,11 @@ fun KeyboardShortcuts(
             previous = stringResource(Res.string.shortcut_previous),
             refresh = stringResource(Res.string.shortcut_refresh),
             search = stringResource(Res.string.shortcut_search),
-            back = stringResource(Res.string.shortcut_back),
+            back = stringResource(Res.string.shortcut_close),
         )
     SideEffect {
         slot?.titles = titles
+        slot?.textEntry = entry.active
         slot?.handler = { current.value(it) }
     }
     val focus = remember { FocusRequester() }
@@ -164,7 +169,12 @@ fun KeyboardShortcuts(
                 .testTag(ShortcutTags.ROOT)
                 .focusRequester(focus)
                 .onPlaced { placed = true }
-                .onPreviewKeyEvent { event ->
+                .pointerInput(mode) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        mode.touch()
+                    }
+                }.onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown) mode.key()
                     if (event.type == KeyEventType.KeyDown && event.key == Key.Escape && entry.active) {
                         escapeWhileTyping = true
@@ -182,7 +192,7 @@ fun KeyboardShortcuts(
                         escapeWhileTyping = false
                         return@onKeyEvent false
                     }
-                    deliver(slot, current.value, Shortcut.Escape)
+                    deliver(slot, current.value, Shortcut.Escape, release = true)
                     true
                 }.focusable(),
         ) {
@@ -195,9 +205,11 @@ private fun deliver(
     slot: ShortcutSlot?,
     onShortcut: (Shortcut) -> Unit,
     shortcut: Shortcut,
+    release: Boolean = false,
 ) {
     if (slot != null) {
-        slot.dispatch(shortcut, Clock.System.now().toEpochMilliseconds())
+        if (!slot.accepts(shortcut)) return
+        slot.dispatch(shortcut, Clock.System.now().toEpochMilliseconds(), release)
     } else {
         onShortcut(shortcut)
     }

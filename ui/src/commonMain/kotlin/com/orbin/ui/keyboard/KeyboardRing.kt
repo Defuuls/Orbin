@@ -1,5 +1,8 @@
 package com.orbin.ui.keyboard
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +17,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.semantics
@@ -30,8 +35,9 @@ var SemanticsPropertyReceiver.keyboardRing by KeyboardRingKey
 
 /**
  * Violet focus ring in [OrbinMetrics.FOCUS_RING], drawn outside the element the way the grid
- * selection outline is: [drawBehind] does not change the measured size. The ring is painted only
- * while the keyboard is the input mode, so a tap or a touch leaves it off.
+ * selection outline is: [drawBehind] does not grow the slot. The ring is painted only while the
+ * keyboard is the input mode. A pointer or a touch clears that mode, and the gutter keeps the
+ * stroke inside the screen edge.
  */
 @Composable
 fun Modifier.keyboardFocusRing(selected: Boolean): Modifier {
@@ -39,8 +45,16 @@ fun Modifier.keyboardFocusRing(selected: Boolean): Modifier {
     var localKey by remember { mutableStateOf(false) }
     val show = selected && (localKey || shared.keyboard)
     val mark = LocalScheme.current.accent.mark
+    val gutter = if (show) Modifier.padding(OrbinMetrics.TIGHT.dp) else Modifier
     return this
-        .onPreviewKeyEvent { event ->
+        .then(gutter)
+        .pointerInput(shared) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                localKey = false
+                shared.touch()
+            }
+        }.onPreviewKeyEvent { event ->
             if (event.type == KeyEventType.KeyDown) localKey = true
             false
         }.semantics { keyboardRing = show }

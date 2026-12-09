@@ -357,12 +357,14 @@ released.
   `⌘L`, `Esc`), pointer hover and multi-window. Phone back-stack restoration and per-entry
   ViewModel scopes are a Phase 1 requirement; this phase adds expanded and multi-window state
   on that navigator.
-- Keyboard shortcuts, before the hover work: `j` and `k` move the selection and scroll that row
-  into view, and open it in the other pane when the window is already split. `Esc` closes the
-  detail pane, then goes back. Command or Ctrl+R refreshes. Command or Ctrl+L focuses the search
+- Keyboard shortcuts, before the hover work: `j` and `k` move the selection on Feed and Thread
+  and scroll that row into view. Opening the other pane has not shipped. `openBeside` stays on
+  the shortcut step for a future two-pane host, and no screen passes it. `Esc` closes an open
+  detail, then goes back. Command or Ctrl+R refreshes. Command or Ctrl+L focuses the search
   field. The focus ring is the existing 1.5 dp violet stroke, drawn outside the row, and only
-  after a key. Holding Command on iPad lists the shortcuts. Pointer hover is a later change.
-  The catalog screen takes these keys after its two-pane work lands.
+  after a key. A pointer or a touch clears it. Holding Command on iPad lists the shortcuts.
+  Pointer hover is a later change. The catalog screen takes these keys after its two-pane work
+  lands.
 - **Exit:** verified on an iPad and a foldable; screenshots at every window class.
 
 ### Phase 4: delete the old stacks and release
