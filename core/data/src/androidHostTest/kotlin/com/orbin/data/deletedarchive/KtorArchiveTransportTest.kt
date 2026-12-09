@@ -28,8 +28,8 @@ class KtorArchiveTransportTest {
                 }
             archiveHttpClient(engine).use { client ->
                 val transport = KtorArchiveTransport(client)
-                transport.get("https://desuarchive.org/_/api/chan/thread/?board=g&num=1")
-                transport.get("https://desuarchive.org/_/api/chan/thread/?board=g&num=2")
+                transport.get("https://archive.4plebs.org/_/api/chan/thread/?board=adv&num=1")
+                transport.get("https://archive.4plebs.org/_/api/chan/thread/?board=adv&num=2")
             }
 
             assertThat(cookies).containsExactly(null, null)

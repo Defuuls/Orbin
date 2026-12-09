@@ -29,6 +29,14 @@ class DeletedThreadArchiveOfferTest {
     }
 
     @Test
+    fun aChallengeIsNeverOffered() {
+        val challenge = DataError.NotFound(cause = ArchiveChallenge())
+
+        assertThat(challenge.offersDeletedThreadArchive()).isFalse()
+        assertThat(challenge.cause).isInstanceOf(ArchiveChallenge::class.java)
+    }
+
+    @Test
     fun anUnknownSiteIsNeverOffered() {
         val removed = ProviderId("site:gone.example")
         val unknown = DataError.NotFound("This site isn't in your list.", ProviderException.UnknownSite(removed))

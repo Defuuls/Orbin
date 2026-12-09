@@ -2,19 +2,27 @@ package com.orbin.data.deletedarchive
 
 import com.orbin.core.common.result.DataError
 import com.orbin.core.common.result.OrbinResult
-import com.orbin.core.model.Thread
+import com.orbin.domain.archive.ArchivedThread
 import com.orbin.domain.archive.DeletedThreadArchiveRegistry
 import com.orbin.domain.archive.DeletedThreadArchiveSource
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.network.sockets.SocketTimeoutException
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.io.IOException
+import kotlin.time.Clock
 
 /**
  * One FoolFuuka archive. [thread] is the only method that contacts it, and it does not do so while
- * [enabled] is false or the board is outside the committed list. Nothing here runs at construction.
+ * [enabled] is false, the board is outside the committed list, a previous rate limit is still in
+ * force, or a non-challenge 403 has already stopped this archive for the session.
  */
 internal class FoolFuukaArchiveSource(
     private val catalog: DeletedThreadArchiveCatalog,
     private val transport: ArchiveTransport,
     override val enabled: Boolean = false,
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : DeletedThreadArchiveSource {
     override val id: String = catalog.id
 
@@ -24,11 +32,16 @@ internal class FoolFuukaArchiveSource(
 
     override val boards: Set<String> = catalog.boards
 
+    private var retryAtMillis: Long = 0L
+
+    private var stoppedForSession: Boolean = false
+
     override suspend fun thread(
         board: String,
         number: Long,
-    ): OrbinResult<Thread> {
+    ): OrbinResult<ArchivedThread> {
         if (!canRequest(board, number)) return OrbinResult.Failure(DataError.NotFound())
+        coolingOrStopped()?.let { return it }
         return when (val fetched = fetch(threadUrl(board, number))) {
             is OrbinResult.Failure -> fetched
             is OrbinResult.Success -> read(board, fetched.data)
@@ -40,6 +53,15 @@ internal class FoolFuukaArchiveSource(
         number: Long,
     ): Boolean = enabled && number > 0L && ARCHIVE_BOARD.matches(board) && board in boards
 
+    private fun coolingOrStopped(): OrbinResult<ArchivedThread>? {
+        if (stoppedForSession) return OrbinResult.Failure(DataError.Server(FoolFuukaResponses.HTTP_FORBIDDEN))
+        val nowMillis = now()
+        if (nowMillis >= retryAtMillis) return null
+        val waitMillis = retryAtMillis - nowMillis
+        val seconds = (waitMillis + MILLIS_PER_SECOND - 1) / MILLIS_PER_SECOND
+        return OrbinResult.Failure(DataError.RateLimited(seconds))
+    }
+
     private fun threadUrl(
         board: String,
         number: Long,
@@ -49,28 +71,64 @@ internal class FoolFuukaArchiveSource(
     private suspend fun fetch(url: String): OrbinResult<ArchiveHttpResult> =
         try {
             OrbinResult.Success(transport.get(url))
+        } catch (e: TimeoutCancellationException) {
+            OrbinResult.Failure(DataError.Timeout(e))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            OrbinResult.Failure(DataError.Offline(e))
+            OrbinResult.Failure(e.toTransportError())
         }
 
     private fun read(
         board: String,
         response: ArchiveHttpResult,
-    ): OrbinResult<Thread> =
-        if (response.tooLarge) {
-            OrbinResult.Failure(DataError.Parse())
-        } else {
+    ): OrbinResult<ArchivedThread> {
+        if (response.tooLarge) return OrbinResult.Failure(DataError.Parse())
+        val challenge = FoolFuukaResponses.isArchiveChallenge(response.body, response.cfMitigated)
+        val retryAfterSeconds = rememberRateLimit(response)
+        if (response.status == FoolFuukaResponses.HTTP_FORBIDDEN && !challenge) stoppedForSession = true
+        val parsed =
             FoolFuukaResponses.interpret(
                 catalog,
                 board,
                 response.status,
                 response.body,
-                response.retryAfterSeconds,
+                retryAfterSeconds,
+                response.cfMitigated,
             )
+        return wrap(parsed)
+    }
+
+    private fun rememberRateLimit(response: ArchiveHttpResult): Long? {
+        if (response.status != FoolFuukaResponses.HTTP_TOO_MANY_REQUESTS) return null
+        val captured = now()
+        retryAtMillis = retryDeadlineMillis(response.retryAfter, captured)
+        val wait = (retryAtMillis - captured).coerceAtLeast(0L)
+        return (wait + MILLIS_PER_SECOND - 1) / MILLIS_PER_SECOND
+    }
+
+    private fun wrap(parsed: OrbinResult<com.orbin.core.model.Thread>): OrbinResult<ArchivedThread> =
+        when (parsed) {
+            is OrbinResult.Success -> OrbinResult.Success(ArchivedThread(host, parsed.data))
+            is OrbinResult.Failure -> parsed
         }
+
+    private companion object {
+        const val MILLIS_PER_SECOND = 1_000L
+    }
 }
+
+private fun Throwable.toTransportError(): DataError =
+    when (this) {
+        is HttpRequestTimeoutException,
+        is ConnectTimeoutException,
+        is SocketTimeoutException,
+        -> DataError.Timeout(this)
+        is IOException -> if (isTimeoutMessage()) DataError.Timeout(this) else DataError.Offline(this)
+        else -> if (isTimeoutMessage()) DataError.Timeout(this) else DataError.Offline(this)
+    }
+
+private fun Throwable.isTimeoutMessage(): Boolean = message.orEmpty().lowercase().contains("timeout")
 
 /**
  * Asks each enabled archive that publishes the board, and nobody when none are on.
@@ -85,7 +143,7 @@ class DeletedThreadArchiveLookup(
     suspend fun lookup(
         board: String,
         number: Long,
-    ): OrbinResult<Thread> {
+    ): OrbinResult<ArchivedThread> {
         val sources = registry.enabledCovering(board)
         if (sources.isEmpty()) return OrbinResult.Failure(DataError.NotFound())
         var last: DataError = DataError.NotFound()

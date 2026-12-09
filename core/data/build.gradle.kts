@@ -7,7 +7,7 @@ plugins {
 // a list, and so iOS has the same bytes Android does without a resource loader.
 val generateDeletedThreadArchiveCatalogs =
     tasks.register("generateDeletedThreadArchiveCatalogs") {
-        val input = layout.projectDirectory.dir("src/commonMain/resources/deleted-thread-archives")
+        val input = layout.projectDirectory.dir("archive-boards")
         val outputDir = layout.buildDirectory.dir("generated/deletedThreadArchives/kotlin")
         inputs.dir(input)
         outputs.dir(outputDir)
@@ -67,6 +67,9 @@ kotlin {
             api(libs.ktor.client.core)
             api(libs.androidx.datastore.preferences.core)
             api(libs.okio)
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

@@ -1,6 +1,5 @@
 package com.orbin.data.deletedarchive
 
-import com.orbin.network.NetworkConfig
 import com.orbin.network.ktor.readBoundedBytes
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
@@ -20,9 +19,12 @@ fun interface ArchiveTransport {
 data class ArchiveHttpResult(
     val status: Int,
     val body: String,
-    val retryAfterSeconds: Long? = null,
+    /** Raw `Retry-After` header: a number of seconds, or an HTTP date. */
+    val retryAfter: String? = null,
     /** The body was larger than [MAX_ARCHIVE_THREAD_BYTES] and was not kept. */
     val tooLarge: Boolean = false,
+    /** Cloudflare's `cf-mitigated` header, when the response is a challenge instead of JSON. */
+    val cfMitigated: String? = null,
 )
 
 /**
@@ -46,7 +48,7 @@ fun archiveHttpClient(engine: HttpClientEngine): HttpClient =
  */
 class KtorArchiveTransport(
     private val client: HttpClient,
-    private val userAgent: String = NetworkConfig.DEFAULT_USER_AGENT,
+    private val userAgent: String = archiveUserAgent(),
 ) : ArchiveTransport {
     override suspend fun get(url: String): ArchiveHttpResult =
         client
@@ -60,14 +62,26 @@ class KtorArchiveTransport(
             }.execute { response -> response.toArchiveResult() }
 
     private suspend fun HttpResponse.toArchiveResult(): ArchiveHttpResult {
-        val retryAfter = headers[HttpHeaders.RetryAfter]?.toLongOrNull()
+        val retryAfter = headers[HttpHeaders.RetryAfter]
+        val cfMitigated = headers[CF_MITIGATED]
         val bytes =
             try {
                 readBoundedBytes(MAX_ARCHIVE_THREAD_BYTES)
             } catch (_: IOException) {
-                return ArchiveHttpResult(status.value, body = "", retryAfterSeconds = retryAfter, tooLarge = true)
+                return ArchiveHttpResult(
+                    status.value,
+                    body = "",
+                    retryAfter = retryAfter,
+                    tooLarge = true,
+                    cfMitigated = cfMitigated,
+                )
             }
-        return ArchiveHttpResult(status = status.value, body = bytes.decodeToString(), retryAfterSeconds = retryAfter)
+        return ArchiveHttpResult(
+            status = status.value,
+            body = bytes.decodeToString(),
+            retryAfter = retryAfter,
+            cfMitigated = cfMitigated,
+        )
     }
 }
 
@@ -77,3 +91,8 @@ const val MAX_ARCHIVE_THREAD_BYTES: Int = 4 * 1024 * 1024
 private const val CONNECT_TIMEOUT_MS = 15_000L
 
 private const val READ_TIMEOUT_MS = 20_000L
+
+private const val CF_MITIGATED = "cf-mitigated"
+
+/** The fixed client name for archive requests. Not the reader-editable user agent. */
+internal expect fun archiveUserAgent(): String

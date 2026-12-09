@@ -6,6 +6,18 @@ import com.orbin.core.model.Thread
 import com.orbin.provider.api.ProviderException
 
 /**
+ * A thread read from a deleted-thread archive, with the archive [host] beside it so the reader can
+ * say where it came from.
+ */
+data class ArchivedThread(
+    val host: String,
+    val thread: Thread,
+)
+
+/** The archive answered with a clearance challenge instead of the thread. Never offered again. */
+class ArchiveChallenge : Exception("This archive asked for a challenge cookie.")
+
+/**
  * One deleted-thread archive.
  *
  * An archive is not a site. It does not implement the provider SPI, it is not registered with
@@ -33,7 +45,7 @@ interface DeletedThreadArchiveSource {
     suspend fun thread(
         board: String,
         number: Long,
-    ): OrbinResult<Thread>
+    ): OrbinResult<ArchivedThread>
 }
 
 /**
@@ -55,15 +67,16 @@ interface DeletedThreadArchiveRegistry {
  *
  * A thread the live site no longer has is [DataError.NotFound]. So is a thread the content filter
  * caught, and a thread whose site was removed: both are reported as [DataError.NotFound] with the
- * original failure on [DataError.cause]. The offer looks at that cause. A blocked thread and an
- * unknown site are never offered an archive. Any other failure means the thread may still be
- * there, so an archive is not offered either.
+ * original failure on [DataError.cause]. The offer looks at that cause. A blocked thread, an
+ * unknown site, and an archive that answered with a challenge are never offered. Any other
+ * failure means the thread may still be there, so an archive is not offered either.
  */
 fun DataError.offersDeletedThreadArchive(): Boolean {
     if (this !is DataError.NotFound) return false
     return when (cause) {
         is ProviderException.Blocked -> false
         is ProviderException.UnknownSite -> false
+        is ArchiveChallenge -> false
         else -> true
     }
 }

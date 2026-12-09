@@ -4,7 +4,7 @@ import com.orbin.domain.archive.DeletedThreadArchiveRegistry
 import com.orbin.domain.archive.DeletedThreadArchiveSource
 
 /**
- * 4plebs, desuarchive and archived.moe, each off unless [enabled] names its id.
+ * 4plebs, off unless [enabled] names its id.
  *
  * The default set is empty, which is how the archives ship. Building this reads the committed
  * board lists and does not open a connection. [ArchiveTransport.get] runs only from
