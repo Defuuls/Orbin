@@ -145,7 +145,8 @@ private fun TwoPaneSplit(
 /**
  * List and thread share the window when [width] is at least 700 dp and [height] is at least 600 dp.
  * The comparison uses the raw values: 699.6 dp stays one pane, and a short window stays one pane
- * however wide it is.
+ * however wide it is. Sheet style uses this same function. An integer width converts to [Dp]
+ * before the call. This function does not delegate to an Int overload.
  */
 fun showsTwoPanes(
     width: Dp,

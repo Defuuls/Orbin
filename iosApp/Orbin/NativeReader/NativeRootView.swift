@@ -631,7 +631,7 @@ struct NativeRootView: View {
                 legacyBoards
             }
         }
-        .sheet(item: $catalogBoard) { board in
+        .orbinScreenCover(item: $catalogBoard) { board in
             if RedesignHostKt.redesignCatalogEnabled() {
                 RedesignCatalog(
                     providerId: board.providerId,

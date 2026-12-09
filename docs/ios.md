@@ -99,9 +99,13 @@ records an earlier pass and does not by itself sign off the new system.
   device, with natural media aspect ratios and safe captions on a black ground in every theme.
   Its app bar sits above the feed; the Following and For You controls and media actions remain
   over the media. Saved and board directories keep their adaptive cover grids. A thread opened
-  from a catalog sits beside it when the window is at least 800 points wide and both sides are
-  at least 600 points (`showsTwoPanes`): an iPad Pro 11-inch (M4, 834 x 1210pt) full screen either
-  way up, but not a narrow Split View, Slide Over or Stage Manager window. The shared pane rule
+  from a catalog sits beside it when the window is at least 700 points wide and at least 600
+  points tall (`showsTwoPanes`): an iPad mini (744 x 1133pt) and an iPad Pro 11-inch (M4,
+  834 x 1210pt) full screen either way up. A narrow Split View does not (half of the 11-inch
+  landscape window is 605 points wide), and neither does Slide Over or a Stage Manager window
+  under 700 points wide or under 600 points tall. That 700 by 600 rule is the same on Android
+  and desktop. A full-size sheet fills the whole window, not the pane it was opened from. A
+  smaller window keeps the phone sheet. The shared pane rule
   gives the catalog five twelfths of the width after the 1dp divider, capped at 420dp; the thread
   takes the rest. Both panes have app bars, and opening a thread retains the catalog's scroll
   position. Back in the thread pane closes the thread and shows "Select a thread"; Back again

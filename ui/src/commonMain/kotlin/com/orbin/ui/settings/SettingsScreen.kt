@@ -2,7 +2,9 @@ package com.orbin.ui.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,18 +18,21 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.orbin.presentation.nav.ShortcutSink
 import com.orbin.presentation.settings.SettingRow
 import com.orbin.presentation.settings.SettingValue
@@ -36,11 +41,14 @@ import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.SettingsPage
 import com.orbin.presentation.settings.SettingsSection
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.chrome.LocalSheetStyle
 import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.chrome.OrbinSheet
 import com.orbin.ui.chrome.OrbinSheetRow
 import com.orbin.ui.chrome.OrbinTopBar
+import com.orbin.ui.chrome.SheetStyle
 import com.orbin.ui.chrome.backAction
+import com.orbin.ui.chrome.windowSheetStyle
 import com.orbin.ui.keyboard.KeyboardShortcuts
 import com.orbin.ui.keyboard.SearchFocus
 import com.orbin.ui.keyboard.bindSearchFocus
@@ -253,20 +261,42 @@ private fun ChoiceDialog(
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
-    Dialog(onDismissRequest = { onIntent(SettingsIntent.CloseChoice) }) {
-        OrbinSheet(onDismiss = { onIntent(SettingsIntent.CloseChoice) }) {
-            BasicText(
-                title,
-                style = roles.header.copy(color = scheme.text),
-                modifier = Modifier.padding(OrbinMetrics.TIGHT.dp),
+    val dismiss = { onIntent(SettingsIntent.CloseChoice) }
+    val rows: @Composable ColumnScope.() -> Unit = {
+        BasicText(
+            title,
+            style = roles.header.copy(color = scheme.text),
+            modifier = Modifier.padding(OrbinMetrics.TIGHT.dp),
+        )
+        options.forEachIndexed { index, option ->
+            val label = if (index == appDefaultIndex) settingsText(SettingsCopy.PLAYBACK_SCOPE) else option
+            OrbinSheetRow(
+                label = label,
+                selected = index == selected,
+                onClick = { onIntent(SettingsIntent.Choose(id, index)) },
             )
-            options.forEachIndexed { index, option ->
-                val label = if (index == appDefaultIndex) settingsText(SettingsCopy.PLAYBACK_SCOPE) else option
-                OrbinSheetRow(
-                    label = label,
-                    selected = index == selected,
-                    onClick = { onIntent(SettingsIntent.Choose(id, index)) },
-                )
+        }
+    }
+    val direction = LocalLayoutDirection.current
+    if (windowSheetStyle() == SheetStyle.FullSize) {
+        // The platform dialog width is a centered card. Full size uses the window instead.
+        Dialog(
+            onDismissRequest = dismiss,
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            CompositionLocalProvider(
+                LocalSheetStyle provides SheetStyle.FullSize,
+                LocalLayoutDirection provides direction,
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    OrbinSheet(onDismiss = dismiss, modifier = Modifier.fillMaxSize(), content = rows)
+                }
+            }
+        }
+    } else {
+        Dialog(onDismissRequest = dismiss) {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                OrbinSheet(onDismiss = dismiss, content = rows)
             }
         }
     }
