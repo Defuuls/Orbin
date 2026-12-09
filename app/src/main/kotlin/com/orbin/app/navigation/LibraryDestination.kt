@@ -11,7 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.CreationExtras
-import com.orbin.app.di.LibraryBindings
+import com.orbin.app.redesign.AppServices
 import com.orbin.presentation.library.LibraryEffect
 import com.orbin.presentation.library.LibraryTab
 import com.orbin.presentation.library.LibraryViewModel
@@ -53,7 +53,7 @@ internal fun LibraryDestination(
 }
 
 internal fun libraryViewModelFactory(
-    bindings: LibraryBindings,
+    services: AppServices,
     tab: LibraryTab,
 ): ViewModelProvider.Factory =
     object : ViewModelProvider.Factory {
@@ -62,17 +62,6 @@ internal fun libraryViewModelFactory(
             extras: CreationExtras,
         ): T {
             @Suppress("UNCHECKED_CAST")
-            return LibraryViewModel(
-                sites = bindings.sites,
-                bookmarks = bindings.bookmarks,
-                history = bindings.history,
-                settings = bindings.settings,
-                memory = bindings.memory,
-                boards = bindings.boards,
-                media = bindings.media,
-                downloads = bindings.downloads,
-                statuses = bindings.statuses,
-                initialTab = tab,
-            ) as T
+            return services.libraryViewModel(tab) as T
         }
     }

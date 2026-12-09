@@ -189,6 +189,49 @@ def check_ui_module(
             fail(errors, f"{path} imports data, a repository or a provider: import {imported}")
 
 
+# Hilt belongs to the old stack. Redesigned code receives what it needs as parameters (on Android,
+# `AppServices` from MainActivity), so Phase 4 removes Hilt by replacing the one module that builds
+# them. A fully qualified reference counts as much as an import.
+OLD_DI_PACKAGES = ("dagger", "javax.inject", "androidx.hilt")
+OLD_DI_REFERENCE = re.compile(
+    r"\b(?:" + "|".join(re.escape(package) for package in OLD_DI_PACKAGES) + r")\.[A-Za-z_]"
+)
+OLD_DI_FREE_ROOTS = (
+    "presentation/src",
+    "ui/src",
+    "app/src/main/kotlin/com/orbin/app/redesign",
+)
+_COMMENT_OR_STRING = re.compile(
+    r'//[^\n]*|/\*.*?\*/|"""(?:.|\n)*?"""|"(?:\\.|[^"\\\n])*"',
+    re.DOTALL,
+)
+
+
+def _blank_out(match: re.Match[str]) -> str:
+    """Replace a comment or string with spaces, keeping its newlines so line numbers stay right."""
+    return re.sub(r"[^\n]", " ", match.group(0))
+
+
+def old_di_reference_errors(path: str, text: str) -> list[str]:
+    """Every Hilt, Dagger or javax.inject reference in code, ignoring comments and strings."""
+    code = _COMMENT_OR_STRING.sub(_blank_out, text)
+    errors = []
+    for match in OLD_DI_REFERENCE.finditer(code):
+        line = code.count("\n", 0, match.start()) + 1
+        errors.append(f"{path}:{line} uses Dagger injection in redesigned code; take it as a parameter instead")
+    return errors
+
+
+def check_old_di_free(errors: list[str], root: pathlib.Path = ROOT) -> None:
+    for rel in OLD_DI_FREE_ROOTS:
+        base = root / rel
+        if not base.exists():
+            continue
+        for file in sorted(base.rglob("*.kt")):
+            for error in old_di_reference_errors(str(file.relative_to(root)), file.read_text(encoding="utf-8")):
+                fail(errors, error)
+
+
 def check_core_model_purity(errors: list[str]) -> None:
     """Prevent Android/infrastructure imports from slipping into the pure core model source tree."""
     forbidden_prefixes = (
@@ -337,6 +380,9 @@ def main() -> int:
 
     # Prevent Android/infrastructure imports from slipping into the pure core model source tree.
     check_core_model_purity(errors)
+
+    # The redesigned screens, their ViewModels and their Android routes stay free of Hilt.
+    check_old_di_free(errors)
 
     # :presentation sits on domain and core, never on Compose UI or a data implementation.
     # :ui may depend only on :presentation and :domain, and neither module may import the old theme.

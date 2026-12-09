@@ -19,10 +19,10 @@ Reviewed section by section (architecture, code, tests, performance) and approve
 
 | # | Decision |
 |---|---|
-| A1 | One shared `:presentation` module: a KMP `ViewModel` per screen (`androidx.lifecycle` 2.11, already a dependency) exposing `StateFlow<ScreenState>` and intents. Replaces the 17 Hilt ViewModels in `feature/*` and 3 more in `:app` (`MainViewModel`, `ThreadCollectionsViewModel`, `LibraryBindings`), and the iOS presenters in `app-ios` (`NativeReaderController`, `NativeReaderPresentation`, `NativeSettings`…). |
+| A1 | One shared `:presentation` module: a KMP `ViewModel` per screen (`androidx.lifecycle` 2.11, already a dependency) exposing `StateFlow<ScreenState>` and intents. Replaces the 17 Hilt ViewModels in `feature/*` and 2 more in `:app` (`MainViewModel`, `ThreadCollectionsViewModel`), and the iOS presenters in `app-ios` (`NativeReaderController`, `NativeReaderPresentation`, `NativeSettings`…). |
 | A2 | A new `:ui` Compose Multiplatform module with a new design system and every screen. Both apps switch screen by screen behind a build flag; `ui-next`, `ui-sync` and the SwiftUI reader are deleted at the end. |
 | A3 | `SharedGraph` is the only composition root on both apps. It still uses kotlin-inject; A5 moves it to manual DI. Hilt goes; Android platform services (WorkManager, notifications) get small factories. Navigation is a small in-house typed navigator in common code (back stack, deep links, iPad and foldable split panes). No navigation library. |
-| A4 | A `:platform` module with narrow `expect`/`actual` interfaces for the native islands: video (ExoPlayer; AVPlayer and the WebM page), share/Photos, App lock and privacy cover, haptics, notifications. Embedded with `AndroidView`/`UIKitView`. Reuses `NativeUiBridge`, `media` and `SystemMediaPolicy`; the `native-networking` validation keeps covering every Swift and Kotlin entry point. |
+| A4 | A `:platform` module with narrow `expect`/`actual` interfaces for the native islands that have no shared seam yet: `ShareSheet` (a file, text or a link) and `SaveToLibrary` (Photos on iOS, MediaStore on Android), and later video, whose interface is taken from the [video playback specification](media/video-playback-spec.md) when the clean-room integration lands. Downloading the file stays in `:media` and `app-ios`. Notifications already have one (`domain.ThreadNotifier`), haptics use Compose's `LocalHapticFeedback`, and the lock and privacy cover stay each platform's own window above the shell. Embedded with `AndroidView`/`UIKitView`. Reuses `NativeUiBridge`, `media` and `SystemMediaPolicy`; the `native-networking` validation keeps covering every Swift and Kotlin entry point. |
 | A5 | kotlin-inject stays banned. `SharedGraph` (`core/graph/src/commonMain/kotlin/com/orbin/graph/SharedGraph.kt`: one `@Component`, one `@Scope`, 26 `@Provides`, and a KSP run per target) moves to manual DI in a Phase 4 prep PR. `createSharedGraph` keeps its signature. That PR removes the KSP plugin from `:core:graph` and the `kotlinInject`, `kotlin-inject-runtime`, and `kotlin-inject-compiler` entries from `gradle/libs.versions.toml`. |
 | C1 | One declarative settings schema in `:presentation` (id, label resource, kind, getter/setter on `SettingsRepository`, section, platform availability) rendered by one Settings screen. Replaces `NextSettingsRegistry`, `AndroidReaderSettingsRows`, `PlaybackSettingsRows`, `ReaderSettings` and the Swift settings sections. |
 | C2 | Structure rules for `:ui` and `:presentation`, enforced by detekt from the first commit: a screen is a stateless `Content(state, onIntent)` plus small components; state lives only in the ViewModel; files stay at or under about 400 lines (`LargeClass`, `LongMethod`, `LongParameterList`). |
@@ -326,13 +326,23 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
   back-stack restoration and a ViewModel scope on each back-stack entry (not Phase 3). The
   settings schema is still to come. New ViewModels follow `ProviderRegistry.providers` and load
   sites through `FanOut`; see [redesign-handoff.md](redesign-handoff.md).
-- Phase 1 still has to record the two immersive-scroll budgets Phase 0 never captured (next-video
-  start after a swipe, and memory over 100 swipes). Detail is in
-  [redesign-handoff.md](redesign-handoff.md).
-- `:platform` interfaces and both implementations. Not started. It is open Phase 2 work, and Phase 4
-  does not delete the native islands until the module exists.
-- App shells: `SharedGraph` as the root on Android (Hilt removed) and iOS; one `UIViewController` host
-  with the lock and privacy windows; the build flag that picks the old or new screen per destination.
+- The two immersive-scroll budgets Phase 0 never captured (next-video start after a swipe, and
+  memory over 100 swipes) can only be measured on the real immersive screen, so they are part of
+  Phase 2 step 4's exit, measured by CH-17 in the
+  [video playback specification](media/video-playback-spec.md).
+- `:platform` interfaces and both implementations, as A4 describes. Phase 4 does not delete the
+  native islands until the module exists.
+- App shells:
+  - Android: the redesigned screens read one `AppServices` (the `SharedGraph` and the few
+    Android-only services), provided once by `MainActivity`. They hold no Hilt lookups, and
+    `scripts/validate_architecture.py` rejects Hilt in `:ui`, `:presentation` and
+    `app/.../redesign`. Hilt still assembles the graph while the old screens need it; Phase 4
+    removes it.
+  - iOS: UIKit owns the window, with the lock and privacy cover in their own window above it. One
+    Compose root on the `:presentation` navigator hosts every destination, the old SwiftUI screens
+    included while their flags are off. It sits behind its own switch, off until it is checked on
+    an iPhone and an iPad and its cold start is measured.
+  - The build flag picks the old or new screen per destination (`ScreenFlags`).
 - **Exit:** both apps launch into the new shell with old screens still behind the flag; nothing
   user-visible changes yet.
 
@@ -372,6 +382,9 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
    - [ ] Next, previous, and pause are also buttons. VoiceOver and TalkBack read the overlay. Reduce
      Motion turns off auto-advance and transitions
    - [ ] `ScreenFlags.IMMERSIVE` stays off until the flag-flip step
+   - [ ] Exit: the two budgets Phase 0 never captured, measured by CH-17 on an iPhone with
+     ProMotion, an iPad and a Pixel 10 Pro XL, and written down here: the next video playing within
+     300 ms of a swipe on Wi-Fi, and memory flat across 100 swipes
 5. **Boards and catalog** — shared screens are behind the flag (off). Catalog header, grid,
    badges and sort sheet follow the phase 2 spec. The layout sheet (Card / Compact / Grid /
    Immersive) belongs to the feed screen, not this one.
@@ -485,7 +498,8 @@ foldable.
 - [ ] The old `Route.Sites` path: `data object Sites` in `app/src/main/kotlin/com/orbin/app/navigation/Routes.kt`,
   `composable<Route.Sites>` in `OrbinNavHost`, and the settings-tab mapping in `LibraryNavigation`
 - [ ] Remove Hilt from `:app`, `:data`, `:network`, `:media`, and `:core:common-android`. Each applies
-  the `orbin.android.hilt` plugin. This includes the 3 `:app` ViewModels in A1
+  the `orbin.android.hilt` plugin. This includes the 2 `:app` ViewModels in A1. The redesigned
+  screens already take `AppServices` as a parameter, so only the module that builds it changes
 - [ ] Move `SharedGraph` to manual DI (A5). `createSharedGraph` keeps its signature. Remove the
   `:core:graph` KSP plugin and the kotlin-inject entries in `gradle/libs.versions.toml`.
   kotlin-inject stays banned

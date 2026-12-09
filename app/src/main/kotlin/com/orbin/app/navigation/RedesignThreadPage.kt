@@ -8,11 +8,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.orbin.app.di.rememberThreadHostBindings
+import com.orbin.app.redesign.LocalAppServices
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
@@ -70,7 +71,8 @@ internal fun CatalogOpenedThread(
     store: OpenThreadStore,
 ) {
     val close = LocalCatalogDetailClose.current
-    val bindings = rememberThreadHostBindings()
+    val services = LocalAppServices.current
+    val bindings = remember(services) { services.threadHostBindings() }
     val key = ThreadKey(ProviderId(provider), BoardId(board), ThreadId(thread))
     val model =
         store.modelFor(key) {
@@ -103,7 +105,8 @@ private fun RedesignThreadPage(
     onBack: () -> Unit,
     onOpenMedia: (Int) -> Unit,
 ) {
-    val bindings = rememberThreadHostBindings()
+    val services = LocalAppServices.current
+    val bindings = remember(services) { services.threadHostBindings() }
     val key = ThreadKey(ProviderId(provider), BoardId(board), ThreadId(thread))
     val model =
         viewModel(key = "$provider/$board/$thread") {

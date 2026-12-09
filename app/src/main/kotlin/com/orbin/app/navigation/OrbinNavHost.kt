@@ -1,6 +1,5 @@
 package com.orbin.app.navigation
 
-import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,10 +17,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -31,19 +28,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.orbin.app.LocalOrbinSnackbarHostState
 import com.orbin.app.R
-import com.orbin.app.di.LibraryBindings
-import com.orbin.app.di.ScreenGraphPoint
+import com.orbin.app.redesign.AppServices
 import com.orbin.app.redesign.BoardListRoute
 import com.orbin.app.redesign.CatalogRoute
-import com.orbin.app.search.LocalSearchBindings
+import com.orbin.app.redesign.LocalAppServices
 import com.orbin.app.search.SearchRoute
 import com.orbin.core.model.ThreadPresentation
-import com.orbin.domain.repository.BoardPreferencesRepository
-import com.orbin.domain.repository.BoardRepository
-import com.orbin.domain.repository.BookmarkRepository
-import com.orbin.domain.repository.HistoryRepository
-import com.orbin.domain.repository.SavedThreadRepository
-import com.orbin.domain.repository.SettingsRepository
 import com.orbin.feature.board.NextBoardScreen
 import com.orbin.feature.downloads.DownloadsScreen
 import com.orbin.feature.gallery.GalleryScreen
@@ -57,9 +47,7 @@ import com.orbin.feature.search.NextSearchScreen
 import com.orbin.feature.settings.NextSettingsScreen
 import com.orbin.feature.settings.sites.SitesScreen
 import com.orbin.feature.thread.NextThreadScreen
-import com.orbin.graph.SharedGraph
 import com.orbin.presentation.feed.FeedReader
-import com.orbin.presentation.feed.RepositoryFeedReader
 import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.library.LibraryTab
 import com.orbin.presentation.library.LibraryViewModel
@@ -69,10 +57,6 @@ import com.orbin.uinext.components.LibrarySection
 import com.orbin.uinext.components.LocalOrbinNavigationAtSide
 import com.orbin.uinext.components.NextDestination
 import com.orbin.uinext.components.readerKeyboardShortcuts
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
-import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
 
 internal const val THREAD_MEDIA_SCROLL_INDEX_KEY = "threadMediaScrollIndex"
 internal const val NO_THREAD_MEDIA_SCROLL_INDEX = -1
@@ -90,6 +74,8 @@ fun OrbinNavHost(
     onChromeVisibleChange: (Boolean) -> Unit = {},
     onOnboardingCompleted: () -> Unit = {},
 ) {
+    // Read once here; the routes below receive what they need as parameters.
+    val services = LocalAppServices.current
     val openTabs =
         androidx.compose.runtime.saveable.rememberSaveable(
             saver =
@@ -194,7 +180,7 @@ fun OrbinNavHost(
                 onDestination = onDestination,
             ) { sourceOpenThread ->
                 if (ScreenFlags.FEED) {
-                    val wiring = rememberFeedWiring()
+                    val wiring = rememberFeedWiring(services)
                     FeedDestination(
                         target = homeFeedTarget(),
                         sites = wiring.sites,
@@ -235,7 +221,7 @@ fun OrbinNavHost(
             if (ScreenFlags.BOARDS) {
                 val browse = LocalUriHandler.current
                 BoardListRoute(
-                    graph = rememberScreenGraph(),
+                    graph = services.graph,
                     onOpenBoard = { provider, board, title ->
                         navController.navigate(Route.Board(provider, board, title))
                     },
@@ -281,7 +267,7 @@ fun OrbinNavHost(
                     Box(Modifier.fillMaxSize().padding(padding)) {
                         if (ScreenFlags.SEARCH) {
                             SearchRoute(
-                                bindings = LocalSearchBindings.current,
+                                bindings = remember(services) { services.searchBindings() },
                                 onOpenThread = sourceOpenThread,
                                 onOpenPost = { provider, board, thread, post, title ->
                                     backStackEntry.savedStateHandle[INITIAL_THREAD_POST_OWNER_KEY] =
@@ -330,7 +316,7 @@ fun OrbinNavHost(
             if (screen == BoardScreen.RedesignCatalog) {
                 val browse = LocalUriHandler.current
                 CatalogRoute(
-                    graph = rememberScreenGraph(),
+                    graph = services.graph,
                     providerId = boardRoute.provider,
                     boardId = boardRoute.board,
                     title = boardRoute.title,
@@ -345,7 +331,7 @@ fun OrbinNavHost(
                 return@composable
             }
             if (screen == BoardScreen.Feed) {
-                val wiring = rememberFeedWiring()
+                val wiring = rememberFeedWiring(services)
                 FeedDestination(
                     target = boardFeedTarget(boardRoute.provider, boardRoute.board),
                     sites = wiring.sites,
@@ -558,6 +544,7 @@ fun OrbinNavHost(
             ) { sourceOpenThread ->
                 if (ScreenFlags.LIBRARY) {
                     LibraryRoute(
+                        services = services,
                         tab = LibraryTab.SAVED,
                         onOpenThread = sourceOpenThread,
                         bottomBar = { libraryBottomBar(NextDestination.LIBRARY, openPrimary) },
@@ -583,6 +570,7 @@ fun OrbinNavHost(
             ) { sourceOpenThread ->
                 if (ScreenFlags.LIBRARY) {
                     LibraryRoute(
+                        services = services,
                         tab = LibraryTab.HISTORY,
                         onOpenThread = sourceOpenThread,
                         onBack = { navController.navigateUp() },
@@ -608,6 +596,7 @@ fun OrbinNavHost(
             ) { sourceOpenThread ->
                 if (ScreenFlags.LIBRARY) {
                     LibraryRoute(
+                        services = services,
                         tab = LibraryTab.WATCHED,
                         onOpenThread = sourceOpenThread,
                         bottomBar = { libraryBottomBar(NextDestination.LIBRARY, openPrimary) },
@@ -626,6 +615,7 @@ fun OrbinNavHost(
         composable<Route.Downloads> {
             if (ScreenFlags.LIBRARY) {
                 LibraryRoute(
+                    services = services,
                     tab = LibraryTab.DOWNLOADS,
                     onOpenThread = { provider, board, thread, title ->
                         navController.navigate(Route.Thread(provider, board, thread, title))
@@ -642,7 +632,8 @@ fun OrbinNavHost(
 
         composable<Route.Settings> {
             if (com.orbin.presentation.flags.ScreenFlags.SETTINGS) {
-                val graph = settingsGraph()
+                val context = LocalContext.current
+                val graph = remember(services, context) { services.settingsGraph(context) }
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) {
                         com.orbin.app.settings
@@ -682,69 +673,14 @@ fun OrbinNavHost(
                 }
             }
             if (ScreenFlags.ONBOARDING) {
-                val deps = firstRunDependencies()
                 // The step lives on this ViewModel, so a configuration change keeps the picker.
-                val model =
-                    viewModel<com.orbin.presentation.firstrun.FirstRunViewModel>(
-                        factory =
-                            object : ViewModelProvider.Factory {
-                                override fun <T : ViewModel> create(
-                                    modelClass: Class<T>,
-                                    extras: CreationExtras,
-                                ): T {
-                                    @Suppress("UNCHECKED_CAST")
-                                    return com.orbin.presentation.firstrun.FirstRunViewModel(
-                                        deps.registry,
-                                        deps.boards,
-                                        deps.preferences,
-                                        deps.settings,
-                                    ) as T
-                                }
-                            },
-                    )
+                val model = viewModel { services.firstRunViewModel() }
                 FirstRunBound(model = model, onLeave = leave)
             } else {
                 OnboardingScreen(onFinish = leave)
             }
         }
     }
-}
-
-@Composable
-private fun firstRunDependencies(): FirstRunDependencies {
-    val application = LocalContext.current.applicationContext
-    return androidx.compose.runtime.remember(application) {
-        val point =
-            EntryPointAccessors.fromApplication(
-                application,
-                FirstRunDependenciesPoint::class.java,
-            )
-        FirstRunDependencies(
-            point.providerRegistry(),
-            point.boardRepository(),
-            point.boardPreferencesRepository(),
-            point.settingsRepository(),
-        )
-    }
-}
-
-private data class FirstRunDependencies(
-    val registry: ProviderRegistry,
-    val boards: BoardRepository,
-    val preferences: BoardPreferencesRepository,
-    val settings: SettingsRepository,
-)
-
-@EntryPoint
-@InstallIn(SingletonComponent::class)
-internal interface FirstRunDependenciesPoint {
-    fun providerRegistry(): ProviderRegistry
-
-    fun boardRepository(): BoardRepository
-
-    fun boardPreferencesRepository(): BoardPreferencesRepository
-
-    fun settingsRepository(): SettingsRepository
 }
 
 /** The view model belongs to the current navigation entry; progress bytes never change this state. */
@@ -757,16 +693,16 @@ private fun primaryDownloadBadge(): Int {
 
 @Composable
 private fun LibraryRoute(
+    services: AppServices,
     tab: LibraryTab,
     onOpenThread: OpenSourceThread,
     onBack: (() -> Unit)? = null,
     bottomBar: (@Composable () -> Unit)? = null,
 ) {
-    val bindings = hiltViewModel<LibraryBindings>()
     val owner = checkNotNull(LocalViewModelStoreOwner.current)
     val viewModel =
         remember(owner, tab) {
-            ViewModelProvider.create(owner, libraryViewModelFactory(bindings, tab))[LibraryViewModel::class]
+            ViewModelProvider.create(owner, libraryViewModelFactory(services, tab))[LibraryViewModel::class]
         }
     LibraryDestination(
         viewModel = viewModel,
@@ -894,55 +830,14 @@ internal fun NavHostController.openPrimaryDestination(
     navigate(Route.Settings) { launchSingleTop = true }
 }
 
-@EntryPoint
-@InstallIn(SingletonComponent::class)
-internal interface FeedHostGraph {
-    fun providerRegistry(): ProviderRegistry
-
-    fun boardPreferencesRepository(): BoardPreferencesRepository
-
-    fun bookmarkRepository(): BookmarkRepository
-
-    fun savedThreadRepository(): SavedThreadRepository
-
-    fun settingsRepository(): SettingsRepository
-
-    fun historyRepository(): HistoryRepository
-}
-
 internal class FeedWiring(
     val sites: ProviderRegistry,
     val reader: FeedReader,
 )
 
-/** Repositories stay in this allowlisted file. [FeedDestination] never touches Hilt. */
 @Composable
-internal fun rememberFeedWiring(): FeedWiring {
-    val app = LocalContext.current.applicationContext
-    val graph = remember(app) { feedHostGraph(app) }
-    val reader =
-        remember(graph) {
-            RepositoryFeedReader(
-                preferences = graph.boardPreferencesRepository(),
-                bookmarkRepository = graph.bookmarkRepository(),
-                savedThreads = graph.savedThreadRepository(),
-                settingsRepository = graph.settingsRepository(),
-                historyRepository = graph.historyRepository(),
-            )
-        }
-    return remember(graph, reader) { FeedWiring(graph.providerRegistry(), reader) }
-}
-
-private fun feedHostGraph(app: Context): FeedHostGraph =
-    EntryPointAccessors.fromApplication(app, FeedHostGraph::class.java)
-
-@Composable
-internal fun rememberScreenGraph(): SharedGraph {
-    val context = LocalContext.current.applicationContext
-    return androidx.compose.runtime.remember(context) {
-        EntryPointAccessors.fromApplication(context, ScreenGraphPoint::class.java).sharedGraph()
-    }
-}
+internal fun rememberFeedWiring(services: AppServices): FeedWiring =
+    remember(services) { FeedWiring(services.graph.providerRegistry, services.feedReader()) }
 
 /** Choosing the board already in view retains its paging generation, sort and scroll state. */
 internal fun NavHostController.selectCatalogBoard(board: Route.Board) {
@@ -952,75 +847,6 @@ internal fun NavHostController.selectCatalogBoard(board: Route.Board) {
         popUpTo<Route.Board> { inclusive = true }
         launchSingleTop = true
     }
-}
-
-@dagger.hilt.EntryPoint
-@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
-internal interface SettingsRedesignEntryPoint {
-    fun registry(): com.orbin.provider.api.ProviderRegistry
-
-    fun settings(): com.orbin.domain.repository.SettingsRepository
-
-    fun history(): com.orbin.domain.repository.HistoryRepository
-
-    fun search(): com.orbin.domain.repository.SearchRepository
-
-    fun downloads(): com.orbin.domain.repository.DownloadRepository
-
-    fun memory(): com.orbin.domain.repository.ThreadMemoryRepository
-
-    fun bookmarks(): com.orbin.domain.repository.BookmarkRepository
-
-    fun userSites(): com.orbin.domain.repository.UserSiteRepository
-
-    fun addSite(): com.orbin.domain.sites.AddSiteUseCase
-
-    fun updates(): com.orbin.domain.repository.UpdateRepository
-
-    fun images(): com.orbin.domain.repository.ImageCacheRepository
-
-    fun videos(): com.orbin.domain.repository.VideoCacheRepository
-
-    fun webSearch(): com.orbin.domain.repository.WebSearchDataRepository
-
-    fun dns(): com.orbin.core.common.network.DnsPrivacyMonitor
-
-    fun updater(): com.orbin.domain.repository.AppUpdater
-
-    fun backup(): com.orbin.feature.settings.BackupService
-}
-
-@androidx.compose.runtime.Composable
-private fun settingsGraph(): com.orbin.app.settings.SettingsGraph {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val entry =
-        dagger.hilt.android.EntryPointAccessors.fromApplication(
-            context.applicationContext,
-            SettingsRedesignEntryPoint::class.java,
-        )
-    return com.orbin.app.settings.SettingsGraph(
-        entry.registry(),
-        com.orbin.presentation.settings.SettingsStores(
-            entry.settings(),
-            entry.history(),
-            entry.search(),
-            entry.downloads(),
-            entry.memory(),
-            entry.bookmarks(),
-            entry.userSites(),
-            entry.addSite(),
-            entry.updates(),
-        ),
-        com.orbin.app.settings.AndroidSettingsServices(
-            entry.images(),
-            entry.videos(),
-            entry.webSearch(),
-            entry.dns(),
-            entry.updater(),
-            entry.backup(),
-            context.applicationContext,
-        ),
-    )
 }
 
 /** Which board screen a window gets. The redesign catalog owns the board whenever its flag is on. */

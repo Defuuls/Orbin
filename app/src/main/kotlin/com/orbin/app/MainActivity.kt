@@ -28,23 +28,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.lifecycleScope
 import com.orbin.app.navigation.Route
+import com.orbin.app.redesign.AppServices
+import com.orbin.app.redesign.LocalAppServices
 import com.orbin.app.routing.IntentRoute
 import com.orbin.app.routing.parseRoute
-import com.orbin.app.search.LocalSearchBindings
-import com.orbin.app.search.SearchBindings
 import com.orbin.app.update.LocalDataNoticeDialog
 import com.orbin.core.common.lock.AppLockController
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.secureRecentsForNsfw
 import com.orbin.data.notification.NotificationLaunchToken
-import com.orbin.domain.repository.BoardPreferencesRepository
-import com.orbin.domain.repository.BoardRepository
 import com.orbin.domain.repository.DiagnosticsRepository
-import com.orbin.domain.repository.SearchRepository
-import com.orbin.domain.repository.SettingsRepository
 import com.orbin.domain.repository.VersionGuardRepository
 import com.orbin.domain.repository.WhatsNewRepository
-import com.orbin.provider.api.ProviderRegistry
 import com.orbin.uinext.screens.SetupThemeOption
 import com.orbin.uinext.screens.UpdateThemeConfig
 import com.orbin.uinext.screens.WhatsNewOnUpdate
@@ -66,19 +61,7 @@ class MainActivity : FragmentActivity() {
     lateinit var appLockController: AppLockController
 
     @Inject
-    lateinit var searchRepository: SearchRepository
-
-    @Inject
-    lateinit var boardRepository: BoardRepository
-
-    @Inject
-    lateinit var boardPreferencesRepository: BoardPreferencesRepository
-
-    @Inject
-    lateinit var settingsRepository: SettingsRepository
-
-    @Inject
-    lateinit var providerRegistry: ProviderRegistry
+    lateinit var appServices: AppServices
 
     @Inject
     lateinit var diagnosticsRepository: DiagnosticsRepository
@@ -338,17 +321,7 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        val searchBindings =
-            remember {
-                SearchBindings(
-                    search = searchRepository,
-                    boards = boardRepository,
-                    preferences = boardPreferencesRepository,
-                    settings = settingsRepository,
-                    sites = providerRegistry,
-                )
-            }
-        CompositionLocalProvider(LocalSearchBindings provides searchBindings) {
+        CompositionLocalProvider(LocalAppServices provides appServices) {
             AppContent(
                 settings = settings,
                 ready = ready,
