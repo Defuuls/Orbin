@@ -1,6 +1,7 @@
 package com.orbin.feature.thread
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
@@ -38,6 +39,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.ThreadContextElement
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -46,11 +48,15 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
@@ -65,7 +71,21 @@ class ThreadViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    private val viewModels = mutableListOf<ThreadViewModel>()
+
     private val key = ThreadKey(ProviderId(PROVIDER), BoardId(BOARD), ThreadId(THREAD))
+
+    @After
+    fun cancelViewModelsWhileMainIsInstalled() =
+        runTest {
+            // viewModelScope outlives the test body. Cancel it before the rule resets Main, or a
+            // late resume fails with the platform dispatcher missing and the test dispatcher unset.
+            val jobs = viewModels.map { it.viewModelScope.coroutineContext.job }
+            viewModels.forEach { it.viewModelScope.cancel() }
+            jobs.joinAll()
+            advanceUntilIdle()
+            viewModels.clear()
+        }
 
     @Test
     fun `toggling bookmark on an unbookmarked thread saves it`() =
@@ -138,17 +158,19 @@ class ThreadViewModelTest {
 
     @Test
     fun `stopping notifications keeps the thread in saved items`() =
-        runTest {
+        runTest(mainDispatcherRule.testDispatcher) {
             val saved = Bookmark(key = key, title = "Saved title", createdAtMillis = 1_000L, isWatched = true)
             val bookmarks = FakeBookmarkRepository(listOf(saved))
             val viewModel = createViewModel(bookmarkRepository = bookmarks)
+            backgroundScope.launch { viewModel.isWatching.collect() }
+            runCurrent()
+            advanceUntilIdle()
 
-            viewModel.isWatching.test {
-                assertThat(awaitItem()).isTrue()
-                viewModel.toggleWatch()
-                assertThat(awaitItem()).isFalse()
-                assertThat(bookmarks.getBookmark(key)).isEqualTo(saved.copy(isWatched = false))
-            }
+            assertThat(viewModel.isWatching.value).isTrue()
+            viewModel.toggleWatch()
+            advanceUntilIdle()
+            assertThat(viewModel.isWatching.value).isFalse()
+            assertThat(bookmarks.getBookmark(key)).isEqualTo(saved.copy(isWatched = false))
         }
 
     @Test
@@ -598,7 +620,7 @@ class ThreadViewModelTest {
         savedThreadRepository = savedThreadRepository,
         presentationDispatcher = presentationDispatcher,
         threadMemoryRepository = memoryRepository,
-    )
+    ).also { viewModels += it }
 
     private fun defaultThread() =
         Thread(
