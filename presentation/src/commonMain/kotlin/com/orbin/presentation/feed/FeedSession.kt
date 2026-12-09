@@ -23,9 +23,11 @@ internal fun FeedSession.reduce(
     posts: List<FeedPost>,
 ): FeedSession =
     when (intent) {
-        FeedIntent.Refresh, is FeedIntent.RetrySite, is FeedIntent.OpenPost, is FeedIntent.PlayPost,
+        FeedIntent.Refresh, is FeedIntent.RetrySite, is FeedIntent.PlayPost,
         is FeedIntent.SetTarget, FeedIntent.ChooseBoards,
         -> this
+        is FeedIntent.OpenPost -> copy(focusId = intent.id)
+        is FeedIntent.MoveSelection -> moveFocus(posts, intent.forward)
         is FeedIntent.SetLayout -> copy(layoutSheet = false)
         is FeedIntent.SetSort -> copy(sort = intent.sort, menuId = null)
         FeedIntent.OpenLayout -> copy(layoutSheet = true, menuId = null)
@@ -47,6 +49,24 @@ internal fun FeedSession.reduce(
         is FeedIntent.OpenMenu -> copy(menuId = intent.id)
         FeedIntent.DismissMenu -> copy(menuId = null)
     }
+
+private fun FeedSession.moveFocus(
+    posts: List<FeedPost>,
+    forward: Boolean,
+): FeedSession {
+    if (posts.isEmpty()) return this
+    val index = posts.indexOfFirst { it.id == focusId }
+    val next =
+        when {
+            index < 0 && forward -> 0
+            index < 0 -> posts.lastIndex
+            forward -> (index + 1).coerceAtMost(posts.lastIndex)
+            else -> (index - 1).coerceAtLeast(0)
+        }
+    val id = posts[next].id
+    if (id == focusId) return this
+    return copy(focusId = id, focusToken = focusToken + 1)
+}
 
 internal fun FeedSortChoice.toFeedSort(): FeedSort =
     when (this) {

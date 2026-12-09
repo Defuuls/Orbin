@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.orbin.presentation.nav.ShortcutSink
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.thread.ThreadContent
 import com.orbin.presentation.thread.ThreadIntent
@@ -39,6 +41,9 @@ import com.orbin.ui.chrome.OrbinIconButton
 import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.chrome.OrbinNewCountPill
 import com.orbin.ui.chrome.OrbinTopBar
+import com.orbin.ui.keyboard.KeyboardShortcuts
+import com.orbin.ui.keyboard.SearchFocus
+import com.orbin.ui.keyboard.bindSearchFocus
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.thread_jump_previous
 import com.orbin.ui.resources.thread_refresh
@@ -57,6 +62,7 @@ import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
+import com.orbin.ui.tokens.UiScheme
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -76,7 +82,31 @@ fun ThreadScreen(
     modifier: Modifier = Modifier,
 ) {
     val scheme = LocalScheme.current
-    Box(modifier.fillMaxSize().background(scheme.ground)) {
+    val intent = rememberUpdatedState(onIntent)
+    val search = remember { SearchFocus() }
+    val sink =
+        remember {
+            ShortcutSink(
+                onMove = { forward, _ -> intent.value(ThreadIntent.SelectAdjacent(forward)) },
+                onRefresh = { intent.value(ThreadIntent.Refresh) },
+                onFocusSearch = { search.focus() },
+                onCloseDetail = { intent.value(ThreadIntent.Close) },
+                onBack = { intent.value(ThreadIntent.Close) },
+            )
+        }
+    KeyboardShortcuts(onShortcut = sink::perform, modifier = modifier) {
+        ThreadFrame(state, onIntent, search, scheme)
+    }
+}
+
+@Composable
+private fun ThreadFrame(
+    state: ScreenState<ThreadContent>,
+    onIntent: (ThreadIntent) -> Unit,
+    search: SearchFocus,
+    scheme: UiScheme,
+) {
+    Box(Modifier.fillMaxSize().background(scheme.ground)) {
         when (state) {
             ScreenState.Loading -> SkeletonState()
             is ScreenState.Empty ->
@@ -86,7 +116,7 @@ fun ThreadScreen(
                     message = errorCopy(state.error.title.text(), state.error.detail.text(), state.error.hint?.text()),
                     onRetry = { onIntent(ThreadIntent.Retry) },
                 )
-            is ScreenState.Content -> ThreadContent(state.data, onIntent)
+            is ScreenState.Content -> ThreadContent(state.data, onIntent, search)
         }
     }
 }
@@ -95,6 +125,7 @@ fun ThreadScreen(
 private fun ThreadContent(
     content: ThreadContent,
     onIntent: (ThreadIntent) -> Unit,
+    search: SearchFocus,
 ) {
     val list = LocalRetainedThreadList.current ?: rememberLazyListState()
     val reduceMotion = LocalReduceMotion.current
@@ -114,7 +145,7 @@ private fun ThreadContent(
         if (reduceMotion) list.scrollToItem(index) else list.animateScrollToItem(index)
     }
     Column(Modifier.fillMaxSize()) {
-        ThreadBar(content, onIntent)
+        ThreadBar(content, onIntent, search)
         val notice = content.notice
         if (notice != null) {
             BasicText(
@@ -163,6 +194,7 @@ private fun ThreadContent(
 private fun ThreadBar(
     content: ThreadContent,
     onIntent: (ThreadIntent) -> Unit,
+    search: SearchFocus,
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
@@ -216,6 +248,7 @@ private fun ThreadBar(
                     .fillMaxWidth()
                     .padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp)
                     .testTag(ThreadTags.SEARCH)
+                    .bindSearchFocus(search)
                     .semantics { contentDescription = searchLabel },
             decorator = { inner ->
                 Box(Modifier.padding(horizontal = OrbinMetrics.INSET.dp, vertical = OrbinMetrics.TIGHT.dp)) {

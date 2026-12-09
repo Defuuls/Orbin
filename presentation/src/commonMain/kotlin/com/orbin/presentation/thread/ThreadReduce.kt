@@ -20,6 +20,7 @@ internal fun reduce(
         is ThreadIntent.Run -> runAction(current, intent.postId, intent.action, now)
         ThreadIntent.JumpNext -> jump(current, forward = true)
         ThreadIntent.JumpPrevious -> jump(current, forward = false)
+        is ThreadIntent.SelectAdjacent -> selectAdjacent(current, intent.forward)
         is ThreadIntent.JumpTo -> jumpTo(current, intent.postId)
         is ThreadIntent.OpenMedia -> openMedia(current, intent.postId, intent.viewerIndex)
         is ThreadIntent.RevealMedia -> revealMedia(current, intent.postId, intent.viewerIndex)
@@ -251,6 +252,26 @@ private fun swipeAction(
             settings.resolveEdgeOffset(target, offsetDp)
         }
     return toAction(resolved)
+}
+
+private fun selectAdjacent(
+    hold: ThreadHold,
+    forward: Boolean,
+): ThreadStep {
+    val rows = projectOrEmpty(hold)
+    if (rows.isEmpty()) return ThreadStep(hold)
+    val index = rows.indexOfFirst { it.id == hold.highlight }
+    val next =
+        when {
+            index < 0 && forward -> 0
+            index < 0 -> rows.lastIndex
+            forward -> index + 1
+            else -> index - 1
+        }
+    if (next !in rows.indices) return ThreadStep(hold)
+    val id = rows[next].id
+    if (id == hold.highlight) return ThreadStep(hold)
+    return ThreadStep(hold.copy(highlight = id))
 }
 
 private fun jumpTarget(

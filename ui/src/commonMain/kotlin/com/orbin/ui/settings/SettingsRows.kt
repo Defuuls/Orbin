@@ -45,6 +45,7 @@ import com.orbin.presentation.settings.SettingValue
 import com.orbin.presentation.settings.SettingsCopy
 import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.TrailingKind
+import com.orbin.ui.keyboard.trackTextEntry
 import com.orbin.ui.text.isolateLtr
 import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
@@ -303,7 +304,11 @@ internal fun DraftField(
             state = state,
             textStyle = roles.body.userText().copy(color = scheme.text),
             cursorBrush = SolidColor(scheme.text),
-            modifier = Modifier.padding(top = OrbinMetrics.EDGE.dp).settingsFieldChrome(scheme.raised),
+            modifier =
+                Modifier
+                    .padding(top = OrbinMetrics.EDGE.dp)
+                    .settingsFieldChrome(scheme.raised)
+                    .trackTextEntry(),
             decorator =
                 TextFieldDecorator { inner ->
                     SettingsFieldText(

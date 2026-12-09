@@ -171,6 +171,15 @@ sealed interface FeedIntent {
         val saved: Boolean,
     ) : FeedIntent
 
+    /**
+     * Moves the keyboard selection and scrolls that row into view. [openBeside] is reserved for
+     * a future two-pane host. No screen sets it, so this does not open another pane.
+     */
+    data class MoveSelection(
+        val forward: Boolean,
+        val openBeside: Boolean,
+    ) : FeedIntent
+
     data object ScrollToTop : FeedIntent
 
     data object ShowNew : FeedIntent

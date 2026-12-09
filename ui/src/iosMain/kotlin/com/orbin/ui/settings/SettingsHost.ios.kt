@@ -1,11 +1,15 @@
 package com.orbin.ui.settings
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.window.ComposeUIViewController
+import com.orbin.presentation.nav.ShortcutSlot
 import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.SettingsPage
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.keyboard.LocalShortcutSlot
+import com.orbin.ui.keyboard.withShortcutCommands
 import com.orbin.ui.theme.OrbinTheme
 import kotlinx.coroutines.flow.StateFlow
 import platform.UIKit.UIViewController
@@ -15,10 +19,16 @@ fun settingsViewController(
     state: StateFlow<ScreenState<SettingsPage>>,
     onIntent: (SettingsIntent) -> Unit,
     onBack: (() -> Unit)? = null,
-): UIViewController =
-    ComposeUIViewController {
-        val current by state.collectAsState()
-        OrbinTheme {
-            SettingsScreen(current, onIntent, onBack)
+): UIViewController {
+    val slot = ShortcutSlot()
+    val compose =
+        ComposeUIViewController {
+            val current by state.collectAsState()
+            OrbinTheme {
+                CompositionLocalProvider(LocalShortcutSlot provides slot) {
+                    SettingsScreen(current, onIntent, onBack)
+                }
+            }
         }
-    }
+    return compose.withShortcutCommands(slot)
+}

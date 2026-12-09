@@ -53,6 +53,7 @@ import com.orbin.presentation.thread.ThreadMediaKind
 import com.orbin.presentation.thread.ThreadPost
 import com.orbin.ui.chrome.OrbinIconButton
 import com.orbin.ui.chrome.OrbinIcons
+import com.orbin.ui.keyboard.keyboardFocusRing
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaKind
 import com.orbin.ui.media.MediaVisual
@@ -115,7 +116,8 @@ internal fun ThreadReply(
                     onDragCancel = { drag = 0f },
                     onHorizontalDrag = { _, amount -> drag += amount },
                 )
-            }.semantics {
+            }.keyboardFocusRing(highlighted, inside = true)
+            .semantics {
                 customActions =
                     labels.map { (action, label) ->
                         CustomAccessibilityAction(label) {

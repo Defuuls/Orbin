@@ -16,6 +16,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
@@ -26,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.orbin.presentation.nav.ShortcutSink
 import com.orbin.presentation.settings.SettingRow
 import com.orbin.presentation.settings.SettingValue
 import com.orbin.presentation.settings.SettingsCopy
@@ -38,6 +41,9 @@ import com.orbin.ui.chrome.OrbinSheet
 import com.orbin.ui.chrome.OrbinSheetRow
 import com.orbin.ui.chrome.OrbinTopBar
 import com.orbin.ui.chrome.backAction
+import com.orbin.ui.keyboard.KeyboardShortcuts
+import com.orbin.ui.keyboard.SearchFocus
+import com.orbin.ui.keyboard.bindSearchFocus
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.settings_empty_body
 import com.orbin.ui.resources.settings_error_body
@@ -50,6 +56,7 @@ import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
+import com.orbin.ui.tokens.UiScheme
 import org.jetbrains.compose.resources.stringResource
 
 const val SETTINGS_SCREEN = "settings-screen"
@@ -64,7 +71,31 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val scheme = LocalScheme.current
-    Column(modifier.fillMaxSize().background(scheme.ground).testTag(SETTINGS_SCREEN)) {
+    val intent = rememberUpdatedState(onIntent)
+    val back = rememberUpdatedState(onBack)
+    val search = remember { SearchFocus() }
+    val sink =
+        remember {
+            ShortcutSink(
+                onRefresh = { intent.value(SettingsIntent.Retry) },
+                onFocusSearch = { search.focus() },
+                onBack = { back.value?.invoke() },
+            )
+        }
+    KeyboardShortcuts(onShortcut = sink::perform, modifier = modifier) {
+        SettingsFrame(state, onIntent, onBack, search, scheme)
+    }
+}
+
+@Composable
+private fun SettingsFrame(
+    state: ScreenState<SettingsPage>,
+    onIntent: (SettingsIntent) -> Unit,
+    onBack: (() -> Unit)?,
+    search: SearchFocus,
+    scheme: UiScheme,
+) {
+    Column(Modifier.fillMaxSize().background(scheme.ground).testTag(SETTINGS_SCREEN)) {
         Column(Modifier.fillMaxWidth().wrapContentHeight().testTag(SETTINGS_CONTENT)) {
             OrbinTopBar(
                 title = settingsText(SettingsCopy.TITLE),
@@ -93,7 +124,7 @@ fun SettingsScreen(
                         onRetry = { onIntent(SettingsIntent.Retry) },
                         icon = OrbinIcons.NoConnection,
                     )
-                is ScreenState.Content -> SettingsBody(state.data, onIntent)
+                is ScreenState.Content -> SettingsBody(state.data, onIntent, search)
             }
         }
     }
@@ -103,6 +134,7 @@ fun SettingsScreen(
 private fun SettingsBody(
     page: SettingsPage,
     onIntent: (SettingsIntent) -> Unit,
+    search: SearchFocus,
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
@@ -131,6 +163,7 @@ private fun SettingsBody(
                     Modifier
                         .padding(start = OrbinMetrics.TIGHT.dp)
                         .weight(1f)
+                        .bindSearchFocus(search)
                         .semantics { contentDescription = query },
                 decorator =
                     TextFieldDecorator { inner ->

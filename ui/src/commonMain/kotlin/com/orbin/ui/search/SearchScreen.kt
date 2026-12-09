@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.orbin.presentation.nav.ShortcutSink
 import com.orbin.presentation.search.SearchContent
 import com.orbin.presentation.search.SearchIntent
 import com.orbin.presentation.search.SearchResultsPhase
@@ -17,6 +20,8 @@ import com.orbin.presentation.search.SearchTab
 import com.orbin.presentation.state.PartialFailure
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.chrome.OrbinIcons
+import com.orbin.ui.keyboard.KeyboardShortcuts
+import com.orbin.ui.keyboard.SearchFocus
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.search_follow_body
 import com.orbin.ui.resources.search_follow_title
@@ -38,6 +43,7 @@ import com.orbin.ui.state.StateIcon
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
+import com.orbin.ui.tokens.UiScheme
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -50,15 +56,43 @@ fun SearchScreen(
     onIntent: (SearchIntent) -> Unit,
     modifier: Modifier = Modifier,
     webContent: (@Composable () -> Unit)? = null,
+    onBack: () -> Unit = {},
 ) {
     val scheme = LocalScheme.current
     val content = (state as? ScreenState.Content)?.data ?: SearchContent()
     val refreshing = state is ScreenState.Loading || (state as? ScreenState.Content)?.refreshing == true
     val partials = (state as? ScreenState.Content)?.partialFailures.orEmpty()
-    Column(modifier.fillMaxSize().background(scheme.ground)) {
+    val intent = rememberUpdatedState(onIntent)
+    val back = rememberUpdatedState(onBack)
+    val search = remember { SearchFocus() }
+    val sink =
+        remember {
+            ShortcutSink(
+                onRefresh = { intent.value(SearchIntent.Submit) },
+                onFocusSearch = { search.focus() },
+                onBack = { back.value() },
+            )
+        }
+    KeyboardShortcuts(onShortcut = sink::perform, modifier = modifier) {
+        SearchColumn(content, refreshing, partials, onIntent, search, webContent, scheme)
+    }
+}
+
+@Composable
+private fun SearchColumn(
+    content: SearchContent,
+    refreshing: Boolean,
+    partials: List<PartialFailure>,
+    onIntent: (SearchIntent) -> Unit,
+    search: SearchFocus,
+    webContent: (@Composable () -> Unit)?,
+    scheme: UiScheme,
+) {
+    Column(Modifier.fillMaxSize().background(scheme.ground)) {
         SearchQueryRow(
             query = content.query,
             onIntent = onIntent,
+            focus = search,
             modifier = Modifier.padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.EDGE.dp),
         )
         SearchTabStrip(

@@ -2,6 +2,7 @@ package com.orbin.ios
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -13,8 +14,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import com.orbin.presentation.flags.ScreenFlags
+import com.orbin.presentation.nav.ShortcutSlot
 import com.orbin.presentation.nav.viewModelFactory
 import com.orbin.presentation.search.SearchViewModel
+import com.orbin.ui.keyboard.LocalShortcutSlot
+import com.orbin.ui.keyboard.withShortcutCommands
 import com.orbin.ui.search.SearchScreen
 import com.orbin.ui.theme.OrbinTheme
 import platform.UIKit.UIViewController
@@ -23,8 +27,16 @@ import platform.UIKit.UIViewController
 fun searchDestinationEnabled(): Boolean = ScreenFlags.SEARCH
 
 /** The shared search screen. [onOpenThread] receives provider, board, thread number, and title. */
-fun searchViewController(onOpenThread: (String, String, Long, String) -> Unit): UIViewController =
-    ComposeUIViewController { SearchHost(onOpenThread) }
+fun searchViewController(onOpenThread: (String, String, Long, String) -> Unit): UIViewController {
+    val slot = ShortcutSlot()
+    val compose =
+        ComposeUIViewController {
+            CompositionLocalProvider(LocalShortcutSlot provides slot) {
+                SearchHost(onOpenThread)
+            }
+        }
+    return compose.withShortcutCommands(slot)
+}
 
 @Composable
 private fun SearchHost(onOpenThread: (String, String, Long, String) -> Unit) {

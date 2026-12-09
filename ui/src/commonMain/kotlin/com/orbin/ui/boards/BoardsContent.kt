@@ -17,6 +17,8 @@ import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,11 +28,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.boards.BoardsData
 import com.orbin.presentation.boards.BoardsIntent
+import com.orbin.presentation.nav.ShortcutSink
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.UiError
 import com.orbin.ui.chrome.BarAction
 import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.chrome.OrbinTopBar
+import com.orbin.ui.keyboard.KeyboardShortcuts
+import com.orbin.ui.keyboard.SearchFocus
+import com.orbin.ui.keyboard.bindSearchFocus
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.boards_empty_body
 import com.orbin.ui.resources.boards_no_match
@@ -55,30 +61,45 @@ fun BoardsContent(
     state: ScreenState<BoardsData>,
     onIntent: (BoardsIntent) -> Unit,
     modifier: Modifier = Modifier,
+    onBack: () -> Unit = {},
 ) {
     val scheme = LocalScheme.current
-    Column(modifier.fillMaxSize().background(scheme.ground)) {
-        BoardsBar(onIntent)
-        BoardsSearch(
-            query = (state as? ScreenState.Content)?.data?.query.orEmpty(),
-            onQuery = { onIntent(BoardsIntent.SetQuery(it)) },
-        )
-        when (state) {
-            ScreenState.Loading -> SkeletonState()
-            is ScreenState.Empty ->
-                MarkedEmpty(
-                    state.reason.text(),
-                    stringResource(Res.string.boards_empty_body),
-                    OrbinIcons.Boards,
-                )
-            is ScreenState.Failed ->
-                ErrorState(
-                    title = state.error.title.text(),
-                    body = state.error.detail.text(),
-                    onRetry = { onIntent(BoardsIntent.Retry) },
-                    icon = OrbinIcons.NoConnection,
-                )
-            is ScreenState.Content -> BoardSections(state, onIntent)
+    val intent = rememberUpdatedState(onIntent)
+    val back = rememberUpdatedState(onBack)
+    val search = remember { SearchFocus() }
+    val sink =
+        remember {
+            ShortcutSink(
+                onRefresh = { intent.value(BoardsIntent.Refresh) },
+                onFocusSearch = { search.focus() },
+                onBack = { back.value() },
+            )
+        }
+    KeyboardShortcuts(onShortcut = sink::perform, modifier = modifier) {
+        Column(Modifier.fillMaxSize().background(scheme.ground)) {
+            BoardsBar(onIntent)
+            BoardsSearch(
+                query = (state as? ScreenState.Content)?.data?.query.orEmpty(),
+                onQuery = { onIntent(BoardsIntent.SetQuery(it)) },
+                focus = search,
+            )
+            when (state) {
+                ScreenState.Loading -> SkeletonState()
+                is ScreenState.Empty ->
+                    MarkedEmpty(
+                        state.reason.text(),
+                        stringResource(Res.string.boards_empty_body),
+                        OrbinIcons.Boards,
+                    )
+                is ScreenState.Failed ->
+                    ErrorState(
+                        title = state.error.title.text(),
+                        body = state.error.detail.text(),
+                        onRetry = { onIntent(BoardsIntent.Retry) },
+                        icon = OrbinIcons.NoConnection,
+                    )
+                is ScreenState.Content -> BoardSections(state, onIntent)
+            }
         }
     }
 }
@@ -119,6 +140,7 @@ private fun MarkedEmpty(
 private fun BoardsSearch(
     query: String,
     onQuery: (String) -> Unit,
+    focus: SearchFocus,
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
@@ -144,6 +166,7 @@ private fun BoardsSearch(
                 .heightIn(min = OrbinMetrics.FIELD.dp)
                 .touchTarget()
                 .testTag(BoardTags.SEARCH)
+                .bindSearchFocus(focus)
                 .semantics { contentDescription = label }
                 .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
                 .background(scheme.raised)

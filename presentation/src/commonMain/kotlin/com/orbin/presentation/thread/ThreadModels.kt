@@ -175,6 +175,11 @@ sealed interface ThreadIntent {
 
     data object JumpPrevious : ThreadIntent
 
+    /** Moves the keyboard selection to the next or previous visible post and scrolls to it. */
+    data class SelectAdjacent(
+        val forward: Boolean,
+    ) : ThreadIntent
+
     data class JumpTo(
         val postId: Long,
     ) : ThreadIntent

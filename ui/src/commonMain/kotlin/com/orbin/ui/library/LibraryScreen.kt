@@ -16,6 +16,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +27,7 @@ import com.orbin.presentation.library.LibraryAvailability
 import com.orbin.presentation.library.LibraryIntent
 import com.orbin.presentation.library.LibraryPage
 import com.orbin.presentation.library.LibraryTab
+import com.orbin.presentation.nav.ShortcutSink
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.chrome.BarAction
 import com.orbin.ui.chrome.OrbinIcons
@@ -33,6 +35,7 @@ import com.orbin.ui.chrome.OrbinTabSpec
 import com.orbin.ui.chrome.OrbinTabs
 import com.orbin.ui.chrome.OrbinTopBar
 import com.orbin.ui.chrome.backAction
+import com.orbin.ui.keyboard.KeyboardShortcuts
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.library_clear
 import com.orbin.ui.resources.library_files
@@ -68,8 +71,37 @@ fun LibraryScreen(
         if (page != null) selected = page.tab
     }
     val tab = page?.tab ?: selected
+    val intent = rememberUpdatedState(onIntent)
+    val back = rememberUpdatedState(onBack)
+    val sheetOpen = page?.pendingClear == true
+    KeyboardShortcuts(
+        onShortcut = { shortcut ->
+            ShortcutSink(
+                detailOpen = sheetOpen,
+                onRefresh = { intent.value(LibraryIntent.Refresh) },
+                onCloseDetail = { intent.value(LibraryIntent.DismissClear) },
+                onBack = { back.value?.invoke() },
+            ).perform(shortcut)
+        },
+        modifier = modifier,
+    ) {
+        LibraryFrame(state, onIntent, onBack, tab) { next ->
+            selected = next
+        }
+    }
+}
+
+@Composable
+private fun LibraryFrame(
+    state: ScreenState<LibraryPage>,
+    onIntent: (LibraryIntent) -> Unit,
+    onBack: (() -> Unit)?,
+    tab: LibraryTab,
+    onSelect: (LibraryTab) -> Unit,
+) {
+    val page = (state as? ScreenState.Content)?.data
     Column(
-        modifier
+        Modifier
             .testTag(LibraryTags.SCREEN)
             .fillMaxSize()
             .background(LocalScheme.current.ground),
@@ -80,7 +112,7 @@ fun LibraryScreen(
             selectedId = tab.name,
             onSelect = { id ->
                 val next = LibraryTab.valueOf(id)
-                selected = next
+                onSelect(next)
                 onIntent(LibraryIntent.SelectTab(next))
             },
         )

@@ -412,6 +412,14 @@ is a later PR, one screen at a time, after the Phase 3 iOS sheet and presentatio
   `⌘L`, `Esc`), pointer hover and multi-window. Phone back-stack restoration and per-entry
   ViewModel scopes are a Phase 1 requirement; this phase adds expanded and multi-window state
   on that navigator.
+- Keyboard shortcuts, before the hover work: `j` and `k` move the selection on Feed and Thread
+  and scroll that row into view. Opening the other pane has not shipped. `openBeside` stays on
+  the shortcut step for a future two-pane host, and no screen passes it. `Esc` closes an open
+  detail, then goes back. Command or Ctrl+R refreshes. Command or Ctrl+L focuses the search
+  field. The focus ring is the existing 1.5 dp violet stroke. On an edge-to-edge row it sits
+  inside the row and does not move it; a card that already has a gutter draws it outside. It
+  shows only after a key. A pointer or a touch clears it. Holding Command on iPad lists the
+  shortcuts. Pointer hover is a later change. The catalog screen is not wired to these keys yet.
 - The last PR in this phase is the iOS sheet and presentation PR. The screen-flag step comes
   immediately after it.
 - **Goldens at every window class,** accepted in the design review of #1124:
