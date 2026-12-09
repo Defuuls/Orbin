@@ -185,6 +185,35 @@ class FoolFuukaArchiveSourceTest {
         }
 
     @Test
+    fun anOversizedNonChallenge429BacksOffInsteadOfParsing() =
+        runTest {
+            val clock = FakeClock(1_000_000L)
+            var calls = 0
+            val source =
+                FoolFuukaArchiveSource(
+                    fourplebs(),
+                    ArchiveTransport {
+                        calls += 1
+                        ArchiveHttpResult(
+                            FoolFuukaResponses.HTTP_TOO_MANY_REQUESTS,
+                            FoolFuukaFixtures.normal,
+                            retryAfter = "999999",
+                            tooLarge = true,
+                        )
+                    },
+                    enabled = true,
+                    now = clock::now,
+                )
+            val limited = source.thread("adv", 1L).errorOrNull()
+            assertIs<DataError.RateLimited>(limited)
+            assertEquals(MAX_RETRY_SECONDS, limited.retryAfterSeconds)
+            clock.advance(MAX_RETRY_SECONDS * 1_000L - 1)
+            val cooled = source.thread("adv", 1L).errorOrNull()
+            assertIs<DataError.RateLimited>(cooled)
+            assertEquals(1, calls)
+        }
+
+    @Test
     fun aChallenge403HonorsRetryAfter() =
         runTest {
             val clock = FakeClock(1_000_000L)
