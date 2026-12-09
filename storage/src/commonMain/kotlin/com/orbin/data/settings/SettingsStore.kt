@@ -105,7 +105,10 @@ class SettingsStore(
     }
 
     override suspend fun setHiddenThreadPatterns(value: List<String>) {
-        edit { it[Keys.hiddenThreadPatterns] = playbackJson.encodeToString(value.distinct()) }
+        // Keep every pattern the reader stored, including ones matching now rejects. The editor
+        // flags those; matching skips them. Trimming is the only rewrite.
+        val stored = value.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        edit { it[Keys.hiddenThreadPatterns] = playbackJson.encodeToString(stored) }
     }
 
     override suspend fun setPostFilterRules(value: List<PostFilterRule>) {

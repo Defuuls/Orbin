@@ -8,6 +8,8 @@ All notable changes to Orbin are documented here. The format is based on
 
 ### Added
 - Keyboard: on Feed and Thread, j and k move the selection and scroll that row into view. Escape closes an open detail before going back, and Command or Ctrl+R refreshes. Command or Ctrl+L focuses the search field. The violet focus ring shows only after a key and does not move the row; a pointer or a touch clears it. Holding Command on iPad lists the shortcuts. Opening the selected row in a second pane has not shipped.
+- Deleted threads: a reader can later ask 4plebs for a thread the live site no longer has. The archive ships off, its board list is built into the app, a lookup waits until it is asked, and nothing it returns is backed up or sent with the shared cookie jar.
+- Catalog: a wide window shows the open thread beside the list. A selected grid card is outlined in `color.accentMark` just outside the card, and a selected list row carries that mark as a bar on the start edge.
 - Design system: a shared `:ui` module (tokens, light/dark/AMOLED theme, MediaImage, compact post row, card, reply row, state views, caption scrim) for the Compose Multiplatform redesign. The shipping apps still use the previous screens.
 - Sites: Settings > Your sites on Android and iOS adds an image board by its address. Orbin looks at the site to tell vichan from LynxChan, asks you to pick when it can't tell, and refuses addresses it won't contact (anything but HTTPS, IP addresses, local and private names, `.onion`) and sites already built in. The list stays on the device and is not backed up.
 - Sites: removing a site keeps its bookmarks and history, and the page offers to add it again.

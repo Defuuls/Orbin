@@ -2335,13 +2335,51 @@ struct RedesignBoardList: UIViewControllerRepresentable {
 }
 
 /// Shared catalog. Shown only when the catalog flag is on.
-struct RedesignCatalog: UIViewControllerRepresentable {
+struct RedesignCatalog: View {
     let providerId: String
     let boardId: String
     let title: String
     let siteName: String
     var onOpenThread: (KotlinLong, String) -> Void = { _, _ in }
     var onBack: () -> Void = {}
+    @State private var presented: RedesignPresentedMedia?
+    @State private var presentedThread: Int64 = 0
+
+    var body: some View {
+        RedesignCatalogController(
+            providerId: providerId,
+            boardId: boardId,
+            title: title,
+            siteName: siteName,
+            onOpenThread: onOpenThread,
+            onBack: onBack,
+            onOpenViewer: { threadId, request in
+                presentedThread = threadId.int64Value
+                presented = redesignPresentedMedia(request)
+            }
+        )
+        .fullScreenCover(item: $presented) { media in
+            NativeMediaViewer(
+                items: media.items.isEmpty ? media.fallback : media.items,
+                initialIndex: media.items.isEmpty ? 0 : min(media.initialIndex, max(media.items.count - 1, 0)),
+                providerId: providerId,
+                boardCode: boardId,
+                threadId: presentedThread
+            ) {
+                presented = nil
+            }
+        }
+    }
+}
+
+private struct RedesignCatalogController: UIViewControllerRepresentable {
+    let providerId: String
+    let boardId: String
+    let title: String
+    let siteName: String
+    let onOpenThread: (KotlinLong, String) -> Void
+    let onBack: () -> Void
+    let onOpenViewer: (KotlinLong, ThreadViewerRequest) -> Void
 
     func makeUIViewController(context: Context) -> UIViewController {
         RedesignHostKt.redesignCatalogController(
@@ -2350,7 +2388,8 @@ struct RedesignCatalog: UIViewControllerRepresentable {
             title: title,
             siteName: siteName,
             onOpenThread: onOpenThread,
-            onBack: onBack
+            onBack: onBack,
+            onOpenViewer: onOpenViewer
         ) ?? UIViewController()
     }
 

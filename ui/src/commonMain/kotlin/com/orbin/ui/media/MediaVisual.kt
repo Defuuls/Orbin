@@ -38,4 +38,5 @@ object MediaTags {
     const val SPOILER = "media-spoiler"
     const val REQUEST = "media-request"
     const val RETRY = "media-retry"
+    const val KIND = "media-kind"
 }

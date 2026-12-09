@@ -61,8 +61,8 @@ import com.orbin.app.navigation.openLibrary
 import com.orbin.app.navigation.openPendingRoute
 import com.orbin.app.navigation.openPrimaryDestination
 import com.orbin.app.navigation.primaryWatchedBadge
-import com.orbin.core.model.showsTwoPanes
 import com.orbin.feature.home.FeedDownloadBadgeViewModel
+import com.orbin.ui.chrome.showsTwoPanes
 import com.orbin.uinext.components.LibraryNavigation
 import com.orbin.uinext.components.LocalLibraryNavigation
 import com.orbin.uinext.components.NextDestination
@@ -111,7 +111,7 @@ fun OrbinApp(
     SystemBarAppearance(immersive = immersive, readerBarVisible = readerBarVisible)
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val twoPaneBoardDetail = showsTwoPanes(maxWidth.value.toInt(), maxHeight.value.toInt())
+        val twoPaneBoardDetail = showsTwoPanes(maxWidth, maxHeight)
         val snackbarHostState = LocalOrbinSnackbarHostState.current
         Box(modifier = Modifier.fillMaxSize()) {
             OrbinContentFrame(

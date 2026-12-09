@@ -37,6 +37,12 @@ data class MediaAttachment(
     val isSpoiler: Boolean = false,
     /** Duration in milliseconds for audio/video, when known. */
     val durationMs: Long? = null,
+    /**
+     * File digest the provider sent, when it sent one. Imageboards use base64 or hex of the MD5;
+     * the value is kept as received. Post filters compare it exactly and never as a substring
+     * or a regular expression.
+     */
+    val md5: String? = null,
 ) {
     val isPlayable: Boolean get() = type == MediaType.VIDEO || type == MediaType.AUDIO
 

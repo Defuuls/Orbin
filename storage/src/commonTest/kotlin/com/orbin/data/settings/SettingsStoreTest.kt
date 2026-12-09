@@ -15,24 +15,35 @@ import com.orbin.core.model.ApolloSwipeAction
 import com.orbin.core.model.ApolloSwipeConfig
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
+import com.orbin.core.model.BoardId
 import com.orbin.core.model.CardAutoplayMode
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.CatalogSort
+import com.orbin.core.model.CatalogThread
 import com.orbin.core.model.DohProvider
 import com.orbin.core.model.EdgeSwipeSet
 import com.orbin.core.model.LiveRefreshInterval
 import com.orbin.core.model.MediaPreload
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.PlaybackSettings
+import com.orbin.core.model.Post
+import com.orbin.core.model.PostComment
 import com.orbin.core.model.PostFilterKind
 import com.orbin.core.model.PostFilterRule
+import com.orbin.core.model.PostId
+import com.orbin.core.model.ProviderId
 import com.orbin.core.model.SequentialSwipeSet
 import com.orbin.core.model.SharpPreviewsMode
 import com.orbin.core.model.SurfaceSwipeSettings
 import com.orbin.core.model.SwipeAction
 import com.orbin.core.model.SwipeSettings
+import com.orbin.core.model.ThreadId
+import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.ThreadLayout
 import com.orbin.core.model.ThreadReadingSettings
+import com.orbin.core.model.ThreadStats
+import com.orbin.core.model.UserContentFilters
+import com.orbin.domain.repository.restorePortableSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -45,6 +56,20 @@ import kotlin.test.assertTrue
 
 /** The shared app settings over a real DataStore file, on the Android host and on iOS. */
 class SettingsStoreTest {
+    private fun storedPatternThread(subject: String) =
+        CatalogThread(
+            ThreadKey(ProviderId("fourchan"), BoardId("g"), ThreadId(1)),
+            Post(
+                PostId(1),
+                BoardId("g"),
+                ThreadId(1),
+                true,
+                subject = subject,
+                comment = PostComment.Empty,
+            ),
+            ThreadStats(),
+        )
+
     private fun CoroutineScope.dataStore(): DataStore<Preferences> =
         PreferenceDataStoreFactory.create(
             storage =
@@ -81,6 +106,29 @@ class SettingsStoreTest {
             assertEquals(listOf("example.*"), restored.hiddenThreadPatterns)
             assertEquals(rules, restored.postFilterRules)
             assertTrue(LegacyThemeMigration.COLOR_THEME !in dataStore.data.first())
+        }
+
+    @Test
+    fun aRejectedThreadPatternSurvivesSaveRestoreAndReload() =
+        runTest {
+            val dataStore = backgroundScope.dataStore()
+            val store = SettingsStore(dataStore)
+            store.setHiddenThreadPatterns(listOf("(a+)+", "[", "spam"))
+            val withAds = store.settings.first().hiddenThreadPatterns + "ads"
+            store.setHiddenThreadPatterns(withAds)
+            val reloaded = SettingsStore(dataStore).settings.first().hiddenThreadPatterns
+            assertEquals(listOf("(a+)+", "[", "spam", "ads"), reloaded)
+
+            store.setHiddenThreadPatterns(listOf("gone"))
+            store.restorePortableSettings(AppSettings(hiddenThreadPatterns = reloaded))
+            val afterRestore = SettingsStore(dataStore).settings.first().hiddenThreadPatterns
+            assertEquals(listOf("(a+)+", "[", "spam", "ads"), afterRestore)
+
+            val filters = UserContentFilters(threadPatterns = afterRestore)
+            assertFalse(filters.hidesThread(storedPatternThread("aaaa")))
+            assertFalse(filters.hidesThread(storedPatternThread("[")))
+            assertTrue(filters.hidesThread(storedPatternThread("spam here")))
+            assertTrue(filters.hidesThread(storedPatternThread("buy ads today")))
         }
 
     @Test

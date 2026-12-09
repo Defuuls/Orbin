@@ -162,14 +162,15 @@ jobs:
 
       - name: Shared tests on the iOS simulator
         id: native_tests
-        # Native suites only: iosTest (UIKit/AVKit) and the shared database over the
-        # driver the app opens it with. Shared app-ios logic runs in CI unit tests.
+        # Native suites: UIKit/AVKit, the shared database, and :core:model commonTest.
+        # That model suite has to execute here. Kotlin/Native's regex engine is not the JVM one,
+        # and compiling the test does not run it. Shared app-ios logic stays in CI unit tests.
         # The booted UDID is passed as ORBIN_IOS_TEST_DEVICE so it is not a
         # configuration-cache key.
         env:
           SIMCTL_CHILD_ORBIN_REQUIRE_WEBM_DECODE: "1"
           SIMCTL_CHILD_ORBIN_IOS_TEST_RUNTIME: ${{ env.ORBIN_IOS_TEST_RUNTIME }}
-        run: ./gradlew :app-ios:iosSimulatorArm64Test :storage:iosSimulatorArm64Test :presentation:iosSimulatorArm64Test :ui:iosSimulatorArm64Test
+        run: ./gradlew :app-ios:iosSimulatorArm64Test :storage:iosSimulatorArm64Test :presentation:iosSimulatorArm64Test :ui:iosSimulatorArm64Test :core:model:iosSimulatorArm64Test :core:data:iosSimulatorArm64Test
 
       - name: Set up XcodeGen
         id: setup_xcodegen
@@ -295,6 +296,8 @@ jobs:
             app-ios/build/test-results/**
             storage/build/reports/tests/**
             storage/build/test-results/**
+            core/data/build/reports/tests/**
+            core/data/build/test-results/**
           if-no-files-found: ignore
 
       # Combined cache's post-save is `success()`-only, so a failed Gradle step

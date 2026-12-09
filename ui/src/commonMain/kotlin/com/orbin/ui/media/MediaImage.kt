@@ -105,7 +105,10 @@ fun MediaImage(
                     Box(Modifier.fillMaxSize().testTag(MediaTags.REQUEST)) {
                         renderer.Render(media, contentScale)
                     }
-                    KindBadge(media.kind, Modifier.align(Alignment.TopEnd))
+                    MediaKindBadge(
+                        media.kind,
+                        Modifier.align(Alignment.TopEnd).testTag(MediaTags.KIND),
+                    )
                 }
             }
         }
@@ -147,10 +150,11 @@ private fun FailedMedia() {
     }
 }
 
+/** The mark at the thumbnail's end. Still draws nothing. Its measured width includes the inset. */
 @Composable
-private fun KindBadge(
+internal fun MediaKindBadge(
     kind: MediaKind,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     if (kind == MediaKind.Still) return
     val scheme = LocalScheme.current

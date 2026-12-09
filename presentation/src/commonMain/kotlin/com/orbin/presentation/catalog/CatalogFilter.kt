@@ -25,6 +25,7 @@ fun presentCatalog(
     settings: CatalogPresentation,
 ): List<CatalogThread> {
     val patterns = UserContentFilters(threadPatterns = settings.hiddenThreadPatterns)
+    patterns.beginPass()
     return threads.mapNotNull { thread -> presentOne(thread, settings, patterns) }
 }
 

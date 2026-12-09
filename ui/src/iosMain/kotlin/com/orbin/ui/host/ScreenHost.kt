@@ -1,5 +1,6 @@
 package com.orbin.ui.host
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -14,6 +15,7 @@ import com.orbin.presentation.catalog.CatalogViewModel
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.boards.BoardsContent
 import com.orbin.ui.catalog.CatalogContent
+import com.orbin.ui.catalog.CloseOpenThreadWhenReleased
 import com.orbin.ui.media.CoilMediaRenderer
 import com.orbin.ui.media.LocalCoilImageLoader
 import com.orbin.ui.media.LocalMediaRenderer
@@ -46,8 +48,10 @@ fun catalogController(
     onOpenThread: (Long, String) -> Unit,
     onBrowse: (String) -> Unit,
     onBack: () -> Unit,
+    threadPane: @Composable (Long) -> Unit = {},
 ): UIViewController =
     ComposeUIViewController {
+        CloseOpenThreadWhenReleased(model.detailThread)
         val state by model.state.collectAsState()
         val request = (state as? ScreenState.Content)?.data?.request
         androidx.compose.runtime.LaunchedEffect(request) {
@@ -64,7 +68,13 @@ fun catalogController(
                 LocalCoilImageLoader provides images,
                 LocalMediaRenderer provides CoilMediaRenderer,
             ) {
-                CatalogContent(title, state, model::onIntent)
+                CatalogContent(
+                    title,
+                    state,
+                    model::onIntent,
+                    threadPane = threadPane,
+                    onDetailSelection = { id -> if (id == null) model.detailThread.close() },
+                )
             }
         }
     }
