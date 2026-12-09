@@ -2,8 +2,10 @@ package com.orbin.presentation.archive
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.orbin.core.common.result.DataError
 import com.orbin.core.common.result.OrbinResult
 import com.orbin.domain.archive.ArchivedThread
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,12 +37,25 @@ class ArchiveViewModel(
         }
     }
 
+    @Suppress("TooGenericExceptionCaught")
     private fun lookUp() {
         if (reading?.isActive == true) return
         states.value = ArchiveState.Loading
         reading =
             viewModelScope.launch {
-                states.value = present(lookup.lookup(board, number))
+                try {
+                    states.value = present(lookup.lookup(board, number))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    if (states.value is ArchiveState.Loading) {
+                        states.value = ArchiveState.Failed(DataError.Offline(failure).toArchiveFailure())
+                    }
+                } finally {
+                    if (states.value is ArchiveState.Loading) {
+                        states.value = ArchiveState.Failed(DataError.Offline().toArchiveFailure())
+                    }
+                }
             }
     }
 

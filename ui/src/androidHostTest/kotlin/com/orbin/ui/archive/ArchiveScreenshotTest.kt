@@ -20,7 +20,7 @@ import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.UiError
 import com.orbin.ui.theme.OrbinTheme
-import com.orbin.ui.thread.ThreadScreen
+import com.orbin.ui.thread.ThreadNotFoundWithArchive
 import com.orbin.ui.tokens.AppearancePreference
 import org.junit.Rule
 import org.junit.Test
@@ -58,16 +58,18 @@ class ArchiveScreenshotTest {
                         if (state is ArchiveState.Copy) {
                             ArchiveScreen(state = state, onIntent = {}, onClose = {})
                         } else {
-                            ThreadScreen(
-                                state =
+                            ThreadNotFoundWithArchive(
+                                title = "Gone",
+                                threadState =
                                     ScreenState.Failed(
                                         UiError(
                                             MessageKey.ERROR_NOT_FOUND_TITLE,
                                             MessageKey.ERROR_NOT_FOUND_DETAIL,
                                         ),
                                     ),
-                                onIntent = {},
-                                belowFailure = { ArchiveFollowUp(state, {}) },
+                                archiveState = state,
+                                onThread = {},
+                                onArchive = {},
                             )
                         }
                     }

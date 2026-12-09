@@ -11,6 +11,7 @@ import com.orbin.ui.resources.archive_error_not_found
 import com.orbin.ui.resources.archive_error_offline
 import com.orbin.ui.resources.archive_error_parse
 import com.orbin.ui.resources.archive_error_rate_limited
+import com.orbin.ui.resources.archive_error_rate_limited_wait
 import com.orbin.ui.resources.archive_error_server
 import com.orbin.ui.resources.archive_error_server_code
 import com.orbin.ui.resources.archive_error_timeout
@@ -35,12 +36,14 @@ fun ArchiveFailure.sentence(): String {
         ArchiveErrorKind.RateLimited ->
             if (seconds != null) {
                 val wait = archiveWait(seconds)
-                when (wait.unit) {
-                    ArchiveWaitUnit.Minutes ->
-                        pluralStringResource(Res.plurals.archive_wait_minutes, wait.count, wait.count)
-                    ArchiveWaitUnit.Hours ->
-                        pluralStringResource(Res.plurals.archive_wait_hours, wait.count, wait.count)
-                }
+                val phrase =
+                    when (wait.unit) {
+                        ArchiveWaitUnit.Minutes ->
+                            pluralStringResource(Res.plurals.archive_wait_minutes, wait.count, wait.count)
+                        ArchiveWaitUnit.Hours ->
+                            pluralStringResource(Res.plurals.archive_wait_hours, wait.count, wait.count)
+                    }
+                stringResource(Res.string.archive_error_rate_limited_wait, phrase)
             } else {
                 stringResource(Res.string.archive_error_rate_limited)
             }

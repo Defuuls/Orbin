@@ -53,20 +53,22 @@ class ThreadViewModel(
     /** Set when this thread is gone and an archive may be asked. Null until then, and after a load. */
     val archiveOffer: StateFlow<ArchiveOffer?> = offers.asStateFlow()
 
-    /** The archive model for [offer]. It lives in [archiveModels] and is cleared with this thread. */
-    fun archiveSession(offer: ArchiveOffer): ArchiveViewModel {
+    /** Title for the bar above a deleted thread. Blank requests fall back to the board path. */
+    val threadTitle: String
+        get() = hold.requestedTitle.ifBlank { "/${key.board.value}/" }
+
+    /** Store that keeps the archive model across recomposition. Cleared with this thread. */
+    fun archiveStoreOwner(): ViewModelStoreOwner =
+        object : ViewModelStoreOwner {
+            override val viewModelStore: ViewModelStore = archiveModels
+        }
+
+    /** Factory for the archive model. The caller remembers it and reads the model from [archiveStoreOwner]. */
+    fun archiveFactory(offer: ArchiveOffer): ViewModelProvider.Factory {
         val access = checkNotNull(archives) { "Archive lookup is not wired" }
-        val owner =
-            object : ViewModelStoreOwner {
-                override val viewModelStore: ViewModelStore = archiveModels
-            }
-        return ViewModelProvider
-            .create(
-                owner,
-                viewModelFactory {
-                    ArchiveViewModel(offer.board, offer.number, access.hostName, access.lookup)
-                },
-            ).get(ArchiveViewModel::class)
+        return viewModelFactory {
+            ArchiveViewModel(offer.board, offer.number, access.hostName, access.lookup)
+        }
     }
 
     override fun onCleared() {

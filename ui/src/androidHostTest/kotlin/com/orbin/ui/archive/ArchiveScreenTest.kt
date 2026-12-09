@@ -64,7 +64,7 @@ private fun expected(failure: ArchiveFailure): String =
         ArchiveErrorKind.NotFound -> "No archived copy was found."
         ArchiveErrorKind.RateLimited ->
             if (failure.retryAfterSeconds != null) {
-                "about 1 minute"
+                "The archive asked for a wait of about 1 minute."
             } else {
                 "The archive asked for a wait before another request."
             }

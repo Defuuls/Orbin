@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,8 +19,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.archive.ArchiveFailure
 import com.orbin.presentation.archive.ArchiveIntent
@@ -33,7 +38,6 @@ import com.orbin.ui.resources.archive_anonymous
 import com.orbin.ui.resources.archive_loading
 import com.orbin.ui.resources.archive_offer_action
 import com.orbin.ui.resources.archive_offer_body
-import com.orbin.ui.resources.archive_offer_title
 import com.orbin.ui.resources.archive_readonly
 import com.orbin.ui.resources.archive_retry
 import com.orbin.ui.resources.archive_title
@@ -104,15 +108,20 @@ fun ArchiveFollowUp(
 @Composable
 private fun ReadOnlyBanner(host: String) {
     val scheme = LocalScheme.current
-    OrbinUserText(
-        text = stringResource(Res.string.archive_readonly, host.isolateLtr()).isolateEmbeds(),
+    val direction = LocalLayoutDirection.current
+    BasicText(
+        text = stringResource(Res.string.archive_readonly, host.isolateLtr()),
         modifier =
             Modifier
                 .fillMaxWidth()
                 .background(scheme.raised)
                 .padding(OrbinMetrics.SCREEN.dp),
-        style = LocalTextRoles.current.body,
-        color = scheme.muted,
+        style =
+            LocalTextRoles.current.body.copy(
+                color = scheme.muted,
+                textAlign = TextAlign.Start,
+                textDirection = if (direction == LayoutDirection.Rtl) TextDirection.Rtl else TextDirection.Ltr,
+            ),
     )
 }
 
@@ -124,14 +133,9 @@ private fun Offer(
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     Column(
-        Modifier.fillMaxWidth().padding(OrbinMetrics.SCREEN.dp),
+        Modifier.fillMaxWidth().padding(OrbinMetrics.SECTION.dp),
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.SCREEN.dp),
     ) {
-        OrbinUserText(
-            text = stringResource(Res.string.archive_offer_title).isolateEmbeds(),
-            style = roles.header,
-            color = scheme.text,
-        )
         OrbinUserText(
             text = stringResource(Res.string.archive_offer_body, hostName.isolateLtr()).isolateEmbeds(),
             style = roles.body,
@@ -162,7 +166,7 @@ private fun Copy(state: ArchiveState.Copy) {
     LazyColumn(
         Modifier.fillMaxSize().testTag(ArchiveTags.POSTS),
         contentPadding =
-            androidx.compose.foundation.layout.PaddingValues(
+            PaddingValues(
                 horizontal = OrbinMetrics.SCREEN.dp,
                 vertical = OrbinMetrics.TIGHT.dp,
             ),
@@ -208,7 +212,7 @@ private fun Failed(
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     Column(
-        Modifier.fillMaxWidth().padding(OrbinMetrics.SCREEN.dp).testTag(ArchiveTags.ERROR),
+        Modifier.fillMaxWidth().padding(OrbinMetrics.SECTION.dp).testTag(ArchiveTags.ERROR),
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.SCREEN.dp),
     ) {
         OrbinUserText(

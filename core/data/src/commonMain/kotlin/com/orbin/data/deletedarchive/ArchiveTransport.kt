@@ -1,6 +1,5 @@
 package com.orbin.data.deletedarchive
 
-import com.orbin.core.common.result.DataError
 import com.orbin.core.common.result.OrbinResult
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
@@ -15,22 +14,15 @@ import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.cancel
 import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.io.readByteArray
 
-/** One archive HTTP call. No cookies are carried in or out. A failure is a [DataError], not a throw. */
+/** One archive HTTP call. No cookies are carried in or out. A failure is a typed [OrbinResult], not a throw. */
 fun interface ArchiveTransport {
     suspend fun get(url: String): OrbinResult<ArchiveHttpResult>
 }
-
-/** Wraps a finished HTTP result. Callers that throw still throw. */
-internal fun replying(body: suspend () -> ArchiveHttpResult): ArchiveTransport =
-    ArchiveTransport { OrbinResult.Success(body()) }
-
-/**
- * The transport used while every shipped archive is off.
- * It returns [DataError.Disabled] and does not open a connection.
- */
-fun disabledArchiveTransport(): ArchiveTransport = ArchiveTransport { OrbinResult.Failure(DataError.Disabled()) }
 
 data class ArchiveHttpResult(
     val status: Int,
@@ -91,8 +83,9 @@ class KtorArchiveTransport(
             try {
                 readArchiveBytes(channel)
             } catch (e: CancellationException) {
-                channel.cancel(e)
-                throw e
+                currentCoroutineContext().job.ensureActive()
+                channel.cancel(null)
+                throw ArchiveBodyInterrupted(e)
             } catch (e: Exception) {
                 channel.cancel(null)
                 throw ArchiveBodyInterrupted(e)
@@ -121,10 +114,12 @@ class KtorArchiveTransport(
  */
 private suspend fun readArchiveBytes(channel: ByteReadChannel): ByteArray {
     val bytes = channel.readBuffer((MAX_ARCHIVE_THREAD_BYTES + 1).toLong()).readByteArray()
-    val cause = channel.closedCause
-    if (cause is CancellationException) throw cause
-    if (cause != null) throw bodyFailure(cause)
-    return bytes
+    val cause = channel.closedCause ?: return bytes
+    if (cause is CancellationException) {
+        currentCoroutineContext().job.ensureActive()
+        throw bodyFailure(cause)
+    }
+    throw bodyFailure(cause)
 }
 
 private fun bodyFailure(cause: Throwable): Exception =

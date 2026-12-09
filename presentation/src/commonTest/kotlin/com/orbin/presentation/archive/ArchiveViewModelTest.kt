@@ -134,6 +134,16 @@ class ArchiveViewModelTest {
         }
 
     @Test
+    fun aThrownLookupDoesNotStayOnLoading() =
+        runOnMain {
+            val model = model { error("lookup failed") }
+            model.onIntent(ArchiveIntent.LookUp)
+            advanceUntilIdle()
+            val failed = assertIs<ArchiveState.Failed>(model.state.value)
+            assertEquals(ArchiveErrorKind.Offline, failed.failure.kind)
+        }
+
+    @Test
     fun archiveWaitsRoundToMinutesAndHoursAtTheBoundaries() {
         assertEquals(ArchiveWait(1, ArchiveWaitUnit.Minutes), archiveWait(0L))
         assertEquals(ArchiveWait(1, ArchiveWaitUnit.Minutes), archiveWait(89L))

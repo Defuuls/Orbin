@@ -12,6 +12,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.writeFully
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import org.junit.Test
@@ -110,6 +111,33 @@ class KtorArchiveTransportTest {
                 assertThat(engine.requestHistory).hasSize(2)
                 assertThat(cache).isEmpty()
                 assertThat(persisted).isEmpty()
+            }
+        }
+
+    @Test
+    fun anEngineCancelledBodyWithALiveCallerIsOffline() =
+        runTest {
+            val engine =
+                MockEngine {
+                    val channel = ByteChannel()
+                    channel.writeFully("""{"100":{"op":{"title":"cut"""".encodeToByteArray())
+                    channel.cancel(CancellationException("engine"))
+                    respond(
+                        content = channel,
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            archiveHttpClient(engine).use { client ->
+                val source =
+                    FoolFuukaArchiveSource(
+                        fourplebs(),
+                        KtorArchiveTransport(client),
+                        enabled = true,
+                    )
+                val result = source.thread("adv", 1L)
+                val failure = result as OrbinResult.Failure
+                assertThat(failure.error).isInstanceOf(DataError.Offline::class.java)
             }
         }
 }
