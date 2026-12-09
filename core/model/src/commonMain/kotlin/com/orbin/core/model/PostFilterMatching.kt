@@ -12,33 +12,68 @@ import kotlin.time.TimeSource
  * [POST_FILTER_PATTERN_MAX_LENGTH] does not match. When a hide and a highlight both match the
  * same post, the hide wins and no highlight reason is reported.
  *
- * Each regular expression is compiled once for the rule. Every regex match in this snapshot
- * shares [REGEX_PASS_BUDGET], on top of the per-call deadline. One slow rule checked against
- * every post in a long thread would otherwise spend that deadline each time and stall for
- * about half a minute. After the budget is spent, later regex matches are misses.
+ * Each regular expression is compiled once for the rule. A pass shares [REGEX_PASS_BUDGET], on
+ * top of the per-call deadline. The clock starts at the first regex match of the pass, not when
+ * this object is built, and [beginPass] starts it over. Once the budget is spent the pass fails
+ * open: only the earlier posts were regex-filtered, and later regex matches are misses.
  *
  * [nowMillis] decides expiry. Pass a fixed clock from tests.
  */
-class UserContentFilters(
-    postRules: List<PostFilterRule> = emptyList(),
-    threadPatterns: List<String> = emptyList(),
-    private val nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
-    private val passBudget: Duration = REGEX_PASS_BUDGET,
+class UserContentFilters internal constructor(
+    postRules: List<PostFilterRule>,
+    threadPatterns: List<String>,
+    private val nowMillis: Long,
+    private val passBudget: Duration,
+    private val clock: RegexPassClock,
 ) {
-    private val passStart = TimeSource.Monotonic.markNow()
+    constructor(
+        postRules: List<PostFilterRule> = emptyList(),
+        threadPatterns: List<String> = emptyList(),
+        nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
+        passBudget: Duration = REGEX_PASS_BUDGET,
+    ) : this(postRules, threadPatterns, nowMillis, passBudget, MonotonicRegexPassClock)
+
+    private var passMark: RegexPassMark? = null
+    private var evaluated: Post? = null
+    private var evaluatedHide: PostFilterRule? = null
+    private var evaluatedHighlight: PostFilterRule? = null
     private val posts = postRules.map { it to postRuleMatcher(it, ::regexBudgetSpent) }
     private val threads =
         threadPatterns
             .filter(String::isNotBlank)
-            .map { patternMatcher(it, regex = true, ignoreCase = true, ::regexBudgetSpent) }
+            .map { threadPatternMatcher(it, ::regexBudgetSpent) }
 
-    private fun regexBudgetSpent(): Boolean = passStart.elapsedNow() >= passBudget
+    /** The next regex match starts a new budget. A long-lived instance does not carry the old one. */
+    fun beginPass() {
+        passMark = null
+        evaluated = null
+    }
 
-    fun reasonFor(post: Post): String? = firstMatch(post, PostFilterAction.HIDE)?.let { "Hidden · ${it.pattern}" }
+    private fun regexBudgetSpent(): Boolean {
+        val running = passMark
+        if (running == null) {
+            passMark = clock.mark()
+            return false
+        }
+        return running.elapsed() >= passBudget
+    }
+
+    fun reasonFor(post: Post): String? {
+        evaluate(post)
+        return evaluatedHide?.let { "Hidden · ${it.pattern}" }
+    }
 
     fun highlightReasonFor(post: Post): String? {
-        if (firstMatch(post, PostFilterAction.HIDE) != null) return null
-        return firstMatch(post, PostFilterAction.HIGHLIGHT)?.let { "Highlighted · ${it.pattern}" }
+        evaluate(post)
+        return evaluatedHighlight?.let { "Highlighted · ${it.pattern}" }
+    }
+
+    private fun evaluate(post: Post) {
+        if (evaluated === post) return
+        val hide = firstMatch(post, PostFilterAction.HIDE)
+        evaluated = post
+        evaluatedHide = hide
+        evaluatedHighlight = if (hide != null) null else firstMatch(post, PostFilterAction.HIGHLIGHT)
     }
 
     private fun firstMatch(
@@ -140,12 +175,36 @@ private fun md5Matches(
 
 private fun Post.filterText(): String = listOfNotNull(subject, comment.plainText()).joinToString("\n")
 
+/**
+ * Thread patterns are regular expressions. Ones [validatePostFilterPattern] rejects are dropped,
+ * so a runaway or invalid pattern is never stored from this list and never reaches the matcher.
+ */
+fun acceptedThreadPatterns(patterns: List<String>): List<String> =
+    patterns.mapNotNull { pattern ->
+        val trimmed = pattern.trim()
+        val accepted =
+            trimmed.isNotEmpty() &&
+                validatePostFilterPattern(trimmed, regex = true) is PostFilterPatternValidation.Accepted
+        if (accepted) trimmed else null
+    }
+
 private fun postRuleMatcher(
     rule: PostFilterRule,
     budgetSpent: () -> Boolean,
 ): (String) -> Boolean {
     if (rule.pattern.isBlank() || rule.pattern.length > POST_FILTER_PATTERN_MAX_LENGTH) return { false }
     return patternMatcher(rule.pattern, rule.regex, ignoreCase = !rule.matchCase, budgetSpent)
+}
+
+/** A thread pattern that fails validation matches nothing. It is not run and not used as a literal. */
+private fun threadPatternMatcher(
+    pattern: String,
+    budgetSpent: () -> Boolean,
+): (String) -> Boolean {
+    val trimmed = pattern.trim()
+    if (validatePostFilterPattern(trimmed, regex = true) !is PostFilterPatternValidation.Accepted) return { false }
+    val compiled = Regex(trimmed, RegexOption.IGNORE_CASE)
+    return { text -> if (budgetSpent()) false else containsRegexMatch(compiled, text) }
 }
 
 private fun patternMatcher(
@@ -155,6 +214,7 @@ private fun patternMatcher(
     budgetSpent: () -> Boolean,
 ): (String) -> Boolean {
     val trimmed = pattern.trim()
+    if (regex && postFilterPatternIsRunaway(trimmed)) return { false }
     val compiled =
         if (regex) {
             runCatching {
@@ -171,6 +231,22 @@ private fun patternMatcher(
         }
     }
 }
+
+/** Monotonic time for one filter pass. Tests substitute a clock they can move. */
+internal fun interface RegexPassClock {
+    fun mark(): RegexPassMark
+}
+
+/** Elapsed time since [RegexPassClock.mark]. */
+internal fun interface RegexPassMark {
+    fun elapsed(): Duration
+}
+
+private val MonotonicRegexPassClock =
+    RegexPassClock {
+        val mark = TimeSource.Monotonic.markNow()
+        RegexPassMark { mark.elapsedNow() }
+    }
 
 /** Shared by every regex match in one [UserContentFilters]. Five per-call deadlines, not three hundred. */
 private val REGEX_PASS_BUDGET = 500.milliseconds

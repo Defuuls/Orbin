@@ -26,6 +26,7 @@ import com.orbin.core.model.PlaybackPreferences
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.PlaybackSettings
 import com.orbin.core.model.PostFilterRule
+import com.orbin.core.model.acceptedThreadPatterns
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ReaderFonts
 import com.orbin.core.model.SharpPreviewsMode
@@ -105,7 +106,8 @@ class SettingsStore(
     }
 
     override suspend fun setHiddenThreadPatterns(value: List<String>) {
-        edit { it[Keys.hiddenThreadPatterns] = playbackJson.encodeToString(value.distinct()) }
+        val accepted = acceptedThreadPatterns(value).distinct()
+        edit { it[Keys.hiddenThreadPatterns] = playbackJson.encodeToString(accepted) }
     }
 
     override suspend fun setPostFilterRules(value: List<PostFilterRule>) {

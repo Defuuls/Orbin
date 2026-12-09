@@ -10,5 +10,5 @@ package com.orbin.core.model
  */
 internal expect fun containsRegexMatch(
     regex: Regex,
-    input: String,
+    input: CharSequence,
 ): Boolean

@@ -8,7 +8,7 @@ private const val REGEX_MATCH_DEADLINE_NANOS = 100L * 1_000_000L
  */
 internal actual fun containsRegexMatch(
     regex: Regex,
-    input: String,
+    input: CharSequence,
 ): Boolean {
     val deadlineNanos = System.nanoTime() + REGEX_MATCH_DEADLINE_NANOS
     return try {

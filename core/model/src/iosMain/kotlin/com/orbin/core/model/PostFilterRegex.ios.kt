@@ -8,7 +8,7 @@ package com.orbin.core.model
  */
 internal actual fun containsRegexMatch(
     regex: Regex,
-    input: String,
+    input: CharSequence,
 ): Boolean {
     if (postFilterPatternIsRunaway(regex.pattern)) return false
     return regex.containsMatchIn(input)

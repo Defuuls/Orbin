@@ -22,10 +22,11 @@ sealed interface PostFilterPatternValidation {
 /**
  * Checks a pattern before it is saved.
  *
- * Every platform refuses nested quantifiers, a `|` inside a quantified group, and backreferences.
- * That syntactic check is the only guard on iOS, whose matcher cannot be interrupted. Length is capped at
- * [POST_FILTER_PATTERN_MAX_LENGTH]. A non-regular-expression pattern is literal text, so only the
- * length cap applies to it.
+ * Every platform refuses nested repeats, a `|` inside a repeated group, and backreferences.
+ * A repeat is `*`, `+`, `{n,}`, or `{n,m}` with an upper bound above 1. `?` and `{0,1}` are not
+ * repeats, so `(cat|dog)?` is allowed. That syntactic check is the only guard on iOS, whose
+ * matcher cannot be interrupted. Length is capped at [POST_FILTER_PATTERN_MAX_LENGTH]. A
+ * non-regular-expression pattern is literal text, so only the length cap applies to it.
  */
 fun validatePostFilterPattern(
     pattern: String,
@@ -51,10 +52,12 @@ fun validatePostFilterPattern(
 internal fun postFilterPatternIsRunaway(pattern: String): Boolean = RunawayRegexScanner(pattern).scan()
 
 /**
- * Walks a pattern far enough to see a quantifier applied to a group that already contains one,
- * a quantifier applied to a group that contains `|`, or a backreference (`\1`, `\k<name>`).
- * Character classes and `\Q...\E` quotes are literals. Possessive `+` and lazy `?` after a
- * quantifier are modifiers, not another repeat.
+ * Walks a pattern far enough to see a repeat applied to a group that already contains one,
+ * a repeat applied to a group that contains `|`, or a backreference (`\1`, `\k<name>`).
+ * Closing a group folds both flags into its parent, so `((a+))+` is the same shape as `(a+)+`.
+ * A repeat is `*`, `+`, `{n,}`, or `{n,m}` when the upper bound is above 1. `?` and `{0,1}` are
+ * not repeats. Character classes and `\Q...\E` quotes are literals. Possessive `+` and lazy `?`
+ * after a quantifier are modifiers, not another repeat.
  */
 private class RunawayRegexScanner(
     private val pattern: String,
@@ -227,8 +230,15 @@ private class RunawayRegexScanner(
 
     private fun closeGroup() {
         val frame = if (groups.isNotEmpty()) groups.removeLast() else null
-        atomContainsQuantifier = frame?.containsQuantifier == true
-        atomContainsAlternation = frame?.containsAlternation == true
+        val quantified = frame?.containsQuantifier == true
+        val alternation = frame?.containsAlternation == true
+        atomContainsQuantifier = quantified
+        atomContainsAlternation = alternation
+        if (groups.isNotEmpty()) {
+            val parent = groups.last()
+            parent.containsQuantifier = parent.containsQuantifier || quantified
+            parent.containsAlternation = parent.containsAlternation || alternation
+        }
         previousWasQuantifier = false
         index++
     }
@@ -250,42 +260,75 @@ private class RunawayRegexScanner(
         index++
     }
 
-    private fun readQuantifier(char: Char): Boolean {
-        if (char == '{') return readBraceQuantifier()
-        if ((char == '?' || char == '+') && previousWasQuantifier) {
-            previousWasQuantifier = false
-            index++
-            return false
+    private fun readQuantifier(char: Char): Boolean =
+        when {
+            char == '{' -> readBraceQuantifier()
+            (char == '?' || char == '+') && previousWasQuantifier -> {
+                previousWasQuantifier = false
+                index++
+                false
+            }
+            // `?` makes a group optional. It is not a repeat, so `(cat|dog)?` stays allowed.
+            char == '?' -> {
+                previousWasQuantifier = true
+                index++
+                false
+            }
+            else -> finishRepeat()
         }
-        if (markQuantified()) return true
-        previousWasQuantifier = true
-        index++
-        return false
+
+    private fun finishRepeat(): Boolean {
+        val runaway = markQuantified()
+        if (!runaway) {
+            previousWasQuantifier = true
+            index++
+        }
+        return runaway
     }
 
     private fun readBraceQuantifier(): Boolean {
-        val end = quantifierBraceEnd()
-        if (end == null) {
+        val counted = countedBrace()
+        if (counted == null) {
             readPlainAtom()
             return false
         }
-        if (markQuantified()) return true
-        index = end + 1
+        if (counted.repeats && markQuantified()) return true
+        index = counted.end + 1
         previousWasQuantifier = true
         return false
     }
 
-    private fun quantifierBraceEnd(): Int? {
+    /** A brace quantifier, or null when `{` is a literal. [CountedBrace.repeats] is false for `{n}` and `{n,1}`. */
+    private fun countedBrace(): CountedBrace? {
         var cursor = index + 1
         if (cursor >= pattern.length || pattern[cursor] !in '0'..'9') return null
         while (cursor < pattern.length && pattern[cursor] in '0'..'9') cursor++
-        if (cursor < pattern.length && pattern[cursor] == ',') {
-            cursor++
-            while (cursor < pattern.length && pattern[cursor] in '0'..'9') cursor++
+        return when {
+            cursor < pattern.length && pattern[cursor] == '}' -> CountedBrace(cursor, repeats = false)
+            cursor < pattern.length && pattern[cursor] == ',' -> braceAfterComma(cursor + 1)
+            else -> null
+        }
+    }
+
+    private fun braceAfterComma(start: Int): CountedBrace? {
+        var cursor = start
+        var upper = 0
+        val openEnded = cursor < pattern.length && pattern[cursor] == '}'
+        if (!openEnded) {
+            if (cursor >= pattern.length || pattern[cursor] !in '0'..'9') return null
+            while (cursor < pattern.length && pattern[cursor] in '0'..'9') {
+                upper = upper * DECIMAL_BASE + (pattern[cursor] - '0')
+                cursor++
+            }
         }
         if (cursor >= pattern.length || pattern[cursor] != '}') return null
-        return cursor
+        return CountedBrace(cursor, repeats = openEnded || upper > 1)
     }
+
+    private class CountedBrace(
+        val end: Int,
+        val repeats: Boolean,
+    )
 
     private fun markQuantified(): Boolean {
         if (atomContainsQuantifier || atomContainsAlternation) return true
@@ -309,6 +352,7 @@ private class RunawayRegexScanner(
 
     private companion object {
         const val COMMENT_MARK = "(?#"
+        const val DECIMAL_BASE = 10
         val BACKREF_MARKERS = setOf('<', '\'')
     }
 }

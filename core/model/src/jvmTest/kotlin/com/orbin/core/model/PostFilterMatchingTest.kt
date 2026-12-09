@@ -68,7 +68,7 @@ class PostFilterMatchingTest {
     fun threadPatternsInspectOnlyTheOpeningPostsTitleAndComment() {
         val thread = CatalogThread(ThreadKey(ProviderId("fourchan"), post.board, post.threadId), post, ThreadStats())
         assertTrue(thread.matchesUserThreadPatterns(listOf("hello.*garden")))
-        assertTrue(thread.matchesUserThreadPatterns(listOf("[literal")))
+        assertFalse(thread.matchesUserThreadPatterns(listOf("[literal")))
         assertFalse(thread.matchesUserThreadPatterns(listOf("Alice")))
         assertFalse(thread.matchesUserThreadPatterns(listOf("")))
     }

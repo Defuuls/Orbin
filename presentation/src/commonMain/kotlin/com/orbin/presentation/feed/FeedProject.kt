@@ -9,7 +9,7 @@ import com.orbin.core.model.activityMillis
 import com.orbin.core.model.comparator
 import com.orbin.core.model.isPermanentlyFiltered
 import com.orbin.core.model.matchesFilterTokens
-import com.orbin.core.model.matchesUserThreadPatterns
+import com.orbin.core.model.UserContentFilters
 import com.orbin.core.model.sortTitle
 import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.state.ScreenState
@@ -63,9 +63,10 @@ private fun projectPosts(
     now: Long,
 ): List<FeedPost> {
     val marks = reader.bookmarks.associateBy { it.key }
+    val patterns = UserContentFilters(threadPatterns = reader.hidePatterns)
     return load.sites.values
         .flatMap { it.threads }
-        .filter { thread -> keep(thread, reader, session) }
+        .filter { thread -> keep(thread, reader, session, patterns) }
         .sortedWith(session.sort.toFeedSort().comparator())
         .map { thread -> toPost(thread, marks, reader, session, now) }
 }
@@ -74,9 +75,10 @@ private fun keep(
     thread: CatalogThread,
     reader: ReaderSnapshot,
     session: FeedSession,
+    patterns: UserContentFilters,
 ): Boolean {
     val hidden = postId(thread) in session.hidden
-    val blocked = thread.matchesFilterTokens(emptySet()) || thread.matchesUserThreadPatterns(reader.hidePatterns)
+    val blocked = thread.matchesFilterTokens(emptySet()) || patterns.hidesThread(thread)
     val readHidden = session.hideRead && thread.key in reader.readKeys && !hidden
     return !blocked && !readHidden && (session.showHidden || !hidden)
 }

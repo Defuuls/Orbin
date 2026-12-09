@@ -9,7 +9,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
@@ -241,25 +243,74 @@ class PostFilterRuleTest {
         assertEquals(PostFilterPatternRejection.RUNAWAY, rejected(validatePostFilterPattern("(a|aa)+", regex = true)))
         assertEquals(PostFilterPatternRejection.RUNAWAY, rejected(validatePostFilterPattern("(?:a|a)*", regex = true)))
         assertEquals(PostFilterPatternRejection.RUNAWAY, rejected(validatePostFilterPattern("(a|a?)+", regex = true)))
+        assertEquals(
+            PostFilterPatternRejection.RUNAWAY,
+            rejected(validatePostFilterPattern("(cat|dog)+", regex = true)),
+        )
+        assertEquals(
+            PostFilterPatternRejection.RUNAWAY,
+            rejected(validatePostFilterPattern("(cat|dog)*", regex = true)),
+        )
+        assertEquals(
+            PostFilterPatternRejection.RUNAWAY,
+            rejected(validatePostFilterPattern("(cat|dog){2,5}", regex = true)),
+        )
         assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("(cat|dog)", regex = true))
+        assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("(cat|dog)?", regex = true))
+        assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("(cat|dog){0,1}", regex = true))
         assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("^(foo|bar)$", regex = true))
+        assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("[a|b]+", regex = true))
+        assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("\\|", regex = true))
     }
 
     @Test
-    fun regexMatchesStopOnceThePassBudgetIsSpent() {
-        val post = samplePost()
+    fun nestedGroupsDoNotHideARunawayShape() {
+        listOf("((a+))+", "((a|aa))+", "(?:(?:a|aa))+", "((?:a+))+", "(?:(a+))*b", "(([ab]+))+").forEach { pattern ->
+            assertEquals(PostFilterPatternRejection.RUNAWAY, rejected(validatePostFilterPattern(pattern, regex = true)))
+        }
+    }
+
+    @Test
+    fun invalidAndRunawayThreadPatternsAreRejectedAndNeverMatch() {
+        assertEquals(PostFilterPatternRejection.INVALID_REGEX, rejected(validatePostFilterPattern("[", regex = true)))
+        assertEquals(PostFilterPatternRejection.RUNAWAY, rejected(validatePostFilterPattern("(a+)+", regex = true)))
+        assertEquals(listOf("hello", "garden"), acceptedThreadPatterns(listOf(" hello ", "[", "(a+)+", "garden", " ")))
+        val thread =
+            CatalogThread(
+                ThreadKey(ProviderId("fourchan"), BoardId("g"), ThreadId(1)),
+                samplePost(),
+                ThreadStats(),
+            )
+        assertFalse(thread.matchesUserThreadPatterns(listOf("[")))
+        assertFalse(thread.matchesUserThreadPatterns(listOf("(a+)+$")))
+        assertTrue(thread.matchesUserThreadPatterns(listOf("hello.*garden")))
+    }
+
+    @Test
+    fun aPassBudgetFailsOpenMidPassAndANewPassStartsAgain() {
+        val clock = MutablePassClock()
+        val first = samplePost()
+        val second = first.copy(id = PostId(9))
         val filters =
             UserContentFilters(
-                listOf(rule("Hello", PostFilterField.TEXT, regex = true)),
-                passBudget = Duration.ZERO,
+                listOf(
+                    rule("nomatch", PostFilterField.TEXT, regex = true),
+                    rule("Hello", PostFilterField.TEXT, regex = true, action = PostFilterAction.HIGHLIGHT),
+                ),
+                emptyList(),
+                Clock.System.now().toEpochMilliseconds(),
+                100.milliseconds,
+                clock,
             )
-        assertNull(filters.reasonFor(post))
-        val withinBudget =
-            UserContentFilters(
-                listOf(rule("Hello", PostFilterField.TEXT, regex = true)),
-                passBudget = 1.minutes,
-            )
-        assertEquals("Hidden · Hello", withinBudget.reasonFor(post))
+        clock.now = 10.minutes
+        assertNull(filters.reasonFor(first))
+        assertEquals("Highlighted · Hello", filters.highlightReasonFor(first))
+        clock.now += 100.milliseconds
+        assertEquals("Highlighted · Hello", filters.highlightReasonFor(first))
+        assertNull(filters.reasonFor(second))
+        assertNull(filters.highlightReasonFor(second))
+        filters.beginPass()
+        assertEquals("Highlighted · Hello", filters.highlightReasonFor(second))
     }
 
     @Test
@@ -333,6 +384,15 @@ private fun samplePost(
             ),
         attachments = if (md5 == null) persistentListOf() else persistentListOf(attachment(md5)),
     )
+
+private class MutablePassClock : RegexPassClock {
+    var now: Duration = Duration.ZERO
+
+    override fun mark(): RegexPassMark {
+        val started = now
+        return RegexPassMark { now - started }
+    }
+}
 
 private fun attachment(md5: String): MediaAttachment =
     MediaAttachment(
