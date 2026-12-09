@@ -200,6 +200,7 @@ internal fun rememberThreadHostBindings(): ThreadHostBindings {
                     savedThreads = entry.savedThreads(),
                     settings = entry.settings().settings,
                 ),
+            archives = null,
         )
     }
 }

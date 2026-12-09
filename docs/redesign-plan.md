@@ -164,6 +164,7 @@ rail from the design spec (one colour at every level), not the old depth colours
 - [ ] Volume-key navigation
 - [ ] Live refresh interval
 - [ ] Jump-button position setting (the button sits at the bottom end until Settings owns that choice)
+- [ ] Deleted-thread archive. After a thread is gone, the reader can ask for an archived copy. The screen shows that copy, or a fixed sentence for the failure.
 
 Turning `ScreenFlags.THREAD` on still needs: inline video, the Files layout, live refresh, `onOpenMediaFiltered`, `mediaScrollIndex`, `initialPostId`, and `threadTabsBar`. The flag stays off until those exist.
 

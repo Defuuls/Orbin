@@ -80,6 +80,7 @@ fun ThreadScreen(
     state: ScreenState<ThreadContent>,
     onIntent: (ThreadIntent) -> Unit,
     modifier: Modifier = Modifier,
+    belowFailure: (@Composable () -> Unit)? = null,
 ) {
     val scheme = LocalScheme.current
     val intent = rememberUpdatedState(onIntent)
@@ -95,7 +96,7 @@ fun ThreadScreen(
             )
         }
     KeyboardShortcuts(onShortcut = sink::perform, modifier = modifier) {
-        ThreadFrame(state, onIntent, search, scheme)
+        ThreadFrame(state, onIntent, search, scheme, belowFailure)
     }
 }
 
@@ -105,6 +106,7 @@ private fun ThreadFrame(
     onIntent: (ThreadIntent) -> Unit,
     search: SearchFocus,
     scheme: UiScheme,
+    belowFailure: (@Composable () -> Unit)?,
 ) {
     Box(Modifier.fillMaxSize().background(scheme.ground)) {
         when (state) {
@@ -112,10 +114,18 @@ private fun ThreadFrame(
             is ScreenState.Empty ->
                 EmptyState(title = stringResource(Res.string.ui_empty_title), body = state.reason.text())
             is ScreenState.Failed ->
-                ErrorState(
-                    message = errorCopy(state.error.title.text(), state.error.detail.text(), state.error.hint?.text()),
-                    onRetry = { onIntent(ThreadIntent.Retry) },
-                )
+                Column(Modifier.fillMaxSize()) {
+                    ErrorState(
+                        message =
+                            errorCopy(
+                                state.error.title.text(),
+                                state.error.detail.text(),
+                                state.error.hint?.text(),
+                            ),
+                        onRetry = { onIntent(ThreadIntent.Retry) },
+                    )
+                    if (belowFailure != null) belowFailure()
+                }
             is ScreenState.Content -> ThreadContent(state.data, onIntent, search)
         }
     }

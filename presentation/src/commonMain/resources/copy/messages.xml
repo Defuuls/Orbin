@@ -15,6 +15,8 @@
     <message id="error_parse_detail">The site answered in a way Orbin couldn't read.</message>
     <message id="error_unknown_title">Couldn't load</message>
     <message id="error_unknown_detail">Something went wrong. Try again.</message>
+    <message id="error_disabled_title">Turned off</message>
+    <message id="error_disabled_detail">This is turned off, so Orbin did not contact it.</message>
     <message id="error_blocked_title">Not shown</message>
     <message id="error_blocked_detail">This thread is caught by the built-in content filter.</message>
     <message id="error_unknown_site_title">Site removed</message>

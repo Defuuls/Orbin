@@ -25,7 +25,7 @@ import com.orbin.presentation.thread.ThreadIntent
 import com.orbin.ui.catalog.LocalCatalogDetailClose
 import com.orbin.ui.host.boardsController
 import com.orbin.ui.host.catalogController
-import com.orbin.ui.thread.ThreadScreen
+import com.orbin.ui.thread.ThreadWithArchive
 import platform.UIKit.UIViewController
 
 fun redesignBoardsEnabled(): Boolean = ScreenFlags.BOARDS
@@ -104,7 +104,7 @@ private fun IosCatalogThread(
         deliver(current, onOpenViewer = { request -> onOpenViewer(threadId, request) }, onClose = close)
         model.onIntent(ThreadIntent.ConsumeEffect)
     }
-    ThreadScreen(state = state, onIntent = model::onIntent)
+    ThreadWithArchive(model, onClose = close)
 }
 
 private val sharedCatalogImages: ImageLoader by lazy {

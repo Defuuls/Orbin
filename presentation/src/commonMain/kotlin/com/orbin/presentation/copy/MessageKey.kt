@@ -19,6 +19,8 @@ enum class MessageKey(
     ERROR_PARSE_DETAIL("error_parse_detail"),
     ERROR_UNKNOWN_TITLE("error_unknown_title"),
     ERROR_UNKNOWN_DETAIL("error_unknown_detail"),
+    ERROR_DISABLED_TITLE("error_disabled_title"),
+    ERROR_DISABLED_DETAIL("error_disabled_detail"),
     ERROR_BLOCKED_TITLE("error_blocked_title"),
     ERROR_BLOCKED_DETAIL("error_blocked_detail"),
     ERROR_UNKNOWN_SITE_TITLE("error_unknown_site_title"),

@@ -42,6 +42,7 @@ internal class FoolFuukaArchiveSource(
         board: String,
         number: Long,
     ): OrbinResult<ArchivedThread> {
+        if (!enabled) return OrbinResult.Failure(DataError.Disabled())
         if (!canRequest(board, number)) return OrbinResult.Failure(DataError.NotFound())
         return gate.withLock { load(board, number) }
     }
@@ -60,7 +61,7 @@ internal class FoolFuukaArchiveSource(
     private fun canRequest(
         board: String,
         number: Long,
-    ): Boolean = enabled && number > 0L && ARCHIVE_BOARD.matches(board) && board in boards
+    ): Boolean = number > 0L && ARCHIVE_BOARD.matches(board) && board in boards
 
     private fun coolingOrStopped(): OrbinResult<ArchivedThread>? {
         if (stoppedForSession) return OrbinResult.Failure(DataError.Server(FoolFuukaResponses.HTTP_FORBIDDEN))
@@ -79,7 +80,7 @@ internal class FoolFuukaArchiveSource(
     @Suppress("TooGenericExceptionCaught")
     private suspend fun fetch(url: String): OrbinResult<ArchiveHttpResult> =
         try {
-            OrbinResult.Success(transport.get(url))
+            transport.get(url)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -112,7 +113,8 @@ internal class FoolFuukaArchiveSource(
         challenge: Boolean,
     ): Long? {
         val rateLimited = response.status == FoolFuukaResponses.HTTP_TOO_MANY_REQUESTS
-        if (!rateLimited && !challenge) return null
+        val unavailable = response.status == FoolFuukaResponses.HTTP_UNAVAILABLE
+        if (!rateLimited && !challenge && !unavailable) return null
         val captured = now()
         retryAtMillis = retryDeadlineMillis(response.retryAfter, captured)
         val wait = (retryAtMillis - captured).coerceAtLeast(0L)
@@ -130,14 +132,16 @@ internal class FoolFuukaArchiveSource(
     }
 }
 
-private fun Throwable.toTransportError(): DataError =
-    when (this) {
+private fun Throwable.toTransportError(): DataError {
+    if (this is CancellationException) throw this
+    return when (this) {
         is HttpRequestTimeoutException,
         is ConnectTimeoutException,
         is SocketTimeoutException,
         -> DataError.Timeout(this)
         else -> DataError.Offline(this)
     }
+}
 
 /**
  * Asks each enabled archive that publishes the board, and nobody when none are on.
@@ -154,7 +158,7 @@ class DeletedThreadArchiveLookup(
         number: Long,
     ): OrbinResult<ArchivedThread> {
         val sources = registry.enabledCovering(board)
-        if (sources.isEmpty()) return OrbinResult.Failure(DataError.NotFound())
+        if (sources.isEmpty()) return OrbinResult.Failure(DataError.Disabled())
         var last: DataError = DataError.NotFound()
         for (source in sources) {
             when (val result = source.thread(board, number)) {

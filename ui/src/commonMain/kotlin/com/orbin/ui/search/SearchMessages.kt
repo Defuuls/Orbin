@@ -66,6 +66,8 @@ private fun MessageKey.sentence(): String =
         MessageKey.ERROR_PARSE_DETAIL -> stringResource(Res.string.search_error_parse_detail)
         MessageKey.ERROR_UNKNOWN_TITLE -> stringResource(Res.string.search_error_unknown_title)
         MessageKey.ERROR_UNKNOWN_DETAIL -> stringResource(Res.string.search_error_unknown_detail)
+        MessageKey.ERROR_DISABLED_TITLE -> stringResource(Res.string.search_error_unknown_title)
+        MessageKey.ERROR_DISABLED_DETAIL -> stringResource(Res.string.search_error_unknown_detail)
         MessageKey.ERROR_BLOCKED_TITLE -> stringResource(Res.string.search_error_blocked_title)
         MessageKey.ERROR_BLOCKED_DETAIL -> stringResource(Res.string.search_error_blocked_detail)
         MessageKey.ERROR_UNKNOWN_SITE_TITLE -> stringResource(Res.string.search_error_unknown_site_title)

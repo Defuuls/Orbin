@@ -22,9 +22,10 @@ private val MONTHS =
 /**
  * Absolute time, in epoch millis, before which this archive must not be contacted again.
  *
- * [header] is the raw `Retry-After` value: a delay in seconds, or an HTTP date. A negative number,
- * a date that is not still in the future, a value that does not parse, and a missing header all
- * wait [DEFAULT_RETRY_MILLIS]. Seconds and dates are both capped at [MAX_RETRY_SECONDS].
+ * [header] is the raw `Retry-After` value: a delay in seconds, or an HTTP date. Zero seconds, a
+ * negative number, a date that is not still in the future, a value that does not parse, an empty
+ * value, and a missing header all wait [DEFAULT_RETRY_MILLIS]. Seconds and dates are both capped
+ * at [MAX_RETRY_SECONDS].
  */
 internal fun retryDeadlineMillis(
     header: String?,
@@ -45,7 +46,7 @@ private fun retryDelayMillis(
 }
 
 private fun secondsDelay(seconds: Long): Long =
-    if (seconds < 0L) {
+    if (seconds <= 0L) {
         DEFAULT_RETRY_MILLIS
     } else {
         seconds.coerceAtMost(MAX_RETRY_SECONDS) * MILLIS_PER_SECOND

@@ -162,11 +162,17 @@ jobs:
 
       - name: Shared tests on the iOS simulator
         id: native_tests
-        # Native suites: UIKit/AVKit, the shared database, and :core:model commonTest.
-        # That model suite has to execute here. Kotlin/Native's regex engine is not the JVM one,
-        # and compiling the test does not run it. Shared app-ios logic stays in CI unit tests.
-        # The booted UDID is passed as ORBIN_IOS_TEST_DEVICE so it is not a
-        # configuration-cache key.
+        # Executes the shared suites on the booted simulator, which has the system services
+        # standalone mode omits. The tasks are :app-ios (UIKit and AVKit), :storage (the shared
+        # database), :presentation, :ui, :core:model, and :core:data.
+        # :core:model has to run here. Kotlin/Native's regex engine is not the JVM one, and
+        # compiling the test does not run it. :core:data has to run here so the shared archive
+        # suites and IosArchiveCookieTest execute, and are not only compiled.
+        # Shared app-ios logic that does not need UIKit stays in androidHostTest and runs with
+        # the CI unit tests on the JVM.
+        # ORBIN_IOS_TEST_DEVICE is the booted UDID exported by the boot step. The simulator test
+        # task reads that variable when it runs, so the UDID is not a configuration-cache key.
+        # This step does not set the variable itself.
         env:
           SIMCTL_CHILD_ORBIN_REQUIRE_WEBM_DECODE: "1"
           SIMCTL_CHILD_ORBIN_IOS_TEST_RUNTIME: ${{ env.ORBIN_IOS_TEST_RUNTIME }}

@@ -77,6 +77,7 @@ private fun threadViewModel(
                 savedThreads = graph.savedThreads,
                 settings = graph.readerSettings.settings,
             ),
+        archives = null,
     )
 }
 

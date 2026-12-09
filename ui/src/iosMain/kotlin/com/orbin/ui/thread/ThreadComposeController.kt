@@ -48,7 +48,7 @@ private fun ThreadHost(
         }
     }
     OrbinTheme {
-        ThreadScreen(state = state, onIntent = viewModel::onIntent)
+        ThreadWithArchive(viewModel, onClose = { onEffect(ThreadEffect.Close) })
     }
 }
 

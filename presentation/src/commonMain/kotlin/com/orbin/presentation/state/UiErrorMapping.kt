@@ -25,6 +25,7 @@ fun DataError.toUiError(): UiError =
             plain(MessageKey.ERROR_SERVER_TITLE, MessageKey.ERROR_SERVER_DETAIL).copy(statusCode = code)
         is DataError.Parse -> plain(MessageKey.ERROR_PARSE_TITLE, MessageKey.ERROR_PARSE_DETAIL)
         is DataError.Unknown -> plain(MessageKey.ERROR_UNKNOWN_TITLE, MessageKey.ERROR_UNKNOWN_DETAIL)
+        is DataError.Disabled -> plain(MessageKey.ERROR_DISABLED_TITLE, MessageKey.ERROR_DISABLED_DETAIL)
     }
 
 /** Maps [BrowserFailureCause]. The `when` is exhaustive, so a new case fails compilation. */

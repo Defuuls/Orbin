@@ -1,5 +1,6 @@
 package com.orbin.data.deletedarchive
 
+import com.orbin.core.common.result.OrbinResult
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
@@ -9,12 +10,18 @@ import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.cancel
 import io.ktor.utils.io.readBuffer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.io.readByteArray
 
-/** One archive HTTP call. No cookies are carried in or out. */
+/** One archive HTTP call. No cookies are carried in or out. A failure is a typed [OrbinResult], not a throw. */
 fun interface ArchiveTransport {
-    suspend fun get(url: String): ArchiveHttpResult
+    suspend fun get(url: String): OrbinResult<ArchiveHttpResult>
 }
 
 data class ArchiveHttpResult(
@@ -54,22 +61,35 @@ class KtorArchiveTransport(
     private val client: HttpClient,
     private val userAgent: String = archiveUserAgent(),
 ) : ArchiveTransport {
-    override suspend fun get(url: String): ArchiveHttpResult =
-        client
-            .prepareGet(url) {
-                headers {
-                    remove(HttpHeaders.Cookie)
-                }
-                header(HttpHeaders.UserAgent, userAgent)
-                header(HttpHeaders.Accept, "application/json")
-                header(HttpHeaders.CacheControl, "no-store")
-            }.execute { response -> response.toArchiveResult() }
+    override suspend fun get(url: String): OrbinResult<ArchiveHttpResult> =
+        OrbinResult.Success(
+            client
+                .prepareGet(url) {
+                    headers {
+                        remove(HttpHeaders.Cookie)
+                    }
+                    header(HttpHeaders.UserAgent, userAgent)
+                    header(HttpHeaders.Accept, "application/json")
+                    header(HttpHeaders.CacheControl, "no-store")
+                }.execute { response -> response.toArchiveResult() },
+        )
 
+    @Suppress("TooGenericExceptionCaught")
     private suspend fun HttpResponse.toArchiveResult(): ArchiveHttpResult {
         val retryAfter = headers[HttpHeaders.RetryAfter]
         val cfMitigated = headers[CF_MITIGATED]
         val channel = bodyAsChannel()
-        val bytes = channel.readBuffer((MAX_ARCHIVE_THREAD_BYTES + 1).toLong()).readByteArray()
+        val bytes =
+            try {
+                readArchiveBytes(channel)
+            } catch (e: CancellationException) {
+                currentCoroutineContext().job.ensureActive()
+                channel.cancel(null)
+                throw ArchiveBodyInterrupted(e)
+            } catch (e: Exception) {
+                channel.cancel(null)
+                throw ArchiveBodyInterrupted(e)
+            }
         val tooLarge = bytes.size > MAX_ARCHIVE_THREAD_BYTES
         if (tooLarge) channel.cancel(null)
         val kept =
@@ -87,6 +107,28 @@ class KtorArchiveTransport(
         )
     }
 }
+
+/**
+ * Reads the body, or throws when the stream fails after the headers.
+ * A partial buffer is not returned: the caller must not parse or store it.
+ */
+private suspend fun readArchiveBytes(channel: ByteReadChannel): ByteArray {
+    val bytes = channel.readBuffer((MAX_ARCHIVE_THREAD_BYTES + 1).toLong()).readByteArray()
+    val cause = channel.closedCause ?: return bytes
+    if (cause is CancellationException) {
+        currentCoroutineContext().job.ensureActive()
+        throw bodyFailure(cause)
+    }
+    throw bodyFailure(cause)
+}
+
+private fun bodyFailure(cause: Throwable): Exception =
+    if (cause is ArchiveBodyInterrupted) cause else ArchiveBodyInterrupted(cause)
+
+/** The body ended after the headers, before a complete document was read. */
+internal class ArchiveBodyInterrupted(
+    cause: Throwable,
+) : Exception("The archive response stopped.", cause)
 
 /** A FoolFuuka thread is one JSON document, not a media file. Four mebibytes is past any real one. */
 const val MAX_ARCHIVE_THREAD_BYTES: Int = 4 * 1024 * 1024
