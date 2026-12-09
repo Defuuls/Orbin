@@ -78,6 +78,16 @@ fun SettingsScreen(
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val editor = (state as? ScreenState.Content)?.data?.postFilterEditor
+    if (editor != null) {
+        PostFilterEditorScreen(
+            page = editor,
+            onIntent = { onIntent(SettingsIntent.PostFilter(it)) },
+            onBack = { onIntent(SettingsIntent.ClosePostFilters) },
+            modifier = modifier,
+        )
+        return
+    }
     val scheme = LocalScheme.current
     val intent = rememberUpdatedState(onIntent)
     val back = rememberUpdatedState(onBack)

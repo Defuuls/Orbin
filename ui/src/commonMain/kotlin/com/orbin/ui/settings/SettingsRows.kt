@@ -280,7 +280,13 @@ private fun TextRow(
     text: String,
     onIntent: (SettingsIntent) -> Unit,
 ) {
-    DraftField(label, text) { onIntent(SettingsIntent.EditText(row.id, it)) }
+    DraftField(label, text) { typed ->
+        if (row.id == "postFilterRules") {
+            onIntent(SettingsIntent.OpenPostFilters)
+        } else {
+            onIntent(SettingsIntent.EditText(row.id, typed))
+        }
+    }
 }
 
 @Composable

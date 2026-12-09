@@ -7,6 +7,7 @@ All notable changes to Orbin are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- Post filters: the editor keeps a pattern that is too long, that repeats a group which already repeats or contains a choice, or that is not a valid regular expression. Matching skips that pattern, and the editor shows the reason under the field.
 - Sheets on the new screens fill the window on iPad, Android, and desktop when the window is at least 700 points wide and 600 points tall, including every iPad orientation and Split View, Slide Over, and Stage Manager. A smaller window keeps the phone sheet. Two panes use the same rule.
 - Keyboard: on Feed and Thread, j and k move the selection and scroll that row into view. Escape closes an open detail before going back, and Command or Ctrl+R refreshes. Command or Ctrl+L focuses the search field. The violet focus ring shows only after a key and does not move the row; a pointer or a touch clears it. Holding Command on iPad lists the shortcuts. Opening the selected row in a second pane has not shipped.
 - Deleted threads: a reader can later ask 4plebs for a thread the live site no longer has. The archive ships off, its board list is built into the app, a lookup waits until it is asked, and nothing it returns is backed up or sent with the shared cookie jar.
