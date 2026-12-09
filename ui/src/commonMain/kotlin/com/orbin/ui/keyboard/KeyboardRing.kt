@@ -39,7 +39,7 @@ var SemanticsPropertyReceiver.keyboardRing by KeyboardRingKey
 /**
  * Violet focus ring in [OrbinMetrics.FOCUS_RING]. Drawing it does not change measurement.
  *
- * Edge-to-edge rows pass [inside]: the stroke sits [OrbinMetrics.NEW_REPLY_EDGE] inside the
+ * Edge-to-edge rows pass [inside]: the stroke sits [OrbinMetrics.FOCUS_RING_INSET] inside the
  * row, so a trailing divider is not inside the ring. A row that already has a gutter leaves
  * [inside] false and the stroke is drawn outside the slot. The ring shows only while the
  * keyboard is the input mode. A pointer or a touch clears that mode.
@@ -75,7 +75,7 @@ fun Modifier.keyboardFocusRing(
 
 private fun ContentDrawScope.insideRing(mark: Color) {
     drawContent()
-    val inset = OrbinMetrics.NEW_REPLY_EDGE.dp.toPx()
+    val inset = OrbinMetrics.FOCUS_RING_INSET.dp.toPx()
     val stroke = OrbinMetrics.FOCUS_RING.dp.toPx()
     val center = inset + stroke / 2f
     val width = size.width - center * 2f

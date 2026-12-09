@@ -110,6 +110,12 @@ object OrbinMetrics {
     const val FOCUS_RING = 1.5f
     const val SWITCH_OFF_RING = 1.5f
 
+    /**
+     * Inside inset of the keyboard focus stroke on an edge-to-edge row.
+     * 2 dp, the same value as [NEW_REPLY_EDGE].
+     */
+    const val FOCUS_RING_INSET = 2
+
     /** A disabled settings row, label and switch together. The off switch does not use this. */
     const val DISABLED_ROW_ALPHA = 0.38f
 

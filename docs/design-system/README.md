@@ -105,7 +105,7 @@ OP and NEW are the only weights outside 400–700. Both are 11/14 at 800, with 0
 
 Compact is the default. A phone list row is at least 80 dp: a 64 dp thumbnail, 8 dp vertical padding, and 16 dp horizontal padding. The thumbnail-to-text gap is 12 dp. Card density is defined so a card layout can be offered later. `LIST_THUMB_SIZE` is the only definition of the 64 dp list thumbnail; compact density reads it.
 
-The 4 dp grid covers the spacing and layout sizes below. It does not cover type. Named exceptions, each pinned to its value: `size.focusRing` and `size.switchOffRing` (1.5 dp), `size.switchThumb` (22 dp), `size.switchInset` (3 dp), and the system insets (`size.topInsetIos` 54, `size.bottomInsetIos` 34, `size.topInsetAndroid` 32, `size.bottomInsetAndroid` 24). `size.touchIos` is the platform minimum and `size.divider` is a hairline.
+The 4 dp grid covers the spacing and layout sizes below. It does not cover type. Named exceptions, each pinned to its value: `size.focusRing` and `size.switchOffRing` (1.5 dp), `size.focusRingInset` (2 dp), `size.switchThumb` (22 dp), `size.switchInset` (3 dp), and the system insets (`size.topInsetIos` 54, `size.bottomInsetIos` 34, `size.topInsetAndroid` 32, `size.bottomInsetAndroid` 24). `size.touchIos` is the platform minimum and `size.divider` is a hairline.
 
 | Token | Value | Use |
 | --- | --- | --- |
