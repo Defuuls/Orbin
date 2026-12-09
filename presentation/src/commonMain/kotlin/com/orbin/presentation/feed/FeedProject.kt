@@ -5,11 +5,11 @@ import com.orbin.core.model.CatalogThread
 import com.orbin.core.model.MediaAttachment
 import com.orbin.core.model.MediaType
 import com.orbin.core.model.ThreadKey
+import com.orbin.core.model.UserContentFilters
 import com.orbin.core.model.activityMillis
 import com.orbin.core.model.comparator
 import com.orbin.core.model.isPermanentlyFiltered
 import com.orbin.core.model.matchesFilterTokens
-import com.orbin.core.model.UserContentFilters
 import com.orbin.core.model.sortTitle
 import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.state.ScreenState

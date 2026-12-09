@@ -26,7 +26,6 @@ import com.orbin.core.model.PlaybackPreferences
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.PlaybackSettings
 import com.orbin.core.model.PostFilterRule
-import com.orbin.core.model.acceptedThreadPatterns
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ReaderFonts
 import com.orbin.core.model.SharpPreviewsMode
@@ -36,6 +35,7 @@ import com.orbin.core.model.SyncNavigationStyle
 import com.orbin.core.model.SyncViewMode
 import com.orbin.core.model.ThreadLayout
 import com.orbin.core.model.ThreadReadingSettings
+import com.orbin.core.model.acceptedThreadPatterns
 import com.orbin.core.model.migrateSwipeSettings
 import com.orbin.core.model.toEdgeSwipeSet
 import com.orbin.core.model.toLegacySwipeConfig
