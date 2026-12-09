@@ -6,8 +6,8 @@ this note only adds what changed since the plan was written and where other work
 
 ## Where things stand
 
-- **Phase 0 is done.** The spike is draft PR #1076 on `claude/jolly-lamport-910r0u`, kept open for
-  reference and not to be merged. Its code and measurements are kept in the tag
+- **Phase 0 is done.** The spike was PR #1076 on `claude/jolly-lamport-910r0u`. It is closed and was
+  not merged. Its code and measurements are kept in the tag
   `archive/claude/jolly-lamport-910r0u` (commit `8dd5fd49`). Its results and the decision to use one
   Compose UI on iOS too are in the plan under Phase 0.
 - **Phase 1 is in progress.** `:presentation` (#1083) and `:ui` (#1084) are on `main`.
