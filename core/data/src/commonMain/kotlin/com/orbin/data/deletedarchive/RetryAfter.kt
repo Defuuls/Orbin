@@ -23,23 +23,33 @@ private val MONTHS =
  * Absolute time, in epoch millis, before which this archive must not be contacted again.
  *
  * [header] is the raw `Retry-After` value: a delay in seconds, or an HTTP date. A negative number,
- * a value that does not parse, and a missing header all wait [DEFAULT_RETRY_MILLIS]. A seconds
- * value is capped at [MAX_RETRY_SECONDS] so the multiplication cannot overflow.
+ * a date that is not still in the future, a value that does not parse, and a missing header all
+ * wait [DEFAULT_RETRY_MILLIS]. Seconds and dates are both capped at [MAX_RETRY_SECONDS].
  */
 internal fun retryDeadlineMillis(
     header: String?,
     nowMillis: Long,
+): Long = addDelay(nowMillis, retryDelayMillis(header?.trim().orEmpty(), nowMillis))
+
+private fun retryDelayMillis(
+    raw: String,
+    nowMillis: Long,
 ): Long {
-    val raw = header?.trim().orEmpty()
     val seconds = raw.toLongOrNull()
-    if (seconds != null) {
-        if (seconds < 0L) return addDelay(nowMillis, DEFAULT_RETRY_MILLIS)
-        val capped = seconds.coerceAtMost(MAX_RETRY_SECONDS)
-        return addDelay(nowMillis, capped * MILLIS_PER_SECOND)
-    }
-    if (raw.isEmpty()) return addDelay(nowMillis, DEFAULT_RETRY_MILLIS)
-    return parseHttpDateMillis(raw) ?: addDelay(nowMillis, DEFAULT_RETRY_MILLIS)
+    if (seconds != null) return secondsDelay(seconds)
+    val date = if (raw.isEmpty()) null else parseHttpDateMillis(raw)
+    if (date == null || date <= nowMillis) return DEFAULT_RETRY_MILLIS
+    val maxDelay = MAX_RETRY_SECONDS * MILLIS_PER_SECOND
+    val wait = date - nowMillis
+    return if (wait > maxDelay) maxDelay else wait
 }
+
+private fun secondsDelay(seconds: Long): Long =
+    if (seconds < 0L) {
+        DEFAULT_RETRY_MILLIS
+    } else {
+        seconds.coerceAtMost(MAX_RETRY_SECONDS) * MILLIS_PER_SECOND
+    }
 
 private fun addDelay(
     nowMillis: Long,

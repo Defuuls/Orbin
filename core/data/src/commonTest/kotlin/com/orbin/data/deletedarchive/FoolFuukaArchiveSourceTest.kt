@@ -112,6 +112,24 @@ class FoolFuukaArchiveSourceTest {
         }
 
     @Test
+    fun aChallengeOn200WithCfMitigatedBacksOff() =
+        runTest {
+            assertChallengeBacksOff(FoolFuukaResponses.HTTP_OK, FoolFuukaFixtures.ERROR, "challenge")
+        }
+
+    @Test
+    fun aChallengeOn503WithCfMitigatedBacksOff() =
+        runTest {
+            assertChallengeBacksOff(HTTP_UNAVAILABLE, FoolFuukaFixtures.ERROR, "challenge")
+        }
+
+    @Test
+    fun anHtmlChallengeOn200BacksOff() =
+        runTest {
+            assertChallengeBacksOff(FoolFuukaResponses.HTTP_OK, FoolFuukaFixtures.challenge, null)
+        }
+
+    @Test
     fun aChallenge403HonorsRetryAfter() =
         runTest {
             val clock = FakeClock(1_000_000L)
@@ -247,6 +265,34 @@ class FoolFuukaArchiveSourceTest {
             assertEquals("Daily check", hit.data.thread.subject)
         }
 
+    private suspend fun assertChallengeBacksOff(
+        status: Int,
+        body: String,
+        cfMitigated: String?,
+    ) {
+        val clock = FakeClock(1_000_000L)
+        var calls = 0
+        val source =
+            FoolFuukaArchiveSource(
+                fourplebs(),
+                ArchiveTransport {
+                    calls += 1
+                    ArchiveHttpResult(status, body, cfMitigated = cfMitigated)
+                },
+                enabled = true,
+                now = clock::now,
+            )
+        val error = source.thread("adv", 1L).errorOrNull()
+        val cooled = source.thread("adv", 1L).errorOrNull()
+        assertIs<DataError.NotFound>(error)
+        assertIs<ArchiveChallenge>(error.cause)
+        assertIs<DataError.RateLimited>(cooled)
+        assertEquals(1, calls)
+        clock.advance(DEFAULT_RETRY_MILLIS)
+        source.thread("adv", 1L)
+        assertEquals(2, calls)
+    }
+
     private fun source(
         clock: FakeClock,
         header: String?,
@@ -277,6 +323,7 @@ class FoolFuukaArchiveSourceTest {
 
     private companion object {
         const val DATE_NOW = 1_796_774_400_000L
+        const val HTTP_UNAVAILABLE = 503
     }
 }
 

@@ -111,8 +111,7 @@ internal class FoolFuukaArchiveSource(
         challenge: Boolean,
     ): Long? {
         val rateLimited = response.status == FoolFuukaResponses.HTTP_TOO_MANY_REQUESTS
-        val challengeForbidden = challenge && response.status == FoolFuukaResponses.HTTP_FORBIDDEN
-        if (!rateLimited && !challengeForbidden) return null
+        if (!rateLimited && !challenge) return null
         val captured = now()
         retryAtMillis = retryDeadlineMillis(response.retryAfter, captured)
         val wait = (retryAtMillis - captured).coerceAtLeast(0L)
