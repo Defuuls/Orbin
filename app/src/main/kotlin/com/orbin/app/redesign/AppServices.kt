@@ -120,6 +120,7 @@ class AppServices(
 }
 
 /** The services only Android has. Each is the app's single instance, never a copy. */
+@Suppress("LongParameterList") // One property per Android-only service the screens read.
 class AndroidServices(
     val downloads: DownloadRepository,
     val bookmarkStatuses: BookmarkStatusRefresher,
