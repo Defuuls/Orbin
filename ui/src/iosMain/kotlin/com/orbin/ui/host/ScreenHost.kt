@@ -66,7 +66,13 @@ fun catalogController(
                 LocalCoilImageLoader provides images,
                 LocalMediaRenderer provides CoilMediaRenderer,
             ) {
-                CatalogContent(title, state, model::onIntent, threadPane = threadPane)
+                CatalogContent(
+                    title,
+                    state,
+                    model::onIntent,
+                    threadPane = threadPane,
+                    onDetailSelection = { id -> if (id == null) model.detailThread.close() },
+                )
             }
         }
     }

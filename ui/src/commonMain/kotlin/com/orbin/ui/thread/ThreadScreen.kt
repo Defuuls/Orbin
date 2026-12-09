@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
@@ -21,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -58,6 +60,12 @@ import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
 /**
+ * Scroll kept by a host whose pane is taken down and put back, such as the catalog beside a thread.
+ * Absent on the full-screen thread, which keeps its own list.
+ */
+val LocalRetainedThreadList = staticCompositionLocalOf<LazyListState?> { null }
+
+/**
  * The Thread screen. Stateless: the ViewModel owns the state, and this draws it.
  * A media tap reports [ThreadIntent.OpenMedia]; the host opens the existing viewer.
  */
@@ -88,7 +96,7 @@ private fun ThreadContent(
     content: ThreadContent,
     onIntent: (ThreadIntent) -> Unit,
 ) {
-    val list = rememberLazyListState()
+    val list = LocalRetainedThreadList.current ?: rememberLazyListState()
     val reduceMotion = LocalReduceMotion.current
     val posts by rememberUpdatedState(content.posts)
     val report by rememberUpdatedState(onIntent)

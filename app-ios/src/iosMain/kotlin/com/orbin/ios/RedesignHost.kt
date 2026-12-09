@@ -1,11 +1,9 @@
 package com.orbin.ios
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.lifecycle.SavedStateHandle
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -21,6 +19,7 @@ import com.orbin.presentation.catalog.CatalogViewModel
 import com.orbin.presentation.catalog.RegistryCatalogLoader
 import com.orbin.presentation.catalog.RepositoryCatalogPreferences
 import com.orbin.presentation.flags.ScreenFlags
+import com.orbin.presentation.nav.OpenThreadStore
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.thread.ThreadIntent
 import com.orbin.ui.catalog.LocalCatalogDetailClose
@@ -81,7 +80,7 @@ fun redesignCatalogController(
                     ?.rows
                     ?.firstOrNull { it.threadId == threadId }
                     ?.title ?: title
-            IosCatalogThread(providerId, boardId, threadId, rowTitle, onOpenViewer)
+            IosCatalogThread(providerId, boardId, threadId, rowTitle, onOpenViewer, model.detailThread)
         },
     )
 }
@@ -93,11 +92,10 @@ private fun IosCatalogThread(
     threadId: Long,
     title: String,
     onOpenViewer: (Long, ThreadViewerRequest) -> Unit,
+    store: OpenThreadStore,
 ) {
     val key = ThreadKey(ProviderId(providerId), BoardId(boardId), ThreadId(threadId))
-    val scoped = remember(key) { catalogThreadModel(key, title) }
-    DisposableEffect(scoped) { onDispose { scoped.clear() } }
-    val model = scoped.model
+    val model = store.modelFor(key) { catalogThreadViewModel(key, title) }
     val state by model.state.collectAsState()
     val effect = (state as? ScreenState.Content)?.data?.effect
     val close = LocalCatalogDetailClose.current

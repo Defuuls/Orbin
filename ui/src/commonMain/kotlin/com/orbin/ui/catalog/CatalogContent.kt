@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -82,6 +83,7 @@ import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.touchTarget
+import com.orbin.ui.thread.LocalRetainedThreadList
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -125,6 +127,8 @@ val LocalCatalogDetailClose = staticCompositionLocalOf<() -> Unit> { {} }
  * that thread, instead of marking the row here.
  * The list scroll state lives here, so it survives closing the thread and a resize across
  * 700 dp. Back closes the open thread first, then leaves the board.
+ * [onDetailSelection] is the open thread, or null once the pane is closed. A resize does not
+ * change it, so the host can drop the thread model on close without dropping it on a resize.
  */
 @Composable
 fun CatalogContent(
@@ -133,6 +137,7 @@ fun CatalogContent(
     onIntent: (CatalogIntent) -> Unit,
     modifier: Modifier = Modifier,
     threadPane: @Composable (Long) -> Unit = {},
+    onDetailSelection: (Long?) -> Unit = {},
 ) {
     val scheme = LocalScheme.current
     val data = (state as? ScreenState.Content)?.data
@@ -140,14 +145,19 @@ fun CatalogContent(
     val selectedId = selectedRaw.takeIf { it >= 0L }
     val gridState = rememberSaveable(saver = LazyGridState.Saver) { LazyGridState() }
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val threadList = rememberSaveable(selectedId, saver = LazyListState.Saver) { LazyListState() }
     val closeDetail = { selectedRaw = NO_SELECTION }
     val leave = { onIntent(CatalogIntent.Back) }
+    LaunchedEffect(selectedId) { onDetailSelection(selectedId) }
     BoxWithConstraints(modifier.fillMaxSize().background(scheme.ground)) {
         val twoPane = showsTwoPanes(maxWidth.value.roundToInt(), maxHeight.value.roundToInt())
         val openRow = { id: Long ->
             if (twoPane) selectedRaw = id else onIntent(CatalogIntent.OpenThread(id))
         }
-        CompositionLocalProvider(LocalCatalogDetailClose provides closeDetail) {
+        CompositionLocalProvider(
+            LocalCatalogDetailClose provides closeDetail,
+            LocalRetainedThreadList provides threadList,
+        ) {
             OrbinTwoPane(
                 selected = selectedId != null,
                 onCloseDetail = closeDetail,

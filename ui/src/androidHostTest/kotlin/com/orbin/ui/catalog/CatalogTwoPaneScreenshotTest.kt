@@ -74,6 +74,17 @@ class CatalogTwoPaneScreenshotTest {
 
     @Test fun single640() = capture("single_640", AppearancePreference.Dark, 1f, width = 640, open = false)
 
+    @Test fun listDark840() = capture("dark_840", AppearancePreference.Dark, 1f, width = 840, list = true)
+
+    @Test fun listLight840() = capture("light_840", AppearancePreference.Light, 1f, width = 840, list = true)
+
+    @Test fun listDark1024() = capture("dark_1024", AppearancePreference.Dark, 1f, width = 1024, list = true)
+
+    @Test fun listLight1024() = capture("light_1024", AppearancePreference.Light, 1f, width = 1024, list = true)
+
+    @Test
+    fun listDarkRtl840() = capture("dark_rtl_840", AppearancePreference.Dark, 1f, width = 840, rtl = true, list = true)
+
     private fun capture(
         name: String,
         preference: AppearancePreference,
@@ -81,10 +92,19 @@ class CatalogTwoPaneScreenshotTest {
         width: Int,
         rtl: Boolean = false,
         open: Boolean = true,
+        list: Boolean = false,
     ) {
         val direction = if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
-        val data = if (rtl) rtlFixture() else fixture()
-        val selected = if (rtl) RTL_ROW else OPEN_ROW
+        val base = if (rtl) rtlFixture() else fixture()
+        val data = if (list) base.copy(mode = CatalogMode.LIST) else base
+        val selected =
+            if (list) {
+                MIDDLE_ROW
+            } else if (rtl) {
+                RTL_ROW
+            } else {
+                OPEN_ROW
+            }
         composeRule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 OrbinTheme(preference = preference, density = DensityChoice.Compact, textScale = scale) {
@@ -116,7 +136,12 @@ class CatalogTwoPaneScreenshotTest {
         }
         composeRule.mainClock.advanceTimeBy(FRAME)
         composeRule.waitForIdle()
-        val file = if (open) "catalog_two_pane_$name" else "catalog_single_pane_640"
+        val file =
+            when {
+                list -> "catalog_list_two_pane_$name"
+                open -> "catalog_two_pane_$name"
+                else -> "catalog_single_pane_640"
+            }
         composeRule.onNodeWithTag(OrbinTwoPaneTags.ROOT).captureRoboImage(
             "src/androidHostTest/screenshots/$file.png",
         )
@@ -295,3 +320,6 @@ private const val PANE_HEIGHT = 800
 private const val LARGE = 2f
 private const val OPEN_ROW = 1L
 private const val RTL_ROW = 3L
+
+/** Not the first row and not the last, so the bar cannot be mistaken for a neighbour's edge. */
+private const val MIDDLE_ROW = 2L

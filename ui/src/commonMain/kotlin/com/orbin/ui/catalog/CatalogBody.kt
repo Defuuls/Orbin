@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.catalog.CatalogMedia
@@ -265,10 +267,11 @@ private fun CatalogListRow(
     val replies = pluralStringResource(Res.plurals.ui_replies, row.replies, row.replies).isolateLtr()
     val files = pluralStringResource(Res.plurals.catalog_files, row.files, row.files).isolateLtr()
     var revealed by remember(row.threadId) { mutableStateOf(false) }
+    val startIsRight = LocalLayoutDirection.current == LayoutDirection.Rtl
     Column(
         Modifier
             .fillMaxWidth()
-            .selectionOutline(selected, scheme.accent.mark)
+            .selectionBar(selected, scheme.accent.mark, startIsRight)
             .testTag(CatalogTags.row(row.threadId))
             .semantics { this.selected = selected }
             .clickable(role = Role.Button) { onOpen(row.threadId) },
@@ -309,6 +312,25 @@ private fun CatalogListRow(
             }
         }
         Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(scheme.hairline))
+    }
+}
+
+/**
+ * A 4 dp violet bar on the row's start edge. The row's screen padding already clears the
+ * thumbnail and the text, and the bar stops above the hairline, so nothing is remeasured.
+ * [startIsRight] follows [LocalLayoutDirection].
+ */
+private fun Modifier.selectionBar(
+    selected: Boolean,
+    mark: Color,
+    startIsRight: Boolean,
+): Modifier {
+    if (!selected) return this
+    return drawBehind {
+        val thickness = OrbinMetrics.EDGE.dp.toPx()
+        val aboveDivider = (size.height - OrbinMetrics.DIVIDER.dp.toPx()).coerceAtLeast(0f)
+        val left = if (startIsRight) size.width - thickness else 0f
+        drawRect(color = mark, topLeft = Offset(left, 0f), size = Size(thickness, aboveDivider))
     }
 }
 

@@ -118,8 +118,10 @@ fun CatalogRoute(
                         thread = threadId,
                         title = threadTitle,
                         onOpenMedia = { index -> onOpenMedia(threadId, index) },
+                        store = model.detailThread,
                     )
                 },
+                onDetailSelection = { id -> if (id == null) model.detailThread.close() },
             )
         }
     }

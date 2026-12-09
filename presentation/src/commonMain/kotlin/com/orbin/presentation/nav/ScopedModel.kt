@@ -6,8 +6,8 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 
 /**
- * A [ViewModel] in its own store. [clear] runs [ViewModel.onCleared]. A catalog detail pane
- * does that when the open thread changes or the pane leaves the composition.
+ * A [ViewModel] in its own store. [clear] runs [ViewModel.onCleared].
+ * [OpenThreadStore] calls that when the catalog pane closes or the selection changes.
  */
 class ScopedModel<T : ViewModel>(
     private val store: ViewModelStore,

@@ -5,8 +5,6 @@ import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.presentation.flags.ScreenFlags
-import com.orbin.presentation.nav.ScopedModel
-import com.orbin.presentation.nav.scopedModel
 import com.orbin.presentation.thread.ThreadEffect
 import com.orbin.presentation.thread.ThreadReaderPorts
 import com.orbin.presentation.thread.ThreadViewModel
@@ -55,11 +53,11 @@ fun redesignThreadController(
     return threadComposeController(viewModel) { effect -> deliver(effect, onOpenViewer, onClose) }
 }
 
-/** One thread's model, cleared with its [ScopedModel]. The catalog pane uses this per selection. */
-internal fun catalogThreadModel(
+/** One thread's model. The catalog pane keeps it in the route's [com.orbin.presentation.nav.OpenThreadStore]. */
+internal fun catalogThreadViewModel(
     key: ThreadKey,
     title: String,
-): ScopedModel<ThreadViewModel> = scopedModel { threadViewModel(key, title) }
+): ThreadViewModel = threadViewModel(key, title)
 
 private fun threadViewModel(
     key: ThreadKey,
