@@ -1,8 +1,6 @@
 package com.orbin.ui.catalog
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +33,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -309,15 +312,29 @@ private fun CatalogListRow(
     }
 }
 
+/**
+ * Violet mark drawn outside the card, with the stroke's outer edge 4 dp past the card. That band
+ * fits in the 8 dp column gutter and the 12 dp grid margin. Drawing behind the card leaves the
+ * text and the measured size where they were.
+ */
 private fun Modifier.selectionOutline(
     selected: Boolean,
     mark: Color,
 ): Modifier {
     if (!selected) return this
-    return border(
-        BorderStroke(OrbinMetrics.FOCUS_RING.dp, mark),
-        RoundedCornerShape(CatalogMetrics.thumbRadius.dp),
-    )
+    return drawBehind {
+        val outside = OrbinMetrics.EDGE.dp.toPx()
+        val stroke = OrbinMetrics.FOCUS_RING.dp.toPx()
+        val center = outside - stroke / 2f
+        val corner = CatalogMetrics.thumbRadius.dp.toPx() + center
+        drawRoundRect(
+            color = mark,
+            topLeft = Offset(-center, -center),
+            size = Size(size.width + center * 2f, size.height + center * 2f),
+            cornerRadius = CornerRadius(corner, corner),
+            style = Stroke(width = stroke),
+        )
+    }
 }
 
 @Composable

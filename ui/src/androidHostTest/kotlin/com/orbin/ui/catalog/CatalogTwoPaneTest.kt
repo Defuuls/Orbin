@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -268,11 +269,19 @@ class CatalogTwoPaneTest {
         }
         composeRule.onNodeWithTag(CatalogTags.row(1)).performClick()
         composeRule.waitForIdle()
-        val selected = composeRule.onNodeWithTag(CatalogTags.row(1)).captureToImage()
+        val selected = composeRule.onNodeWithTag(CatalogTags.row(1))
+        val cell = selected.getUnclippedBoundsInRoot()
+        val listNode = composeRule.onNodeWithTag(OrbinTwoPaneTags.LIST)
+        val list = listNode.getUnclippedBoundsInRoot()
+        val image = listNode.captureToImage()
+        val scale = image.width / (list.right - list.left).value
+        val midY = ((cell.top + cell.bottom) / 2f - list.top).value * scale
+        val outsideX = ((cell.left - list.left).value - 4f) * scale
+        assertEquals(MARK, image.argb(outsideX.toInt(), midY.toInt()), "outline sits 4 dp outside the card")
+        assertFalse(selected.captureToImage().contains(MARK), "outline should not sit on the card")
         val other = composeRule.onNodeWithTag(CatalogTags.row(2)).captureToImage()
         val divider = composeRule.onNodeWithTag(OrbinTwoPaneTags.DIVIDER).captureToImage()
-        assertTrue(selected.contains(MARK), "selected row should use the violet mark")
-        assertFalse(selected.contains(LIVE), "selection must not use the live cyan")
+        assertFalse(selected.captureToImage().contains(LIVE), "selection must not use the live cyan")
         assertFalse(other.contains(MARK), "an unselected row should not wear the mark")
         assertFalse(divider.contains(MARK), "the chrome divider should not wear the accent")
         assertFalse(divider.contains(LIVE), "the chrome divider should not wear the live cyan")
@@ -412,6 +421,15 @@ private fun ImageBitmap.contains(argb: Int): Boolean {
     val buffer = IntArray(width * height)
     readPixels(buffer)
     return argb in buffer
+}
+
+private fun ImageBitmap.argb(
+    x: Int,
+    y: Int,
+): Int {
+    val buffer = IntArray(1)
+    readPixels(buffer, startX = x, startY = y, width = 1, height = 1)
+    return buffer[0]
 }
 
 private fun board(
