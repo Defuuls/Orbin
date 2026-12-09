@@ -1,0 +1,11 @@
+{
+  "id": "4plebs",
+  "name": "4plebs",
+  "host": "archive.4plebs.org",
+  "mediaHosts": ["archive.4plebs.org", "i.4pcdn.org"],
+  "source": "https://archive.4plebs.org/",
+  "retrievedFrom": "https://archive.4plebs.org/",
+  "fetched": "2026-12-09",
+  "note": "Board codes from the Archives navigation on the archive's own front page. The same codes are listed in https://archive.4plebs.org/_/articles/faq/ (page last updated 2026-08-03). Media host i.4pcdn.org is the host the archive's own thread API returns in media_link.",
+  "boards": ["adv", "f", "hr", "o", "pol", "s4s", "sp", "tg", "trv", "tv", "x"]
+}

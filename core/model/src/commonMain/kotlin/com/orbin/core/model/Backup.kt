@@ -2,6 +2,7 @@ package com.orbin.core.model
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -16,6 +17,10 @@ import kotlinx.serialization.json.JsonObject
  * Every field carries a default and unknown keys are ignored on read. Older backups default what
  * they lack, except those containing a removed color theme: [decodeBackupDocument] refuses those
  * before any part of the backup can be applied.
+ *
+ * Deleted-thread archives are not part of a backup. Which archives a reader turns on, and anything
+ * an archive returned, stay on the device. [BACKUP_EXCLUDED_KEYS] are dropped on read, and this
+ * document has no field that could carry them out again.
  */
 @Serializable
 data class BackupDocument(
@@ -24,6 +29,11 @@ data class BackupDocument(
     val exportedAt: String = "",
     /** `versionName` of the build that produced the file, for support and debugging. */
     val exportedByAppVersion: String = "",
+    /**
+     * Reader settings. Archive choices are excluded here: [decodeBackupDocument] drops
+     * [BACKUP_EXCLUDED_KEYS] from this object and from the document, so they are never restored
+     * and a file this type writes cannot contain them.
+     */
     val settings: AppSettings = AppSettings(),
     val subscribedBoards: List<BackupBoardRef> = emptyList(),
     val favoriteBoards: List<BackupBoardRef> = emptyList(),
@@ -39,15 +49,40 @@ data class BackupDocument(
     }
 }
 
+/**
+ * Document and settings keys that are never restored. Deleted-thread archive state lives under
+ * these names; dropping them is what keeps an archive out of a backup even if a newer build, or
+ * a hand-edited file, wrote them in.
+ */
+internal val BACKUP_EXCLUDED_KEYS =
+    setOf(
+        "deletedThreadArchives",
+        "deletedThreadArchiveEnabled",
+        "archiveLookup",
+    )
+
 /** Validates compatibility before deserializing settings or allowing a restore to mutate data. */
 fun Json.decodeBackupDocument(contents: String): BackupDocument {
-    val document = parseToJsonElement(contents)
+    val document = parseToJsonElement(contents).withoutBackupExclusions()
     val settings = (document as? JsonObject)?.get("settings") as? JsonObject
     require(settings?.keys?.any { it == "colorTheme" || it == "color_theme" } != true) {
         "This backup was made by an older version of Orbin and cannot be restored."
     }
     return decodeFromJsonElement(BackupDocument.serializer(), document)
 }
+
+private fun JsonElement.withoutBackupExclusions(): JsonElement =
+    when (this) {
+        is JsonObject ->
+            JsonObject(
+                entries
+                    .filter { (key, _) -> key !in BACKUP_EXCLUDED_KEYS }
+                    .associate { (key, value) ->
+                        key to if (key == "settings") value.withoutBackupExclusions() else value
+                    },
+            )
+        else -> this
+    }
 
 /** A board identified by the provider that serves it, since board ids collide across providers. */
 @Serializable

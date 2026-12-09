@@ -144,6 +144,44 @@ class BackupDocumentTest {
         assertThat(restored.themeMode).isEqualTo(AppThemeMode.DARK)
     }
 
+    /** Archive choices and anything an archive returned are not a backup, even if a file names them. */
+    @Test
+    fun deletedThreadArchiveDataIsLeftOutOfABackup() {
+        val withArchives =
+            """
+            {
+              "exportedAt": "2026-12-09T00:00:00Z",
+              "deletedThreadArchives": ["desuarchive.org", "archived.moe", "archive.4plebs.org"],
+              "archiveLookup": { "host": "desuarchive.org", "board": "g", "thread": 1 },
+              "settings": {
+                "amoled": true,
+                "deletedThreadArchiveEnabled": ["4plebs"],
+                "deletedThreadArchives": { "desuarchive.org": true }
+              }
+            }
+            """.trimIndent()
+
+        val restored = json.decodeBackupDocument(withArchives)
+
+        assertThat(restored).isEqualTo(
+            BackupDocument(
+                exportedAt = "2026-12-09T00:00:00Z",
+                settings = AppSettings(amoled = true),
+            ),
+        )
+        val encoded = encode(restored)
+        assertThat(encoded).doesNotContain("desuarchive.org")
+        assertThat(encoded).doesNotContain("archived.moe")
+        assertThat(encoded).doesNotContain("archive.4plebs.org")
+        assertThat(encoded).doesNotContain("deletedThreadArchive")
+        assertThat(encoded).doesNotContain("archiveLookup")
+        assertThat(BACKUP_EXCLUDED_KEYS).containsAtLeast(
+            "deletedThreadArchives",
+            "deletedThreadArchiveEnabled",
+            "archiveLookup",
+        )
+    }
+
     @Test
     fun boardRefsKeepProviderScopeSoIdenticalBoardIdsDoNotCollide() {
         val restored = json.decodeFromString(BackupDocument.serializer(), encode(populated))

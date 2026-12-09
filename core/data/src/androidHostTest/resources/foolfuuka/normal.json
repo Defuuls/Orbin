@@ -1,0 +1,71 @@
+{
+  "100": {
+    "op": {
+      "num": 100,
+      "subnum": 0,
+      "op": 1,
+      "timestamp": 1700000000,
+      "capcode": "N",
+      "name": "Anonymous",
+      "title": "Daily check",
+      "sticky": 0,
+      "locked": 1,
+      "deleted": 0,
+      "comment_processed": "Hello<br />there",
+      "media": {
+        "media_id": 5,
+        "spoiler": 0,
+        "media_filename": "photo.jpg",
+        "media_w": 800,
+        "media_h": 600,
+        "media_size": 1200,
+        "preview_w": 125,
+        "preview_h": 94,
+        "media_link": "https://i.4pcdn.org/adv/100.jpg",
+        "thumb_link": "https://i.4pcdn.org/adv/100s.jpg"
+      }
+    },
+    "posts": [
+      {
+        "num": 101,
+        "subnum": 0,
+        "op": 0,
+        "timestamp": 1700000100,
+        "deleted": 0,
+        "name": "Anonymous",
+        "comment_processed": "<span class=\"greentext\"><a href=\"https://archive.4plebs.org/adv/thread/100/#100\" class=\"backlink op\">&gt;&gt;100</a></span><br />fine",
+        "media": {
+          "media_filename": "track.png",
+          "media_link": "https://evil.example/track.png",
+          "thumb_link": "https://evil.example/track-thumb.png"
+        }
+      },
+      {
+        "num": 102,
+        "subnum": 0,
+        "op": 0,
+        "timestamp": 1700000200,
+        "deleted": 0,
+        "comment_processed": "skipped file",
+        "media": {
+          "media_filename": "secret.jpg",
+          "media_link": "https://i.4pcdn.org/adv/../secret.jpg",
+          "thumb_link": "https://i.4pcdn.org/adv/secret-thumb.jpg"
+        }
+      },
+      {
+        "num": 103,
+        "subnum": 0,
+        "op": 0,
+        "timestamp": 1700000300,
+        "deleted": 0,
+        "comment_processed": "relative file",
+        "media": {
+          "media_filename": "ok.jpg",
+          "media_link": "/adv/ok.jpg",
+          "thumb_link": "/adv/../sneak.jpg"
+        }
+      }
+    ]
+  }
+}
