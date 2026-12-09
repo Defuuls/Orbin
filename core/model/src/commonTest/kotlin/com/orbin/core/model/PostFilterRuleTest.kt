@@ -9,6 +9,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
 
@@ -223,7 +225,6 @@ class PostFilterRuleTest {
         )
         assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("(a+)+$", regex = false))
         assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("hello.*garden", regex = true))
-        assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("(foo|bar)+", regex = true))
         assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("a+?", regex = true))
         assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("[a+]+", regex = true))
         assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("(a|b+)", regex = true))
@@ -233,6 +234,38 @@ class PostFilterRuleTest {
         assertTrue(postFilterPatternIsRunaway("(a|b+)+"))
         val invalid = validatePostFilterPattern("[", regex = true)
         assertEquals(PostFilterPatternRejection.INVALID_REGEX, rejected(invalid))
+    }
+
+    @Test
+    fun quantifiedAlternationIsRejectedAndPlainAlternationIsNot() {
+        assertEquals(PostFilterPatternRejection.RUNAWAY, rejected(validatePostFilterPattern("(a|aa)+", regex = true)))
+        assertEquals(PostFilterPatternRejection.RUNAWAY, rejected(validatePostFilterPattern("(?:a|a)*", regex = true)))
+        assertEquals(PostFilterPatternRejection.RUNAWAY, rejected(validatePostFilterPattern("(a|a?)+", regex = true)))
+        assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("(cat|dog)", regex = true))
+        assertIs<PostFilterPatternValidation.Accepted>(validatePostFilterPattern("^(foo|bar)$", regex = true))
+    }
+
+    @Test
+    fun regexMatchesStopOnceThePassBudgetIsSpent() {
+        val post = samplePost()
+        val filters =
+            UserContentFilters(
+                listOf(rule("Hello", PostFilterField.TEXT, regex = true)),
+                passBudget = Duration.ZERO,
+            )
+        assertNull(filters.reasonFor(post))
+        val withinBudget =
+            UserContentFilters(
+                listOf(rule("Hello", PostFilterField.TEXT, regex = true)),
+                passBudget = 1.minutes,
+            )
+        assertEquals("Hidden · Hello", withinBudget.reasonFor(post))
+    }
+
+    @Test
+    fun repeatedAlternationDoesNotCrashTheMatcher() {
+        val post = samplePost(text = "a".repeat(64) + "b", subject = null)
+        assertFalse(post.matchesUserPostFilter(rule("(a|aa)+$", PostFilterField.TEXT, regex = true)))
     }
 
     @Test

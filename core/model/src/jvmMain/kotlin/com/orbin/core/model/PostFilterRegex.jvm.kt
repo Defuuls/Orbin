@@ -7,18 +7,15 @@ private const val REGEX_MATCH_DEADLINE_NANOS = 100L * 1_000_000L
  * runaway expression once [REGEX_MATCH_DEADLINE_NANOS] has passed; the match is treated as a miss.
  */
 internal actual fun containsRegexMatch(
-    pattern: String,
+    regex: Regex,
     input: String,
-    ignoreCase: Boolean,
 ): Boolean {
-    val regex =
-        runCatching {
-            if (ignoreCase) Regex(pattern, RegexOption.IGNORE_CASE) else Regex(pattern)
-        }.getOrNull() ?: return false
     val deadlineNanos = System.nanoTime() + REGEX_MATCH_DEADLINE_NANOS
     return try {
         regex.containsMatchIn(DeadlineCharSequence(input, deadlineNanos))
     } catch (_: RegexDeadlineExceeded) {
+        false
+    } catch (_: StackOverflowError) {
         false
     }
 }

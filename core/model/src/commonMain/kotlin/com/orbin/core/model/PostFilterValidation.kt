@@ -22,8 +22,8 @@ sealed interface PostFilterPatternValidation {
 /**
  * Checks a pattern before it is saved.
  *
- * Every platform refuses nested quantifiers and backreferences. That syntactic check is the only
- * guard on iOS, whose matcher cannot be interrupted. Length is capped at
+ * Every platform refuses nested quantifiers, a `|` inside a quantified group, and backreferences.
+ * That syntactic check is the only guard on iOS, whose matcher cannot be interrupted. Length is capped at
  * [POST_FILTER_PATTERN_MAX_LENGTH]. A non-regular-expression pattern is literal text, so only the
  * length cap applies to it.
  */
@@ -52,8 +52,9 @@ internal fun postFilterPatternIsRunaway(pattern: String): Boolean = RunawayRegex
 
 /**
  * Walks a pattern far enough to see a quantifier applied to a group that already contains one,
- * or a backreference (`\1`, `\k<name>`). Character classes and `\Q...\E` quotes are literals.
- * Possessive `+` and lazy `?` after a quantifier are modifiers, not another repeat.
+ * a quantifier applied to a group that contains `|`, or a backreference (`\1`, `\k<name>`).
+ * Character classes and `\Q...\E` quotes are literals. Possessive `+` and lazy `?` after a
+ * quantifier are modifiers, not another repeat.
  */
 private class RunawayRegexScanner(
     private val pattern: String,
@@ -62,8 +63,9 @@ private class RunawayRegexScanner(
     private var inClass = false
     private var classJustOpened = false
     private var quoted = false
-    private val groups = ArrayDeque<Boolean>()
+    private val groups = ArrayDeque<GroupFrame>()
     private var atomContainsQuantifier = false
+    private var atomContainsAlternation = false
     private var previousWasQuantifier = false
 
     fun scan(): Boolean {
@@ -80,6 +82,7 @@ private class RunawayRegexScanner(
             quoted = false
             index += 2
             atomContainsQuantifier = false
+            atomContainsAlternation = false
             previousWasQuantifier = false
         } else {
             index++
@@ -100,8 +103,12 @@ private class RunawayRegexScanner(
                 closeGroup()
                 false
             }
-            '|', '[' -> {
-                readAtomBoundary(char)
+            '|' -> {
+                readAlternation()
+                false
+            }
+            '[' -> {
+                readClassOpen()
                 false
             }
             '*', '+', '?', '{' -> readQuantifier(char)
@@ -127,6 +134,7 @@ private class RunawayRegexScanner(
         }
         if (isBackreference(escaped)) return true
         atomContainsQuantifier = false
+        atomContainsAlternation = false
         previousWasQuantifier = false
         classJustOpened = false
         index += 2
@@ -211,23 +219,33 @@ private class RunawayRegexScanner(
     }
 
     private fun pushGroup() {
-        groups.addLast(false)
+        groups.addLast(GroupFrame())
         atomContainsQuantifier = false
+        atomContainsAlternation = false
         previousWasQuantifier = false
     }
 
     private fun closeGroup() {
-        atomContainsQuantifier = if (groups.isNotEmpty()) groups.removeLast() else false
+        val frame = if (groups.isNotEmpty()) groups.removeLast() else null
+        atomContainsQuantifier = frame?.containsQuantifier == true
+        atomContainsAlternation = frame?.containsAlternation == true
         previousWasQuantifier = false
         index++
     }
 
-    private fun readAtomBoundary(char: Char) {
-        if (char == '[') {
-            inClass = true
-            classJustOpened = true
-        }
+    private fun readAlternation() {
+        if (groups.isNotEmpty()) groups.last().containsAlternation = true
         atomContainsQuantifier = false
+        atomContainsAlternation = false
+        previousWasQuantifier = false
+        index++
+    }
+
+    private fun readClassOpen() {
+        inClass = true
+        classJustOpened = true
+        atomContainsQuantifier = false
+        atomContainsAlternation = false
         previousWasQuantifier = false
         index++
     }
@@ -270,16 +288,23 @@ private class RunawayRegexScanner(
     }
 
     private fun markQuantified(): Boolean {
-        if (atomContainsQuantifier) return true
-        if (groups.isNotEmpty()) groups[groups.lastIndex] = true
+        if (atomContainsQuantifier || atomContainsAlternation) return true
+        if (groups.isNotEmpty()) groups.last().containsQuantifier = true
         atomContainsQuantifier = true
+        atomContainsAlternation = false
         return false
     }
 
     private fun readPlainAtom() {
         atomContainsQuantifier = false
+        atomContainsAlternation = false
         previousWasQuantifier = false
         index++
+    }
+
+    private class GroupFrame {
+        var containsQuantifier: Boolean = false
+        var containsAlternation: Boolean = false
     }
 
     private companion object {

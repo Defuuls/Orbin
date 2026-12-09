@@ -1,12 +1,21 @@
 package com.orbin.core.model
 
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /**
  * Compiles the reader's rules once per snapshot, separately from permanent content policy.
  *
- * A disabled, expired, over-long, or blank rule never matches. When a hide and a highlight both
- * match the same post, the hide wins and no highlight reason is reported.
+ * A disabled, expired, over-long, or blank rule never matches. A pattern longer than
+ * [POST_FILTER_PATTERN_MAX_LENGTH] does not match. When a hide and a highlight both match the
+ * same post, the hide wins and no highlight reason is reported.
+ *
+ * Each regular expression is compiled once for the rule. Every regex match in this snapshot
+ * shares [REGEX_PASS_BUDGET], on top of the per-call deadline. One slow rule checked against
+ * every post in a long thread would otherwise spend that deadline each time and stall for
+ * about half a minute. After the budget is spent, later regex matches are misses.
  *
  * [nowMillis] decides expiry. Pass a fixed clock from tests.
  */
@@ -14,10 +23,16 @@ class UserContentFilters(
     postRules: List<PostFilterRule> = emptyList(),
     threadPatterns: List<String> = emptyList(),
     private val nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
+    private val passBudget: Duration = REGEX_PASS_BUDGET,
 ) {
-    private val posts = postRules.map { it to postRuleMatcher(it) }
+    private val passStart = TimeSource.Monotonic.markNow()
+    private val posts = postRules.map { it to postRuleMatcher(it, ::regexBudgetSpent) }
     private val threads =
-        threadPatterns.filter(String::isNotBlank).map { patternMatcher(it, regex = true, ignoreCase = true) }
+        threadPatterns
+            .filter(String::isNotBlank)
+            .map { patternMatcher(it, regex = true, ignoreCase = true, ::regexBudgetSpent) }
+
+    private fun regexBudgetSpent(): Boolean = passStart.elapsedNow() >= passBudget
 
     fun reasonFor(post: Post): String? = firstMatch(post, PostFilterAction.HIDE)?.let { "Hidden · ${it.pattern}" }
 
@@ -125,19 +140,37 @@ private fun md5Matches(
 
 private fun Post.filterText(): String = listOfNotNull(subject, comment.plainText()).joinToString("\n")
 
-private fun postRuleMatcher(rule: PostFilterRule): (String) -> Boolean {
+private fun postRuleMatcher(
+    rule: PostFilterRule,
+    budgetSpent: () -> Boolean,
+): (String) -> Boolean {
     if (rule.pattern.isBlank() || rule.pattern.length > POST_FILTER_PATTERN_MAX_LENGTH) return { false }
-    return patternMatcher(rule.pattern, rule.regex, ignoreCase = !rule.matchCase)
+    return patternMatcher(rule.pattern, rule.regex, ignoreCase = !rule.matchCase, budgetSpent)
 }
 
 private fun patternMatcher(
     pattern: String,
     regex: Boolean,
     ignoreCase: Boolean,
+    budgetSpent: () -> Boolean,
 ): (String) -> Boolean {
     val trimmed = pattern.trim()
-    val compiled = regex && runCatching { Regex(trimmed) }.isSuccess
+    val compiled =
+        if (regex) {
+            runCatching {
+                if (ignoreCase) Regex(trimmed, RegexOption.IGNORE_CASE) else Regex(trimmed)
+            }.getOrNull()
+        } else {
+            null
+        }
     return { text ->
-        if (compiled) containsRegexMatch(trimmed, text, ignoreCase) else text.contains(trimmed, ignoreCase)
+        when {
+            compiled == null -> text.contains(trimmed, ignoreCase)
+            budgetSpent() -> false
+            else -> containsRegexMatch(compiled, text)
+        }
     }
 }
+
+/** Shared by every regex match in one [UserContentFilters]. Five per-call deadlines, not three hundred. */
+private val REGEX_PASS_BUDGET = 500.milliseconds
