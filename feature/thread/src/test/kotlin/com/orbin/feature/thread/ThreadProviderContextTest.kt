@@ -1,6 +1,7 @@
 package com.orbin.feature.thread
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import com.google.common.truth.Truth.assertThat
 import com.orbin.core.common.result.OrbinResult
 import com.orbin.core.model.AppSettings
@@ -21,11 +22,15 @@ import com.orbin.core.testing.repository.FakeSettingsRepository
 import com.orbin.domain.repository.ThreadRepository
 import com.orbin.domain.usecase.ObserveThreadUseCase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 
@@ -34,9 +39,24 @@ class ThreadProviderContextTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    private var viewModel: ThreadViewModel? = null
+
+    @After
+    fun cancelViewModelWhileMainIsInstalled() =
+        runTest {
+            // Same lifetime as ThreadViewModelTest: drain Main before the rule calls resetMain.
+            viewModel?.let { model ->
+                val job = model.viewModelScope.coroutineContext.job
+                model.viewModelScope.cancel()
+                job.join()
+            }
+            advanceUntilIdle()
+            viewModel = null
+        }
+
     @Test
     fun `opening a bbw chan thread keeps bbw chan as the active browsing provider`() =
-        runTest {
+        runTest(mainDispatcherRule.testDispatcher) {
             val bbwProvider = ProviderId("bbwchan")
             val board = BoardId("bbw")
             val threadId = ThreadId(42L)
@@ -46,25 +66,27 @@ class ThreadProviderContextTest {
                     AppSettings.Default.copy(activeProviderId = "fourchan"),
                 )
 
-            ThreadViewModel(
-                savedStateHandle =
-                    SavedStateHandle(
-                        mapOf(
-                            "provider" to bbwProvider.value,
-                            "board" to board.value,
-                            "thread" to threadId.value,
-                            "title" to "BBW Chan thread",
+            viewModel =
+                ThreadViewModel(
+                    savedStateHandle =
+                        SavedStateHandle(
+                            mapOf(
+                                "provider" to bbwProvider.value,
+                                "board" to board.value,
+                                "thread" to threadId.value,
+                                "title" to "BBW Chan thread",
+                            ),
                         ),
-                    ),
-                observeThread = ObserveThreadUseCase(SingleThreadRepository(testThread(key))),
-                bookmarkRepository = FakeBookmarkRepository(),
-                downloadRepository = FakeDownloadRepository(),
-                historyRepository = FakeHistoryRepository(),
-                settingsRepository = settings,
-                savedThreadRepository = FakeSavedThreadRepository(),
-            )
+                    observeThread = ObserveThreadUseCase(SingleThreadRepository(testThread(key))),
+                    bookmarkRepository = FakeBookmarkRepository(),
+                    downloadRepository = FakeDownloadRepository(),
+                    historyRepository = FakeHistoryRepository(),
+                    settingsRepository = settings,
+                    savedThreadRepository = FakeSavedThreadRepository(),
+                )
 
             runCurrent()
+            advanceUntilIdle()
 
             assertThat(settings.settings.first().activeProviderId).isEqualTo("bbwchan")
         }
