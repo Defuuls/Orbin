@@ -1,22 +1,30 @@
 package com.orbin.ui.keyboard
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.unit.DpRect
 import com.orbin.core.model.AppSettings
 import com.orbin.presentation.boards.BoardsIntent
+import com.orbin.presentation.feed.FeedLayout
 import com.orbin.presentation.library.LibraryIntent
 import com.orbin.presentation.search.SearchIntent
 import com.orbin.presentation.settings.SettingPlatform
@@ -33,7 +41,12 @@ import com.orbin.presentation.thread.ThreadRun
 import com.orbin.presentation.thread.ThreadStyle
 import com.orbin.ui.boards.BoardTags
 import com.orbin.ui.boards.BoardsContent
+import com.orbin.ui.feed.FeedScreen
+import com.orbin.ui.feed.FeedTags
+import com.orbin.ui.feed.sample
 import com.orbin.ui.library.LibraryScreen
+import com.orbin.ui.media.MediaRenderer
+import com.orbin.ui.post.PostTags
 import com.orbin.ui.search.SearchScreen
 import com.orbin.ui.search.SearchTags
 import com.orbin.ui.settings.DraftField
@@ -153,6 +166,51 @@ class KeyboardScreenTest {
         composeRule.onNodeWithTag(ThreadTags.post(FAR.toLong())).assertIsDisplayed()
     }
 
+    @Test
+    fun theRingDoesNotMoveTheRowOrItsContent() {
+        val page =
+            sample(FeedLayout.Compact, sheet = false).let { base ->
+                base.copy(focusId = base.posts.first().id, focusToken = 1, newCount = 0)
+            }
+        composeRule.setContent {
+            OrbinTheme {
+                FeedScreen(
+                    state = ScreenState.Content(page),
+                    onIntent = {},
+                    renderer = swatch,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        val off = feedGeometry()
+        composeRule.onNodeWithTag(ShortcutTags.ROOT).performKeyInput { press(Key.MoveEnd) }
+        composeRule.waitForIdle()
+        val on = feedGeometry()
+        assertEquals(off.row.left, on.row.left)
+        assertEquals(off.row.top, on.row.top)
+        assertEquals(off.row.right, on.row.right)
+        assertEquals(off.row.bottom, on.row.bottom)
+        assertEquals(off.thumb.left, on.thumb.left)
+        assertEquals(off.thumb.top, on.thumb.top)
+        assertEquals(off.title.left, on.title.left)
+        assertEquals(off.title.top, on.title.top)
+        assertEquals(on.thumb.left, on.neighbourThumb.left)
+        assertEquals(on.title.left, on.neighbourTitle.left)
+    }
+
+    private fun feedGeometry(): FeedGeometry {
+        val rows = composeRule.onAllNodesWithTag(PostTags.ROW, useUnmergedTree = true)
+        val thumbs = composeRule.onAllNodesWithTag(PostTags.THUMB, useUnmergedTree = true)
+        val titles = composeRule.onAllNodesWithTag(FeedTags.TITLE, useUnmergedTree = true)
+        return FeedGeometry(
+            row = rows[0].getUnclippedBoundsInRoot(),
+            thumb = thumbs[0].getUnclippedBoundsInRoot(),
+            title = titles[0].getUnclippedBoundsInRoot(),
+            neighbourThumb = thumbs[1].getUnclippedBoundsInRoot(),
+            neighbourTitle = titles[1].getUnclippedBoundsInRoot(),
+        )
+    }
+
     private fun exercise(
         refresh: String,
         focus: (() -> Unit)?,
@@ -196,6 +254,19 @@ class KeyboardScreenTest {
         composeRule.onNodeWithContentDescription("Search settings").assertIsFocused()
     }
 }
+
+private data class FeedGeometry(
+    val row: DpRect,
+    val thumb: DpRect,
+    val title: DpRect,
+    val neighbourThumb: DpRect,
+    val neighbourTitle: DpRect,
+)
+
+private val swatch =
+    MediaRenderer { _, _ ->
+        Box(Modifier.fillMaxSize().background(Color(0xFF7C3AED)))
+    }
 
 private fun settingsPage(): SettingsPage {
     val snapshot =

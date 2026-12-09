@@ -116,7 +116,7 @@ internal fun ThreadReply(
                     onDragCancel = { drag = 0f },
                     onHorizontalDrag = { _, amount -> drag += amount },
                 )
-            }.keyboardFocusRing(highlighted)
+            }.keyboardFocusRing(highlighted, inside = true)
             .semantics {
                 customActions =
                     labels.map { (action, label) ->

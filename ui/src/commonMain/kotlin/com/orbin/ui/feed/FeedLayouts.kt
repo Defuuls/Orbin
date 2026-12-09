@@ -126,7 +126,7 @@ private fun FeedListRow(
     val density = OrbinMetrics.compact
     Column(
         Modifier
-            .keyboardFocusRing(selected)
+            .keyboardFocusRing(selected, inside = true)
             .testTag(PostTags.ROW)
             .fillMaxWidth()
             .touchTarget()

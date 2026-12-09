@@ -39,7 +39,7 @@ Violet is the only accent. `color.live`, `color.danger`, `color.caution`, and `c
 
 An off switch uses the three `color.switchOff*` colours as they are written: no translucency. The on switch is unchanged: `color.accentFill` track, `color.accentOnFill` thumb, no ring. Only the switch takes the off colours. The row label stays at full strength. A disabled control fades the whole row, label and switch, to 38% opacity, so a reader can tell it from off.
 
-The violet-to-live gradient is the active tab and the immersive progress bar. The focus ring is a 1.5 dp stroke in `color.accentMark` on every theme. Keyboard focus draws that stroke outside the element, and only when the keyboard was the last input. A pointer or a touch clears it. There are no shadows.
+The violet-to-live gradient is the active tab and the immersive progress bar. The focus ring is a 1.5 dp stroke in `color.accentMark` on every theme. Keyboard focus draws it without remeasuring the row, and only when the keyboard was the last input. An edge-to-edge row draws the stroke inside its bounds, clear of the trailing divider. A card that already has a gutter draws the stroke outside. A pointer or a touch clears it. There are no shadows.
 
 ## Contrast
 

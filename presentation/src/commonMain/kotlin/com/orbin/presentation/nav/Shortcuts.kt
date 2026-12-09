@@ -8,8 +8,7 @@ package com.orbin.presentation.nav
  * pane. Escape closes an open detail first, then goes back. Command or Ctrl+R refreshes.
  * Command or Ctrl+L focuses the search field.
  *
- * The catalog screen calls [dispatchShortcut] once its two-pane work has landed. This file does
- * not touch that screen.
+ * Catalog calls [dispatchShortcut] from its own screen. This file does not touch that screen.
  */
 enum class Shortcut {
     Next,
@@ -117,18 +116,34 @@ class ShortcutSlot {
         release: Boolean = false,
     ) {
         if (!accepts(shortcut)) return
-        if (shortcut == Shortcut.Escape && release && escapeDown) {
+        // A different key means the outstanding Escape up was missed. Drop the flag so it
+        // cannot swallow the next Escape.
+        if (shortcut != Shortcut.Escape) escapeDown = false
+        if (pairedEscapeRelease(shortcut, release, now)) {
             escapeDown = false
             return
         }
         if (shortcut == last && now - lastAt < DUPLICATE_WINDOW_MS) return
-        if (shortcut == Shortcut.Escape && !release) escapeDown = true
+        escapeDown = shortcut == Shortcut.Escape && !release
         last = shortcut
         lastAt = now
         handler(shortcut)
     }
 
+    /** The key-up of a press whose key-down already ran, within [ESCAPE_PAIR_MS]. */
+    private fun pairedEscapeRelease(
+        shortcut: Shortcut,
+        release: Boolean,
+        now: Long,
+    ): Boolean {
+        if (shortcut != Shortcut.Escape || !release || !escapeDown) return false
+        return now - lastAt < ESCAPE_PAIR_MS
+    }
+
     private companion object {
         const val DUPLICATE_WINDOW_MS = 40L
+
+        /** A later Escape than this is a new press, even if the earlier key-up never arrived. */
+        const val ESCAPE_PAIR_MS = 1_000L
     }
 }

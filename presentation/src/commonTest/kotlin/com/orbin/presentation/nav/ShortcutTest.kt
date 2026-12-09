@@ -92,4 +92,19 @@ class ShortcutTest {
         slot.dispatch(Shortcut.Escape, now = 1_700L, release = true)
         assertEquals(listOf(Shortcut.Escape, Shortcut.Escape), seen)
     }
+
+    @Test
+    fun aMissedEscapeKeyUpDoesNotSwallowTheNextPress() {
+        val seen = mutableListOf<Shortcut>()
+        val slot = ShortcutSlot().apply { handler = { seen += it } }
+        slot.dispatch(Shortcut.Escape, now = 1_000L, release = false)
+        slot.dispatch(Shortcut.Next, now = 1_200L)
+        slot.dispatch(Shortcut.Escape, now = 1_300L, release = true)
+        slot.dispatch(Shortcut.Escape, now = 3_000L, release = false)
+        slot.dispatch(Shortcut.Escape, now = 4_100L, release = true)
+        assertEquals(
+            listOf(Shortcut.Escape, Shortcut.Next, Shortcut.Escape, Shortcut.Escape, Shortcut.Escape),
+            seen,
+        )
+    }
 }
