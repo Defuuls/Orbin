@@ -153,7 +153,7 @@ final class DevicePerfController: UIViewController {
                     )
                 )
             } else {
-                self.finish(devicePerfJSON(journey: "thread", error: "did-not-reach-end", peakBytes: peak))
+                self.finish(devicePerfJSON(journey: "thread", peakBytes: peak, error: "did-not-reach-end"))
             }
         }
     }
