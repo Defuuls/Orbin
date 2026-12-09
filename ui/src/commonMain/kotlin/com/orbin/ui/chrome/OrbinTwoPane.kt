@@ -1,0 +1,143 @@
+package com.orbin.ui.chrome
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import com.orbin.core.model.readerPaneWidths
+import com.orbin.core.model.showsTwoPanes
+import com.orbin.ui.theme.LocalScheme
+import kotlin.math.roundToInt
+
+/** Test tags for [OrbinTwoPane]. [LIST] is the start pane. */
+object OrbinTwoPaneTags {
+    const val ROOT = "orbin-two-pane"
+    const val LIST = "orbin-two-pane-list"
+    const val DIVIDER = "orbin-two-pane-divider"
+    const val DETAIL = "orbin-two-pane-detail"
+}
+
+/**
+ * List and detail side by side when [showsTwoPanes] is true: the window is at least 700 dp
+ * wide, and both sides are at least 600 dp. The list pane is the start pane. [list], [detail],
+ * and [detailEmpty] are the caller's content. This chrome draws no screen copy.
+ *
+ * The split is [readerPaneWidths]. The list takes five twelfths of the width after the divider,
+ * capped at 420 dp, and the detail pane takes the rest. A divider of that function's width
+ * (1 dp) sits between them, in the hairline role. Both panes use the surface role. This layout
+ * does not recompute the split.
+ *
+ * The detail pane shows [detailEmpty] when [selected] is false and [detail] when a thread is
+ * selected.
+ *
+ * Back closes the open detail first, through [onCloseDetail], and only then calls [onBack].
+ * Keep the selected thread in the caller's saved state, with `rememberSaveable` or another
+ * hoisted saveable. This layout does not store the selection, and measuring a new width does
+ * not clear it.
+ *
+ * Below the two-pane threshold the split is not applied. The open detail fills the width, or
+ * the list does when nothing is selected. That change does not call [onCloseDetail].
+ *
+ * Back is installed only when [LocalNavigationEventDispatcherOwner] is already set, matching
+ * [OrbinSheet].
+ */
+@Composable
+fun OrbinTwoPane(
+    selected: Boolean,
+    onCloseDetail: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    list: @Composable () -> Unit,
+    detail: @Composable () -> Unit,
+    detailEmpty: @Composable () -> Unit,
+) {
+    val closeDetail = rememberUpdatedState(onCloseDetail)
+    val leave = rememberUpdatedState(onBack)
+    val open = rememberUpdatedState(selected)
+    if (LocalNavigationEventDispatcherOwner.current != null) {
+        NavigationBackHandler(
+            state = rememberNavigationEventState(NavigationEventInfo.None),
+            isBackEnabled = true,
+            onBackCompleted = {
+                if (open.value) closeDetail.value() else leave.value()
+            },
+        )
+    }
+    BoxWithConstraints(modifier.fillMaxSize().testTag(OrbinTwoPaneTags.ROOT)) {
+        val widthDp = maxWidth.value.roundToInt()
+        val heightDp = maxHeight.value.roundToInt()
+        if (showsTwoPanes(widthDp, heightDp)) {
+            TwoPaneSplit(
+                widthDp = widthDp,
+                selected = selected,
+                list = list,
+                detail = detail,
+                detailEmpty = detailEmpty,
+            )
+        } else {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(LocalScheme.current.surface)
+                    .testTag(if (selected) OrbinTwoPaneTags.DETAIL else OrbinTwoPaneTags.LIST),
+            ) {
+                if (selected) detail() else list()
+            }
+        }
+    }
+}
+
+@Composable
+private fun TwoPaneSplit(
+    widthDp: Int,
+    selected: Boolean,
+    list: @Composable () -> Unit,
+    detail: @Composable () -> Unit,
+    detailEmpty: @Composable () -> Unit,
+) {
+    val scheme = LocalScheme.current
+    val panes = readerPaneWidths(widthDp)
+    Row(
+        Modifier.fillMaxSize().background(scheme.surface),
+        horizontalArrangement = Arrangement.Start,
+    ) {
+        Box(
+            Modifier
+                .testTag(OrbinTwoPaneTags.LIST)
+                .width(panes.catalogDp.dp)
+                .fillMaxHeight()
+                .background(scheme.surface),
+        ) {
+            list()
+        }
+        Box(
+            Modifier
+                .testTag(OrbinTwoPaneTags.DIVIDER)
+                .width(panes.dividerDp.dp)
+                .fillMaxHeight()
+                .background(scheme.hairline),
+        )
+        Box(
+            Modifier
+                .testTag(OrbinTwoPaneTags.DETAIL)
+                .weight(1f)
+                .fillMaxHeight()
+                .background(scheme.surface),
+        ) {
+            if (selected) detail() else detailEmpty()
+        }
+    }
+}
