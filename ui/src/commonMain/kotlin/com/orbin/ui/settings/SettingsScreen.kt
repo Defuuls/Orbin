@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -276,13 +277,17 @@ private fun ChoiceDialog(
             )
         }
     }
+    val direction = LocalLayoutDirection.current
     if (windowSheetStyle() == SheetStyle.FullSize) {
         // The platform dialog width is a centered card. Full size uses the window instead.
         Dialog(
             onDismissRequest = dismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            CompositionLocalProvider(LocalSheetStyle provides SheetStyle.FullSize) {
+            CompositionLocalProvider(
+                LocalSheetStyle provides SheetStyle.FullSize,
+                LocalLayoutDirection provides direction,
+            ) {
                 Box(Modifier.fillMaxSize()) {
                     OrbinSheet(onDismiss = dismiss, modifier = Modifier.fillMaxSize(), content = rows)
                 }
@@ -290,7 +295,9 @@ private fun ChoiceDialog(
         }
     } else {
         Dialog(onDismissRequest = dismiss) {
-            OrbinSheet(onDismiss = dismiss, content = rows)
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                OrbinSheet(onDismiss = dismiss, content = rows)
+            }
         }
     }
 }

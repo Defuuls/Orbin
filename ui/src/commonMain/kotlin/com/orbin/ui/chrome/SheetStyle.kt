@@ -9,8 +9,9 @@ import androidx.compose.ui.unit.Dp
 /**
  * How a sheet is presented.
  *
- * [Phone] is the bottom sheet. [FullSize] fills the window. A form sheet or a phone-width card
- * is neither of these.
+ * [Phone] is the bottom sheet. [FullSize] fills the window on Android, desktop, and iOS.
+ * The window is what is measured, not the pane that opened the sheet. A form sheet or a
+ * phone-width card is neither of these.
  */
 enum class SheetStyle {
     Phone,

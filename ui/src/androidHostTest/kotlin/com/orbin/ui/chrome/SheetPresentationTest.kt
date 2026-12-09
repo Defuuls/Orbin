@@ -3,6 +3,8 @@ package com.orbin.ui.chrome
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
@@ -127,6 +130,39 @@ class SheetPresentationTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(ChromeTags.SHEET_HANDLE).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w1024dp-h640dp-mdpi")
+    fun aSheetOpenedInsideAPaneCoversTheWindow() {
+        composeRule.setContent {
+            OrbinTheme {
+                Box(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier
+                            .width(280.dp)
+                            .height(320.dp)
+                            .align(Alignment.TopStart),
+                    ) {
+                        OrbinSheet(onDismiss = {}, modifier = Modifier.fillMaxSize()) {
+                            OrbinSheetRow(label = "System", selected = true, onClick = {})
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val sheet = composeRule.onNodeWithTag(ChromeTags.SHEET).fetchSemanticsNode().boundsInWindow
+        val window =
+            composeRule
+                .onAllNodes(isRoot())
+                .fetchSemanticsNodes()
+                .maxBy { it.boundsInWindow.height }
+                .boundsInWindow
+        assertEquals(window.width, sheet.width, 1f)
+        assertEquals(window.height, sheet.height, 1f)
+        val row = composeRule.onNodeWithTag(ChromeTags.sheetRow("System")).getUnclippedBoundsInRoot()
+        assertEquals(OrbinMetrics.SHEET_CONTENT_MAX.toFloat(), (row.right - row.left).value, 1f)
     }
 
     private fun assertHostedSheet(fills: Boolean) {

@@ -1,27 +1,16 @@
 package com.orbin.ios
 
 import androidx.compose.ui.unit.dp
-import com.orbin.ui.chrome.SheetStyle
-import com.orbin.ui.chrome.sheetStyle
+import com.orbin.ui.chrome.showsTwoPanes
 
 /**
- * What Swift asks before it presents a new screen.
+ * Whether the iOS window should present a full-size sheet.
  *
- * [Phone] keeps the iPhone sheet. [FullSize] fills the window. The points are raw dp:
- * one iOS point is one dp. [sheetStyle] is the only rule. This function does not compare
- * a width of its own.
+ * [widthDp] and [heightDp] are raw dp: one iOS point is one dp. The answer is
+ * [showsTwoPanes]. This function does not compare a width of its own and does not call the
+ * integer overload. Swift sees a Boolean, not a `:ui` type.
  */
-enum class IosSheetStyle {
-    Phone,
-    FullSize,
-}
-
-/** Window points in, the shared sheet style out. */
-fun iosSheetStyle(
-    widthPoints: Double,
-    heightPoints: Double,
-): IosSheetStyle =
-    when (sheetStyle(widthPoints.dp, heightPoints.dp)) {
-        SheetStyle.Phone -> IosSheetStyle.Phone
-        SheetStyle.FullSize -> IosSheetStyle.FullSize
-    }
+fun iosSheetUsesFullSize(
+    widthDp: Double,
+    heightDp: Double,
+): Boolean = showsTwoPanes(widthDp.dp, heightDp.dp)
