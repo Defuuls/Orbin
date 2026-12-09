@@ -10,8 +10,9 @@ this note only adds what changed since the plan was written and where other work
   not merged. Its code and measurements are kept in the tag
   `archive/claude/jolly-lamport-910r0u` (commit `8dd5fd49`). Its results and the decision to use one
   Compose UI on iOS too are in the plan under Phase 0.
-- **Phase 1 is in progress.** `:presentation` (#1083) and `:ui` (#1084) are on `main`.
-  `:platform` has not started.
+- **Phase 1 is in progress.** `:presentation` (#1083) and `:ui` (#1084) are on `main`. The
+  Android shell now gives the redesigned screens one `AppServices` with no Hilt in them.
+  `:platform` and the iOS Compose root are next; the plan's Phase 1 section has the scope.
 
 ## Owed from Phase 0
 
@@ -22,8 +23,9 @@ Two immersive-scroll budgets from P1 were not captured in the spike's final roun
 
 Earlier rounds missed both because of the spike's own setup: videos were prepared only one page
 ahead, WebM was converted on the device with no limit, and the image cache was sized at a quarter
-of RAM. Phase 1 has to measure both again on the real screens, on the same devices: an iPhone with
-ProMotion, an iPad, and a Pixel 10 Pro XL. Both now live in the
+of RAM. Both have to be measured again on the real screens, on the same devices: an iPhone with
+ProMotion, an iPad, and a Pixel 10 Pro XL. The real immersive screen is Phase 2 step 4, so the
+measurement is that step's exit, not Phase 1's. Both now live in the
 [video playback specification](media/video-playback-spec.md) under **Budgets**, with what Phase 0
 got wrong written in as forbidden outcomes, and are measured by its acceptance test CH-17.
 

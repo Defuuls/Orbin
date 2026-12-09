@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -50,6 +51,67 @@ class UiBoundaryTest(unittest.TestCase):
                 package + ".Something",
             )
             self.assertTrue(any(package in error for error in errors), package)
+
+
+
+class OldInjectionFreeTest(unittest.TestCase):
+    MESSAGE = "uses Dagger injection in redesigned code; take it as a parameter instead"
+
+    def errors(self, text: str) -> list[str]:
+        return validate_architecture.old_di_reference_errors("ui/src/X.kt", text)
+
+    def test_clean_file_passes(self) -> None:
+        self.assertEqual(self.errors("package a\n\nimport com.orbin.presentation.X\n\nfun f() = 1\n"), [])
+
+    def test_each_banned_package_import_fails(self) -> None:
+        for package in validate_architecture.OLD_DI_PACKAGES:
+            self.assertEqual(len(self.errors(f"package a\n\nimport {package}.Something\n")), 1, package)
+
+    def test_fully_qualified_reference_fails_with_its_line(self) -> None:
+        errors = self.errors("package a\n\n@dagger.Module\nobject M\n")
+        self.assertEqual(errors, [f"ui/src/X.kt:3 {self.MESSAGE}"])
+
+    def test_comments_and_strings_are_ignored(self) -> None:
+        text = (
+            "package a\n"
+            "// dagger.Lazy used to supply this\n"
+            "/* javax.inject.Inject\n   dagger.Module */\n"
+            'val s = "dagger.Lazy"\n'
+            'val t = """\njavax.inject.Named\n"""\n'
+            "fun dagger() = 1\n"
+        )
+        self.assertEqual(self.errors(text), [])
+
+    def test_line_numbers_survive_a_block_comment(self) -> None:
+        errors = self.errors("/*\n\n*/\nimport dagger.Lazy\n")
+        self.assertEqual(errors, [f"ui/src/X.kt:4 {self.MESSAGE}"])
+
+    def test_names_that_only_start_alike_pass(self) -> None:
+        self.assertEqual(self.errors("import com.orbin.daggerish.X\nval daggerCount = 1\nval x = javax.injection\n"), [])
+
+    def test_check_walks_only_the_redesigned_roots(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files = {
+                "ui/src/commonMain/kotlin/Bad.kt": "import dagger.Lazy\n",
+                "presentation/src/commonTest/kotlin/Bad.kt": "\nimport javax.inject.Inject\n",
+                "app/src/main/kotlin/com/orbin/app/redesign/Route.kt": "@dagger.Module\nobject M\n",
+                "app/src/main/kotlin/com/orbin/app/di/Module.kt": "import dagger.Module\n",
+            }
+            for rel, text in files.items():
+                path = root / rel
+                path.parent.mkdir(parents=True)
+                path.write_text(text, encoding="utf-8")
+            errors: list[str] = []
+            validate_architecture.check_old_di_free(errors, root)
+        self.assertEqual(
+            sorted(errors),
+            [
+                f"app/src/main/kotlin/com/orbin/app/redesign/Route.kt:1 {self.MESSAGE}",
+                f"presentation/src/commonTest/kotlin/Bad.kt:2 {self.MESSAGE}",
+                f"ui/src/commonMain/kotlin/Bad.kt:1 {self.MESSAGE}",
+            ],
+        )
 
 
 class ValidateArchitectureTest(unittest.TestCase):

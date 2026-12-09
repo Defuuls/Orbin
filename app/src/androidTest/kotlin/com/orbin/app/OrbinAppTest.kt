@@ -11,12 +11,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
+import com.orbin.app.redesign.AppServices
+import com.orbin.domain.bookmarks.BookmarkStatusRefresher
+import com.orbin.domain.repository.DownloadRepository
+import com.orbin.graph.SharedGraph
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TestRule
 import org.junit.runner.RunWith
+import javax.inject.Inject
 
 private const val READY_TIMEOUT_MS = 20_000L
 
@@ -75,6 +81,18 @@ class OrbinAppTest {
     @get:Rule(order = 3)
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
+    @Inject
+    lateinit var appServices: AppServices
+
+    @Inject
+    lateinit var graph: SharedGraph
+
+    @Inject
+    lateinit var downloads: DownloadRepository
+
+    @Inject
+    lateinit var bookmarkStatuses: BookmarkStatusRefresher
+
     @Test
     fun theAppLaunchesAndShowsFirstRunSetup() {
         awaitText("Get started")
@@ -125,6 +143,44 @@ class OrbinAppTest {
             // its Activity by the original launch intent and otherwise ignores teardown events.
             composeTestRule.runOnUiThread { activity.intent = launchIntent }
         }
+    }
+
+    /**
+     * The redesigned screens read [AppServices], the old ones read the same objects one by one. A
+     * second graph would mean a second database connection and HTTP client, so every store the
+     * screens get must be the very instance the rest of the app holds.
+     */
+    @Test
+    fun theRedesignedScreensShareTheAppsOneGraph() {
+        hiltRule.inject()
+        assertSame(graph, appServices.graph)
+        assertSame(downloads, appServices.android.downloads)
+        assertSame(bookmarkStatuses, appServices.android.bookmarkStatuses)
+
+        val search = appServices.searchBindings()
+        assertSame(graph.search, search.search)
+        assertSame(graph.boards, search.boards)
+        assertSame(graph.boardPreferencesRepository, search.preferences)
+        assertSame(graph.settings, search.settings)
+        assertSame(graph.providerRegistry, search.sites)
+
+        val thread = appServices.threadHostBindings()
+        assertSame(graph.providerRegistry, thread.sites)
+        assertSame(graph.threads, thread.ports.threads)
+        assertSame(graph.bookmarks, thread.ports.bookmarks)
+        assertSame(graph.threadMemory, thread.ports.memory)
+        assertSame(graph.history, thread.ports.history)
+        assertSame(graph.savedThreads, thread.ports.savedThreads)
+
+        val settings = appServices.settingsGraph(composeTestRule.activity)
+        assertSame(graph.providerRegistry, settings.registry)
+        assertSame(graph.settings, settings.stores.repository)
+        assertSame(downloads, settings.stores.downloads)
+        assertSame(graph.userSites, settings.stores.userSites)
+        // AddSiteUseCase is the graph's one unscoped binding, by design: it holds no state, so each
+        // read builds a fresh one over the same scoped registry, site store and detector. The
+        // one-add-at-a-time rule lives in SiteListModel, so there is no instance to compare.
+        assertSame(graph.updates, settings.stores.updates)
     }
 
     /**
