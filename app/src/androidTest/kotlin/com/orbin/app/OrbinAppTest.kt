@@ -177,7 +177,9 @@ class OrbinAppTest {
         assertSame(graph.settings, settings.stores.repository)
         assertSame(downloads, settings.stores.downloads)
         assertSame(graph.userSites, settings.stores.userSites)
-        assertSame(graph.addSite, settings.stores.addSite)
+        // AddSiteUseCase is the graph's one unscoped binding, by design: it holds no state, so each
+        // read builds a fresh one over the same scoped registry, site store and detector. The
+        // one-add-at-a-time rule lives in SiteListModel, so there is no instance to compare.
         assertSame(graph.updates, settings.stores.updates)
     }
 
