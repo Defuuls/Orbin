@@ -43,6 +43,7 @@ import com.orbin.presentation.feed.FeedIntent
 import com.orbin.presentation.feed.FeedMediaKind
 import com.orbin.presentation.feed.FeedPost
 import com.orbin.ui.chrome.OrbinNewCount
+import com.orbin.ui.keyboard.keyboardFocusRing
 import com.orbin.ui.media.LocalMediaRenderer
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaRenderer
@@ -98,6 +99,7 @@ object FeedTags {
 internal fun FeedList(
     posts: List<FeedPost>,
     revealed: Set<String>,
+    focusId: String?,
     onIntent: (FeedIntent) -> Unit,
     state: LazyListState,
     modifier: Modifier = Modifier,
@@ -105,7 +107,7 @@ internal fun FeedList(
 ) {
     LazyColumn(modifier.testTag(FeedTags.LIST), state = state) {
         items(posts, key = { it.id }, contentType = { "post" }) { post ->
-            FeedListRow(post, revealed, onIntent, renderer)
+            FeedListRow(post, revealed, post.id == focusId, onIntent, renderer)
         }
     }
 }
@@ -114,6 +116,7 @@ internal fun FeedList(
 private fun FeedListRow(
     post: FeedPost,
     revealed: Set<String>,
+    selected: Boolean,
     onIntent: (FeedIntent) -> Unit,
     renderer: MediaRenderer,
 ) {
@@ -123,6 +126,7 @@ private fun FeedListRow(
     val density = OrbinMetrics.compact
     Column(
         Modifier
+            .keyboardFocusRing(selected)
             .testTag(PostTags.ROW)
             .fillMaxWidth()
             .touchTarget()
@@ -163,6 +167,7 @@ private fun FeedListRow(
 internal fun FeedGrid(
     posts: List<FeedPost>,
     revealed: Set<String>,
+    focusId: String?,
     onIntent: (FeedIntent) -> Unit,
     state: LazyGridState,
     modifier: Modifier = Modifier,
@@ -177,7 +182,7 @@ internal fun FeedGrid(
         verticalArrangement = Arrangement.spacedBy(FeedGridMetrics.gap.dp),
     ) {
         items(posts, key = { it.id }, contentType = { "tile" }) { post ->
-            FeedTile(post, revealed, onIntent, renderer)
+            FeedTile(post, revealed, post.id == focusId, onIntent, renderer)
         }
     }
 }
@@ -187,6 +192,7 @@ internal fun FeedGrid(
 private fun FeedTile(
     post: FeedPost,
     revealed: Set<String>,
+    selected: Boolean,
     onIntent: (FeedIntent) -> Unit,
     renderer: MediaRenderer,
 ) {
@@ -194,6 +200,7 @@ private fun FeedTile(
     val actions = rowActions(post, onIntent)
     Column(
         Modifier
+            .keyboardFocusRing(selected)
             .semantics { customActions = actions }
             .combinedClickable(
                 role = Role.Button,

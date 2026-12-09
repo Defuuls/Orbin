@@ -387,6 +387,28 @@ class FeedViewModelTest {
             assertIs<FeedEffect.Immersive>(seen.single())
             job.cancel()
         }
+
+    @Test
+    fun moveSelectionStepsAndOpensBesideWhenAsked() =
+        runFeed {
+            val reader = FakeFeedReader().apply { follow("alpha", "g") }
+            val model = feed(homeSite(thread("alpha", "g", 1), thread("alpha", "g", 2)), reader)
+            advanceUntilIdle()
+            val posts = model.shown().posts
+            assertTrue(posts.size >= 2)
+            model.onIntent(FeedIntent.MoveSelection(forward = true, openBeside = false))
+            advanceUntilIdle()
+            assertEquals(posts.first().id, model.shown().focusId)
+            assertEquals(1, model.shown().focusToken)
+            val seen = mutableListOf<FeedEffect>()
+            val job = launch { model.effects.collect { seen += it } }
+            model.onIntent(FeedIntent.MoveSelection(forward = true, openBeside = true))
+            advanceUntilIdle()
+            assertEquals(posts[1].id, model.shown().focusId)
+            val opened = assertIs<FeedEffect.Open>(seen.single())
+            assertEquals(posts[1].id, opened.post.id)
+            job.cancel()
+        }
 }
 
 private val MessageKeyEmpty = com.orbin.presentation.copy.MessageKey.EMPTY_CHOOSE_BOARDS.id

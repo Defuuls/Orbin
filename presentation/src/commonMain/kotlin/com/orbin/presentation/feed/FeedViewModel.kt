@@ -74,6 +74,10 @@ class FeedViewModel(
             FeedIntent.Refresh -> refresh()
             is FeedIntent.RetrySite -> retry(intent.siteId)
             is FeedIntent.OpenPost -> post?.let { emit(FeedEffect.Open(it)) }
+            is FeedIntent.MoveSelection ->
+                if (intent.openBeside) {
+                    posts.firstOrNull { it.id == session.value.focusId }?.let { emit(FeedEffect.Open(it)) }
+                }
             is FeedIntent.PlayPost -> post?.let { emit(FeedEffect.Play(it)) }
             FeedIntent.ChooseBoards -> emit(FeedEffect.ChooseBoards)
             is FeedIntent.SetLayout ->

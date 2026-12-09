@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import com.orbin.presentation.search.SearchIntent
 import com.orbin.ui.chrome.OrbinIconButton
 import com.orbin.ui.chrome.OrbinIcons
+import com.orbin.ui.keyboard.SearchFocus
+import com.orbin.ui.keyboard.bindSearchFocus
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.search_clear
 import com.orbin.ui.resources.search_field_label
@@ -55,6 +57,7 @@ internal fun SearchQueryRow(
     query: String,
     onIntent: (SearchIntent) -> Unit,
     modifier: Modifier = Modifier,
+    focus: SearchFocus? = null,
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
@@ -103,6 +106,7 @@ internal fun SearchQueryRow(
                     .clip(shape)
                     .background(scheme.raised)
                     .onFocusChanged { focused = it.isFocused }
+                    .then(if (focus != null) Modifier.bindSearchFocus(focus) else Modifier)
                     .accentFocus(focused)
                     .semantics { contentDescription = label }
                     .padding(start = OrbinMetrics.INSET.dp, end = endPad.dp),

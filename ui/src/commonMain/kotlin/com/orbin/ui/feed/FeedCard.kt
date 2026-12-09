@@ -43,6 +43,7 @@ import com.orbin.presentation.feed.FeedPost
 import com.orbin.ui.chrome.OrbinBadge
 import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.chrome.OrbinNewCount
+import com.orbin.ui.keyboard.keyboardFocusRing
 import com.orbin.ui.media.LocalMediaRenderer
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaKind
@@ -66,6 +67,7 @@ private const val MILLIS_PER_SECOND = 1000
 internal fun FeedCards(
     posts: List<FeedPost>,
     revealed: Set<String>,
+    focusId: String?,
     onIntent: (FeedIntent) -> Unit,
     state: LazyListState,
     modifier: Modifier = Modifier,
@@ -84,7 +86,7 @@ internal fun FeedCards(
         verticalArrangement = Arrangement.spacedBy(FeedCardMetrics.gap.dp),
     ) {
         items(posts, key = { it.id }, contentType = { "card" }) { post ->
-            FeedCard(post, revealed, onIntent, renderer)
+            FeedCard(post, revealed, post.id == focusId, onIntent, renderer)
         }
     }
 }
@@ -94,6 +96,7 @@ internal fun FeedCards(
 private fun FeedCard(
     post: FeedPost,
     revealed: Set<String>,
+    selected: Boolean,
     onIntent: (FeedIntent) -> Unit,
     renderer: MediaRenderer,
 ) {
@@ -103,6 +106,7 @@ private fun FeedCard(
     val shape = RoundedCornerShape(FeedCardMetrics.radius.dp)
     Column(
         Modifier
+            .keyboardFocusRing(selected)
             .fillMaxWidth()
             .clip(shape)
             .border(FeedCardMetrics.edge.dp, scheme.hairline, shape)

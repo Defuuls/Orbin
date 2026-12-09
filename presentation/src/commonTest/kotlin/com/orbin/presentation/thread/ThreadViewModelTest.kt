@@ -218,6 +218,25 @@ class ThreadViewModelTest {
         }
 
     @Test
+    fun selectAdjacentWalksEveryVisiblePost() =
+        runOnMain {
+            val model = model()
+            advanceUntilIdle()
+            model.onIntent(ThreadIntent.SelectAdjacent(forward = true))
+            advanceUntilIdle()
+            assertEquals(1L, model.ready().highlightId)
+            model.onIntent(ThreadIntent.SelectAdjacent(forward = true))
+            advanceUntilIdle()
+            assertEquals(2L, model.ready().highlightId)
+            model.onIntent(ThreadIntent.SelectAdjacent(forward = false))
+            advanceUntilIdle()
+            assertEquals(1L, model.ready().highlightId)
+            model.onIntent(ThreadIntent.SelectAdjacent(forward = false))
+            advanceUntilIdle()
+            assertEquals(1L, model.ready().highlightId)
+        }
+
+    @Test
     fun aFirstVisitShowsNoNewReplies() =
         runOnMain {
             val model = model()

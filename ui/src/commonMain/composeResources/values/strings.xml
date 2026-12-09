@@ -17,6 +17,11 @@
     <string name="ui_watched">Watched</string>
     <string name="ui_meta_dot"> · </string>
     <string name="ui_back">Back</string>
+    <string name="shortcut_next">Next item</string>
+    <string name="shortcut_previous">Previous item</string>
+    <string name="shortcut_refresh">Refresh</string>
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_back">Back</string>
     <string name="ui_more">More</string>
     <string name="ui_close">Close</string>
     <string name="ui_nav_home">Home</string>
