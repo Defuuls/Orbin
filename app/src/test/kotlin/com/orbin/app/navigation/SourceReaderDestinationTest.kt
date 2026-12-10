@@ -25,6 +25,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth.assertThat
+import com.orbin.app.redesign.LocalAppServices
+import com.orbin.app.redesign.MISSING_APP_SERVICES
 import com.orbin.uinext.components.NextDestination
 import com.orbin.uinext.components.NextTheme
 import org.junit.Rule
@@ -122,5 +124,16 @@ class SourceReaderDestinationTest {
         composeRule.onNodeWithText("Select a thread").assertIsDisplayed()
         composeRule.onNodeWithText("Thread 42").assertDoesNotExist()
         composeRule.runOnIdle { assertThat(promoted).hasSize(1) }
+    }
+
+    @Test
+    fun readingServicesWithoutAProviderFailsWithItsReason() {
+        var failure: Throwable? = null
+        composeRule.setContent {
+            val source = LocalAppServices.current
+            failure = runCatching { source.get() }.exceptionOrNull()
+        }
+        assertThat(failure).isInstanceOf(IllegalStateException::class.java)
+        assertThat(failure).hasMessageThat().isEqualTo(MISSING_APP_SERVICES)
     }
 }

@@ -1,5 +1,8 @@
 package com.orbin.platform
 
+import kotlinx.cinterop.ExperimentalForeignApi
+import platform.CoreFoundation.CFRunLoopRunInMode
+import platform.CoreFoundation.kCFRunLoopDefaultMode
 import platform.Foundation.NSDate
 import platform.Foundation.NSLock
 import platform.Foundation.NSThread
@@ -52,6 +55,19 @@ class IosShareItemsTest {
     }
 
     @Test
+    fun onlyHttpAndHttpsLinksWithAHostAreShared() {
+        assertEquals("HTTPS://Example.TEST/a", normalizedShareLink("  HTTPS://Example.TEST/a  "))
+        assertEquals(null, normalizedShareLink("mailto:a@b.test"))
+        assertEquals(null, normalizedShareLink("tel:+15551212"))
+        assertEquals(null, normalizedShareLink("ftp://example.test/a"))
+        assertEquals(null, normalizedShareLink("https://"))
+        assertEquals(null, normalizedShareLink("https:///missing-host"))
+        assertEquals(null, normalizedShareLink("   "))
+        assertEquals(null, normalizedShareLink(null))
+        assertEquals(listOf<Any>("Post"), textShareItems("Post", "mailto:a@b.test"))
+    }
+
+    @Test
     fun blankTextAndNoLinkSharesNothing() {
         assertEquals(emptyList(), textShareItems("   ", null))
         assertEquals(emptyList(), textShareItems(" \n ", "not a url"))
@@ -88,6 +104,7 @@ class IosShareItemsTest {
         assertEquals(2, options.size)
     }
 
+    @OptIn(ExperimentalForeignApi::class)
     @Test
     fun presentationFromABackgroundThreadRunsOnTheMainThread() {
         assertTrue(NSThread.isMainThread)
@@ -104,12 +121,13 @@ class IosShareItemsTest {
         val deadline = NSDate.dateWithTimeIntervalSinceNow(2.0)
         var done = false
         var onMain = false
+        // Pump the main run loop. Sleeping here would stall dispatch_sync onto this thread.
         while (!done && deadline.timeIntervalSinceNow > 0.0) {
+            CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, false)
             lock.lock()
             done = finished
             onMain = sawMain
             lock.unlock()
-            if (!done) NSThread.sleepForTimeInterval(0.01)
         }
         assertTrue(done)
         assertTrue(onMain)

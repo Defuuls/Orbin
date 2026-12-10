@@ -3,28 +3,24 @@ package com.orbin.platform
 /**
  * The link both platforms hand to the share sheet.
  *
- * Padding is removed first, so a valid link surrounded by whitespace is the same link on Android
- * and iOS. Anything that is not an absolute URL is dropped: iOS's URL parser rejects the padded
- * form outright, and Android used to keep an invalid string as text.
+ * Padding is removed first. Only http and https links with a host are kept, using this same rule
+ * on Android and iOS. `mailto:`, `tel:`, `ftp:` and a link with no host are left out.
  */
 internal fun normalizedShareLink(url: String?): String? {
     val trimmed = url?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    return trimmed.takeIf(::isAbsoluteShareLink)
+    return trimmed.takeIf { it.isHttpOrHttpsLink() }
 }
 
-/** True when [value] is an absolute URL both platforms can hand to the system sheet. */
-internal fun isAbsoluteShareLink(value: String): Boolean {
-    val separator = value.indexOf(SCHEME_SEPARATOR)
-    if (separator <= 0) return false
-    val scheme = value.substring(0, separator)
-    val rest = value.substring(separator + SCHEME_SEPARATOR.length)
-    if (rest.isEmpty() || !scheme.isShareScheme()) return false
-    return value.none { it.isWhitespace() || it in ILLEGAL_SHARE_LINK_CHARACTERS }
+/** True when [this] is an http or https URL with a non-empty host and no whitespace. */
+internal fun String.isHttpOrHttpsLink(): Boolean {
+    if (isEmpty() || any { it.isWhitespace() }) return false
+    val host =
+        HTTP_OR_HTTPS
+            .find(this)
+            ?.groupValues
+            ?.getOrNull(1)
+            .orEmpty()
+    return host.isNotEmpty()
 }
 
-private fun String.isShareScheme(): Boolean =
-    first().isLetter() && all { it.isLetterOrDigit() || it == '+' || it == '-' || it == '.' }
-
-/** Characters `NSURL.URLWithString` rejects. A link that contains one is not offered. */
-private const val SCHEME_SEPARATOR = "://"
-private const val ILLEGAL_SHARE_LINK_CHARACTERS = "<>\"{}|\\^`"
+private val HTTP_OR_HTTPS = Regex("""(?i)^https?://([^/?#\s]+)""")

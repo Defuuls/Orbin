@@ -215,11 +215,19 @@ fun NextBoardScreen(
                                             null
                                         },
                                     onShareImage = { id, image ->
-                                        val subject =
-                                            catalogThread(id)?.originalPost?.subject ?: "/${viewModel.boardId}/"
+                                        val thread = catalogThread(id)
+                                        val subject = thread?.originalPost?.subject ?: "/${viewModel.boardId}/"
+                                        val link =
+                                            thread
+                                                ?.originalPost
+                                                ?.attachments
+                                                ?.firstOrNull()
+                                                ?.sourceUrl
+                                                .orEmpty()
                                         shareScope.launch {
-                                            runCatching { sharePostImage(context, image.asAndroidBitmap(), subject) }
-                                                .onFailure { if (it is CancellationException) throw it }
+                                            runCatching {
+                                                sharePostImage(context, image.asAndroidBitmap(), subject, link)
+                                            }.onFailure { if (it is CancellationException) throw it }
                                         }
                                     },
                                 ),

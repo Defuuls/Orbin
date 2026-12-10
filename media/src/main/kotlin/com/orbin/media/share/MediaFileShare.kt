@@ -5,6 +5,7 @@ import com.orbin.core.model.mediaMimeType
 import com.orbin.media.video.VideoServer
 import com.orbin.network.di.BaseOkHttp
 import com.orbin.platform.AndroidShareSheet
+import com.orbin.platform.ShareSheet
 import com.orbin.platform.SharedFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -54,12 +55,10 @@ class MediaFileShare
                     .getOrNull()
             // The sheet is shown on the main thread once staging is done; staging is what can be cancelled.
             return withContext(Dispatchers.Main) {
-                val sheet = AndroidShareSheet(context)
                 val sharedFile = staged?.let { SharedFile(it.path, shareMimeType(it.name), it.name) }
-                if (sharedFile != null && sheet.shareFile(sharedFile)) {
+                if (AndroidShareSheet(context).shareFileOrLink(sharedFile, sourceUrl)) {
                     MediaShareContent.FILE
                 } else {
-                    sheet.shareText(sourceUrl)
                     MediaShareContent.LINK
                 }
             }
@@ -134,6 +133,19 @@ internal fun shareFileName(
             .filter { it.isLetterOrDigit() || it in ALLOWED_NAME_CHARS }
             .trim('.', ' ')
     return cleaned.ifBlank { "media" }.takeLast(MAX_NAME_LENGTH)
+}
+
+/**
+ * Shares [file] when the sheet accepts it. Otherwise shares [link] and returns false, so a path
+ * the FileProvider will not hand out still offers the address.
+ */
+internal fun ShareSheet.shareFileOrLink(
+    file: SharedFile?,
+    link: String,
+): Boolean {
+    if (file != null && shareFile(file)) return true
+    shareText(link)
+    return false
 }
 
 /** The MIME type for a shared file, from its extension; anything unknown is offered as any type. */

@@ -6,7 +6,6 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
-import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -99,6 +98,23 @@ class AndroidShareSheetTest {
     }
 
     @Test
+    fun onlyHttpAndHttpsLinksWithAHostAreShared() {
+        assertThat(normalizedShareLink("  HTTPS://Example.TEST/a  ")).isEqualTo("HTTPS://Example.TEST/a")
+        assertThat(normalizedShareLink("mailto:a@b.test")).isNull()
+        assertThat(normalizedShareLink("tel:+15551212")).isNull()
+        assertThat(normalizedShareLink("ftp://example.test/a")).isNull()
+        assertThat(normalizedShareLink("https://")).isNull()
+        assertThat(normalizedShareLink("https:///missing-host")).isNull()
+        assertThat(normalizedShareLink("   ")).isNull()
+        assertThat(normalizedShareLink(null)).isNull()
+    }
+
+    @Test
+    fun aMissingMimeTypeIsAWildcard() {
+        assertThat(fileSendIntent(uri, null, "file").type).isEqualTo("*/*")
+    }
+
+    @Test
     fun blankTextAndNoLinkDoesNotOpenASheet() {
         assertThat(AndroidShareSheet(app).shareText("   ", null)).isFalse()
         assertThat(AndroidShareSheet(app).shareText(" \n ", "   ")).isFalse()
@@ -107,15 +123,13 @@ class AndroidShareSheetTest {
     }
 
     @Test
-    fun aFileOutsideTheProviderPathsIsRejected() {
+    fun aFileOutsideTheProviderPathsDoesNotOpenASheet() {
         val outside = File(app.filesDir, "note.txt").apply { writeText("x") }
 
-        val failure =
-            assertThrows(IllegalArgumentException::class.java) {
-                AndroidShareSheet(app).shareFile(SharedFile(outside.absolutePath, "text/plain", "note.txt"))
-            }
-
-        assertThat(failure).hasMessageThat().contains("configured root")
+        assertThat(
+            AndroidShareSheet(app).shareFile(SharedFile(outside.absolutePath, "text/plain", "note.txt")),
+        ).isFalse()
+        assertThat(shadowOf(app).nextStartedActivity).isNull()
     }
 
     @Test

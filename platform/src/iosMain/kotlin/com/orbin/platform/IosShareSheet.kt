@@ -105,14 +105,14 @@ fun topViewController(): UIViewController? {
 /** What the share sheet is handed for a file: its file URL. */
 internal fun fileShareItems(path: String): List<Any> = listOf(NSURL.fileURLWithPath(path))
 
-/** The text first, then the trimmed link when it is an absolute URL. Blank text and a bad link are left out. */
+/** The text first, then the trimmed http or https link. Blank text and any other link are left out. */
 internal fun textShareItems(
     text: String,
     url: String?,
 ): List<Any> =
     listOfNotNull(
         text.takeIf { it.isNotBlank() },
-        normalizedShareLink(url)?.let { NSURL.URLWithString(it) },
+        normalizedShareLink(url)?.let { link -> NSURL.URLWithString(link) ?: link },
     )
 
 internal fun clipboardItems(text: String): List<Map<Any?, Any>> = listOf(mapOf("public.utf8-plain-text" to text))

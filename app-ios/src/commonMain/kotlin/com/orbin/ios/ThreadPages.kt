@@ -16,7 +16,9 @@ import kotlinx.coroutines.flow.asStateFlow
 class ThreadPages(
     private val archive: ThreadArchiveRepository,
     private val folder: String,
-    private val onSaved: (ThreadArchive) -> Unit = { shareFile(it.path) },
+    private val onSaved: (ThreadArchive) -> Unit = { saved ->
+        shareSavedPage(saved.path, ::shareFile) { shareContent(it) }
+    },
 ) {
     private val _saving = MutableStateFlow(false)
 
@@ -39,4 +41,16 @@ class ThreadPages(
             _saving.value = false
         }
     }
+}
+
+/**
+ * Offers the saved page file. When the sheet will not take the file, [shareLink] sends the path
+ * so the reader still has something to share.
+ */
+internal fun shareSavedPage(
+    path: String,
+    shareFile: (String) -> Boolean,
+    shareLink: (String) -> Boolean,
+) {
+    if (!shareFile(path)) shareLink(path)
 }

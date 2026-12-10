@@ -41,6 +41,25 @@ class ThreadPagesTest {
         }
 
     @Test
+    fun aRejectedFileShareFallsBackToTheLink() {
+        val files = mutableListOf<String>()
+        val links = mutableListOf<String>()
+        shareSavedPage(
+            "/docs/Orbin/Threads/orbin-g-1.zip",
+            shareFile = {
+                files += it
+                false
+            },
+            shareLink = {
+                links += it
+                true
+            },
+        )
+        assertEquals(listOf("/docs/Orbin/Threads/orbin-g-1.zip"), files)
+        assertEquals(listOf("/docs/Orbin/Threads/orbin-g-1.zip"), links)
+    }
+
+    @Test
     fun aFailedSaveSharesNothingAndCanBeTriedAgain() =
         runTest {
             val pages = ThreadPages(FakeArchive { _, _ -> error("disk full") }, "/docs", onSaved = { error("shared") })

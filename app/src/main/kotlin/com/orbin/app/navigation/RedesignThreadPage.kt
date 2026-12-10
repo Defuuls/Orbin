@@ -13,6 +13,7 @@ import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
+import com.orbin.platform.ShareSheet
 import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.nav.OpenThreadStore
 import com.orbin.presentation.state.ScreenState
@@ -80,7 +81,7 @@ internal fun CatalogOpenedThread(
         when (val current = effect) {
             is ThreadEffect.OpenViewer -> onOpenMedia(current.index)
             is ThreadEffect.OpenLink -> links.openUri(current.url)
-            is ThreadEffect.Share -> services.android.shareSheet.shareText(current.text)
+            is ThreadEffect.Share -> shareThreadPage(services.android.shareSheet, current.text)
             is ThreadEffect.Copy -> services.android.clipboard.copyText(current.text)
             ThreadEffect.Close -> close()
             null -> return@LaunchedEffect
@@ -113,7 +114,7 @@ private fun RedesignThreadPage(
         when (val current = effect) {
             is ThreadEffect.OpenViewer -> onOpenMedia(current.index)
             is ThreadEffect.OpenLink -> links.openUri(current.url)
-            is ThreadEffect.Share -> services.android.shareSheet.shareText(current.text)
+            is ThreadEffect.Share -> shareThreadPage(services.android.shareSheet, current.text)
             is ThreadEffect.Copy -> services.android.clipboard.copyText(current.text)
             ThreadEffect.Close -> onBack()
             null -> return@LaunchedEffect
@@ -125,3 +126,9 @@ private fun RedesignThreadPage(
         ThreadWithArchive(model, onClose = onBack)
     }
 }
+
+/** What the redesigned thread page asks the sheet to offer. Blank text opens nothing. */
+internal fun shareThreadPage(
+    sheet: ShareSheet,
+    text: String,
+): Boolean = sheet.shareText(text)

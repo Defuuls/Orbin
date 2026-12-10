@@ -28,6 +28,8 @@ All notable changes to Orbin are documented here. The format is based on
 
 ### Changed
 - Sharing: copied text is labeled "Orbin" and marked sensitive, so the system does not preview it. On iOS it stays on this device only and is cleared after 60 seconds. On iPad, the share sheet is an anchored popover.
+- Sharing: only http and https links are shared, and surrounding whitespace is removed first.
+- Sharing: an empty share, with no text and no link, does nothing.
 - Deleted threads: a rate-limit wait is a full sentence. The not-found screen keeps the thread title and back above the offer, and the archive retry button says "Try the archive again".
 - CI: the Xcode 27 simulator check runs nightly on main (07:23 UTC) and on demand from the Actions tab. A release calls that check, and publish waits for it. The check does not also start on the release tag, so the Xcode 27 runner builds each release once.
 - Saved files: "Keep new saved files in Orbin" is now on by default on Android and iOS, so new saves stay in private app storage (encrypted on Android, behind App lock on iOS) unless you turn it off. Existing saves stay where they are, and a choice you already made is kept.

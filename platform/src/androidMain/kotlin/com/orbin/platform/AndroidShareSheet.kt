@@ -29,7 +29,14 @@ class AndroidShareSheet(
     }
 
     override fun shareFile(file: SharedFile): Boolean {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(file.path))
+        val uri =
+            try {
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(file.path))
+            } catch (
+                @Suppress("SwallowedException") _: IllegalArgumentException,
+            ) {
+                return false
+            }
         return context.openChooser(fileSendIntent(uri, file.mimeType, file.label))
     }
 }
@@ -53,7 +60,7 @@ internal fun fileSendIntent(
     label: String,
 ): Intent =
     Intent(Intent.ACTION_SEND).apply {
-        type = mimeType
+        type = mimeType?.takeIf { it.isNotBlank() } ?: "*/*"
         putExtra(Intent.EXTRA_STREAM, uri)
         clipData = ClipData.newRawUri(label, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -61,7 +68,7 @@ internal fun fileSendIntent(
 
 /**
  * The send intent for text, with the link on its own line after it, as plain text.
- * Blank text is left out. The link is trimmed, and one that is not an absolute URL is left out.
+ * Blank text is left out. The link is trimmed, and only an http or https link with a host is kept.
  */
 internal fun textSendIntent(
     text: String,
