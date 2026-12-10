@@ -1,13 +1,11 @@
 package com.orbin.media.share
 
-import android.content.ActivityNotFoundException
-import android.content.ClipData
 import android.content.Context
-import android.content.Intent
-import androidx.core.content.FileProvider
 import com.orbin.core.model.mediaMimeType
 import com.orbin.media.video.VideoServer
 import com.orbin.network.di.BaseOkHttp
+import com.orbin.platform.AndroidShareSheet
+import com.orbin.platform.SharedFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -54,29 +52,14 @@ class MediaFileShare
                 runCatching { stage(sourceUrl, fileName) }
                     .onFailure { if (it is CancellationException) throw it }
                     .getOrNull()
+            // The sheet is shown on the main thread once staging is done; staging is what can be cancelled.
             return withContext(Dispatchers.Main) {
-                if (staged != null) {
-                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", staged)
-                    val send =
-                        Intent(Intent.ACTION_SEND).apply {
-                            type = shareMimeType(staged.name)
-                            putExtra(Intent.EXTRA_STREAM, uri)
-                            clipData = ClipData.newRawUri(staged.name, uri)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                    if (context.openChooser(send)) {
-                        MediaShareContent.FILE
-                    } else {
-                        context.shareLinkText(sourceUrl)
-                        MediaShareContent.LINK
-                    }
+                val sheet = AndroidShareSheet(context)
+                val sharedFile = staged?.let { SharedFile(it.path, shareMimeType(it.name), it.name) }
+                if (sharedFile != null && sheet.shareFile(sharedFile)) {
+                    MediaShareContent.FILE
                 } else {
-                    val send =
-                        Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, sourceUrl)
-                        }
-                    context.openChooser(send)
+                    sheet.shareText(sourceUrl)
                     MediaShareContent.LINK
                 }
             }
@@ -134,24 +117,6 @@ class MediaFileShare
             }
         }
     }
-
-/** Opens the system share sheet; false when no activity can show it. */
-private fun Context.openChooser(send: Intent): Boolean =
-    try {
-        startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    }
-
-private fun Context.shareLinkText(url: String) {
-    val send =
-        Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, url)
-        }
-    openChooser(send)
-}
 
 /**
  * A safe file name for the share sheet: the attachment's own name when it is usable, otherwise the

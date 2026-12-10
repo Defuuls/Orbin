@@ -22,7 +22,7 @@ Reviewed section by section (architecture, code, tests, performance) and approve
 | A1 | One shared `:presentation` module: a KMP `ViewModel` per screen (`androidx.lifecycle` 2.11, already a dependency) exposing `StateFlow<ScreenState>` and intents. Replaces the 17 Hilt ViewModels in `feature/*` and 2 more in `:app` (`MainViewModel`, `ThreadCollectionsViewModel`), and the iOS presenters in `app-ios` (`NativeReaderController`, `NativeReaderPresentation`, `NativeSettings`…). |
 | A2 | A new `:ui` Compose Multiplatform module with a new design system and every screen. Both apps switch screen by screen behind a build flag; `ui-next`, `ui-sync` and the SwiftUI reader are deleted at the end. |
 | A3 | `SharedGraph` is the only composition root on both apps. It still uses kotlin-inject; A5 moves it to manual DI. Hilt goes; Android platform services (WorkManager, notifications) get small factories. Navigation is a small in-house typed navigator in common code (back stack, deep links, iPad and foldable split panes). No navigation library. |
-| A4 | A `:platform` module with narrow `expect`/`actual` interfaces for the native islands that have no shared seam yet: `ShareSheet` (a file, text or a link) and `SaveToLibrary` (Photos on iOS, MediaStore on Android), and later video, whose interface is taken from the [video playback specification](media/video-playback-spec.md) when the clean-room integration lands. Downloading the file stays in `:media` and `app-ios`. Notifications already have one (`domain.ThreadNotifier`), haptics use Compose's `LocalHapticFeedback`, and the lock and privacy cover stay each platform's own window above the shell. Embedded with `AndroidView`/`UIKitView`. Reuses `NativeUiBridge`, `media` and `SystemMediaPolicy`; the `native-networking` validation keeps covering every Swift and Kotlin entry point. |
+| A4 | A `:platform` module with narrow `expect`/`actual` interfaces for the native islands that have no shared seam yet: `ShareSheet` (a file, text or a link) and `Clipboard` (copied text stays on the device and is marked sensitive), then `SaveToLibrary` (Photos on iOS, MediaStore on Android) with the media viewer that first needs it, and later video, whose interface is taken from the [video playback specification](media/video-playback-spec.md) when the clean-room integration lands. Downloading the file stays in `:media` and `app-ios`. Notifications already have one (`domain.ThreadNotifier`), haptics use Compose's `LocalHapticFeedback`, and the lock and privacy cover stay each platform's own window above the shell. Embedded with `AndroidView`/`UIKitView`. Reuses `NativeUiBridge`, `media` and `SystemMediaPolicy`; the `native-networking` validation keeps covering every Swift and Kotlin entry point. |
 | A5 | kotlin-inject stays banned. `SharedGraph` (`core/graph/src/commonMain/kotlin/com/orbin/graph/SharedGraph.kt`: one `@Component`, one `@Scope`, 26 `@Provides`, and a KSP run per target) moves to manual DI in a Phase 4 prep PR. `createSharedGraph` keeps its signature. That PR removes the KSP plugin from `:core:graph` and the `kotlinInject`, `kotlin-inject-runtime`, and `kotlin-inject-compiler` entries from `gradle/libs.versions.toml`. |
 | C1 | One declarative settings schema in `:presentation` (id, label resource, kind, getter/setter on `SettingsRepository`, section, platform availability) rendered by one Settings screen. Replaces `NextSettingsRegistry`, `AndroidReaderSettingsRows`, `PlaybackSettingsRows`, `ReaderSettings` and the Swift settings sections. |
 | C2 | Structure rules for `:ui` and `:presentation`, enforced by detekt from the first commit: a screen is a stateless `Content(state, onIntent)` plus small components; state lives only in the ViewModel; files stay at or under about 400 lines (`LargeClass`, `LongMethod`, `LongParameterList`). |
@@ -46,14 +46,14 @@ Reviewed section by section (architecture, code, tests, performance) and approve
 :core:graph     SharedGraph: the only composition root
 :presentation   NEW  ViewModels, ScreenState, UiError, settings schema, navigator
 :ui             NEW  design system (tokens, type, components) and every screen
-:platform       NEW  expect/actual native islands (video, share, lock, haptics, notifications)
+:platform       NEW  native islands behind narrow interfaces (share, clipboard; saving and video later)
 :app            Android host: Activity, splash, WorkManager, notification channels
 iosApp          iOS host: one UIViewController hosting :ui, lock and privacy windows, app lifecycle
 ```
 
 Dependency rule: `:ui` → `:presentation` → `domain`/`core:*`. `:ui` never touches repositories;
-`:presentation` never imports Compose UI. `:platform` is reached only through interfaces that
-`:presentation` declares.
+`:presentation` never imports Compose UI. `:platform` depends on no other project: `:presentation`
+asks for a share or a copy as an effect, and the app shell hands it to `:platform`.
 
 ## Design system
 
@@ -330,8 +330,10 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
   memory over 100 swipes) can only be measured on the real immersive screen, so they are part of
   Phase 2 step 4's exit, measured by CH-17 in the
   [video playback specification](media/video-playback-spec.md).
-- `:platform` interfaces and both implementations, as A4 describes. Phase 4 does not delete the
-  native islands until the module exists.
+- `:platform` interfaces and both implementations, as A4 describes: `ShareSheet` and `Clipboard`
+  now, which the old screens and the redesigned thread on both platforms already use.
+  `SaveToLibrary` lands with the media viewer in Phase 2. Phase 4 does not delete the native
+  islands until the module exists.
 - App shells:
   - Android: the redesigned screens read one `AppServices` (the `SharedGraph` and the few
     Android-only services), provided once by `MainActivity`. They hold no Hilt lookups, and

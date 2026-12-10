@@ -12,7 +12,9 @@ this note only adds what changed since the plan was written and where other work
   Compose UI on iOS too are in the plan under Phase 0.
 - **Phase 1 is in progress.** `:presentation` (#1083) and `:ui` (#1084) are on `main`. The
   Android shell now gives the redesigned screens one `AppServices` with no Hilt in them.
-  `:platform` and the iOS Compose root are next; the plan's Phase 1 section has the scope.
+  `:platform` has the share sheet and the clipboard, used by the old screens and the redesigned
+  thread on both platforms; saving joins it with the media viewer. The iOS Compose root is next;
+  the plan's Phase 1 section has the scope.
 
 ## Owed from Phase 0
 
