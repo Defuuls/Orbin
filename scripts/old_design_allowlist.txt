@@ -26,6 +26,8 @@ app/src/main/kotlin/com/orbin/app/navigation/SourceReaderDestination.kt
 app/src/main/kotlin/com/orbin/app/navigation/ThreadCollections.kt
 app/src/release/generated/baselineProfiles/baseline-prof.txt
 app/src/release/generated/baselineProfiles/startup-prof.txt
+# composing OrbinNavHost with every ScreenFlag off and no LocalAppServices provider is the only guard for the flags-off nav-host risk, and OrbinNavHost necessarily references old-design routes.
+app/src/test/kotlin/com/orbin/app/navigation/OrbinNavHostTest.kt
 build-logic/convention/build.gradle.kts
 build-logic/convention/src/main/kotlin/AndroidFeatureConventionPlugin.kt
 build-logic/convention/src/main/kotlin/AndroidHiltConventionPlugin.kt
