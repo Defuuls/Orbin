@@ -2,6 +2,8 @@
 
 This is the design system for the shared `:ui` module. Android, iPhone, and iPad draw it with the same Compose code. Spacing, corner radius, type, and control sizes live in one file, [OrbinMetrics.kt](../../ui/src/commonMain/kotlin/com/orbin/ui/tokens/OrbinMetrics.kt). Color lives in [OrbinPalette.kt](../../ui/src/commonMain/kotlin/com/orbin/ui/tokens/OrbinPalette.kt). Motion lives in [OrbinMotion.kt](../../ui/src/commonMain/kotlin/com/orbin/ui/tokens/OrbinMotion.kt).
 
+To see the redesigned screens themselves, open the [design gallery](gallery.md), which collects every `:ui` screenshot-test golden in one place.
+
 Dark is the reference theme. The app follows the system setting unless the reader overrides it. Wallpaper color is not used. AMOLED is an explicit choice, not the system dark theme.
 
 Spacing is a 4 dp grid. The type scale is not: each role has the size and line height below, and the line height stays at least 1.2 times the size. Strokes, the pill, the 1.5 dp rings, the 22 dp switch thumb, and the 3 dp thumb inset are not spacing steps.
