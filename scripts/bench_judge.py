@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -24,6 +25,9 @@ MEMORY_GROWTH = 0.10
 MEMORY_GROWTH_MB = 20
 MEMORY_RUNS = 3
 THREAD_MB = 300
+COLD_TEST = "testColdStart"
+COMPOSE_ROOT_COLD_TEST = "testColdStartComposeRoot"
+TEST_NAME = re.compile(r"\btest[A-Z][A-Za-z0-9_]*")
 
 
 class Verdict:
@@ -149,13 +153,13 @@ def judge_frames(
     )
 
 
-def judge_cold(verdict: Verdict, test: str, samples: list[float]) -> None:
+def judge_cold(verdict: Verdict, test: str, samples: list[float], metric: str = "M1") -> None:
     if len(samples) < 10 or not finite(samples):
         detail = "non-finite sample" if samples and not finite(samples) else f"{len(samples)} samples"
-        verdict.add("M1", test, "median of 10", detail, "< 1500 ms", False)
+        verdict.add(metric, test, "median of 10", detail, "< 1500 ms", False)
         return
     value = median(samples)
-    verdict.add("M1", test, f"median of {len(samples)}", f"{value:.1f} ms", "< 1500 ms", value < COLD_START_MS)
+    verdict.add(metric, test, f"median of {len(samples)}", f"{value:.1f} ms", "< 1500 ms", value < COLD_START_MS)
 
 
 def judge_video(verdict: Verdict, test: str, prepared: list[float], unprepared: int) -> None:
@@ -292,9 +296,33 @@ def run_note(runs: list[dict], expected: int, require_end: bool = False) -> str 
     return None
 
 
-def judge_ios(result_dir: Path, cold_samples: list[float]) -> Verdict:
+def judge_compose_root_cold(verdict: Verdict, samples: list[float], native: list[float]) -> None:
+    """The Compose root's launch is judged on its own samples, then against the native root's."""
+    judge_cold(verdict, COMPOSE_ROOT_COLD_TEST, samples, metric="M1r")
+    if len(samples) < 10 or len(native) < 10 or not finite(samples) or not finite(native):
+        verdict.add("M1r", COMPOSE_ROOT_COLD_TEST, "median vs testColdStart", "missing samples", "<= native", False)
+        return
+    root, plain = median(samples), median(native)
+    verdict.add(
+        "M1r",
+        COMPOSE_ROOT_COLD_TEST,
+        "median vs testColdStart",
+        f"{root:.1f} vs {plain:.1f} ms",
+        "<= native",
+        root <= plain,
+    )
+
+
+def judge_ios(
+    result_dir: Path,
+    cold_samples: list[float],
+    compose_root_cold_samples: list[float] | None = None,
+) -> Verdict:
+    """[compose_root_cold_samples] is None for results from before the Compose root test existed."""
     verdict = Verdict()
-    judge_cold(verdict, "testColdStart", cold_samples)
+    judge_cold(verdict, COLD_TEST, cold_samples)
+    if compose_root_cold_samples is not None:
+        judge_compose_root_cold(verdict, compose_root_cold_samples, cold_samples)
     immersive = ios_runs(result_dir / "m2a.json")
     judge_ios_frames(verdict, "M2a", "testImmersiveFrames", immersive)
     feed = ios_runs(result_dir / "m2b.json")
@@ -368,31 +396,39 @@ def ios_peaks(path: Path) -> tuple[list[float], str | None]:
     return [float(run.get("peakBytes", 0)) / (1024 * 1024) for run in runs], None
 
 
-def launch_samples(document: object) -> list[float]:
-    """Pull XCTApplicationLaunchMetric samples out of an xcresulttool JSON document, in milliseconds."""
+def launch_samples(document: object, test: str = COLD_TEST) -> list[float]:
+    """Pull one test's XCTApplicationLaunchMetric samples out of an xcresulttool JSON document, in ms.
+
+    A node naming a test sets which test the nodes under it belong to, matched by the whole name, so
+    testColdStart never collects testColdStartComposeRoot's launches. A launch metric under no test
+    name at all counts for testColdStart, as older result documents only had that one.
+    """
     found: list[float] = []
 
-    def walk(node: object, armed: bool) -> None:
+    def walk(node: object, current: str | None) -> None:
         if isinstance(node, dict):
             label = " ".join(
                 str(node.get(key, ""))
                 for key in ("identifier", "name", "displayName", "title")
             )
-            next_armed = armed or "AppLaunch" in label or "testColdStart" in label
+            named = TEST_NAME.search(label)
+            if named:
+                current = named.group(0)
+            armed = current == test or (current is None and test == COLD_TEST and "AppLaunch" in label)
             measurements = node.get("measurements")
-            if next_armed and isinstance(measurements, list):
+            if armed and isinstance(measurements, list):
                 for item in measurements:
                     if isinstance(item, dict) and "value" in item:
                         found.append(float(item["value"]) * (1000 if float(item["value"]) < 30 else 1))
                     elif isinstance(item, (int, float)) and not isinstance(item, bool):
                         found.append(float(item) * (1000 if float(item) < 30 else 1))
             for value in node.values():
-                walk(value, next_armed)
+                walk(value, current)
         elif isinstance(node, list):
             for item in node:
-                walk(item, armed)
+                walk(item, current)
 
-    walk(document, False)
+    walk(document, None)
     return found
 
 
@@ -416,7 +452,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("platform", choices=("android", "ios"))
     parser.add_argument("--results", type=Path, required=True)
     parser.add_argument("--sidecar", type=Path)
-    parser.add_argument("--cold", type=Path, help="xcresulttool JSON or a {\"samplesMs\": []} file")
+    parser.add_argument(
+        "--cold",
+        type=Path,
+        help='xcresulttool JSON, or {"samplesMs": [], "composeRootSamplesMs": []}',
+    )
     parser.add_argument("--commit", default="unknown")
     parser.add_argument("--build", default="unknown")
     parser.add_argument("--device", default="unknown")
@@ -428,10 +468,16 @@ def main(argv: list[str] | None = None) -> int:
         verdict = judge_android(args.results, args.sidecar or args.results)
     else:
         cold: list[float] = []
+        root: list[float] = []
         if args.cold and args.cold.is_file():
             document = load_json(args.cold)
-            cold = document.get("samplesMs", []) or launch_samples(document)
-        verdict = judge_ios(args.results, [float(value) for value in cold])
+            cold = document.get("samplesMs", []) or launch_samples(document, COLD_TEST)
+            root = document.get("composeRootSamplesMs", []) or launch_samples(document, COMPOSE_ROOT_COLD_TEST)
+        verdict = judge_ios(
+            args.results,
+            [float(value) for value in cold],
+            [float(value) for value in root],
+        )
     print(verdict.render(header_lines(args)))
     return 1 if verdict.failed else 0
 

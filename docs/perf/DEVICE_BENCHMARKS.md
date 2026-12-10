@@ -9,7 +9,7 @@ Clips are not in git. `scripts/gen_bench_clips.sh` builds them locally. Nothing 
 | Metric | Android test | iOS test | Judged statistic | Target |
 | --- | --- | --- | --- | --- |
 | M1 cold start to the first shell | `DevicePerfBenchmark.coldStart` | `DevicePerfTests.testColdStart` | Median of 10 cold launches | < 1,500 ms |
-| M1 with the iOS Compose root | — | `DevicePerfTests.testColdStartComposeRoot` (`-OrbinComposeRoot YES`) | Median of 10 cold launches | < 1,500 ms, and no slower than `testColdStart` on the same device |
+| M1r cold start with the iOS Compose root | — | `DevicePerfTests.testColdStartComposeRoot` (`-OrbinComposeRoot YES`) | Median of 10 cold launches, read only from that test; then that median against `testColdStart`'s from the same run | < 1,500 ms, and no higher than `testColdStart`'s median |
 | M2a immersive frames on time | `DevicePerfBenchmark.immersiveFrames` | `DevicePerfTests.testImmersiveFrames` | Pooled share of on-time frames over exactly 5 error-free runs, at least 100 frames each, after 1 warm-up | >= 99% |
 | M2b Home feed frames on time | `DevicePerfBenchmark.feedFrames` | `DevicePerfTests.testFeedFrames` | Pooled share of on-time frames over exactly 5 error-free runs, at least 100 frames each, after 1 warm-up | >= 99% |
 | M3 next video after a swipe | `DevicePerfBenchmark.immersiveFrames` | `DevicePerfTests.testImmersiveFrames` | P90 of prepared `VideoFirstFrame` samples. Any unprepared clip fails. Fewer than 95% of the 500 clips prepared fails | <= 300 ms |

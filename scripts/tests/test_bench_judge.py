@@ -152,6 +152,67 @@ class BenchJudgeTest(unittest.TestCase):
         }
         self.assertEqual(bench_judge.launch_samples(document), [800.0, 900.0])
 
+    def launch_document(self) -> dict:
+        def test(name: str, seconds: list[float]) -> dict:
+            return {
+                "name": f"{name}()",
+                "children": [
+                    {
+                        "identifier": "XCTApplicationLaunchMetric",
+                        "measurements": [{"value": value} for value in seconds],
+                    }
+                ],
+            }
+
+        return {
+            "tests": [
+                {"name": "DevicePerfTests", "children": [test("testColdStart", [0.8, 0.9])]},
+                {"name": "DevicePerfTests", "children": [test("testColdStartComposeRoot", [1.1, 1.2])]},
+                {"name": "DevicePerfTests", "children": [test("testFeedFrames", [5.0])]},
+            ]
+        }
+
+    def test_each_cold_start_test_reads_only_its_own_launches(self) -> None:
+        document = self.launch_document()
+        self.assertEqual(bench_judge.launch_samples(document, "testColdStart"), [800.0, 900.0])
+        self.assertEqual(bench_judge.launch_samples(document, "testColdStartComposeRoot"), [1100.0, 1200.0])
+
+    def test_a_launch_metric_under_no_test_name_counts_for_testColdStart_only(self) -> None:
+        document = {"metrics": [{"identifier": "AppLaunch", "measurements": [0.7]}]}
+        self.assertEqual(bench_judge.launch_samples(document), [700.0])
+        self.assertEqual(bench_judge.launch_samples(document, "testColdStartComposeRoot"), [])
+
+    def compose_root_rows(self, root: list[float], native: list[float]) -> list[str]:
+        verdict = bench_judge.Verdict()
+        bench_judge.judge_compose_root_cold(verdict, root, native)
+        return [row[-1] for row in verdict.rows]
+
+    def test_the_compose_root_passes_when_fast_and_no_slower_than_the_native_root(self) -> None:
+        self.assertEqual(self.compose_root_rows([1000.0] * 10, [1000.0] * 10), ["PASS", "PASS"])
+        self.assertEqual(self.compose_root_rows([900.0] * 10, [1000.0] * 10), ["PASS", "PASS"])
+
+    def test_the_compose_root_fails_when_slower_than_the_native_root(self) -> None:
+        self.assertEqual(self.compose_root_rows([1001.0] * 10, [1000.0] * 10), ["PASS", "FAIL"])
+
+    def test_the_compose_root_fails_over_budget_or_without_samples(self) -> None:
+        self.assertEqual(self.compose_root_rows([1500.0] * 10, [1600.0] * 10)[0], "FAIL")
+        self.assertEqual(self.compose_root_rows([], [1000.0] * 10), ["FAIL", "FAIL"])
+        self.assertEqual(self.compose_root_rows([1000.0] * 10, []), ["PASS", "FAIL"])
+        self.assertEqual(self.compose_root_rows([float("nan")] + [1000.0] * 9, [1000.0] * 10), ["FAIL", "FAIL"])
+
+    def test_ios_verdict_judges_the_compose_root_on_its_own_row(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("m2a.json", "m2b.json", "m4.json", "m5.json"):
+                (root / name).write_text(json.dumps({"runs": []}), encoding="utf-8")
+            verdict = bench_judge.judge_ios(root, [1000.0] * 10, [1200.0] * 10)
+            rows = {(row[0], row[2]): row[-1] for row in verdict.rows}
+            self.assertEqual(rows[("M1", "median of 10")], "PASS")
+            self.assertEqual(rows[("M1r", "median of 10")], "PASS")
+            self.assertEqual(rows[("M1r", "median vs testColdStart")], "FAIL")
+            without = bench_judge.judge_ios(root, [1000.0] * 10)
+            self.assertNotIn("M1r", {row[0] for row in without.rows})
+
     def test_cold_boundary_nan_and_empty(self) -> None:
         self.assertEqual(self.cold([1499.0] * 10), "PASS")
         self.assertEqual(self.cold([1500.0] * 10), "FAIL")
