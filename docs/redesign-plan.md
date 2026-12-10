@@ -348,6 +348,12 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
     with no tab bar or iPad sidebar of its own. Search becomes a toolbar button on Posts that opens
     the old search as a sheet, and iPad keeps the old list and thread split. Tabs load when first
     opened, stay loaded (at most four), and a memory warning releases the hidden ones.
+  - Readers can try the root before the switch is on: Settings → Labs → Try the New Navigation
+    (`ComposeRootTrial`, kept in the user defaults) takes effect at the next launch. A launch that
+    builds the root but never draws its first frame turns the trial off, so the next launch opens
+    the existing root and Settings says what happened. This is how the root gets its iPhone and
+    iPad check without a Mac: from TestFlight. CI also runs the switched-on root test on an iPad
+    simulator, after the iPhone suite.
   - The iOS root sits behind `ComposeRootSwitch.ENABLED`, which is off. Debug and device-perf
     builds turn it on for one launch with `-OrbinComposeRoot YES`, which
     `StartupSmokeTests.testSwitchedOnComposeRootHostsTheExistingReader` and
@@ -492,8 +498,8 @@ a real iPad and a foldable (Gate B) is required before deleting boards, the cata
   (`iosApp/Orbin/NativeReader`), the iOS presenters in `app-ios`, and the build flag.
 - On iOS, remove the per-screen controller factories the old reader embeds (`sharedFeed`,
   `SettingsComposeView` and the other `*Host` controllers), the hosted mode (`HostedReaderTabs`,
-  `ExistingReaderTabs`, `ExistingTabsHost`, `IOS_ROOT_FLAGS`) and `ComposeRootSwitch`, once the root
-  draws every tab itself.
+  `ExistingReaderTabs`, `ExistingTabsHost`, `IOS_ROOT_FLAGS`), the Labs trial (`ComposeRootTrial`)
+  and `ComposeRootSwitch`, once the root draws every tab itself.
 - Remove dead resources and update docs (`ios.md`, `brand.md`, `launcher-icons.md`, this plan).
 - The notification icon (`data/src/main/res/drawable/ic_stat_notify_thread.xml`) and the website
   favicon (`site/index.html`) are the hexagon ring. `docs/assets/orbin-mark.svg` and

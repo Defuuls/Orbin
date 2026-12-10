@@ -7,6 +7,7 @@ All notable changes to Orbin are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- iOS: Settings > Labs > Try the New Navigation opens Orbin in an early version of the new tab bar (Home, Boards, Library, Settings) from the next launch, with the current screens inside it. It is off by default. If that launch never draws, Orbin turns it off, opens the current navigation, and says so in Settings.
 - Deleted threads: the new thread screen can offer an archived copy from 4plebs after the live thread is gone. The lookup runs when the reader asks, under the thread's own not-found sentence. A copy, once found, is shown as a read-only page. The archive stays off, so nothing is offered or contacted until an archive is turned on.
 - Post filters: the editor keeps a pattern that is too long, that repeats a group which already repeats or contains a choice, or that is not a valid regular expression. Matching skips that pattern, and the editor shows the reason under the field.
 - Sheets on the new screens fill the window on iPad, Android, and desktop when the window is at least 700 points wide and 600 points tall, including every iPad orientation and Split View, Slide Over, and Stage Manager. A smaller window keeps the phone sheet. Two panes use the same rule.

@@ -199,8 +199,9 @@ final class StartupSmokeTests: XCTestCase {
         let startBrowsing = app.buttons.matching(NSPredicate(format: "label == %@", "Start browsing")).firstMatch
         let feedTab = navigationEntry("FEED")
         let nativePosts = app.tabBars.buttons["Posts"]
+        let sidebarPosts = readerSidebarPosts()
         waitUntilExists(
-            [getStarted, startBrowsing, releaseNotesDoneButton(), feedTab, nativePosts],
+            [getStarted, startBrowsing, releaseNotesDoneButton(), feedTab, nativePosts, sidebarPosts],
             description: "Onboarding, this release's notes, or Home with the bundled directory"
         )
         dismissReleaseNotesIfPresent()
@@ -230,12 +231,13 @@ final class StartupSmokeTests: XCTestCase {
         let done = releaseNotesDoneButton()
         let feedTab = navigationEntry("FEED")
         let nativePosts = app.tabBars.buttons["Posts"]
-        waitUntilExists([done, feedTab, nativePosts], description: "Home or this release's notes")
+        let sidebarPosts = readerSidebarPosts()
+        waitUntilExists([done, feedTab, nativePosts, sidebarPosts], description: "Home or this release's notes")
         // The notes can arrive just after Home appears; give them a moment before using the tabs.
         if becomesHittable([done], timeout: 5) {
             done.tap()
         }
-        waitUntilHittable([feedTab, nativePosts], description: "The Feed tab with the bundled directory")
+        waitUntilHittable([feedTab, nativePosts, sidebarPosts], description: "The Feed tab with the bundled directory")
     }
 
     /// Feed, Boards, the /3/ catalog, Library and Settings, each asserted and captured.
@@ -394,6 +396,13 @@ final class StartupSmokeTests: XCTestCase {
         hierarchy.lifetime = .keepAlways
         add(hierarchy)
         return XCTSkip(Self.liveDirectoryUnavailable + " " + detail)
+    }
+
+    /// Posts in the reader's iPad sidebar, which iPad shows instead of a tab bar.
+    private func readerSidebarPosts() -> XCUIElement {
+        app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@", "reader-sidebar-Posts")
+        ).firstMatch
     }
 
     /// A Compose root tab, by its `ChromeTags.navItem` tag.

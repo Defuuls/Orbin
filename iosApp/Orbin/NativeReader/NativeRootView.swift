@@ -204,6 +204,8 @@ struct NativeRootView: View {
     private let hosted: HostedReaderTabs?
     @ObservedObject private var hostedTabs: HostedReaderTabs
     @State private var showHostedSearch: Bool = false
+    /// Hosted on iPad there is no sidebar to reveal the list from, so the list stays on screen.
+    @State private var hostedColumns: NavigationSplitViewVisibility = .all
 
     init(hosted: HostedReaderTabs? = nil) {
         self.hosted = hosted
@@ -520,6 +522,7 @@ struct NativeRootView: View {
             ) { tab in
                 Label(tab.title, systemImage: tab.icon)
                     .tag(tab)
+                    .accessibilityIdentifier("reader-sidebar-\(tab.rawValue)")
             }
             .navigationTitle("Orbin")
             .listStyle(.sidebar)
@@ -587,11 +590,12 @@ struct NativeRootView: View {
     @ViewBuilder
     private var hostedLayout: some View {
         if horizontalSizeClass == .regular {
-            NavigationSplitView {
+            NavigationSplitView(columnVisibility: $hostedColumns) {
                 hostedTabStack(selectedThreadId: $selectedThreadId, ownStacks: false)
             } detail: {
                 threadDetail
             }
+            .navigationSplitViewStyle(.balanced)
         } else {
             hostedTabStack(selectedThreadId: nil, ownStacks: true)
         }
@@ -1987,6 +1991,10 @@ private struct NativeSettingsView: View {
                 } label: {
                     nativeSettingLabel("About", icon: "info.circle.fill", color: .purple)
                 }
+            }
+
+            if IosRootKt.composeRootTrialOffered() {
+                ComposeRootTrialSection()
             }
         }
         .listStyle(.insetGrouped)

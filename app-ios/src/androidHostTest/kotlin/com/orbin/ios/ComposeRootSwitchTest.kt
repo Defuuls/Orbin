@@ -16,20 +16,27 @@ class ComposeRootSwitchTest {
 
     @Test
     fun aShippingBuildIgnoresTheArgument() {
-        assertFalse(composeRootChosen(switchOn = false, testBuild = false, arguments = withArgument))
+        assertFalse(
+            composeRootChosen(triedByReader = false, switchOn = false, testBuild = false, arguments = withArgument),
+        )
     }
 
     @Test
     fun aTestBuildHonoursTheArgument() {
-        assertTrue(composeRootChosen(switchOn = false, testBuild = true, arguments = withArgument))
+        assertTrue(
+            composeRootChosen(triedByReader = false, switchOn = false, testBuild = true, arguments = withArgument),
+        )
     }
 
     @Test
     fun aTestBuildWithoutTheArgumentKeepsTheExistingRoot() {
-        assertFalse(composeRootChosen(switchOn = false, testBuild = true, arguments = listOf("Orbin")))
+        assertFalse(
+            composeRootChosen(triedByReader = false, switchOn = false, testBuild = true, arguments = listOf("Orbin")),
+        )
         assertFalse(
             composeRootChosen(
                 switchOn = false,
+                triedByReader = false,
                 testBuild = true,
                 arguments = listOf("Orbin", "-OrbinUITestBundledDirectory", "YES"),
             ),
@@ -38,7 +45,21 @@ class ComposeRootSwitchTest {
 
     @Test
     fun theSwitchTurnsItOnForEveryBuild() {
-        assertTrue(composeRootChosen(switchOn = true, testBuild = false, arguments = listOf("Orbin")))
-        assertTrue(composeRootChosen(switchOn = true, testBuild = true, arguments = listOf("Orbin")))
+        assertTrue(
+            composeRootChosen(triedByReader = false, switchOn = true, testBuild = false, arguments = listOf("Orbin")),
+        )
+        assertTrue(
+            composeRootChosen(triedByReader = false, switchOn = true, testBuild = true, arguments = listOf("Orbin")),
+        )
+    }
+
+    @Test
+    fun theReadersTrialChoosesTheRootInAnyBuild() {
+        assertTrue(
+            composeRootChosen(switchOn = false, triedByReader = true, testBuild = false, arguments = listOf("Orbin")),
+        )
+        assertTrue(
+            composeRootChosen(switchOn = false, triedByReader = true, testBuild = true, arguments = listOf("Orbin")),
+        )
     }
 }
