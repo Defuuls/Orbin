@@ -15,12 +15,13 @@ object ComposeRootSwitch {
 }
 
 /**
- * Whether this launch shows the Compose root: the switch, or [ComposeRootSwitch.ARGUMENT] in a
- * build allowed to read it ([testBuild]: a debug build, or a device-perf build). Shipping builds
- * read only the switch.
+ * Whether this launch shows the Compose root: the switch, the reader's trial in Settings → Labs
+ * ([triedByReader], see [ComposeRootTrial]), or [ComposeRootSwitch.ARGUMENT] in a build allowed to
+ * read it ([testBuild]: a debug build, or a device-perf build). Shipping builds ignore the argument.
  */
 fun composeRootChosen(
     switchOn: Boolean,
+    triedByReader: Boolean,
     testBuild: Boolean,
     arguments: List<String>,
-): Boolean = switchOn || (testBuild && ComposeRootSwitch.ARGUMENT in arguments)
+): Boolean = switchOn || triedByReader || (testBuild && ComposeRootSwitch.ARGUMENT in arguments)

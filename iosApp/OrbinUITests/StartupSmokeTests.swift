@@ -116,7 +116,7 @@ final class StartupSmokeTests: XCTestCase {
         attachScreenshot(named: "ios-compose-root-library")
 
         rootTab("Home").tap()
-        waitUntilHittable([hostedSearch], description: "Going back to Home reuses its loaded screen")
+        waitUntilHittable([hostedSearch], description: "Going back to Home shows Posts again")
     }
 
     func testLaunchPerformance() {
@@ -199,8 +199,9 @@ final class StartupSmokeTests: XCTestCase {
         let startBrowsing = app.buttons.matching(NSPredicate(format: "label == %@", "Start browsing")).firstMatch
         let feedTab = navigationEntry("FEED")
         let nativePosts = app.tabBars.buttons["Posts"]
+        let sidebarPosts = readerSidebarPosts()
         waitUntilExists(
-            [getStarted, startBrowsing, releaseNotesDoneButton(), feedTab, nativePosts],
+            [getStarted, startBrowsing, releaseNotesDoneButton(), feedTab, nativePosts, sidebarPosts],
             description: "Onboarding, this release's notes, or Home with the bundled directory"
         )
         dismissReleaseNotesIfPresent()
@@ -230,10 +231,16 @@ final class StartupSmokeTests: XCTestCase {
         let done = releaseNotesDoneButton()
         let feedTab = navigationEntry("FEED")
         let nativePosts = app.tabBars.buttons["Posts"]
-        waitUntilExists([done, feedTab, nativePosts], description: "Home or this release's notes")
+        let sidebarPosts = readerSidebarPosts()
+        waitUntilExists([done, feedTab, nativePosts, sidebarPosts], description: "Home or this release's notes")
         // The notes can arrive just after Home appears; give them a moment before using the tabs.
         if becomesHittable([done], timeout: 5) {
             done.tap()
+        }
+        // The iPad reader's sidebar starts collapsed in portrait: its Posts row is on Home but off
+        // screen, so it only has to exist. A tab bar must be tappable.
+        if sidebarPosts.exists && !nativePosts.exists && !feedTab.exists {
+            return
         }
         waitUntilHittable([feedTab, nativePosts], description: "The Feed tab with the bundled directory")
     }
@@ -394,6 +401,13 @@ final class StartupSmokeTests: XCTestCase {
         hierarchy.lifetime = .keepAlways
         add(hierarchy)
         return XCTSkip(Self.liveDirectoryUnavailable + " " + detail)
+    }
+
+    /// Posts in the reader's iPad sidebar, which iPad shows instead of a tab bar.
+    private func readerSidebarPosts() -> XCUIElement {
+        app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@", "reader-sidebar-Posts")
+        ).firstMatch
     }
 
     /// A Compose root tab, by its `ChromeTags.navItem` tag.

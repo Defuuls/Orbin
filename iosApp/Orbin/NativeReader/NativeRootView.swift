@@ -204,6 +204,8 @@ struct NativeRootView: View {
     private let hosted: HostedReaderTabs?
     @ObservedObject private var hostedTabs: HostedReaderTabs
     @State private var showHostedSearch: Bool = false
+    /// Hosted on iPad there is no sidebar to reveal the list from, so the list stays on screen.
+    @State private var hostedColumns: NavigationSplitViewVisibility = .all
 
     init(hosted: HostedReaderTabs? = nil) {
         self.hosted = hosted
@@ -520,6 +522,7 @@ struct NativeRootView: View {
             ) { tab in
                 Label(tab.title, systemImage: tab.icon)
                     .tag(tab)
+                    .accessibilityIdentifier("reader-sidebar-\(tab.rawValue)")
             }
             .navigationTitle("Orbin")
             .listStyle(.sidebar)
@@ -587,36 +590,48 @@ struct NativeRootView: View {
     @ViewBuilder
     private var hostedLayout: some View {
         if horizontalSizeClass == .regular {
-            NavigationSplitView {
-                hostedTabStack(selectedThreadId: $selectedThreadId, ownStacks: false)
+            NavigationSplitView(columnVisibility: $hostedColumns) {
+                hostedSelectedTab
             } detail: {
                 threadDetail
             }
+            .navigationSplitViewStyle(.balanced)
         } else {
-            hostedTabStack(selectedThreadId: nil, ownStacks: true)
+            hostedTabStack
         }
     }
 
-    /// Each loaded tab, kept while hidden so it keeps its place; a reset rebuilds it at its top.
-    /// Tabs the root has not opened yet are not built.
-    private func hostedTabStack(selectedThreadId: Binding<String?>?, ownStacks: Bool) -> some View {
-        ZStack {
+    /// iPad: only the selected tab, in the list column, as the existing iPad layout does. Every view
+    /// in that column adds its toolbar to the column's one bar, hidden or not, so a hidden tab kept
+    /// loaded would leave its toolbar there. Switching tabs rebuilds the tab at its top; keeping
+    /// each tab's place on iPad comes with the Phase 3 sidebar.
+    private var hostedSelectedTab: some View {
+        let tab = hostedTabs.tab
+        return withHostedSearchSheet(
+            hostedTabContent(tab, selectedThreadId: $selectedThreadId)
+                .id("\(tab.rawValue)-\(hostedTabs.resets[tab, default: 0])")
+        )
+    }
+
+    /// Phone: each loaded tab, kept while hidden so it keeps its place; a reset rebuilds it at its
+    /// top. Tabs the root has not opened yet are not built. Each tab has its own navigation stack,
+    /// so a hidden tab's toolbar is hidden with it.
+    private var hostedTabStack: some View {
+        withHostedSearchSheet(ZStack {
             ForEach(HostedReaderTabs.rootTabs.filter { hostedTabs.loaded.contains($0) }) { tab in
                 let shown = tab == hostedTabs.tab
-                Group {
-                    if ownStacks {
-                        NavigationStack { hostedTabContent(tab, selectedThreadId: selectedThreadId) }
-                    } else {
-                        hostedTabContent(tab, selectedThreadId: selectedThreadId)
-                    }
-                }
+                NavigationStack { hostedTabContent(tab, selectedThreadId: nil) }
                 .id(hostedTabs.resets[tab, default: 0])
                 .opacity(shown ? 1 : 0)
                 .allowsHitTesting(shown)
                 .accessibilityHidden(!shown)
             }
-        }
-        .sheet(isPresented: $showHostedSearch) {
+        })
+    }
+
+    /// The old search, opened as a sheet from the search button on Posts.
+    private func withHostedSearchSheet<Content: View>(_ content: Content) -> some View {
+        content.sheet(isPresented: $showHostedSearch) {
             NavigationStack {
                 searchView(selectedThreadId: nil)
                     .toolbar {
@@ -1987,6 +2002,10 @@ private struct NativeSettingsView: View {
                 } label: {
                     nativeSettingLabel("About", icon: "info.circle.fill", color: .purple)
                 }
+            }
+
+            if IosRootKt.composeRootTrialOffered() {
+                ComposeRootTrialSection()
             }
         }
         .listStyle(.insetGrouped)

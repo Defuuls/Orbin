@@ -55,6 +55,29 @@ class ChooseDeviceTest(unittest.TestCase):
 
         self.assertEqual("ok", device["udid"])
 
+    def test_the_ipad_family_chooses_an_ipad_and_skips_iphones(self) -> None:
+        listing = {
+            "devices": {
+                RUNTIME + "27-0": [phone("iPhone 17", "phone"), phone("iPad Air", "gone", available=False)],
+                RUNTIME + "26-5": [phone("iPad Pro 13-inch", "pad")],
+            }
+        }
+
+        _, runtime, device = boot.choose_device(listing, (17, 4, 0), "iPad")
+
+        self.assertEqual("pad", device["udid"])
+        self.assertEqual(RUNTIME + "26-5", runtime)
+
+    def test_a_missing_ipad_names_the_family(self) -> None:
+        listing = {"devices": {RUNTIME + "27-0": [phone("iPhone 17", "phone")]}}
+
+        with self.assertRaisesRegex(SystemExit, "No available iPad simulator on iOS 17.4.0 or later"):
+            boot.choose_device(listing, (17, 4, 0), "iPad")
+
+    def test_each_family_writes_its_own_variables(self) -> None:
+        self.assertEqual(("ORBIN_IOS_TEST_DEVICE", "ORBIN_IOS_TEST_RUNTIME"), boot.ENV_NAMES["iPhone"])
+        self.assertEqual(("ORBIN_IOS_IPAD_DEVICE", "ORBIN_IOS_IPAD_RUNTIME"), boot.ENV_NAMES["iPad"])
+
     def test_the_minimum_is_inclusive(self) -> None:
         listing = {"devices": {RUNTIME + "17-4": [phone("iPhone 15", "edge")]}}
 

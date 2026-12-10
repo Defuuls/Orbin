@@ -10,6 +10,24 @@ final class ComposeRootBridgeTests: XCTestCase {
         XCTAssertGreaterThan(OrbinWindowLevels.lockCover.rawValue, UIWindow.Level.alert.rawValue)
     }
 
+    func testTheCoverBlocksTapsAndVoiceOverOnTheRoot() {
+        // UIKit blocks taps and hides VoiceOver for a view's whole subtree through its ancestor,
+        // so the reader hosted inside the root is covered with it.
+        let root = UIView()
+
+        ComposeRootCover.apply(covered: true, to: root)
+        XCTAssertTrue(root.accessibilityElementsHidden)
+        XCTAssertFalse(root.isUserInteractionEnabled)
+
+        ComposeRootCover.apply(covered: false, to: root)
+        XCTAssertFalse(root.accessibilityElementsHidden)
+        XCTAssertTrue(root.isUserInteractionEnabled)
+    }
+
+    func testTheCoverIgnoresARootThatIsGone() {
+        ComposeRootCover.apply(covered: true, to: nil)
+    }
+
     func testEveryRootTabMapsToAReaderTabAndBack() {
         for name in ["Home", "Boards", "Library", "Settings"] {
             let tab = NativeTab(rootTabName: name)

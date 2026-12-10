@@ -226,6 +226,45 @@ jobs:
           COMPILER_INDEX_STORE_ENABLE=NO
           ONLY_ACTIVE_ARCH=YES
 
+      # The Compose root on iPad: the hosted reader keeps its list and thread split there, with no
+      # sidebar of its own. Only that test runs, on its own iPad, after the iPhone is shut down so
+      # the two simulators never share the runner's memory.
+      - name: Boot an iPad simulator for the Compose root
+        id: ipad_boot
+        if: ${{ !cancelled() && steps.simulator_build.outcome == 'success' }}
+        run: |
+          xcrun simctl shutdown "$ORBIN_IOS_TEST_DEVICE" || true
+          python3 scripts/boot_ios_simulator.py --min-version 17.4 --family iPad
+
+      - name: Wait for the iPad simulator
+        if: ${{ !cancelled() && steps.ipad_boot.outcome == 'success' }}
+        run: xcrun simctl bootstatus "$ORBIN_IOS_IPAD_DEVICE" -b
+
+      - name: Compose root on iPad
+        if: ${{ !cancelled() && steps.ipad_boot.outcome == 'success' }}
+        timeout-minutes: 15
+        run: >-
+          xcodebuild test
+          -project iosApp/Orbin.xcodeproj
+          -scheme Orbin
+          -configuration Debug
+          -destination "platform=iOS Simulator,id=$ORBIN_IOS_IPAD_DEVICE"
+          -parallel-testing-enabled NO
+          -only-testing:OrbinUITests/StartupSmokeTests/testSwitchedOnComposeRootHostsTheExistingReader
+          -resultBundlePath "$RUNNER_TEMP/orbin-ipad-root.xcresult"
+          -skipPackagePluginValidation
+          CODE_SIGNING_ALLOWED=NO
+          COMPILER_INDEX_STORE_ENABLE=NO
+          ONLY_ACTIVE_ARCH=YES
+
+      - name: Upload iPad Compose root result bundle
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-ipad-root-xcresult
+          path: ${{ runner.temp }}/orbin-ipad-root.xcresult/
+          if-no-files-found: ignore
+
       - name: Collect native crash reports
         if: failure()
         continue-on-error: true
@@ -321,3 +360,7 @@ jobs:
       - name: Shut down test simulator
         if: always() && env.ORBIN_IOS_TEST_DEVICE != ''
         run: xcrun simctl shutdown "$ORBIN_IOS_TEST_DEVICE" || true
+
+      - name: Shut down iPad simulator
+        if: always() && env.ORBIN_IOS_IPAD_DEVICE != ''
+        run: xcrun simctl shutdown "$ORBIN_IOS_IPAD_DEVICE" || true

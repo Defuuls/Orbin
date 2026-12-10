@@ -24,23 +24,59 @@ import com.orbin.ui.theme.OrbinTheme
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSProcessInfo
+import platform.Foundation.NSUserDefaults
 import platform.UIKit.UIApplicationDidReceiveMemoryWarningNotification
 import platform.UIKit.UIViewController
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.Platform
 
+/** The reader's trial, kept in the user defaults; writes reach them at once, before any crash. */
+private object UserDefaultsTrialStore : ComposeRootTrialStore {
+    private const val WANTED = "orbin.composeRoot.trial.wanted"
+    private const val LAUNCHING = "orbin.composeRoot.trial.launching"
+    private const val FELL_BACK = "orbin.composeRoot.trial.fellBack"
+    private val defaults get() = NSUserDefaults.standardUserDefaults
+
+    override var wanted: Boolean
+        get() = defaults.boolForKey(WANTED)
+        set(value) = defaults.setBool(value, WANTED)
+    override var launching: Boolean
+        get() = defaults.boolForKey(LAUNCHING)
+        set(value) = defaults.setBool(value, LAUNCHING)
+    override var fellBack: Boolean
+        get() = defaults.boolForKey(FELL_BACK)
+        set(value) = defaults.setBool(value, FELL_BACK)
+}
+
+private val trial = ComposeRootTrial(UserDefaultsTrialStore)
+
+/** This process's choice. The scene can ask more than once (after first run); the guard runs once. */
+private var launchChoice: Boolean? = null
+
 /**
- * Whether this launch shows the Compose root. [perfBuild] is true when the device-perf clips are
- * bundled, which shipping archives never are; with a debug build, it lets the cold-start test try
- * the root before its switch is on.
+ * Whether this launch shows the Compose root, decided once per process. [perfBuild] is true when the
+ * device-perf clips are bundled, which shipping archives never are; with a debug build, it lets the
+ * cold-start test try the root before its switch is on.
  */
 @OptIn(ExperimentalNativeApi::class)
 fun composeRootEnabled(perfBuild: Boolean): Boolean =
-    composeRootChosen(
+    launchChoice ?: composeRootChosen(
         switchOn = ComposeRootSwitch.ENABLED,
+        triedByReader = trial.startLaunch(),
         testBuild = Platform.isDebugBinary || perfBuild,
         arguments = NSProcessInfo.processInfo.arguments.mapNotNull { it as? String },
-    )
+    ).also { launchChoice = it }
+
+/** Settings → Labs shows the trial only while the switch is off; once it is on there is nothing to try. */
+fun composeRootTrialOffered(): Boolean = !ComposeRootSwitch.ENABLED
+
+fun composeRootTrialWanted(): Boolean = trial.wanted
+
+/** Takes effect at the next launch. */
+fun setComposeRootTrialWanted(on: Boolean) = trial.setWanted(on)
+
+/** The last trial launch never drew, so the trial was turned off. */
+fun composeRootTrialFellBack(): Boolean = trial.fellBack
 
 /** Implemented in Swift: the existing reader, which every tab whose flag is still off shares. */
 interface ExistingTabsHost {
@@ -90,6 +126,11 @@ class IosRoot(
     private val onFirstFrame: () -> Unit,
 ) {
     private val tabs = RootTabs(SavedStateHandle(), flags = IOS_ROOT_FLAGS)
+
+    init {
+        trial.rootWillBuild()
+    }
+
     private val memoryWarnings =
         NSNotificationCenter.defaultCenter.addObserverForName(
             name = UIApplicationDidReceiveMemoryWarningNotification,
@@ -117,6 +158,7 @@ class IosRoot(
         val state by tabs.state.collectAsState()
         LaunchedEffect(Unit) {
             withFrameNanos { }
+            trial.rootDrew()
             onFirstFrame()
         }
         OrbinTheme {

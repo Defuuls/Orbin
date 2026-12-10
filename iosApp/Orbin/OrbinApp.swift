@@ -165,8 +165,7 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         composeRoot = root
         let controller = root.controller()
         let cover: (Bool) -> Void = { [weak controller] covered in
-            controller?.view.accessibilityElementsHidden = covered
-            controller?.view.isUserInteractionEnabled = !covered
+            ComposeRootCover.apply(covered: covered, to: controller?.view)
         }
         cover(lock.covered)
         installLockWindow(in: scene, lock: lock, applyCover: cover)
