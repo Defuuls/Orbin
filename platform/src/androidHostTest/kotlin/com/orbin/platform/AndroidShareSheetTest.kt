@@ -12,6 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.File
 
 /** The intents and clips handed to the system. Pinned from `:media` before sharing moved here. */
 @RunWith(RobolectricTestRunner::class)
@@ -78,6 +79,62 @@ class AndroidShareSheetTest {
     fun aBlankLinkIsLeftOut() {
         assertThat(textSendIntent("Text", "").getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("Text")
         assertThat(textSendIntent("Text", "   ").getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("Text")
+    }
+
+    @Test
+    fun aPaddedLinkIsTrimmed() {
+        val send = textSendIntent("Post", "  https://example.test/g/thread/1\n")
+
+        assertThat(send.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("Post\nhttps://example.test/g/thread/1")
+        assertThat(normalizedShareLink("  https://example.test/g/thread/1\n"))
+            .isEqualTo("https://example.test/g/thread/1")
+    }
+
+    @Test
+    fun anInvalidLinkIsLeftOut() {
+        assertThat(textSendIntent("Post", "not a url").getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("Post")
+        assertThat(normalizedShareLink("not a url")).isNull()
+        assertThat(normalizedShareLink("https://ex ample.test")).isNull()
+    }
+
+    @Test
+    fun onlyHttpAndHttpsLinksWithAHostAreShared() {
+        assertThat(normalizedShareLink("  HTTPS://Example.TEST/a  ")).isEqualTo("HTTPS://Example.TEST/a")
+        assertThat(normalizedShareLink("mailto:a@b.test")).isNull()
+        assertThat(normalizedShareLink("tel:+15551212")).isNull()
+        assertThat(normalizedShareLink("ftp://example.test/a")).isNull()
+        assertThat(normalizedShareLink("https://")).isNull()
+        assertThat(normalizedShareLink("https:///missing-host")).isNull()
+        assertThat(normalizedShareLink("   ")).isNull()
+        assertThat(normalizedShareLink(null)).isNull()
+        assertThat(normalizedShareLink("http://[bad")).isNull()
+        assertThat(normalizedShareLink("https://user@")).isNull()
+        assertThat(normalizedShareLink("https://user@host/x")).isNull()
+        assertThat(normalizedShareLink("http://[::1]/ok")).isEqualTo("http://[::1]/ok")
+        assertThat(normalizedShareLink("https://exa<mple.test/a")).isNull()
+    }
+
+    @Test
+    fun aMissingMimeTypeIsAWildcard() {
+        assertThat(fileSendIntent(uri, null, "file").type).isEqualTo("*/*")
+    }
+
+    @Test
+    fun blankTextAndNoLinkDoesNotOpenASheet() {
+        assertThat(AndroidShareSheet(app).shareText("   ", null)).isFalse()
+        assertThat(AndroidShareSheet(app).shareText(" \n ", "   ")).isFalse()
+        assertThat(AndroidShareSheet(app).shareText("", "not a url")).isFalse()
+        assertThat(shadowOf(app).nextStartedActivity).isNull()
+    }
+
+    @Test
+    fun aFileOutsideTheProviderPathsDoesNotOpenASheet() {
+        val outside = File(app.filesDir, "note.txt").apply { writeText("x") }
+
+        assertThat(
+            AndroidShareSheet(app).shareFile(SharedFile(outside.absolutePath, "text/plain", "note.txt")),
+        ).isFalse()
+        assertThat(shadowOf(app).nextStartedActivity).isNull()
     }
 
     @Test

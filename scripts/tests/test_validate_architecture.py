@@ -134,6 +134,23 @@ class ValidateArchitectureTest(unittest.TestCase):
     def test_repository_passes(self) -> None:
         self.assertEqual(0, validate_architecture.main())
 
+    def test_validator_stays_under_400_lines(self) -> None:
+        lines = (SCRIPTS_DIR / "validate_architecture.py").read_text(encoding="utf-8").splitlines()
+        self.assertLess(len(lines), 400)
+
+    def test_moved_checks_are_the_helper_functions(self) -> None:
+        import architecture_rules
+
+        self.assertIs(validate_architecture.old_di_reference_errors, architecture_rules.old_di_reference_errors)
+        self.assertIs(validate_architecture.check_old_di_free, architecture_rules.check_old_di_free)
+        self.assertIs(validate_architecture.check_presentation, architecture_rules.check_presentation)
+        self.assertIs(validate_architecture.check_ui_module, architecture_rules.check_ui_module)
+        self.assertIs(validate_architecture.fail, architecture_rules.fail)
+        self.assertIs(
+            validate_architecture.platform_dependency_errors,
+            architecture_rules.platform_dependency_errors,
+        )
+
     def test_presentation_compose_ui_import_fails(self) -> None:
         errors: list[str] = []
         validate_architecture.check_presentation(

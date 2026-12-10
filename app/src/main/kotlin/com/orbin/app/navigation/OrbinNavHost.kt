@@ -74,8 +74,8 @@ fun OrbinNavHost(
     onChromeVisibleChange: (Boolean) -> Unit = {},
     onOnboardingCompleted: () -> Unit = {},
 ) {
-    // Read once here; the routes below receive what they need as parameters.
-    val services = LocalAppServices.current
+    // Services are read inside flagged routes only. With every flag off, this host composes
+    // without a provider and without building the Android-only clients.
     val openTabs =
         androidx.compose.runtime.saveable.rememberSaveable(
             saver =
@@ -180,7 +180,7 @@ fun OrbinNavHost(
                 onDestination = onDestination,
             ) { sourceOpenThread ->
                 if (ScreenFlags.FEED) {
-                    val wiring = rememberFeedWiring(services)
+                    val wiring = rememberFeedWiring(routeServices())
                     FeedDestination(
                         target = homeFeedTarget(),
                         sites = wiring.sites,
@@ -221,7 +221,7 @@ fun OrbinNavHost(
             if (ScreenFlags.BOARDS) {
                 val browse = LocalUriHandler.current
                 BoardListRoute(
-                    graph = services.graph,
+                    graph = routeServices().graph,
                     onOpenBoard = { provider, board, title ->
                         navController.navigate(Route.Board(provider, board, title))
                     },
@@ -266,6 +266,7 @@ fun OrbinNavHost(
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
                         if (ScreenFlags.SEARCH) {
+                            val services = routeServices()
                             SearchRoute(
                                 bindings = remember(services) { services.searchBindings() },
                                 onOpenThread = sourceOpenThread,
@@ -316,7 +317,7 @@ fun OrbinNavHost(
             if (screen == BoardScreen.RedesignCatalog) {
                 val browse = LocalUriHandler.current
                 CatalogRoute(
-                    graph = services.graph,
+                    graph = routeServices().graph,
                     providerId = boardRoute.provider,
                     boardId = boardRoute.board,
                     title = boardRoute.title,
@@ -331,7 +332,7 @@ fun OrbinNavHost(
                 return@composable
             }
             if (screen == BoardScreen.Feed) {
-                val wiring = rememberFeedWiring(services)
+                val wiring = rememberFeedWiring(routeServices())
                 FeedDestination(
                     target = boardFeedTarget(boardRoute.provider, boardRoute.board),
                     sites = wiring.sites,
@@ -544,7 +545,7 @@ fun OrbinNavHost(
             ) { sourceOpenThread ->
                 if (ScreenFlags.LIBRARY) {
                     LibraryRoute(
-                        services = services,
+                        services = routeServices(),
                         tab = LibraryTab.SAVED,
                         onOpenThread = sourceOpenThread,
                         bottomBar = { libraryBottomBar(NextDestination.LIBRARY, openPrimary) },
@@ -570,7 +571,7 @@ fun OrbinNavHost(
             ) { sourceOpenThread ->
                 if (ScreenFlags.LIBRARY) {
                     LibraryRoute(
-                        services = services,
+                        services = routeServices(),
                         tab = LibraryTab.HISTORY,
                         onOpenThread = sourceOpenThread,
                         onBack = { navController.navigateUp() },
@@ -596,7 +597,7 @@ fun OrbinNavHost(
             ) { sourceOpenThread ->
                 if (ScreenFlags.LIBRARY) {
                     LibraryRoute(
-                        services = services,
+                        services = routeServices(),
                         tab = LibraryTab.WATCHED,
                         onOpenThread = sourceOpenThread,
                         bottomBar = { libraryBottomBar(NextDestination.LIBRARY, openPrimary) },
@@ -615,7 +616,7 @@ fun OrbinNavHost(
         composable<Route.Downloads> {
             if (ScreenFlags.LIBRARY) {
                 LibraryRoute(
-                    services = services,
+                    services = routeServices(),
                     tab = LibraryTab.DOWNLOADS,
                     onOpenThread = { provider, board, thread, title ->
                         navController.navigate(Route.Thread(provider, board, thread, title))
@@ -632,6 +633,7 @@ fun OrbinNavHost(
 
         composable<Route.Settings> {
             if (com.orbin.presentation.flags.ScreenFlags.SETTINGS) {
+                val services = routeServices()
                 val context = LocalContext.current
                 val graph = remember(services, context) { services.settingsGraph(context) }
                 Column(Modifier.fillMaxSize()) {
@@ -674,6 +676,7 @@ fun OrbinNavHost(
             }
             if (ScreenFlags.ONBOARDING) {
                 // The step lives on this ViewModel, so a configuration change keeps the picker.
+                val services = routeServices()
                 val model = viewModel { services.firstRunViewModel() }
                 FirstRunBound(model = model, onLeave = leave)
             } else {
@@ -682,6 +685,10 @@ fun OrbinNavHost(
         }
     }
 }
+
+/** The shared services. Called from a flagged route, so an unflagged host never builds them. */
+@Composable
+private fun routeServices(): AppServices = LocalAppServices.current.get()
 
 /** The view model belongs to the current navigation entry; progress bytes never change this state. */
 @Composable

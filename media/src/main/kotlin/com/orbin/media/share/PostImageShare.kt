@@ -20,9 +20,12 @@ suspend fun sharePostImage(
     context: Context,
     image: Bitmap,
     title: String,
+    link: String,
 ) {
     val file = withContext(Dispatchers.IO) { writePostImage(context.cacheDir, image) }
-    withContext(Dispatchers.Main) { AndroidShareSheet(context).shareFile(SharedFile(file.path, "image/png", title)) }
+    withContext(Dispatchers.Main) {
+        AndroidShareSheet(context).shareFileOrLink(SharedFile(file.path, "image/png", title), link)
+    }
 }
 
 /** Writes [image] as `post.png` in a new folder under `shared-media/`, clearing old shares first. */

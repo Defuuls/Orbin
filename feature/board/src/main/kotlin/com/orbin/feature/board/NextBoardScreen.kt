@@ -200,7 +200,7 @@ fun NextBoardScreen(
                                     .addingAll(list.filterAllowed(settings).distinctBy { it.id })
                             }
                         val attachmentFor: (com.orbin.uisync.components.SyncFeedItem) -> MediaAttachment? = { item ->
-                            catalogThread(item.id)?.originalPost?.attachments?.firstOrNull()
+                            catalogThread(item.id)?.originalPost?.attachments?.shownOnCard()
                         }
                         com.orbin.uisync.components.SyncFeedCollection(
                             items = syncItems,
@@ -215,11 +215,18 @@ fun NextBoardScreen(
                                             null
                                         },
                                     onShareImage = { id, image ->
-                                        val subject =
-                                            catalogThread(id)?.originalPost?.subject ?: "/${viewModel.boardId}/"
+                                        val thread = catalogThread(id)
+                                        val subject = thread?.originalPost?.subject ?: "/${viewModel.boardId}/"
+                                        val link =
+                                            thread
+                                                ?.originalPost
+                                                ?.attachments
+                                                ?.shownOnCard()
+                                                .shareFallbackUrl()
                                         shareScope.launch {
-                                            runCatching { sharePostImage(context, image.asAndroidBitmap(), subject) }
-                                                .onFailure { if (it is CancellationException) throw it }
+                                            runCatching {
+                                                sharePostImage(context, image.asAndroidBitmap(), subject, link)
+                                            }.onFailure { if (it is CancellationException) throw it }
                                         }
                                     },
                                 ),
@@ -291,7 +298,7 @@ fun NextBoardScreen(
                                     },
                                     onOpenMedia = { id ->
                                         val thread = catalogThread(id)
-                                        val attachment = thread?.originalPost?.attachments?.firstOrNull()
+                                        val attachment = thread?.originalPost?.attachments?.shownOnCard()
                                         if (thread != null && attachment != null && onOpenThreadMedia != null) {
                                             onOpenThreadMedia(
                                                 viewModel.providerId,
@@ -338,7 +345,7 @@ fun NextBoardScreen(
                                 val threadNum = item.id.substringAfterLast('/').toLongOrNull()
                                 val attachment =
                                     threadNum?.let { num ->
-                                        byThreadId[num]?.originalPost?.attachments?.firstOrNull()
+                                        byThreadId[num]?.originalPost?.attachments?.shownOnCard()
                                     }
                                 if (attachment != null) {
                                     MediaThumbnail(
