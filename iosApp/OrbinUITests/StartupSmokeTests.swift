@@ -237,7 +237,12 @@ final class StartupSmokeTests: XCTestCase {
         if becomesHittable([done], timeout: 5) {
             done.tap()
         }
-        waitUntilHittable([feedTab, nativePosts, sidebarPosts], description: "The Feed tab with the bundled directory")
+        // The iPad reader's sidebar starts collapsed in portrait: its Posts row is on Home but off
+        // screen, so it only has to exist. A tab bar must be tappable.
+        if sidebarPosts.exists && !nativePosts.exists && !feedTab.exists {
+            return
+        }
+        waitUntilHittable([feedTab, nativePosts], description: "The Feed tab with the bundled directory")
     }
 
     /// Feed, Boards, the /3/ catalog, Library and Settings, each asserted and captured.
