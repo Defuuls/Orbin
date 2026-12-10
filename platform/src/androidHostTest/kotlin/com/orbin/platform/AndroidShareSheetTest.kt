@@ -107,6 +107,11 @@ class AndroidShareSheetTest {
         assertThat(normalizedShareLink("https:///missing-host")).isNull()
         assertThat(normalizedShareLink("   ")).isNull()
         assertThat(normalizedShareLink(null)).isNull()
+        assertThat(normalizedShareLink("http://[bad")).isNull()
+        assertThat(normalizedShareLink("https://user@")).isNull()
+        assertThat(normalizedShareLink("https://user@host/x")).isNull()
+        assertThat(normalizedShareLink("http://[::1]/ok")).isEqualTo("http://[::1]/ok")
+        assertThat(normalizedShareLink("https://exa<mple.test/a")).isNull()
     }
 
     @Test

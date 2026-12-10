@@ -33,7 +33,7 @@ class ThreadPagesTest {
                             ThreadArchive("$folder/orbin-g-1.zip", "orbin-g-1.zip", 0, 0)
                         },
                     folder = "/docs/Orbin/Threads",
-                    onSaved = { shared += it.path },
+                    onSaved = { _, saved -> shared += saved.path },
                 )
             pages.save(thread)
             assertEquals(listOf("/docs/Orbin/Threads/orbin-g-1.zip"), shared)
@@ -41,11 +41,12 @@ class ThreadPagesTest {
         }
 
     @Test
-    fun aRejectedFileShareFallsBackToTheLink() {
+    fun aRejectedFileSharesTheThreadUrl() {
         val files = mutableListOf<String>()
         val links = mutableListOf<String>()
         shareSavedPage(
             "/docs/Orbin/Threads/orbin-g-1.zip",
+            "https://example.test/g/thread/1",
             shareFile = {
                 files += it
                 false
@@ -56,13 +57,46 @@ class ThreadPagesTest {
             },
         )
         assertEquals(listOf("/docs/Orbin/Threads/orbin-g-1.zip"), files)
-        assertEquals(listOf("/docs/Orbin/Threads/orbin-g-1.zip"), links)
+        assertEquals(listOf("https://example.test/g/thread/1"), links)
+    }
+
+    @Test
+    fun aRejectedFileWithNoUrlSharesNothing() {
+        val links = mutableListOf<String>()
+        shareSavedPage(
+            "/docs/Orbin/Threads/orbin-g-1.zip",
+            null,
+            shareFile = { false },
+            shareLink = {
+                links += it
+                true
+            },
+        )
+        assertEquals(emptyList(), links)
+    }
+
+    @Test
+    fun aLocalPathIsNeverPassedToTheShare() {
+        val links = mutableListOf<String>()
+        val shareLink: (String) -> Boolean = {
+            links += it
+            true
+        }
+        shareSavedPage("/docs/Orbin/Threads/orbin-g-1.zip", "/docs/Orbin/Threads/orbin-g-1.zip", { false }, shareLink)
+        shareSavedPage(
+            "/docs/Orbin/Threads/orbin-g-1.zip",
+            "file:///docs/Orbin/Threads/orbin-g-1.zip",
+            { false },
+            shareLink,
+        )
+        assertEquals(emptyList(), links)
     }
 
     @Test
     fun aFailedSaveSharesNothingAndCanBeTriedAgain() =
         runTest {
-            val pages = ThreadPages(FakeArchive { _, _ -> error("disk full") }, "/docs", onSaved = { error("shared") })
+            val pages =
+                ThreadPages(FakeArchive { _, _ -> error("disk full") }, "/docs", onSaved = { _, _ -> error("shared") })
             assertNull(pages.save(thread))
             assertFalse(pages.saving.value)
         }

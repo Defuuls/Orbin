@@ -64,7 +64,13 @@ class IosShareItemsTest {
         assertEquals(null, normalizedShareLink("https:///missing-host"))
         assertEquals(null, normalizedShareLink("   "))
         assertEquals(null, normalizedShareLink(null))
+        assertEquals(null, normalizedShareLink("http://[bad"))
+        assertEquals(null, normalizedShareLink("https://user@"))
+        assertEquals(null, normalizedShareLink("https://user@host/x"))
+        assertEquals("http://[::1]/ok", normalizedShareLink("http://[::1]/ok"))
+        assertEquals(null, normalizedShareLink("https://exa<mple.test/a"))
         assertEquals(listOf<Any>("Post"), textShareItems("Post", "mailto:a@b.test"))
+        assertEquals(listOf<Any>("Post"), textShareItems("Post", "https://user@host/x"))
     }
 
     @Test
