@@ -88,6 +88,7 @@ dependencies {
     implementation(project(":core:graph"))
     implementation(project(":network"))
     implementation(project(":media"))
+    implementation(project(":platform"))
     implementation(project(":core:common-android"))
     implementation(project(":core:model"))
     implementation(project(":core:ui"))

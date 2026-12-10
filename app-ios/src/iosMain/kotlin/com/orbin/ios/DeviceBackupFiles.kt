@@ -2,8 +2,9 @@ package com.orbin.ios
 
 import com.orbin.data.util.MAX_BACKUP_INPUT_BYTES
 import com.orbin.data.util.readBoundedBytes
+import com.orbin.platform.anchorToMiddleOf
+import com.orbin.platform.topViewController
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.useContents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -13,7 +14,6 @@ import okio.Path.Companion.toPath
 import okio.SYSTEM
 import okio.buffer
 import okio.use
-import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSDataWritingAtomic
 import platform.Foundation.NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication
 import platform.Foundation.NSFileManager
@@ -21,13 +21,8 @@ import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.writeToURL
 import platform.UIKit.UIActivityViewController
-import platform.UIKit.UIApplication
 import platform.UIKit.UIDocumentPickerDelegateProtocol
 import platform.UIKit.UIDocumentPickerViewController
-import platform.UIKit.UIViewController
-import platform.UIKit.UIWindow
-import platform.UIKit.UIWindowScene
-import platform.UIKit.popoverPresentationController
 import platform.UniformTypeIdentifiers.UTTypeJSON
 import platform.UniformTypeIdentifiers.UTTypeZIP
 import platform.darwin.NSObject
@@ -87,12 +82,7 @@ class DeviceBackupFiles : BackupFiles {
                     presenter.dismissViewControllerAnimated(false, completion = null)
                 }
             }
-            sheet.popoverPresentationController?.let { popover ->
-                popover.sourceView = presenter.view
-                popover.sourceRect =
-                    presenter.view.bounds.useContents { CGRectMake(size.width / 2, size.height / 2, 0.0, 0.0) }
-                popover.permittedArrowDirections = 0uL
-            }
+            sheet.anchorToMiddleOf(presenter)
             if (presenter.beingDismissed || presenter.presentedViewController != null) {
                 if (deleteAfter) NSFileManager.defaultManager.removeItemAtURL(file, error = null)
                 if (continuation.isActive) continuation.resume(false)
@@ -166,19 +156,4 @@ private class PickerDelegate(
     override fun documentPickerWasCancelled(controller: UIDocumentPickerViewController) {
         onDone(null)
     }
-}
-
-/** The controller on top of the app's window, which is where a sheet has to be presented from. */
-internal fun topViewController(): UIViewController? {
-    val scenes = UIApplication.sharedApplication.connectedScenes.filterIsInstance<UIWindowScene>()
-    val orderedScenes =
-        scenes.sortedByDescending { it.activationState == platform.UIKit.UISceneActivationStateForegroundActive }
-    val windows =
-        orderedScenes
-            .flatMap { scene -> scene.windows.filterIsInstance<UIWindow>() }
-            .filter { it.windowLevel == platform.UIKit.UIWindowLevelNormal }
-    val window = windows.firstOrNull { it.keyWindow } ?: windows.firstOrNull()
-    var top = window?.rootViewController
-    while (top?.presentedViewController != null) top = top.presentedViewController
-    return top
 }

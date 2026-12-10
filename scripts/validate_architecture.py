@@ -106,6 +106,14 @@ def ui_dependency_errors(deps: set[str]) -> list[str]:
     ]
 
 
+def platform_dependency_errors(deps: set[str]) -> list[str]:
+    """:platform wraps the system (share sheet, clipboard) and nothing else, so it depends on no project."""
+    return [
+        f":platform has forbidden dependency {dep}; it wraps the system and depends on no other project"
+        for dep in sorted(deps)
+    ]
+
+
 def old_design_import_errors(path: str, imported: str) -> list[str]:
     """Import-only. A repo-wide hex and name scan lives in scripts/old_design_references.py."""
     for package in OLD_DESIGN_PACKAGES:
@@ -264,6 +272,10 @@ def main() -> int:
 
     # Prevent Android/infrastructure imports from slipping into the pure core model source tree.
     check_core_model_purity(errors)
+
+    # :platform is a leaf both apps and the old screens reach for the system's share sheet and clipboard.
+    for error in platform_dependency_errors(deps.get(":platform", set())):
+        fail(errors, error)
 
     # The redesigned screens, their ViewModels and their Android routes stay free of Hilt.
     check_old_di_free(errors)

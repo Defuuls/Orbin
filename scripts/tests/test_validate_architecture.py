@@ -54,6 +54,22 @@ class UiBoundaryTest(unittest.TestCase):
 
 
 
+class PlatformLeafTest(unittest.TestCase):
+    def test_no_project_dependencies_is_allowed(self) -> None:
+        self.assertEqual(validate_architecture.platform_dependency_errors(set()), [])
+
+    def test_each_project_dependency_is_reported_in_order(self) -> None:
+        errors = validate_architecture.platform_dependency_errors({":media", ":core:model"})
+
+        self.assertEqual(len(errors), 2)
+        self.assertIn(":core:model", errors[0])
+        self.assertIn(":media", errors[1])
+        self.assertTrue(all("depends on no other project" in error for error in errors))
+
+    def test_the_real_platform_module_has_no_project_dependencies(self) -> None:
+        self.assertEqual(validate_architecture.project_dependencies(":platform"), set())
+
+
 class OldInjectionFreeTest(unittest.TestCase):
     MESSAGE = "uses Dagger injection in redesigned code; take it as a parameter instead"
 

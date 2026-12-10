@@ -34,6 +34,7 @@ dependencies {
     implementation(project(":ui-next"))
     implementation(project(":ui-sync"))
     implementation(project(":media"))
+    implementation(project(":platform"))
 
     testImplementation(libs.robolectric)
     testImplementation(libs.coil.test)

@@ -32,6 +32,7 @@ kotlin {
             implementation(project(":presentation"))
             implementation(project(":ui"))
             implementation(project(":storage"))
+            implementation(project(":platform"))
             implementation(project(":core:data"))
             implementation(project(":core:graph"))
             implementation(project(":core:network"))

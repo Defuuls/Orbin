@@ -37,6 +37,8 @@ import com.orbin.domain.sites.AddSiteUseCase
 import com.orbin.feature.settings.BackupService
 import com.orbin.graph.SharedGraph
 import com.orbin.graph.createSharedGraph
+import com.orbin.platform.AndroidClipboard
+import com.orbin.platform.AndroidShareSheet
 import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderDiagnostics
 import com.orbin.provider.api.ProviderRegistry
@@ -184,9 +186,21 @@ object AppServicesModule {
         dns: DnsPrivacyMonitor,
         updater: AppUpdater,
         backup: BackupService,
+        @ApplicationContext context: Context,
     ): AppServices =
         AppServices(
             graph,
-            AndroidServices(downloads, bookmarkStatuses, imageCache, videoCache, webSearch, dns, updater, backup),
+            AndroidServices(
+                downloads,
+                bookmarkStatuses,
+                imageCache,
+                videoCache,
+                webSearch,
+                dns,
+                updater,
+                backup,
+                shareSheet = AndroidShareSheet(context),
+                clipboard = AndroidClipboard(context),
+            ),
         )
 }

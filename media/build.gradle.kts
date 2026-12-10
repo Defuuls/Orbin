@@ -20,6 +20,7 @@ dependencies {
     implementation(project(":core:common-android"))
     implementation(project(":domain"))
     implementation(project(":network"))
+    implementation(project(":platform"))
     // VideoPlayer chrome uses NextSlider / Next progress / NextIconAction / InlineAction.
     implementation(project(":ui-next"))
 

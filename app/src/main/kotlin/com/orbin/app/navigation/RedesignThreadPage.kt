@@ -1,15 +1,10 @@
 package com.orbin.app.navigation
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -80,14 +75,13 @@ internal fun CatalogOpenedThread(
         }
     val state by model.state.collectAsStateWithLifecycle()
     val effect = (state as? ScreenState.Content)?.data?.effect
-    val context = LocalContext.current
     val links = LocalUriHandler.current
     LaunchedEffect(effect) {
         when (val current = effect) {
             is ThreadEffect.OpenViewer -> onOpenMedia(current.index)
             is ThreadEffect.OpenLink -> links.openUri(current.url)
-            is ThreadEffect.Share -> shareText(context, current.text)
-            is ThreadEffect.Copy -> copyText(context, current.text)
+            is ThreadEffect.Share -> services.android.shareSheet.shareText(current.text)
+            is ThreadEffect.Copy -> services.android.clipboard.copyText(current.text)
             ThreadEffect.Close -> close()
             null -> return@LaunchedEffect
         }
@@ -114,14 +108,13 @@ private fun RedesignThreadPage(
         }
     val state by model.state.collectAsStateWithLifecycle()
     val effect = (state as? ScreenState.Content)?.data?.effect
-    val context = LocalContext.current
     val links = LocalUriHandler.current
     LaunchedEffect(effect) {
         when (val current = effect) {
             is ThreadEffect.OpenViewer -> onOpenMedia(current.index)
             is ThreadEffect.OpenLink -> links.openUri(current.url)
-            is ThreadEffect.Share -> shareText(context, current.text)
-            is ThreadEffect.Copy -> copyText(context, current.text)
+            is ThreadEffect.Share -> services.android.shareSheet.shareText(current.text)
+            is ThreadEffect.Copy -> services.android.clipboard.copyText(current.text)
             ThreadEffect.Close -> onBack()
             null -> return@LaunchedEffect
         }
@@ -131,20 +124,4 @@ private fun RedesignThreadPage(
     OrbinTheme {
         ThreadWithArchive(model, onClose = onBack)
     }
-}
-
-private fun shareText(
-    context: Context,
-    text: String,
-) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-    context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-}
-
-private fun copyText(
-    context: Context,
-    text: String,
-) {
-    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
-    clipboard.setPrimaryClip(ClipData.newPlainText("post", text))
 }
