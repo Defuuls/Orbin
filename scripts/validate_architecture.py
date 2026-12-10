@@ -18,6 +18,7 @@ from architecture_rules import (
     check_ui_module,
     fail,
     old_di_reference_errors,
+    platform_dependency_errors,
 )
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -103,14 +104,6 @@ def ui_dependency_errors(deps: set[str]) -> list[str]:
         f":ui has forbidden dependency {dep}; allowed project dependencies are {allowed}"
         for dep in sorted(deps)
         if dep not in UI_ALLOWED_DEPS
-    ]
-
-
-def platform_dependency_errors(deps: set[str]) -> list[str]:
-    """:platform wraps the system (share sheet, clipboard) and nothing else, so it depends on no project."""
-    return [
-        f":platform has forbidden dependency {dep}; it wraps the system and depends on no other project"
-        for dep in sorted(deps)
     ]
 
 

@@ -47,6 +47,8 @@ import com.orbin.domain.sites.AddSiteUseCase
 import com.orbin.feature.settings.BackupService
 import com.orbin.feature.settings.BackupSummary
 import com.orbin.graph.SharedGraph
+import com.orbin.platform.Clipboard
+import com.orbin.platform.ShareSheet
 import com.orbin.presentation.feed.FeedLayout
 import com.orbin.presentation.library.LibraryPage
 import com.orbin.presentation.library.LibraryTab
@@ -298,7 +300,18 @@ private class Harness {
     val services =
         AppServices(
             WiringGraph(this),
-            AndroidServices(downloads, statuses, images, videos, webSearch, dns, updater, backup),
+            AndroidServices(
+                downloads,
+                statuses,
+                images,
+                videos,
+                webSearch,
+                dns,
+                updater,
+                backup,
+                shareSheet = mockk<ShareSheet>(),
+                clipboard = mockk<Clipboard>(),
+            ),
         )
 }
 

@@ -6,12 +6,14 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.File
 
 /** The intents and clips handed to the system. Pinned from `:media` before sharing moved here. */
 @RunWith(RobolectricTestRunner::class)
@@ -78,6 +80,42 @@ class AndroidShareSheetTest {
     fun aBlankLinkIsLeftOut() {
         assertThat(textSendIntent("Text", "").getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("Text")
         assertThat(textSendIntent("Text", "   ").getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("Text")
+    }
+
+    @Test
+    fun aPaddedLinkIsTrimmed() {
+        val send = textSendIntent("Post", "  https://example.test/g/thread/1\n")
+
+        assertThat(send.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("Post\nhttps://example.test/g/thread/1")
+        assertThat(normalizedShareLink("  https://example.test/g/thread/1\n"))
+            .isEqualTo("https://example.test/g/thread/1")
+    }
+
+    @Test
+    fun anInvalidLinkIsLeftOut() {
+        assertThat(textSendIntent("Post", "not a url").getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("Post")
+        assertThat(normalizedShareLink("not a url")).isNull()
+        assertThat(normalizedShareLink("https://ex ample.test")).isNull()
+    }
+
+    @Test
+    fun blankTextAndNoLinkDoesNotOpenASheet() {
+        assertThat(AndroidShareSheet(app).shareText("   ", null)).isFalse()
+        assertThat(AndroidShareSheet(app).shareText(" \n ", "   ")).isFalse()
+        assertThat(AndroidShareSheet(app).shareText("", "not a url")).isFalse()
+        assertThat(shadowOf(app).nextStartedActivity).isNull()
+    }
+
+    @Test
+    fun aFileOutsideTheProviderPathsIsRejected() {
+        val outside = File(app.filesDir, "note.txt").apply { writeText("x") }
+
+        val failure =
+            assertThrows(IllegalArgumentException::class.java) {
+                AndroidShareSheet(app).shareFile(SharedFile(outside.absolutePath, "text/plain", "note.txt"))
+            }
+
+        assertThat(failure).hasMessageThat().contains("configured root")
     }
 
     @Test

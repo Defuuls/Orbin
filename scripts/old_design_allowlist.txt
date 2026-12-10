@@ -26,6 +26,7 @@ app/src/main/kotlin/com/orbin/app/navigation/SourceReaderDestination.kt
 app/src/main/kotlin/com/orbin/app/navigation/ThreadCollections.kt
 app/src/release/generated/baselineProfiles/baseline-prof.txt
 app/src/release/generated/baselineProfiles/startup-prof.txt
+app/src/test/kotlin/com/orbin/app/navigation/OrbinNavHostTest.kt
 build-logic/convention/build.gradle.kts
 build-logic/convention/src/main/kotlin/AndroidFeatureConventionPlugin.kt
 build-logic/convention/src/main/kotlin/AndroidHiltConventionPlugin.kt
@@ -122,6 +123,7 @@ network/src/main/kotlin/com/orbin/network/di/NetworkBindsModule.kt
 network/src/main/kotlin/com/orbin/network/di/NetworkModule.kt
 provider/lynxchan/build.gradle.kts
 provider/vichan/build.gradle.kts
+scripts/architecture_rules.py
 scripts/run-orbin/README.md
 scripts/run-orbin/drive.init.gradle
 scripts/run-orbin/src/com/orbin/app/drive/DriveOrbin.kt

@@ -146,6 +146,10 @@ class ValidateArchitectureTest(unittest.TestCase):
         self.assertIs(validate_architecture.check_presentation, architecture_rules.check_presentation)
         self.assertIs(validate_architecture.check_ui_module, architecture_rules.check_ui_module)
         self.assertIs(validate_architecture.fail, architecture_rules.fail)
+        self.assertIs(
+            validate_architecture.platform_dependency_errors,
+            architecture_rules.platform_dependency_errors,
+        )
 
     def test_presentation_compose_ui_import_fails(self) -> None:
         errors: list[str] = []

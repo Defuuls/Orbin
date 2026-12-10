@@ -16,6 +16,14 @@ def fail(errors: list[str], message: str) -> None:
     errors.append(message)
 
 
+def platform_dependency_errors(deps: set[str]) -> list[str]:
+    """:platform wraps the system (share sheet, clipboard) and nothing else, so it depends on no project."""
+    return [
+        f":platform has forbidden dependency {dep}; it wraps the system and depends on no other project"
+        for dep in sorted(deps)
+    ]
+
+
 # Compose UI, including the Compose half of navigationevent. runtime-annotation is not UI.
 COMPOSE_UI_PREFIXES = (
     "androidx.compose.",

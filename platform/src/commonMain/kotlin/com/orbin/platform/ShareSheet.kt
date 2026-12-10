@@ -6,11 +6,11 @@ package com.orbin.platform
  */
 interface ShareSheet {
     /**
-     * Offers [text], and [url] as a link after it when there is one. A blank [url] is left out on
-     * both platforms, and on iOS so is one that does not parse as a link. Android sends the text and
-     * the link together as plain text.
+     * Offers [text], and [url] as a link after it when there is one. The link is trimmed first. A
+     * blank or invalid link is left out on both platforms. Android sends the text and the link
+     * together as plain text.
      *
-     * @return false when nothing on the device can show the sheet.
+     * @return false when there is nothing to offer, or when nothing on the device can show the sheet.
      */
     fun shareText(
         text: String,
@@ -28,11 +28,11 @@ interface ShareSheet {
 /**
  * A file already written where the share sheet may hand it out: on Android, under the app's
  * `shared-media/` FileProvider path. [mimeType] and [label] are what Android shows the receiver;
- * iOS reads both from the file itself.
+ * iOS reads both from the file itself. [mimeType] is null when the caller does not know one.
  */
 data class SharedFile(
     val path: String,
-    val mimeType: String,
+    val mimeType: String?,
     val label: String,
 )
 

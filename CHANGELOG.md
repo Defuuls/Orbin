@@ -27,6 +27,7 @@ All notable changes to Orbin are documented here. The format is based on
 - Links: the in-app browser is removed on Android and iOS, with its "Open links in the app" setting. Links open in the system browser (Custom Tabs on Android, honouring incognito custom tabs; the default browser on iOS), and still not at all under Strict DNS. The cookies, logins and cache the old browser kept are deleted the first time the updated app starts.
 
 ### Changed
+- Sharing: copied text is labeled "Orbin" and marked sensitive, so the system does not preview it. On iOS it stays on this device only and is cleared after 60 seconds. On iPad, the share sheet is an anchored popover.
 - Deleted threads: a rate-limit wait is a full sentence. The not-found screen keeps the thread title and back above the offer, and the archive retry button says "Try the archive again".
 - CI: the Xcode 27 simulator check runs nightly on main (07:23 UTC) and on demand from the Actions tab. A release calls that check, and publish waits for it. The check does not also start on the release tag, so the Xcode 27 runner builds each release once.
 - Saved files: "Keep new saved files in Orbin" is now on by default on Android and iOS, so new saves stay in private app storage (encrypted on Android, behind App lock on iOS) unless you turn it off. Existing saves stay where they are, and a choice you already made is kept.
