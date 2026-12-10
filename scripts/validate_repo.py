@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import posixpath
 import re
 import shlex
 import subprocess
@@ -31,6 +32,9 @@ REQUIRED_IMAGES = {
         "assets/orbin-thread-screenshot.png",
     ),
 }
+# The design gallery shows every redesign golden; a new or renamed golden must be added to it.
+DESIGN_GALLERY = "docs/design-system/gallery.md"
+DESIGN_GOLDENS = "ui/src/androidHostTest/screenshots"
 IMAGE_MARKDOWN = re.compile(r"!\[[^\]]*\]\(([^)\s]+)")
 IMAGE_REFERENCE = re.compile(r"!\[([^\]]*)\]\[([^\]]*)\]")
 IMAGE_SHORTCUT = re.compile(r"!\[([^\]]+)\](?!\s*[\[(])")
@@ -328,6 +332,24 @@ def check_image_references() -> None:
             fail("images", problem)
         for problem in image_reference_errors(rel, text, ROOT, published):
             fail("images", problem)
+
+
+def design_gallery_errors(text: str, root: Path) -> list[str]:
+    """Gallery images that do not resolve, and redesign goldens the gallery does not show."""
+    problems = image_reference_errors(DESIGN_GALLERY, text, root)
+    base = posixpath.dirname(DESIGN_GALLERY)
+    shown = {posixpath.normpath(posixpath.join(base, target)) for _, target in image_refs(text)}
+    goldens = sorted(path.relative_to(root).as_posix() for path in (root / DESIGN_GOLDENS).rglob("*.png"))
+    if not goldens:
+        problems.append(f"{DESIGN_GOLDENS} has no PNG goldens")
+    problems.extend(f"{DESIGN_GALLERY} does not show {golden}" for golden in goldens if golden not in shown)
+    return problems
+
+
+def check_design_gallery() -> None:
+    """The design gallery shows every :ui golden, and each of its images resolves."""
+    for problem in design_gallery_errors(read(DESIGN_GALLERY), ROOT):
+        fail("design-gallery", problem)
 
 
 def check_marketing_hashes() -> None:
@@ -1270,6 +1292,7 @@ def main() -> int:
     check_changelog_links(tags, args.fix_links)
     check_relative_links()
     check_image_references()
+    check_design_gallery()
     check_marketing_hashes()
     check_release_tooling()
     check_emulator_options()

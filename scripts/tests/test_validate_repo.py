@@ -619,6 +619,81 @@ class ValidateRepoTest(unittest.TestCase):
             errors = validate_repo.image_reference_errors("site/index.html", wrong, root, published)
             self.assertEqual(["site/index.html:1 -> assets/thread.png does not resolve to a file"], errors)
 
+    def _gallery_root(self, tmp: str, goldens: tuple[str, ...]) -> Path:
+        root = Path(tmp)
+        (root / "docs" / "design-system").mkdir(parents=True)
+        screenshots = root / "ui" / "src" / "androidHostTest" / "screenshots"
+        screenshots.mkdir(parents=True)
+        for name in goldens:
+            (screenshots / name).write_bytes(b"png")
+        return root
+
+    def test_design_gallery_that_shows_every_golden_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._gallery_root(tmp, ("root_dark.png", "root_light.png"))
+            text = (
+                "| Root | ![root dark](../../ui/src/androidHostTest/screenshots/root_dark.png) |\n"
+                '<img src="../../ui/src/androidHostTest/screenshots/root_light.png" alt="root light">\n'
+            )
+
+            self.assertEqual([], validate_repo.design_gallery_errors(text, root))
+
+    def test_design_gallery_names_a_golden_it_does_not_show(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._gallery_root(tmp, ("root_dark.png", "root_light.png", "zz_new.png"))
+            text = "![root dark](../../ui/src/androidHostTest/screenshots/root_dark.png)\n"
+            prose = "The light golden is root_light.png, named but not shown.\n"
+
+            self.assertEqual(
+                [
+                    "docs/design-system/gallery.md does not show ui/src/androidHostTest/screenshots/root_light.png",
+                    "docs/design-system/gallery.md does not show ui/src/androidHostTest/screenshots/zz_new.png",
+                ],
+                validate_repo.design_gallery_errors(text + prose, root),
+            )
+
+    def test_design_gallery_reports_a_broken_or_wrong_case_image(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._gallery_root(tmp, ("root_dark.png",))
+            text = (
+                "![root dark](../../ui/src/androidHostTest/screenshots/root_dark.png)\n"
+                "![renamed](../../ui/src/androidHostTest/screenshots/root_gone.png)\n"
+                "![case](../../ui/src/androidHostTest/screenshots/Root_Dark.png)\n"
+            )
+
+            self.assertEqual(
+                [
+                    "docs/design-system/gallery.md:2 -> ../../ui/src/androidHostTest/screenshots/root_gone.png "
+                    "does not resolve to a file",
+                    "docs/design-system/gallery.md:3 -> ../../ui/src/androidHostTest/screenshots/Root_Dark.png "
+                    "does not resolve to a file",
+                ],
+                validate_repo.design_gallery_errors(text, root),
+            )
+
+    def test_design_gallery_fails_when_the_goldens_are_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._gallery_root(tmp, ())
+
+            self.assertEqual(
+                ["ui/src/androidHostTest/screenshots has no PNG goldens"],
+                validate_repo.design_gallery_errors("", root),
+            )
+
+    def test_design_gallery_ignores_goldens_outside_the_redesign_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._gallery_root(tmp, ("root_dark.png",))
+            older = root / "ui-next" / "src" / "test" / "screenshots"
+            older.mkdir(parents=True)
+            (older / "old_feed.png").write_bytes(b"png")
+            text = "![root dark](../../ui/src/androidHostTest/screenshots/root_dark.png)\n"
+
+            self.assertEqual([], validate_repo.design_gallery_errors(text, root))
+
+    def test_repository_design_gallery_shows_every_golden(self) -> None:
+        validate_repo.check_design_gallery()
+        self.assertEqual([], validate_repo.failures)
+
     def test_repository_images_resolve(self) -> None:
         validate_repo.check_image_references()
         validate_repo.check_marketing_hashes()

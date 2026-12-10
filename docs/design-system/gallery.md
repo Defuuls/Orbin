@@ -11,6 +11,7 @@ For the tokens behind the look (color, type, shape, spacing and motion), see the
 - **Right to left.** `rtl` means the layout direction is right to left.
 - **Largest font.** `large` or `largest` means a 2× text scale.
 - **Recording.** Re-record with `./gradlew recordRoborazziAndroidHostTest` and check with `./gradlew verifyRoborazziAndroidHostTest` (see the [Developer Guide](../wiki/Developer-Guide.md)). A golden only changes when a reviewed UI change is recorded.
+- **Keeping this page complete.** `python3 scripts/validate_repo.py` fails when a golden in that folder is not shown here or an image here does not resolve, so a PR that records a new golden adds its row in the same change.
 
 The other screenshot folders on `main` (`ui-next/`, `feature/gallery/` and `core/reader/`) hold goldens of the older stacks that the redesign replaces, so they are not shown here.
 
