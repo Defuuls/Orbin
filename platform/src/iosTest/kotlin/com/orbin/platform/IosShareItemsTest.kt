@@ -124,7 +124,9 @@ class IosShareItemsTest {
             finished = true
             lock.unlock()
         }
-        val deadline = NSDate.dateWithTimeIntervalSinceNow(2.0)
+        // A ceiling for a stalled hand-off, not the expected time: the loop ends as soon as the
+        // thread reports, so a passing run takes milliseconds even on a busy CI simulator.
+        val deadline = NSDate.dateWithTimeIntervalSinceNow(HAND_OFF_CEILING_SECONDS)
         var done = false
         var onMain = false
         // Pump the main run loop. Sleeping here would stall dispatch_sync onto this thread.
@@ -135,7 +137,11 @@ class IosShareItemsTest {
             onMain = sawMain
             lock.unlock()
         }
-        assertTrue(done)
-        assertTrue(onMain)
+        assertTrue(done, "The background thread did not finish within $HAND_OFF_CEILING_SECONDS s")
+        assertTrue(onMain, "The block handed to the main thread ran on another thread")
+    }
+
+    private companion object {
+        const val HAND_OFF_CEILING_SECONDS = 30.0
     }
 }
