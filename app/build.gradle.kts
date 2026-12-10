@@ -149,6 +149,9 @@ dependencies {
     androidTestImplementation(libs.hilt.android.testing)
     androidTestImplementation(libs.androidx.datastore.preferences)
     androidTestImplementation(libs.room.runtime)
+    // Video characterization (CH) scenarios: a scripted HTTPS origin for the loopback server.
+    androidTestImplementation(libs.okhttp.mockwebserver)
+    androidTestImplementation(libs.okhttp.tls)
     kspAndroidTest(libs.hilt.compiler)
     implementation(libs.slf4j.nop)
     debugImplementation(libs.compose.ui.test.manifest)
