@@ -6,7 +6,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
+import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitViewController
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.lifecycle.SavedStateHandle
@@ -61,6 +64,18 @@ interface ExistingTabsHost {
  * existing reader keeps embedding a redesigned screen itself when its flag is on, as it does today.
  */
 internal val IOS_ROOT_FLAGS = TabFlags(feed = false, boards = false, library = false, settings = false)
+
+/**
+ * The existing reader is a whole native screen: VoiceOver and UI tests must reach its views (off by
+ * default for interop), and its touches go straight to UIKit, which scrolls it, without Compose
+ * holding them back first.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+internal val EXISTING_READER_INTEROP =
+    UIKitInteropProperties(
+        interactionMode = UIKitInteropInteractionMode.NonCooperative,
+        isNativeAccessibilityEnabled = true,
+    )
 
 /**
  * The iOS root behind [ComposeRootSwitch]: one Compose controller drawing the `:ui` tab bar over
@@ -120,7 +135,11 @@ class IosRoot(
         tab: RootTab,
         state: RootTabsState,
     ) {
-        UIKitViewController(factory = existing::makeController, modifier = Modifier.fillMaxSize())
+        UIKitViewController(
+            factory = existing::makeController,
+            modifier = Modifier.fillMaxSize(),
+            properties = EXISTING_READER_INTEROP,
+        )
         val loaded = state.visited.filter { it.screen(IOS_ROOT_FLAGS) == TabScreen.Existing }.map { it.name }
         val resets = state.resetCount(tab)
         LaunchedEffect(tab, loaded, resets) { existing.show(tab.name, loaded, resets) }
