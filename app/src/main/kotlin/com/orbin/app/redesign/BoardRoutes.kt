@@ -2,7 +2,6 @@ package com.orbin.app.redesign
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -30,6 +29,7 @@ import com.orbin.ui.catalog.CatalogContent
 import com.orbin.ui.media.CoilMediaRenderer
 import com.orbin.ui.media.LocalCoilImageLoader
 import com.orbin.ui.media.LocalMediaRenderer
+import com.orbin.ui.state.HandleRequests
 import com.orbin.ui.theme.OrbinTheme
 
 @Composable
@@ -44,13 +44,11 @@ fun BoardListRoute(
         }
     val state by model.state.collectAsStateWithLifecycle()
     val request = (state as? ScreenState.Content)?.data?.request
-    LaunchedEffect(request) {
-        when (request) {
-            is BoardsRequest.Open -> onOpenBoard(request.providerId.value, request.boardId.value, request.title)
-            is BoardsRequest.Browse -> request.url?.let(onBrowse)
-            null -> Unit
+    HandleRequests(request, consume = { model.onIntent(BoardsIntent.ConsumeRequest) }) { current ->
+        when (current) {
+            is BoardsRequest.Open -> onOpenBoard(current.providerId.value, current.boardId.value, current.title)
+            is BoardsRequest.Browse -> current.url?.let(onBrowse)
         }
-        if (request != null) model.onIntent(BoardsIntent.ConsumeRequest)
     }
     OrbinTheme { BoardsContent(state, model::onIntent) }
 }
@@ -89,14 +87,12 @@ fun CatalogRoute(
         }
     val state by model.state.collectAsStateWithLifecycle()
     val request = (state as? ScreenState.Content)?.data?.request
-    LaunchedEffect(request) {
-        when (request) {
-            is CatalogNavigation.OpenThread -> onOpenThread(providerId, boardId, request.threadId, request.title)
-            is CatalogNavigation.Browse -> request.url?.let(onBrowse)
+    HandleRequests(request, consume = { model.onIntent(CatalogIntent.ConsumeRequest) }) { current ->
+        when (current) {
+            is CatalogNavigation.OpenThread -> onOpenThread(providerId, boardId, current.threadId, current.title)
+            is CatalogNavigation.Browse -> current.url?.let(onBrowse)
             CatalogNavigation.Back -> onBack()
-            null -> Unit
         }
-        if (request != null) model.onIntent(CatalogIntent.ConsumeRequest)
     }
     val context = LocalContext.current
     val images = remember(context) { SingletonImageLoader.get(context) }

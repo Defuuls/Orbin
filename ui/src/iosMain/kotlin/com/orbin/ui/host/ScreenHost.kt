@@ -19,6 +19,7 @@ import com.orbin.ui.catalog.CloseOpenThreadWhenReleased
 import com.orbin.ui.media.CoilMediaRenderer
 import com.orbin.ui.media.LocalCoilImageLoader
 import com.orbin.ui.media.LocalMediaRenderer
+import com.orbin.ui.state.HandleRequests
 import com.orbin.ui.theme.OrbinTheme
 import platform.UIKit.UIViewController
 
@@ -30,13 +31,11 @@ fun boardsController(
     ComposeUIViewController {
         val state by model.state.collectAsState()
         val request = (state as? ScreenState.Content)?.data?.request
-        androidx.compose.runtime.LaunchedEffect(request) {
-            when (request) {
-                is BoardsRequest.Open -> onOpen(request.providerId.value, request.boardId.value, request.title)
-                is BoardsRequest.Browse -> request.url?.let(onBrowse)
-                null -> Unit
+        HandleRequests(request, consume = { model.onIntent(BoardsIntent.ConsumeRequest) }) { current ->
+            when (current) {
+                is BoardsRequest.Open -> onOpen(current.providerId.value, current.boardId.value, current.title)
+                is BoardsRequest.Browse -> current.url?.let(onBrowse)
             }
-            if (request != null) model.onIntent(BoardsIntent.ConsumeRequest)
         }
         OrbinTheme { BoardsContent(state, model::onIntent) }
     }
@@ -54,14 +53,12 @@ fun catalogController(
         CloseOpenThreadWhenReleased(model.detailThread)
         val state by model.state.collectAsState()
         val request = (state as? ScreenState.Content)?.data?.request
-        androidx.compose.runtime.LaunchedEffect(request) {
-            when (request) {
-                is CatalogNavigation.OpenThread -> onOpenThread(request.threadId, request.title)
-                is CatalogNavigation.Browse -> request.url?.let(onBrowse)
+        HandleRequests(request, consume = { model.onIntent(CatalogIntent.ConsumeRequest) }) { current ->
+            when (current) {
+                is CatalogNavigation.OpenThread -> onOpenThread(current.threadId, current.title)
+                is CatalogNavigation.Browse -> current.url?.let(onBrowse)
                 CatalogNavigation.Back -> onBack()
-                null -> Unit
             }
-            if (request != null) model.onIntent(CatalogIntent.ConsumeRequest)
         }
         OrbinTheme {
             CompositionLocalProvider(

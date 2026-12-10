@@ -13,8 +13,10 @@ this note only adds what changed since the plan was written and where other work
 - **Phase 1 is in progress.** `:presentation` (#1083) and `:ui` (#1084) are on `main`. The
   Android shell now gives the redesigned screens one `AppServices` with no Hilt in them.
   `:platform` has the share sheet and the clipboard, used by the old screens and the redesigned
-  thread on both platforms; saving joins it with the media viewer. The iOS Compose root is next;
-  the plan's Phase 1 section has the scope.
+  thread on both platforms; saving joins it with the media viewer. The iOS Compose root exists
+  behind `ComposeRootSwitch`, which is off, and hosts the old reader for every tab. It goes on after
+  the iPhone and iPad check and the cold-start measurement in the plan's Phase 1 section. Each
+  Phase 2 screen PR then moves its tab into the root (`IOS_ROOT_FLAGS`).
 
 ## Owed from Phase 0
 

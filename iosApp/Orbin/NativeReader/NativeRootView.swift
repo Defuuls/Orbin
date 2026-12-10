@@ -23,6 +23,20 @@ enum NativeTab: String, CaseIterable, Identifiable {
     }
 }
 
+/// Set when the Compose root (`IosRoot`) hosts this reader: the root's tab bar picks the tab, and
+/// the reader draws only that tab's content. `loaded` are the tabs kept alive while hidden, and a
+/// tab's `resets` count grows when it is reselected, taking it back to its top.
+final class HostedReaderTabs: ObservableObject {
+    @Published var tab: NativeTab = .posts
+    @Published var loaded: Set<NativeTab> = [.posts]
+    @Published var resets: [NativeTab: Int] = [:]
+    /// Tells the root about a tab the reader opens itself, such as Posts after a board is picked.
+    var onOpen: (NativeTab) -> Void = { _ in }
+
+    /// The tabs the root has, in its order. Search is a toolbar action there, not a tab.
+    static let rootTabs: [NativeTab] = [.posts, .boards, .library, .settings]
+}
+
 enum NativeLibrarySection: String, CaseIterable, Identifiable {
     case watched = "Watched"
     case saved = "Saved"
@@ -186,6 +200,16 @@ private struct SharedFeedPane: UIViewControllerRepresentable {
 }
 
 struct NativeRootView: View {
+    /// Nil when this reader is the root, as it is today.
+    private let hosted: HostedReaderTabs?
+    @ObservedObject private var hostedTabs: HostedReaderTabs
+    @State private var showHostedSearch: Bool = false
+
+    init(hosted: HostedReaderTabs? = nil) {
+        self.hosted = hosted
+        _hostedTabs = ObservedObject(wrappedValue: hosted ?? HostedReaderTabs())
+    }
+
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedThreadId: String?
@@ -289,9 +313,14 @@ struct NativeRootView: View {
         case .mostMedia:
             cachedVisiblePosts = base.sorted { $0.fileCount > $1.fileCount }
         }
-        if selectedTab == .search {
+        if searchShown {
             recomputeSearchMatches()
         }
+    }
+
+    /// Search is a tab of its own when this reader is the root, and a sheet when it is hosted.
+    private var searchShown: Bool {
+        selectedTab == .search || showHostedSearch
     }
 
     private func recomputeSearchMatches() {
@@ -325,7 +354,9 @@ struct NativeRootView: View {
 
     var body: some View {
         Group {
-            if horizontalSizeClass == .regular {
+            if hosted != nil {
+                hostedLayout
+            } else if horizontalSizeClass == .regular {
                 ipadLayout
             } else {
                 phoneLayout
@@ -393,8 +424,24 @@ struct NativeRootView: View {
         .onChange(of: sortOrder) { _ in recomputeVisiblePosts() }
         .onChange(of: feedPosts) { _ in recomputeVisiblePosts() }
         .onChange(of: searchQuery) { _ in
-            if selectedTab == .search {
+            if searchShown {
                 recomputeSearchMatches()
+            }
+        }
+        .onChange(of: showHostedSearch) { shown in
+            if shown {
+                recomputeSearchMatches()
+            }
+        }
+        .onReceive(hostedTabs.$tab) { tab in
+            if hosted != nil, selectedTab != tab {
+                selectedTab = tab
+            }
+        }
+        .onChange(of: selectedTab) { tab in
+            // A tab this reader opened itself; the root's own choices already match.
+            if let hosted, tab != hosted.tab {
+                hosted.onOpen(tab)
             }
         }
         .onChange(of: selectedTab) { tab in
@@ -477,50 +524,127 @@ struct NativeRootView: View {
             .navigationTitle("Orbin")
             .listStyle(.sidebar)
         } content: {
-            switch selectedTab {
-            case .posts:
-                postsFeedView(selectedThreadId: $selectedThreadId)
-            case .boards:
-                boardsView
-            case .library:
-                libraryView(selectedThreadId: $selectedThreadId)
-            case .search:
-                searchView(selectedThreadId: $selectedThreadId)
-            case .settings:
-                settingsView
-            }
+            tabContent(selectedTab, selectedThreadId: $selectedThreadId)
         } detail: {
-            if selectedTab == .posts, let opened = sharedThread {
-                NativeThreadView(
-                    providerId: opened.provider,
-                    boardCode: opened.board,
-                    threadId: opened.thread,
-                    threadTitle: opened.title,
-                    webUrl: "",
-                    commentTheme: commentTheme
-                )
-                .id(opened.id)
-            } else if let selectedPost = feedPosts.first(where: { $0.id == selectedThreadId })
-                ?? libraryPosts.first(where: { $0.id == selectedThreadId }) {
-                NativeThreadView(
-                    providerId: selectedPost.providerId,
-                    boardCode: selectedPost.boardCode,
-                    threadId: selectedPost.threadId,
-                    threadTitle: selectedPost.title,
-                    webUrl: selectedPost.webUrl,
-                    commentTheme: commentTheme
-                )
-                .id(selectedPost.id)
-            } else {
-                VStack(spacing: 12) {
-                    Image(systemName: "bubble.left.and.bubble.right")
-                        .font(.system(size: 48))
-                        .foregroundStyle(.secondary)
-                    Text("Select a thread to view discussion")
-                        .font(.title3.weight(.medium))
-                        .foregroundStyle(.secondary)
-                }
+            threadDetail
+        }
+    }
+
+    /// The opened thread beside the list on iPad, or a prompt to pick one.
+    @ViewBuilder
+    private var threadDetail: some View {
+        if selectedTab == .posts, let opened = sharedThread {
+            NativeThreadView(
+                providerId: opened.provider,
+                boardCode: opened.board,
+                threadId: opened.thread,
+                threadTitle: opened.title,
+                webUrl: "",
+                commentTheme: commentTheme
+            )
+            .id(opened.id)
+        } else if let selectedPost = feedPosts.first(where: { $0.id == selectedThreadId })
+            ?? libraryPosts.first(where: { $0.id == selectedThreadId }) {
+            NativeThreadView(
+                providerId: selectedPost.providerId,
+                boardCode: selectedPost.boardCode,
+                threadId: selectedPost.threadId,
+                threadTitle: selectedPost.title,
+                webUrl: selectedPost.webUrl,
+                commentTheme: commentTheme
+            )
+            .id(selectedPost.id)
+        } else {
+            VStack(spacing: 12) {
+                Image(systemName: "bubble.left.and.bubble.right")
+                    .font(.system(size: 48))
+                    .foregroundStyle(.secondary)
+                Text("Select a thread to view discussion")
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(.secondary)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func tabContent(_ tab: NativeTab, selectedThreadId: Binding<String?>?) -> some View {
+        switch tab {
+        case .posts:
+            postsFeedView(selectedThreadId: selectedThreadId)
+        case .boards:
+            boardsView
+        case .library:
+            libraryView(selectedThreadId: selectedThreadId)
+        case .search:
+            searchView(selectedThreadId: selectedThreadId)
+        case .settings:
+            settingsView
+        }
+    }
+
+    /// Inside the Compose root: the root's tab bar replaces this reader's tab bar and iPad sidebar.
+    /// iPad keeps the opened thread beside the list.
+    @ViewBuilder
+    private var hostedLayout: some View {
+        if horizontalSizeClass == .regular {
+            NavigationSplitView {
+                hostedTabStack(selectedThreadId: $selectedThreadId, ownStacks: false)
+            } detail: {
+                threadDetail
+            }
+        } else {
+            hostedTabStack(selectedThreadId: nil, ownStacks: true)
+        }
+    }
+
+    /// Each loaded tab, kept while hidden so it keeps its place; a reset rebuilds it at its top.
+    /// Tabs the root has not opened yet are not built.
+    private func hostedTabStack(selectedThreadId: Binding<String?>?, ownStacks: Bool) -> some View {
+        ZStack {
+            ForEach(HostedReaderTabs.rootTabs.filter { hostedTabs.loaded.contains($0) }) { tab in
+                let shown = tab == hostedTabs.tab
+                Group {
+                    if ownStacks {
+                        NavigationStack { hostedTabContent(tab, selectedThreadId: selectedThreadId) }
+                    } else {
+                        hostedTabContent(tab, selectedThreadId: selectedThreadId)
+                    }
+                }
+                .id(hostedTabs.resets[tab, default: 0])
+                .opacity(shown ? 1 : 0)
+                .allowsHitTesting(shown)
+                .accessibilityHidden(!shown)
+            }
+        }
+        .sheet(isPresented: $showHostedSearch) {
+            NavigationStack {
+                searchView(selectedThreadId: nil)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showHostedSearch = false }
+                        }
+                    }
+            }
+        }
+    }
+
+    /// Posts carries the search action the root's design puts in the top bar.
+    @ViewBuilder
+    private func hostedTabContent(_ tab: NativeTab, selectedThreadId: Binding<String?>?) -> some View {
+        if tab == .posts {
+            tabContent(tab, selectedThreadId: selectedThreadId)
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            showHostedSearch = true
+                        } label: {
+                            Label(NativeTab.search.title, systemImage: NativeTab.search.icon)
+                        }
+                        .accessibilityIdentifier("hosted-reader-search")
+                    }
+                }
+        } else {
+            tabContent(tab, selectedThreadId: selectedThreadId)
         }
     }
 

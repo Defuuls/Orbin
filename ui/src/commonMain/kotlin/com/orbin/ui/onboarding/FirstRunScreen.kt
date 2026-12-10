@@ -20,10 +20,10 @@ import com.orbin.presentation.firstrun.FirstRun
 import com.orbin.presentation.firstrun.FirstRunIntent
 import com.orbin.presentation.firstrun.FirstRunStep
 import com.orbin.presentation.firstrun.FirstRunViewModel
+import com.orbin.presentation.nav.RootTab
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.chrome.OrbinBottomNav
 import com.orbin.ui.chrome.OrbinIcons
-import com.orbin.ui.chrome.OrbinTab
 import com.orbin.ui.chrome.OrbinTopBar
 import com.orbin.ui.chrome.backAction
 import com.orbin.ui.resources.Res
@@ -101,11 +101,11 @@ fun FirstRunScreen(
                 }
             }
             OrbinBottomNav(
-                selected = OrbinTab.Home,
+                selected = RootTab.Home,
                 onSelect = { tab ->
                     when {
-                        tab == OrbinTab.Home && !onHome -> onIntent(FirstRunIntent.CloseBoards)
-                        tab != OrbinTab.Home -> onIntent(FirstRunIntent.Browse)
+                        tab == RootTab.Home && !onHome -> onIntent(FirstRunIntent.CloseBoards)
+                        tab != RootTab.Home -> onIntent(FirstRunIntent.Browse)
                     }
                 },
                 insets = insets,

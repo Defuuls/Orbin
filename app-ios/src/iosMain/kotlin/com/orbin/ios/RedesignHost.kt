@@ -1,7 +1,6 @@
 package com.orbin.ios
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.SavedStateHandle
@@ -25,6 +24,7 @@ import com.orbin.presentation.thread.ThreadIntent
 import com.orbin.ui.catalog.LocalCatalogDetailClose
 import com.orbin.ui.host.boardsController
 import com.orbin.ui.host.catalogController
+import com.orbin.ui.state.HandleRequests
 import com.orbin.ui.thread.ThreadWithArchive
 import platform.UIKit.UIViewController
 
@@ -99,10 +99,8 @@ private fun IosCatalogThread(
     val state by model.state.collectAsState()
     val effect = (state as? ScreenState.Content)?.data?.effect
     val close = LocalCatalogDetailClose.current
-    LaunchedEffect(effect) {
-        val current = effect ?: return@LaunchedEffect
+    HandleRequests(effect, consume = { model.onIntent(ThreadIntent.ConsumeEffect) }) { current ->
         deliver(current, onOpenViewer = { request -> onOpenViewer(threadId, request) }, onClose = close)
-        model.onIntent(ThreadIntent.ConsumeEffect)
     }
     ThreadWithArchive(model, onClose = close)
 }

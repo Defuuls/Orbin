@@ -38,6 +38,7 @@ import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import com.orbin.presentation.nav.RootTab
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
 import com.orbin.ui.tokens.OrbinMetrics
@@ -230,7 +231,7 @@ class ChromeTest {
 
     @Test
     fun navIs56AndATapAnywhereSelectsTheCell() {
-        var selected = OrbinTab.Home
+        var selected = RootTab.Home
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {
                 OrbinBottomNav(
@@ -257,17 +258,17 @@ class ChromeTest {
         assertTrue(home.count(TEXT) > 0, "active label should be color.text")
         composeRule.onNodeWithText("Boards").performClick()
         composeRule.waitForIdle()
-        assertEquals(OrbinTab.Boards, selected)
+        assertEquals(RootTab.Boards, selected)
     }
 
     @Test
     fun navLabelsStayOnOneLineAtTheLargestFont() {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark, textScale = LARGEST) {
-                OrbinBottomNav(selected = OrbinTab.Home, onSelect = {}, insets = WindowInsets(0.dp))
+                OrbinBottomNav(selected = RootTab.Home, onSelect = {}, insets = WindowInsets(0.dp))
             }
         }
-        OrbinTab.entries.forEach { tab ->
+        RootTab.entries.forEach { tab ->
             val bounds =
                 composeRule
                     .onNodeWithTag(ChromeTags.navLabel(tab.name), useUnmergedTree = true)
@@ -415,15 +416,15 @@ class ChromeTest {
     fun navLabelsStayOneLineAt2xOnA360dpScreen() {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark, textScale = LARGEST) {
-                OrbinBottomNav(selected = OrbinTab.Settings, onSelect = {}, insets = WindowInsets(0.dp))
+                OrbinBottomNav(selected = RootTab.Settings, onSelect = {}, insets = WindowInsets(0.dp))
             }
         }
         val bar = composeRule.onNodeWithTag(ChromeTags.BOTTOM_NAV).getUnclippedBoundsInRoot()
         assertEquals(NARROW_SCREEN, (bar.right - bar.left).value, 0.5f)
-        OrbinTab.entries.forEach { tab ->
+        RootTab.entries.forEach { tab ->
             val layout = textLayout(ChromeTags.navLabel(tab.name))
             assertEquals(1, layout.lineCount, tab.name)
-            if (tab == OrbinTab.Settings) {
+            if (tab == RootTab.Settings) {
                 assertFalse(layout.isLineEllipsized(0), "Settings did not fit")
                 assertEquals(layout.layoutInput.text.length, layout.getLineEnd(0, true))
             }

@@ -12,6 +12,8 @@ import XCTest
 final class StartupSmokeTests: XCTestCase {
     private static let bundledDirectoryArgument = "-OrbinUITestBundledDirectory"
     private static let bundledDirectoryEnvironment = "ORBIN_UI_TEST_BUNDLED_DIRECTORY"
+    /// Mirrors `ComposeRootSwitch.ARGUMENT` in app-ios.
+    private static let composeRootArgument = "-OrbinComposeRoot"
     private static let liveDirectoryUnavailable =
         "Skipped: the real board directory did not load, so the live first-run check could not run. " +
         "This test depends on the network; testReaderScreensWithBundledBoardDirectory covers the app offline."
@@ -84,6 +86,39 @@ final class StartupSmokeTests: XCTestCase {
         captureMainScreens(named: "largest-text")
     }
 
+    /// With `-OrbinComposeRoot` (read only by debug builds), the Compose root draws its four-tab
+    /// bar and hosts the existing reader: Home shows the old Posts screen without its own tab bar,
+    /// with Search moved to a toolbar button. Setup is finished on the native root first, so this
+    /// checks the root, not onboarding. Named to run after the tests that need a fresh install.
+    func testSwitchedOnComposeRootHostsTheExistingReader() {
+        usesBundledDirectory = true
+        launchWithBundledDirectory(textSize: .large)
+        completeSetupWithBundledDirectoryIfNeeded()
+
+        launchWithBundledDirectory(textSize: .large, extraArguments: [Self.composeRootArgument, "YES"])
+        let hostedSearch = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@", "hosted-reader-search")
+        ).firstMatch
+        dismissReleaseNotesIfPresent()
+        waitUntilExists([hostedSearch], description: "Home shows the existing Posts screen inside the Compose root")
+        for tab in ["Home", "Boards", "Library", "Settings"] {
+            waitUntilExists([rootTab(tab)], description: "The Compose root's \(tab) tab")
+        }
+        XCTAssertFalse(app.tabBars.buttons["Posts"].exists, "The hosted reader draws no tab bar of its own")
+        attachScreenshot(named: "ios-compose-root-home")
+
+        rootTab("Library").tap()
+        let leftHome = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in !hostedSearch.isHittable },
+            object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [leftHome], timeout: 15), .completed, "Library replaces Home")
+        attachScreenshot(named: "ios-compose-root-library")
+
+        rootTab("Home").tap()
+        waitUntilHittable([hostedSearch], description: "Going back to Home reuses its loaded screen")
+    }
+
     func testLaunchPerformance() {
         let options = XCTMeasureOptions()
         options.iterationCount = 3
@@ -146,13 +181,13 @@ final class StartupSmokeTests: XCTestCase {
         app = nil
     }
 
-    private func launchWithBundledDirectory(textSize: UIContentSizeCategory) {
+    private func launchWithBundledDirectory(textSize: UIContentSizeCategory, extraArguments: [String] = []) {
         app.terminate()
         // The flag carries a value so UIKit's "-key value" argument pairs stay aligned.
         app.launchArguments = [
             "-UIPreferredContentSizeCategoryName", textSize.rawValue,
             Self.bundledDirectoryArgument, "YES",
-        ]
+        ] + extraArguments
         app.launchEnvironment[Self.bundledDirectoryEnvironment] = "1"
         app.launch()
     }
@@ -359,6 +394,13 @@ final class StartupSmokeTests: XCTestCase {
         hierarchy.lifetime = .keepAlways
         add(hierarchy)
         return XCTSkip(Self.liveDirectoryUnavailable + " " + detail)
+    }
+
+    /// A Compose root tab, by its `ChromeTags.navItem` tag.
+    private func rootTab(_ name: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@", "orbin-nav-item-\(name)")
+        ).firstMatch
     }
 
     private func labeled(_ label: String) -> XCUIElement {

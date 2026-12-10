@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.orbin.presentation.nav.RootTab
 import com.orbin.ui.state.StateIcon
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.OrbinTheme
@@ -149,7 +150,7 @@ private fun ChromeSample() {
                 Glyph(glyph, name, OrbinMetrics.ICON.dp)
             }
         }
-        OrbinBottomNav(selected = OrbinTab.Home, onSelect = {}, insets = WindowInsets(0.dp))
+        OrbinBottomNav(selected = RootTab.Home, onSelect = {}, insets = WindowInsets(0.dp))
     }
 }
 

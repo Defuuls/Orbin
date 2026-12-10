@@ -30,6 +30,28 @@ import kotlin.test.assertTrue
 
 class NavigatorStackTest {
     @Test
+    fun popToRootClearsEveryPoppedEntryAndKeepsTheFeed() =
+        runOnMain {
+            val nav = navigator()
+            assertFalse(nav.popToRoot())
+            val root = nav.backStack.value.single()
+            val rootModel = root.viewModel<ClearedViewModel>(viewModelFactory { ClearedViewModel() })
+            val board = nav.push(Destination.Board(ProviderId("fourchan"), BoardId("g")))
+            val thread = nav.push(Destination.Thread(threadKey()))
+            val boardModel = board.viewModel<ClearedViewModel>(viewModelFactory { ClearedViewModel() })
+            val threadModel = thread.viewModel<ClearedViewModel>(viewModelFactory { ClearedViewModel() })
+
+            assertTrue(nav.popToRoot())
+
+            assertEquals(listOf(Destination.Feed), nav.destinations())
+            assertSame(root, nav.backStack.value.single())
+            assertTrue(boardModel.cleared)
+            assertTrue(threadModel.cleared)
+            assertFalse(rootModel.cleared)
+            assertFalse(nav.isBackEnabled)
+        }
+
+    @Test
     fun pushThenPopAndBackPastTheRoot() =
         runOnMain {
             val nav = navigator()

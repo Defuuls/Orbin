@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.orbin.presentation.nav.RootTab
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.ui_nav_boards
 import com.orbin.ui.resources.ui_nav_home
@@ -40,14 +41,6 @@ import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
 import org.jetbrains.compose.resources.stringResource
 
-/** The four destinations. Search is a top-bar action, not a tab. */
-enum class OrbinTab {
-    Home,
-    Boards,
-    Library,
-    Settings,
-}
-
 /**
  * 56 dp of content on color.ground, then the bottom inset. A hairline sits on the top edge.
  * Inside the 56, each item centres a 28 dp pill, a 2 dp gap and a 14 dp label. The active pill
@@ -56,8 +49,8 @@ enum class OrbinTab {
  */
 @Composable
 fun OrbinBottomNav(
-    selected: OrbinTab,
-    onSelect: (OrbinTab) -> Unit,
+    selected: RootTab,
+    onSelect: (RootTab) -> Unit,
     modifier: Modifier = Modifier,
     insets: WindowInsets = WindowInsets.navigationBars,
 ) {
@@ -72,7 +65,7 @@ fun OrbinBottomNav(
                     .background(scheme.hairline),
             )
             Row(Modifier.fillMaxWidth().selectableGroup()) {
-                OrbinTab.entries.forEach { tab ->
+                RootTab.entries.forEach { tab ->
                     NavItem(
                         tab = tab,
                         label = tab.label(),
@@ -89,7 +82,7 @@ fun OrbinBottomNav(
 
 @Composable
 private fun NavItem(
-    tab: OrbinTab,
+    tab: RootTab,
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -145,18 +138,18 @@ private fun NavItem(
 }
 
 @Composable
-private fun OrbinTab.label(): String =
+private fun RootTab.label(): String =
     when (this) {
-        OrbinTab.Home -> stringResource(Res.string.ui_nav_home)
-        OrbinTab.Boards -> stringResource(Res.string.ui_nav_boards)
-        OrbinTab.Library -> stringResource(Res.string.ui_nav_library)
-        OrbinTab.Settings -> stringResource(Res.string.ui_nav_settings)
+        RootTab.Home -> stringResource(Res.string.ui_nav_home)
+        RootTab.Boards -> stringResource(Res.string.ui_nav_boards)
+        RootTab.Library -> stringResource(Res.string.ui_nav_library)
+        RootTab.Settings -> stringResource(Res.string.ui_nav_settings)
     }
 
-private fun OrbinTab.icon(): ImageVector =
+private fun RootTab.icon(): ImageVector =
     when (this) {
-        OrbinTab.Home -> OrbinIcons.Home
-        OrbinTab.Boards -> OrbinIcons.Boards
-        OrbinTab.Library -> OrbinIcons.Library
-        OrbinTab.Settings -> OrbinIcons.Settings
+        RootTab.Home -> OrbinIcons.Home
+        RootTab.Boards -> OrbinIcons.Boards
+        RootTab.Library -> OrbinIcons.Library
+        RootTab.Settings -> OrbinIcons.Settings
     }

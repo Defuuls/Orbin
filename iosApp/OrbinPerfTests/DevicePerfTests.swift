@@ -17,6 +17,18 @@ final class DevicePerfTests: XCTestCase {
         }
     }
 
+    /// The same launch with the Compose root behind its switch (`-OrbinComposeRoot`, honoured by
+    /// device-perf builds). Its shell must not launch slower than the native root's.
+    func testColdStartComposeRoot() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-OrbinComposeRoot", "YES"]
+        let options = XCTMeasureOptions()
+        options.iterationCount = 10
+        measure(metrics: [XCTApplicationLaunchMetric()], options: options) {
+            app.launch()
+        }
+    }
+
     func testFeedFrames() throws {
         try collect(journey: "feed", measured: 5, name: "m2b")
     }

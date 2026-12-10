@@ -15,6 +15,7 @@ import com.orbin.presentation.thread.ThreadIntent
 import com.orbin.presentation.thread.ThreadViewModel
 import com.orbin.ui.keyboard.LocalShortcutSlot
 import com.orbin.ui.keyboard.withShortcutCommands
+import com.orbin.ui.state.HandleRequests
 import com.orbin.ui.theme.OrbinTheme
 import kotlinx.coroutines.flow.StateFlow
 import platform.UIKit.UIViewController
@@ -41,12 +42,7 @@ private fun ThreadHost(
 ) {
     val state = viewModel.state.collectState()
     val effect = (state as? ScreenState.Content)?.data?.effect
-    LaunchedEffect(effect) {
-        if (effect != null) {
-            onEffect(effect)
-            viewModel.onIntent(ThreadIntent.ConsumeEffect)
-        }
-    }
+    HandleRequests(effect, consume = { viewModel.onIntent(ThreadIntent.ConsumeEffect) }, handle = onEffect)
     OrbinTheme {
         ThreadWithArchive(viewModel, onClose = { onEffect(ThreadEffect.Close) })
     }
