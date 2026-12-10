@@ -23,10 +23,20 @@ class AndroidShareSheet(
     override fun shareText(
         text: String,
         url: String?,
-    ): Boolean = context.openChooser(textSendIntent(text, url))
+    ): Boolean {
+        if (text.isBlank() && normalizedShareLink(url) == null) return false
+        return context.openChooser(textSendIntent(text, url))
+    }
 
     override fun shareFile(file: SharedFile): Boolean {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(file.path))
+        val uri =
+            try {
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(file.path))
+            } catch (
+                @Suppress("SwallowedException") _: IllegalArgumentException,
+            ) {
+                return false
+            }
         return context.openChooser(fileSendIntent(uri, file.mimeType, file.label))
     }
 }
@@ -46,24 +56,27 @@ class AndroidClipboard(
 /** The send intent for a staged file: the receiving app gets read access to that one file only. */
 internal fun fileSendIntent(
     uri: Uri,
-    mimeType: String,
+    mimeType: String?,
     label: String,
 ): Intent =
     Intent(Intent.ACTION_SEND).apply {
-        type = mimeType
+        type = mimeType?.takeIf { it.isNotBlank() } ?: "*/*"
         putExtra(Intent.EXTRA_STREAM, uri)
         clipData = ClipData.newRawUri(label, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
-/** The send intent for text, with the link on its own line after it, as plain text. Blank parts are left out. */
+/**
+ * The send intent for text, with the link on its own line after it, as plain text.
+ * Blank text is left out. The link is trimmed, and only an http or https link with a host is kept.
+ */
 internal fun textSendIntent(
     text: String,
     url: String?,
 ): Intent =
     Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        val parts = listOf(text, url.orEmpty()).filter { it.isNotBlank() }
+        val parts = listOfNotNull(text.takeIf { it.isNotBlank() }, normalizedShareLink(url))
         putExtra(Intent.EXTRA_TEXT, parts.joinToString("\n"))
     }
 

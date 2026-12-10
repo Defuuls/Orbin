@@ -309,8 +309,14 @@ fun NextFeedScreen(
                     onShareImage = { id, image ->
                         byId[id]?.let { entry ->
                             shareScope.launch {
-                                runCatching { sharePostImage(context, image.asAndroidBitmap(), entry.title) }
-                                    .onFailure { if (it is CancellationException) throw it }
+                                runCatching {
+                                    sharePostImage(
+                                        context,
+                                        image.asAndroidBitmap(),
+                                        entry.title,
+                                        entry.attachment?.sourceUrl.orEmpty(),
+                                    )
+                                }.onFailure { if (it is CancellationException) throw it }
                             }
                         }
                     },

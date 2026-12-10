@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.lifecycleScope
 import com.orbin.app.navigation.Route
 import com.orbin.app.redesign.AppServices
+import com.orbin.app.redesign.AppServicesSource
 import com.orbin.app.redesign.LocalAppServices
 import com.orbin.app.routing.IntentRoute
 import com.orbin.app.routing.parseRoute
@@ -60,8 +61,15 @@ class MainActivity : FragmentActivity() {
     @Inject
     lateinit var appLockController: AppLockController
 
+    /**
+     * Built on first read. Constructing [AppServices] creates the video client, the DNS monitor,
+     * the updater, backup and downloads; the redesigned routes are off, so a cold start must not
+     * do that work until one of them asks.
+     */
     @Inject
-    lateinit var appServices: AppServices
+    lateinit var appServices: dagger.Lazy<AppServices>
+
+    private val resolveAppServices = AppServicesSource { appServices.get() }
 
     @Inject
     lateinit var diagnosticsRepository: DiagnosticsRepository
@@ -321,7 +329,7 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        CompositionLocalProvider(LocalAppServices provides appServices) {
+        CompositionLocalProvider(LocalAppServices provides resolveAppServices) {
             AppContent(
                 settings = settings,
                 ready = ready,

@@ -170,7 +170,11 @@ internal object AppGraph {
         val url = NSURL.fileURLWithPath(threadsDir, isDirectory = true)
         manager.createDirectoryAtURL(url, withIntermediateDirectories = true, attributes = protection, error = null)
         url.setResourceValue(true, forKey = platform.Foundation.NSURLIsExcludedFromBackupKey, error = null)
-        ThreadPages(shared.threadArchive, threadsDir)
+        ThreadPages(
+            shared.threadArchive,
+            threadsDir,
+            threadUrl = { thread -> threadRepository.threadWebUrl(thread.key) },
+        )
     }
     val downloadDao = database.downloadDao()
     val boards = shared.boards

@@ -4,6 +4,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSDate
+import platform.Foundation.NSThread
 import platform.Foundation.NSURL
 import platform.Foundation.dateWithTimeIntervalSinceNow
 import platform.UIKit.UIActivityViewController
@@ -17,13 +18,19 @@ import platform.UIKit.UIWindow
 import platform.UIKit.UIWindowLevelNormal
 import platform.UIKit.UIWindowScene
 import platform.UIKit.popoverPresentationController
+import platform.darwin.dispatch_get_main_queue
+import platform.darwin.dispatch_sync
 
 /** iOS's share sheet, presented from whatever is on top of the reader's window. */
 class IosShareSheet : ShareSheet {
     override fun shareText(
         text: String,
         url: String?,
-    ): Boolean = presentActivitySheet(textShareItems(text, url))
+    ): Boolean {
+        val items = textShareItems(text, url)
+        if (items.isEmpty()) return false
+        return presentActivitySheet(items)
+    }
 
     override fun shareFile(file: SharedFile): Boolean = presentActivitySheet(fileShareItems(file.path))
 }
@@ -45,13 +52,28 @@ class IosClipboard : Clipboard {
 fun presentActivitySheet(
     items: List<Any>,
     onFinished: (() -> Unit)? = null,
-): Boolean {
-    val presenter = topViewController() ?: return false
-    val sheet = UIActivityViewController(activityItems = items, applicationActivities = null)
-    if (onFinished != null) sheet.completionWithItemsHandler = { _, _, _, _ -> onFinished() }
-    sheet.anchorToMiddleOf(presenter)
-    presenter.presentViewController(sheet, animated = true, completion = null)
-    return true
+): Boolean =
+    onMainThread {
+        val presenter = topViewController() ?: return@onMainThread false
+        val sheet = UIActivityViewController(activityItems = items, applicationActivities = null)
+        if (onFinished != null) sheet.completionWithItemsHandler = { _, _, _, _ -> onFinished() }
+        sheet.anchorToMiddleOf(presenter)
+        presenter.presentViewController(sheet, animated = true, completion = null)
+        true
+    }
+
+/**
+ * UIKit presents the sheet on the main queue. A caller that is already there runs [block] directly;
+ * any other caller waits for the main queue and gets [block]'s result.
+ */
+@OptIn(ExperimentalForeignApi::class)
+internal fun onMainThread(block: () -> Boolean): Boolean {
+    if (NSThread.isMainThread) return block()
+    var result = false
+    dispatch_sync(dispatch_get_main_queue()) {
+        result = block()
+    }
+    return result
 }
 
 /**
@@ -83,11 +105,15 @@ fun topViewController(): UIViewController? {
 /** What the share sheet is handed for a file: its file URL. */
 internal fun fileShareItems(path: String): List<Any> = listOf(NSURL.fileURLWithPath(path))
 
-/** The text first, then the link when there is one and it parses. A blank link is left out. */
+/** The text first, then the trimmed http or https link. Blank text and any other link are left out. */
 internal fun textShareItems(
     text: String,
     url: String?,
-): List<Any> = listOfNotNull(text, url?.takeIf { it.isNotBlank() }?.let { NSURL.URLWithString(it) })
+): List<Any> =
+    listOfNotNull(
+        text.takeIf { it.isNotBlank() },
+        normalizedShareLink(url)?.let { link -> NSURL.URLWithString(link) ?: link },
+    )
 
 internal fun clipboardItems(text: String): List<Map<Any?, Any>> = listOf(mapOf("public.utf8-plain-text" to text))
 

@@ -1,6 +1,8 @@
 package com.orbin.media.share
 
 import com.google.common.truth.Truth.assertThat
+import com.orbin.platform.ShareSheet
+import com.orbin.platform.SharedFile
 import org.junit.Test
 
 class MediaFileShareTest {
@@ -25,10 +27,44 @@ class MediaFileShareTest {
     }
 
     @Test
+    fun `a file the sheet rejects falls back to the link`() {
+        val sheet = RecordingSheet(acceptsFile = false)
+        val shared =
+            sheet.shareFileOrLink(
+                SharedFile("/outside/note.png", "image/png", "note.png"),
+                "https://example.test/a.png",
+            )
+
+        assertThat(shared).isFalse()
+        assertThat(sheet.files).isEqualTo(1)
+        assertThat(sheet.links).containsExactly("https://example.test/a.png")
+    }
+
+    @Test
     fun `mime types follow the shared file's extension`() {
         assertThat(shareMimeType("a.webm")).isEqualTo("video/webm")
         assertThat(shareMimeType("a.GIF")).isEqualTo("image/gif")
         assertThat(shareMimeType("a.mp4")).isEqualTo("video/mp4")
         assertThat(shareMimeType("a")).isEqualTo("*/*")
+    }
+}
+
+private class RecordingSheet(
+    private val acceptsFile: Boolean,
+) : ShareSheet {
+    val links = mutableListOf<String>()
+    var files = 0
+
+    override fun shareText(
+        text: String,
+        url: String?,
+    ): Boolean {
+        links += text
+        return text.isNotBlank()
+    }
+
+    override fun shareFile(file: SharedFile): Boolean {
+        files += 1
+        return acceptsFile
     }
 }
