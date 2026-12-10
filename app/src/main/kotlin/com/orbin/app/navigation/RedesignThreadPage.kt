@@ -71,7 +71,7 @@ internal fun CatalogOpenedThread(
     store: OpenThreadStore,
 ) {
     val close = LocalCatalogDetailClose.current
-    val services = LocalAppServices.current
+    val services = LocalAppServices.current.get()
     val bindings = remember(services) { services.threadHostBindings() }
     val key = ThreadKey(ProviderId(provider), BoardId(board), ThreadId(thread))
     val model =
@@ -105,7 +105,7 @@ private fun RedesignThreadPage(
     onBack: () -> Unit,
     onOpenMedia: (Int) -> Unit,
 ) {
-    val services = LocalAppServices.current
+    val services = LocalAppServices.current.get()
     val bindings = remember(services) { services.threadHostBindings() }
     val key = ThreadKey(ProviderId(provider), BoardId(board), ThreadId(thread))
     val model =

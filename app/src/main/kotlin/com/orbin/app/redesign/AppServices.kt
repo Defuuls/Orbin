@@ -25,10 +25,11 @@ import com.orbin.presentation.thread.ThreadReaderPorts
 
 /**
  * Everything the redesigned Android screens read: the shared graph, plus the few services that
- * exist only on Android. It is built once, by the app's dependency module, and provided once at
- * the activity root through [LocalAppServices]. The screens read it there and never look anything
- * up themselves, so the new stack needs no injection framework; Phase 4 replaces only the module
- * that builds this object.
+ * exist only on Android. The app's dependency module builds it, and `MainActivity` holds that
+ * binding lazily: the video client, DNS monitor, updater, backup and downloads are created the
+ * first time a flagged route calls [LocalAppServices], not when the activity is created. The
+ * screens read it there and never look anything up themselves, so the new stack needs no injection
+ * framework; Phase 4 replaces only the module that builds this object.
  *
  * Every builder below reads the one [graph], so a screen and the old stack share the same stores.
  */
@@ -130,13 +131,22 @@ class AndroidServices(
 )
 
 /**
- * The one [AppServices], provided by `MainActivity`. Static because it never changes: reading it
- * costs no recomposition tracking. Read it once at the top of a route and pass what the screen
- * needs down as parameters.
+ * Supplies [AppServices] on first use. `MainActivity` provides one that calls through to its lazy
+ * binding, so reading the local does not build the services. A flagged route calls [get].
  */
-val LocalAppServices = staticCompositionLocalOf<AppServices> { missingAppServices() }
+fun interface AppServicesSource {
+    fun get(): AppServices
+}
 
-/** What reading [LocalAppServices] without a provider does: fail with the reason, never build a graph. */
+/**
+ * The one [AppServices], provided by `MainActivity`. Static because the supplier never changes:
+ * reading it costs no recomposition tracking. Call [AppServicesSource.get] inside a flagged route
+ * and pass what the screen needs down as parameters. With no provider, [get] fails with
+ * [MISSING_APP_SERVICES] and never builds a graph; merely reading the local does not.
+ */
+val LocalAppServices = staticCompositionLocalOf<AppServicesSource> { AppServicesSource { missingAppServices() } }
+
+/** What [AppServicesSource.get] does without a provider: fail with the reason, never build a graph. */
 internal fun missingAppServices(): Nothing = error(MISSING_APP_SERVICES)
 
 internal const val MISSING_APP_SERVICES =
