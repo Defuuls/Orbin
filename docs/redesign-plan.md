@@ -353,7 +353,10 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
     builds the root but never draws its first frame turns the trial off, so the next launch opens
     the existing root and Settings says what happened. This is how the root gets its iPhone and
     iPad check without a Mac: from TestFlight. CI also runs the switched-on root test on an iPad
-    simulator, after the iPhone suite.
+    simulator, after the iPhone suite. On iPad the trial shows the phone's bottom tab bar over
+    the old list and thread split; that is expected, not a bug. The sidebar and two panes for
+    expanded windows come in Phase 3, and each tab's top bar becomes `OrbinTopBar` when its
+    Phase 2 screen flag goes on.
   - The iOS root sits behind `ComposeRootSwitch.ENABLED`, which is off. Debug and device-perf
     builds turn it on for one launch with `-OrbinComposeRoot YES`, which
     `StartupSmokeTests.testSwitchedOnComposeRootHostsTheExistingReader` and
