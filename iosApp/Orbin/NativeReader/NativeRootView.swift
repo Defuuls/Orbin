@@ -591,29 +591,25 @@ struct NativeRootView: View {
     private var hostedLayout: some View {
         if horizontalSizeClass == .regular {
             NavigationSplitView(columnVisibility: $hostedColumns) {
-                hostedTabStack(selectedThreadId: $selectedThreadId, ownStacks: false)
+                hostedTabStack(selectedThreadId: $selectedThreadId)
             } detail: {
                 threadDetail
             }
             .navigationSplitViewStyle(.balanced)
         } else {
-            hostedTabStack(selectedThreadId: nil, ownStacks: true)
+            hostedTabStack(selectedThreadId: nil)
         }
     }
 
     /// Each loaded tab, kept while hidden so it keeps its place; a reset rebuilds it at its top.
-    /// Tabs the root has not opened yet are not built.
-    private func hostedTabStack(selectedThreadId: Binding<String?>?, ownStacks: Bool) -> some View {
+    /// Tabs the root has not opened yet are not built. Each tab has its own navigation stack on
+    /// phone and iPad alike, so a hidden tab's toolbar is hidden with it; on iPad, tabs sharing the
+    /// list column's bar would pile every loaded tab's toolbar items into it.
+    private func hostedTabStack(selectedThreadId: Binding<String?>?) -> some View {
         ZStack {
             ForEach(HostedReaderTabs.rootTabs.filter { hostedTabs.loaded.contains($0) }) { tab in
                 let shown = tab == hostedTabs.tab
-                Group {
-                    if ownStacks {
-                        NavigationStack { hostedTabContent(tab, selectedThreadId: selectedThreadId) }
-                    } else {
-                        hostedTabContent(tab, selectedThreadId: selectedThreadId)
-                    }
-                }
+                NavigationStack { hostedTabContent(tab, selectedThreadId: selectedThreadId) }
                 .id(hostedTabs.resets[tab, default: 0])
                 .opacity(shown ? 1 : 0)
                 .allowsHitTesting(shown)
