@@ -116,7 +116,7 @@ final class StartupSmokeTests: XCTestCase {
         attachScreenshot(named: "ios-compose-root-library")
 
         rootTab("Home").tap()
-        waitUntilHittable([hostedSearch], description: "Going back to Home reuses its loaded screen")
+        waitUntilHittable([hostedSearch], description: "Going back to Home shows Posts again")
     }
 
     func testLaunchPerformance() {

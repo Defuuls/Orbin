@@ -346,8 +346,11 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
     `RootTabs`, and hosts every destination. While a tab's screen is off, the root shows it in one
     shared copy of the old SwiftUI reader (`NativeRootView(hosted:)`), which draws only that tab,
     with no tab bar or iPad sidebar of its own. Search becomes a toolbar button on Posts that opens
-    the old search as a sheet, and iPad keeps the old list and thread split. Tabs load when first
-    opened, stay loaded (at most four), and a memory warning releases the hidden ones.
+    the old search as a sheet, and iPad keeps the old list and thread split. On a phone, tabs load
+    when first opened, stay loaded (at most four), and a memory warning releases the hidden ones.
+    On iPad only the selected tab is built, as in the existing iPad layout, because every view in
+    the list column adds its toolbar to the column's one bar; switching tabs there starts the tab
+    at its top until the Phase 3 sidebar.
   - Readers can try the root before the switch is on: Settings → Labs → Try the New Navigation
     (`ComposeRootTrial`, kept in the user defaults) takes effect at the next launch. A launch that
     builds the root but never draws its first frame turns the trial off, so the next launch opens
