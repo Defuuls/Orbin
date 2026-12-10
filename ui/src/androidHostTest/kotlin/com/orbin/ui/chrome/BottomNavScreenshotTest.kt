@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.orbin.presentation.nav.RootTab
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
 import org.junit.Rule
@@ -26,7 +27,7 @@ class BottomNavScreenshotTest {
     fun darkLarge360() {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark, textScale = 2f) {
-                OrbinBottomNav(selected = OrbinTab.Settings, onSelect = {}, insets = WindowInsets(0.dp))
+                OrbinBottomNav(selected = RootTab.Settings, onSelect = {}, insets = WindowInsets(0.dp))
             }
         }
         composeRule.onNodeWithTag(ChromeTags.BOTTOM_NAV).captureRoboImage(

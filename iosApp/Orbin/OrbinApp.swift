@@ -91,7 +91,10 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
     private var lockModel: AppLockModel?
     private var lockWindow: UIWindow?
     private var lockObservation: AnyCancellable?
-    private var coveredReader: UIHostingController<LockedNativeRoot>?
+    /// Applies the lock cover to the reader's root: no taps and hidden from VoiceOver while covered.
+    private var applyCover: ((Bool) -> Void)?
+    /// The Compose root while it is on screen; it holds the existing reader's host.
+    private var composeRoot: IosRoot?
 
     func scene(
         _ scene: UIScene,
@@ -131,7 +134,7 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
             guard let self, let window = self.window, let active = window.windowScene else { return }
             window.rootViewController = self.nativeRoot(in: active)
         }
-        installLockWindow(in: scene, lock: lock, rootHost: nil)
+        installLockWindow(in: scene, lock: lock, applyCover: nil)
         return controller
     }
 
@@ -141,10 +144,33 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         let lock = lockModel ?? AppLockModel()
         lockModel = lock
+        let perfBuild = Bundle.main.url(forResource: "DevicePerfClips", withExtension: nil) != nil
+        if IosRootKt.composeRootEnabled(perfBuild: perfBuild) {
+            return composeRootController(in: scene, lock: lock)
+        }
         let rootHost = UIHostingController(rootView: LockedNativeRoot(isCovered: lock.covered))
-        coveredReader = rootHost
-        installLockWindow(in: scene, lock: lock, rootHost: rootHost)
+        installLockWindow(in: scene, lock: lock) { covered in
+            rootHost.rootView = LockedNativeRoot(isCovered: covered)
+        }
         return rootHost
+    }
+
+    /// The Compose root behind `ComposeRootSwitch`, hosting the existing reader for every tab
+    /// whose flag is still off. The lock window stays above it as it does above the native root.
+    private func composeRootController(in scene: UIWindowScene, lock: AppLockModel) -> UIViewController {
+        composeRoot?.dispose()
+        let existing = ExistingReaderTabs()
+        let root = IosRoot(existing: existing) { ShellSignpost.drawn(root: "compose") }
+        existing.root = root
+        composeRoot = root
+        let controller = root.controller()
+        let cover: (Bool) -> Void = { [weak controller] covered in
+            controller?.view.accessibilityElementsHidden = covered
+            controller?.view.isUserInteractionEnabled = !covered
+        }
+        cover(lock.covered)
+        installLockWindow(in: scene, lock: lock, applyCover: cover)
+        return controller
     }
 
     /// The lock cover lives in its own window above the reader's. Drawn inside the reader's root,
@@ -153,14 +179,14 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
     private func installLockWindow(
         in scene: UIWindowScene,
         lock: AppLockModel,
-        rootHost: UIHostingController<LockedNativeRoot>?
+        applyCover: ((Bool) -> Void)?
     ) {
-        if let rootHost {
-            coveredReader = rootHost
+        if let applyCover {
+            self.applyCover = applyCover
         }
         guard lockWindow == nil else { return }
         let cover = UIWindow(windowScene: scene)
-        cover.windowLevel = .alert + 1
+        cover.windowLevel = OrbinWindowLevels.lockCover
         let host = UIHostingController(rootView: AppLockCover(lock: lock))
         host.view.accessibilityViewIsModal = true
         cover.rootViewController = host
@@ -173,7 +199,7 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
             .removeDuplicates()
             .sink { [weak self] isHidden in
                 self?.lockWindow?.isHidden = isHidden
-                self?.coveredReader?.rootView = LockedNativeRoot(isCovered: !isHidden)
+                self?.applyCover?(!isHidden)
             }
     }
 
@@ -194,6 +220,7 @@ private struct LockedNativeRoot: View {
 
     var body: some View {
         NativeRootView()
+        .onAppear { ShellSignpost.drawn(root: "native") }
         .accessibilityHidden(isCovered)
         .allowsHitTesting(!isCovered)
     }

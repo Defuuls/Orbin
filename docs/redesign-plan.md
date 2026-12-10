@@ -340,15 +340,33 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
     `scripts/validate_architecture.py` rejects Hilt in `:ui`, `:presentation` and
     `app/.../redesign`. Hilt still assembles the graph while the old screens need it; Phase 4
     removes it.
-  - iOS: UIKit owns the window, with the lock and privacy cover in their own window above it. One
-    Compose root on the `:presentation` navigator hosts every destination, the old SwiftUI screens
-    included while their flags are off. It sits behind its own switch, off until it is checked on
-    an iPhone and an iPad and its cold start is measured.
+  - iOS: UIKit owns the window, with the lock and privacy cover in their own window above it
+    (`OrbinWindowLevels.lockCover`, pinned by `ComposeRootBridgeTests`). One Compose root
+    (`IosRoot` in `app-ios`) draws the `:ui` four-tab bar (`OrbinRoot`) over the `:presentation`
+    `RootTabs`, and hosts every destination. While a tab's screen is off, the root shows it in one
+    shared copy of the old SwiftUI reader (`NativeRootView(hosted:)`), which draws only that tab,
+    with no tab bar or iPad sidebar of its own. Search becomes a toolbar button on Posts that opens
+    the old search as a sheet, and iPad keeps the old list and thread split. Tabs load when first
+    opened, stay loaded (at most four), and a memory warning releases the hidden ones.
+  - The iOS root sits behind `ComposeRootSwitch.ENABLED`, which is off. Debug and device-perf
+    builds turn it on for one launch with `-OrbinComposeRoot YES`, which
+    `StartupSmokeTests.testSwitchedOnComposeRootHostsTheExistingReader` and
+    `DevicePerfTests.testColdStartComposeRoot` use. The switch goes on only after the root is
+    checked by hand on an iPhone and an iPad (lock cover, sheets, the media viewer, rotation) and
+    `testColdStartComposeRoot` meets M1 on the device, no slower than `testColdStart`.
+  - Every tab of the iOS root reads `IOS_ROOT_FLAGS` (all off), not `ScreenFlags`. Until a Phase 2
+    screen moves its tab onto its real flag, the old reader keeps embedding that redesigned screen
+    itself when its flag is on, as it does today.
   - The build flag picks the old or new screen per destination (`ScreenFlags`).
 - **Exit:** both apps launch into the new shell with old screens still behind the flag; nothing
   user-visible changes yet.
 
 ### Phase 2: screens, one PR each, in this order
+
+Each screen PR that owns a root tab (Feed for Home, Boards, Library, Settings) also moves that tab in
+`IOS_ROOT_FLAGS` onto its `ScreenFlags` entry, draws the screen in `IosRoot`'s `redesigned` slot, and
+stops the old reader embedding it in hosted mode.
+
 1. **Feed** (Home and board feeds; card, compact and grid layouts)
    - [x] Compact list, 64 dp thumb, 4 dp radius, row at least 80. Behind `ScreenFlags.FEED`, which is off
    - [x] Grid, 8 dp tile radius
@@ -472,6 +490,10 @@ a real iPad and a foldable (Gate B) is required before deleting boards, the cata
 ### Phase 4: delete the old stacks and release
 - Remove `ui-sync`, `ui-next`, the `feature/*` screens and Hilt ViewModels, the SwiftUI reader
   (`iosApp/Orbin/NativeReader`), the iOS presenters in `app-ios`, and the build flag.
+- On iOS, remove the per-screen controller factories the old reader embeds (`sharedFeed`,
+  `SettingsComposeView` and the other `*Host` controllers), the hosted mode (`HostedReaderTabs`,
+  `ExistingReaderTabs`, `ExistingTabsHost`, `IOS_ROOT_FLAGS`) and `ComposeRootSwitch`, once the root
+  draws every tab itself.
 - Remove dead resources and update docs (`ios.md`, `brand.md`, `launcher-icons.md`, this plan).
 - The notification icon (`data/src/main/res/drawable/ic_stat_notify_thread.xml`) and the website
   favicon (`site/index.html`) are the hexagon ring. `docs/assets/orbin-mark.svg` and

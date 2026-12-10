@@ -87,6 +87,18 @@ class Navigator(
         return true
     }
 
+    /**
+     * Pops back to the root, clearing every popped entry's ViewModels, as reselecting a tab does.
+     *
+     * @return false when already on the root.
+     */
+    fun popToRoot(): Boolean {
+        if (entries.size <= 1) return false
+        while (entries.size > 1) entries.removeAt(entries.lastIndex).clearModels()
+        publish()
+        return true
+    }
+
     /** Pushes the destination [link] resolves to, including a removed site's error. */
     fun open(link: String): Destination {
         val destination = resolveDeepLink(link, sites.providers.value.map { it.metadata })
