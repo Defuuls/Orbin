@@ -89,10 +89,14 @@ extension StartupSmokeTests {
             help = identified(helpRowId)
         }
         XCTAssertTrue(help.isHittable, "Help was not on the redesigned Settings screen")
+        let close = app.buttons["Close"]
+        XCTAssertFalse(close.exists, "Close belongs to the in-app browser, not the settings list")
         help.tap()
+        // The page identifier is set on the browser view. The Close control is the button VoiceOver
+        // and XCUITest reach; either one means Help opened inside the app.
         let browser = identified(helpBrowserId)
-        let close = identified("settings-help-browser-close")
-        waitUntilExists([browser, close], description: "Help opens in the app")
+        let closeId = identified("settings-help-browser-close")
+        waitUntilExists([browser, closeId, close], description: "Help opens in the app")
     }
 
     private func identified(_ identifier: String) -> XCUIElement {
