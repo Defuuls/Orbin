@@ -633,7 +633,8 @@ struct NativeRootView: View {
         })
     }
 
-    /// The old search, opened as a sheet from the search button on Posts.
+    /// Search, opened as a sheet from the search button on Posts. The sheet is the shared screen
+    /// while the destination flag is on, and the old search of loaded threads while it is off.
     private func withHostedSearchSheet<Content: View>(_ content: Content) -> some View {
         content.sheet(isPresented: $showHostedSearch) {
             NavigationStack {

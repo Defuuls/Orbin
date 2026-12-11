@@ -23,7 +23,7 @@ import com.orbin.ui.search.SearchScreen
 import com.orbin.ui.theme.OrbinTheme
 import platform.UIKit.UIViewController
 
-/** Read by the iOS host. Off leaves the existing search screen in place. */
+/** Read by the iOS host. On shows the shared search screen. Off leaves the existing search in place. */
 fun searchDestinationEnabled(): Boolean = ScreenFlags.SEARCH
 
 /** The shared search screen. [onOpenThread] receives provider, board, thread number, and title. */
