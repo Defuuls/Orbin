@@ -9,7 +9,7 @@ difference is listed with the specification line that justifies it.
 ## Clean-room rules for this folder and its scenarios
 
 - Scenarios reach playback only through the caller-compatibility signatures in the specification,
-  and the server only through the app's Hilt graph (`VideoMediaEntryPoint`). They import nothing
+  and the server only through the app's dependency graph (`VideoMediaEntryPoint`). They import nothing
   else from `com.orbin.media.video`.
 - Scenarios record. They do not judge, and they never fail because a behaviour differs from the
   specification. A scenario that the shipped code fails or hangs on is recorded as it happened. Nobody
