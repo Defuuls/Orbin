@@ -1,0 +1,37 @@
+{
+  "id": "CH-01",
+  "scenario": "existing playback suites, emulator",
+  "subject": "old",
+  "commit": "560f225",
+  "device": "Google sdk_gphone64_x86_64",
+  "os": "Android 15 (API 35)",
+  "network": "emulator, local assets only",
+  "inputs": {
+    "suitePrefixes": [
+      "com.orbin.media.video.",
+      "com.orbin.app.VideoPlaybackSmokeTest"
+    ]
+  },
+  "outputs": {
+    "suites": [
+      {
+        "suite": "VideoPlaybackSmokeTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "totals": {
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "allPassed": true
+  },
+  "timingsMs": {},
+  "notes": [
+    "Counts only. Test method names, messages and stack traces are not recorded."
+  ]
+}

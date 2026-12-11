@@ -54,6 +54,10 @@ class VideoSpecTraceTest(unittest.TestCase):
         self.assertEqual(trace.covered_by_device_scripts('{"covers": ["CH-17", "T35"]}'), {"CH-17", "T35"})
         self.assertEqual(trace.covered_by_device_scripts(""), set())
 
+    def test_recordings_cover_ch_items_only(self) -> None:
+        texts = ['{"id": "CH-01"}', '{"id": "CH-16", "x": 1}', '{"id": "T5"}', "{}"]
+        self.assertEqual(trace.covered_by_recordings(texts), {"CH-01", "CH-16"})
+
     def test_pending_ignores_comments_and_blank_lines(self) -> None:
         self.assertEqual(trace.load_pending("# note\n\nT1\n CH-02 \n"), ["T1", "CH-02"])
 
