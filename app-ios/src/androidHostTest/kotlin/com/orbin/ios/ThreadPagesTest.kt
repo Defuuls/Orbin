@@ -76,6 +76,40 @@ class ThreadPagesTest {
     }
 
     @Test
+    fun aPaddedHttpsLinkIsSharedTrimmed() {
+        val links = mutableListOf<String>()
+        shareSavedPage(
+            "/docs/Orbin/Threads/orbin-g-1.zip",
+            "  https://example.test/g/thread/1\n",
+            shareFile = { false },
+            shareLink = {
+                links += it
+                true
+            },
+        )
+        assertEquals(listOf("https://example.test/g/thread/1"), links)
+    }
+
+    @Test
+    fun aLinkTheShareRuleRejectsIsNotOffered() {
+        val links = mutableListOf<String>()
+        val shareLink: (String) -> Boolean = {
+            links += it
+            true
+        }
+        listOf(
+            "https://user@host/x",
+            "https://exa<mple.test/a",
+            "mailto:a@b.test",
+            "ftp://example.test/a",
+            "https://",
+        ).forEach { url ->
+            shareSavedPage("/docs/Orbin/Threads/orbin-g-1.zip", url, { false }, shareLink)
+        }
+        assertEquals(emptyList(), links)
+    }
+
+    @Test
     fun aLocalPathIsNeverPassedToTheShare() {
         val links = mutableListOf<String>()
         val shareLink: (String) -> Boolean = {

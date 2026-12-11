@@ -19,16 +19,22 @@ import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -65,11 +71,16 @@ import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
 import com.orbin.ui.tokens.UiScheme
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
 const val SETTINGS_SCREEN = "settings-screen"
 const val SETTINGS_CONTENT = "settings-content"
 const val SETTINGS_EMPTY = "settings-empty"
+const val SETTINGS_NOTICE = "settings-notice"
+
+/** How long a two-tap confirm stays armed. The same window as the other settings clears. */
+private const val CONFIRM_IDLE_MS = 4_000L
 
 @Composable
 fun SettingsScreen(
@@ -78,6 +89,10 @@ fun SettingsScreen(
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    // The iOS model outlives the screen. Drop notices on the way out, including a Strict DNS block.
+    DisposableEffect(Unit) {
+        onDispose { onIntent(SettingsIntent.DismissNotice) }
+    }
     val editor = (state as? ScreenState.Content)?.data?.postFilterEditor
     if (editor != null) {
         PostFilterEditorScreen(
@@ -156,6 +171,14 @@ private fun SettingsBody(
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
+    val haptics = LocalHapticFeedback.current
+    val armed = page.pendingConfirm
+    LaunchedEffect(armed) {
+        if (armed == null) return@LaunchedEffect
+        delay(CONFIRM_IDLE_MS)
+        haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
+        onIntent(SettingsIntent.DismissNotice)
+    }
     val query = settingsText(SettingsCopy.SEARCH)
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -205,7 +228,11 @@ private fun SettingsBody(
         page.notice?.let { notice ->
             BasicText(
                 noticeText(notice),
-                modifier = Modifier.padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
+                modifier =
+                    Modifier
+                        .padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp)
+                        .testTag(SETTINGS_NOTICE)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
                 style = roles.body.copy(color = scheme.text),
             )
         }

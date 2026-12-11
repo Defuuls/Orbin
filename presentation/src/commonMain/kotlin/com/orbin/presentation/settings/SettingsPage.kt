@@ -60,6 +60,16 @@ sealed interface SettingsNotice {
     ) : SettingsNotice {
         override val copy: SettingsCopy = SettingsCopy.SITE_ADDED
     }
+
+    /**
+     * A clear finished, and [failed] is what did not. The names are copy keys, never an exception
+     * message.
+     */
+    data class ClearIncomplete(
+        val failed: List<SettingsCopy>,
+    ) : SettingsNotice {
+        override val copy: SettingsCopy = SettingsCopy.CLEAR_INCOMPLETE
+    }
 }
 
 /** What the settings screen draws. Rows come from [SettingsCatalog]. */

@@ -68,6 +68,13 @@ final class ComposeRootBridgeTests: XCTestCase {
         )
         XCTAssertEqual(idle.map(\.input), ["j", UIKeyCommand.inputEscape])
 
+        let idleHost = ComposePresentationHost.mergedKeyCommands(
+            presented: nil,
+            content: nil,
+            dismissEscape: dismiss
+        )
+        XCTAssertTrue(idleHost.isEmpty)
+
         let sheetOwnsEscape = ComposePresentationHost.mergedKeyCommands(
             presented: [readerEscape],
             content: [readerJ, readerEscape],

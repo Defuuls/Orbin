@@ -73,8 +73,8 @@ extension StartupSmokeTests {
         openHelpInTheApp()
     }
 
-    /// Help is in About, after the version row, so the list may need another short drag. The
-    /// browser's identifier is set when the page is presented, before the wiki loads.
+    /// Help is in About, after the version row, so the list may need another short drag.
+    /// The browser does not set an accessibility identifier. Close is the English `ui_close` title.
     private func openHelpInTheApp() {
         var help = identified(helpRowId)
         for _ in 0..<8 {
@@ -86,8 +86,8 @@ extension StartupSmokeTests {
         let close = app.buttons["Close"]
         XCTAssertFalse(close.exists, "Close belongs to the in-app browser, not the settings list")
         help.tap()
-        // The page identifier is set on the browser view. The Close control is the button VoiceOver
-        // and XCUITest reach; either one means Help opened inside the app.
+        // Close is the button XCUITest can see. The identifier queries stay for an older build
+        // that set them; this build does not.
         let browser = identified(helpBrowserId)
         let closeId = identified("settings-help-browser-close")
         waitUntilExists([browser, closeId, close], description: "Help opens in the app")

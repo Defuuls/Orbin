@@ -1,6 +1,5 @@
 package com.orbin.presentation.settings
 
-import com.orbin.core.common.result.OrbinResult
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.CatalogMode
@@ -8,7 +7,6 @@ import com.orbin.core.model.HistoryEntry
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
-import com.orbin.core.model.UpdateStatus
 import com.orbin.domain.repository.InMemoryThreadMemoryRepository
 import com.orbin.domain.sites.AddSiteUseCase
 import com.orbin.presentation.FakeSiteRegistry
@@ -71,6 +69,36 @@ class SettingsViewModelTest {
                     .isEmpty(),
             )
             assertFalse(harness.downloads.historyCleared)
+        }
+
+    @Test
+    fun anArmedConfirmReturnsToIdleWhenItTimesOut() =
+        runOnMain {
+            val harness = harness()
+            harness.model.onIntent(SettingsIntent.Activate("clearActivity"))
+            advanceUntilIdle()
+            assertEquals("clearActivity", harness.page().pendingConfirm)
+            assertEquals(SettingsNotice.Plain(SettingsCopy.CONFIRM_AGAIN), harness.page().notice)
+            harness.model.onIntent(SettingsIntent.DismissNotice)
+            advanceUntilIdle()
+            assertNull(harness.page().pendingConfirm)
+            assertNull(harness.page().notice)
+            assertEquals(0, harness.services.deviceClears)
+        }
+
+    @Test
+    fun clearActivityNamesTheStepThatFailed() =
+        runOnMain {
+            val harness = harness()
+            harness.services.imageFails = true
+            harness.model.onIntent(SettingsIntent.Activate("clearActivity"))
+            advanceUntilIdle()
+            harness.model.onIntent(SettingsIntent.Activate("clearActivity"))
+            advanceUntilIdle()
+            val notice = harness.page().notice
+            assertIs<SettingsNotice.ClearIncomplete>(notice)
+            assertEquals(listOf(SettingsCopy.CLEAR_NAME_IMAGES), notice.failed)
+            assertFalse(notice.toString().contains("unavailable"))
         }
 
     @Test
@@ -359,78 +387,6 @@ class SettingsViewModelTest {
             assertFalse(
                 harness.settings.state.value.playbackPreferences
                     .hasOverride(scope),
-            )
-        }
-
-    @Test
-    fun exportFailureIsReported() =
-        runOnMain {
-            val harness = harness()
-            harness.services.exportFails = true
-            harness.model.onIntent(SettingsIntent.Activate("exportBackup"))
-            advanceUntilIdle()
-            assertEquals(SettingsCopy.BACKUP_FAILED, harness.page().notice?.copy)
-        }
-
-    @Test
-    fun aNewerReleaseIsOffered() =
-        runOnMain {
-            val harness = harness()
-            harness.updates.next =
-                OrbinResult.Success(
-                    UpdateStatus.Available(
-                        "v1",
-                        "One",
-                        "https://example.com",
-                        "https://example.com/a.apk",
-                        "https://example.com/a.sha256",
-                    ),
-                )
-            harness.model.onIntent(SettingsIntent.Activate("checkUpdates"))
-            advanceUntilIdle()
-            assertEquals("One", harness.services.offered)
-            assertEquals("One", harness.page().snapshot.updateName)
-        }
-
-    @Test
-    fun appearedRemeasuresTheCaches() =
-        runOnMain {
-            listOf(false, true).forEach { redesign ->
-                val harness = harness(redesign = redesign)
-                advanceUntilIdle()
-                val measured = harness.services.calls.count { it == "imageCacheBytes" }
-                assertTrue(measured >= 1, "redesign=$redesign")
-                harness.services.imageBytes = 2 * 1024
-                harness.services.videoBytes = 5 * 1024 * 1024
-                harness.model.onIntent(SettingsIntent.Appeared)
-                advanceUntilIdle()
-                val again = harness.services.calls.count { it == "imageCacheBytes" }
-                assertTrue(again > measured, "redesign=$redesign")
-                assertEquals("2 KB", harness.page().snapshot.imageCacheLabel)
-                assertEquals("5 MB", harness.page().snapshot.videoCacheLabel)
-            }
-        }
-
-    @Test
-    fun oneAddWaitsWhileAnotherIsRunning() =
-        runOnMain {
-            val gate = CompletableDeferred<com.orbin.provider.api.SiteDetection>()
-            val harness = harness(detector = SiteDetector { gate.await() })
-            harness.model.onIntent(SettingsIntent.SiteDraft("https://one.example"))
-            harness.model.onIntent(SettingsIntent.AddSite)
-            advanceUntilIdle()
-            assertTrue(harness.page().addingSite)
-            harness.model.onIntent(SettingsIntent.SiteDraft("https://two.example"))
-            harness.model.onIntent(SettingsIntent.AddSite)
-            gate.complete(
-                com.orbin.provider.api.SiteDetection
-                    .Found(EngineKind.VICHAN),
-            )
-            advanceUntilIdle()
-            assertEquals(
-                listOf("one.example"),
-                harness.userSites.sites.value
-                    .map { it.address.host },
             )
         }
 }

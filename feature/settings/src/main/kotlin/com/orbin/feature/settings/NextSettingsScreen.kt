@@ -13,7 +13,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbin.core.model.PlaybackScope
@@ -79,10 +81,12 @@ fun NextSettingsScreen(
     val scope = rememberCoroutineScope()
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     var clearArmed by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
     LaunchedEffect(clearArmed) {
         if (clearArmed) {
             delay(CLEAR_ARMED_MS)
             clearArmed = false
+            haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
         }
     }
 
@@ -238,17 +242,15 @@ fun NextSettingsScreen(
                                         onClear = {
                                             if (clearArmed) {
                                                 clearArmed = false
-                                                viewModel.clearLocalActivity { cleared ->
+                                                viewModel.clearLocalActivity { failed ->
                                                     scope.launch {
-                                                        snackbarHostState.showSnackbar(
-                                                            strings.get(
-                                                                if (cleared) {
-                                                                    R.string.settings_clear_activity_done
-                                                                } else {
-                                                                    R.string.settings_clear_activity_failed
-                                                                },
-                                                            ),
-                                                        )
+                                                        val message =
+                                                            if (failed.isEmpty()) {
+                                                                strings.get(R.string.settings_clear_activity_done)
+                                                            } else {
+                                                                clearActivityFailureMessage(strings, failed)
+                                                            }
+                                                        snackbarHostState.showSnackbar(message)
                                                     }
                                                 }
                                             } else {

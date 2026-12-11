@@ -51,11 +51,14 @@ import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.TrailingKind
 import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.keyboard.trackTextEntry
+import com.orbin.ui.resources.Res
+import com.orbin.ui.resources.settings_link_external
 import com.orbin.ui.text.isolateLtr
 import com.orbin.ui.text.userText
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
+import org.jetbrains.compose.resources.stringResource
 
 internal const val SETTINGS_SWITCH = "settings-switch"
 internal const val SETTINGS_FIELD = "settings-field"
@@ -188,6 +191,9 @@ private fun LinkRow(
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     val external = destination == LinkDestination.EXTERNAL
+    // The row label is the action. The open-link mark adds that the action leaves the app, so it
+    // is named. The in-app chevron only repeats the row, so it stays decorative.
+    val externalDescription = stringResource(Res.string.settings_link_external)
     Row(
         Modifier
             .fillMaxWidth()
@@ -201,7 +207,7 @@ private fun LinkRow(
         BasicText(label, modifier = Modifier.weight(1f), style = roles.label.copy(color = scheme.text))
         Image(
             imageVector = if (external) OrbinIcons.OpenExternal else OrbinIcons.Back,
-            contentDescription = null,
+            contentDescription = if (external) externalDescription else null,
             modifier =
                 Modifier
                     .size(OrbinMetrics.ICON_SMALL.dp)

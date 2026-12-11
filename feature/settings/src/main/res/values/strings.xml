@@ -32,7 +32,14 @@
     <string name="settings_clear_activity_action">Delete</string>
     <string name="settings_clear_activity_hint">Deletes browsing history, recent searches, download history and cached images on this device.</string>
     <string name="settings_clear_activity_done">Local activity cleared</string>
-    <string name="settings_clear_activity_failed">Could not clear all local activity. Try again.</string>
+    <string name="settings_clear_activity_failed">Couldn\'t clear %1$s.</string>
+    <string name="settings_clear_part_history">browsing history</string>
+    <string name="settings_clear_part_reading">reading position</string>
+    <string name="settings_clear_part_searches">recent searches</string>
+    <string name="settings_clear_part_downloads">download history</string>
+    <string name="settings_clear_part_web">search data</string>
+    <string name="settings_clear_part_images">cached images</string>
+    <string name="settings_clear_part_videos">cached videos</string>
     <string name="settings_clear_image_cache">Clear image cache</string>
     <string name="settings_video_cache_limit">Video cache limit</string>
     <string name="settings_clear_video_cache">Clear video cache</string>

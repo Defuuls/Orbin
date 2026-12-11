@@ -110,6 +110,32 @@ class SettingsLinkRowsTest {
             assertEquals(SettingsNotice.Plain(SettingsCopy.LINK_DNS), ios.page().notice)
             assertFalse(ios.settings.state.value.allowsSystemNetworkFeatures)
         }
+
+    @Test
+    fun strictDnsNoticeSurvivesARefreshAndClearsWhenStrictDnsTurnsOff() =
+        runOnMain {
+            val android = harness(platform = SettingPlatform.ANDROID, redesign = true)
+            android.settings.state.value = AppSettings(strictDohEnabled = true)
+            advanceUntilIdle()
+            android.model.onIntent(SettingsIntent.OpenLink("help"))
+            advanceUntilIdle()
+            assertEquals(SettingsNotice.Plain(SettingsCopy.LINK_DNS), android.page().notice)
+
+            android.model.onIntent(SettingsIntent.Query("help"))
+            android.services.fallback.value = true
+            advanceUntilIdle()
+            assertEquals(SettingsNotice.Plain(SettingsCopy.LINK_DNS), android.page().notice)
+
+            android.model.onIntent(SettingsIntent.OpenLink("history"))
+            advanceUntilIdle()
+            assertEquals(SettingsRequest.OpenHistory, android.page().request)
+            assertEquals(SettingsNotice.Plain(SettingsCopy.LINK_DNS), android.page().notice)
+
+            android.model.onIntent(SettingsIntent.Toggle("strictDns"))
+            advanceUntilIdle()
+            assertNull(android.page().notice)
+            assertFalse(android.settings.state.value.strictDohEnabled)
+        }
 }
 
 private fun links(device: SettingPlatform): List<SettingRow> =

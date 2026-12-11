@@ -108,7 +108,12 @@ class SettingsViewModel(
         val next = !spec.read(snap)
         launch {
             spec.write(stores.repository, snap, next)
-            if (id == "strictDns") services.setStrictMode(next)
+            if (id == "strictDns") {
+                services.setStrictMode(next)
+                if (!next) {
+                    chrome.update { current -> current.copy(notice = current.notice.withoutStrictDnsNotice()) }
+                }
+            }
             if (id == "updateOnLaunch") services.setCheckOnLaunch(next)
             if (id == "cloudSyncEnable") services.setDeviceSyncEnabled(next)
         }
@@ -200,6 +205,8 @@ class SettingsViewModel(
         chrome.update { current ->
             when {
                 blocked -> current.copy(request = null, notice = SettingsNotice.Plain(SettingsCopy.LINK_DNS))
+                request is SettingsRequest.OpenExternal ->
+                    current.copy(request = request, notice = current.notice.withoutStrictDnsNotice())
                 request != null -> current.copy(request = request)
                 else -> current
             }
@@ -411,6 +418,9 @@ internal data class Chrome(
     val filterDraft: PostFilterEditorDraft = PostFilterEditorDraft(),
     val request: SettingsRequest? = null,
 )
+
+private fun SettingsNotice?.withoutStrictDnsNotice(): SettingsNotice? =
+    takeUnless { it == SettingsNotice.Plain(SettingsCopy.LINK_DNS) }
 
 private fun linkRequest(
     spec: LinkSpec,

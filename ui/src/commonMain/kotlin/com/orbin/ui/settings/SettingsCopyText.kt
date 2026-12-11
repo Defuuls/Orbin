@@ -32,7 +32,15 @@ import com.orbin.ui.resources.settings_clear_activity
 import com.orbin.ui.resources.settings_clear_downloads
 import com.orbin.ui.resources.settings_clear_failed
 import com.orbin.ui.resources.settings_clear_images
+import com.orbin.ui.resources.settings_clear_incomplete
 import com.orbin.ui.resources.settings_clear_media
+import com.orbin.ui.resources.settings_clear_name_device
+import com.orbin.ui.resources.settings_clear_name_history
+import com.orbin.ui.resources.settings_clear_name_images
+import com.orbin.ui.resources.settings_clear_name_memory
+import com.orbin.ui.resources.settings_clear_name_search
+import com.orbin.ui.resources.settings_clear_name_videos
+import com.orbin.ui.resources.settings_clear_name_web
 import com.orbin.ui.resources.settings_clear_video
 import com.orbin.ui.resources.settings_cleared
 import com.orbin.ui.resources.settings_cloud_delete
@@ -454,6 +462,14 @@ internal object SettingsCopyText {
             SettingsCopy.HELP to Res.string.settings_help,
             SettingsCopy.GITHUB to Res.string.settings_github,
             SettingsCopy.LINK_DNS to Res.string.settings_link_dns,
+            SettingsCopy.CLEAR_INCOMPLETE to Res.string.settings_clear_incomplete,
+            SettingsCopy.CLEAR_NAME_HISTORY to Res.string.settings_clear_name_history,
+            SettingsCopy.CLEAR_NAME_MEMORY to Res.string.settings_clear_name_memory,
+            SettingsCopy.CLEAR_NAME_SEARCH to Res.string.settings_clear_name_search,
+            SettingsCopy.CLEAR_NAME_WEB to Res.string.settings_clear_name_web,
+            SettingsCopy.CLEAR_NAME_IMAGES to Res.string.settings_clear_name_images,
+            SettingsCopy.CLEAR_NAME_VIDEOS to Res.string.settings_clear_name_videos,
+            SettingsCopy.CLEAR_NAME_DEVICE to Res.string.settings_clear_name_device,
         )
 
     private val all: Map<SettingsCopy, StringResource> = part0 + part1 + part2 + part3 + part4 + part5 + part6
