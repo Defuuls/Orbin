@@ -223,6 +223,8 @@ enum class SettingsCopy {
     RELEASE_NOTES,
     RELEASE_BODY,
     LAUNCH_BOARD,
+    HELP,
+    GITHUB,
     SWIPE_ANYWHERE,
     COMPACT_ROWS,
     LARGE_CARDS,
@@ -272,6 +274,17 @@ sealed interface SettingValue {
         val detail: String,
         val trailing: TrailingKind = TrailingKind.WORD,
     ) : SettingValue
+
+    /** [LinkDestination.IN_APP] draws a chevron. [LinkDestination.EXTERNAL] draws the open-link mark. */
+    data class Link(
+        val destination: LinkDestination,
+    ) : SettingValue
+}
+
+/** Where a link row goes. The row's mark follows this, not the platform. */
+enum class LinkDestination {
+    IN_APP,
+    EXTERNAL,
 }
 
 data class SettingRow(
@@ -355,6 +368,18 @@ data class TextSpec(
     val platform: SettingPlatform = SettingPlatform.ALL,
     val read: (SettingsSnapshot) -> String,
     val write: suspend (SettingsRepository, SettingsSnapshot, String) -> Unit,
+)
+
+data class LinkSpec(
+    val id: String,
+    val section: SettingsSection,
+    val label: SettingsCopy,
+    val platform: SettingPlatform = SettingPlatform.ALL,
+    val destination: LinkDestination,
+    /** Https address for [LinkDestination.EXTERNAL]. In-app rows leave this empty. */
+    val url: String? = null,
+    /** External rows with this set open in the in-app browser on that platform. */
+    val inAppBrowser: SettingPlatform? = null,
 )
 
 data class ActionSpec(

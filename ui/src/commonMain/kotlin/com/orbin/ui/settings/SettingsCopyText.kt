@@ -72,6 +72,8 @@ import com.orbin.ui.resources.settings_filter_rules
 import com.orbin.ui.resources.settings_font_size
 import com.orbin.ui.resources.settings_full_width
 import com.orbin.ui.resources.settings_fullscreen_advance
+import com.orbin.ui.resources.settings_github
+import com.orbin.ui.resources.settings_help
 import com.orbin.ui.resources.settings_hidden_patterns
 import com.orbin.ui.resources.settings_hide_bars
 import com.orbin.ui.resources.settings_hide_buttons
@@ -448,6 +450,8 @@ internal object SettingsCopyText {
     private val part6: Map<SettingsCopy, StringResource> =
         mapOf(
             SettingsCopy.LAYOUT_HINT to Res.string.settings_layout_hint,
+            SettingsCopy.HELP to Res.string.settings_help,
+            SettingsCopy.GITHUB to Res.string.settings_github,
         )
 
     private val all: Map<SettingsCopy, StringResource> = part0 + part1 + part2 + part3 + part4 + part5 + part6

@@ -228,4 +228,6 @@
     <string name="settings_theme_invalid">That text isn't an Orbin theme.</string>
     <string name="settings_confirm_again">Tap again to confirm.</string>
     <string name="settings_layout_hint">These options apply to %1$s.</string>
+    <string name="settings_help">Help</string>
+    <string name="settings_github">GitHub</string>
 </resources>

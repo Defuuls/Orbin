@@ -638,8 +638,11 @@ fun OrbinNavHost(
                 val graph = remember(services, context) { services.settingsGraph(context) }
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) {
-                        com.orbin.app.settings
-                            .SettingsRoute(graph)
+                        com.orbin.app.settings.SettingsRoute(
+                            graph,
+                            onHistory = { navController.navigate(Route.History) },
+                            onExternal = uriHandler::openUri,
+                        )
                     }
                     if (!LocalOrbinNavigationAtSide.current) {
                         PrimaryBottomBar(NextDestination.SETTINGS, openPrimary)

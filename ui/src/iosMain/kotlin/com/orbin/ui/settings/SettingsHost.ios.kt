@@ -19,11 +19,16 @@ fun settingsViewController(
     state: StateFlow<ScreenState<SettingsPage>>,
     onIntent: (SettingsIntent) -> Unit,
     onBack: (() -> Unit)? = null,
+    onHistory: () -> Unit = {},
+    onExternal: (String) -> Unit = {},
+    onInAppBrowser: (String) -> Unit = {},
 ): UIViewController {
     val slot = ShortcutSlot()
     val compose =
         ComposeUIViewController {
             val current by state.collectAsState()
+            val request = (current as? ScreenState.Content)?.data?.request
+            SettingsRequests(request, onIntent, onHistory, onExternal, onInAppBrowser)
             OrbinTheme {
                 CompositionLocalProvider(LocalShortcutSlot provides slot) {
                     SettingsScreen(current, onIntent, onBack)

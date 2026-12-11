@@ -17,6 +17,8 @@ object SettingsCatalog {
 
     fun text(id: String): TextSpec? = texts().firstOrNull { it.id == id }
 
+    fun link(id: String): LinkSpec? = linkRows().firstOrNull { it.id == id }
+
     fun coveredFields(): Set<String> =
         (
             toggles().map { it.field } + choices().map { it.field } + texts().map { it.field } +
@@ -47,7 +49,8 @@ object SettingsCatalog {
             choices().map { Placed.Choice(it) } +
             texts().map { Placed.Text(it) } +
             actionRows().map { Placed.Action(it) } +
-            infoRows().map { Placed.Info(it) }
+            infoRows().map { Placed.Info(it) } +
+            linkRows().map { Placed.LinkRow(it) }
 }
 
 private sealed interface Placed {
@@ -128,6 +131,21 @@ private sealed interface Placed {
                 section = spec.section,
                 label = spec.label,
                 value = SettingValue.Action(spec.detail(snapshot), spec.trailing),
+            )
+    }
+
+    data class LinkRow(
+        val spec: LinkSpec,
+    ) : Placed {
+        override val section = spec.section
+        override val platform = spec.platform
+
+        override fun row(snapshot: SettingsSnapshot): SettingRow =
+            SettingRow(
+                id = spec.id,
+                section = spec.section,
+                label = spec.label,
+                value = SettingValue.Link(spec.destination),
             )
     }
 
