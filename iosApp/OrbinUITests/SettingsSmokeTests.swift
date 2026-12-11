@@ -46,21 +46,23 @@ extension StartupSmokeTests {
         var missing = Set(icloudRowIds)
         var forbidden: [String] = []
         var reachedEnd = false
+        // Ask for each id on its own. Walking the list by index fails when a scroll recycles a
+        // row between the count and the later lookup.
         for _ in 0..<50 {
-            let rows = snapshotRows()
-            for row in rows {
-                if icloudRowIds.contains(row.id) {
-                    missing.remove(row.id)
-                }
-                if absentRowIds.contains(row.id) || row.label == "History" {
-                    forbidden.append(row.id.isEmpty ? row.label : row.id)
-                }
-                if row.id == endOfListId {
-                    reachedEnd = true
-                }
+            for id in icloudRowIds where identified(id).exists {
+                missing.remove(id)
+            }
+            for id in absentRowIds where identified(id).exists {
+                forbidden.append(id)
+            }
+            if historyLinkRow().exists {
+                forbidden.append("settings-row labeled History")
             }
             if updatesHeading().exists {
                 forbidden.append("UPDATES")
+            }
+            if identified(endOfListId).exists {
+                reachedEnd = true
             }
             if missing.isEmpty && reachedEnd {
                 break
@@ -79,15 +81,11 @@ extension StartupSmokeTests {
         ).firstMatch
     }
 
-    /// Rows carrying the settings screen's `settings-row-` tag, id and label together.
-    private func snapshotRows() -> [(id: String, label: String)] {
-        let rows = app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier BEGINSWITH %@", "settings-row-")
-        )
-        return (0..<rows.count).map { index in
-            let row = rows.element(boundBy: index)
-            return (row.identifier, row.label)
-        }
+    /// A History link row, distinct from the "HISTORY" section heading.
+    private func historyLinkRow() -> XCUIElement {
+        app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "settings-row-", "History")
+        ).firstMatch
     }
 
     private func updatesHeading() -> XCUIElement {
