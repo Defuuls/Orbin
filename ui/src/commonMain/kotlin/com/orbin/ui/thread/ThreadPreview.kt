@@ -23,6 +23,8 @@ import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.thread_backlink
 import com.orbin.ui.resources.thread_preview_close
 import com.orbin.ui.resources.thread_preview_open
+import com.orbin.ui.text.OrbinUserText
+import com.orbin.ui.text.isolateEmbeds
 import com.orbin.ui.text.isolateLtr
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
@@ -51,6 +53,7 @@ internal fun BacklinkRow(
                 modifier =
                     Modifier
                         .testTag(ThreadTags.backlink(post.id, target))
+                        .touchTarget()
                         .clickable(role = Role.Button) { onIntent(ThreadIntent.Preview(target)) }
                         .semantics { contentDescription = description },
                 style = LocalTextRoles.current.label.copy(color = scheme.accentText),
@@ -76,7 +79,11 @@ internal fun ThreadPreview(
             .padding(OrbinMetrics.SCREEN.dp),
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
     ) {
-        BasicText(text = post.author, style = roles.label.copy(color = scheme.text))
+        OrbinUserText(
+            text = post.author.isolateEmbeds(),
+            style = roles.label,
+            color = scheme.text,
+        )
         ThreadBodyBlock(post, textSelect = false, onIntent = onIntent)
         BacklinkRow(post, onIntent)
         Row(horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.INSET.dp)) {
