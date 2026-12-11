@@ -2003,10 +2003,6 @@ private struct NativeSettingsView: View {
                     nativeSettingLabel("About", icon: "info.circle.fill", color: .purple)
                 }
             }
-
-            if IosRootKt.composeRootTrialOffered() {
-                ComposeRootTrialSection()
-            }
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Settings")

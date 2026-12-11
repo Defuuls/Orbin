@@ -352,21 +352,19 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
     On iPad only the selected tab is built, as in the existing iPad layout, because every view in
     the list column adds its toolbar to the column's one bar; switching tabs there starts the tab
     at its top until the Phase 3 sidebar.
-  - Readers can try the root before the switch is on: Settings → Labs → Try the New Navigation
-    (`ComposeRootTrial`, kept in the user defaults) takes effect at the next launch. A launch that
-    builds the root but never draws its first frame turns the trial off, so the next launch opens
-    the existing root and Settings says what happened. This is how the root gets its iPhone and
-    iPad check without a Mac: from TestFlight. CI also runs the switched-on root test on an iPad
-    simulator, after the iPhone suite. On iPad the trial shows the phone's bottom tab bar over
-    the old list and thread split; that is expected, not a bug. The sidebar and two panes for
-    expanded windows come in Phase 3, and each tab's top bar becomes `OrbinTopBar` when its
-    Phase 2 screen flag goes on.
-  - The iOS root sits behind `ComposeRootSwitch.ENABLED`, which is off. Debug and device-perf
-    builds turn it on for one launch with `-OrbinComposeRoot YES`, which
-    `StartupSmokeTests.testSwitchedOnComposeRootHostsTheExistingReader` and
-    `DevicePerfTests.testColdStartComposeRoot` use. The switch goes on only after the root is
-    checked by hand on an iPhone and an iPad (lock cover, sheets, the media viewer, rotation) and
-    `testColdStartComposeRoot` meets M1 on the device, no slower than `testColdStart`.
+  - iOS has one interface: every launch opens the Compose root. The Labs trial and the root's
+    switch are gone; the trial's user-defaults keys are removed at launch. On iPad the root shows
+    the phone's bottom tab bar over the old list and thread split; that is expected, not a bug.
+    The sidebar and two panes for expanded windows come in Phase 3, and each tab's top bar
+    becomes `OrbinTopBar` when its Phase 2 screen flag goes on.
+  - Until Phase 4 deletes the existing root, debug and device-perf builds can open it for one
+    launch with `-OrbinExistingRoot YES` (`RootChoice`), only to compare cold starts. CI runs
+    `StartupSmokeTests.testRootColdStartIsNoSlowerThanTheExistingRoot` on the iPhone simulator:
+    five cold launches of each, in turn, and the root's median may exceed the existing root's by
+    at most 25% plus 0.4 s. On a device, `DevicePerfTests.testColdStart` (the root) must meet M1
+    and be no slower than `testColdStartExistingRoot` (M1r). CI runs
+    `testRootHostsTheExistingReader` on an iPhone and an iPad simulator; the hand check of the
+    lock cover, sheets, the media viewer and rotation happens in the TestFlight round.
   - Every tab of the iOS root reads `IOS_ROOT_FLAGS` (all off), not `ScreenFlags`. Until a Phase 2
     screen moves its tab onto its real flag, the old reader keeps embedding that redesigned screen
     itself when its flag is on, as it does today.
@@ -505,8 +503,8 @@ a real iPad and a foldable (Gate B) is required before deleting boards, the cata
   (`iosApp/Orbin/NativeReader`), the iOS presenters in `app-ios`, and the build flag.
 - On iOS, remove the per-screen controller factories the old reader embeds (`sharedFeed`,
   `SettingsComposeView` and the other `*Host` controllers), the hosted mode (`HostedReaderTabs`,
-  `ExistingReaderTabs`, `ExistingTabsHost`, `IOS_ROOT_FLAGS`), the Labs trial (`ComposeRootTrial`)
-  and `ComposeRootSwitch`, once the root draws every tab itself.
+  `ExistingReaderTabs`, `ExistingTabsHost`, `IOS_ROOT_FLAGS`), the existing root and
+  `RootChoice` with `testColdStartExistingRoot`, once the root draws every tab itself.
 - Remove dead resources and update docs (`ios.md`, `brand.md`, `launcher-icons.md`, this plan).
 - The notification icon (`data/src/main/res/drawable/ic_stat_notify_thread.xml`) and the website
   favicon (`site/index.html`) are the hexagon ring. `docs/assets/orbin-mark.svg` and

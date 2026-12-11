@@ -155,7 +155,7 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         return rootHost
     }
 
-    /// The Compose root behind `ComposeRootSwitch`, hosting the existing reader for every tab
+    /// The Compose root, hosting the existing reader for every tab
     /// whose flag is still off. The lock window stays above it as it does above the native root.
     private func composeRootController(in scene: UIWindowScene, lock: AppLockModel) -> UIViewController {
         composeRoot?.dispose()

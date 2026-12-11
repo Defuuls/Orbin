@@ -26,7 +26,7 @@ MEMORY_GROWTH_MB = 20
 MEMORY_RUNS = 3
 THREAD_MB = 300
 COLD_TEST = "testColdStart"
-COMPOSE_ROOT_COLD_TEST = "testColdStartComposeRoot"
+EXISTING_ROOT_COLD_TEST = "testColdStartExistingRoot"
 TEST_NAME = re.compile(r"\btest[A-Z][A-Za-z0-9_]*")
 
 
@@ -296,33 +296,35 @@ def run_note(runs: list[dict], expected: int, require_end: bool = False) -> str 
     return None
 
 
-def judge_compose_root_cold(verdict: Verdict, samples: list[float], native: list[float]) -> None:
-    """The Compose root's launch is judged on its own samples, then against the native root's."""
-    judge_cold(verdict, COMPOSE_ROOT_COLD_TEST, samples, metric="M1r")
-    if len(samples) < 10 or len(native) < 10 or not finite(samples) or not finite(native):
-        verdict.add("M1r", COMPOSE_ROOT_COLD_TEST, "median vs testColdStart", "missing samples", "<= native", False)
+def judge_root_against_existing(verdict: Verdict, root: list[float], existing: list[float]) -> None:
+    """M1r: the shipped Compose root (testColdStart) launches no slower than the existing root.
+
+    The root's own budget is M1, judged on the same samples; this row only compares the medians.
+    """
+    if len(root) < 10 or len(existing) < 10 or not finite(root) or not finite(existing):
+        verdict.add("M1r", COLD_TEST, f"median vs {EXISTING_ROOT_COLD_TEST}", "missing samples", "<= existing", False)
         return
-    root, plain = median(samples), median(native)
+    shipped, old = median(root), median(existing)
     verdict.add(
         "M1r",
-        COMPOSE_ROOT_COLD_TEST,
-        "median vs testColdStart",
-        f"{root:.1f} vs {plain:.1f} ms",
-        "<= native",
-        root <= plain,
+        COLD_TEST,
+        f"median vs {EXISTING_ROOT_COLD_TEST}",
+        f"{shipped:.1f} vs {old:.1f} ms",
+        "<= existing",
+        shipped <= old,
     )
 
 
 def judge_ios(
     result_dir: Path,
     cold_samples: list[float],
-    compose_root_cold_samples: list[float] | None = None,
+    existing_root_cold_samples: list[float] | None = None,
 ) -> Verdict:
-    """[compose_root_cold_samples] is None for results from before the Compose root test existed."""
+    """[existing_root_cold_samples] is None for results from before the existing-root test existed."""
     verdict = Verdict()
     judge_cold(verdict, COLD_TEST, cold_samples)
-    if compose_root_cold_samples is not None:
-        judge_compose_root_cold(verdict, compose_root_cold_samples, cold_samples)
+    if existing_root_cold_samples is not None:
+        judge_root_against_existing(verdict, cold_samples, existing_root_cold_samples)
     immersive = ios_runs(result_dir / "m2a.json")
     judge_ios_frames(verdict, "M2a", "testImmersiveFrames", immersive)
     feed = ios_runs(result_dir / "m2b.json")
@@ -400,7 +402,7 @@ def launch_samples(document: object, test: str = COLD_TEST) -> list[float]:
     """Pull one test's XCTApplicationLaunchMetric samples out of an xcresulttool JSON document, in ms.
 
     A node naming a test sets which test the nodes under it belong to, matched by the whole name, so
-    testColdStart never collects testColdStartComposeRoot's launches. A launch metric under no test
+    testColdStart never collects testColdStartExistingRoot's launches. A launch metric under no test
     name at all counts for testColdStart, as older result documents only had that one.
     """
     found: list[float] = []
@@ -468,15 +470,15 @@ def main(argv: list[str] | None = None) -> int:
         verdict = judge_android(args.results, args.sidecar or args.results)
     else:
         cold: list[float] = []
-        root: list[float] = []
+        existing: list[float] = []
         if args.cold and args.cold.is_file():
             document = load_json(args.cold)
             cold = document.get("samplesMs", []) or launch_samples(document, COLD_TEST)
-            root = document.get("composeRootSamplesMs", []) or launch_samples(document, COMPOSE_ROOT_COLD_TEST)
+            existing = document.get("existingRootSamplesMs", []) or launch_samples(document, EXISTING_ROOT_COLD_TEST)
         verdict = judge_ios(
             args.results,
             [float(value) for value in cold],
-            [float(value) for value in root],
+            [float(value) for value in existing],
         )
     print(verdict.render(header_lines(args)))
     return 1 if verdict.failed else 0
