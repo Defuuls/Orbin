@@ -16,6 +16,7 @@ import com.orbin.core.ui.post.PreparedPostCommentText
 import com.orbin.core.ui.post.preparePostComment
 import com.orbin.domain.filter.ContentPolicy
 import com.orbin.domain.link.LinkPolicy
+import com.orbin.domain.media.viewerFiles
 import com.orbin.domain.thread.replyCounts
 import com.orbin.domain.thread.replyDepths
 import com.orbin.uinext.components.LocalPostTextSelectionHoisted
@@ -154,33 +155,31 @@ private fun Thread.mapThreadPresentation(
     val cells = mutableListOf<MediaCell>()
     val owners = mutableListOf<PostId>()
     val firstMediaByPost = mutableMapOf<String, Int>()
-    posts.forEach { post ->
-        post.attachments.forEachIndexed { offset, attachment ->
-            // Attachment ids are provider values and need not be unique across posts.
-            val fileKey = "${key.provider.value}/${key.board.value}/${post.id.value}/file/$offset"
-            firstMediaByPost.getOrPut(post.id.value.toString()) { attachments.size }
-            mediaIndex[fileKey] = attachments.size
-            attachmentsById[fileKey] = attachment
-            attachments.add(attachment)
-            cells.add(
-                MediaCell(
-                    id = fileKey,
-                    board = "/${key.board.value}/",
-                    spoiler = attachment.isSpoiler,
-                    details = attachment.attachmentDetails(),
-                    kind =
-                        when (attachment.type) {
-                            com.orbin.core.model.MediaType.IMAGE,
-                            com.orbin.core.model.MediaType.ANIMATED_IMAGE,
-                            -> MediaKind.IMAGE
-                            com.orbin.core.model.MediaType.VIDEO -> MediaKind.VIDEO
-                            com.orbin.core.model.MediaType.AUDIO -> MediaKind.AUDIO
-                            else -> MediaKind.UNKNOWN
-                        },
-                ),
-            )
-            owners.add(post.id)
-        }
+    // The shared numbering every screen opens the viewer with; nothing the permanent filter catches.
+    viewerFiles().forEach { file ->
+        val attachment = file.attachment
+        firstMediaByPost.getOrPut(file.postId.value.toString()) { attachments.size }
+        mediaIndex[file.key] = attachments.size
+        attachmentsById[file.key] = attachment
+        attachments.add(attachment)
+        cells.add(
+            MediaCell(
+                id = file.key,
+                board = "/${key.board.value}/",
+                spoiler = attachment.isSpoiler,
+                details = attachment.attachmentDetails(),
+                kind =
+                    when (attachment.type) {
+                        com.orbin.core.model.MediaType.IMAGE,
+                        com.orbin.core.model.MediaType.ANIMATED_IMAGE,
+                        -> MediaKind.IMAGE
+                        com.orbin.core.model.MediaType.VIDEO -> MediaKind.VIDEO
+                        com.orbin.core.model.MediaType.AUDIO -> MediaKind.AUDIO
+                        else -> MediaKind.UNKNOWN
+                    },
+            ),
+        )
+        owners.add(file.postId)
     }
     return ThreadPresentationIndex(
         thread = this,
@@ -282,16 +281,11 @@ fun ReaderPostComment(
 /** The shared HTTPS link rule; see [LinkPolicy.sanitize]. */
 fun safeExternalLink(url: String): String? = LinkPolicy.sanitize(url)
 
-/** Files and ownership helpers also serve navigation before a reader snapshot is subscribed. */
-fun Thread.mediaPostId(index: Int): PostId? {
-    if (index < 0) return null
-    var remaining = index
-    for (post in allPosts) {
-        if (remaining < post.attachments.size) return post.id
-        remaining -= post.attachments.size
-    }
-    return null
-}
+/**
+ * Files and ownership helpers also serve navigation before a reader snapshot is subscribed.
+ * [index] is the shared viewer numbering from `:domain`.
+ */
+fun Thread.mediaPostId(index: Int): PostId? = viewerFiles().getOrNull(index)?.postId
 
 private fun Post.authorLabel(): String =
     listOfNotNull(

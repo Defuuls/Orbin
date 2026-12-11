@@ -5,6 +5,8 @@ import com.orbin.core.model.PostFilterRule
 import com.orbin.core.model.PostId
 import com.orbin.core.model.ThreadMemory
 import com.orbin.core.model.UserContentFilters
+import com.orbin.domain.media.viewableFileIndices
+import com.orbin.domain.media.viewerFiles
 import com.orbin.domain.thread.projectReplyRows
 import com.orbin.uinext.screens.Post
 
@@ -103,24 +105,19 @@ fun ThreadPresentationIndex.knownPostIds(): Set<Long> = rows.mapTo(mutableSetOf(
 fun ThreadPresentationIndex.unseenPostIds(seen: Set<Long>): Set<Long> =
     knownPostIds() - seen - thread.originalPost.id.value
 
-/** Canonical file indices survive filters; a viewer must never mistake a filtered index for an original one. */
+/**
+ * Canonical file indices survive filters; a viewer must never mistake a filtered index for an original one.
+ * The rules are the shared ones in `:domain`, so this agrees with every viewer.
+ */
 fun ThreadPresentationIndex.visibleMediaIndices(
     settings: AppSettings,
     memory: ThreadMemory,
     revealedPostIds: Set<Long> = emptySet(),
-): List<Int> {
-    val visible =
-        readerRows(
-            nested = settings.threadLayout == com.orbin.core.model.ThreadLayout.NESTED,
-            foldedPaths = memory.foldedPaths,
-            hiddenPostIds = memory.hiddenPostIds,
-            hiddenPosterIds = memory.hiddenPosterIds,
-            postFilters = settings.postFilterRules,
-            revealedPostIds = revealedPostIds,
-        ).filter { it.hiddenReason == null && !it.preview && it.branchPath !in memory.foldedPaths }
-            .mapTo(mutableSetOf()) { it.id }
-    return attachments.indices.filter {
-        val owner = postIdForMediaIndex(it)?.value
-        owner?.toString() in visible || owner in revealedPostIds
-    }
-}
+): List<Int> =
+    thread
+        .viewableFileIndices(
+            thread.viewerFiles(),
+            settings,
+            memory,
+            revealedPostIds.mapTo(HashSet()) { PostId(it) },
+        ).sorted()

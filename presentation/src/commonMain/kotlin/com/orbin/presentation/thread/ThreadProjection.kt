@@ -9,7 +9,8 @@ import com.orbin.core.model.SwipeAction
 import com.orbin.core.model.SwipeTarget
 import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadMemory
-import com.orbin.core.model.isPermanentlyFiltered
+import com.orbin.domain.media.ThreadFile
+import com.orbin.domain.media.viewerFiles
 import com.orbin.domain.thread.replyDepths
 import com.orbin.presentation.copy.MessageKey
 
@@ -48,14 +49,14 @@ internal fun projectThread(hold: ThreadHold): ThreadContent {
     val depths = replyDepths(posts)
     val folded = foldedIds(hold.memory.foldedPaths)
     val hidden = hold.memory.hiddenPostIds
-    val indexes = viewerIndexes(posts)
+    val files = thread.viewerFiles().groupBy { it.postId }
     val known = posts.mapTo(HashSet()) { it.id.value }
     val seen = hold.memory.seenPostIds
     val baseline = hold.visitBaseline
     val parents = parentIds(posts, depths)
     val opPoster = thread.originalPost.poster.posterId
     val visible = visiblePosts(posts, depths, folded, hidden, hold.search)
-    val facts = RowFacts(depths, indexes, known, seen, folded, baseline, parents, opPoster)
+    val facts = RowFacts(depths, files, known, seen, folded, baseline, parents, opPoster)
     val rows =
         visible.map { (post, hiddenChildren) ->
             postRow(hold, post, facts, hiddenChildren)
@@ -92,7 +93,7 @@ private fun parentIds(
 
 private data class RowFacts(
     val depths: Map<PostId, Int>,
-    val indexes: Map<String, Int>,
+    val files: Map<PostId, List<ThreadFile>>,
     val known: Set<Long>,
     val seen: Set<Long>,
     val folded: Set<Long>,
@@ -113,7 +114,6 @@ private fun postRow(
     val known = facts.known
     val folded = facts.folded
     val depths = facts.depths
-    val indexes = facts.indexes
     val opPoster = facts.opPoster
     return ThreadPost(
         id = id,
@@ -128,7 +128,7 @@ private fun postRow(
         hiddenChildren = hiddenChildren,
         body = bodyRuns(post, known, hold.revealedText.contains(id)),
         plain = post.comment.plainText(),
-        media = mediaOf(post, indexes, hold.revealedMedia),
+        media = mediaOf(facts.files[post.id].orEmpty(), hold.revealedMedia),
         actions = actionsFor(if (post.isOriginalPost) SwipeTarget.POST else SwipeTarget.REPLY, hold),
     )
 }
@@ -214,39 +214,20 @@ private fun visiblePosts(
     return rows
 }
 
-private fun viewerIndexes(posts: List<Post>): Map<String, Int> {
-    val indexes = linkedMapOf<String, Int>()
-    var next = 0
-    posts.forEach { post ->
-        post.attachments.forEachIndexed { index, file ->
-            if (!file.isPermanentlyFiltered()) {
-                indexes[mediaKey(post.id.value, index)] = next
-                next += 1
-            }
-        }
-    }
-    return indexes
-}
-
-internal fun mediaKey(
-    postId: Long,
-    attachment: Int,
-): String = "$postId:$attachment"
-
+/** [files] are this post's files in the shared numbering; [revealed] holds the keys of uncovered spoilers. */
 private fun mediaOf(
-    post: Post,
-    indexes: Map<String, Int>,
+    files: List<ThreadFile>,
     revealed: Set<String>,
 ): List<ThreadMedia> =
-    post.attachments.mapIndexedNotNull { index, file ->
-        val viewer = indexes[mediaKey(post.id.value, index)] ?: return@mapIndexedNotNull null
+    files.map { entry ->
+        val file = entry.attachment
         ThreadMedia(
-            viewerIndex = viewer,
+            viewerIndex = entry.index,
             width = file.width,
             height = file.height,
             kind = file.kind(),
             spoiler = file.isSpoiler,
-            revealed = mediaKey(post.id.value, index) in revealed,
+            revealed = entry.key in revealed,
             description = file.originalFileName.ifBlank { file.extension },
             url = file.sourceUrl,
         )

@@ -22,6 +22,7 @@ import com.orbin.core.model.ThreadMemory
 import com.orbin.core.model.allowsPreload
 import com.orbin.core.model.downloadContext
 import com.orbin.core.model.isPermanentlyFiltered
+import com.orbin.domain.media.viewerFiles
 import com.orbin.domain.repository.DownloadRepository
 import com.orbin.domain.repository.InMemoryThreadMemoryRepository
 import com.orbin.domain.repository.SavedThreadRepository
@@ -319,23 +320,8 @@ class GalleryViewModel
                             }
                     )
             if (selectedIsFiltered) return GalleryContentState.SelectedUnavailable
-            val canonicalFiles =
-                if (thread.isPermanentlyFiltered()) {
-                    emptyList()
-                } else {
-                    thread.allPosts
-                        .filterNot { it.isPermanentlyFiltered() }
-                        .flatMap { post ->
-                            val occurrences = mutableMapOf<Pair<String, String>, Int>()
-                            post.attachments.filterNot { it.isPermanentlyFiltered() }.map { attachment ->
-                                val identity = attachment.id to attachment.sourceUrl
-                                val occurrence = occurrences.getOrDefault(identity, 0)
-                                occurrences[identity] = occurrence + 1
-                                attachment to
-                                    "thread:$threadKey:${post.id}:${attachment.id}:${attachment.sourceUrl}:$occurrence"
-                            }
-                        }
-                }
+            // One numbering for every screen: the thread screens open this viewer by the same index.
+            val canonicalFiles = thread.viewerFiles().map { it.attachment to it.key }
             val allMedia = canonicalFiles.map { it.first }.toImmutableList()
             var visibleIndices =
                 allMedia.indices
