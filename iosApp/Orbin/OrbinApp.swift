@@ -181,18 +181,23 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     /// The Compose root did not draw in time. This launch shows the existing reader instead, with
-    /// the lock cover still above it. The next launch tries the Compose root again.
+    /// the lock cover still above it. The window root stays a `ComposePresentationHost`, so a sheet
+    /// that is already up keeps that presentation context. The next launch tries the Compose root again.
     private func fallBackToExistingRoot() {
         guard composeRoot != nil, let window = window, let scene = window.windowScene else { return }
         composeRoot?.dispose()
         composeRoot = nil
         let lock = lockModel ?? AppLockModel()
         lockModel = lock
-        let rootHost = UIHostingController(rootView: LockedNativeRoot(isCovered: lock.covered))
-        installLockWindow(in: scene, lock: lock) { covered in
-            rootHost.rootView = LockedNativeRoot(isCovered: covered)
+        let reader = UIHostingController(rootView: LockedNativeRoot(isCovered: lock.covered))
+        installLockWindow(in: scene, lock: lock) { [weak reader] covered in
+            reader?.rootView = LockedNativeRoot(isCovered: covered)
         }
-        window.rootViewController = rootHost
+        if let host = window.rootViewController as? ComposePresentationHost {
+            host.fallBackToExistingReader(reader)
+        } else {
+            window.rootViewController = ComposePresentationHost(content: reader)
+        }
     }
 
     /// The lock cover lives in its own window above the reader's. Drawn inside the reader's root,

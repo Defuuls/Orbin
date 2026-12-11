@@ -93,6 +93,40 @@ final class ComposeRootBridgeTests: XCTestCase {
         XCTAssertEqual(host.preferredFocusEnvironments.first as? UIViewController, compose)
     }
 
+    func testAMissedDrawKeepsTheHostAndAnOpenSheet() {
+        let compose = UIViewController()
+        let host = ComposePresentationHost(content: compose)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        window.rootViewController = host
+        window.isHidden = false
+        addTeardownBlock {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+
+        let sheet = UIViewController()
+        let opened = expectation(description: "The sheet is presented on the host")
+        host.present(sheet, animated: false) {
+            opened.fulfill()
+        }
+        wait(for: [opened], timeout: 2)
+
+        let reader = UIViewController()
+        host.fallBackToExistingReader(reader)
+
+        XCTAssertTrue(window.rootViewController === host)
+        XCTAssertTrue(host.definesPresentationContext)
+        XCTAssertFalse(reader.definesPresentationContext)
+        XCTAssertNil(compose.parent)
+        XCTAssertFalse(compose.view.isDescendant(of: host.view))
+        XCTAssertEqual(reader.parent, host)
+        XCTAssertTrue(reader.view.isDescendant(of: host.view))
+        XCTAssertNil(host.view.accessibilityElements)
+        XCTAssertEqual(host.presentedViewController, sheet)
+        XCTAssertEqual(sheet.presentingViewController, host)
+        XCTAssertNil(compose.presentedViewController)
+    }
+
     func testTheLockCoverFollowsTheComposeViewOntoThePresentationHost() {
         let compose = UIViewController()
         compose.loadViewIfNeeded()
