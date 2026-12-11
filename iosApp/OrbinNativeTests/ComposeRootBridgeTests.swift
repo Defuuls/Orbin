@@ -28,6 +28,41 @@ final class ComposeRootBridgeTests: XCTestCase {
         ComposeRootCover.apply(covered: true, to: nil)
     }
 
+    func testThePresentationHostLeavesAccessibilityToItsSubviews() {
+        let compose = UIViewController()
+        let host = ComposePresentationHost(content: compose)
+        host.loadViewIfNeeded()
+
+        XCTAssertTrue(host.definesPresentationContext)
+        XCTAssertFalse(compose.definesPresentationContext)
+        XCTAssertNil(host.view.accessibilityElements)
+        XCTAssertFalse(host.view.isAccessibilityElement)
+        XCTAssertEqual(compose.parent, host)
+        XCTAssertTrue(compose.view.isDescendant(of: host.view))
+        XCTAssertNotEqual(compose.view, host.view)
+        XCTAssertEqual(host.childForStatusBarStyle, compose)
+        XCTAssertEqual(host.childForStatusBarHidden, compose)
+
+        let sheet = UIViewController()
+        ComposePresentationHost.exposeToAccessibility(sheet)
+        XCTAssertTrue(sheet.view.accessibilityViewIsModal)
+    }
+
+    func testTheLockCoverFollowsTheComposeViewOntoThePresentationHost() {
+        let compose = UIViewController()
+        compose.loadViewIfNeeded()
+        ComposeRootCover.apply(covered: true, to: compose.view)
+
+        let host = ComposePresentationHost(content: compose)
+        host.loadViewIfNeeded()
+        XCTAssertTrue(host.view.accessibilityElementsHidden)
+        XCTAssertFalse(host.view.isUserInteractionEnabled)
+
+        ComposeRootCover.apply(covered: false, to: compose.view)
+        XCTAssertFalse(host.view.accessibilityElementsHidden)
+        XCTAssertTrue(host.view.isUserInteractionEnabled)
+    }
+
     func testEveryRootTabMapsToAReaderTabAndBack() {
         for name in ["Home", "Boards", "Library", "Settings"] {
             let tab = NativeTab(rootTabName: name)
