@@ -121,7 +121,7 @@ jobs:
 
       - name: Native and startup tests on iOS 27
         if: ${{ !cancelled() && steps.simulator_build.outcome == 'success' }}
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: >-
           xcodebuild test
           -project iosApp/Orbin.xcodeproj

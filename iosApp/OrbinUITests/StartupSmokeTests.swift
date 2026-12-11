@@ -9,6 +9,7 @@ import XCTest
 ///
 /// XCTest runs these in name order on one installation: the live test needs a fresh install, so
 /// it runs first, and the bundled test accepts either a finished or an unfinished setup.
+/// `SettingsSmokeTests.swift` adds the pre-flip Settings case to this class, after the live test.
 final class StartupSmokeTests: XCTestCase {
     private static let bundledDirectoryArgument = "-OrbinUITestBundledDirectory"
     private static let bundledDirectoryEnvironment = "ORBIN_UI_TEST_BUNDLED_DIRECTORY"
@@ -23,7 +24,9 @@ final class StartupSmokeTests: XCTestCase {
         "Skipped: the real board directory did not load, so the live first-run check could not run. " +
         "This test depends on the network; testReaderScreensWithBundledBoardDirectory covers the app offline."
 
-    private var app: XCUIApplication!
+    /// Read by `SettingsSmokeTests.swift`, which adds a case to this class so the fresh-install
+    /// test above stays first.
+    var app: XCUIApplication!
     private var hasOpenedFeed = false
     private var usesBundledDirectory = false
 
@@ -225,7 +228,7 @@ final class StartupSmokeTests: XCTestCase {
         app = nil
     }
 
-    private func launchWithBundledDirectory(textSize: UIContentSizeCategory, extraArguments: [String] = []) {
+    func launchWithBundledDirectory(textSize: UIContentSizeCategory, extraArguments: [String] = []) {
         app.terminate()
         prepareBundledLaunch(textSize: textSize, extraArguments: extraArguments)
         app.launch()
@@ -242,7 +245,7 @@ final class StartupSmokeTests: XCTestCase {
 
     /// The live test usually finishes setup first; when it was skipped or stopped early, setup
     /// is completed here by following /3/ from the bundled directory.
-    private func completeSetupWithBundledDirectoryIfNeeded() {
+    func completeSetupWithBundledDirectoryIfNeeded() {
         let getStarted = app.buttons.matching(NSPredicate(format: "label == %@", "Get started")).firstMatch
         let startBrowsing = app.buttons.matching(NSPredicate(format: "label == %@", "Start browsing")).firstMatch
         let feedTab = navigationEntry("FEED")
@@ -482,7 +485,7 @@ final class StartupSmokeTests: XCTestCase {
     }
 
     /// A Compose root tab, by its `ChromeTags.navItem` tag.
-    private func rootTab(_ name: String) -> XCUIElement {
+    func rootTab(_ name: String) -> XCUIElement {
         app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier == %@", "orbin-nav-item-\(name)")
         ).firstMatch
@@ -543,7 +546,7 @@ final class StartupSmokeTests: XCTestCase {
         ).firstMatch
     }
 
-    private func waitUntilHittable(_ elements: [XCUIElement], description: String) {
+    func waitUntilHittable(_ elements: [XCUIElement], description: String) {
         let visible = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in elements.contains { $0.exists && $0.isHittable } },
             object: nil
@@ -559,7 +562,7 @@ final class StartupSmokeTests: XCTestCase {
         return XCTWaiter.wait(for: [visible], timeout: timeout) == .completed
     }
 
-    private func waitUntilExists(_ elements: [XCUIElement], description: String) {
+    func waitUntilExists(_ elements: [XCUIElement], description: String) {
         let visible = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in elements.contains { $0.exists } },
             object: nil
@@ -567,7 +570,7 @@ final class StartupSmokeTests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 30), .completed, description)
     }
 
-    private func dismissReleaseNotesIfPresent() {
+    func dismissReleaseNotesIfPresent() {
         let done = releaseNotesDoneButton()
         if done.exists && done.isHittable {
             done.tap()

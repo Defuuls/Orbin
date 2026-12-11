@@ -261,8 +261,12 @@ struct NativeRootView: View {
     }
 
     private var nativeAccentColor: Color {
-        if SettingsHostKt.settingsRedesignEnabled() {
-            let packed = Int(IosAccentKt.iosAccentArgb(redesign: true, accentName: accentThemeName, customColorArgb: 0))
+        // The same launch value as the settings screen and SettingsViewModel, so the accent agrees.
+        let redesign = SettingsHostKt.settingsRedesignEnabled()
+        if redesign {
+            let packed = Int(
+                IosAccentKt.iosAccentArgb(redesign: redesign, accentName: accentThemeName, customColorArgb: 0)
+            )
             return color(from: packed)
         }
         switch accentThemeName {

@@ -9,13 +9,33 @@ import com.orbin.presentation.settings.SettingsStores
 import com.orbin.presentation.settings.SettingsViewModel
 import com.orbin.ui.settings.settingsViewController
 import kotlinx.coroutines.flow.MutableStateFlow
+import platform.Foundation.NSProcessInfo
 import platform.UIKit.UIViewController
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.Platform
 
 private var settingsModel: SettingsViewModel? = null
 
-/** The per-destination flag. Off keeps the existing settings screen. */
+/**
+ * Decided once. [settingsRedesignEnabled], the accent and [createSettingsModel] all read it, so the
+ * screen, the theme behaviour and the accent cannot disagree.
+ */
+@OptIn(ExperimentalNativeApi::class)
+private val redesignForThisLaunch: Boolean by lazy {
+    settingsRedesignChosen(
+        flag = ScreenFlags.SETTINGS,
+        testBuild = Platform.isDebugBinary,
+        arguments = NSProcessInfo.processInfo.arguments.mapNotNull { it as? String },
+    )
+}
+
+/**
+ * Whether this launch shows the redesigned Settings. Off keeps the existing screen. A debug or
+ * test build can open the new screen early with [SettingsRedesignLaunch.ARGUMENT]; a release
+ * build ignores that argument and follows [ScreenFlags.SETTINGS].
+ */
 @Suppress("unused")
-fun settingsRedesignEnabled(): Boolean = ScreenFlags.SETTINGS
+fun settingsRedesignEnabled(): Boolean = redesignForThisLaunch
 
 /** Compose settings. The host calls this only when [settingsRedesignEnabled] is true. */
 @Suppress("unused")
@@ -25,6 +45,7 @@ fun makeSettingsController(): UIViewController {
 }
 
 private fun createSettingsModel(): SettingsViewModel {
+    val redesign = settingsRedesignEnabled()
     val graph = AppGraph
     val backup = nativeUiBackup()
     val cloud = nativeUiCloudSync()
@@ -44,6 +65,7 @@ private fun createSettingsModel(): SettingsViewModel {
         IosSettingsServices(backup, cloud, NativeReaderCleanup),
         SettingPlatform.IOS,
         graph.appVersion,
+        redesign = redesign,
     )
 }
 
