@@ -33,6 +33,8 @@ jobs:
         uses: ./.github/actions/setup-jdk-gradle
         with:
           gradle-home-cache-excludes: caches/build-cache-1
+          # Restore only, to keep main's Actions cache under its limit (see the input's description).
+          cache-read-only: 'true'
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

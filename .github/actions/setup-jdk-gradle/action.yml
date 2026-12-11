@@ -7,7 +7,14 @@ inputs:
     required: false
     default: 'false'
   cache-read-only:
-    description: Restore the Gradle cache without writing it back (use for release builds).
+    description: >-
+      Restore the Gradle cache without writing it back. Use it for release builds, and on main for
+      jobs that are not on the merge path (CodeQL, instrumentation tests, the iOS Release archive).
+      Each writing job saves its own copy of the dependencies, about 0.9 GB per push to main, and
+      the repository's Actions cache holds 10 GB, dropping the least recently used entries first.
+      With every job writing, one push saved about 4.5 GB, so the Kotlin/Native compiler cache that
+      the iOS simulator tests restore was dropped after about two pushes and those tests took up
+      to 49 minutes instead of under 10.
     required: false
     default: 'false'
   gradle-home-cache-excludes:
