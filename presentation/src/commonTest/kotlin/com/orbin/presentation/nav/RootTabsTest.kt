@@ -223,6 +223,27 @@ class RootTabsTest {
         assertEquals("Library", saved.get<String>(SELECTED_TAB_KEY))
     }
 
+    @Test
+    fun savedStateOpensOnTheTabItWasGiven() {
+        val tabs = RootTabs(savedStateWithRootTab(RootTab.Library))
+
+        assertEquals(
+            RootTabsState(RootTab.Library, setOf(RootTab.Library), existingTab = RootTab.Library),
+            tabs.state.value,
+        )
+    }
+
+    @Test
+    fun aStoredSettingsTabOpensTheRedesignedSettings() {
+        val flags = TabFlags(feed = false, boards = false, library = false, settings = true)
+        val tabs = RootTabs(savedStateWithRootTab(RootTab.Settings), flags = flags)
+
+        assertEquals(
+            RootTabsState(RootTab.Settings, setOf(RootTab.Settings), existingTab = null),
+            tabs.state.value,
+        )
+    }
+
     private fun restoredSettings(flags: TabFlags): RootTabsState {
         val saved = SavedStateHandle()
         RootTabs(saved, flags = flags).apply {

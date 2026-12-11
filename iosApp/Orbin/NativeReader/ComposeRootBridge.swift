@@ -135,7 +135,7 @@ enum ComposeRootCover {
 /// already claim Escape (`inputEscape` or SwiftUI `.keyboardShortcut(.cancelAction)`). Other
 /// reader shortcuts are left on the chain so they still fire.
 final class ComposePresentationHost: UIViewController {
-    private let content: UIViewController
+    private var content: UIViewController
 
     init(content: UIViewController) {
         self.content = content
@@ -165,6 +165,30 @@ final class ComposePresentationHost: UIViewController {
         // The launch cover already ran, before this view existed.
         view.accessibilityElementsHidden = content.view.accessibilityElementsHidden
         view.isUserInteractionEnabled = content.view.isUserInteractionEnabled
+    }
+
+    /// The Compose child never drew, so the existing reader takes its place.
+    ///
+    /// This controller stays the window root and the presentation context. A sheet already
+    /// presented here stays presented on this host; it is not left attached to the child that
+    /// is removed, and the window root is not replaced by the reader.
+    func fallBackToExistingReader(_ reader: UIViewController) {
+        let previous = content
+        guard previous !== reader else { return }
+        let covered = previous.view.accessibilityElementsHidden
+        reader.definesPresentationContext = false
+        reader.view.frame = view.bounds
+        reader.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addChild(reader)
+        view.addSubview(reader.view)
+        previous.willMove(toParent: nil)
+        previous.view.removeFromSuperview()
+        previous.removeFromParent()
+        reader.didMove(toParent: self)
+        content = reader
+        // The reader is in the host now, so the cover reaches both this view and the host.
+        ComposeRootCover.apply(covered: covered, to: reader.view)
+        UIAccessibility.post(notification: .screenChanged, argument: reader.view)
     }
 
     override func viewDidLayoutSubviews() {

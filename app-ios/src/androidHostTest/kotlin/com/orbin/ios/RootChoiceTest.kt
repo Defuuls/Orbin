@@ -43,4 +43,30 @@ class RootChoiceTest {
             RootChoice.RETIRED_TRIAL_KEYS,
         )
     }
+
+    @Test
+    fun aLaunchTheGuardRefusesOpensTheExistingRoot() {
+        assertFalse(
+            composeRootChosen(
+                testBuild = false,
+                arguments = listOf("Orbin"),
+                launchGuardAllowsCompose = false,
+            ),
+        )
+        assertFalse(
+            composeRootChosen(
+                testBuild = true,
+                arguments = listOf("Orbin"),
+                launchGuardAllowsCompose = false,
+            ),
+        )
+    }
+
+    @Test
+    fun retiredTrialKeysAreRemovedOnce() {
+        assertEquals("orbin.composeRoot.retiredTrialKeysRemoved", RootChoice.RETIRED_TRIAL_KEYS_REMOVED)
+        assertFalse(RootChoice.RETIRED_TRIAL_KEYS_REMOVED in RootChoice.RETIRED_TRIAL_KEYS)
+        assertEquals(RootChoice.RETIRED_TRIAL_KEYS, retiredTrialKeysToRemove(alreadyRemoved = false))
+        assertEquals(emptyList(), retiredTrialKeysToRemove(alreadyRemoved = true))
+    }
 }

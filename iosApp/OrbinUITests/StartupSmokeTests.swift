@@ -475,19 +475,25 @@ final class StartupSmokeTests: XCTestCase {
     }
 
     /// One cold launch with the bundled directory, timed until [element] can be tapped.
+    ///
+    /// `waitForExistence` returns when the element exists, which can be before it can be tapped, so
+    /// the wait is an expectation for the same "exists and can be tapped" check the old loop used.
     private func coldStart(extraArguments: [String], until element: XCUIElement, description: String) -> TimeInterval {
         app.terminate()
         prepareBundledLaunch(textSize: .large, extraArguments: extraArguments)
+        let tappable = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in element.exists && element.isHittable },
+            object: nil
+        )
         let started = Date()
         app.launch()
-        let deadline = started.addingTimeInterval(60)
-        while !(element.exists && element.isHittable) {
-            if Date() > deadline {
-                XCTFail("\(description) did not appear within 60 seconds of a cold launch")
-                break
-            }
+        let remaining = 60 - Date().timeIntervalSince(started)
+        let result = XCTWaiter.wait(for: [tappable], timeout: max(0, remaining))
+        let elapsed = Date().timeIntervalSince(started)
+        if result != .completed {
+            XCTFail("\(description) did not appear within 60 seconds of a cold launch")
         }
-        return Date().timeIntervalSince(started)
+        return elapsed
     }
 
     private func median(_ values: [TimeInterval]) -> TimeInterval {
