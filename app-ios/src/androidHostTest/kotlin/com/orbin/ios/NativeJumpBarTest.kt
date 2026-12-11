@@ -50,6 +50,28 @@ class NativeJumpBarTest {
     }
 
     @Test
+    fun everyJumpEntryYieldsAUniqueAccessibilityIdentifier() {
+        val queries = listOf("", "g", "cook", "fit", "/G/", "al", "home")
+        for (query in queries) {
+            val entries = nativeJumpBarEntries(query, boards, "site")
+            val identifiers = entries.map(::nativeJumpBarRowIdentifier)
+            assertEquals(identifiers.distinct(), identifiers, query)
+            assertEquals(entries.map { "jump-bar-entry-${it.id}" }, identifiers, query)
+        }
+
+        val home = nativeJumpBarEntries("", boards, "site").first { it.id == "home" }
+        val go = nativeJumpBarEntries("fit", boards, "site").first { it.kind == "go" }
+        assertEquals("jump-bar-entry-home", nativeJumpBarRowIdentifier(home))
+        assertEquals("Home, Boards you follow or star", nativeJumpBarRowLabel(home))
+        assertEquals("jump-bar-entry-go/fit", nativeJumpBarRowIdentifier(go))
+        assertEquals("Go to /fit/", nativeJumpBarRowLabel(go))
+        assertEquals(
+            "jump-bar-entry-site/ck",
+            nativeJumpBarRowIdentifier(nativeJumpBarEntries("", boards, "site").first { it.code == "ck" }),
+        )
+    }
+
+    @Test
     fun launchValuesRoundTrip() {
         val entries = nativeJumpBarEntries("", boards, "site")
         val values = entries.map { nativeLaunchValue(it) }

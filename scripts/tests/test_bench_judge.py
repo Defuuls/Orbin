@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import tempfile
@@ -84,6 +85,40 @@ class BenchJudgeTest(unittest.TestCase):
             self.assertEqual(by_metric["M4"], "PASS")
             self.assertEqual(by_metric["M5"], "PASS")
             self.assertTrue(verdict.failed)
+
+    def test_ch17_record_carries_every_row_and_the_run_metadata(self) -> None:
+        verdict = bench_judge.Verdict()
+        verdict.add("M3", "immersiveFrames", "P90 of 500", "210.0 ms (0 unprepared)", "<= 300 ms", True)
+        verdict.add("M4", "immersiveMemory", "median of 3", "12.0% and 25.0 MB", "<= 10% and <= 20 MB", False)
+        args = argparse.Namespace(
+            platform="android",
+            ch_subject="old",
+            commit="abc1234",
+            device="Pixel 10 Pro XL",
+            os="17",
+            ch_network="clips stored on the device (no network fetch)",
+            build="benchmarkRelease",
+            refresh_hz=120.0,
+        )
+        record = bench_judge.ch17_record(verdict, args)
+        self.assertEqual(record["id"], "CH-17")
+        self.assertEqual(record["subject"], "old")
+        self.assertEqual(record["commit"], "abc1234")
+        self.assertEqual(record["network"], "clips stored on the device (no network fetch)")
+        self.assertEqual(record["outputs"]["overall"], "FAIL")
+        self.assertEqual([row["metric"] for row in record["outputs"]["rows"]], ["M3", "M4"])
+        self.assertEqual(record["outputs"]["rows"][1]["result"], "FAIL")
+        self.assertEqual(record["inputs"], {"build": "benchmarkRelease", "refreshHz": 120.0})
+
+    def test_ch_out_writes_a_recording_beside_the_verdict(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "nested" / "ch-17.json"
+            status = bench_judge.main(["android", "--results", tmp, "--commit", "abc", "--ch-out", str(out)])
+            self.assertEqual(status, 1)  # no results at all fails every metric
+            record = json.loads(out.read_text(encoding="utf-8"))
+        self.assertEqual(record["id"], "CH-17")
+        self.assertEqual(record["outputs"]["overall"], "FAIL")
+        self.assertTrue(record["outputs"]["rows"])
 
     def test_ios_memory_growth_uses_physical_footprint(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
