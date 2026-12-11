@@ -4,16 +4,11 @@ import com.orbin.core.model.DownloadMediaContext
 import com.orbin.core.model.DownloadRecord
 import com.orbin.domain.repository.DownloadRepository
 import com.orbin.presentation.flags.ScreenFlags
-import com.orbin.presentation.settings.BackupImportCounts
-import com.orbin.presentation.settings.DeviceSyncState
 import com.orbin.presentation.settings.SettingPlatform
-import com.orbin.presentation.settings.SettingsServices
 import com.orbin.presentation.settings.SettingsStores
 import com.orbin.presentation.settings.SettingsViewModel
 import com.orbin.ui.settings.settingsViewController
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 import platform.UIKit.UIViewController
 
 private var settingsModel: SettingsViewModel? = null
@@ -46,35 +41,10 @@ private fun createSettingsModel(): SettingsViewModel {
             graph.addSite,
             graph.updates,
         ),
-        IosSettingsServices(backup, cloud),
+        IosSettingsServices(backup, cloud, NativeReaderCleanup),
         SettingPlatform.IOS,
         graph.appVersion,
     )
-}
-
-private class IosSettingsServices(
-    private val backup: IosBackup,
-    private val cloud: CloudSyncController,
-) : SettingsServices {
-    override val deviceSync: Flow<DeviceSyncState> =
-        cloud.state.map { state ->
-            DeviceSyncState(enabled = state.enabled, available = state.available, detail = state.detail)
-        }
-
-    override fun setDeviceSyncEnabled(enabled: Boolean) = cloud.setEnabled(enabled)
-
-    override fun syncDeviceNow() = cloud.syncNow()
-
-    override fun deleteDeviceSync() = cloud.deleteCloudData()
-
-    override suspend fun exportBackup(versionName: String) {
-        backup.exportToJson()
-    }
-
-    override suspend fun importBackup(text: String): BackupImportCounts {
-        val (boards, bookmarks) = backup.importFromJson(text).getOrThrow()
-        return BackupImportCounts(boards = boards, bookmarks = bookmarks, searches = 0)
-    }
 }
 
 private object IdleDownloads : DownloadRepository {

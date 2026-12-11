@@ -62,27 +62,9 @@ internal fun actionRows(): List<ActionSpec> =
             SettingsCopy.CLEAR_DOWNLOADS,
             SettingPlatform.ANDROID,
         ),
-        ActionSpec(
-            "clearMediaCache",
-            SettingsSection.DATA,
-            SettingsCopy.CLEAR_MEDIA,
-            detail = { snap -> snap.imageCacheLabel },
-            trailing = TrailingKind.MACHINE,
-        ),
-        ActionSpec(
-            "clearImageCache",
-            SettingsSection.DATA,
-            SettingsCopy.CLEAR_IMAGES,
-            detail = { snap -> snap.imageCacheLabel },
-            trailing = TrailingKind.MACHINE,
-        ),
-        ActionSpec(
-            "clearVideoCache",
-            SettingsSection.DATA,
-            SettingsCopy.CLEAR_VIDEO,
-            detail = { snap -> snap.videoCacheLabel },
-            trailing = TrailingKind.MACHINE,
-        ),
+        cacheRow("clearMediaCache", SettingsCopy.CLEAR_MEDIA) { snap -> snap.imageCacheLabel },
+        cacheRow("clearImageCache", SettingsCopy.CLEAR_IMAGES) { snap -> snap.imageCacheLabel },
+        cacheRow("clearVideoCache", SettingsCopy.CLEAR_VIDEO) { snap -> snap.videoCacheLabel },
         ActionSpec("exportBackup", SettingsSection.BACKUP, SettingsCopy.EXPORT),
         ActionSpec("importBackup", SettingsSection.BACKUP, SettingsCopy.IMPORT),
         ActionSpec(
@@ -267,3 +249,17 @@ private fun apolloChoice(
             repo.setApolloSwipeConfig(next)
         },
     )
+
+/** Cache rows are Android-only: iOS has no cache sizes, and clears its caches with activity. */
+private fun cacheRow(
+    id: String,
+    label: SettingsCopy,
+    detail: (SettingsSnapshot) -> String,
+) = ActionSpec(
+    id,
+    SettingsSection.DATA,
+    label,
+    SettingPlatform.ANDROID,
+    detail = detail,
+    trailing = TrailingKind.MACHINE,
+)

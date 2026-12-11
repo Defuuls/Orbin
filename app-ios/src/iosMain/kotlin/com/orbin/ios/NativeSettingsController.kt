@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import platform.Foundation.NSUserDefaults
 import kotlin.concurrent.Volatile
 
 /**
@@ -178,13 +177,8 @@ object NativeSettingsController {
                 disarmJob?.cancel()
                 disarmJob = null
                 if (id == SettingIds.CLEAR_ACTIVITY) {
-                    NSUserDefaults.standardUserDefaults.removeObjectForKey("orbin.native.hiddenThreads")
-                    NSUserDefaults.standardUserDefaults.removeObjectForKey("orbin.native.selectedThreadId")
-                    NativeUiThreads.clear()
-                    platform.Foundation.NSNotificationCenter.defaultCenter.postNotificationName(
-                        "OrbinClearNativeCaches",
-                        `object` = null,
-                    )
+                    forgetNativeReaderState()
+                    emptyNativeImageCaches()
                     AppGraph.scope.launch(Dispatchers.Default) { clearNativeVideoCache() }
                 }
                 if (wasArmed) Haptics.success() else Haptics.light()
