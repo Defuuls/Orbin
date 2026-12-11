@@ -103,6 +103,8 @@
     <string name="settings_colorful_indents">Colored reply indents</string>
     <string name="settings_quote_previews">Quote previews</string>
     <string name="settings_volume_keys">Volume keys move between posts</string>
+    <string name="settings_jump_button">Jump button</string>
+    <string name="settings_deleted_archive">Ask 4plebs for a deleted thread</string>
     <string name="settings_live_refresh">Live refresh</string>
     <string name="settings_hidden_patterns">Hidden thread patterns</string>
     <string name="settings_filter_rules">Post filters</string>

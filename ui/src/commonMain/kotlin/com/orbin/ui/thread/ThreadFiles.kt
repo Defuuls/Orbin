@@ -1,14 +1,17 @@
 package com.orbin.ui.thread
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -17,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -56,17 +58,18 @@ internal fun ThreadFiles(
     modifier: Modifier = Modifier,
 ) {
     val visible = content.files.filter { content.fileFilter.matches(it.kind) }
-    Box(modifier.fillMaxSize()) {
+    val scheme = LocalScheme.current
+    Column(modifier.fillMaxSize()) {
+        FileFilters(
+            content.fileFilter,
+            onIntent,
+            Modifier.fillMaxWidth().background(scheme.ground).testTag(ThreadTags.FILE_FILTERS),
+        )
+        Box(Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(scheme.hairline))
         LazyVerticalGrid(
             columns = GridCells.Adaptive(FeedGridMetrics.minCell.dp),
-            modifier = Modifier.fillMaxSize().testTag(ThreadTags.FILES),
-            contentPadding =
-                PaddingValues(
-                    start = FeedGridMetrics.padding.dp,
-                    end = FeedGridMetrics.padding.dp,
-                    top = (OrbinMetrics.CHIP + OrbinMetrics.SCREEN).dp,
-                    bottom = OrbinMetrics.SCREEN.dp,
-                ),
+            modifier = Modifier.weight(1f).fillMaxWidth().testTag(ThreadTags.FILES),
+            contentPadding = PaddingValues(FeedGridMetrics.padding.dp),
             horizontalArrangement = Arrangement.spacedBy(FeedGridMetrics.gap.dp),
             verticalArrangement = Arrangement.spacedBy(FeedGridMetrics.gap.dp),
         ) {
@@ -86,11 +89,6 @@ internal fun ThreadFiles(
                 FileTile(tile, onIntent)
             }
         }
-        FileFilters(
-            content.fileFilter,
-            onIntent,
-            Modifier.align(Alignment.TopStart).fillMaxWidth(),
-        )
     }
 }
 

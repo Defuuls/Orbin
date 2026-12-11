@@ -48,6 +48,8 @@ enum class MessageKey(
     THREAD_REPLY_MISSING("thread_reply_missing"),
     THREAD_REPLY_HIDDEN("thread_reply_hidden"),
     THREAD_REPLY_FILTERED("thread_reply_filtered"),
+    THREAD_PAGE_SAVED("thread_page_saved"),
+    THREAD_PAGE_FAILED("thread_page_failed"),
     ;
 
     fun text(): String = MessageCatalog.text(id)

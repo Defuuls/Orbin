@@ -95,5 +95,7 @@ private fun MessageKey.sentence(): String =
         MessageKey.THREAD_REPLY_MISSING,
         MessageKey.THREAD_REPLY_HIDDEN,
         MessageKey.THREAD_REPLY_FILTERED,
+        MessageKey.THREAD_PAGE_SAVED,
+        MessageKey.THREAD_PAGE_FAILED,
         -> stringResource(Res.string.search_error_unknown_detail)
     }

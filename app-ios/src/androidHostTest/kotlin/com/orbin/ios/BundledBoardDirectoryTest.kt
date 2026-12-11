@@ -1,5 +1,6 @@
 package com.orbin.ios
 
+import com.orbin.core.common.result.OrbinResult
 import com.orbin.core.model.Board
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.CatalogRequest
@@ -7,15 +8,20 @@ import com.orbin.core.model.CatalogThread
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadId
+import com.orbin.domain.repository.BoardRepository
 import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderCapabilities
 import com.orbin.provider.api.ProviderException
 import com.orbin.provider.api.ProviderMetadata
+import com.orbin.provider.api.ProviderRegistry
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -106,4 +112,40 @@ class BundledBoardDirectoryTest {
                 assertTrue(catalog.isNotEmpty(), "/${board.id.value}/ has no bundled threads")
             }
         }
+
+    @Test
+    fun aBundledFirstRunReadsTheFixtureAndNotTheLiveRepository() =
+        runTest {
+            val sites = boardSources(listOf(fourchan, bbwchan), bundledDirectory = true)
+            val boards = firstRunBoardRepository(bundledDirectory = true, live = UnusedBoards(), fixtureSites = sites)
+            val registry = firstRunRegistry(bundledDirectory = true, live = UnusedRegistry(), fixtureSites = sites)
+
+            assertEquals(listOf("fourchan"), registry.all().map { it.metadata.id.value })
+            val loaded = assertIs<OrbinResult.Success<List<Board>>>(boards.refreshBoards(ProviderId("fourchan")))
+            assertEquals(listOf("3", "ck", "diy", "g"), loaded.data.map { it.id.value })
+            assertEquals("3DCG", loaded.data.first().title)
+        }
+
+    @Test
+    fun anOrdinaryLaunchKeepsTheLiveFirstRunSources() {
+        val boards = UnusedBoards()
+        val registry = UnusedRegistry()
+        assertSame(boards, firstRunBoardRepository(bundledDirectory = false, live = boards, fixtureSites = emptyList()))
+        assertSame(registry, firstRunRegistry(bundledDirectory = false, live = registry, fixtureSites = emptyList()))
+    }
+}
+
+private class UnusedBoards : BoardRepository {
+    override fun observeBoards(provider: ProviderId): Flow<List<Board>> = emptyFlow()
+
+    override suspend fun refreshBoards(provider: ProviderId): OrbinResult<List<Board>> =
+        error("The live directory was requested")
+}
+
+private class UnusedRegistry : ProviderRegistry {
+    override fun all(): List<ImageBoardProvider> = error("The live sites were requested")
+
+    override fun get(id: ProviderId): ImageBoardProvider = error("The live sites were requested")
+
+    override fun default(): ImageBoardProvider = error("The live sites were requested")
 }
