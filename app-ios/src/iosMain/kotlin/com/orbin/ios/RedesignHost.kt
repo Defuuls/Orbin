@@ -73,6 +73,26 @@ fun redesignCatalogController(
         onOpenThread,
         { url -> NativeUiLinks.open(url) },
         onBack,
+        onOpenShownFile = { threadId, url, video ->
+            onOpenViewer(
+                threadId,
+                ThreadViewerRequest(
+                    index = 0,
+                    postId = threadId,
+                    url = url,
+                    files =
+                        listOf(
+                            IosThreadViewerFile(
+                                postId = threadId,
+                                url = url,
+                                video = video,
+                                animated = false,
+                                spoiler = false,
+                            ),
+                        ),
+                ),
+            )
+        },
         threadPane = { threadId ->
             val rowTitle =
                 (model.state.value as? ScreenState.Content)

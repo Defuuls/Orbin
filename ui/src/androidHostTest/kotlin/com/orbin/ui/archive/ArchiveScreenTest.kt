@@ -7,18 +7,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.orbin.core.common.result.DataError
 import com.orbin.presentation.archive.ArchiveErrorKind
 import com.orbin.presentation.archive.ArchiveFailure
 import com.orbin.presentation.archive.ArchiveState
 import com.orbin.presentation.archive.toArchiveFailure
+import com.orbin.presentation.copy.MessageKey
+import com.orbin.presentation.state.ScreenState
+import com.orbin.presentation.state.UiError
+import com.orbin.presentation.thread.ThreadIntent
 import com.orbin.ui.theme.OrbinTheme
+import com.orbin.ui.thread.ThreadNotFoundWithArchive
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
 
 /** Archive failures use resource sentences. Exception text is not drawn. */
 @RunWith(RobolectricTestRunner::class)
@@ -54,6 +63,56 @@ class ArchiveScreenTest {
             val sentence = expected(cover(error))
             composeRule.onAllNodesWithText(sentence, substring = true).assertCountEquals(1)
         }
+    }
+
+    @Test
+    fun aRateLimitMeasuredInHoursUsesTheHoursSentence() {
+        composeRule.setContent {
+            OrbinTheme {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    ArchiveScreen(
+                        state =
+                            ArchiveState.Failed(
+                                ArchiveFailure(ArchiveErrorKind.RateLimited, retryAfterSeconds = 60L * 60L),
+                            ),
+                        onIntent = {},
+                        onClose = {},
+                    )
+                    ArchiveScreen(
+                        state =
+                            ArchiveState.Failed(
+                                ArchiveFailure(ArchiveErrorKind.RateLimited, retryAfterSeconds = 90L * 60L),
+                            ),
+                        onIntent = {},
+                        onClose = {},
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("The archive asked for a wait of about 1 hour.").assertExists()
+        composeRule.onNodeWithText("The archive asked for a wait of about 2 hours.").assertExists()
+    }
+
+    @Test
+    fun pressingBackSendsClose() {
+        val intents = mutableListOf<ThreadIntent>()
+        composeRule.setContent {
+            OrbinTheme {
+                ThreadNotFoundWithArchive(
+                    title = "Gone",
+                    threadState =
+                        ScreenState.Failed(
+                            UiError(MessageKey.ERROR_NOT_FOUND_TITLE, MessageKey.ERROR_NOT_FOUND_DETAIL),
+                        ),
+                    archiveState = ArchiveState.Offer(hostName = "4plebs"),
+                    onThread = { intents += it },
+                    onArchive = {},
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        assertEquals(ThreadIntent.Close, intents.single())
     }
 }
 

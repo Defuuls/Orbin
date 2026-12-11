@@ -1,11 +1,17 @@
 package com.orbin.ui.state
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.LayoutDirection
 import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
@@ -17,6 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -61,5 +68,46 @@ class StateViewsTest {
         assertEquals(1, retries)
         val circle = composeRule.onNodeWithTag(StateTags.ICON).getUnclippedBoundsInRoot()
         assertEquals(OrbinMetrics.STATE_ICON.toFloat(), (circle.bottom - circle.top).value, 0.5f)
+    }
+
+    @Test
+    fun rtlKeepsAnEnglishPeriodAfterTheSentence() {
+        val layout = errorLayout("This did not load.", rtl = true)
+        val text = layout.layoutInput.text.text
+        val first = layout.getBoundingBox(text.indexOf('T'))
+        val period = layout.getBoundingBox(text.lastIndexOf('.'))
+        assertTrue(text.contains("\u200E."), text)
+        assertTrue(period.left > first.left, "period sat at ${period.left}, the sentence started at ${first.left}")
+    }
+
+    @Test
+    fun rtlLeavesAHebrewPeriodAtTheEndOfTheSentence() {
+        val sentence = "שגיאה."
+        val layout = errorLayout(sentence, rtl = true)
+        val text = layout.layoutInput.text.text
+        assertEquals(sentence, text)
+        val first = layout.getBoundingBox(0)
+        val period = layout.getBoundingBox(text.lastIndexOf('.'))
+        assertTrue(period.left < first.left, "period sat at ${period.left}, the sentence started at ${first.left}")
+    }
+
+    private fun errorLayout(
+        message: String,
+        rtl: Boolean,
+    ): TextLayoutResult {
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+            ) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    ErrorState(message = message, onRetry = {})
+                }
+            }
+        }
+        val results = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithText(message.substringBefore('.'), substring = true).performSemanticsAction(
+            SemanticsActions.GetTextLayoutResult,
+        ) { it(results) }
+        return results.single()
     }
 }

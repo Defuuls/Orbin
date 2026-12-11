@@ -200,6 +200,7 @@ fun MediaThumbnail(
     // The one tile in view plays: a GIF animates from its source, a video loops muted in place.
     playing: Boolean = false,
     showPlayBadge: Boolean = true,
+    badgeVideo: Boolean = false,
     cornerRadius: androidx.compose.ui.unit.Dp = 8.dp,
 ) {
     val finalModifier = if (modifier == Modifier) modifier.size(120.dp) else modifier
@@ -256,7 +257,7 @@ fun MediaThumbnail(
             }
         }
 
-        val showVideoBadge = showPlayBadge && !loopsInPlace && attachment.isPlayable
+        val showVideoBadge = showPlayBadge && !loopsInPlace && (attachment.isPlayable || badgeVideo)
         if (!covered && showVideoBadge) {
             Icon(
                 imageVector = Icons.Filled.PlayArrow,

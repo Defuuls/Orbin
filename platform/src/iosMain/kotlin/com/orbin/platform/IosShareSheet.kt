@@ -78,13 +78,14 @@ internal fun onMainThread(block: () -> Boolean): Boolean {
 
 /**
  * Anchors [this] sheet to the middle of [presenter]'s view, with no arrow. iPhone ignores it; on iPad
- * a sheet with no anchor crashes when presented as a popover.
+ * a sheet with no anchor crashes when presented as a popover. The rect is 1×1 so it is a real anchor.
  */
 @OptIn(ExperimentalForeignApi::class)
-fun UIActivityViewController.anchorToMiddleOf(presenter: UIViewController) {
+fun UIViewController.anchorToMiddleOf(presenter: UIViewController) {
     val popover = popoverPresentationController ?: return
-    popover.sourceView = presenter.view
-    popover.sourceRect = presenter.view.bounds.useContents { CGRectMake(size.width / 2, size.height / 2, 0.0, 0.0) }
+    val host = presenter.view ?: return
+    popover.sourceView = host
+    popover.sourceRect = host.bounds.useContents { CGRectMake(size.width / 2.0, size.height / 2.0, 1.0, 1.0) }
     popover.permittedArrowDirections = 0uL
 }
 

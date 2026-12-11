@@ -3,6 +3,8 @@ package com.orbin.presentation.catalog
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.CatalogThread
 import com.orbin.core.model.MediaType
+import com.orbin.core.model.shownOnCard
+import com.orbin.core.model.showsVideoBadge
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.UiError
 
@@ -50,6 +52,9 @@ private fun assembleRows(
             CatalogPresentation(
                 hiddenThreadPatterns = settings.hiddenThreadPatterns,
                 showStickyThreads = settings.showStickyThreads,
+                // The card draws one file and does not cycle. Keeping every file lets a post that
+                // leads with a video still badge that video and draw the picture behind it.
+                mediaScroll = true,
             ),
         ).filter { it.key.thread.value !in chrome.hidden && it.matchesQuery(chrome.query) }
             .sortedByDescending { it.stats.isSticky }
@@ -96,7 +101,9 @@ fun catalogSort(name: String): com.orbin.core.model.CatalogSort =
         .firstOrNull { it.name == name } ?: com.orbin.core.model.CatalogSort.BUMP_ORDER
 
 private fun CatalogThread.toRow(): CatalogRow {
-    val attachment = originalPost.attachments.firstOrNull()
+    val attachments = originalPost.attachments
+    val shown = attachments.shownOnCard()
+    val video = attachments.firstOrNull { it.type == MediaType.VIDEO }
     val id = key.thread.value
     return CatalogRow(
         threadId = id,
@@ -104,19 +111,20 @@ private fun CatalogThread.toRow(): CatalogRow {
         boardCode = key.board.value,
         replies = stats.replyCount,
         files = stats.imageCount,
-        durationLabel = attachment?.durationMs?.let(::catalogDuration),
+        durationLabel = video?.durationMs?.let(::catalogDuration),
         createdAtMillis = originalPost.createdAtMillis,
         media =
-            when (attachment?.type) {
-                null -> CatalogMedia.None
-                MediaType.VIDEO -> CatalogMedia.Video
-                MediaType.ANIMATED_IMAGE -> CatalogMedia.Gif
-                MediaType.IMAGE, MediaType.AUDIO, MediaType.UNKNOWN -> CatalogMedia.Still
+            when {
+                shown == null -> CatalogMedia.None
+                attachments.showsVideoBadge() -> CatalogMedia.Video
+                shown.type == MediaType.ANIMATED_IMAGE -> CatalogMedia.Gif
+                else -> CatalogMedia.Still
             },
-        mediaWidth = attachment?.width ?: 0,
-        mediaHeight = attachment?.height ?: 0,
-        spoiler = attachment?.isSpoiler == true,
-        thumbnailUrl = attachment?.thumbnailUrl,
+        mediaWidth = shown?.width ?: 0,
+        mediaHeight = shown?.height ?: 0,
+        spoiler = shown?.isSpoiler == true,
+        thumbnailUrl = shown?.thumbnailUrl,
+        shownFileId = shown?.id,
         sticky = stats.isSticky,
         closed = stats.isClosed,
         archived = stats.isArchived,

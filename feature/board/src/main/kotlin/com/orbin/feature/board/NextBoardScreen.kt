@@ -35,6 +35,8 @@ import com.orbin.core.model.allowsOnNetwork
 import com.orbin.core.model.effectiveSharpPreviews
 import com.orbin.core.model.isWideWindow
 import com.orbin.core.model.shouldLoadSharpPreview
+import com.orbin.core.model.shownOnCard
+import com.orbin.core.model.showsVideoBadge
 import com.orbin.core.reader.boardLabel
 import com.orbin.media.image.MediaThumbnail
 import com.orbin.media.share.sharePostImage
@@ -343,10 +345,12 @@ fun NextBoardScreen(
                             chrome = settings.currentFeedChrome(),
                             thumbnailSlot = { item, tileModifier ->
                                 val threadNum = item.id.substringAfterLast('/').toLongOrNull()
-                                val attachment =
-                                    threadNum?.let { num ->
-                                        byThreadId[num]?.originalPost?.attachments?.shownOnCard()
-                                    }
+                                val attachments =
+                                    threadNum
+                                        ?.let { num ->
+                                            byThreadId[num]?.originalPost?.attachments
+                                        }.orEmpty()
+                                val attachment = attachments.shownOnCard()
                                 if (attachment != null) {
                                     MediaThumbnail(
                                         attachment,
@@ -363,6 +367,7 @@ fun NextBoardScreen(
                                         // Only the card in view plays, muted, and only when autoplay allows it.
                                         playing =
                                             com.orbin.uisync.components.LocalInlinePlayingPost.current == item.id,
+                                        badgeVideo = attachments.showsVideoBadge(),
                                         cornerRadius = 0.dp,
                                         modifier = tileModifier,
                                     )
