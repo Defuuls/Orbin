@@ -8,7 +8,6 @@ import com.orbin.domain.repository.SettingsRepository
 import com.orbin.presentation.FakeSite
 import com.orbin.presentation.FakeSiteRegistry
 import com.orbin.presentation.copy.MessageKey
-import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.runOnMain
 import com.orbin.presentation.state.ScreenState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,11 +23,6 @@ import kotlin.test.assertTrue
 class FirstRunViewModelTest {
     private val fourchan = FakeSite(id = "fourchan", name = "4chan")
     private val other = FakeSite(id = "lainchan", name = "lainchan")
-
-    @Test
-    fun theOnboardingFlagStaysOff() {
-        assertFalse(ScreenFlags.ONBOARDING)
-    }
 
     @Test
     fun theDefaultSitesBoardsLoadForThePicker() =
