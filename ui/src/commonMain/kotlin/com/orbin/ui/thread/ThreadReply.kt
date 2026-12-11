@@ -179,6 +179,7 @@ private fun RowScope.ReplyColumn(
         }
         Header(post, onIntent)
         ThreadBodyBlock(post, textSelect, onIntent)
+        BacklinkRow(post, onIntent)
         MediaRow(post, onIntent)
         if (post.hiddenChildren > 0) {
             BasicText(

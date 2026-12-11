@@ -7,6 +7,8 @@ struct RedesignThreadHost: View {
     let boardCode: String
     let threadId: Int64
     let title: String
+    var initialPostId: Int64 = 0
+    var mediaScrollIndex: Int32 = -1
     @Environment(\.dismiss) private var dismiss
     @State private var presented: RedesignPresentedMedia?
 
@@ -16,6 +18,8 @@ struct RedesignThreadHost: View {
             boardCode: boardCode,
             threadId: threadId,
             title: title,
+            initialPostId: initialPostId,
+            mediaScrollIndex: mediaScrollIndex,
             onOpen: { request in
                 presented = redesignPresentedMedia(request)
             },
@@ -40,6 +44,8 @@ private struct RedesignThreadController: UIViewControllerRepresentable {
     let boardCode: String
     let threadId: Int64
     let title: String
+    var initialPostId: Int64 = 0
+    var mediaScrollIndex: Int32 = -1
     let onOpen: (ThreadViewerRequest) -> Void
     let onClose: () -> Void
 
@@ -50,7 +56,9 @@ private struct RedesignThreadController: UIViewControllerRepresentable {
             thread: threadId,
             title: title,
             onOpenViewer: onOpen,
-            onClose: onClose
+            onClose: onClose,
+            initialPostId: initialPostId,
+            mediaScrollIndex: mediaScrollIndex
         )
     }
 

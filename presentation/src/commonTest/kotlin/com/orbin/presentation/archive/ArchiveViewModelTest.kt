@@ -112,10 +112,19 @@ class ArchiveViewModelTest {
     fun aDeletedThreadOffersAnArchiveAndABlockedThreadDoesNot() =
         runOnMain {
             val access = ArchiveAccess("4plebs", ArchiveLookup { _, _ -> OrbinResult.Failure(DataError.NotFound()) })
+            val on =
+                kotlinx.coroutines.flow.MutableStateFlow(
+                    com.orbin.core.model.AppSettings(
+                        threadReading =
+                            com.orbin.core.model
+                                .ThreadReadingSettings(deletedThreadArchive = true),
+                    ),
+                )
             val missing =
                 threadModel(
                     OrbinResult.Failure(DataError.NotFound()),
                     access,
+                    on,
                 )
             advanceUntilIdle()
             assertEquals(ArchiveOffer("g", 1L, "4plebs"), missing.archiveOffer.value)
@@ -123,9 +132,18 @@ class ArchiveViewModelTest {
                 threadModel(
                     OrbinResult.Failure(DataError.NotFound(cause = ProviderException.Blocked())),
                     access,
+                    on,
                 )
             advanceUntilIdle()
             assertNull(blocked.archiveOffer.value)
+            val quiet =
+                threadModel(
+                    OrbinResult.Failure(DataError.NotFound()),
+                    access,
+                    kotlinx.coroutines.flow.MutableStateFlow(com.orbin.core.model.AppSettings.Default),
+                )
+            advanceUntilIdle()
+            assertNull(quiet.archiveOffer.value)
             val unwired = threadModel(OrbinResult.Failure(DataError.NotFound()), archives = null)
             advanceUntilIdle()
             assertNull(unwired.archiveOffer.value)
@@ -168,6 +186,8 @@ private fun model(body: suspend () -> OrbinResult<ArchivedThread>) =
 private fun threadModel(
     result: OrbinResult<Thread>,
     archives: ArchiveAccess?,
+    settings: kotlinx.coroutines.flow.MutableStateFlow<com.orbin.core.model.AppSettings> =
+        kotlinx.coroutines.flow.MutableStateFlow(com.orbin.core.model.AppSettings.Default),
 ) = com.orbin.presentation.thread.model(
     threads =
         object : com.orbin.domain.repository.ThreadRepository {
@@ -184,6 +204,7 @@ private fun threadModel(
             ) = result
         },
     archives = archives,
+    settings = settings,
 )
 
 private fun everyDataError(): List<DataError> =

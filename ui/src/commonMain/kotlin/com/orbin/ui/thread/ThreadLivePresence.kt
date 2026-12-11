@@ -6,13 +6,18 @@ import com.orbin.presentation.thread.ThreadIntent
 import com.orbin.presentation.thread.ThreadViewModel
 
 /**
- * Starts live refresh while [model] is composed and stops it when the composition leaves.
- * Android uses the resumed lifecycle instead, so a backgrounded activity does not keep polling.
+ * Starts live refresh while [model] is composed and the app is in the foreground.
+ * Android hosts use the resumed lifecycle instead. iOS pauses when the scene resigns active,
+ * which is the same moment an Android activity leaves the resumed state.
  */
 @Composable
 fun ThreadLiveWhileComposed(model: ThreadViewModel) {
-    DisposableEffect(model) {
-        model.onIntent(ThreadIntent.Shown)
+    val foreground = rememberThreadForeground()
+    DisposableEffect(model, foreground) {
+        if (foreground) model.onIntent(ThreadIntent.Shown)
         onDispose { model.onIntent(ThreadIntent.Hidden) }
     }
 }
+
+@Composable
+internal expect fun rememberThreadForeground(): Boolean

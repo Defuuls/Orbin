@@ -58,6 +58,7 @@ class BackupServiceTest {
                     newReplyBackground = false,
                     markOpReplies = false,
                     volumeKeyNavigation = true,
+                    deletedThreadArchive = true,
                     liveRefresh = LiveRefreshInterval.SECONDS_30,
                 ),
             swipeSettings =
@@ -82,6 +83,7 @@ class BackupServiceTest {
     fun everySettingSurvivesExportAndImport() =
         runTest {
             val exported = service(FakeSettingsRepository(populatedSettings)).exportToJson("test")
+            assertThat(exported).doesNotContain("deletedThreadArchive")
             val exportedSettings =
                 Json
                     .parseToJsonElement(exported)
@@ -96,10 +98,22 @@ class BackupServiceTest {
             service(destinationSettings).importFromJson(exported).getOrThrow()
             val restored = destinationSettings.settings.first()
 
-            // biometricLockEnabled is deliberately not restored; normalise it so the comparison
-            // covers every other field without listing them.
-            assertThat(restored.copy(biometricLockEnabled = false))
-                .isEqualTo(populatedSettings.copy(biometricLockEnabled = false))
+            // The lock and the archive choice stay on this install. Normalise both so the
+            // comparison covers every other field without listing them.
+            val withoutLocalChoices =
+                populatedSettings.copy(
+                    biometricLockEnabled = false,
+                    threadReading = populatedSettings.threadReading.copy(deletedThreadArchive = false),
+                )
+            assertThat(restored.copy(biometricLockEnabled = false)).isEqualTo(withoutLocalChoices)
+            val alreadyAsking =
+                FakeSettingsRepository(
+                    AppSettings(threadReading = ThreadReadingSettings(deletedThreadArchive = true)),
+                )
+            service(alreadyAsking).importFromJson(exported).getOrThrow()
+            val kept = alreadyAsking.settings.first().threadReading
+            assertThat(kept.deletedThreadArchive).isTrue()
+            assertThat(kept.volumeKeyNavigation).isTrue()
         }
 
     @Test

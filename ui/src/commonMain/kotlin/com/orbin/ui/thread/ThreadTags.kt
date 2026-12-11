@@ -9,6 +9,13 @@ object ThreadTags {
     const val MORE = "thread-more"
     const val LIST = "thread-list"
     const val FILES = "thread-files"
+    const val FILE_FILTERS = "thread-file-filters"
+    const val PREVIEW = "thread-quote-preview"
+    const val PREVIEW_OPEN = "thread-preview-open"
+    const val PREVIEW_CLOSE = "thread-preview-close"
+    const val SAVE_PAGE = "thread-save-page"
+    const val AUTO_COLLAPSE = "thread-auto-collapse"
+    const val FOCUS_BRANCH = "thread-focus-branch"
     const val LAYOUT = "thread-layout"
     const val PLAYER = "thread-inline-player"
     const val NOTICE = "thread-notice"
@@ -45,6 +52,13 @@ object ThreadTags {
     fun file(index: Int): String = "thread-file-$index"
 
     fun filter(name: String): String = "thread-file-filter-$name"
+
+    fun replyFilter(name: String): String = "thread-reply-filter-$name"
+
+    fun backlink(
+        post: Long,
+        target: Long,
+    ): String = "thread-backlink-$post-$target"
 
     fun play(id: String): String = "thread-inline-play-$id"
 

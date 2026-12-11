@@ -228,6 +228,7 @@ class SettingsStoreTest {
                     colorfulIndents = false,
                     quotePreviews = false,
                     volumeKeyNavigation = true,
+                    deletedThreadArchive = true,
                     liveRefresh = LiveRefreshInterval.OFF,
                 )
             store.setThreadReadingSettings(custom)
