@@ -25,6 +25,7 @@ import com.orbin.ui.catalog.LocalCatalogDetailClose
 import com.orbin.ui.host.boardsController
 import com.orbin.ui.host.catalogController
 import com.orbin.ui.state.HandleRequests
+import com.orbin.ui.thread.ThreadLiveWhileComposed
 import com.orbin.ui.thread.ThreadWithArchive
 import platform.UIKit.UIViewController
 
@@ -122,6 +123,7 @@ private fun IosCatalogThread(
     HandleRequests(effect, consume = { model.onIntent(ThreadIntent.ConsumeEffect) }) { current ->
         deliver(current, onOpenViewer = { request -> onOpenViewer(threadId, request) }, onClose = close)
     }
+    ThreadLiveWhileComposed(model)
     ThreadWithArchive(model, onClose = close)
 }
 

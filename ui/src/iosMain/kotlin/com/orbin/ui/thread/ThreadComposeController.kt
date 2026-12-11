@@ -43,6 +43,7 @@ private fun ThreadHost(
     val state = viewModel.state.collectState()
     val effect = (state as? ScreenState.Content)?.data?.effect
     HandleRequests(effect, consume = { viewModel.onIntent(ThreadIntent.ConsumeEffect) }, handle = onEffect)
+    ThreadLiveWhileComposed(viewModel)
     OrbinTheme {
         ThreadWithArchive(viewModel, onClose = { onEffect(ThreadEffect.Close) })
     }

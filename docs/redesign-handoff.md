@@ -25,7 +25,7 @@ code, tests, performance). These decisions are approved; build on them rather th
 | # | Decision |
 |---|---|
 | 1A | The flip also turns the whole app Violet, as designed. The stored accent, custom colour and dynamic colour stay stored, so a rollback brings them back. Say so in the release notes. |
-| 2A | `ScreenFlags` stay compile-time constants. Roll out with a Play staged rollout (10% → 50% → 100%) and a TestFlight round before the App Store. No remote kill switch. |
+| 2A | `ScreenFlags` stay compile-time constants. Roll out by Android sideloading and an iOS TestFlight build. No remote kill switch. |
 | 3A | An iOS UI smoke test opens the new Settings before the flip. |
 | 4A | The two unticked Settings inventory rows ("Filtering PR 2" and the saved/shared theme rows) are ticked in the flip PR only after a device check, with what was checked. |
 | 5A | Android History is reachable only through Settings once the flag flips (the old Library has no History). Add a link-row kind to `SettingsCatalog`, delivered through `HandleRequests`, with an Android-only History row until Library flips. |
@@ -46,15 +46,20 @@ code, tests, performance). These decisions are approved; build on them rather th
 
 - **#1143** iOS "Clear local activity" in the new Settings clears what the old screen cleared (image caches, video and web data, hidden and selected threads). `IosSettingsServices` is now in `app-ios` commonMain behind a `ReaderCleanup`. The three cache rows are Android-only. `SettingsPlatformServicesTest.iosRowsReachOnlyTheServicesIosProvides` pins which services iOS rows reach, split into implemented and deliberately idle: a new iOS row that lands on a do-nothing `SettingsServices` default fails it.
 - **#1145** The Compose root is iOS's only interface. The Labs trial and `ComposeRootSwitch` are gone; `RootChoice` lets debug and device-perf builds open the existing root with `-OrbinExistingRoot YES`, only for cold-start comparisons. `StartupSmokeTests.testRootColdStartIsNoSlowerThanTheExistingRoot` compares the two on the iPhone simulator in CI.
+- **#1149** iOS Settings smoke test (3A, 10A). Debug and test builds honour `-OrbinSettingsRedesign YES`; release builds ignore it. iPhone and iPad open Settings and check the screen draws, iCloud rows are present, and updates, cache rows and History are absent. Help opens in the app.
+- **#1151** Link rows (5A, 6A, 10A). History on Android, Help and GitHub on both platforms, through `HandleRequests`.
+- **#1150** Pre-flip Design. 1 dp `accent.mark` border on the light-mode active tab pill, tab labels ellipsize at the largest font, re-recorded `root_*` goldens.
 - **#1152** If the Compose root's previous launch never drew its first frame, or the first frame misses 15 seconds, that launch opens the existing root; a second miss in a row keeps every later launch on the existing root until the app build changes, and a draw inside the limit resets the count.
 - **#1152** The selected root tab is stored in the user defaults and restored on the next launch, unless the stored name is not a tab the root can draw under `IOS_ROOT_FLAGS`, in which case the root opens on Home.
+- **#1154** Settings flag flip. `ScreenFlags.SETTINGS` is on. The other screen flags stay off. One flag check lives in `ScreenFlagsTest`. `SettingsIntent.Appeared` re-measures cache sizes on both platforms; the iOS model stays the process-lifetime `settingsModel`. `SettingsFirstDraw` is the iOS signpost around the first draw, for TestFlight, with no pre-warming. The release-note copy (1A) is in `CHANGELOG.md`. The two inventory rows stay unticked until a device check (4A). A stored Settings tab is restored: `IOS_ROOT_FLAGS` still hosts Settings as an existing tab, so #1152 keeps it, and the existing reader draws the redesigned screen. `RootTabs` restores that stored tab as the redesigned screen when the flag is on.
 
-### Left, in order (one PR each, drafts)
+### Left
 
-1. **iOS Settings smoke test (3A, 10A).** It needs a debug-only way to open the new Settings before the flag flips: pass the same value to `settingsRedesignEnabled()`, the accent in `NativeRootView.swift`, and `SettingsViewModel(redesign = …)` in `createSettingsModel()`, so the screen, the theme behaviour and the accent always agree. Debug and test builds honour `-OrbinSettingsRedesign YES`; release builds ignore it. It opens Settings on iPhone and iPad and checks the screen draws, iCloud rows are present, and updates, cache rows and History are absent. The Help check joins in step 2.
-2. **Link rows (5A, 6A, 10A).** A link kind in `SettingsModel` (today: Switch, Choice, Text, Action, Info), requests through `HandleRequests`, History on Android, and Help and GitHub on both platforms. Shared tests plus one Android instrumentation test (Settings → History). The link-row PR adds a new row kind, so it needs its own goldens and gallery rows (dark and light at 600 and 840, plus RTL and the largest font) showing the in-app row (chevron) versus external rows (Help, GitHub). Design records them.
-3. **Pre-flip Design.** 1 dp `accent.mark` border on the light-mode active tab pill, tab labels ellipsize at the largest font, re-recorded `root_*` goldens.
-4. **The flip.** `ScreenFlags.SETTINGS = true`, with 8A, 9A, 11A, 13A and 14A, the release-note copy (1A), and the staged-rollout and QA checklist (2A, 4A). Design reviews the 1A release-note copy.
+No further code PR in this sequence. Still to do on a device, not in a PR:
+
+- Tick "Filtering PR 2" and the saved/shared theme rows only after a device check, and write down what was checked (4A).
+- Read `SettingsFirstDraw` in TestFlight (13A). Only if the first open takes more than about 300 ms, come back with options. No pre-warming without numbers.
+- Roll out by Android sideloading and an iOS TestFlight build (2A). No remote kill switch.
 
 ### Open risks to check first
 
@@ -65,7 +70,7 @@ code, tests, performance). These decisions are approved; build on them rather th
 - **The guard's iOS list isn't checked against the class.** `IOS_PROVIDED` in `SettingsPlatformServicesTest` is written out by hand; a change to `IosSettingsServices` must update it.
 - **The 15 second first-frame limit is unmeasured on a device,** and the in-process swap back to the existing root, lock cover included, is compiled only by the macOS jobs.
 - The 15 second timeout swaps the child inside `ComposePresentationHost` during the same launch only when no Compose frame has drawn, so the screen is blank and nothing visible is replaced; a late frame after that swap is ignored, the lock cover still follows the reader and the host, and two consecutive missed launches keep every later launch on the existing root until the app build changes.
-- **A stored tab whose screen flag is on is ignored,** because the root still has no redesigned screen for it, so the pull request that turns a flag on must restore that tab or the reader comes back to Home.
+- **A stored tab whose screen flag is on is ignored** when that flag is on in the flags the root is given, because `IosRoot` still has no redesigned screen of its own. Settings is not in that position: `IOS_ROOT_FLAGS` leaves it as an existing tab, so a stored Settings tab is restored and the existing reader draws the redesigned screen. A later PR that sets `IOS_ROOT_FLAGS.settings` must draw that screen in the root and keep restoring the stored tab.
 
 ### How this work was run
 

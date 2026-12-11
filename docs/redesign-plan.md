@@ -150,23 +150,23 @@ rail from the design spec (one colour at every level), not the old depth colours
 - [x] In-thread search
 - [x] Watch, save, and share. Saving does not start a watch, and a watch is not deleted by removing a save
 - [x] Reply swipes, the same actions as buttons, and the same actions as accessibility actions
-- [x] Media taps open the existing viewer. This screen does not embed a player
+- [x] Media taps open the existing viewer. One https video can also play inline when the host supplies the existing player. A covered spoiler does not play and does not request its image. iOS still opens the viewer until that player can be embedded
 - [x] Jump button: tap for the next reply, long-press for the previous, and a previous button
 - [x] OP label
 - [x] New-count pill
-- [ ] Inline video players
-- [ ] Files layout
+- [x] Inline video players. The posts list elects one https video. Android plays it with the existing player and hands the playhead to the viewer. iOS keeps the thumbnail until the same player can be embedded
+- [x] Files layout. Posts and Files switch from the overflow menu. Files is a grid in viewer order, with kind filters. A covered file does not request its image
 - [ ] Save page
 - [ ] Auto-collapse per board
 - [ ] Anchored branch collapse beyond unfolding a quote's parents
 - [ ] Quote previews and backlinks
 - [ ] OP-only and new-only filters
 - [ ] Volume-key navigation
-- [ ] Live refresh interval
+- [x] Live refresh interval. Automatic backs off while nothing new arrives. Off, a saved copy, and a closed or archived thread do not poll. A missing thread stops the loop. Android polls only while resumed
 - [ ] Jump-button position setting (the button sits at the bottom end until Settings owns that choice)
 - [ ] Deleted-thread archive. After a thread is gone, the reader can ask for an archived copy. The screen shows that copy, or a fixed sentence for the failure.
 
-Turning `ScreenFlags.THREAD` on still needs: inline video, the Files layout, live refresh, `onOpenMediaFiltered`, `mediaScrollIndex`, `initialPostId`, and `threadTabsBar`. The flag stays off until those exist.
+Turning `ScreenFlags.THREAD` on still needs `onOpenMediaFiltered`, `mediaScrollIndex`, `initialPostId`, and `threadTabsBar`, and an iOS inline player from the clean-room integration (Android already uses the existing player). The flag stays off until those exist.
 
 ### Media viewer
 
@@ -432,7 +432,7 @@ stops the old reader embedding it in hosted mode.
 8. **Settings** (the declarative schema), including Your sites
    ([redesign-handoff.md](redesign-handoff.md)). The new screen's copy is in resources.
    `SiteListMessages` stays for the flag-off screens until Phase 4
-   Settings screen (this step, flag still off):
+   Settings screen (this step; the flag is on):
 
    - [x] Declarative schema in `:presentation` (`SettingsCatalog`): id, label resource, kind, getter/setter, section, platform
    - [x] Every stored `AppSettings` field is reachable from that schema, except `onboardingCompleted` (first run, step 9) and `syncDynamicColor`, `accentTheme`, and `customColorArgb` (stored, not edited; the redesigned theme stays Violet)
@@ -441,7 +441,7 @@ stops the old reader embedding it in hosted mode.
    - [x] Your sites: one add at a time, engine choice, remove keeps bookmarks and history and offers Add again, unreadable sites stay listed. The sentences live in Compose resources. `SiteListMessages` remains for the flag-off screens until Phase 4
    - [x] ViewModel intents covered in `:presentation` `commonTest`, including clear-cache, backup, DNS warning, and playback reset
    - [x] Roborazzi screenshots in dark, AMOLED, and light, and again at 2× text
-   - [x] Both hosts wire the screen behind `ScreenFlags.SETTINGS`, which stays off
+   - [x] Both hosts wire the screen behind `ScreenFlags.SETTINGS`, which is on
    - [x] Clear download history is Android-only until downloads use a shared store
    - [x] Dynamic color, Accent, and Custom color are not rows. Wallpaper colour, the saved accent, and a custom colour do not replace Violet. The hosts apply the violet token while the flag is on
    - [x] Settings is a root tab: the 4-tab bottom bar stays, and the root top bar has no Back button. The 48 back icon is for a page inside Settings

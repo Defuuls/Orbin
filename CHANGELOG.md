@@ -7,6 +7,7 @@ All notable changes to Orbin are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- Thread: the redesigned thread screen can show a Files grid, play one https video inline on Android with the existing player, and refresh on the saved live-refresh interval. The screen stays off, so the current thread is unchanged.
 - iOS: Settings > Labs > Try the New Navigation opens Orbin in an early version of the new tab bar (Home, Boards, Library, Settings) from the next launch, with the current screens inside it. It is off by default. If that launch never draws, Orbin turns it off, opens the current navigation, and says so in Settings.
 - Deleted threads: the new thread screen can offer an archived copy from 4plebs after the live thread is gone. The lookup runs when the reader asks, under the thread's own not-found sentence. A copy, once found, is shown as a read-only page. The archive stays off, so nothing is offered or contacted until an archive is turned on.
 - Post filters: the editor keeps a pattern that is too long, that repeats a group which already repeats or contains a choice, or that is not a valid regular expression. Matching skips that pattern, and the editor shows the reason under the field.
@@ -33,6 +34,7 @@ All notable changes to Orbin are documented here. The format is based on
 - Links: the in-app browser is removed on Android and iOS, with its "Open links in the app" setting. Links open in the system browser (Custom Tabs on Android, honouring incognito custom tabs; the default browser on iOS), and still not at all under Strict DNS. The cookies, logins and cache the old browser kept are deleted the first time the updated app starts.
 
 ### Changed
+- Appearance: Orbin now uses the Violet theme throughout. Any accent, custom color, or dynamic color you previously chose stays saved on your device, so returning to an older version restores it. Exported and shared theme files no longer include accent settings. Older versions of Orbin won't import those files instead of misreading them.
 - Sharing: copied text is labeled "Orbin" and marked sensitive, so the system does not preview it. On iOS it stays on this device only and is cleared after 60 seconds. On iPad, the share sheet is an anchored popover.
 - Sharing: only http and https links are shared, and surrounding whitespace is removed first.
 - Sharing: an empty share, with no text and no link, does nothing.

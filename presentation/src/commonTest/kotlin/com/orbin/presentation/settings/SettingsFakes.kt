@@ -318,6 +318,8 @@ internal class MemoryServices : SettingsServices {
     var imageClears = 0
     var videoClears = 0
     var deviceClears = 0
+    var imageBytes = 12L
+    var videoBytes = 34L
     var imageFails = false
     var exported = false
     var exportFails = false
@@ -350,12 +352,12 @@ internal class MemoryServices : SettingsServices {
 
     override suspend fun imageCacheBytes(): Long {
         calls += "imageCacheBytes"
-        return 12L
+        return imageBytes
     }
 
     override suspend fun videoCacheBytes(): Long {
         calls += "videoCacheBytes"
-        return 34L
+        return videoBytes
     }
 
     override suspend fun clearImageCache() {

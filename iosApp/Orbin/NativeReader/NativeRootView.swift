@@ -638,10 +638,10 @@ struct NativeRootView: View {
         content.sheet(isPresented: $showHostedSearch) {
             NavigationStack {
                 searchView(selectedThreadId: nil)
+                    .escapeDismisses { showHostedSearch = false }
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Done") { showHostedSearch = false }
-                                .keyboardShortcut(.cancelAction)
                         }
                     }
             }
@@ -1073,12 +1073,27 @@ struct NativeRootView: View {
     @ViewBuilder private var settingsView: some View {
         if SettingsHostKt.settingsRedesignEnabled() {
             SettingsComposeView()
+                .onAppear { settingsDidAppear() }
+                .onChange(of: hostedTabs.tab) { tab in
+                    if tab == .settings { settingsDidAppear() }
+                }
+                .onChange(of: selectedTab) { tab in
+                    if tab == .settings { settingsDidAppear() }
+                }
         } else {
             NativeSettingsView(
                 revision: gestureRevision,
                 commentTheme: commentThemeBinding,
                 compactMode: $compactMode
             )
+        }
+    }
+
+    /// Measures caches again, and closes `SettingsFirstDraw` once, on the turn after Settings appears.
+    private func settingsDidAppear() {
+        SettingsHostKt.notifySettingsAppeared()
+        DispatchQueue.main.async {
+            SettingsFirstDrawSignpost.end()
         }
     }
 
@@ -2328,12 +2343,12 @@ struct NativeJumpBarSheet: View {
             .autocorrectionDisabled()
             .navigationTitle("Jump Bar")
             .navigationBarTitleDisplayMode(.inline)
+            .escapeDismisses { dismiss() }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         dismiss()
                     }
-                    .keyboardShortcut(.cancelAction)
                 }
             }
         }
@@ -2476,7 +2491,8 @@ struct NativeLoadStatus: View {
 
 private struct SettingsComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
-        SettingsHostKt.makeSettingsController()
+        SettingsFirstDrawSignpost.begin()
+        return SettingsHostKt.makeSettingsController()
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}

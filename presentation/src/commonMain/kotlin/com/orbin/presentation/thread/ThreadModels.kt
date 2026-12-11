@@ -49,6 +49,10 @@ data class ThreadContent(
     val refreshError: UiError?,
     val effect: ThreadEffect?,
     val notice: String? = null,
+    val pane: ThreadPane = ThreadPane.Posts,
+    val files: List<ThreadFileTile> = emptyList(),
+    val fileFilter: ThreadFileKindFilter = ThreadFileKindFilter.All,
+    val playback: ThreadPlayback = ThreadPlayback(),
 )
 
 /** A post row: opening post or reply, in reading order. */
@@ -105,6 +109,44 @@ data class ThreadMedia(
 )
 
 enum class ThreadMediaKind { Still, Gif, Video }
+
+/** Posts is the reply list. Files is every file in the thread, in viewer order. */
+enum class ThreadPane { Posts, Files }
+
+/** Which files the Files layout lists. All keeps every kind. */
+enum class ThreadFileKindFilter { All, Still, Gif, Video }
+
+/** Playback for this thread's board, already resolved from the saved scope. */
+data class ThreadPlayback(
+    val autoplay: Boolean = true,
+    val startMuted: Boolean = true,
+    val loop: Boolean = true,
+)
+
+/** One file in the Files layout. [viewerIndex] matches [ThreadMedia.viewerIndex]. */
+data class ThreadFileTile(
+    val postId: Long,
+    val viewerIndex: Int,
+    val width: Int,
+    val height: Int,
+    val kind: ThreadMediaKind,
+    val spoiler: Boolean,
+    val revealed: Boolean,
+    val description: String,
+    val url: String,
+)
+
+/** A covered spoiler never plays. Only an https video is eligible for the inline player. */
+fun ThreadMedia.playsInline(): Boolean =
+    kind == ThreadMediaKind.Video && url.startsWith("https://") && (!spoiler || revealed)
+
+fun ThreadFileKindFilter.matches(kind: ThreadMediaKind): Boolean =
+    when (this) {
+        ThreadFileKindFilter.All -> true
+        ThreadFileKindFilter.Still -> kind == ThreadMediaKind.Still
+        ThreadFileKindFilter.Gif -> kind == ThreadMediaKind.Gif
+        ThreadFileKindFilter.Video -> kind == ThreadMediaKind.Video
+    }
 
 /** One file for the existing viewer, in thread order. */
 data class ThreadViewerFile(
@@ -221,6 +263,20 @@ sealed interface ThreadIntent {
     ) : ThreadIntent
 
     data object Close : ThreadIntent
+
+    data class SetPane(
+        val pane: ThreadPane,
+    ) : ThreadIntent
+
+    data class SetFileFilter(
+        val filter: ThreadFileKindFilter,
+    ) : ThreadIntent
+
+    /** The thread is on screen. Starts live refresh while this screen is shown. */
+    data object Shown : ThreadIntent
+
+    /** The thread left the screen. Stops live refresh. */
+    data object Hidden : ThreadIntent
 }
 
 /** Working copy the reducer updates. Not a screen state. */
@@ -245,6 +301,8 @@ internal data class ThreadHold(
     val webUrl: String? = null,
     val visitBaseline: Set<Long> = emptySet(),
     val notice: MessageKey? = null,
+    val pane: ThreadPane = ThreadPane.Posts,
+    val fileFilter: ThreadFileKindFilter = ThreadFileKindFilter.All,
 )
 
 internal sealed interface ThreadWork {

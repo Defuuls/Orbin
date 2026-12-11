@@ -242,12 +242,12 @@ class SettingsViewModelTest {
             val webSearchData = mockk<WebSearchDataRepository>()
             coEvery { webSearchData.clear() } returns Unit
             val viewModel = createViewModel(webSearchData = webSearchData)
-            val results = mutableListOf<Boolean>()
+            val results = mutableListOf<Set<ActivityClearPart>>()
 
             viewModel.clearLocalActivity { results += it }
 
             coVerify(exactly = 1) { webSearchData.clear() }
-            assertThat(results).containsExactly(true)
+            assertThat(results).containsExactly(emptySet<ActivityClearPart>())
         }
 
     @Test
@@ -256,11 +256,15 @@ class SettingsViewModelTest {
             val webSearchData = mockk<WebSearchDataRepository>()
             coEvery { webSearchData.clear() } throws IllegalStateException("web view unavailable")
             val viewModel = createViewModel(webSearchData = webSearchData)
-            val results = mutableListOf<Boolean>()
+            val results = mutableListOf<Set<ActivityClearPart>>()
 
             viewModel.clearLocalActivity { results += it }
 
-            assertThat(results).containsExactly(false)
+            assertThat(results.single()).containsExactly(ActivityClearPart.WEB_SEARCH)
+            val message = clearActivityFailureMessage(ResourceFileStrings, results.single())
+            assertThat(message).isEqualTo("Couldn't clear search data.")
+            assertThat(message).doesNotContain("web view unavailable")
+            assertThat(message).doesNotContain("IllegalState")
         }
 
     @Test
@@ -271,13 +275,13 @@ class SettingsViewModelTest {
             coEvery { cache.usageBytes() } returns 0L
             coEvery { cache.clear() } coAnswers { completion.await() }
             val viewModel = createViewModel(imageCache = cache)
-            val results = mutableListOf<Boolean>()
+            val results = mutableListOf<Set<ActivityClearPart>>()
 
             viewModel.clearLocalActivity { results += it }
             assertThat(results).isEmpty()
             completion.complete(Unit)
 
-            assertThat(results).containsExactly(true)
+            assertThat(results).containsExactly(emptySet<ActivityClearPart>())
         }
 
     @Test
@@ -287,11 +291,14 @@ class SettingsViewModelTest {
             coEvery { cache.usageBytes() } returns 0L
             coEvery { cache.clear() } throws IllegalStateException("disk unavailable")
             val viewModel = createViewModel(imageCache = cache)
-            val results = mutableListOf<Boolean>()
+            val results = mutableListOf<Set<ActivityClearPart>>()
 
             viewModel.clearLocalActivity { results += it }
 
-            assertThat(results).containsExactly(false)
+            assertThat(results.single()).containsExactly(ActivityClearPart.IMAGES)
+            val message = clearActivityFailureMessage(ResourceFileStrings, results.single())
+            assertThat(message).isEqualTo("Couldn't clear cached images.")
+            assertThat(message).doesNotContain("disk unavailable")
         }
 
     @Test
