@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -78,6 +79,9 @@ class ThreadWiringTest {
         composeRule.onNodeWithTag(ThreadTags.LIST).assertDoesNotExist()
         composeRule.onNodeWithTag(ThreadTags.file(0)).assertExists()
         composeRule.onNodeWithTag(ThreadTags.file(1)).assertExists()
+        val filters = composeRule.onNodeWithTag(ThreadTags.FILE_FILTERS).getUnclippedBoundsInRoot()
+        val tile = composeRule.onNodeWithTag(ThreadTags.file(0)).getUnclippedBoundsInRoot()
+        assertTrue(filters.bottom <= tile.top, "filters sit above the thumbnails")
         composeRule.onAllNodesWithTag(MediaTags.REQUEST, useUnmergedTree = true).assertCountEquals(2)
         composeRule.onNodeWithTag(ThreadTags.file(1)).performClick()
         composeRule.waitForIdle()

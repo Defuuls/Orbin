@@ -166,7 +166,7 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendQuote(
     }
     withLink(
         LinkAnnotation.Clickable("quote-${run.postId}", TextLinkStyles(SpanStyle(color = accent))) {
-            onIntent(ThreadIntent.JumpTo(run.postId))
+            onIntent(ThreadIntent.Preview(run.postId))
         },
     ) { appendLtrIsolated(run.label) }
 }
@@ -196,7 +196,7 @@ private fun QuoteRun(
             Modifier
                 .fillMaxWidth()
                 .testTag(ThreadTags.quote(post.id, run.postId))
-                .clickable(role = Role.Button) { onIntent(ThreadIntent.JumpTo(run.postId)) }
+                .clickable(role = Role.Button) { onIntent(ThreadIntent.Preview(run.postId)) }
                 .semantics { contentDescription = description },
         style = body.asPostLine(direction, scheme.accentText),
     )

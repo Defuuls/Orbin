@@ -34,6 +34,8 @@ final class ShortcutKeyHost: UIViewController {
             command(titles.refresh, input: "r", flags: .command, action: #selector(refresh)),
             command(titles.search, input: "l", flags: .command, action: #selector(focusSearch)),
             command(titles.back, input: UIKeyCommand.inputEscape, flags: [], action: #selector(goBack)),
+            command(titles.up, input: UIKeyCommand.inputUpArrow, flags: [], action: #selector(goUp)),
+            command(titles.down, input: UIKeyCommand.inputDownArrow, flags: [], action: #selector(goDown)),
         ]
     }
 
@@ -42,6 +44,8 @@ final class ShortcutKeyHost: UIViewController {
     @objc private func refresh() { fire(.refresh) }
     @objc private func focusSearch() { fire(.search) }
     @objc private func goBack() { fire(.escape) }
+    @objc private func goUp() { fire(.up) }
+    @objc private func goDown() { fire(.down) }
 
     private func fire(_ kind: IosShortcut) {
         // j, k, and Escape wait while a text field is focused. The check is before dispatch.

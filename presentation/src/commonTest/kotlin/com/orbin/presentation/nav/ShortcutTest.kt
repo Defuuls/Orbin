@@ -31,6 +31,11 @@ class ShortcutTest {
     fun escapeClosesTheDetailPaneBeforeItGoesBack() {
         assertEquals(ShortcutStep.CloseDetail, dispatchShortcut(Shortcut.Escape, detailOpen = true, split = true))
         assertEquals(ShortcutStep.Back, dispatchShortcut(Shortcut.Escape, detailOpen = false, split = true))
+        assertEquals(ShortcutStep.Side(forward = false), dispatchShortcut(Shortcut.Up, detailOpen = true, split = true))
+        assertEquals(
+            ShortcutStep.Side(forward = true),
+            dispatchShortcut(Shortcut.Down, detailOpen = false, split = false),
+        )
     }
 
     @Test
@@ -74,6 +79,8 @@ class ShortcutTest {
         assertEquals(false, slot.accepts(Shortcut.Next))
         assertEquals(false, slot.accepts(Shortcut.Previous))
         assertEquals(false, slot.accepts(Shortcut.Escape))
+        assertEquals(false, slot.accepts(Shortcut.Up))
+        assertEquals(false, slot.accepts(Shortcut.Down))
         slot.dispatch(Shortcut.Next, now = 1_000L)
         slot.dispatch(Shortcut.Previous, now = 1_010L)
         slot.dispatch(Shortcut.Escape, now = 1_020L)

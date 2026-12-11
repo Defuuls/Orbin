@@ -100,6 +100,22 @@ interface BoardPreferencesRepository {
         board: BoardId,
         limit: FeedThreadLimit?,
     )
+
+    /**
+     * When true, a thread on this board opens with each reply branch collapsed.
+     * The opening post stays open. A reader who expands a branch keeps that choice
+     * until they turn this off and on again.
+     */
+    fun observeAutoCollapse(
+        provider: ProviderId,
+        board: BoardId,
+    ): Flow<Boolean> = flowOf(false)
+
+    suspend fun setAutoCollapse(
+        provider: ProviderId,
+        board: BoardId,
+        enabled: Boolean,
+    ) = Unit
 }
 
 interface CatalogRepository {

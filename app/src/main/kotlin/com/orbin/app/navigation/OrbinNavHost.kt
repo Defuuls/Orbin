@@ -223,13 +223,20 @@ fun OrbinNavHost(
         composable<Route.BoardGallery> {
             if (ScreenFlags.BOARDS) {
                 val browse = LocalUriHandler.current
-                BoardListRoute(
-                    graph = routeServices().graph,
-                    onOpenBoard = { provider, board, title ->
-                        navController.navigate(Route.Board(provider, board, title))
-                    },
-                    onBrowse = browse::openUri,
-                )
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f)) {
+                        BoardListRoute(
+                            graph = routeServices().graph,
+                            onOpenBoard = { provider, board, title ->
+                                navController.navigate(Route.Board(provider, board, title))
+                            },
+                            onBrowse = browse::openUri,
+                        )
+                    }
+                    if (!LocalOrbinNavigationAtSide.current) {
+                        PrimaryBottomBar(NextDestination.BOARDS, openPrimary)
+                    }
+                }
             } else {
                 BoardGalleryScreen(
                     onOpenThread = openThread,
@@ -329,6 +336,11 @@ fun OrbinNavHost(
                     onBack = { navController.navigateUp() },
                     onOpenMedia = { thread, index ->
                         navController.navigate(Route.Gallery(boardRoute.provider, boardRoute.board, thread, index))
+                    },
+                    onOpenMediaFiltered = { thread, index, filter ->
+                        navController.navigate(
+                            Route.FilteredMedia(boardRoute.provider, boardRoute.board, thread, index, filter),
+                        )
                     },
                     onOpenShownFile = { thread, attachment ->
                         navController.navigate(
@@ -489,6 +501,18 @@ fun OrbinNavHost(
                 onOpenMedia = { index ->
                     navController.navigate(Route.Gallery(route.provider, route.board, route.thread, index))
                 },
+                onOpenMediaFiltered = { index, filter ->
+                    navController.navigate(
+                        Route.FilteredMedia(route.provider, route.board, route.thread, index, filter),
+                    )
+                },
+                mediaScrollIndex = mediaScrollIndex.takeIf { it != NO_THREAD_MEDIA_SCROLL_INDEX },
+                onMediaScrollConsumed = {
+                    backStackEntry.savedStateHandle[THREAD_MEDIA_SCROLL_INDEX_KEY] = NO_THREAD_MEDIA_SCROLL_INDEX
+                },
+                initialPostId = initialPostId.takeIf { it > 0 },
+                onInitialPostConsumed = { backStackEntry.savedStateHandle[INITIAL_THREAD_POST_ID_KEY] = -1L },
+                threadTabsBar = tabsBar,
                 legacy = {
                     NextThreadScreen(
                         onBack = { navController.navigateUp() },

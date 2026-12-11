@@ -24,12 +24,14 @@ import platform.UIKit.UIViewController
 fun threadComposeController(
     viewModel: ThreadViewModel,
     onEffect: (ThreadEffect) -> Unit,
+    initialPostId: Long? = null,
+    mediaScrollIndex: Int? = null,
 ): UIViewController {
     val slot = ShortcutSlot()
     val compose =
         ComposeUIViewController {
             CompositionLocalProvider(LocalShortcutSlot provides slot) {
-                ThreadHost(viewModel, onEffect)
+                ThreadHost(viewModel, onEffect, initialPostId, mediaScrollIndex)
             }
         }
     return compose.withShortcutCommands(slot)
@@ -39,13 +41,24 @@ fun threadComposeController(
 private fun ThreadHost(
     viewModel: ThreadViewModel,
     onEffect: (ThreadEffect) -> Unit,
+    initialPostId: Long?,
+    mediaScrollIndex: Int?,
 ) {
     val state = viewModel.state.collectState()
     val effect = (state as? ScreenState.Content)?.data?.effect
+    var pendingPost by remember(initialPostId) { mutableStateOf(initialPostId) }
+    var pendingMedia by remember(mediaScrollIndex) { mutableStateOf(mediaScrollIndex) }
     HandleRequests(effect, consume = { viewModel.onIntent(ThreadIntent.ConsumeEffect) }, handle = onEffect)
     ThreadLiveWhileComposed(viewModel)
     OrbinTheme {
-        ThreadWithArchive(viewModel, onClose = { onEffect(ThreadEffect.Close) })
+        ThreadWithArchive(
+            viewModel,
+            onClose = { onEffect(ThreadEffect.Close) },
+            initialPostId = pendingPost,
+            onInitialPostConsumed = { pendingPost = null },
+            mediaScrollIndex = pendingMedia,
+            onMediaScrollConsumed = { pendingMedia = null },
+        )
     }
 }
 

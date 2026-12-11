@@ -242,7 +242,10 @@ class SettingsStore(
     }
 
     override suspend fun setThreadReadingSettings(settings: ThreadReadingSettings) {
-        edit { it[Keys.threadReadingSettings] = playbackJson.encodeToString(settings) }
+        edit { prefs ->
+            prefs[Keys.threadReadingSettings] = playbackJson.encodeToString(settings)
+            prefs[Keys.deletedThreadArchive] = settings.deletedThreadArchive
+        }
     }
 
     override suspend fun setTintedMediaBackground(enabled: Boolean) {
@@ -470,13 +473,17 @@ class SettingsStore(
 
     private val playbackJson = Json { ignoreUnknownKeys = true }
 
-    private fun Preferences.threadReadingSettings(): ThreadReadingSettings =
-        this[Keys.threadReadingSettings]?.let { encoded ->
-            runCatching { playbackJson.decodeFromString<ThreadReadingSettings>(encoded) }.getOrNull()
-        } ?: ThreadReadingSettings.Default
+    private fun Preferences.threadReadingSettings(): ThreadReadingSettings {
+        val decoded =
+            this[Keys.threadReadingSettings]?.let { encoded ->
+                runCatching { playbackJson.decodeFromString<ThreadReadingSettings>(encoded) }.getOrNull()
+            } ?: ThreadReadingSettings.Default
+        return decoded.copy(deletedThreadArchive = this[Keys.deletedThreadArchive] ?: false)
+    }
 
     private object Keys {
         val threadReadingSettings = stringPreferencesKey("thread_reading_settings")
+        val deletedThreadArchive = booleanPreferencesKey("deleted_thread_archive")
         val accentTheme = stringPreferencesKey("accent_theme")
         val threadLayout = stringPreferencesKey("thread_layout")
         val autoScrollToLastSeen = booleanPreferencesKey("auto_scroll_to_last_seen")

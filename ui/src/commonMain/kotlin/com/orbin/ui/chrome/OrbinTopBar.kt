@@ -83,6 +83,14 @@ object ChromeTags {
 
     fun navLabel(tab: String) = "orbin-nav-label-$tab"
 
+    const val TOOLTIP = "orbin-icon-tooltip"
+
+    const val SIDE_COLUMN = "orbin-side-column"
+    const val SIDE_HAIRLINE = "orbin-side-hairline"
+    const val SIDE_FAVORITES = "orbin-side-favorites"
+
+    fun sideItem(id: String) = "orbin-side-item-$id"
+
     fun overflowIcon(label: String) = "orbin-overflow-icon-$label"
 
     fun sheetRow(label: String) = "orbin-sheet-row-$label"
