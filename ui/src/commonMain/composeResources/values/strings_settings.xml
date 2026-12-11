@@ -144,7 +144,7 @@
     <string name="settings_dns_hint">Turn this on to stop loading instead of using the network's DNS.</string>
     <string name="settings_dns_fallback">Encrypted DNS is blocked on this network. Lookups are using the system resolver.</string>
     <string name="settings_dns_strict">Lookups never fall back. If encrypted DNS is blocked, pages do not load.</string>
-    <string name="settings_link_dns">This link stays closed. Strict encrypted DNS is on, and opening it would use the device's DNS.</string>
+    <string name="settings_link_dns">Strict DNS is on, so this link won't open. Opening it would skip your encrypted DNS.</string>
     <string name="settings_private_files">Keep saved files private</string>
     <string name="settings_ask_photos">Ask before saving to Photos</string>
     <string name="settings_incognito_keyboard">Private keyboard</string>

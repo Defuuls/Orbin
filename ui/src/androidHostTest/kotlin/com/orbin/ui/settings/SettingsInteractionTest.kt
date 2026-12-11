@@ -223,7 +223,7 @@ class SettingsInteractionTest {
 }
 
 private const val LINK_DNS_SENTENCE =
-    "This link stays closed. Strict encrypted DNS is on, and opening it would use the device's DNS."
+    "Strict DNS is on, so this link won't open. Opening it would skip your encrypted DNS."
 
 private fun switchRow(
     id: String,
