@@ -146,7 +146,9 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         lockModel = lock
         let perfBuild = Bundle.main.url(forResource: "DevicePerfClips", withExtension: nil) != nil
         if IosRootKt.composeRootEnabled(perfBuild: perfBuild) {
-            return composeRootController(in: scene, lock: lock)
+            // Present the reader's sheets beside the Compose view. A sheet presented by the
+            // Compose controller itself is omitted from its accessibility elements.
+            return ComposePresentationHost(content: composeRootController(in: scene, lock: lock))
         }
         let rootHost = UIHostingController(rootView: LockedNativeRoot(isCovered: lock.covered))
         installLockWindow(in: scene, lock: lock) { covered in

@@ -421,9 +421,21 @@ final class StartupSmokeTests: XCTestCase {
         ).firstMatch
         waitUntilHittable([title], description: "The /3/ title opens the Jump Bar")
         title.tap()
-        let home = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Home")).firstMatch
-        waitUntilHittable([home], description: "The Jump Bar lists Home")
+        // The Compose Home tab is also labeled Home and sits under the sheet. Ask for the row.
+        let home = jumpBarEntry("home")
+        let exposed = becomesHittable([home], timeout: 30)
+        XCTAssertTrue(
+            exposed && home.exists && home.isHittable,
+            "The Jump Bar sheet exposes its Home row to accessibility"
+        )
         home.tap()
+    }
+
+    /// A Jump Bar row, `jump-bar-entry-<id>` (`nativeJumpBarRowIdentifier`; Home is `home`).
+    private func jumpBarEntry(_ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@", "jump-bar-entry-" + id)
+        ).firstMatch
     }
 
     /// Home has settled on rows: not loading, not empty, and not offering Choose Boards. A

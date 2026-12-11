@@ -485,6 +485,7 @@ struct NativeThreadView: View {
                         Button("Done") {
                             previewQuotedPost = nil
                         }
+                        .keyboardShortcut(.cancelAction)
                     }
                 }
             }
@@ -894,6 +895,7 @@ struct NativeSelectModeSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
                 }
             }
         }

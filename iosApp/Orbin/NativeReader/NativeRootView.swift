@@ -641,6 +641,7 @@ struct NativeRootView: View {
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Done") { showHostedSearch = false }
+                                .keyboardShortcut(.cancelAction)
                         }
                     }
             }
@@ -2289,6 +2290,10 @@ struct NativeJumpBarSheet: View {
                     }
                 }
                 .foregroundStyle(.primary)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(jumpBarRowLabel(entry))
+                .accessibilityIdentifier(jumpBarRowIdentifier(entry))
+                .accessibilityAddTraits(.isButton)
                 .contextMenu {
                     if let provider = entry.providerId, let code = entry.code, entry.kind != "go" {
                         Button {
@@ -2328,12 +2333,23 @@ struct NativeJumpBarSheet: View {
                     Button("Done") {
                         dismiss()
                     }
+                    .keyboardShortcut(.cancelAction)
                 }
             }
         }
         .onAppear { reloadEntries() }
         .onChange(of: query) { _ in reloadEntries() }
         .onChange(of: revision) { _ in reloadEntries() }
+    }
+
+    /// One label for the row. The same words as `nativeJumpBarRowLabel` in NativeJumpBar.kt.
+    private func jumpBarRowLabel(_ entry: NativeJumpEntry) -> String {
+        entry.subtitle.isEmpty ? entry.title : "\(entry.title), \(entry.subtitle)"
+    }
+
+    /// `jump-bar-entry-<id>`. Home is `home`. The same string as `nativeJumpBarRowIdentifier`.
+    private func jumpBarRowIdentifier(_ entry: NativeJumpEntry) -> String {
+        "jump-bar-entry-\(entry.id)"
     }
 
     private func symbol(for entry: NativeJumpEntry) -> String {

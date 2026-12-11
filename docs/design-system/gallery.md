@@ -333,8 +333,9 @@ The first-run steps: home, theme sheet, boards and privacy sheet, with failed an
 
 ## Redesigned screens without goldens yet
 
-- **Media viewer** (Phase 2 step 3) and **immersive card scroll** (Phase 2 step 4) are not built in `:ui` yet, so there are no goldens for them.
+- **Media viewer** (Phase 2 step 3) and **immersive card scroll** (Phase 2 step 4) are not built in `:ui` yet, so there are no goldens for them. The viewer's chrome, and the golden file names the implementation PR adds to this page, are in [Media viewer chrome](media-viewer.md).
 - There are no AMOLED goldens at the Phase 3 window widths (600 to 1024 dp); those sets cover dark, light, right to left and 2× font.
+- The [sidebar and rail spec](sidebar.md) names the goldens the implementation PR records: `sidebar_dark_600.png`, `sidebar_light_600.png`, `sidebar_dark_840.png`, `sidebar_light_840.png`, `sidebar_dark_1024.png`, `sidebar_light_1024.png`, `sidebar_rtl_840.png`, `sidebar_large_1024.png`, `rail_dark_700.png`, `rail_light_700.png`, `rail_rtl_700.png`, and `rail_large_700.png`. That PR adds each file to this page. The images are not in the screenshot folder yet, so this page does not link them.
 
 ## Marketing images in `docs/assets`
 
