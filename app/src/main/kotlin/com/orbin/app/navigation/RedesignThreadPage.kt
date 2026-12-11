@@ -196,7 +196,9 @@ private fun ThreadVolumeKeys(model: ThreadViewModel) {
     val latest by rememberUpdatedState(content)
     ThreadVolumeKeySteps(content?.volumeKeys == true) { forward ->
         val posts = latest?.posts.orEmpty()
-        val step = threadVolumeStep(posts, latest?.highlightId, forward) ?: return@ThreadVolumeKeySteps false
+        if (threadVolumeStep(posts, latest?.highlightId, forward) == null) {
+            return@ThreadVolumeKeySteps false
+        }
         model.onIntent(ThreadIntent.SelectAdjacent(forward))
         true
     }

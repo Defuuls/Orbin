@@ -66,6 +66,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -235,7 +236,11 @@ private fun Any.field(name: String): Any? {
 }
 
 private fun ViewModel.cancelChildren() {
-    viewModelScope.coroutineContext.job.cancel()
+    val job = viewModelScope.coroutineContext.job
+    job.cancel()
+    // Join before the caller drops Dispatchers.Main. A child on Default otherwise resumes the
+    // parent after resetMain and the next runTest reports that as its own failure.
+    runBlocking { job.join() }
 }
 
 private class Harness {
