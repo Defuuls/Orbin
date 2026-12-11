@@ -90,7 +90,9 @@ extension StartupSmokeTests {
         }
         XCTAssertTrue(help.isHittable, "Help was not on the redesigned Settings screen")
         help.tap()
-        waitUntilExists([identified(helpBrowserId)], description: "Help opens in the app")
+        let browser = identified(helpBrowserId)
+        let close = identified("settings-help-browser-close")
+        waitUntilExists([browser, close], description: "Help opens in the app")
     }
 
     private func identified(_ identifier: String) -> XCUIElement {

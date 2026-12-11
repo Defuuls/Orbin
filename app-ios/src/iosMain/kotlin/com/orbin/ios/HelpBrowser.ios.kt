@@ -5,13 +5,17 @@ package com.orbin.ios
 import com.orbin.core.model.allowsSystemNetworkFeatures
 import com.orbin.domain.link.LinkPolicy
 import com.orbin.platform.topViewController
+import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.useContents
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSError
+import platform.Foundation.NSSelectorFromString
+import platform.Foundation.NSString
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequest
-import platform.UIKit.UIAccessibilityIdentificationProtocol
+import platform.Foundation.create
 import platform.UIKit.UIAction
 import platform.UIKit.UIButton
 import platform.UIKit.UIButtonTypeSystem
@@ -19,6 +23,7 @@ import platform.UIKit.UIColor
 import platform.UIKit.UIControlEventTouchUpInside
 import platform.UIKit.UIControlStateNormal
 import platform.UIKit.UIModalPresentationPageSheet
+import platform.UIKit.UIView
 import platform.UIKit.UIViewAutoresizingFlexibleHeight
 import platform.UIKit.UIViewAutoresizingFlexibleWidth
 import platform.UIKit.UIViewController
@@ -33,6 +38,20 @@ import platform.darwin.NSObject
 
 /** What a UI test looks for when Help has opened inside the app. */
 internal const val HELP_BROWSER = "settings-help-browser"
+
+private const val HELP_BROWSER_CLOSE = "settings-help-browser-close"
+
+/**
+ * `accessibilityIdentifier` lives on a category. Casting to that protocol fails Kotlin's instance
+ * check and the exception aborts the process, so the setter is called as Objective-C does.
+ */
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+private fun UIView.identify(id: String) {
+    performSelector(
+        aSelector = NSSelectorFromString("setAccessibilityIdentifier:"),
+        withObject = NSString.create(string = id),
+    )
+}
 
 /** Height of the Close control, in points. The settings rows use the same 52. */
 private const val CLOSE_BAR_POINTS = 52.0
@@ -59,17 +78,17 @@ internal class HelpBrowserController(
     override fun viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor.whiteColor
-        (view as UIAccessibilityIdentificationProtocol).accessibilityIdentifier = HELP_BROWSER
+        view.identify(HELP_BROWSER)
         title = "Help"
         val dismiss =
             UIButton.buttonWithType(UIButtonTypeSystem).apply {
                 setTitle("Close", forState = UIControlStateNormal)
                 val action =
-                    UIAction.actionWithHandler {
+                    UIAction.actionWithHandler { _ ->
                         dismissViewControllerAnimated(true, null)
                     }
                 addAction(action, UIControlEventTouchUpInside)
-                (this as UIAccessibilityIdentificationProtocol).accessibilityIdentifier = "settings-help-browser-close"
+                identify(HELP_BROWSER_CLOSE)
             }
         view.addSubview(dismiss)
         close = dismiss
@@ -84,7 +103,7 @@ internal class HelpBrowserController(
             )
         page.navigationDelegate = navigation
         page.autoresizingMask = UIViewAutoresizingFlexibleWidth or UIViewAutoresizingFlexibleHeight
-        (page as UIAccessibilityIdentificationProtocol).accessibilityIdentifier = HELP_BROWSER
+        page.identify(HELP_BROWSER)
         view.addSubview(page)
         web = page
         val target = NSURL.URLWithString(url) ?: return
