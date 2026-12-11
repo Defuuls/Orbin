@@ -15,7 +15,6 @@ import com.orbin.domain.repository.InMemoryMediaLibraryRepository
 import com.orbin.domain.repository.InMemoryThreadMemoryRepository
 import com.orbin.presentation.FakeSite
 import com.orbin.presentation.FakeSiteRegistry
-import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.runOnMain
 import com.orbin.presentation.state.ScreenState
 import com.orbin.provider.api.ProviderException
@@ -31,11 +30,6 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryViewModelTest {
-    @Test
-    fun libraryFlagStaysOff() {
-        assertFalse(ScreenFlags.LIBRARY)
-    }
-
     @Test
     fun selectTabShowsThatSectionAndDoesNotRefreshHistory() =
         runOnMain {

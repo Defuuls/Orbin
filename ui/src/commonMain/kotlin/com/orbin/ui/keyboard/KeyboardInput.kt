@@ -43,10 +43,12 @@ import com.orbin.presentation.nav.ShortcutSlot
 import com.orbin.presentation.nav.ShortcutTitles
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.shortcut_close
+import com.orbin.ui.resources.shortcut_down
 import com.orbin.ui.resources.shortcut_next
 import com.orbin.ui.resources.shortcut_previous
 import com.orbin.ui.resources.shortcut_refresh
 import com.orbin.ui.resources.shortcut_search
+import com.orbin.ui.resources.shortcut_up
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 
@@ -72,6 +74,13 @@ class KeyboardMode {
 }
 
 val LocalKeyboardMode = staticCompositionLocalOf { KeyboardMode() }
+
+/** Up and Down inside the rail or the labeled sidebar. Null on a phone, where those keys stay free. */
+fun interface SideKeys {
+    fun move(forward: Boolean)
+}
+
+val LocalSideKeys = staticCompositionLocalOf<SideKeys?> { null }
 
 object ShortcutTags {
     const val ROOT = "keyboard-shortcuts"
@@ -144,6 +153,7 @@ fun KeyboardShortcuts(
     val mode = remember { KeyboardMode() }
     val slot = LocalShortcutSlot.current
     val current = rememberUpdatedState(onShortcut)
+    val side = rememberUpdatedState(LocalSideKeys.current)
     val titles =
         ShortcutTitles(
             next = stringResource(Res.string.shortcut_next),
@@ -151,11 +161,20 @@ fun KeyboardShortcuts(
             refresh = stringResource(Res.string.shortcut_refresh),
             search = stringResource(Res.string.shortcut_search),
             back = stringResource(Res.string.shortcut_close),
+            up = stringResource(Res.string.shortcut_up),
+            down = stringResource(Res.string.shortcut_down),
         )
     SideEffect {
         slot?.titles = titles
         slot?.textEntry = entry.active
-        slot?.handler = ShortcutHandler { current.value(it) }
+        slot?.handler =
+            ShortcutHandler { shortcut ->
+                if (shortcut == Shortcut.Up || shortcut == Shortcut.Down) {
+                    side.value?.move(shortcut == Shortcut.Down)
+                } else {
+                    current.value(shortcut)
+                }
+            }
     }
     val focus = remember { FocusRequester() }
     var placed by remember { mutableStateOf(false) }
@@ -183,6 +202,10 @@ fun KeyboardShortcuts(
                     val shortcut = event.toShortcut(entry.active) ?: return@onPreviewKeyEvent false
                     // Escape is handled on the way back up, so a sheet can close itself first.
                     if (shortcut == Shortcut.Escape) return@onPreviewKeyEvent false
+                    // Up and Down move the sidebar. On a phone they stay with the focused control.
+                    if (shortcut == Shortcut.Up || shortcut == Shortcut.Down) {
+                        return@onPreviewKeyEvent moveSide(shortcut, side.value)
+                    }
                     deliver(slot, current.value, shortcut)
                     true
                 }.onKeyEvent { event ->
@@ -226,6 +249,18 @@ internal fun KeyEvent.toShortcut(textField: Boolean): Shortcut? {
         Key.R -> if (command) Shortcut.Refresh else null
         Key.L -> if (command) Shortcut.FocusSearch else null
         Key.Escape -> if (command) null else Shortcut.Escape
+        Key.DirectionUp -> if (command) null else Shortcut.Up
+        Key.DirectionDown -> if (command) null else Shortcut.Down
         else -> null
     }
+}
+
+private fun moveSide(
+    shortcut: Shortcut,
+    side: SideKeys?,
+): Boolean {
+    if (shortcut != Shortcut.Up && shortcut != Shortcut.Down) return false
+    val keys = side ?: return false
+    keys.move(shortcut == Shortcut.Down)
+    return true
 }

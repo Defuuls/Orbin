@@ -90,7 +90,7 @@ class OrbinAdaptiveNavigationTest {
     }
 
     @Test
-    fun rtlKeepsTheRailAtThePhysicalLeftWithAccessibleTabsAndRealSelectionCallbacks() {
+    fun rtlPutsTheRailOnTheStartEdgeWithAccessibleTabsAndRealSelectionCallbacks() {
         var selected by mutableStateOf(NextDestination.FEED)
         val selections = mutableListOf<NextDestination>()
         compose.setContent {
@@ -108,7 +108,7 @@ class OrbinAdaptiveNavigationTest {
             }
         }
 
-        assertRailPrecedesBody()
+        assertRailOnStart(rtl = true)
         tabsInside(OrbinNavigationTags.RAIL).assertCountEquals(4)
         tabsInside(OrbinNavigationTags.BODY).assertCountEquals(0)
         for (label in listOf("Boards", "Feed", "Library", "Settings")) {
@@ -168,7 +168,7 @@ class OrbinAdaptiveNavigationTest {
     }
 
     @Test
-    fun theRailOwnsTheLeftSafeInsetWhileTheBodyStillClearsTheRightInset() {
+    fun theRailOwnsTheStartSafeInsetWhileTheBodyStillClearsTheEndInset() {
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 NextTheme {
@@ -190,13 +190,13 @@ class OrbinAdaptiveNavigationTest {
         }
         applyHorizontalSafeInsets(left = 24.dp, right = 16.dp)
 
-        compose.onNodeWithTag(OrbinNavigationTags.RAIL).assertWidthIsEqualTo(136.dp)
-        compose.onNodeWithTag(OrbinNavigationTags.BODY).assertWidthIsEqualTo(824.dp)
-        assertRailPrecedesBody()
+        compose.onNodeWithTag(OrbinNavigationTags.RAIL).assertWidthIsEqualTo(128.dp)
+        compose.onNodeWithTag(OrbinNavigationTags.BODY).assertWidthIsEqualTo(832.dp)
+        assertRailOnStart(rtl = true)
         val body = compose.onNodeWithTag(OrbinNavigationTags.BODY).getUnclippedBoundsInRoot()
         val safe = compose.onNodeWithTag(SAFE_BODY).getUnclippedBoundsInRoot()
-        assertEquals("The rail consumes the left inset once", body.left.value, safe.left.value, 0.5f)
-        assertEquals("The body still applies its right safe inset", body.right.value - 16f, safe.right.value, 0.5f)
+        assertEquals("The body still applies its end inset", body.left.value + 24f, safe.left.value, 0.5f)
+        assertEquals("The rail consumes the start inset once", body.right.value, safe.right.value, 0.5f)
     }
 
     @Composable
@@ -229,13 +229,21 @@ class OrbinAdaptiveNavigationTest {
 
     private fun tabsInside(tag: String) = compose.onAllNodes(isTab and hasAnyAncestor(hasTestTag(tag)))
 
-    private fun assertRailPrecedesBody() {
+    private fun assertRailPrecedesBody() = assertRailOnStart(rtl = false)
+
+    private fun assertRailOnStart(rtl: Boolean) {
         val host = compose.onNodeWithTag(HOST).getUnclippedBoundsInRoot()
         val rail = compose.onNodeWithTag(OrbinNavigationTags.RAIL).getUnclippedBoundsInRoot()
         val body = compose.onNodeWithTag(OrbinNavigationTags.BODY).getUnclippedBoundsInRoot()
-        assertEquals("Navigation stays at the physical left", host.left.value, rail.left.value, 0.5f)
-        assertEquals("The body starts after the reserved rail", rail.right.value, body.left.value, 0.5f)
-        assertEquals("The body uses the rest of the viewport", host.right.value, body.right.value, 0.5f)
+        if (rtl) {
+            assertEquals("Navigation stays on the start edge", host.right.value, rail.right.value, 0.5f)
+            assertEquals("The body ends at the reserved rail", rail.left.value, body.right.value, 0.5f)
+            assertEquals("The body uses the rest of the viewport", host.left.value, body.left.value, 0.5f)
+        } else {
+            assertEquals("Navigation stays on the start edge", host.left.value, rail.left.value, 0.5f)
+            assertEquals("The body starts after the reserved rail", rail.right.value, body.left.value, 0.5f)
+            assertEquals("The body uses the rest of the viewport", host.right.value, body.right.value, 0.5f)
+        }
     }
 
     private fun applyHorizontalSafeInsets(

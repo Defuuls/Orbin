@@ -60,4 +60,10 @@
     <string name="shortcut_downloads_long">Saved Media</string>
     <string name="shortcut_boards_short">Boards</string>
     <string name="shortcut_boards_long">Browse Boards</string>
+
+    <string name="photos_save_title">Save to Photos?</string>
+    <string name="photos_save_message">This file will be copied to the system Photos library, outside Orbin. Nothing is copied until you confirm.</string>
+    <string name="photos_save_confirm">Save</string>
+    <string name="photos_save_cancel">Cancel</string>
+    <string name="library_save_failed">Couldn\'t save this file.</string>
 </resources>

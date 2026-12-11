@@ -135,6 +135,15 @@ class FeedLayoutTest {
     }
 
     @Test
+    fun `pane widths keep the fraction on a leftover under 700`() {
+        assertThat(paneWidths(620)).isEqualTo(ReaderPaneWidths(catalogDp = 257, dividerDp = 1, threadDp = 362))
+        assertThat(paneWidths(600)).isEqualTo(ReaderPaneWidths(catalogDp = 249, dividerDp = 1, threadDp = 350))
+        assertThat(paneWidths(784)).isEqualTo(ReaderPaneWidths(catalogDp = 326, dividerDp = 1, threadDp = 457))
+        assertThat(paneWidths(920)).isEqualTo(ReaderPaneWidths(catalogDp = 382, dividerDp = 1, threadDp = 537))
+        assertThat(paneWidths(700)).isEqualTo(readerPaneWidths(700))
+    }
+
+    @Test
     fun `reader pane widths reject windows narrower than the two pane threshold`() {
         for (width in listOf(Int.MIN_VALUE, -1, 0, 1, TWO_PANE_MIN_WIDTH_DP - 1)) {
             assertThrows(IllegalArgumentException::class.java) { readerPaneWidths(width) }

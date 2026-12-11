@@ -34,6 +34,7 @@ All notable changes to Orbin are documented here. The format is based on
 - Links: the in-app browser is removed on Android and iOS, with its "Open links in the app" setting. Links open in the system browser (Custom Tabs on Android, honouring incognito custom tabs; the default browser on iOS), and still not at all under Strict DNS. The cookies, logins and cache the old browser kept are deleted the first time the updated app starts.
 
 ### Changed
+- Library: Android and iOS open the redesigned Library. The tabs are Watched, Saved, History, and Downloads. Watched and Saved come from bookmarks. History comes from threads you open. Downloads lists transfers and saved files, and a poster's spoiler stays covered. On Android, Saved, History, Watched, and Downloads open that screen on the matching tab. On iOS this replaces the Watched, Saved, and History picker. The previous Library stays in the app and is not shown.
 - Search: Android and iOS open the redesigned search. One query searches the boards you follow. Results, saved searches, and history are on that screen. With no board followed, search asks you to follow a few. On iOS this replaces filtering threads already loaded. The previous search stays in the app and is not shown.
 - Appearance: Orbin now uses the Violet theme throughout. Any accent, custom color, or dynamic color you previously chose stays saved on your device, so returning to an older version restores it. Exported and shared theme files no longer include accent settings. Older versions of Orbin won't import those files instead of misreading them.
 - Sharing: copied text is labeled "Orbin" and marked sensitive, so the system does not preview it. On iOS it stays on this device only and is cleared after 60 seconds. On iPad, the share sheet is an anchored popover.
@@ -47,6 +48,7 @@ All notable changes to Orbin are documented here. The format is based on
 - Privacy policy: says exactly what Clear local activity deletes, and describes the screen privacy shield on both platforms.
 - Content: Orbin now shows media as each site serves it. The violent-media and NSFW media covers and their settings are removed on Android and iOS; only a poster's own spoiler covers a file. Offline copies saved with an app cover show the poster's original choice.
 - Content: the permanent filter now covers only child sexual abuse material. The gore, shock, violence, self-harm and harsh word lists are removed; the child-abuse terms stay and cannot be turned off.
+- iOS: choices saved by the previous reader (`orbin.native.*`) and hidden threads (`hidden_threads.txt`) are copied into the shared settings store on launch. A choice already stored there is kept. The old copies stay so the current reader is unchanged, and clearing local activity clears the copied hidden threads too.
 
 ## [242-Aurichalcite] - 2026-12-07
 

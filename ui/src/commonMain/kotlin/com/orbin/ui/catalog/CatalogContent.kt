@@ -42,6 +42,7 @@ import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.boards.BoardCodeTile
 import com.orbin.ui.chrome.BarAction
+import com.orbin.ui.chrome.LocalRawWindow
 import com.orbin.ui.chrome.OrbinIconButton
 import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.chrome.OrbinSheet
@@ -149,7 +150,8 @@ fun CatalogContent(
     val leave = { onIntent(CatalogIntent.Back) }
     LaunchedEffect(selectedId) { onDetailSelection(selectedId) }
     BoxWithConstraints(modifier.fillMaxSize().background(scheme.ground)) {
-        val twoPane = showsTwoPanes(maxWidth, maxHeight)
+        val raw = LocalRawWindow.current
+        val twoPane = showsTwoPanes(raw?.width ?: maxWidth, raw?.height ?: maxHeight)
         val openRow = { id: Long ->
             if (twoPane) selectedRaw = id else onIntent(CatalogIntent.OpenThread(id))
         }
