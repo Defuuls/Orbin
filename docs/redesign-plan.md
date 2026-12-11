@@ -324,7 +324,8 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
 - `:ui` design system (tokens, themes, type, components) with screenshot tests.
 - `:presentation`: `ScreenState`, `UiError` and the navigator are in place, including phone
   back-stack restoration and a ViewModel scope on each back-stack entry (not Phase 3). The
-  settings schema is still to come. New ViewModels follow `ProviderRegistry.providers` and load
+  settings schema is `SettingsCatalog`, built with the Settings screen in Phase 2 step 8.
+  New ViewModels follow `ProviderRegistry.providers` and load
   sites through `FanOut`; see [redesign-handoff.md](redesign-handoff.md).
 - The two immersive-scroll budgets Phase 0 never captured (next-video start after a swipe, and
   memory over 100 swipes) can only be measured on the real immersive screen, so they are part of
