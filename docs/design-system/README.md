@@ -4,6 +4,8 @@ This is the design system for the shared `:ui` module. Android, iPhone, and iPad
 
 To see the redesigned screens themselves, open the [design gallery](gallery.md), which collects every `:ui` screenshot-test golden in one place.
 
+The Phase 3 icon rail and labeled sidebar are specified in [sidebar.md](sidebar.md). That page is the design for a later implementation PR. Proposed tokens live there until they exist in `OrbinMetrics`. The tables below stay the tokens that already exist in code.
+
 Dark is the reference theme. The app follows the system setting unless the reader overrides it. Wallpaper color is not used. AMOLED is an explicit choice, not the system dark theme.
 
 Spacing is a 4 dp grid. The type scale is not: each role has the size and line height below, and the line height stays at least 1.2 times the size. Strokes, the pill, the 1.5 dp rings, the 22 dp switch thumb, and the 3 dp thumb inset are not spacing steps.
@@ -203,6 +205,8 @@ Standard easing is cubic-bezier(0.2, 0, 0, 1). Decelerate, also the emphasized c
 `SettingsSwitchRow` is the settings switch. Off paints `color.switchOffTrack`, `color.switchOffRing`, and `color.switchOffThumb`, and leaves the label at full strength. On paints `color.accentFill` and a white thumb. Disabled fades the whole row to 38%.
 
 `SkeletonState`, `EmptyState`, and `ErrorState` are the shared state views. ErrorState includes Try again. `CaptionScrim` puts white `type.caption` on a solid band of black at 70%, with a 24 dp fade from clear to that black directly above the band.
+
+The phone tab bar, the icon rail, and the labeled sidebar are specified in [sidebar.md](sidebar.md). The phone layout shows the bottom bar. From 700 dp wide and 600 dp tall the rail or the sidebar replaces it.
 
 Strings the reader sees come from Compose resources.
 

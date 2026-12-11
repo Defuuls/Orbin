@@ -457,6 +457,9 @@ screenshots and interaction tests (T2), and budgets re-measured. The flag stays 
 is a later PR, one screen at a time, after the Phase 3 iOS sheet and presentation PR.
 
 ### Phase 3: iPad and foldables
+
+The expanded-window chrome (the phone tab bar, the icon rail, and the labeled sidebar) is specified in [design-system/sidebar.md](design-system/sidebar.md). The implementation is a later PR.
+
 - Expanded layouts: sidebar, list and detail side by side, keyboard shortcuts (`j`/`k`, `⌘R`,
   `⌘L`, `Esc`), pointer hover and multi-window. Phone back-stack restoration and per-entry
   ViewModel scopes are a Phase 1 requirement; this phase adds expanded and multi-window state
@@ -476,7 +479,9 @@ is a later PR, one screen at a time, after the Phase 3 iOS sheet and presentatio
     The 600 golden shows the phone layout. Two panes appear when `showsTwoPanes` on raw dp sees a
     width of at least 700 and a height of at least 600.
   - Sidebar: a board pane at 840 dp and above, icons only from 700 to 839 dp, with the selected
-    item marked by the start-edge bar and the bar width a `:ui` token.
+    item marked by the start-edge bar. The bar width is the `:ui` token
+    `OrbinMetrics.sidebarIndicator` (`size.sidebarIndicator`) in
+    [design-system/sidebar.md](design-system/sidebar.md).
   - Keyboard: the focus ring shows only for keyboard focus, Esc closes the pane before it backs
     out, and holding Cmd on iPad lists the shortcuts.
   - Hover: `scheme.text` at 6% alpha inside the element's bounds, with tooltips only on icon-only
