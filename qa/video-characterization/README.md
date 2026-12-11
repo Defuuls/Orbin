@@ -39,7 +39,8 @@ One JSON file per scenario and implementation, named `<id>-<scenario>-<subject>.
 | --- | --- | --- |
 | CH-06, 07, 08, 10, 15, 16 | `app/src/androidTest/.../ch/ChServerScenariosTest.kt` | The Instrumentation tests workflow (emulator) |
 | CH-01, 02, 03, 09 | Player scenarios (next PR) | The same workflow |
-| CH-04, 05, 11 to 14, 17, 18 | Device scripts, listed in `device-scripts.json` (later PR) | The Pixel 10 Pro XL, an iPhone with ProMotion, an iPad |
+| CH-17 | `scripts/bench_android.sh` and `bench_ios.sh` with `CH_OUT` set ([device-runbook.md](device-runbook.md)) | The Pixel 10 Pro XL, an iPhone with ProMotion, an iPad |
+| CH-04, 05, 11 to 14, 18 | By hand, following [device-runbook.md](device-runbook.md) | The same devices |
 
 The Instrumentation tests workflow uploads the JSON as the `video-characterization-api-<level>`
 artifact. Baselines from the shipped code are copied here from that artifact, unchanged, under
