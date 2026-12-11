@@ -26,6 +26,7 @@ import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.feed.FeedContent
 import com.orbin.presentation.feed.FeedIntent
 import com.orbin.presentation.feed.FeedLayout
+import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.nav.ShortcutSink
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.chrome.OrbinNewCountPill
@@ -52,6 +53,7 @@ fun FeedScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     renderer: MediaRenderer = LocalMediaRenderer.current,
+    showImmersive: Boolean = ScreenFlags.IMMERSIVE,
 ) {
     val intent = rememberUpdatedState(onIntent)
     val back = rememberUpdatedState(onBack)
@@ -79,7 +81,8 @@ fun FeedScreen(
                     onRetry = { onIntent(FeedIntent.Refresh) },
                     modifier = Modifier.fillMaxSize(),
                 )
-            is ScreenState.Content -> FeedLoaded(state, onIntent, Modifier.fillMaxSize(), renderer)
+            is ScreenState.Content ->
+                FeedLoaded(state, onIntent, Modifier.fillMaxSize(), renderer, showImmersive)
         }
     }
 }
@@ -90,6 +93,7 @@ private fun FeedLoaded(
     onIntent: (FeedIntent) -> Unit,
     modifier: Modifier,
     renderer: MediaRenderer,
+    showImmersive: Boolean,
 ) {
     val content = state.data
     val listState = rememberLazyListState()
@@ -140,7 +144,7 @@ private fun FeedLoaded(
         content.menuPost?.let { post ->
             FeedMenu(post, onIntent, Modifier.align(Alignment.BottomCenter).padding(OrbinMetrics.SCREEN.dp))
         }
-        LayoutSheet(content, onIntent)
+        LayoutSheet(content, onIntent, showImmersive)
     }
 }
 

@@ -2,6 +2,7 @@ package com.orbin.presentation.feed
 
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.Bookmark
+import com.orbin.core.model.CardAutoplayMode
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.CatalogThread
 import com.orbin.core.model.FeedThreadLimit
@@ -37,6 +38,9 @@ interface FeedReader {
     /** Layouts a surface has chosen. The key is [FeedTarget.surfaceKey]. */
     val layoutOverrides: Flow<Map<String, FeedLayout>>
     val hidePatterns: Flow<List<String>>
+
+    /** Card autoplay. The immersive pager uses the same Always / Wi-Fi only / Never choice. */
+    val cardAutoplay: Flow<CardAutoplayMode>
 
     suspend fun setSurfaceLayout(
         surface: String,
@@ -92,6 +96,8 @@ class RepositoryFeedReader(
         }
 
     override val hidePatterns: Flow<List<String>> = settingsRepository.settings.map { it.hiddenThreadPatterns }
+
+    override val cardAutoplay: Flow<CardAutoplayMode> = settingsRepository.settings.map { it.cardAutoplay }
 
     override suspend fun setSurfaceLayout(
         surface: String,

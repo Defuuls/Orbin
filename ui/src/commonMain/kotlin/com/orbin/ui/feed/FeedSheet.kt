@@ -28,6 +28,7 @@ import com.orbin.ui.resources.feed_layout_for
 import com.orbin.ui.resources.feed_layout_for_home
 import com.orbin.ui.resources.feed_layout_for_named
 import com.orbin.ui.resources.feed_starred
+import com.orbin.ui.resources.immersive_name
 import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.tokens.OrbinMetrics
@@ -37,6 +38,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun LayoutSheet(
     content: FeedContent,
     onIntent: (FeedIntent) -> Unit,
+    showImmersive: Boolean = false,
 ) {
     if (!content.layoutSheet) return
     val scheme = LocalScheme.current
@@ -50,6 +52,7 @@ internal fun LayoutSheet(
         FeedSheetPanel(
             content = content,
             onIntent = onIntent,
+            showImmersive = showImmersive,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
     }
@@ -61,6 +64,7 @@ internal fun FeedSheetPanel(
     content: FeedContent,
     onIntent: (FeedIntent) -> Unit,
     modifier: Modifier = Modifier,
+    showImmersive: Boolean = false,
 ) {
     val scheme = LocalScheme.current
     OrbinSheet(
@@ -91,6 +95,14 @@ internal fun FeedSheetPanel(
             onClick = { onIntent(FeedIntent.SetLayout(FeedLayout.Grid)) },
             icon = layoutIcon(FeedLayout.Grid),
         )
+        if (showImmersive) {
+            OrbinSheetRow(
+                label = stringResource(Res.string.immersive_name),
+                selected = false,
+                onClick = { onIntent(FeedIntent.OpenImmersive) },
+                icon = OrbinIcons.Collapse,
+            )
+        }
         BasicText(
             text = stringResource(Res.string.feed_layout_footer),
             modifier = Modifier.padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),

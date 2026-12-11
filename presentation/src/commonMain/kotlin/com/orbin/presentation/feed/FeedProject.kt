@@ -34,6 +34,7 @@ internal data class LoadSnapshot(
     val target: FeedTarget = FeedTarget.Home,
 )
 
+private const val PREVIEW_CAP = 3
 private const val MILLIS_PER_MINUTE = 60_000L
 private const val MINUTES_PER_HOUR = 60L
 private const val HOURS_PER_DAY = 24L
@@ -96,6 +97,7 @@ private fun toPost(
     val stamp = feedAge(now, thread.activityMillis())
     val watched = session.watched[id] ?: (mark?.isWatched == true)
     val saved = session.saved[id] ?: (thread.key in reader.savedKeys)
+    val files = thread.feedFiles()
     return FeedPost(
         key = thread.key,
         title = thread.sortTitle(),
@@ -104,13 +106,18 @@ private fun toPost(
         images = thread.stats.imageCount,
         age = stamp.first,
         ageCount = stamp.second,
-        media =
-            thread.originalPost.attachments
-                .firstOrNull { !it.isPermanentlyFiltered() && it.type != MediaType.AUDIO }
-                ?.toFeedMedia(),
+        media = files.firstOrNull(),
         saved = saved,
         watched = watched,
         unread = if (watched && mark != null) mark.unreadCount else 0,
+        files = files.toPersistentList(),
+        body = thread.originalPost.comment.plainText(),
+        previews =
+            thread.previewReplies
+                .map { it.comment.plainText() }
+                .filter { it.isNotEmpty() }
+                .take(PREVIEW_CAP)
+                .toPersistentList(),
     )
 }
 
@@ -183,6 +190,11 @@ internal fun feedAge(
         else -> FeedAge.Days to (elapsed / day).toInt().coerceAtLeast(1)
     }
 }
+
+private fun CatalogThread.feedFiles(): List<FeedMedia> =
+    originalPost.attachments
+        .filter { !it.isPermanentlyFiltered() && it.type != MediaType.AUDIO }
+        .map { it.toFeedMedia() }
 
 private fun MediaAttachment.toFeedMedia(): FeedMedia =
     FeedMedia(

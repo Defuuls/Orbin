@@ -2,7 +2,8 @@ package com.orbin.presentation.feed
 
 /**
  * What the iOS posts tab does with one feed effect.
- * [FeedEffect.Immersive] is omitted until the pager exists.
+ * [FeedEffect.Immersive] does not navigate. The pager is a separate screen, and the host
+ * stays on this feed while [com.orbin.presentation.flags.ScreenFlags.IMMERSIVE] is off.
  */
 sealed interface IosFeedNavigation {
     data class Open(
