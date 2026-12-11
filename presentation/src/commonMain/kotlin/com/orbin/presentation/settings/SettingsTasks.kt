@@ -44,19 +44,32 @@ internal class SettingsTasks(
     }
 
     private suspend fun clearActivity() {
-        val ok =
-            runSteps(
-                listOf(
-                    { stores.history.clear() },
-                    { stores.memory.clear() },
-                    { stores.search.clearRecentQueries() },
-                    { services.clearWebSearchData() },
-                    { services.clearImageCache() },
-                    { services.clearVideoCache() },
-                    { services.clearDeviceActivity() },
-                ),
-            )
-        notice(if (ok) SettingsCopy.CLEARED else SettingsCopy.CLEAR_FAILED)
+        val failed = mutableListOf<SettingsCopy>()
+
+        suspend fun step(
+            name: SettingsCopy,
+            block: suspend () -> Unit,
+        ) {
+            try {
+                block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                failed += name
+            }
+        }
+        step(SettingsCopy.CLEAR_NAME_HISTORY) { stores.history.clear() }
+        step(SettingsCopy.CLEAR_NAME_MEMORY) { stores.memory.clear() }
+        step(SettingsCopy.CLEAR_NAME_SEARCH) { stores.search.clearRecentQueries() }
+        step(SettingsCopy.CLEAR_NAME_WEB) { services.clearWebSearchData() }
+        step(SettingsCopy.CLEAR_NAME_IMAGES) { services.clearImageCache() }
+        step(SettingsCopy.CLEAR_NAME_VIDEOS) { services.clearVideoCache() }
+        step(SettingsCopy.CLEAR_NAME_DEVICE) { services.clearDeviceActivity() }
+        if (failed.isEmpty()) {
+            notice(SettingsCopy.CLEARED)
+        } else {
+            chrome.update { it.copy(notice = SettingsNotice.ClearIncomplete(failed.toList())) }
+        }
         refreshCaches()
     }
 

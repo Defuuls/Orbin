@@ -35,6 +35,7 @@ import com.orbin.media.image.ImageCopyResult
 import com.orbin.media.share.MediaFileShare
 import com.orbin.media.share.MediaShareContent
 import com.orbin.media.video.VideoPreloader
+import com.orbin.platform.ShareAnchor
 import com.orbin.uinext.components.MediaKindFilter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
@@ -136,7 +137,8 @@ class GalleryViewModel
         suspend fun shareMedia(
             sourceUrl: String,
             fileName: String,
-        ): MediaShareContent = mediaFileShare.share(sourceUrl, fileName)
+            anchor: ShareAnchor? = null,
+        ): MediaShareContent = mediaFileShare.share(sourceUrl, fileName, anchor)
 
         private val startIndex: Int = savedStateHandle.get<Int>("startIndex") ?: 0
         val videosOnly: Boolean = savedStateHandle.get<Boolean>("videosOnly") ?: false

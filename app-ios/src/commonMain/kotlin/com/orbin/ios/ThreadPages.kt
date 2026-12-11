@@ -3,6 +3,7 @@ package com.orbin.ios
 import com.orbin.core.model.Thread
 import com.orbin.domain.repository.ThreadArchive
 import com.orbin.domain.repository.ThreadArchiveRepository
+import com.orbin.platform.normalizedShareLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,7 +47,8 @@ class ThreadPages(
 
 /**
  * Offers the saved page file. When the sheet will not take the file, [url] is shared instead.
- * A missing address, or a local path, is not offered.
+ * The link is the same http and https rule as [normalizedShareLink]. A missing address, a local
+ * path, or anything that rule rejects is not offered.
  */
 internal fun shareSavedPage(
     path: String,
@@ -55,22 +57,6 @@ internal fun shareSavedPage(
     shareLink: (String) -> Boolean,
 ) {
     if (shareFile(path)) return
-    val link = url?.trim()?.takeIf { it.isThreadWebUrl() } ?: return
+    val link = normalizedShareLink(url) ?: return
     shareLink(link)
-}
-
-private fun String.isThreadWebUrl(): Boolean {
-    val local = isEmpty() || startsWith('/') || startsWith("file:", ignoreCase = true)
-    if (local || any { it.isWhitespace() }) return false
-    val scheme = substringBefore(':', missingDelimiterValue = "")
-    val http = scheme.equals("http", ignoreCase = true) || scheme.equals("https", ignoreCase = true)
-    if (!http || scheme.length == length) return false
-    val authority =
-        substring(scheme.length)
-            .removePrefix("://")
-            .substringBefore('/')
-            .substringBefore('?')
-            .substringBefore('#')
-    val hostOk = authority.isNotEmpty() && '@' !in authority && !authority.startsWith("/")
-    return startsWith("$scheme://") && hostOk
 }

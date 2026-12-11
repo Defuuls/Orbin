@@ -102,6 +102,7 @@ import kotlin.math.abs
 fun GalleryScreen(
     onClose: () -> Unit,
     onMediaPageChanged: (Int) -> Unit = {},
+    initialPageOverride: Int? = null,
     viewModel: GalleryViewModel = hiltViewModel(),
 ) {
     val content by viewModel.content.collectAsStateWithLifecycle()
@@ -214,7 +215,7 @@ fun GalleryScreen(
         }
 
         val ready = checkNotNull(loaded)
-        val selection = rememberGalleryPagerSelection(ready, viewModel.initialPageIn(media))
+        val selection = rememberGalleryPagerSelection(ready, initialPageOverride ?: viewModel.initialPageIn(media))
         val latestSelection by rememberUpdatedState(selection)
         val latestReady by rememberUpdatedState(ready)
         val autoAdvance by rememberUpdatedState(settings.fullscreenAutoAdvance)

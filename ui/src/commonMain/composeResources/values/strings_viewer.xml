@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_download">Download</string>
+    <string name="viewer_share">Share</string>
+    <string name="viewer_play_video">Play video</string>
+    <string name="viewer_page_count">%1$s of %2$s</string>
+    <string name="viewer_file_info">File info</string>
+    <string name="viewer_copy_link">Copy link</string>
+    <string name="viewer_open_browser">Open in browser</string>
+    <string name="viewer_next">Next</string>
+    <string name="viewer_previous">Previous</string>
+    <string name="viewer_zoom_in">Zoom in</string>
+    <string name="viewer_zoom_out">Zoom out</string>
+</resources>

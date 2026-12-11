@@ -92,8 +92,6 @@ object OrbinMetrics {
     const val SWITCH_THUMB = 22
     const val SWITCH_INSET = 3
     const val TOAST = 48
-    const val VIEWER_ACTION_WIDTH = 72
-    const val VIEWER_ACTION_HEIGHT = 52
     const val VIDEO_PLAY = 56
     const val STATE_ICON = 56
 
@@ -212,8 +210,6 @@ object OrbinMetrics {
             SWITCH_TRACK_WIDTH,
             SWITCH_TRACK_HEIGHT,
             TOAST,
-            VIEWER_ACTION_WIDTH,
-            VIEWER_ACTION_HEIGHT,
             VIDEO_PLAY,
             STATE_ICON,
             TOUCH_ANDROID,

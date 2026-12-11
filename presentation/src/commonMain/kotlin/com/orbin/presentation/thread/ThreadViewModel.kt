@@ -23,15 +23,19 @@ import com.orbin.presentation.state.UiError
 import com.orbin.presentation.state.toUiError
 import com.orbin.provider.api.ProviderRegistry
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
 /**
- * One thread: nested replies, swipes, the jump button, new replies, and quotes.
- * Media leaves through [ThreadEffect.OpenViewer] so the host opens the existing viewer.
+ * One thread: nested replies, swipes, the jump button, new replies, quotes, the Files layout,
+ * and live refresh. One https video can play inline when the host supplies a player.
+ * Opening a file still leaves through [ThreadEffect.OpenViewer] so the host opens the existing viewer.
  */
 class ThreadViewModel(
     sites: ProviderRegistry,
@@ -46,6 +50,7 @@ class ThreadViewModel(
     private val offers = MutableStateFlow<ArchiveOffer?>(null)
     private var hold = ThreadHold(key = key, requestedTitle = title, memory = ThreadMemory(key))
     private var loadJob: Job? = null
+    private var liveJob: Job? = null
     private var historyWritten = false
 
     override val state: StateFlow<ScreenState<ThreadContent>> = states.asStateFlow()
@@ -72,6 +77,7 @@ class ThreadViewModel(
     }
 
     override fun onCleared() {
+        stopLive()
         archiveModels.clear()
     }
 
@@ -86,7 +92,46 @@ class ThreadViewModel(
     }
 
     override fun onIntent(intent: ThreadIntent) {
+        when (intent) {
+            ThreadIntent.Shown -> {
+                watchLive()
+                return
+            }
+            ThreadIntent.Hidden -> {
+                stopLive()
+                return
+            }
+            else -> Unit
+        }
         val step = reduce(hold, intent, clock())
+        hold = step.hold
+        publish()
+        perform(step.work)
+    }
+
+    /** Polls on the saved interval while this screen is shown. A second call does not start another loop. */
+    private fun watchLive() {
+        if (liveJob?.isActive == true) return
+        liveJob =
+            viewModelScope.launch {
+                while (hold.loading && hold.thread == null && currentCoroutineContext().isActive) {
+                    states.first { !hold.loading || hold.thread != null }
+                }
+                pollLive(
+                    snapshot = { liveLook(hold) },
+                    refresh = { refreshFromLive() },
+                    awaitIdle = { states.first { (it as? ScreenState.Content)?.refreshing != true } },
+                )
+            }
+    }
+
+    private fun stopLive() {
+        liveJob?.cancel()
+        liveJob = null
+    }
+
+    private fun refreshFromLive() {
+        val step = reduce(hold, ThreadIntent.Refresh, clock())
         hold = step.hold
         publish()
         perform(step.work)

@@ -1,9 +1,10 @@
 package com.orbin.ios
 
 /**
- * Opens the redesigned Settings before `ScreenFlags.SETTINGS` flips. Debug and test builds honour
- * [ARGUMENT]. Release builds ignore it. The screen, the accent and the settings model all read
- * [settingsRedesignChosen], so they cannot disagree.
+ * Lets a debug or test build open the redesigned Settings when `ScreenFlags.SETTINGS` is off.
+ * Debug and test builds honour [ARGUMENT]. Release builds ignore it and follow the flag.
+ * The screen, the accent and the settings model all read [settingsRedesignChosen], so they
+ * cannot disagree. With the flag on, a release build shows the redesigned screen.
  */
 internal object SettingsRedesignLaunch {
     /**

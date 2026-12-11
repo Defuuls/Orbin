@@ -2,11 +2,16 @@ package com.orbin.app.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.orbin.app.redesign.AppServices
 import com.orbin.app.redesign.LocalAppServices
@@ -24,7 +29,9 @@ import com.orbin.presentation.thread.ThreadViewModel
 import com.orbin.ui.catalog.LocalCatalogDetailClose
 import com.orbin.ui.state.HandleRequests
 import com.orbin.ui.theme.OrbinTheme
+import com.orbin.ui.thread.LocalInlineVideo
 import com.orbin.ui.thread.ThreadWithArchive
+import kotlinx.coroutines.awaitCancellation
 
 /**
  * Shows the shared Thread screen when its flag is on, and the previous screen otherwise.
@@ -82,7 +89,10 @@ internal fun CatalogOpenedThread(
     HandleRequests(effect, consume = { model.onIntent(ThreadIntent.ConsumeEffect) }) { current ->
         handleThreadEffect(current, services, links, onOpenMedia, onClose = { close() })
     }
-    ThreadWithArchive(model, onClose = close)
+    WatchThreadWhileResumed(model)
+    CompositionLocalProvider(LocalInlineVideo provides threadInlinePlayer) {
+        ThreadWithArchive(model, onClose = close)
+    }
 }
 
 @Composable
@@ -108,8 +118,27 @@ private fun RedesignThreadPage(
         handleThreadEffect(current, services, links, onOpenMedia, onClose = { onBack() })
     }
     BackHandler { model.onIntent(ThreadIntent.Close) }
+    WatchThreadWhileResumed(model)
     OrbinTheme {
-        ThreadWithArchive(model, onClose = onBack)
+        CompositionLocalProvider(LocalInlineVideo provides threadInlinePlayer) {
+            ThreadWithArchive(model, onClose = onBack)
+        }
+    }
+}
+
+/** Live refresh runs only while the activity is resumed, matching the previous thread screen. */
+@Composable
+private fun WatchThreadWhileResumed(model: ThreadViewModel) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(model, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            model.onIntent(ThreadIntent.Shown)
+            try {
+                awaitCancellation()
+            } finally {
+                model.onIntent(ThreadIntent.Hidden)
+            }
+        }
     }
 }
 
@@ -122,7 +151,10 @@ private fun handleThreadEffect(
     onClose: () -> Unit,
 ) {
     when (effect) {
-        is ThreadEffect.OpenViewer -> onOpenMedia(effect.index)
+        is ThreadEffect.OpenViewer -> {
+            handOffInlinePlayback(effect)
+            onOpenMedia(effect.index)
+        }
         is ThreadEffect.OpenLink -> links.openUri(effect.url)
         is ThreadEffect.Share -> shareThreadPage(services.android.shareSheet, effect.text)
         is ThreadEffect.Copy -> services.android.clipboard.copyText(effect.text)
