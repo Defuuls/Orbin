@@ -194,6 +194,38 @@ class DownloadRepositoryImpl(
             queue?.saveFile(path, fileName, mimeType) ?: false
         }
 
+    override suspend fun recordSaved(
+        url: String,
+        fileName: String,
+        privateFile: Boolean,
+    ): Boolean =
+        withContext(ioDispatcher) {
+            val uri = runCatching { Url(url) }.getOrNull()
+            if (uri?.protocol?.name?.lowercase() !in ALLOWED_SCHEMES) return@withContext false
+            if (PermanentContentFilter.matches(fileName)) return@withContext false
+            val safeName = sanitizeFileName(fileName)
+            idMutex.withLock {
+                val existing =
+                    dao.findByTarget(url, safeName, LIBRARY_DIR).any {
+                        it.privateTarget == privateFile && it.status == DownloadStatus.COMPLETED.name
+                    }
+                if (existing) return@withLock true
+                val id = nextIdLocked()
+                dao.upsert(
+                    DownloadEntity(
+                        id = id,
+                        url = url,
+                        fileName = safeName,
+                        status = DownloadStatus.COMPLETED.name,
+                        createdAtMillis = id,
+                        relativeDir = LIBRARY_DIR,
+                        privateTarget = privateFile,
+                    ),
+                )
+                true
+            }
+        }
+
     private fun DownloadEntity.toDomain(): DownloadRecord =
         DownloadRecord(
             id = id,
@@ -207,6 +239,7 @@ class DownloadRepositoryImpl(
 
     private companion object {
         const val SKIPPED_ID = -1L
+        const val LIBRARY_DIR = "library/"
         val ALLOWED_SCHEMES = setOf("https")
     }
 }
