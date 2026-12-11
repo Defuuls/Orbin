@@ -503,7 +503,7 @@ fun OrbinNavHost(
         }
 
         composable<Route.Gallery> {
-            GalleryScreen(
+            MediaDestination(
                 onClose = navController::navigateUp,
                 onMediaPageChanged = { page ->
                     navController.previousBackStackEntry
@@ -514,11 +514,11 @@ fun OrbinNavHost(
         }
 
         composable<Route.ThreadVideos> {
-            GalleryScreen(onClose = navController::navigateUp)
+            MediaDestination(onClose = navController::navigateUp)
         }
 
         composable<Route.FilteredMedia> {
-            GalleryScreen(
+            MediaDestination(
                 onClose = navController::navigateUp,
                 onMediaPageChanged = { page ->
                     navController.previousBackStackEntry?.savedStateHandle?.set(THREAD_MEDIA_SCROLL_INDEX_KEY, page)
@@ -527,11 +527,11 @@ fun OrbinNavHost(
         }
 
         composable<Route.SelectedMedia> {
-            GalleryScreen(onClose = navController::navigateUp)
+            MediaDestination(onClose = navController::navigateUp)
         }
 
         composable<Route.SeededMedia> {
-            GalleryScreen(onClose = navController::navigateUp)
+            MediaDestination(onClose = navController::navigateUp)
         }
 
         composable<Route.Saved> { backStackEntry ->
@@ -690,6 +690,22 @@ fun OrbinNavHost(
 }
 
 /** The shared services. Called from a flagged route, so an unflagged host never builds them. */
+@Composable
+private fun MediaDestination(
+    onClose: () -> Unit,
+    onMediaPageChanged: (Int) -> Unit = {},
+) {
+    if (ScreenFlags.MEDIA_VIEWER) {
+        RedesignedMediaViewer(
+            gallery = hiltViewModel(),
+            onClose = onClose,
+            onMediaPageChanged = onMediaPageChanged,
+        )
+    } else {
+        GalleryScreen(onClose = onClose, onMediaPageChanged = onMediaPageChanged)
+    }
+}
+
 @Composable
 private fun routeServices(): AppServices = LocalAppServices.current.get()
 

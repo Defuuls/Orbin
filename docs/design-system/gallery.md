@@ -33,6 +33,7 @@ The other screenshot folders on `main` (`ui-next/`, `feature/gallery/` and `core
 - [Sheets](#sheets)
 - [Archive (deleted-thread archive lookup)](#archive-deleted-thread-archive-lookup)
 - [First run](#first-run)
+- [Media viewer](#media-viewer)
 - [Redesigned screens without goldens yet](#redesigned-screens-without-goldens-yet)
 - [Marketing images in `docs/assets`](#marketing-images-in-docsassets)
 
@@ -344,10 +345,68 @@ The first-run steps: home, theme sheet, boards and privacy sheet, with failed an
 | No sites | ![first run no sites dark](../../ui/src/androidHostTest/screenshots/first_run_no_sites_dark.png) | — | — | — | — | — | ![first run no sites dark rtl](../../ui/src/androidHostTest/screenshots/first_run_no_sites_dark_rtl.png) |
 | Privacy sheet | ![first run privacy dark](../../ui/src/androidHostTest/screenshots/first_run_privacy_dark.png) | — | — | ![first run privacy dark large](../../ui/src/androidHostTest/screenshots/first_run_privacy_dark_large.png) | — | — | ![first run privacy dark rtl](../../ui/src/androidHostTest/screenshots/first_run_privacy_dark_rtl.png) |
 
+## Media viewer
+
+The full-window media viewer behind `ScreenFlags.MEDIA_VIEWER`, which stays off: image with chrome, chrome hidden, spoiler cover, video still, loading and failed, at the Phase 3 window widths ([`MediaViewerScreenshotTest`](../../ui/src/androidHostTest/kotlin/com/orbin/ui/media/MediaViewerScreenshotTest.kt)). Image, spoiler and video still also have AMOLED at 840 dp. Image and failed also have a 2× font capture at 600 dp. The names and behavior are specified in [Media viewer chrome](media-viewer.md).
+
+**Image (chrome visible)**
+
+| Width | Dark | Light | Right to left (dark) | Largest font, 2× (dark) | AMOLED |
+| --- | --- | --- | --- | --- | --- |
+| 600 dp | ![media viewer image dark 600](../../ui/src/androidHostTest/screenshots/media_viewer_image_dark_600.png) | ![media viewer image light 600](../../ui/src/androidHostTest/screenshots/media_viewer_image_light_600.png) | — | ![media viewer image large 600](../../ui/src/androidHostTest/screenshots/media_viewer_image_large_600.png) | — |
+| 700 dp | ![media viewer image dark 700](../../ui/src/androidHostTest/screenshots/media_viewer_image_dark_700.png) | ![media viewer image light 700](../../ui/src/androidHostTest/screenshots/media_viewer_image_light_700.png) | — | — | — |
+| 840 dp | ![media viewer image dark 840](../../ui/src/androidHostTest/screenshots/media_viewer_image_dark_840.png) | ![media viewer image light 840](../../ui/src/androidHostTest/screenshots/media_viewer_image_light_840.png) | ![media viewer image rtl 840](../../ui/src/androidHostTest/screenshots/media_viewer_image_rtl_840.png) | — | ![media viewer image amoled 840](../../ui/src/androidHostTest/screenshots/media_viewer_image_amoled_840.png) |
+| 1024 dp | ![media viewer image dark 1024](../../ui/src/androidHostTest/screenshots/media_viewer_image_dark_1024.png) | ![media viewer image light 1024](../../ui/src/androidHostTest/screenshots/media_viewer_image_light_1024.png) | — | ![media viewer image large 1024](../../ui/src/androidHostTest/screenshots/media_viewer_image_large_1024.png) | — |
+
+**Chrome hidden**
+
+| Width | Dark | Light | Right to left (dark) | Largest font, 2× (dark) |
+| --- | --- | --- | --- | --- |
+| 600 dp | ![media viewer chrome hidden dark 600](../../ui/src/androidHostTest/screenshots/media_viewer_chrome_hidden_dark_600.png) | ![media viewer chrome hidden light 600](../../ui/src/androidHostTest/screenshots/media_viewer_chrome_hidden_light_600.png) | — | — |
+| 700 dp | ![media viewer chrome hidden dark 700](../../ui/src/androidHostTest/screenshots/media_viewer_chrome_hidden_dark_700.png) | ![media viewer chrome hidden light 700](../../ui/src/androidHostTest/screenshots/media_viewer_chrome_hidden_light_700.png) | — | — |
+| 840 dp | ![media viewer chrome hidden dark 840](../../ui/src/androidHostTest/screenshots/media_viewer_chrome_hidden_dark_840.png) | ![media viewer chrome hidden light 840](../../ui/src/androidHostTest/screenshots/media_viewer_chrome_hidden_light_840.png) | ![media viewer chrome hidden rtl 840](../../ui/src/androidHostTest/screenshots/media_viewer_chrome_hidden_rtl_840.png) | — |
+| 1024 dp | ![media viewer chrome hidden dark 1024](../../ui/src/androidHostTest/screenshots/media_viewer_chrome_hidden_dark_1024.png) | ![media viewer chrome hidden light 1024](../../ui/src/androidHostTest/screenshots/media_viewer_chrome_hidden_light_1024.png) | — | ![media viewer chrome hidden large 1024](../../ui/src/androidHostTest/screenshots/media_viewer_chrome_hidden_large_1024.png) |
+
+**Spoiler cover**
+
+| Width | Dark | Light | Right to left (dark) | Largest font, 2× (dark) | AMOLED |
+| --- | --- | --- | --- | --- | --- |
+| 600 dp | ![media viewer spoiler dark 600](../../ui/src/androidHostTest/screenshots/media_viewer_spoiler_dark_600.png) | ![media viewer spoiler light 600](../../ui/src/androidHostTest/screenshots/media_viewer_spoiler_light_600.png) | — | — | — |
+| 700 dp | ![media viewer spoiler dark 700](../../ui/src/androidHostTest/screenshots/media_viewer_spoiler_dark_700.png) | ![media viewer spoiler light 700](../../ui/src/androidHostTest/screenshots/media_viewer_spoiler_light_700.png) | — | — | — |
+| 840 dp | ![media viewer spoiler dark 840](../../ui/src/androidHostTest/screenshots/media_viewer_spoiler_dark_840.png) | ![media viewer spoiler light 840](../../ui/src/androidHostTest/screenshots/media_viewer_spoiler_light_840.png) | ![media viewer spoiler rtl 840](../../ui/src/androidHostTest/screenshots/media_viewer_spoiler_rtl_840.png) | — | ![media viewer spoiler amoled 840](../../ui/src/androidHostTest/screenshots/media_viewer_spoiler_amoled_840.png) |
+| 1024 dp | ![media viewer spoiler dark 1024](../../ui/src/androidHostTest/screenshots/media_viewer_spoiler_dark_1024.png) | ![media viewer spoiler light 1024](../../ui/src/androidHostTest/screenshots/media_viewer_spoiler_light_1024.png) | — | ![media viewer spoiler large 1024](../../ui/src/androidHostTest/screenshots/media_viewer_spoiler_large_1024.png) | — |
+
+**Video still**
+
+| Width | Dark | Light | Right to left (dark) | Largest font, 2× (dark) | AMOLED |
+| --- | --- | --- | --- | --- | --- |
+| 600 dp | ![media viewer video still dark 600](../../ui/src/androidHostTest/screenshots/media_viewer_video_still_dark_600.png) | ![media viewer video still light 600](../../ui/src/androidHostTest/screenshots/media_viewer_video_still_light_600.png) | — | — | — |
+| 700 dp | ![media viewer video still dark 700](../../ui/src/androidHostTest/screenshots/media_viewer_video_still_dark_700.png) | ![media viewer video still light 700](../../ui/src/androidHostTest/screenshots/media_viewer_video_still_light_700.png) | — | — | — |
+| 840 dp | ![media viewer video still dark 840](../../ui/src/androidHostTest/screenshots/media_viewer_video_still_dark_840.png) | ![media viewer video still light 840](../../ui/src/androidHostTest/screenshots/media_viewer_video_still_light_840.png) | ![media viewer video still rtl 840](../../ui/src/androidHostTest/screenshots/media_viewer_video_still_rtl_840.png) | — | ![media viewer video still amoled 840](../../ui/src/androidHostTest/screenshots/media_viewer_video_still_amoled_840.png) |
+| 1024 dp | ![media viewer video still dark 1024](../../ui/src/androidHostTest/screenshots/media_viewer_video_still_dark_1024.png) | ![media viewer video still light 1024](../../ui/src/androidHostTest/screenshots/media_viewer_video_still_light_1024.png) | — | ![media viewer video still large 1024](../../ui/src/androidHostTest/screenshots/media_viewer_video_still_large_1024.png) | — |
+
+**Loading**
+
+| Width | Dark | Light | Right to left (dark) | Largest font, 2× (dark) |
+| --- | --- | --- | --- | --- |
+| 600 dp | ![media viewer loading dark 600](../../ui/src/androidHostTest/screenshots/media_viewer_loading_dark_600.png) | ![media viewer loading light 600](../../ui/src/androidHostTest/screenshots/media_viewer_loading_light_600.png) | — | — |
+| 700 dp | ![media viewer loading dark 700](../../ui/src/androidHostTest/screenshots/media_viewer_loading_dark_700.png) | ![media viewer loading light 700](../../ui/src/androidHostTest/screenshots/media_viewer_loading_light_700.png) | — | — |
+| 840 dp | ![media viewer loading dark 840](../../ui/src/androidHostTest/screenshots/media_viewer_loading_dark_840.png) | ![media viewer loading light 840](../../ui/src/androidHostTest/screenshots/media_viewer_loading_light_840.png) | ![media viewer loading rtl 840](../../ui/src/androidHostTest/screenshots/media_viewer_loading_rtl_840.png) | — |
+| 1024 dp | ![media viewer loading dark 1024](../../ui/src/androidHostTest/screenshots/media_viewer_loading_dark_1024.png) | ![media viewer loading light 1024](../../ui/src/androidHostTest/screenshots/media_viewer_loading_light_1024.png) | — | ![media viewer loading large 1024](../../ui/src/androidHostTest/screenshots/media_viewer_loading_large_1024.png) |
+
+**Failed**
+
+| Width | Dark | Light | Right to left (dark) | Largest font, 2× (dark) |
+| --- | --- | --- | --- | --- |
+| 600 dp | ![media viewer failed dark 600](../../ui/src/androidHostTest/screenshots/media_viewer_failed_dark_600.png) | ![media viewer failed light 600](../../ui/src/androidHostTest/screenshots/media_viewer_failed_light_600.png) | — | ![media viewer failed large 600](../../ui/src/androidHostTest/screenshots/media_viewer_failed_large_600.png) |
+| 700 dp | ![media viewer failed dark 700](../../ui/src/androidHostTest/screenshots/media_viewer_failed_dark_700.png) | ![media viewer failed light 700](../../ui/src/androidHostTest/screenshots/media_viewer_failed_light_700.png) | — | — |
+| 840 dp | ![media viewer failed dark 840](../../ui/src/androidHostTest/screenshots/media_viewer_failed_dark_840.png) | ![media viewer failed light 840](../../ui/src/androidHostTest/screenshots/media_viewer_failed_light_840.png) | ![media viewer failed rtl 840](../../ui/src/androidHostTest/screenshots/media_viewer_failed_rtl_840.png) | — |
+| 1024 dp | ![media viewer failed dark 1024](../../ui/src/androidHostTest/screenshots/media_viewer_failed_dark_1024.png) | ![media viewer failed light 1024](../../ui/src/androidHostTest/screenshots/media_viewer_failed_light_1024.png) | — | ![media viewer failed large 1024](../../ui/src/androidHostTest/screenshots/media_viewer_failed_large_1024.png) |
+
 ## Redesigned screens without goldens yet
 
-- **Media viewer** (Phase 2 step 3) and **immersive card scroll** (Phase 2 step 4) are not built in `:ui` yet, so there are no goldens for them. The viewer's chrome, and the golden file names the implementation PR adds to this page, are in [Media viewer chrome](media-viewer.md).
-- There are no AMOLED goldens at the Phase 3 window widths (600 to 1024 dp); those sets cover dark, light, right to left and 2× font.
+- **Immersive card scroll** (Phase 2 step 4) is not built in `:ui` yet.
+- AMOLED at the Phase 3 window widths exists for the media viewer image, spoiler and video still, each at 840 dp. The other Phase 3 sets cover dark, light, right to left and 2× font.
 - The [sidebar and rail spec](sidebar.md) names the goldens the implementation PR records: `sidebar_dark_600.png`, `sidebar_light_600.png`, `sidebar_dark_840.png`, `sidebar_light_840.png`, `sidebar_dark_1024.png`, `sidebar_light_1024.png`, `sidebar_rtl_840.png`, `sidebar_large_1024.png`, `rail_dark_700.png`, `rail_light_700.png`, `rail_rtl_700.png`, and `rail_large_700.png`. That PR adds each file to this page. The images are not in the screenshot folder yet, so this page does not link them.
 
 ## Marketing images in `docs/assets`

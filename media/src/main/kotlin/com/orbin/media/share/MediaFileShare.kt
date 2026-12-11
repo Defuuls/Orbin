@@ -5,6 +5,7 @@ import com.orbin.core.model.mediaMimeType
 import com.orbin.media.video.VideoServer
 import com.orbin.network.di.BaseOkHttp
 import com.orbin.platform.AndroidShareSheet
+import com.orbin.platform.ShareAnchor
 import com.orbin.platform.ShareSheet
 import com.orbin.platform.SharedFile
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -48,6 +49,7 @@ class MediaFileShare
         suspend fun share(
             sourceUrl: String,
             fileName: String,
+            anchor: ShareAnchor? = null,
         ): MediaShareContent {
             val staged =
                 runCatching { stage(sourceUrl, fileName) }
@@ -56,7 +58,7 @@ class MediaFileShare
             // The sheet is shown on the main thread once staging is done; staging is what can be cancelled.
             return withContext(Dispatchers.Main) {
                 val sharedFile = staged?.let { SharedFile(it.path, shareMimeType(it.name), it.name) }
-                if (AndroidShareSheet(context).shareFileOrLink(sharedFile, sourceUrl)) {
+                if (AndroidShareSheet(context).shareFileOrLink(sharedFile, sourceUrl, anchor)) {
                     MediaShareContent.FILE
                 } else {
                     MediaShareContent.LINK
@@ -142,9 +144,16 @@ internal fun shareFileName(
 internal fun ShareSheet.shareFileOrLink(
     file: SharedFile?,
     link: String,
+    anchor: ShareAnchor? = null,
 ): Boolean {
-    if (file != null && shareFile(file)) return true
-    shareText(link)
+    val shared =
+        when {
+            file == null -> false
+            anchor == null -> shareFile(file)
+            else -> shareFile(file, anchor)
+        }
+    if (shared) return true
+    if (anchor == null) shareText(link) else shareText(link, null, anchor)
     return false
 }
 

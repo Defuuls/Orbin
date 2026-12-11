@@ -33,6 +33,21 @@ class IosShareSheet : ShareSheet {
     }
 
     override fun shareFile(file: SharedFile): Boolean = presentActivitySheet(fileShareItems(file.path))
+
+    override fun shareText(
+        text: String,
+        url: String?,
+        anchor: ShareAnchor,
+    ): Boolean {
+        val items = textShareItems(text, url)
+        if (items.isEmpty()) return false
+        return presentActivitySheet(items, anchor = anchor)
+    }
+
+    override fun shareFile(
+        file: SharedFile,
+        anchor: ShareAnchor,
+    ): Boolean = presentActivitySheet(fileShareItems(file.path), anchor = anchor)
 }
 
 /** iOS's clipboard. Copied text stays on this device (no Universal Clipboard) and clears after a minute. */
@@ -52,12 +67,13 @@ class IosClipboard : Clipboard {
 fun presentActivitySheet(
     items: List<Any>,
     onFinished: (() -> Unit)? = null,
+    anchor: ShareAnchor? = null,
 ): Boolean =
     onMainThread {
         val presenter = topViewController() ?: return@onMainThread false
         val sheet = UIActivityViewController(activityItems = items, applicationActivities = null)
         if (onFinished != null) sheet.completionWithItemsHandler = { _, _, _, _ -> onFinished() }
-        sheet.anchorToMiddleOf(presenter)
+        if (anchor == null) sheet.anchorToMiddleOf(presenter) else sheet.anchorTo(presenter, anchor)
         presenter.presentViewController(sheet, animated = true, completion = null)
         true
     }
@@ -85,6 +101,18 @@ fun UIActivityViewController.anchorToMiddleOf(presenter: UIViewController) {
     val popover = popoverPresentationController ?: return
     popover.sourceView = presenter.view
     popover.sourceRect = presenter.view.bounds.useContents { CGRectMake(size.width / 2, size.height / 2, 0.0, 0.0) }
+    popover.permittedArrowDirections = 0uL
+}
+
+/** Anchors the popover to the share control. A missing anchor uses [anchorToMiddleOf]. */
+@OptIn(ExperimentalForeignApi::class)
+fun UIActivityViewController.anchorTo(
+    presenter: UIViewController,
+    anchor: ShareAnchor,
+) {
+    val popover = popoverPresentationController ?: return
+    popover.sourceView = presenter.view
+    popover.sourceRect = CGRectMake(anchor.left, anchor.top, anchor.width, anchor.height)
     popover.permittedArrowDirections = 0uL
 }
 

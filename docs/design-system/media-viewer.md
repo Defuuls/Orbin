@@ -27,7 +27,7 @@ A row marked **Behaviour change** is shipping behaviour this viewer does not kee
 | 15 | **Behaviour change.** Retry after 800 ms and again after 2,400 ms, then show Retry. The message is `ui_error_body`, plus the encrypted-DNS hint on a network failure. It never shows exception text. | Those delays are the native viewer's automatic retries, and network failures already carry the hint. |
 | 16 | **Behaviour change.** Space toggles the chrome only when no button has focus. Left and Right follow the visual order, so they are swapped in RTL. j is next and k is previous. Esc closes. | j and k are already Next and Previous, and Space must not steal a focused button. |
 | 17 | **Behaviour change.** Accessibility custom actions: Next, Previous, Zoom in, and Zoom out. On windows 700 dp and wider, previous and next arrow buttons sit at the edges. | Every gesture needs another way to do it, including on a phone where the arrows are hidden. |
-| 18 | `OrbinUserText` and `UserText.kt` are not changed. The viewer shortens the file name and caption itself, inside its own screen code. Measure the line, then truncate with an ellipsis at the end, keeping `isolateEmbeds()` so the direction stays correct in RTL. The caption is still capped at `viewerChromeMax` 560 dp. | The rule against editing shared `:ui` stands. |
+| 18 | `OrbinUserText` and `UserText.kt` are not changed. The viewer shortens the file name and caption itself, inside its own screen code. Measure the line, truncate with an ellipsis at the end, then call `isolateEmbeds()` so the closing isolate survives the ellipsis and the direction stays correct in RTL. The caption is still capped at `viewerChromeMax` 560 dp. | The rule against editing shared `:ui` stands. |
 | 19 | Targets use `Modifier.touchTarget()`: 48 dp on Android and 44 pt on iOS. | That helper is already the platform floor. |
 | 20 | Remove `size.viewerActionWidth` and `size.viewerActionHeight`. Actions use the touch target. | Both constants have no caller. |
 | 21 | Goldens are the 60 names from the first list, plus `amoled_840` for image, spoiler, and video still, and `large_600` for image and failed. 65 files, listed below. | T2 asks for AMOLED and for the largest font, covered here by these five extra captures. |
@@ -66,7 +66,7 @@ The accessible name is `ui_close` ("Close").
 
 ### File name
 
-The name is the file's own text. `OrbinUserText` and `UserText.kt` are not changed. The viewer shortens the file name and the caption itself, inside its own screen code. It passes the name through `String.isolateEmbeds()`, measures the line, and truncates with an ellipsis at the end. `isolateEmbeds()` keeps the direction correct in RTL. The caption is still capped at `viewerChromeMax` 560 dp. Role `type.header` (17 sp / 22 sp, weight 700). Color `color.onMedia`. The shortened string is what the screen draws.
+The name is the file's own text. `OrbinUserText` and `UserText.kt` are not changed. The viewer shortens the file name and the caption itself, inside its own screen code. It measures the line, truncates with an ellipsis at the end, and then calls `String.isolateEmbeds()` on that shortened string. The closing isolate is applied after the ellipsis, so it survives in RTL. The caption is still capped at `viewerChromeMax` 560 dp. Role `type.header` (17 sp / 22 sp, weight 700). Color `color.onMedia`. The shortened string is what the screen draws.
 
 ### Actions
 
@@ -206,19 +206,19 @@ A fling faster than 900 dp/s commits the dismiss even when the finger has not re
 
 ## New tokens
 
-These three names are not in `:ui` yet. The implementation adds them.
+These three values stay private to the viewer. They are not added to `OrbinMetrics`. `motion.viewerOpen`, `motion.viewerClose`, and `motion.viewerReducedCrossfade` are already on `OrbinMotion` for the playback spec. This chrome reads those values and does not add them again.
 
-| Token | Proposed constant | Value | Use |
+| Token | Where it lives | Value | Use |
 | --- | --- | --- | --- |
-| `size.viewerDismiss` | `VIEWER_DISMISS` | 96 dp | Vertical distance that commits dismiss. The ground is clear at this distance. A fling faster than 900 dp/s also commits |
-| `size.viewerChromeMax` | `VIEWER_CHROME_MAX` | 560 dp | Max width of the centered caption and action row. Same value as `size.sheetContentMax`. Close stays on the window edge |
-| `scale.viewerDoubleTap` | `VIEWER_DOUBLE_TAP_SCALE` | 2.0 | Scale a double-tap applies from fit. The next double-tap returns to fit |
+| `size.viewerDismiss` | `ViewerMetrics.DISMISS_DP` | 96 dp | Vertical distance that commits dismiss. The ground is clear at this distance. A fling faster than 900 dp/s also commits |
+| `size.viewerChromeMax` | `OrbinMetrics.SHEET_CONTENT_MAX` | 560 dp | Max width of the centered caption and action row. Same value as `size.sheetContentMax`. Close stays on the window edge |
+| `scale.viewerDoubleTap` | `ViewerMetrics.DOUBLE_TAP_SCALE` | 2.0 | Scale a double-tap applies from fit. The next double-tap returns to fit |
 
 `motion.standard`, `motion.viewerOpen`, `motion.viewerClose`, and `motion.viewerReducedCrossfade` cover the fades. The chrome fade does not need a new duration. There is no spoiler-blur token.
 
 ## Goldens
 
-The implementation PR records Roborazzi goldens under `ui/src/androidHostTest/screenshots/` and adds every file to [the design gallery](gallery.md). `python3 scripts/validate_repo.py` fails when a golden in that folder is missing from the gallery, or when the gallery links an image that is not there. This docs change does not add the PNGs.
+`MediaViewerScreenshotTest` captures the 65 names below under `ui/src/androidHostTest/screenshots/`. The PNGs are left for recording, so this change adds none, and [the design gallery](gallery.md) does not link them yet. `python3 scripts/validate_repo.py` fails when a golden in that folder is missing from the gallery, or when the gallery links an image that is not there.
 
 65 files. Dark and light at 600, 700, 840, and 1024 dp, plus `rtl_840` (dark, right to left, 840 dp) and `large_1024` (dark, 2× font, 1024 dp), for all six states. In `ArchiveScreenshotTest` the 600, 700, and 840 captures are 640 dp tall, and `large_1024` is 900 dp tall. Added on top of that set: `amoled_840` for image, spoiler, and video still, and `large_600` (dark, 2× font, 600 dp wide, 640 dp tall) for image and failed.
 
