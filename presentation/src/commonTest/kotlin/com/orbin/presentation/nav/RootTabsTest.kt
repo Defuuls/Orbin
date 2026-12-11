@@ -225,5 +225,15 @@ class RootTabsTest {
         assertEquals("Library", saved.get<String>(SELECTED_TAB_KEY))
     }
 
+    @Test
+    fun savedStateOpensOnTheTabItWasGiven() {
+        val tabs = RootTabs(savedStateWithRootTab(RootTab.Library))
+
+        assertEquals(
+            RootTabsState(RootTab.Library, setOf(RootTab.Library), existingTab = RootTab.Library),
+            tabs.state.value,
+        )
+    }
+
     private fun threadKey() = ThreadKey(ProviderId("fourchan"), BoardId("g"), ThreadId(7))
 }
