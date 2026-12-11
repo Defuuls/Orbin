@@ -196,7 +196,7 @@ Standard easing is cubic-bezier(0.2, 0, 0, 1). Decelerate, also the emphasized c
 
 ## Components
 
-`MediaImage` sizes its box from the reported width and height before the bytes arrive, so the layout does not jump. A spoiler draws a cover and does not request the image until the reader taps. Video shows a play mark. GIF shows a GIF mark. A failed load shows Try again.
+`MediaImage` sizes its box from the reported width and height before the bytes arrive, so the layout does not jump. A spoiler draws a cover and does not request the image until the reader taps. Video shows a play mark. GIF shows a GIF mark. A failed load shows Try again. The full-screen viewer's chrome is specified in [Media viewer chrome](media-viewer.md).
 
 `PostRow` is the compact list row. Its thumbnail is the one `LIST_THUMB_SIZE` square (64 dp), centre-cropped, with `LIST_THUMB_RADIUS` (4 dp) corners. A spoiler uses that same square and does not request the image until the tap. The title, board, tabular reply count and time sit beside it, with a hairline under the row. `PostCard` is the card form and uses the card density tokens. `ReplyRow` is flat. Depth is a 2 dp muted rail, the same colour at every level, not a tinted edge. The original poster is marked OP in the live color, at `type.opLabel` (11/14, weight 800, 0.4 tracking). A new reply has a 2 dp live-colored edge and a visible NEW label at `type.newLabel` (the same size, weight, and tracking) that screen readers announce.
 

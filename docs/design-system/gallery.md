@@ -333,7 +333,7 @@ The first-run steps: home, theme sheet, boards and privacy sheet, with failed an
 
 ## Redesigned screens without goldens yet
 
-- **Media viewer** (Phase 2 step 3) and **immersive card scroll** (Phase 2 step 4) are not built in `:ui` yet, so there are no goldens for them.
+- **Media viewer** (Phase 2 step 3) and **immersive card scroll** (Phase 2 step 4) are not built in `:ui` yet, so there are no goldens for them. The viewer's chrome, and the golden file names the implementation PR adds to this page, are in [Media viewer chrome](media-viewer.md).
 - There are no AMOLED goldens at the Phase 3 window widths (600 to 1024 dp); those sets cover dark, light, right to left and 2× font.
 
 ## Marketing images in `docs/assets`
