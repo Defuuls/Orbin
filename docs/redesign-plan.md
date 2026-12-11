@@ -535,9 +535,23 @@ those prep PRs. Gate A: a screen's old code is deleted only after its flag has s
 deleting boards, the catalog, or the shell also waits for the Phase 3 exit on a real iPad and a
 foldable.
 
-- [ ] iOS persisted-data migration, the first Phase 4 prep PR: `orbin.native.*` defaults
+- [x] iOS persisted-data migration, the first Phase 4 prep PR: `orbin.native.*` defaults
   (`commentTheme`, `compactMode`, `largeCards`, `textSize`, `feedDisplayMode`, `appIcon`,
-  `hiddenThreads`) and `hidden_threads.txt`
+  `hiddenThreads`) and `hidden_threads.txt`.
+  The copy runs once at iOS launch, before the shared settings store is read. A shared key that
+  already has a value is left alone, and `ios_native_persistence_migrated` is set only after the
+  write reads back, so a later launch does not run again or replace a newer choice.
+  `commentTheme`, `compactMode`, `largeCards`, and `textSize` use the existing
+  `ios_comment_theme`, `ios_compact_posts`, `ios_large_cards`, and `ios_text_size` keys. A known
+  `feedDisplayMode` also fills `catalog_mode` when that key is still absent (`Card` and
+  `Full Card` are Card, `Grid` is Grid, `Detail` is List) and sets compact rows and large cards
+  from that mode. The mode string is kept in `ios_feed_display_mode`, the icon name in
+  `ios_app_icon`, and the hidden-thread ids in `ios_hidden_threads` (newest 500; blank,
+  duplicate, and malformed lines dropped). A non-empty `orbin.native.hiddenThreads` value wins
+  over `hidden_threads.txt`, matching the reader. The UserDefaults keys and the file stay,
+  because the SwiftUI reader still reads them. An unreadable file still copies the other keys,
+  and the marker waits until the file can be read or the defaults string already holds the list.
+  Clearing local activity removes the copied hidden-thread list as well as the reader's own copy.
 - [ ] The new stack stops importing the old one. `SearchRoute` stops importing `feature.search`
   (`RetainedSearchBrowser`). `AndroidSettingsServices` stops importing `feature.settings`
   (`BackupService`, `BackupSummary`). `app-ios` stops depending on `:core:reader`, and
