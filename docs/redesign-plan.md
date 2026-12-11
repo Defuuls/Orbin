@@ -124,16 +124,22 @@ a row is open.
   and archived icons; board icons on rows; share a post as an image.
 
 ### Boards, catalog and navigation
-- [x] Today: board directory per site with favourites (shared screen, flag off)
+- [x] Today: board directory per site with favourites. The shared screen is behind
+  `ScreenFlags.BOARDS`, which is on, on Android and iOS. The Boards tab shows this screen.
+  Opening a board on Android still uses the current board screen, because `ScreenFlags.CATALOG`
+  stays off. On iOS, opening a board opens that board's posts, as the previous list did. The
+  previous directory stays in the app and is not shown.
+- [ ] Released after a device check
 - [x] Star a board from its catalog toolbar
 - [x] Catalog header, two-column grid, sticky/closed badges and sort sheet (section 3 of the
   phase 2 spec). Sizes are existing tokens, gathered in `CatalogMetrics`
 - [ ] Jump Bar (Home, All, favourites, type any board code and go, ⌘L, open on launch)
 - [x] Board about sheet (intent; the catalog's visible sheet is the sort sheet)
 - [x] Links open in the system browser; open a board in the browser
-- [ ] Flag-flip blocker: the iOS host ignores a board tap (`NativeRootView` boards list) and a
-  thread tap (`NativeRootView` catalog). Wire those before `ScreenFlags.BOARDS` or
-  `ScreenFlags.CATALOG` is turned on.
+- [x] A board tap on the iOS redesigned list opens that board. While `ScreenFlags.CATALOG` is
+  off, that is the current posts screen. When the catalog flag is on, it opens the catalog cover.
+- [ ] Flag-flip blocker: the iOS host ignores a thread tap (`NativeRootView` catalog). Wire that
+  before `ScreenFlags.CATALOG` is turned on.
 - [ ] Backlog: drawer with sections, reorderable favourites, most visited and A–Z search; long-press a
   board to open it on top; reorderable More Actions tiles; swipe from one thread to the next.
 
@@ -422,9 +428,14 @@ stops the old reader embedding it in hosted mode.
    - [ ] Exit: the two budgets Phase 0 never captured, measured by CH-17 on an iPhone with
      ProMotion, an iPad and a Pixel 10 Pro XL, and written down here: the next video playing within
      300 ms of a swipe on Wi-Fi, and memory flat across 100 swipes
-5. **Boards and catalog** — shared screens are behind the flag (off). Catalog header, grid,
-   badges and sort sheet follow the phase 2 spec. The layout sheet (Card / Compact / Grid /
-   Immersive) belongs to the feed screen, not this one.
+5. **Boards and catalog** — the shared board directory is behind `ScreenFlags.BOARDS`, which is
+   on. Android's Boards tab and the iOS boards list show it. Opening a board on Android still
+   uses the current board screen, because `ScreenFlags.CATALOG` stays off. On iOS it opens that
+   board's posts, as the previous list did. The previous directory stays the fallback until
+   Phase 4. Catalog header, grid, badges and sort sheet follow the phase 2
+   spec. The layout sheet (Card / Compact / Grid / Immersive) belongs to the feed screen, not
+   this one.
+   - [ ] Released after a device check
 6. **Search** — shared screen behind `ScreenFlags.SEARCH` (default off)
    - [x] Field 44 dp, tab strip 40 dp with a 48 dp hit area, copy in Compose resources
    - [x] Results rows (list thumb, spoiler cover, saved searches) and the "No matches" state from the final search sheet
@@ -506,8 +517,8 @@ deletion. One PR per screen, on both apps. QA checks that screen's inventory row
 that screen's `ScreenFlags` entry is flipped, and Design gates the screen against the approved
 goldens at every window class, as defined in Phase 3. The old screen stays the fallback until Phase 4.
 
-`ScreenFlags` has ten entries, all `const false`: `FEED`, `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`,
-`BOARDS`, `CATALOG`, `SEARCH`, `LIBRARY`, `SETTINGS`, `ONBOARDING`.
+`ScreenFlags` has ten entries. `SETTINGS` and `BOARDS` are on. The others stay `const false`:
+`FEED`, `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`, `CATALOG`, `SEARCH`, `LIBRARY`, `ONBOARDING`.
 
 A screen's old code can be deleted only after its flag has shipped (Gate A). The Phase 3 exit on
 a real iPad and a foldable (Gate B) is required before deleting boards, the catalog, or the shell.

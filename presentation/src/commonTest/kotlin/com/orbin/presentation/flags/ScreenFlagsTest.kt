@@ -6,12 +6,12 @@ import kotlin.test.assertTrue
 
 class ScreenFlagsTest {
     @Test
-    fun settingsIsOnAndEveryOtherScreenIsOff() {
+    fun settingsAndBoardsAreOnAndEveryOtherScreenIsOff() {
         assertFalse(ScreenFlags.FEED)
         assertFalse(ScreenFlags.THREAD)
         assertFalse(ScreenFlags.MEDIA_VIEWER)
         assertFalse(ScreenFlags.IMMERSIVE)
-        assertFalse(ScreenFlags.BOARDS)
+        assertTrue(ScreenFlags.BOARDS)
         assertFalse(ScreenFlags.CATALOG)
         assertFalse(ScreenFlags.SEARCH)
         assertFalse(ScreenFlags.LIBRARY)

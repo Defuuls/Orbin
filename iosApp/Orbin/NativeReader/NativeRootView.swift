@@ -770,7 +770,23 @@ struct NativeRootView: View {
     private var boardsView: some View {
         Group {
             if RedesignHostKt.redesignBoardsEnabled() {
-                RedesignBoardList { _, _, _ in }
+                RedesignBoardList { providerId, code, title in
+                    let board = boards.first { $0.providerId == providerId && $0.code == code }
+                        ?? NativeBoardItem(
+                            id: "\(providerId)#\(code)",
+                            providerId: providerId,
+                            code: code,
+                            title: title,
+                            siteLabel: "",
+                            isFavorite: false
+                        )
+                    if RedesignHostKt.redesignCatalogEnabled() {
+                        catalogBoard = board
+                    } else {
+                        selectBoard(board)
+                        selectedTab = .posts
+                    }
+                }
             } else {
                 legacyBoards
             }

@@ -220,13 +220,20 @@ fun OrbinNavHost(
         composable<Route.BoardGallery> {
             if (ScreenFlags.BOARDS) {
                 val browse = LocalUriHandler.current
-                BoardListRoute(
-                    graph = routeServices().graph,
-                    onOpenBoard = { provider, board, title ->
-                        navController.navigate(Route.Board(provider, board, title))
-                    },
-                    onBrowse = browse::openUri,
-                )
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f)) {
+                        BoardListRoute(
+                            graph = routeServices().graph,
+                            onOpenBoard = { provider, board, title ->
+                                navController.navigate(Route.Board(provider, board, title))
+                            },
+                            onBrowse = browse::openUri,
+                        )
+                    }
+                    if (!LocalOrbinNavigationAtSide.current) {
+                        PrimaryBottomBar(NextDestination.BOARDS, openPrimary)
+                    }
+                }
             } else {
                 BoardGalleryScreen(
                     onOpenThread = openThread,
