@@ -44,7 +44,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Settings → History on the redesigned screen. [redesign] is passed in: the flag itself stays off.
+ * Settings → History on the redesigned screen. [redesign] is passed in, so the check does not
+ * follow [com.orbin.presentation.flags.ScreenFlags.SETTINGS].
  */
 @RunWith(AndroidJUnit4::class)
 class SettingsHistoryNavigationTest {

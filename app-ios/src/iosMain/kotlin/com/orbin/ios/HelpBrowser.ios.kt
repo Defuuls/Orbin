@@ -11,7 +11,6 @@ import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSError
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequest
-import platform.UIKit.UIAccessibilityIdentificationProtocol
 import platform.UIKit.UIAction
 import platform.UIKit.UIButton
 import platform.UIKit.UIButtonTypeSystem
@@ -32,10 +31,13 @@ import platform.WebKit.WKWebViewConfiguration
 import platform.WebKit.WKWebsiteDataStore
 import platform.darwin.NSObject
 
-/** What a UI test looks for when Help has opened inside the app. */
-internal const val HELP_BROWSER = "settings-help-browser"
-
-/** Height of the Close control, in points. The settings rows use the same 52. */
+/**
+ * Height of the Close control, in points. The settings rows use the same 52.
+ *
+ * The browser does not set `accessibilityIdentifier`. That property is not on [platform.UIKit.UIView]
+ * in this binding. Casting to the protocol throws, and calling the category setter through
+ * `performSelector` segfaults. The Close button's title is what a UI test looks for.
+ */
 private const val CLOSE_BAR_POINTS = 52.0
 
 /**
@@ -66,17 +68,15 @@ internal class HelpBrowserController(
     override fun viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor.systemBackgroundColor
-        (view as UIAccessibilityIdentificationProtocol).accessibilityIdentifier = HELP_BROWSER
         title = pageTitle
         val dismiss =
             UIButton.buttonWithType(UIButtonTypeSystem).apply {
                 setTitle(closeLabel, forState = UIControlStateNormal)
                 val action =
-                    UIAction.actionWithHandler {
+                    UIAction.actionWithHandler { _ ->
                         dismissViewControllerAnimated(true, null)
                     }
                 addAction(action, UIControlEventTouchUpInside)
-                (this as UIAccessibilityIdentificationProtocol).accessibilityIdentifier = "settings-help-browser-close"
             }
         view.addSubview(dismiss)
         close = dismiss
@@ -94,7 +94,6 @@ internal class HelpBrowserController(
         page.backgroundColor = UIColor.systemBackgroundColor
         page.scrollView.backgroundColor = UIColor.systemBackgroundColor
         page.autoresizingMask = UIViewAutoresizingFlexibleWidth or UIViewAutoresizingFlexibleHeight
-        (page as UIAccessibilityIdentificationProtocol).accessibilityIdentifier = HELP_BROWSER
         view.addSubview(page)
         web = page
         val target = NSURL.URLWithString(url) ?: return

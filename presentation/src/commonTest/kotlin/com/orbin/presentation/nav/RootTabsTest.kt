@@ -194,17 +194,15 @@ class RootTabsTest {
 
     @Test
     fun theSelectedTabIsRestoredButOnlyItIsLoaded() {
-        val saved = SavedStateHandle()
-        RootTabs(saved).apply {
-            select(RootTab.Boards)
-            select(RootTab.Settings)
-        }
-
-        val restored = RootTabs(saved)
-
+        val off = TabFlags(feed = false, boards = false, library = false, settings = false)
+        val settingsOn = off.copy(settings = true)
         assertEquals(
             RootTabsState(RootTab.Settings, setOf(RootTab.Settings), existingTab = RootTab.Settings),
-            restored.state.value,
+            restoredSettings(off),
+        )
+        assertEquals(
+            RootTabsState(RootTab.Settings, setOf(RootTab.Settings), existingTab = null),
+            restoredSettings(settingsOn),
         )
     }
 
@@ -233,6 +231,26 @@ class RootTabsTest {
             RootTabsState(RootTab.Library, setOf(RootTab.Library), existingTab = RootTab.Library),
             tabs.state.value,
         )
+    }
+
+    @Test
+    fun aStoredSettingsTabOpensTheRedesignedSettings() {
+        val flags = TabFlags(feed = false, boards = false, library = false, settings = true)
+        val tabs = RootTabs(savedStateWithRootTab(RootTab.Settings), flags = flags)
+
+        assertEquals(
+            RootTabsState(RootTab.Settings, setOf(RootTab.Settings), existingTab = null),
+            tabs.state.value,
+        )
+    }
+
+    private fun restoredSettings(flags: TabFlags): RootTabsState {
+        val saved = SavedStateHandle()
+        RootTabs(saved, flags = flags).apply {
+            select(RootTab.Boards)
+            select(RootTab.Settings)
+        }
+        return RootTabs(saved, flags = flags).state.value
     }
 
     private fun threadKey() = ThreadKey(ProviderId("fourchan"), BoardId("g"), ThreadId(7))

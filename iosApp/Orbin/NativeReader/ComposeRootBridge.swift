@@ -69,6 +69,27 @@ enum ShellSignpost {
     }
 }
 
+/// `SettingsFirstDraw` brackets the first time the redesigned Settings controller is created and
+/// then appears. It is one interval per process, for a TestFlight trace. Nothing is pre-warmed:
+/// the interval starts when Settings is first built, not at launch.
+enum SettingsFirstDrawSignpost {
+    static let log = OSLog(subsystem: "io.github.defuuls.orbin.perf", category: "Settings")
+    private static var began = false
+    private static var ended = false
+
+    static func begin() {
+        guard !began else { return }
+        began = true
+        os_signpost(.begin, log: log, name: "SettingsFirstDraw")
+    }
+
+    static func end() {
+        guard began, !ended else { return }
+        ended = true
+        os_signpost(.end, log: log, name: "SettingsFirstDraw")
+    }
+}
+
 /// What the lock cover does to the Compose root's view while it is up: no taps, and nothing for
 /// VoiceOver, including the existing reader hosted inside it.
 ///

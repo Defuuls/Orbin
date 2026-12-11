@@ -1,6 +1,7 @@
 package com.orbin.ios
 
 import com.orbin.core.model.AccentTheme
+import com.orbin.core.model.AppThemeMode
 import com.orbin.core.model.BackupBoardRef
 import com.orbin.core.model.BackupBookmark
 import com.orbin.core.model.BoardId
@@ -14,6 +15,7 @@ import com.orbin.core.model.ThreadKey
 import com.orbin.domain.repository.InMemoryMediaLibraryRepository
 import com.orbin.domain.repository.InMemoryThreadMemoryRepository
 import com.orbin.domain.repository.ManagedMediaFiles
+import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.provider.api.ProviderMetadata
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
@@ -154,6 +156,7 @@ class PortableCloudStoreTest {
                     historySessionOnly = false,
                     saveBrowsingHistory = true,
                     accentTheme = AccentTheme.TEAL,
+                    themeMode = AppThemeMode.LIGHT,
                     deepMediaScan = false,
                 )
             fixture.store.apply(
@@ -162,7 +165,9 @@ class PortableCloudStoreTest {
             assertTrue(fixture.settings.settings.value.historySessionOnly)
             assertFalse(fixture.settings.settings.value.saveBrowsingHistory)
             assertTrue(fixture.settings.settings.value.deepMediaScan)
-            assertEquals(AccentTheme.TEAL, fixture.settings.settings.value.accentTheme)
+            assertEquals(AppThemeMode.LIGHT, fixture.settings.settings.value.themeMode)
+            val accent = if (ScreenFlags.SETTINGS) AccentTheme.ORBIN else AccentTheme.TEAL
+            assertEquals(accent, fixture.settings.settings.value.accentTheme)
         }
 
     @Test
