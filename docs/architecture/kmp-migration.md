@@ -11,7 +11,7 @@ no behaviour change.
 | Decision | Choice | Why |
 |---|---|---|
 | Rewrite or consolidate | Consolidate | The stack is already open source (Kotlin, Compose Multiplatform, Ktor, Room, Coil, Media3). The cost was the Android/iOS split, not the libraries. |
-| Dependency injection | **kotlin-inject** | Checked at compile time like Hilt, and it works in shared code. Hilt stays on Android until phase 6 and reads the shared graph through a bridge. |
+| Dependency injection | **Manual `SharedGraph`** | Shared code constructs the graph itself. Hilt stays on Android until phase 6 and reads the shared graph through a bridge. |
 | Delivery | Phase by phase | Each phase is one PR, green and shippable before the next starts. |
 | iOS scope | Full peer | Data, network and media move fully into shared code, and iOS duplicates are deleted. |
 
@@ -25,7 +25,7 @@ no behaviour change.
 
 | Concern | Before | Target |
 |---|---|---|
-| DI | Hilt (Android-only) | kotlin-inject (shared) ✅ started |
+| DI | Hilt (Android-only) | Manual `SharedGraph` (shared). Hilt still bridges it on Android. |
 | HTTP | OkHttp + Ktor/OkHttp; Darwin on iOS with no policy | Ktor everywhere, one factory and shared policy ✅. OkHttp stays as Android's engine. |
 | Database | Room KMP + SQLCipher (Android) | Room KMP on both; SQLCipher remains Android-only (iOS uses bundled SQLite and Data Protection) |
 | Settings | DataStore (partly shared) | DataStore Preferences, shared only |
@@ -43,7 +43,7 @@ no behaviour change.
 
 ### ✅ Phase 1: shared object graph (#633)
 
-- New `:core:graph`: `SharedGraph`, a kotlin-inject component. Each platform passes in its HTTP
+- New `:core:graph`: `SharedGraph`, wired by constructors in one place. Each platform passes in its HTTP
   client, database, DataStore and dispatcher, and the graph builds:
   - the Json config
   - the sites (`orbinProviders()`, now one list)

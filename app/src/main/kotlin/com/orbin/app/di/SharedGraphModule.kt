@@ -55,7 +55,7 @@ import kotlinx.serialization.json.Json
 import javax.inject.Singleton
 
 /**
- * Bridges the shared kotlin-inject graph (`:core:graph`, which iOS builds too) into Hilt.
+ * Bridges the shared graph (`:core:graph`, which iOS builds too) into Hilt.
  *
  * Hilt supplies the Android-only inputs — the OkHttp-backed client, the SQLCipher database, the
  * encrypted DataStore and the IO dispatcher — and re-exports what the graph builds from them, so

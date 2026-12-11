@@ -3,7 +3,6 @@
 # Remove a line once that file no longer contains one. Do not add a line for a new file.
 CHANGELOG.md
 CONTRIBUTING.md
-app-ios/src/iosMain/kotlin/com/orbin/ios/AppGraph.kt
 app/build.gradle.kts
 app/src/androidTest/assets/README.md
 app/src/androidTest/kotlin/com/orbin/app/GraphResourcesRule.kt
@@ -41,8 +40,6 @@ build.gradle.kts
 core/common-android/build.gradle.kts
 core/common-android/src/main/kotlin/com/orbin/core/common/di/CoroutinesModule.kt
 core/common/build.gradle.kts
-core/graph/build.gradle.kts
-core/graph/src/commonMain/kotlin/com/orbin/graph/SharedGraph.kt
 core/model/src/commonMain/kotlin/com/orbin/core/model/Settings.kt
 core/testing/src/main/kotlin/com/orbin/core/testing/repository/UiTestFakes.kt
 data/build.gradle.kts
