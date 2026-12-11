@@ -240,13 +240,15 @@ follow that spec and the immersive section above. The chrome for the first build
   website favicon already use the hexagon ring.
 
 ### First run
-- [x] A fresh install opens on an empty Home that offers Choose Boards.
+- [x] A fresh install opens the redesigned first run. Home offers Choose boards. Following a board
+  and Start finishes setup.
 - [x] Following a board fills Home, and that follow survives a cold start.
 - [x] Starring a board is not a follow and does not finish setup. The current iOS reader still
   fills Home from a star; the new screen writes a follow, which both readers already load.
 - [x] Theme and privacy are offered once, on a card over the empty Home. Not now dismisses that card and does not finish setup.
-- [x] The iOS first run removed by #999 is this screen, wired into both hosts. The per-destination
-  flag stays off, so the current reader remains until the flag is flipped.
+- [x] The iOS first run removed by #999 is this screen, wired into both hosts. `ScreenFlags.ONBOARDING`
+  is on, so a new install with nothing followed opens this screen. A reader who already follows a
+  board stays on the current reader.
 
 ## Behaviour that must carry over
 
@@ -452,7 +454,8 @@ stops the old reader embedding it in hosted mode.
    - [x] Settings is a root tab: the 4-tab bottom bar stays, and the root top bar has no Back button. The 48 back icon is for a page inside Settings
 
 9. **Onboarding and first run** (fixes the iOS first run left by #999). The screen, ViewModel and
-   both hosts are in. The per-destination flag stays off, so the current reader remains.
+   both hosts are in. `ScreenFlags.ONBOARDING` is on, so a new install with nothing followed opens
+   this screen. A reader who already follows a board stays on the current reader.
 
 Still open in Phase 2: the media viewer (step 3), the immersive card scroll (step 4), and a new
 iOS shell (shared screens are still hosted inside the SwiftUI reader). The `:platform` module is
@@ -506,8 +509,8 @@ deletion. One PR per screen, on both apps. QA checks that screen's inventory row
 that screen's `ScreenFlags` entry is flipped, and Design gates the screen against the approved
 goldens at every window class, as defined in Phase 3. The old screen stays the fallback until Phase 4.
 
-`ScreenFlags` has ten entries, all `const false`: `FEED`, `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`,
-`BOARDS`, `CATALOG`, `SEARCH`, `LIBRARY`, `SETTINGS`, `ONBOARDING`.
+`ScreenFlags` has ten entries. `SETTINGS` and `ONBOARDING` are on. The others stay `const false`:
+`FEED`, `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`, `BOARDS`, `CATALOG`, `SEARCH`, `LIBRARY`.
 
 A screen's old code can be deleted only after its flag has shipped (Gate A). The Phase 3 exit on
 a real iPad and a foldable (Gate B) is required before deleting boards, the catalog, or the shell.

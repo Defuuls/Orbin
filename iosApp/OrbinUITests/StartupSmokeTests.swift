@@ -38,11 +38,35 @@ final class StartupSmokeTests: XCTestCase {
         usesBundledDirectory = false
     }
 
-    /// A fresh install opens the Compose root on an empty Home: nothing is followed yet, so Home
-    /// offers Choose Boards. Starring a board is what fills Home, and the star survives a cold
-    /// launch. Skips, rather than fails, when the live directory or the board's catalog can't load.
+    /// A fresh install with the onboarding flag on opens the redesigned first run. Following /3/
+    /// finishes setup and fills Home, and that follow survives a cold launch. When the flag is
+    /// off, the Compose root's empty Home still offers Choose Boards and a star fills Home.
+    /// Skips, rather than fails, when the live directory or the board's catalog can't load.
     func testFirstLaunchFillsHomeOnceABoardIsStarred() throws {
         app.launch()
+        dismissReleaseNotesIfPresent()
+        if waitForRedesignedFirstRun(timeout: 15) {
+            try finishLiveRedesignedFirstRun()
+            hasOpenedFeed = true
+            let home = rootTab("Home")
+            dismissReleaseNotesIfPresent()
+            waitUntilHittable([home], description: "The Home tab after setup")
+            XCTAssertFalse(labeled("Welcome to Orbin").exists, "The redesigned first run is not the old wizard")
+            XCTAssertFalse(identified("first-run-home").exists, "Start leaves the redesigned first run")
+            try assertHomeShowsThreads(button("Choose Boards"))
+
+            app.terminate()
+            app.launch()
+            dismissReleaseNotesIfPresent()
+            XCTAssertFalse(
+                waitForRedesignedFirstRun(timeout: 5),
+                "A finished follow must not open first run again"
+            )
+            waitUntilHittable([home], description: "The Home tab after a cold launch")
+            try assertHomeShowsThreads(button("Choose Boards"))
+            return
+        }
+
         let home = rootTab("Home")
         waitUntilExists([home, releaseNotesDoneButton()], description: "The Compose root on a fresh install")
         dismissReleaseNotesIfPresent()
@@ -244,18 +268,29 @@ final class StartupSmokeTests: XCTestCase {
     }
 
     /// The live test usually finishes setup first; when it was skipped or stopped early, setup
-    /// is completed here by following /3/ from the bundled directory.
+    /// is completed here. The redesigned first run follows /3/ from the bundled directory. The
+    /// old wizard is still completed when the onboarding flag is off.
     func completeSetupWithBundledDirectoryIfNeeded() {
         let getStarted = app.buttons.matching(NSPredicate(format: "label == %@", "Get started")).firstMatch
         let startBrowsing = app.buttons.matching(NSPredicate(format: "label == %@", "Start browsing")).firstMatch
+        let chooseBoards = button("Choose boards")
+        let firstRun = identified("first-run-home")
+        let emptyHome = labeled("Your Home is empty")
         let feedTab = navigationEntry("FEED")
         let home = rootTab("Home")
         waitUntilExists(
-            [getStarted, startBrowsing, releaseNotesDoneButton(), feedTab, home],
+            [getStarted, startBrowsing, chooseBoards, firstRun, emptyHome, releaseNotesDoneButton(), feedTab, home],
             description: "Onboarding, this release's notes, or Home with the bundled directory"
         )
         dismissReleaseNotesIfPresent()
-        if getStarted.exists || startBrowsing.exists {
+        // The reader draws first. The redesigned first run replaces it once the local follow check returns.
+        if !redesignedFirstRunVisible(firstRun, emptyHome, chooseBoards) && !getStarted.exists && !startBrowsing.exists {
+            _ = waitForRedesignedFirstRun(timeout: 8)
+            dismissReleaseNotesIfPresent()
+        }
+        if redesignedFirstRunVisible(firstRun, emptyHome, chooseBoards) {
+            finishRedesignedFirstRun(boardScreenshot: "ios-bundled-onboarding-default-text")
+        } else if getStarted.exists || startBrowsing.exists {
             advanceToBoardSelection()
             let board = app.descendants(matching: .any).matching(
                 NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "/3/", "3DCG")
@@ -513,8 +548,92 @@ final class StartupSmokeTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
-    // The wizard step is not persisted until setup completes. Every cold launch used for
-    // Dynamic Type measurements must traverse the splash, appearance, and privacy steps.
+    private func identified(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@", identifier)
+        ).firstMatch
+    }
+
+    /// True once the shared first run is the window. It replaces the reader a moment after launch.
+    private func waitForRedesignedFirstRun(timeout: TimeInterval) -> Bool {
+        let home = identified("first-run-home")
+        let empty = labeled("Your Home is empty")
+        let choose = button("Choose boards")
+        let appeared = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in self.redesignedFirstRunVisible(home, empty, choose) },
+            object: nil
+        )
+        return XCTWaiter.wait(for: [appeared], timeout: timeout) == .completed
+    }
+
+    private func redesignedFirstRunVisible(
+        _ home: XCUIElement,
+        _ empty: XCUIElement,
+        _ choose: XCUIElement
+    ) -> Bool {
+        home.exists || empty.exists || choose.exists
+    }
+
+    /// Follow /3/ on the live directory, then Start. Skips when that directory cannot be reached.
+    private func finishLiveRedesignedFirstRun() throws {
+        let choose = button("Choose boards")
+        waitUntilHittable([choose], description: "The redesigned first run offers Choose boards")
+        attachScreenshot(named: "ios-first-run-empty-home")
+        choose.tap()
+        let board = identified("first-run-board-title-3")
+        try waitForLiveLoad(board, what: "first-run board list")
+        attachScreenshot(named: "ios-first-run-boards")
+        followBoardAndStart(board)
+    }
+
+    /// Follow /3/ from the bundled directory. The board list does not use the network.
+    private func finishRedesignedFirstRun(boardScreenshot: String) {
+        if !identified("first-run-boards").exists {
+            let choose = button("Choose boards")
+            waitUntilHittable([choose], description: "The redesigned first run offers Choose boards")
+            choose.tap()
+        }
+        let board = identified("first-run-board-title-3")
+        waitUntilHittable([board], description: "The bundled directory lists 3DCG")
+        attachScreenshot(named: boardScreenshot)
+        followBoardAndStart(board)
+    }
+
+    /// The Follow control sits on the board's row. /3/ is `first-run-board-title-3`.
+    private func followBoardAndStart(_ board: XCUIElement) {
+        let follows = app.buttons.matching(NSPredicate(format: "label == %@", "Follow"))
+        waitUntilExists([follows.firstMatch], description: "A board offers Follow")
+        var match = follows.firstMatch
+        var best = CGFloat.greatestFiniteMagnitude
+        let target = board.frame.midY
+        for index in 0..<follows.count {
+            let candidate = follows.element(boundBy: index)
+            guard candidate.exists else { continue }
+            let distance = abs(candidate.frame.midY - target)
+            if distance < best {
+                best = distance
+                match = candidate
+            }
+        }
+        match.tap()
+        let start = identified("first-run-start")
+        let enabled = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in start.exists && start.isEnabled && start.isHittable },
+            object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 15), .completed, "Start enables after /3/ is followed")
+        start.tap()
+        let firstRun = identified("first-run-home")
+        let boards = identified("first-run-boards")
+        let left = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in !firstRun.exists && !boards.exists },
+            object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [left], timeout: 15), .completed, "Start returns to the reader")
+    }
+
+    // The old wizard's step is not persisted until setup completes. When the onboarding flag is
+    // off, a cold launch walks the splash, appearance, and privacy steps.
     private func advanceToBoardSelection() {
         let getStarted = app.buttons.matching(NSPredicate(format: "label == %@", "Get started")).firstMatch
         let startBrowsing = app.buttons.matching(NSPredicate(format: "label == %@", "Start browsing")).firstMatch

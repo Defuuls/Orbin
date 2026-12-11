@@ -202,7 +202,7 @@ class VideoPlaybackSmokeTest {
         onFeedLike: (() -> Unit)? = null,
     ) {
         composeRule.waitUntil(TIMEOUT_MS) {
-            composeRule.onAllNodesWithText("Get started").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Your Home is empty").fetchSemanticsNodes().isNotEmpty()
         }
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val file =
