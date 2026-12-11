@@ -174,7 +174,8 @@ The shared viewer is unbuilt. `ScreenFlags.MEDIA_VIEWER` is `const false`. The o
 ships this behaviour; these boxes are the new screen, so they stay open. Video playback comes
 only from the gated clean-room integration. Nobody builds playback fresh from
 [docs/media/video-playback-spec.md](media/video-playback-spec.md). The viewer's non-video parts
-follow that spec and the immersive section above.
+follow that spec and the immersive section above. The chrome for the first build is specified in
+[Media viewer chrome](design-system/media-viewer.md).
 
 - [ ] Pager through every file of a thread
 - [ ] Images with zoom
