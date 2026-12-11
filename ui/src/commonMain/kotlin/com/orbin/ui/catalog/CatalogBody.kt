@@ -60,6 +60,7 @@ import com.orbin.presentation.catalog.CatalogMedia
 import com.orbin.presentation.catalog.CatalogRow
 import com.orbin.ui.chrome.OrbinBadge
 import com.orbin.ui.chrome.OrbinIcons
+import com.orbin.ui.keyboard.keyboardFocusRing
 import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaKind
 import com.orbin.ui.media.MediaKindBadge
@@ -99,6 +100,7 @@ fun CatalogGrid(
     query: String = "",
     gridState: LazyGridState = rememberLazyGridState(),
     selectedId: Long? = null,
+    focusedId: Long? = null,
     onOpen: (Long) -> Unit = { onIntent(CatalogIntent.OpenThread(it)) },
     onOpenFile: (Long, String) -> Unit = { id, _ -> onOpen(id) },
 ) {
@@ -116,7 +118,7 @@ fun CatalogGrid(
         verticalArrangement = Arrangement.spacedBy(metrics.rowGap.dp),
     ) {
         items(rows, key = { it.threadId }) { row ->
-            CatalogCell(row, query, row.threadId == selectedId, onOpen, onOpenFile)
+            CatalogCell(row, query, row.threadId == selectedId, row.threadId == focusedId, onOpen, onOpenFile)
         }
     }
 }
@@ -130,6 +132,7 @@ fun CatalogList(
     query: String = "",
     listState: LazyListState = rememberLazyListState(),
     selectedId: Long? = null,
+    focusedId: Long? = null,
     onOpen: (Long) -> Unit = { onIntent(CatalogIntent.OpenThread(it)) },
     onOpenFile: (Long, String) -> Unit = { id, _ -> onOpen(id) },
 ) {
@@ -139,7 +142,7 @@ fun CatalogList(
     }
     LazyColumn(state = listState, modifier = modifier.testTag(CatalogTags.THREADS)) {
         lazyItems(rows, key = { it.threadId }) { row ->
-            CatalogListRow(row, query, row.threadId == selectedId, onOpen, onOpenFile)
+            CatalogListRow(row, query, row.threadId == selectedId, row.threadId == focusedId, onOpen, onOpenFile)
         }
     }
 }
@@ -202,6 +205,7 @@ private fun CatalogCell(
     row: CatalogRow,
     query: String,
     selected: Boolean,
+    focused: Boolean,
     onOpen: (Long) -> Unit,
     onOpenFile: (Long, String) -> Unit,
 ) {
@@ -220,6 +224,7 @@ private fun CatalogCell(
         Modifier
             .fillMaxWidth()
             .selectionOutline(selected, scheme.accent.mark)
+            .keyboardFocusRing(focused)
             .touchTarget()
             .testTag(CatalogTags.row(row.threadId))
             .semantics {
@@ -266,6 +271,7 @@ private fun CatalogListRow(
     row: CatalogRow,
     query: String,
     selected: Boolean,
+    focused: Boolean,
     onOpen: (Long) -> Unit,
     onOpenFile: (Long, String) -> Unit,
 ) {
@@ -279,6 +285,7 @@ private fun CatalogListRow(
         Modifier
             .fillMaxWidth()
             .selectionBar(selected, scheme.accent.mark, startIsRight)
+            .keyboardFocusRing(focused, inside = true)
             .testTag(CatalogTags.row(row.threadId))
             .semantics { this.selected = selected }
             .clickable(role = Role.Button) { onOpen(row.threadId) },

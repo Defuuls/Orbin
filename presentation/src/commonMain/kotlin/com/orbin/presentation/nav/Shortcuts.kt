@@ -3,14 +3,14 @@ package com.orbin.presentation.nav
 /**
  * Hardware-keyboard actions shared by the new screens.
  *
- * `j` and `k` move the selection. Feed and Thread scroll that row into view. [openBeside] is
- * kept for a future two-pane host: no screen passes [split], so a move does not open another
- * pane. Escape closes an open detail first, then goes back. Command or Ctrl+R refreshes.
- * Command or Ctrl+L focuses the search field. Up and Down move inside the sidebar or the rail.
- * They do not move the Feed or Thread selection. `openBeside` stays unused until a two-pane host
- * passes it.
+ * `j` and `k` move the selection. Feed, Thread, and the catalog scroll that row into view.
+ * [openBeside] is [split]: the catalog passes it on a two-pane window, so the move opens the
+ * row in the other pane. Feed and Thread leave [split] false. Escape closes an open detail
+ * first, then goes back. Command or Ctrl+R refreshes. Command or Ctrl+L focuses the search
+ * field. Up and Down move inside the sidebar or the rail. They do not move the Feed, Thread,
+ * or catalog selection.
  *
- * Catalog calls [dispatchShortcut] from its own screen. This file does not touch that screen.
+ * The catalog calls [dispatchShortcut] from its own screen and passes the window's split.
  */
 enum class Shortcut {
     Next,
@@ -44,8 +44,9 @@ sealed interface ShortcutStep {
 }
 
 /**
- * [detailOpen] is the detail pane, not a text field. [split] is reserved for a future two-pane
- * host. Every screen leaves it false, so [ShortcutStep.Move.openBeside] stays false.
+ * [detailOpen] is the detail pane, not a text field. [split] is the two-pane window. The catalog
+ * passes it, so [ShortcutStep.Move.openBeside] opens the focused row beside the list. Feed and
+ * Thread leave it false.
  */
 fun dispatchShortcut(
     shortcut: Shortcut,

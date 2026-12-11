@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitViewController
@@ -112,8 +113,9 @@ class IosRoot(
     private val existing: ExistingTabsHost,
     private val onFirstFrame: () -> Unit,
     private val onDrawTimedOut: () -> Unit,
+    private val windowId: String = "",
 ) {
-    private val tabs = RootTabs(savedStateWithRootTab(selectedTab.restore(IOS_ROOT_FLAGS)), flags = IOS_ROOT_FLAGS)
+    private val tabs = RootTabs(savedStateWithRootTab(openingTab()), flags = IOS_ROOT_FLAGS)
     private val frameScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var settled = false
     private var frameWatch: Job? = null
@@ -154,9 +156,32 @@ class IosRoot(
         NSNotificationCenter.defaultCenter.removeObserver(memoryWarnings)
     }
 
+    /**
+     * The primary window restores the saved tab and is the only one that writes it back.
+     * A second window starts on Home and keeps later choices in its own record.
+     */
+    private fun openingTab(): RootTab {
+        val persisted = selectedTab.restore(IOS_ROOT_FLAGS)
+        if (windowId.isEmpty()) return persisted
+        val directory = IosWindows.directory
+        val known = directory.session(windowId)
+        val primary = known == null || directory.isPrimary(windowId)
+        val tab = if (primary) persisted else RootTab.Home
+        if (known == null) {
+            directory.attach(windowId, 0.dp, 0.dp, tab)
+        } else if (primary) {
+            directory.selectTab(windowId, tab)
+        }
+        return tab
+    }
+
     private fun selectTab(tab: RootTab) {
         tabs.select(tab)
-        selectedTab.remember(tabs.state.value.selected)
+        val selected = tabs.state.value.selected
+        if (windowId.isNotEmpty()) IosWindows.directory.selectTab(windowId, selected)
+        if (windowId.isEmpty() || IosWindows.directory.isPrimary(windowId)) {
+            selectedTab.remember(selected)
+        }
     }
 
     private fun onFirstComposeFrame() {

@@ -181,8 +181,9 @@ sealed interface FeedIntent {
     ) : FeedIntent
 
     /**
-     * Moves the keyboard selection and scrolls that row into view. [openBeside] is reserved for
-     * a future two-pane host. No screen sets it, so this does not open another pane.
+     * Moves the keyboard selection and scrolls that row into view. [openBeside] opens the row
+     * when a two-pane host passes it. The feed leaves it false. The catalog opens beside on
+     * its own screen.
      */
     data class MoveSelection(
         val forward: Boolean,

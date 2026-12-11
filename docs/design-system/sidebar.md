@@ -102,7 +102,7 @@ The focus ring is the existing keyboard ring: a 1.5 dp stroke in `color.accentMa
 
 ## Keyboard
 
-Up and Down move within the sidebar or the rail, through its items in order: the four destinations, then the favourite rows when that section is on screen. Moving onto a favourite selects that row and leaves Boards unselected. Up and Down do not move the Feed or Thread selection. `j` and `k` still do that, and still scroll the focused row into view, including `openBeside` staying unused until a two-pane host passes it.
+Up and Down move within the sidebar or the rail, through its items in order: the four destinations, then the favourite rows when that section is on screen. Moving onto a favourite selects that row and leaves Boards unselected. Up and Down do not move the Feed, Thread, or catalog selection. `j` and `k` move that selection and scroll the focused row into view. On a two-pane window the catalog passes `openBeside`, so the move opens that row in the other pane. A narrower window only moves the ring.
 
 While a text field is focused, Up and Down stay with the field. The shortcut layer already keeps `j`, `k`, and Esc quiet in that case (`TextEntryState`).
 

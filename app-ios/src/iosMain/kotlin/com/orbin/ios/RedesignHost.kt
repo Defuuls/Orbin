@@ -94,6 +94,8 @@ fun redesignCatalogController(
                 ),
             )
         },
+        windows = IosWindows.directory,
+        windowId = foregroundIosWindowId(),
         threadPane = { threadId ->
             val rowTitle =
                 (model.state.value as? ScreenState.Content)
