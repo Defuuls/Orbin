@@ -45,7 +45,7 @@ fun makeSettingsController(): UIViewController {
         model.state,
         model::onIntent,
         onExternal = { url -> NativeUiLinks.open(url) },
-        onInAppBrowser = { url -> presentHelpBrowser(url) },
+        onInAppBrowser = { url, title, close -> presentHelpBrowser(url, title, close) },
     )
 }
 

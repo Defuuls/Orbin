@@ -7,7 +7,7 @@ package com.orbin.platform
  * on Android and iOS. A username, a broken bracket, a host that is not an IPv6 literal, and
  * `mailto:`, `tel:` or `ftp:` are left out.
  */
-internal fun normalizedShareLink(url: String?): String? {
+fun normalizedShareLink(url: String?): String? {
     val trimmed = url?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     return trimmed.takeIf { it.isHttpOrHttpsLink() }
 }

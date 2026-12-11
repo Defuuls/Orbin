@@ -638,10 +638,10 @@ struct NativeRootView: View {
         content.sheet(isPresented: $showHostedSearch) {
             NavigationStack {
                 searchView(selectedThreadId: nil)
+                    .escapeDismisses { showHostedSearch = false }
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Done") { showHostedSearch = false }
-                                .keyboardShortcut(.cancelAction)
                         }
                     }
             }
@@ -2328,12 +2328,12 @@ struct NativeJumpBarSheet: View {
             .autocorrectionDisabled()
             .navigationTitle("Jump Bar")
             .navigationBarTitleDisplayMode(.inline)
+            .escapeDismisses { dismiss() }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         dismiss()
                     }
-                    .keyboardShortcut(.cancelAction)
                 }
             }
         }

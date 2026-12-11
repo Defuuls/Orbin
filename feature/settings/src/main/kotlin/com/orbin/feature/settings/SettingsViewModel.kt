@@ -424,11 +424,14 @@ class SettingsViewModel
 
         fun setSaveBrowsingHistory(enabled: Boolean) = update { repository.setSaveBrowsingHistory(enabled) }
 
-        fun clearLocalActivity(onComplete: (Boolean) -> Unit = {}) =
+        internal fun clearLocalActivity(onComplete: (Set<ActivityClearPart>) -> Unit = {}) =
             update {
-                var allSucceeded = true
+                val failed = linkedSetOf<ActivityClearPart>()
 
-                suspend fun runStep(block: suspend () -> Unit) {
+                suspend fun runStep(
+                    part: ActivityClearPart,
+                    block: suspend () -> Unit,
+                ) {
                     try {
                         block()
                     } catch (cancelled: CancellationException) {
@@ -436,23 +439,23 @@ class SettingsViewModel
                     } catch (
                         @Suppress("TooGenericExceptionCaught") _: Throwable,
                     ) {
-                        allSucceeded = false
+                        failed += part
                     }
                 }
-                runStep { historyRepository.clear() }
-                runStep { threadMemoryRepository.clear() }
-                runStep { searchRepository.clearRecentQueries() }
-                runStep { downloadRepository.clearHistory() }
-                runStep { webSearchDataRepository.clear() }
-                runStep {
+                runStep(ActivityClearPart.HISTORY) { historyRepository.clear() }
+                runStep(ActivityClearPart.READING) { threadMemoryRepository.clear() }
+                runStep(ActivityClearPart.SEARCHES) { searchRepository.clearRecentQueries() }
+                runStep(ActivityClearPart.DOWNLOADS) { downloadRepository.clearHistory() }
+                runStep(ActivityClearPart.WEB_SEARCH) { webSearchDataRepository.clear() }
+                runStep(ActivityClearPart.IMAGES) {
                     imageCacheRepository.clear()
                     _imageCacheUsageBytes.value = imageCacheRepository.usageBytes()
                 }
-                runStep {
+                runStep(ActivityClearPart.VIDEOS) {
                     videoCacheRepository.clear()
                     _videoCacheUsageBytes.value = videoCacheRepository.usageBytes()
                 }
-                onComplete(allSucceeded)
+                onComplete(failed)
             }
 
         fun exportBackup(

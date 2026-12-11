@@ -145,6 +145,7 @@
     <string name="settings_dns_fallback">Encrypted DNS is blocked on this network. Lookups are using the system resolver.</string>
     <string name="settings_dns_strict">Lookups never fall back. If encrypted DNS is blocked, pages do not load.</string>
     <string name="settings_link_dns">Strict DNS is on, so this link won't open. Opening it would skip your encrypted DNS.</string>
+    <string name="settings_link_external">Opens outside the app</string>
     <string name="settings_private_files">Keep saved files private</string>
     <string name="settings_ask_photos">Ask before saving to Photos</string>
     <string name="settings_incognito_keyboard">Private keyboard</string>
@@ -224,6 +225,14 @@
     <string name="settings_long_swipe_left">Long swipe left</string>
     <string name="settings_cleared">Cleared.</string>
     <string name="settings_clear_failed">Some of that data could not be cleared.</string>
+    <string name="settings_clear_incomplete">Couldn't clear %1$s.</string>
+    <string name="settings_clear_name_history">browsing history</string>
+    <string name="settings_clear_name_memory">reading position</string>
+    <string name="settings_clear_name_search">recent searches</string>
+    <string name="settings_clear_name_web">search data</string>
+    <string name="settings_clear_name_images">cached images</string>
+    <string name="settings_clear_name_videos">cached videos</string>
+    <string name="settings_clear_name_device">on-device activity</string>
     <string name="settings_theme_saved">Theme saved.</string>
     <string name="settings_theme_imported">Theme imported.</string>
     <string name="settings_theme_invalid">That text isn't an Orbin theme.</string>

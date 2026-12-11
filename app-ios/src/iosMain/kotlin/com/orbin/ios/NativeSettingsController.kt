@@ -170,6 +170,7 @@ object NativeSettingsController {
                         kotlinx.coroutines.delay(DISARM_TIMEOUT_MS)
                         actions.disarm()
                         val currentSettings = latest ?: return@launch
+                        withContext(Dispatchers.Main) { Haptics.light() }
                         publishOnMain(currentSettings, latestBackup, latestCloudSync)
                     }
                 Haptics.light()
