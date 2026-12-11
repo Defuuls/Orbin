@@ -414,6 +414,7 @@ ALLOWED_TOP_LEVEL_DOTS = frozenset({
 ALLOWED_TOP_LEVEL_MARKDOWN = frozenset({
     "CHANGELOG.md",
     "CONTRIBUTING.md",
+    "HANDOFF.md",
     "PRIVACY.md",
     "README.md",
     "SECURITY.md",
@@ -425,6 +426,7 @@ ALLOWED_CAPS_MARKDOWN = frozenset({
     "CHANGELOG.md",
     "CONTRIBUTING.md",
     "DEVICE_BENCHMARKS.md",
+    "HANDOFF.md",
     "IMPLEMENTATION.md",
     "PRIVACY.md",
     "README.md",
