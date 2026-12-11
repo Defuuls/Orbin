@@ -1,14 +1,19 @@
 package com.orbin.ios
 
+import kotlinx.cinterop.ExperimentalForeignApi
+import platform.Foundation.NSBundle
 import platform.Foundation.NSUserDefaults
 
 /**
  * The launch record, written into the user defaults as text so a missing or corrupt value is
  * simply "no launch in progress". The write happens in [ComposeRootLaunchGuard.rootWillBuild],
- * before the root is built.
+ * before the root is built. The miss count and the build it belongs to are kept the same way,
+ * so a crash still leaves them for the next launch.
  */
 internal object UserDefaultsLaunchStore : ComposeRootLaunchStore {
     private const val STARTED_AT = "orbin.composeRoot.launch.startedAtMillis"
+    private const val MISSES = "orbin.composeRoot.launch.consecutiveMisses"
+    private const val BUILD = "orbin.composeRoot.launch.countedBuild"
     private val defaults get() = NSUserDefaults.standardUserDefaults
 
     override var startedAtMillis: Long?
@@ -20,7 +25,32 @@ internal object UserDefaultsLaunchStore : ComposeRootLaunchStore {
                 defaults.setObject(value.toString(), forKey = STARTED_AT)
             }
         }
+
+    override var consecutiveMisses: Int
+        get() = defaults.stringForKey(MISSES)?.toIntOrNull() ?: 0
+        set(value) {
+            if (value == 0) {
+                defaults.removeObjectForKey(MISSES)
+            } else {
+                defaults.setObject(value.toString(), forKey = MISSES)
+            }
+        }
+
+    override var countedBuild: String?
+        get() = defaults.stringForKey(BUILD)
+        set(value) {
+            if (value == null) {
+                defaults.removeObjectForKey(BUILD)
+            } else {
+                defaults.setObject(value, forKey = BUILD)
+            }
+        }
 }
+
+/** [CFBundleVersion], the build the miss count belongs to. Empty when the bundle has none. */
+@OptIn(ExperimentalForeignApi::class)
+internal fun currentAppBuild(): String =
+    NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleVersion") as? String ?: ""
 
 /** The selected root tab's [com.orbin.presentation.nav.RootTab.name]. */
 internal object UserDefaultsSelectedTabStore : SelectedRootTabStore {

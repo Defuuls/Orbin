@@ -42,7 +42,8 @@ private var launchChoice: Boolean? = null
 
 private fun wallClockMillis(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
 
-private val launchGuard = ComposeRootLaunchGuard(UserDefaultsLaunchStore, ::wallClockMillis)
+private val launchGuard =
+    ComposeRootLaunchGuard(UserDefaultsLaunchStore, ::wallClockMillis, currentAppBuild())
 private val selectedTab = RootTabPersistence(UserDefaultsSelectedTabStore)
 
 /**
@@ -99,9 +100,9 @@ internal val EXISTING_READER_INTEROP =
  * Only the selected tab loads at launch. Tabs stay loaded once opened, and a memory warning
  * releases the ones not on screen. The selected tab is read back from [RootTabPersistence], so
  * it survives the process being killed. [onFirstFrame] runs once, when the root has drawn its
- * first frame, for the launch signpost. [onDrawTimedOut] runs instead when that frame has not
- * arrived within [ComposeRootLaunchGuard.DRAW_LIMIT_MILLIS]: the host opens the existing root
- * for this launch.
+ * first frame, for the launch signpost. [onDrawTimedOut] runs when that frame has not arrived
+ * within [ComposeRootLaunchGuard.DRAW_LIMIT_MILLIS] and nothing has drawn yet, so the screen
+ * the host replaces is blank. A frame that arrives after that swap is ignored.
  *
  * [ComposeRootLaunchGuard.rootWillBuild] runs here, after [composeRootEnabled] has already
  * decided this launch may build the root. Building before that decision would look like a
@@ -162,11 +163,10 @@ class IosRoot(
         if (settled) return
         settled = true
         frameWatch?.cancel()
-        when {
-            launchGuard.rootDrew() -> onFirstFrame()
-            launchGuard.consumeMissedDraw() -> onDrawTimedOut()
-            else -> onFirstFrame()
-        }
+        // A frame has drawn, so this is no longer a blank window. A late frame does not count
+        // and does not replace the screen; the miss stays for the next launch.
+        launchGuard.rootDrew()
+        onFirstFrame()
     }
 
     @Composable
