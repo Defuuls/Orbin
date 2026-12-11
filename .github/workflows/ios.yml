@@ -211,7 +211,7 @@ jobs:
       # Exercise UIApplication/UIScene startup, the real packaged fonts, and Compose accessibility.
       # Follow a SFW board, finish mandatory setup, and verify cold-launch persistence.
       # Explicit screenshots contain only onboarding metadata, before opening the live feed.
-      # StartupSmokeTests also opens the redesigned Settings (`-OrbinSettingsRedesign`) on this iPhone.
+      # StartupSmokeTests also opens the redesigned Settings on this iPhone.
       - name: Launch the installed app and capture native startup screens
         if: ${{ !cancelled() && steps.simulator_build.outcome == 'success' }}
         timeout-minutes: 25
@@ -231,7 +231,7 @@ jobs:
           ONLY_ACTIVE_ARCH=YES
 
       # The Compose root on iPad: the hosted reader keeps its list and thread split there, with no
-      # sidebar of its own. That test and the pre-flip Settings smoke test run, on their own iPad,
+      # sidebar of its own. That test and the Settings smoke test run, on their own iPad,
       # after the iPhone is shut down so the two simulators never share the runner's memory.
       - name: Boot an iPad simulator for the Compose root
         id: ipad_boot

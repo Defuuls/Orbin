@@ -30,6 +30,7 @@ All notable changes to Orbin are documented here. The format is based on
 - Links: the in-app browser is removed on Android and iOS, with its "Open links in the app" setting. Links open in the system browser (Custom Tabs on Android, honouring incognito custom tabs; the default browser on iOS), and still not at all under Strict DNS. The cookies, logins and cache the old browser kept are deleted the first time the updated app starts.
 
 ### Changed
+- Appearance: Orbin uses the Violet theme throughout. An accent, custom colour, or dynamic colour you already chose stays saved on the device, so going back to an older version brings it back. A theme file you export or share no longer includes the accent lines. An older version refuses that shorter file instead of reading it as something else.
 - Sharing: copied text is labeled "Orbin" and marked sensitive, so the system does not preview it. On iOS it stays on this device only and is cleared after 60 seconds. On iPad, the share sheet is an anchored popover.
 - Sharing: only http and https links are shared, and surrounding whitespace is removed first.
 - Sharing: an empty share, with no text and no link, does nothing.

@@ -5,6 +5,7 @@ import com.orbin.core.model.DownloadRecord
 import com.orbin.domain.repository.DownloadRepository
 import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.settings.SettingPlatform
+import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.SettingsStores
 import com.orbin.presentation.settings.SettingsViewModel
 import com.orbin.ui.settings.settingsViewController
@@ -14,6 +15,7 @@ import platform.UIKit.UIViewController
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.Platform
 
+/** Kept for the process. [notifySettingsAppeared] measures the caches each time Settings is shown. */
 private var settingsModel: SettingsViewModel? = null
 
 /**
@@ -30,9 +32,9 @@ private val redesignForThisLaunch: Boolean by lazy {
 }
 
 /**
- * Whether this launch shows the redesigned Settings. Off keeps the existing screen. A debug or
- * test build can open the new screen early with [SettingsRedesignLaunch.ARGUMENT]; a release
- * build ignores that argument and follows [ScreenFlags.SETTINGS].
+ * Whether this launch shows the redesigned Settings. A debug or test build can still open it
+ * when the flag is off, with [SettingsRedesignLaunch.ARGUMENT]. A release build ignores that
+ * argument and follows [ScreenFlags.SETTINGS].
  */
 @Suppress("unused")
 fun settingsRedesignEnabled(): Boolean = redesignForThisLaunch
@@ -47,6 +49,15 @@ fun makeSettingsController(): UIViewController {
         onExternal = { url -> NativeUiLinks.open(url) },
         onInAppBrowser = { url -> presentHelpBrowser(url) },
     )
+}
+
+/**
+ * Settings is on screen. The model lives for the process, so opening the screen measures the
+ * caches again. Swift calls this from the settings view's appearance.
+ */
+@Suppress("unused")
+fun notifySettingsAppeared() {
+    settingsModel?.onIntent(SettingsIntent.Appeared)
 }
 
 private fun createSettingsModel(): SettingsViewModel {

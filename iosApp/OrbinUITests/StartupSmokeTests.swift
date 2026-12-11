@@ -9,7 +9,7 @@ import XCTest
 ///
 /// XCTest runs these in name order on one installation: the live test needs a fresh install, so
 /// it runs first, and the bundled test accepts either a finished or an unfinished setup.
-/// `SettingsSmokeTests.swift` adds the pre-flip Settings case to this class, after the live test.
+/// `SettingsSmokeTests.swift` adds the Settings case to this class, after the live test.
 final class StartupSmokeTests: XCTestCase {
     private static let bundledDirectoryArgument = "-OrbinUITestBundledDirectory"
     private static let bundledDirectoryEnvironment = "ORBIN_UI_TEST_BUNDLED_DIRECTORY"
@@ -25,7 +25,7 @@ final class StartupSmokeTests: XCTestCase {
         "This test depends on the network; testReaderScreensWithBundledBoardDirectory covers the app offline."
 
     /// Read by `SettingsSmokeTests.swift`, which adds a case to this class so the fresh-install
-    /// test above stays first.
+    /// test above stays first. The method name stays `testSettings…` so it sorts after the live test.
     var app: XCUIApplication!
     private var hasOpenedFeed = false
     private var usesBundledDirectory = false

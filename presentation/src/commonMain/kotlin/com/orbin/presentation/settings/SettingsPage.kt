@@ -99,6 +99,9 @@ sealed interface SettingsRequest {
 }
 
 sealed interface SettingsIntent {
+    /** The screen is on display. Cache sizes are measured again. */
+    data object Appeared : SettingsIntent
+
     data class Toggle(
         val id: String,
     ) : SettingsIntent

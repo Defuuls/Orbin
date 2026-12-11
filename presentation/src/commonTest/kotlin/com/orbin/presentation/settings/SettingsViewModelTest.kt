@@ -211,17 +211,18 @@ class SettingsViewModelTest {
     @Test
     fun themeNameIsStoredUntilSave() =
         runOnMain {
-            val harness = harness()
-            harness.model.onIntent(SettingsIntent.ThemeName("Night"))
-            advanceUntilIdle()
-            assertEquals("Night", harness.page().themeName)
-            harness.model.onIntent(SettingsIntent.Activate("saveTheme"))
-            advanceUntilIdle()
-            assertTrue(
-                harness.settings.state.value.savedThemes
-                    .single()
-                    .contains("Night"),
-            )
+            listOf(false, true).forEach { redesign ->
+                val harness = harness(redesign = redesign)
+                harness.model.onIntent(SettingsIntent.ThemeName("Night"))
+                advanceUntilIdle()
+                assertEquals("Night", harness.page().themeName)
+                harness.model.onIntent(SettingsIntent.Activate("saveTheme"))
+                advanceUntilIdle()
+                val saved =
+                    harness.settings.state.value.savedThemes
+                        .single()
+                assertTrue(saved.contains("Night"), "redesign=$redesign")
+            }
         }
 
     @Test
@@ -392,9 +393,23 @@ class SettingsViewModelTest {
         }
 
     @Test
-    fun theFlagStaysOff() {
-        assertFalse(ScreenFlags.SETTINGS)
-    }
+    fun appearedRemeasuresTheCaches() =
+        runOnMain {
+            listOf(false, true).forEach { redesign ->
+                val harness = harness(redesign = redesign)
+                advanceUntilIdle()
+                val measured = harness.services.calls.count { it == "imageCacheBytes" }
+                assertTrue(measured >= 1, "redesign=$redesign")
+                harness.services.imageBytes = 2 * 1024
+                harness.services.videoBytes = 5 * 1024 * 1024
+                harness.model.onIntent(SettingsIntent.Appeared)
+                advanceUntilIdle()
+                val again = harness.services.calls.count { it == "imageCacheBytes" }
+                assertTrue(again > measured, "redesign=$redesign")
+                assertEquals("2 KB", harness.page().snapshot.imageCacheLabel)
+                assertEquals("5 MB", harness.page().snapshot.videoCacheLabel)
+            }
+        }
 
     @Test
     fun oneAddWaitsWhileAnotherIsRunning() =

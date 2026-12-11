@@ -94,6 +94,7 @@ class SettingsViewModel(
             is SettingsIntent.ThemeName -> chrome.update { it.copy(themeName = intent.text) }
             is SettingsIntent.ImportDraft -> chrome.update { it.copy(importText = intent.text) }
             SettingsIntent.Retry -> retry()
+            SettingsIntent.Appeared -> launch { refreshCaches() }
             SettingsIntent.OpenPostFilters -> openPostFilters()
             SettingsIntent.ClosePostFilters -> closePostFilters()
             is SettingsIntent.PostFilter -> editFilter(intent.intent)

@@ -1,12 +1,14 @@
 package com.orbin.app.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.orbin.app.BuildConfig
 import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.settings.SettingPlatform
+import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.SettingsStores
 import com.orbin.presentation.settings.SettingsViewModel
 import com.orbin.presentation.state.ScreenState
@@ -47,6 +49,7 @@ fun SettingsRoute(
     onInAppBrowser: (String) -> Unit = onExternal,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
+    LaunchedEffect(model) { model.onIntent(SettingsIntent.Appeared) }
     val request = (state as? ScreenState.Content)?.data?.request
     SettingsRequests(request, model::onIntent, onHistory, onExternal, onInAppBrowser)
     OrbinTheme {

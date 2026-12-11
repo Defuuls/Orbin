@@ -1,8 +1,8 @@
 import UIKit
 import XCTest
 
-/// Mirrors `SettingsRedesignLaunch.ARGUMENT` in app-ios. Debug and test builds honour it; a
-/// release build ignores it. A value keeps UIKit's "-key value" pairs aligned.
+/// Mirrors `SettingsRedesignLaunch.ARGUMENT` in app-ios. Debug and test builds honour it when
+/// the flag is off; a release build ignores it. A value keeps UIKit's "-key value" pairs aligned.
 private let settingsRedesignArgument = "-OrbinSettingsRedesign"
 
 /// `settings-screen` and `settings-row-` plus the catalog id, from the settings screen.
@@ -22,11 +22,14 @@ private let absentRowIds = [
     "settings-row-history",
 ]
 private let endOfListId = "settings-row-version"
+private let helpRowId = "settings-link-help"
+private let helpBrowserId = "settings-help-browser"
 
 extension StartupSmokeTests {
-    /// Opens the redesigned Settings before `ScreenFlags.SETTINGS` flips, on whichever simulator
-    /// CI launched (iPhone in the startup step, iPad in the existing iPad step). The screen must
-    /// draw, the iCloud rows must be there, and Updates, the cache rows and History must not.
+    /// Opens the redesigned Settings on whichever simulator CI launched (iPhone in the startup
+    /// step, iPad in the existing iPad step). The screen must draw, the iCloud rows must be
+    /// there, Updates, the cache rows and History must not, and Help must open in the app.
+    /// The launch argument still opens that screen on a test build if the flag is turned off.
     @objc func testSettingsRedesignOpensBeforeTheFlagFlips() {
         launchWithBundledDirectory(
             textSize: .large,
@@ -73,6 +76,21 @@ extension StartupSmokeTests {
         XCTAssertTrue(missing.isEmpty, "iCloud rows were not on the redesigned Settings screen: \(missing.sorted())")
         XCTAssertTrue(reachedEnd, "Settings did not scroll to the version row, so the absent-row check is incomplete")
         XCTAssertTrue(forbidden.isEmpty, "Android-only Settings rows were shown: \(Array(Set(forbidden)).sorted())")
+        openHelpInTheApp()
+    }
+
+    /// Help is in About, after the version row, so the list may need another short drag. The
+    /// browser's identifier is set when the page is presented, before the wiki loads.
+    private func openHelpInTheApp() {
+        var help = identified(helpRowId)
+        for _ in 0..<8 {
+            if help.exists && help.isHittable { break }
+            scrollSettingsList()
+            help = identified(helpRowId)
+        }
+        XCTAssertTrue(help.isHittable, "Help was not on the redesigned Settings screen")
+        help.tap()
+        waitUntilExists([identified(helpBrowserId)], description: "Help opens in the app")
     }
 
     private func identified(_ identifier: String) -> XCUIElement {
