@@ -15,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Bottom nav at 2x on a 360 dp screen. Settings stays on one line. */
+/** Bottom nav at 2x on a 360 dp screen. Settings stays on one line. A long label ellipsizes. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w360dp-h240dp-mdpi")
@@ -32,6 +32,25 @@ class BottomNavScreenshotTest {
         }
         composeRule.onNodeWithTag(ChromeTags.BOTTOM_NAV).captureRoboImage(
             "src/androidHostTest/screenshots/bottom_nav_2x_360.png",
+        )
+    }
+
+    @Test
+    fun darkLarge360LongLabel() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark, textScale = 2f) {
+                OrbinBottomNav(
+                    selected = RootTab.Settings,
+                    onSelect = {},
+                    insets = WindowInsets(0.dp),
+                    labelOf = { tab ->
+                        if (tab == RootTab.Settings) "Settings and preferences" else tab.name
+                    },
+                )
+            }
+        }
+        composeRule.onNodeWithTag(ChromeTags.BOTTOM_NAV).captureRoboImage(
+            "src/androidHostTest/screenshots/bottom_nav_2x_long_label.png",
         )
     }
 }

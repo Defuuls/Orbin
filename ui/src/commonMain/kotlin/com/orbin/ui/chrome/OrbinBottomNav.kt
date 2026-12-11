@@ -2,6 +2,7 @@ package com.orbin.ui.chrome
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.nav.RootTab
@@ -44,8 +46,10 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * 56 dp of content on color.ground, then the bottom inset. A hairline sits on the top edge.
  * Inside the 56, each item centres a 28 dp pill, a 2 dp gap and a 14 dp label. The active pill
- * is color.raised, the active icon is violetText and the active label is color.text. The whole
- * cell is the tap target. Inactive items are muted.
+ * is color.raised with a 1 dp accent.mark border, so the selection stays visible on the light
+ * ground. The active icon is violetText and the active label is color.text. Unselected items are
+ * muted and have no border. The whole cell is the tap target. Each label is one centred line,
+ * clipped to the item with an ellipsis.
  */
 @Composable
 fun OrbinBottomNav(
@@ -53,6 +57,21 @@ fun OrbinBottomNav(
     onSelect: (RootTab) -> Unit,
     modifier: Modifier = Modifier,
     insets: WindowInsets = WindowInsets.navigationBars,
+) {
+    OrbinBottomNav(selected, onSelect, modifier, insets) { it.label() }
+}
+
+/**
+ * [labelOf] is each tab's caption. The public entry reads the string resources. A test can pass a
+ * long translation here without changing those resources.
+ */
+@Composable
+internal fun OrbinBottomNav(
+    selected: RootTab,
+    onSelect: (RootTab) -> Unit,
+    modifier: Modifier = Modifier,
+    insets: WindowInsets = WindowInsets.navigationBars,
+    labelOf: @Composable (RootTab) -> String,
 ) {
     val scheme = LocalScheme.current
     Column(modifier.fillMaxWidth().background(scheme.ground).testTag(ChromeTags.BOTTOM_NAV)) {
@@ -68,7 +87,7 @@ fun OrbinBottomNav(
                 RootTab.entries.forEach { tab ->
                     NavItem(
                         tab = tab,
-                        label = tab.label(),
+                        label = labelOf(tab),
                         selected = tab == selected,
                         onClick = { onSelect(tab) },
                         modifier = Modifier.weight(1f),
@@ -98,6 +117,7 @@ private fun NavItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        val pill = RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp)
         Box(
             Modifier.size(width = OrbinMetrics.NAV_PILL_WIDTH.dp, height = OrbinMetrics.NAV_PILL_HEIGHT.dp),
             contentAlignment = Alignment.Center,
@@ -107,8 +127,9 @@ private fun NavItem(
                     Modifier
                         .testTag(ChromeTags.NAV_PILL)
                         .matchParentSize()
-                        .clip(RoundedCornerShape(OrbinMetrics.CONTROL_RADIUS.dp))
-                        .background(scheme.raised),
+                        .clip(pill)
+                        .background(scheme.raised)
+                        .border(1.dp, scheme.accent.mark, pill),
                 )
             }
             Image(
@@ -124,14 +145,15 @@ private fun NavItem(
             modifier =
                 Modifier
                     .testTag(ChromeTags.navLabel(tab.name))
+                    .fillMaxWidth()
                     .padding(bottom = OrbinMetrics.NAV_LABEL_GAP.dp),
             style =
                 roles.caption.copy(
                     fontWeight = FontWeight(OrbinMetrics.label.weight),
                     color = if (selected) scheme.text else scheme.muted,
+                    textAlign = TextAlign.Center,
                 ),
             maxLines = 1,
-            softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
     }
