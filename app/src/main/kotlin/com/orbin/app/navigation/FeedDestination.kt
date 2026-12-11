@@ -2,6 +2,10 @@ package com.orbin.app.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.orbin.core.model.BoardId
@@ -14,6 +18,8 @@ import com.orbin.presentation.feed.FeedMediaKind
 import com.orbin.presentation.feed.FeedReader
 import com.orbin.presentation.feed.FeedTarget
 import com.orbin.presentation.feed.FeedViewModel
+import com.orbin.presentation.flags.ScreenFlags
+import com.orbin.presentation.state.ScreenState
 import com.orbin.provider.api.ProviderRegistry
 import com.orbin.ui.feed.FeedScreen
 import com.orbin.ui.theme.OrbinTheme
@@ -28,6 +34,7 @@ internal fun FeedDestination(
     onPlay: (provider: String, board: String, thread: Long, attachment: MediaAttachment) -> Unit,
     onChooseBoards: () -> Unit,
 ) {
+    var immersiveOpen by remember { mutableStateOf(false) }
     val model =
         viewModel(key = target.key()) {
             FeedViewModel(
@@ -57,13 +64,26 @@ internal fun FeedDestination(
                         )
                     }
                 FeedEffect.ChooseBoards -> onChooseBoards()
-                FeedEffect.Immersive -> Unit
+                FeedEffect.Immersive -> if (ScreenFlags.IMMERSIVE) immersiveOpen = true
             }
         }
     }
     val state = model.state.collectAsStateWithLifecycle()
     OrbinTheme {
-        FeedScreen(state = state.value, onIntent = model::onIntent)
+        val shown = (state.value as? ScreenState.Content)?.data
+        if (ScreenFlags.IMMERSIVE && immersiveOpen && shown != null) {
+            ImmersiveDestination(
+                posts = shown.posts,
+                startId = shown.focusId,
+                reader = reader,
+                onClose = { immersiveOpen = false },
+                onOpenThread = onOpenThread,
+                onPlay = onPlay,
+                onFeed = model::onIntent,
+            )
+        } else {
+            FeedScreen(state = state.value, onIntent = model::onIntent)
+        }
     }
 }
 
@@ -82,7 +102,7 @@ private fun FeedTarget.key(): String =
         is FeedTarget.Board -> "${providerId.value}/${boardId.value}"
     }
 
-private fun FeedMedia.toAttachment(): MediaAttachment =
+internal fun FeedMedia.toAttachment(): MediaAttachment =
     MediaAttachment(
         id = id,
         originalFileName = fileName,

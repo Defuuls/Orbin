@@ -86,9 +86,18 @@ data class FeedPost(
     val saved: Boolean,
     val watched: Boolean,
     val unread: Int,
+    /** Every non-audio file, in attachment order. Empty when the catalog row only filled [media]. */
+    val files: ImmutableList<FeedMedia> = persistentListOf(),
+    /** Opening-post text. A text-only immersive page draws this. */
+    val body: String = "",
+    /** Short reply previews from the catalog. The full thread opens on its own screen. */
+    val previews: ImmutableList<String> = persistentListOf(),
 ) {
     val id: String = "${key.provider.value}/${key.board.value}/${key.thread.value}"
 }
+
+/** Files the immersive pager can swipe. A row that only set [FeedPost.media] still has that one file. */
+fun FeedPost.immersiveFiles(): List<FeedMedia> = if (files.isNotEmpty()) files else listOfNotNull(media)
 
 /** Heading is an id the screen maps to a resource, except a board code which is data. */
 sealed interface FeedHeading {
@@ -202,7 +211,11 @@ sealed interface FeedIntent {
 
     data object DismissLayout : FeedIntent
 
-    /** Asks for the immersive pager. That screen is a later change, so the feed only records it. */
+    /**
+     * Asks for the immersive pager. The feed does not change layout: [CatalogMode] has no
+     * immersive value, and [com.orbin.presentation.flags.ScreenFlags.IMMERSIVE] stays off,
+     * so the host keeps the current feed until that flag is turned on.
+     */
     data object OpenImmersive : FeedIntent
 }
 

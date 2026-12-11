@@ -395,25 +395,30 @@ stops the old reader embedding it in hosted mode.
    - [ ] Non-video parts follow that spec and the immersive section
    - [ ] Characterization tests, a ViewModel with a test per intent, screenshots, and both hosts
    - [ ] `ScreenFlags.MEDIA_VIEWER` stays off until the flag-flip step
-4. **Immersive card scroll** (built on the Feed ViewModel and the media viewer's player) — unbuilt.
-   Every row is open.
-   - [ ] One post per screen, media edge to edge, with the title, board, reply count and actions in
+4. **Immersive card scroll** (built on the Feed ViewModel and the media viewer's player).
+   The screen and its ViewModel are in. The flag stays off. In-place video decode waits for the
+   gated clean-room player. Device budgets are still unmeasured.
+   - [x] One post per screen, media edge to edge, with the title, board, reply count and actions in
      an overlay along the bottom that fades on tap
-   - [ ] Swipe up and down between threads. Swipe left and right between that thread's files, with a
+   - [x] Swipe up and down between threads. Swipe left and right between that thread's files, with a
      segmented progress bar
    - [ ] Video plays muted on arrival when the autoplay setting allows, loops, and pauses off screen.
-     Tap to pause, hold for 2x, tap the speaker to unmute. Images fit, with pinch to zoom. Stories
-     advance on their own only for images and GIFs, and only when the reader turns that on
-   - [ ] The same actions as the other layouts: open the thread, watch, save, share, hide, save the file
-   - [ ] A poster's spoiler stays covered and never autoplays. Strict DNS, the child-abuse filter, and
-     the reader's filters still decide what appears. A text-only thread is a full-screen text card
-   - [ ] Only the current item and one item each side are loaded or decoded. Data saver and metered
+     The ViewModel already decides mute, loop, pause, and 2×. A decoder is not started here: video
+     is a still and a play badge until the clean-room player is gated. Tap the badge to open the
+     existing player. Images fit, with pinch to zoom. Stories advance on their own only for images
+     and GIFs, and only when the reader turns that on
+   - [x] The same actions as the other layouts: open the thread, watch, save, share, hide, save the file
+   - [x] A poster's spoiler stays covered and never autoplays. Strict DNS, the child-abuse filter, and
+     the reader's filters still decide what appears, because the pager shows posts the feed already
+     kept. A text-only thread is a full-screen text card
+   - [x] Only the current item and one item each side are loaded or decoded. Data saver and metered
      networks load only the current item
-   - [ ] On iPad and foldables the column stays phone-shaped and centred, with replies in a side panel
+   - [x] On iPad and foldables the column stays phone-shaped and centred, with replies in a side panel
      in the expanded layout
-   - [ ] Next, previous, and pause are also buttons. VoiceOver and TalkBack read the overlay. Reduce
-     Motion turns off auto-advance and transitions
-   - [ ] `ScreenFlags.IMMERSIVE` stays off until the flag-flip step
+   - [x] Next, previous, and pause are also buttons. VoiceOver and TalkBack read the overlay through
+     custom actions. Reduce Motion turns off auto-advance, and pager snaps use a linear
+     `motion.standard` tween instead of a spring
+   - [x] `ScreenFlags.IMMERSIVE` stays off until the flag-flip step
    - [ ] Exit: the two budgets Phase 0 never captured, measured by CH-17 on an iPhone with
      ProMotion, an iPad and a Pixel 10 Pro XL, and written down here: the next video playing within
      300 ms of a swipe on Wi-Fi, and memory flat across 100 swipes

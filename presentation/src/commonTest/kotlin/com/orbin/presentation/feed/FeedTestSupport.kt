@@ -5,6 +5,7 @@ package com.orbin.presentation.feed
 import com.orbin.core.model.Board
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.Bookmark
+import com.orbin.core.model.CardAutoplayMode
 import com.orbin.core.model.CatalogRequest
 import com.orbin.core.model.CatalogThread
 import com.orbin.core.model.FeedThreadLimit
@@ -43,6 +44,7 @@ internal class FakeFeedReader : FeedReader {
     val layouts = MutableStateFlow(FeedLayout.Compact)
     val overrides = MutableStateFlow<Map<String, FeedLayout>>(emptyMap())
     val patterns = MutableStateFlow<List<String>>(emptyList())
+    val autoplay = MutableStateFlow(CardAutoplayMode.NEVER)
     val watched = mutableListOf<Pair<ThreadKey, Boolean>>()
     val saves = mutableListOf<Boolean>()
 
@@ -75,6 +77,7 @@ internal class FakeFeedReader : FeedReader {
     override val catalogLayout: Flow<FeedLayout> = layouts
     override val layoutOverrides: Flow<Map<String, FeedLayout>> = overrides
     override val hidePatterns: Flow<List<String>> = patterns
+    override val cardAutoplay: Flow<CardAutoplayMode> = autoplay
 
     override suspend fun setSurfaceLayout(
         surface: String,
