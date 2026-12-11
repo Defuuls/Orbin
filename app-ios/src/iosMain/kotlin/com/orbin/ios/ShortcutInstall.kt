@@ -17,6 +17,8 @@ enum class IosShortcut {
     Refresh,
     Search,
     Escape,
+    Up,
+    Down,
 }
 
 /** Titles the Command overlay shows. Filled from the screen's string resources. */
@@ -26,6 +28,8 @@ data class IosShortcutTitles(
     val refresh: String,
     val search: String,
     val back: String,
+    val up: String,
+    val down: String,
 )
 
 /**
@@ -43,6 +47,8 @@ class IosShortcutCommands(
             refresh = titles.refresh,
             search = titles.search,
             back = titles.back,
+            up = titles.up,
+            down = titles.down,
         )
     }
 
@@ -81,4 +87,6 @@ private fun IosShortcut.toShortcut(): Shortcut =
         IosShortcut.Refresh -> Shortcut.Refresh
         IosShortcut.Search -> Shortcut.FocusSearch
         IosShortcut.Escape -> Shortcut.Escape
+        IosShortcut.Up -> Shortcut.Up
+        IosShortcut.Down -> Shortcut.Down
     }

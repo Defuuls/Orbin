@@ -7,6 +7,7 @@ All notable changes to Orbin are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- Thread: the redesigned thread screen, still off, can save a thread page, auto-collapse reply branches per board, collapse every branch except the one you are reading, preview quotes and show backlinks, filter to the original poster or to new replies, move with the volume keys on Android, and place the jump button at the bottom start or end. A deleted thread offers 4plebs only after that setting is turned on. File filters stay above the thumbnails. iOS pauses live refresh when the app leaves the foreground. Opening a filtered file, returning to a viewer page, opening on a post, and the thread tab strip are wired for the flip.
 - Thread: the redesigned thread screen can show a Files grid, play one https video inline on Android with the existing player, and refresh on the saved live-refresh interval. The screen stays off, so the current thread is unchanged.
 - iOS: Settings > Labs > Try the New Navigation opens Orbin in an early version of the new tab bar (Home, Boards, Library, Settings) from the next launch, with the current screens inside it. It is off by default. If that launch never draws, Orbin turns it off, opens the current navigation, and says so in Settings.
 - Deleted threads: the new thread screen can offer an archived copy from 4plebs after the live thread is gone. The lookup runs when the reader asks, under the thread's own not-found sentence. A copy, once found, is shown as a read-only page. The archive stays off, so nothing is offered or contacted until an archive is turned on.
@@ -35,6 +36,8 @@ All notable changes to Orbin are documented here. The format is based on
 
 ### Changed
 - Boards: Android and iOS open the redesigned board directory. Favorites and followed boards are listed first, then each site. Search finds a board by its code or title. Favorite and Follow are on each row. Opening a board still opens the current board on Android, and that board's posts on iOS. The previous directory stays in the app and is not shown.
+- Library: Android and iOS open the redesigned Library. The tabs are Watched, Saved, History, and Downloads. Watched and Saved come from bookmarks. History comes from threads you open. Downloads lists transfers and saved files, and a poster's spoiler stays covered. On Android, Saved, History, Watched, and Downloads open that screen on the matching tab. On iOS this replaces the Watched, Saved, and History picker. The previous Library stays in the app and is not shown.
+- First run: a new install on Android and iOS opens the redesigned setup. Choose the boards to follow. Theme and privacy are offered once and do not block reading. A reader who already follows a board stays on the current reader.
 - Appearance: Orbin now uses the Violet theme throughout. Any accent, custom color, or dynamic color you previously chose stays saved on your device, so returning to an older version restores it. Exported and shared theme files no longer include accent settings. Older versions of Orbin won't import those files instead of misreading them.
 - Sharing: copied text is labeled "Orbin" and marked sensitive, so the system does not preview it. On iOS it stays on this device only and is cleared after 60 seconds. On iPad, the share sheet is an anchored popover.
 - Sharing: only http and https links are shared, and surrounding whitespace is removed first.
@@ -47,6 +50,7 @@ All notable changes to Orbin are documented here. The format is based on
 - Privacy policy: says exactly what Clear local activity deletes, and describes the screen privacy shield on both platforms.
 - Content: Orbin now shows media as each site serves it. The violent-media and NSFW media covers and their settings are removed on Android and iOS; only a poster's own spoiler covers a file. Offline copies saved with an app cover show the poster's original choice.
 - Content: the permanent filter now covers only child sexual abuse material. The gore, shock, violence, self-harm and harsh word lists are removed; the child-abuse terms stay and cannot be turned off.
+- iOS: choices saved by the previous reader (`orbin.native.*`) and hidden threads (`hidden_threads.txt`) are copied into the shared settings store on launch. A choice already stored there is kept. The old copies stay so the current reader is unchanged, and clearing local activity clears the copied hidden threads too.
 
 ## [242-Aurichalcite] - 2026-12-07
 

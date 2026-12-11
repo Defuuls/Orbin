@@ -289,6 +289,7 @@ private fun threadToggles(): List<ToggleSpec> =
             SettingsCopy.VOLUME_KEYS,
             SettingPlatform.ANDROID,
         ) { copy(volumeKeyNavigation = it) },
+        threadFlag("deletedThreadArchive", SettingsCopy.DELETED_ARCHIVE) { copy(deletedThreadArchive = it) },
     )
 
 private fun threadFlag(
@@ -314,5 +315,6 @@ private fun ThreadReadingSettings.readFlag(id: String): Boolean =
         "markOpReplies" -> markOpReplies
         "colorfulIndents" -> colorfulIndents
         "quotePreviews" -> quotePreviews
-        else -> volumeKeyNavigation
+        "volumeKeyNavigation" -> volumeKeyNavigation
+        else -> deletedThreadArchive
     }

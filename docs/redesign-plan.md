@@ -162,17 +162,17 @@ rail from the design spec (one colour at every level), not the old depth colours
 - [x] New-count pill
 - [x] Inline video players. The posts list elects one https video. Android plays it with the existing player and hands the playhead to the viewer. iOS keeps the thumbnail until the same player can be embedded
 - [x] Files layout. Posts and Files switch from the overflow menu. Files is a grid in viewer order, with kind filters. A covered file does not request its image
-- [ ] Save page
-- [ ] Auto-collapse per board
-- [ ] Anchored branch collapse beyond unfolding a quote's parents
-- [ ] Quote previews and backlinks
-- [ ] OP-only and new-only filters
-- [ ] Volume-key navigation
-- [x] Live refresh interval. Automatic backs off while nothing new arrives. Off, a saved copy, and a closed or archived thread do not poll. A missing thread stops the loop. Android polls only while resumed
-- [ ] Jump-button position setting (the button sits at the bottom end until Settings owns that choice)
-- [ ] Deleted-thread archive. After a thread is gone, the reader can ask for an archived copy. The screen shows that copy, or a fixed sentence for the failure.
+- [x] Save page. Files offers it when the host can write the page. Android copies the zip into Downloads. iOS writes Orbin's folder and offers the share sheet
+- [x] Auto-collapse per board. A thread on that board opens with each reply branch collapsed. The opening post stays open. Turning it off and on applies it again
+- [x] Anchored branch collapse beyond unfolding a quote's parents. Collapse other replies keeps the path to the selected post open and folds every other branch
+- [x] Quote previews and backlinks. A quote or backlink opens that post over the list when quote previews are on, and jumps when they are off. Backlinks are the posts that quote this one
+- [x] OP-only and new-only filters. The opening post stays. OP only keeps the original poster's replies. New only keeps replies that arrived since the last visit
+- [x] Volume-key navigation. On Android, volume down moves to the next post and volume up to the previous while that setting is on and the activity is resumed. Past either end the keys change the volume. iOS has no volume-key control
+- [x] Live refresh interval. Automatic backs off while nothing new arrives. Off, a saved copy, and a closed or archived thread do not poll. A missing thread stops the loop. Android polls only while resumed. iOS pauses when the scene resigns active
+- [x] Jump-button position setting. Settings > Reading > Jump button chooses the bottom end or the bottom start. The button sits at the bottom end until that choice is changed
+- [x] Deleted-thread archive. After a thread is gone, and only when Settings > Reading > Ask 4plebs for a deleted thread is on, the reader can ask for an archived copy. The screen shows that copy, or a fixed sentence for the failure. Off, nothing is offered and nothing is contacted
 
-Turning `ScreenFlags.THREAD` on still needs `onOpenMediaFiltered`, `mediaScrollIndex`, `initialPostId`, and `threadTabsBar`, and an iOS inline player from the clean-room integration (Android already uses the existing player). The flag stays off until those exist.
+Turning `ScreenFlags.THREAD` on still needs an iOS inline player from the clean-room integration (Android already uses the existing player). `onOpenMediaFiltered`, `mediaScrollIndex`, `initialPostId`, and `threadTabsBar` are wired on the Android hosts. iOS takes the post and media index on the thread controller and filters the viewer files. The flag stays off until the iOS player exists.
 
 ### Media viewer
 
@@ -198,9 +198,11 @@ follow that spec and the immersive section above. The chrome for the first build
   oldest, mark read, remove, clear after confirmation, permanent filter).
 - [x] Downloads and the saved media library with covers. A poster's spoiler stays covered and does
   not request the image until the tap. Saved files follow the saved-files setting.
-- [x] Shared screen behind `ScreenFlags.LIBRARY`, default off, on Android and iOS. The flag is not
-  flipped in this PR.
-- [ ] Turn the flag on and release.
+- [x] Shared screen behind `ScreenFlags.LIBRARY`, which is on, on Android and iOS. The Library
+  tab shows this screen. On Android, Saved, History, Watched, and Downloads open it on the
+  matching tab. On iOS the Library tab shows it inside the existing reader. The previous Library
+  stays in the app and is not shown.
+- [ ] Released after a device check
 
 ### Search and downloads settings
 - [x] Board search and web search, with scope and source filters; saved searches; search history.
@@ -246,13 +248,15 @@ follow that spec and the immersive section above. The chrome for the first build
   website favicon already use the hexagon ring.
 
 ### First run
-- [x] A fresh install opens on an empty Home that offers Choose Boards.
+- [x] A fresh install opens the redesigned first run. Home offers Choose boards. Following a board
+  and Start finishes setup.
 - [x] Following a board fills Home, and that follow survives a cold start.
 - [x] Starring a board is not a follow and does not finish setup. The current iOS reader still
   fills Home from a star; the new screen writes a follow, which both readers already load.
 - [x] Theme and privacy are offered once, on a card over the empty Home. Not now dismisses that card and does not finish setup.
-- [x] The iOS first run removed by #999 is this screen, wired into both hosts. The per-destination
-  flag stays off, so the current reader remains until the flag is flipped.
+- [x] The iOS first run removed by #999 is this screen, wired into both hosts. `ScreenFlags.ONBOARDING`
+  is on, so a new install with nothing followed opens this screen. A reader who already follows a
+  board stays on the current reader.
 
 ## Behaviour that must carry over
 
@@ -340,8 +344,8 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
   [video playback specification](media/video-playback-spec.md).
 - `:platform` interfaces and both implementations, as A4 describes: `ShareSheet` and `Clipboard`
   now, which the old screens and the redesigned thread on both platforms already use.
-  `SaveToLibrary` lands with the media viewer in Phase 2. Phase 4 does not delete the native
-  islands until the module exists.
+  `SaveToLibrary` is in `:platform` and is what the media viewer and immersive save-file actions call.
+  Phase 4 does not delete the old native islands until video has its shared replacement too.
 - App shells:
   - Android: the redesigned screens read one `AppServices` (the `SharedGraph` and the few
     Android-only services), provided once by `MainActivity`. They hold no Hilt lookups, and
@@ -413,7 +417,8 @@ stops the old reader embedding it in hosted mode.
      is a still and a play badge until the clean-room player is gated. Tap the badge to open the
      existing player. Images fit, with pinch to zoom. Stories advance on their own only for images
      and GIFs, and only when the reader turns that on
-   - [x] The same actions as the other layouts: open the thread, watch, save, share, hide, save the file
+   - [x] The same actions as the other layouts: open the thread, watch, save, share, hide, save the file.
+     Save file calls `:platform` `SaveToLibrary` (private Downloads by default, a prompt before Photos)
    - [x] A poster's spoiler stays covered and never autoplays. Strict DNS, the child-abuse filter, and
      the reader's filters still decide what appears, because the pager shows posts the feed already
      kept. A text-only thread is a full-screen text card
@@ -443,8 +448,10 @@ stops the old reader embedding it in hosted mode.
    - [x] Roborazzi in dark, AMOLED, and light, including the largest font scale; interaction tests
    - [x] Android and iOS hosts wired, flag left off
    - [ ] Flag flipped and released
-7. **Library** (watched, saved, history, downloads) — screen, ViewModel, characterization,
-   screenshots and both hosts are in; `ScreenFlags.LIBRARY` stays off until the flag-flip step.
+7. **Library** (watched, saved, history, downloads) — shared screen behind `ScreenFlags.LIBRARY`,
+   which is on. The screen, ViewModel, characterization, screenshots and both hosts are in.
+   Those hosts show this screen. The previous Library stays the fallback until Phase 4
+   - [ ] Released after a device check
 8. **Settings** (the declarative schema), including Your sites
    ([redesign-handoff.md](redesign-handoff.md)). The new screen's copy is in resources.
    `SiteListMessages` stays for the flag-off screens until Phase 4
@@ -463,11 +470,13 @@ stops the old reader embedding it in hosted mode.
    - [x] Settings is a root tab: the 4-tab bottom bar stays, and the root top bar has no Back button. The 48 back icon is for a page inside Settings
 
 9. **Onboarding and first run** (fixes the iOS first run left by #999). The screen, ViewModel and
-   both hosts are in. The per-destination flag stays off, so the current reader remains.
+   both hosts are in. `ScreenFlags.ONBOARDING` is on, so a new install with nothing followed opens
+   this screen. A reader who already follows a board stays on the current reader.
 
 Still open in Phase 2: the media viewer (step 3), the immersive card scroll (step 4), and a new
 iOS shell (shared screens are still hosted inside the SwiftUI reader). The `:platform` module is
-in the build with `ShareSheet` and `Clipboard`; `SaveToLibrary` lands with the media viewer.
+in the build with `ShareSheet`, `Clipboard`, and `SaveToLibrary`. The media viewer and the immersive
+save-file action call it. `ScreenFlags.MEDIA_VIEWER` and `ScreenFlags.IMMERSIVE` stay off.
 
 For every screen: characterization tests ported (T4), a ViewModel with a test per intent (T1),
 screenshots and interaction tests (T2), and budgets re-measured. The flag stays off. Flipping it
@@ -517,8 +526,8 @@ deletion. One PR per screen, on both apps. QA checks that screen's inventory row
 that screen's `ScreenFlags` entry is flipped, and Design gates the screen against the approved
 goldens at every window class, as defined in Phase 3. The old screen stays the fallback until Phase 4.
 
-`ScreenFlags` has ten entries. `SETTINGS` and `BOARDS` are on. The others stay `const false`:
-`FEED`, `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`, `CATALOG`, `SEARCH`, `LIBRARY`, `ONBOARDING`.
+`ScreenFlags` has ten entries. `SETTINGS`, `LIBRARY`, `ONBOARDING`, and `BOARDS` are on. The
+others stay `const false`: `FEED`, `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`, `CATALOG`, `SEARCH`.
 
 A screen's old code can be deleted only after its flag has shipped (Gate A). The Phase 3 exit on
 a real iPad and a foldable (Gate B) is required before deleting boards, the catalog, or the shell.
@@ -546,9 +555,23 @@ those prep PRs. Gate A: a screen's old code is deleted only after its flag has s
 deleting boards, the catalog, or the shell also waits for the Phase 3 exit on a real iPad and a
 foldable.
 
-- [ ] iOS persisted-data migration, the first Phase 4 prep PR: `orbin.native.*` defaults
+- [x] iOS persisted-data migration, the first Phase 4 prep PR: `orbin.native.*` defaults
   (`commentTheme`, `compactMode`, `largeCards`, `textSize`, `feedDisplayMode`, `appIcon`,
-  `hiddenThreads`) and `hidden_threads.txt`
+  `hiddenThreads`) and `hidden_threads.txt`.
+  The copy runs once at iOS launch, before the shared settings store is read. A shared key that
+  already has a value is left alone, and `ios_native_persistence_migrated` is set only after the
+  write reads back, so a later launch does not run again or replace a newer choice.
+  `commentTheme`, `compactMode`, `largeCards`, and `textSize` use the existing
+  `ios_comment_theme`, `ios_compact_posts`, `ios_large_cards`, and `ios_text_size` keys. A known
+  `feedDisplayMode` also fills `catalog_mode` when that key is still absent (`Card` and
+  `Full Card` are Card, `Grid` is Grid, `Detail` is List) and sets compact rows and large cards
+  from that mode. The mode string is kept in `ios_feed_display_mode`, the icon name in
+  `ios_app_icon`, and the hidden-thread ids in `ios_hidden_threads` (newest 500; blank,
+  duplicate, and malformed lines dropped). A non-empty `orbin.native.hiddenThreads` value wins
+  over `hidden_threads.txt`, matching the reader. The UserDefaults keys and the file stay,
+  because the SwiftUI reader still reads them. An unreadable file still copies the other keys,
+  and the marker waits until the file can be read or the defaults string already holds the list.
+  Clearing local activity removes the copied hidden-thread list as well as the reader's own copy.
 - [ ] The new stack stops importing the old one. `SearchRoute` stops importing `feature.search`
   (`RetainedSearchBrowser`). `AndroidSettingsServices` stops importing `feature.settings`
   (`BackupService`, `BackupSummary`). `app-ios` stops depending on `:core:reader`, and

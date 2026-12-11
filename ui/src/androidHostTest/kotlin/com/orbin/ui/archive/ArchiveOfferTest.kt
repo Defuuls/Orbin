@@ -17,6 +17,7 @@ import com.orbin.core.model.SavedThreadSummary
 import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
+import com.orbin.core.model.ThreadReadingSettings
 import com.orbin.domain.repository.BookmarkRepository
 import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.InMemoryThreadMemoryRepository
@@ -68,16 +69,19 @@ class ArchiveOfferTest {
                 "4plebs",
                 ArchiveLookup { _, _ -> OrbinResult.Failure(DataError.NotFound()) },
             )
-        show(archives = access)
+        show(archives = access, askArchive = true)
         composeRule.onNodeWithText("Not found", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Look up the archived copy").assertIsDisplayed()
     }
 
-    private fun show(archives: ArchiveAccess?) {
+    private fun show(
+        archives: ArchiveAccess?,
+        askArchive: Boolean = false,
+    ) {
         val dispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(dispatcher)
         try {
-            val model = model(archives)
+            val model = model(archives, askArchive)
             composeRule.setContent {
                 OrbinTheme {
                     ThreadWithArchive(model, onClose = {})
@@ -90,7 +94,10 @@ class ArchiveOfferTest {
     }
 }
 
-private fun model(archives: ArchiveAccess?): ThreadViewModel {
+private fun model(
+    archives: ArchiveAccess?,
+    askArchive: Boolean,
+): ThreadViewModel {
     val key = ThreadKey(ProviderId("p"), BoardId("g"), ThreadId(1))
     return ThreadViewModel(
         sites =
@@ -123,7 +130,12 @@ private fun model(archives: ArchiveAccess?): ThreadViewModel {
                 memory = InMemoryThreadMemoryRepository(),
                 history = QuietHistory(),
                 savedThreads = QuietSaved(),
-                settings = flowOf(AppSettings.Default),
+                settings =
+                    flowOf(
+                        AppSettings(
+                            threadReading = ThreadReadingSettings(deletedThreadArchive = askArchive),
+                        ),
+                    ),
             ),
         archives = archives,
     )

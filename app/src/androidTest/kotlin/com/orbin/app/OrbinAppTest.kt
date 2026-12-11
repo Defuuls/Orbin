@@ -7,8 +7,10 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import com.orbin.app.redesign.AppServices
@@ -95,31 +97,37 @@ class OrbinAppTest {
 
     @Test
     fun theAppLaunchesAndShowsFirstRunSetup() {
-        awaitText("Get started")
-        composeTestRule.onNodeWithText("Orbin").assertExists()
+        awaitText("Your Home is empty")
+        composeTestRule.onNodeWithText("Choose boards").assertExists()
+        composeTestRule.onNodeWithText("Make it yours").assertExists()
     }
 
-    /** First run starts on the full-screen setup splash and expands into appearance, privacy, and boards. */
+    /**
+     * The redesigned first run offers theme and privacy once, then the board picker. Start stays
+     * off until a follow is saved. The old drawer is not a way around that.
+     */
     @Test
     fun firstRunFlowsThroughMultiStepSetup() {
-        awaitText("Get started")
+        awaitText("Your Home is empty")
         composeTestRule.onNodeWithContentDescription("Menu").assertDoesNotExist()
 
-        composeTestRule.onNodeWithText("Get started").performClick()
-        awaitText("Choose your theme")
-        composeTestRule.onNodeWithText("Continue").performClick()
+        composeTestRule.onNodeWithText("Theme").performClick()
+        awaitText("AMOLED")
+        composeTestRule.onNodeWithTag("orbin-sheet-close").performClick()
 
-        awaitText("Privacy")
-        composeTestRule.onNodeWithText("Continue").performClick()
+        composeTestRule.onNodeWithText("Privacy").performClick()
+        awaitText("Save browsing history")
+        composeTestRule.onNodeWithTag("orbin-sheet-close").performClick()
 
-        awaitText("Welcome to Orbin")
-        composeTestRule.onNodeWithText("Start browsing").assertExists().assertIsNotEnabled()
+        composeTestRule.onNodeWithText("Choose boards").performScrollTo().performClick()
+        awaitText("Start")
+        composeTestRule.onNodeWithText("Start").assertExists().assertIsNotEnabled()
         composeTestRule.onNodeWithContentDescription("Menu").assertDoesNotExist()
     }
 
     @Test
     fun aHomeShortcutCannotSkipMandatoryBoardSetup() {
-        awaitText("Get started")
+        awaitText("Your Home is empty")
         val activity = composeTestRule.activity
         val launchIntent = Intent(activity.intent)
 
@@ -136,7 +144,7 @@ class OrbinAppTest {
             }
             composeTestRule.waitForIdle()
 
-            composeTestRule.onNodeWithText("Get started").assertExists()
+            composeTestRule.onNodeWithText("Your Home is empty").assertExists()
             composeTestRule.onNodeWithContentDescription("Menu").assertDoesNotExist()
         } finally {
             // MainActivity keeps incoming intents for recreation. ActivityScenario identifies

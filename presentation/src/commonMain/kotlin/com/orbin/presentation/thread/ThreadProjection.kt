@@ -1,10 +1,12 @@
 package com.orbin.presentation.thread
 
+import com.orbin.core.model.JumpButtonEdge
 import com.orbin.core.model.MediaAttachment
 import com.orbin.core.model.MediaType
 import com.orbin.core.model.Post
 import com.orbin.core.model.PostId
 import com.orbin.core.model.PostNode
+import com.orbin.core.model.PosterInfo
 import com.orbin.core.model.SwipeAction
 import com.orbin.core.model.SwipeTarget
 import com.orbin.core.model.Thread
@@ -55,17 +57,30 @@ internal fun projectThread(hold: ThreadHold): ThreadContent {
     val baseline = hold.visitBaseline
     val parents = parentIds(posts, depths)
     val opPoster = thread.originalPost.poster.posterId
-    val visible = visiblePosts(posts, depths, folded, hidden, hold.search)
+    val visible = visiblePosts(hold, posts, depths, folded, hidden)
     val facts = RowFacts(depths, files, known, seen, folded, baseline, parents, opPoster)
     val rows =
         visible.map { (post, hiddenChildren) ->
             postRow(hold, post, facts, hiddenChildren)
         }
+    val shown =
+        if (hold.replyFilter ==
+            ThreadReplyFilter.All
+        ) {
+            rows
+        } else {
+            rows.map { it.copy(depth = 0, parentId = null) }
+        }
+    val previewId = hold.previewStack.lastOrNull()
+    val preview =
+        previewId?.let { id -> posts.firstOrNull { it.id.value == id } }?.let { post ->
+            postRow(hold, post, facts, hiddenChildren = 0)
+        }
     return ThreadContent(
         title = hold.requestedTitle.ifBlank { thread.subject.orEmpty() }.ifBlank { "/${thread.key.board.value}/" },
         board = thread.key.board.value,
-        posts = rows,
-        newCount = rows.count { it.fresh },
+        posts = shown,
+        newCount = shown.count { it.fresh },
         highlightId = hold.highlight,
         search = hold.search,
         textSelect = hold.textSelect,
@@ -79,6 +94,13 @@ internal fun projectThread(hold: ThreadHold): ThreadContent {
         files = fileTiles(hold),
         fileFilter = hold.fileFilter,
         playback = playbackOf(hold),
+        replyFilter = hold.replyFilter,
+        preview = preview,
+        jumpAtStart = hold.settings.threadReading.jumpButtonEdge == JumpButtonEdge.START,
+        volumeKeys = hold.settings.threadReading.volumeKeyNavigation,
+        autoCollapse = hold.autoCollapse,
+        canSavePage = hold.canSavePage,
+        canAutoCollapse = hold.canAutoCollapse,
     )
 }
 
@@ -134,6 +156,7 @@ private fun postRow(
         plain = post.comment.plainText(),
         media = mediaOf(facts.files[post.id].orEmpty(), hold.revealedMedia),
         actions = actionsFor(if (post.isOriginalPost) SwipeTarget.POST else SwipeTarget.REPLY, hold),
+        backlinks = post.backlinks.map { it.value }.filter { it in known },
     )
 }
 
@@ -166,20 +189,58 @@ internal fun toAction(action: SwipeAction): ThreadAction? =
         else -> null
     }
 
+private fun keepsReply(
+    hold: ThreadHold,
+    opening: Post?,
+    post: Post,
+): Boolean {
+    val fresh =
+        hold.visitBaseline.isNotEmpty() &&
+            !post.isOriginalPost &&
+            post.id.value !in hold.visitBaseline &&
+            post.id.value !in hold.memory.seenPostIds
+    return when (hold.replyFilter) {
+        ThreadReplyFilter.All -> true
+        ThreadReplyFilter.OriginalPoster ->
+            post.isOriginalPost ||
+                opening?.let { samePoster(it.poster, post.poster) } == true
+        ThreadReplyFilter.Fresh -> post.isOriginalPost || fresh
+    }
+}
+
+private fun samePoster(
+    opening: PosterInfo,
+    reply: PosterInfo,
+): Boolean {
+    val opId = opening.posterId
+    val id = reply.posterId
+    val opTrip = opening.tripcode
+    val trip = reply.tripcode
+    return when {
+        !opId.isNullOrBlank() && !id.isNullOrBlank() -> opId == id
+        !opTrip.isNullOrBlank() && !trip.isNullOrBlank() -> opTrip == trip
+        else -> false
+    }
+}
+
 private fun visiblePosts(
+    hold: ThreadHold,
     posts: List<Post>,
     depths: Map<PostId, Int>,
     folded: Set<Long>,
     hidden: Set<Long>,
-    search: String,
 ): List<Pair<Post, Int>> {
-    val query = search.trim()
-    if (query.isNotEmpty()) {
+    val opening = posts.firstOrNull()
+    val query = hold.search.trim()
+    val filtering = query.isNotEmpty() || hold.replyFilter != ThreadReplyFilter.All
+    if (filtering) {
         return posts
             .filter { post ->
                 post.id.value !in hidden &&
+                    keepsReply(hold, opening, post) &&
                     (
-                        post.comment.plainText().contains(query, ignoreCase = true) ||
+                        query.isEmpty() ||
+                            post.comment.plainText().contains(query, ignoreCase = true) ||
                             post.poster.name
                                 .orEmpty()
                                 .contains(query, ignoreCase = true)

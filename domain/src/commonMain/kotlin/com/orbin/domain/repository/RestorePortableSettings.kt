@@ -9,7 +9,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 
 /**
- * Portable data cannot change local privacy, DNS security, the app lock, private storage or setup.
+ * Portable data cannot change local privacy, DNS security, the app lock, private storage, setup,
+ * or whether this install asks a deleted-thread archive. That choice stays on the device.
  *
  * [redesign] skips the accent. The stored accent, custom colour and dynamic colour stay so a
  * rollback of the Violet theme can bring them back. Callers pass the screen flag explicitly.
@@ -20,7 +21,8 @@ suspend fun SettingsRepository.restorePortableSettings(
     preserveLocalPrivacy: Boolean = false,
     redesign: Boolean = false,
 ) {
-    val oldOverrides = settings.first().playbackPreferences.overrides
+    val current = settings.first()
+    val oldOverrides = current.playbackPreferences.overrides
     for (entry in oldOverrides) {
         beforeEach()
         setPlaybackSettings(entry.scope, null)
@@ -54,7 +56,11 @@ suspend fun SettingsRepository.restorePortableSettings(
     beforeEach()
     setSwipeSettings(restored.swipeSettings)
     beforeEach()
-    setThreadReadingSettings(restored.threadReading)
+    setThreadReadingSettings(
+        restored.threadReading.copy(
+            deletedThreadArchive = current.threadReading.deletedThreadArchive,
+        ),
+    )
     if (!preserveLocalPrivacy) {
         beforeEach()
         setDeepMediaScan(restored.deepMediaScan)

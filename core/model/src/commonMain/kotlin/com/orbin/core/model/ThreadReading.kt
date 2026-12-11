@@ -1,6 +1,7 @@
 package com.orbin.core.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /**
  * How often an open, live thread checks for new replies. [AUTO] keeps the adaptive behaviour:
@@ -49,7 +50,8 @@ fun nextLiveRefreshDelayMs(
 /**
  * Android thread and reply reading options: the new-reply highlight, the OP badge on the original
  * poster's replies, coloured indent lines, quote previews, volume-key navigation and the live
- * refresh interval. Saved as one snapshot and included in backups.
+ * refresh interval. Saved as one snapshot and included in backups. The archive choice is stored
+ * beside that snapshot: a backup does not carry it, and restoring one does not change it.
  */
 @Serializable
 data class ThreadReadingSettings(
@@ -65,6 +67,14 @@ data class ThreadReadingSettings(
     val quotePreviews: Boolean = true,
     /** The volume keys step to the previous and next post while a thread is open. */
     val volumeKeyNavigation: Boolean = false,
+    /** Where the jump button sits. [JumpButtonEdge.END] is the bottom end. */
+    val jumpButtonEdge: JumpButtonEdge = JumpButtonEdge.END,
+    /**
+     * When on, a thread the live site no longer has can offer the shipped archive.
+     * Off asks for nothing and contacts nothing. Kept on the device, outside the backup snapshot.
+     */
+    @Transient
+    val deletedThreadArchive: Boolean = false,
     val liveRefresh: LiveRefreshInterval = LiveRefreshInterval.AUTO,
 ) {
     companion object {
@@ -95,4 +105,13 @@ private const val TEN_SECONDS = 10
 private const val FIFTEEN_SECONDS = 15
 private const val THIRTY_SECONDS = 30
 private const val ONE_MINUTE = 60
+
+/** Which end of the thread the jump button uses. Start is the leading edge. */
+enum class JumpButtonEdge(
+    val label: String,
+) {
+    END("Bottom end"),
+    START("Bottom start"),
+}
+
 private const val FIVE_MINUTES = 300
