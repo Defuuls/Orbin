@@ -449,9 +449,9 @@ stops the old reader embedding it in hosted mode.
 9. **Onboarding and first run** (fixes the iOS first run left by #999). The screen, ViewModel and
    both hosts are in. The per-destination flag stays off, so the current reader remains.
 
-Still open in Phase 2: the media viewer (step 3), the immersive card scroll (step 4), a new iOS
-shell (shared screens are still hosted inside the SwiftUI reader), and the `:platform` module
-(it is not in the build).
+Still open in Phase 2: the media viewer (step 3), the immersive card scroll (step 4), and a new
+iOS shell (shared screens are still hosted inside the SwiftUI reader). The `:platform` module is
+in the build with `ShareSheet` and `Clipboard`; `SaveToLibrary` lands with the media viewer.
 
 For every screen: characterization tests ported (T4), a ViewModel with a test per intent (T1),
 screenshots and interaction tests (T2), and budgets re-measured. The flag stays off. Flipping it
