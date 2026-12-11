@@ -290,6 +290,7 @@ final class StartupSmokeTests: XCTestCase {
     }
 
     /// Each root tab and the hosted search, captured; the older shared reader's screens otherwise.
+    /// Home's search sheet keeps its Done button for the shared screen and for the old search.
     private func captureMainScreens(named textSize: String) {
         if rootTab("Home").exists {
             for tab in ["Home", "Boards", "Library", "Settings"] {
