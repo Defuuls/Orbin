@@ -192,9 +192,11 @@ follow that spec and the immersive section above. The chrome for the first build
   oldest, mark read, remove, clear after confirmation, permanent filter).
 - [x] Downloads and the saved media library with covers. A poster's spoiler stays covered and does
   not request the image until the tap. Saved files follow the saved-files setting.
-- [x] Shared screen behind `ScreenFlags.LIBRARY`, default off, on Android and iOS. The flag is not
-  flipped in this PR.
-- [ ] Turn the flag on and release.
+- [x] Shared screen behind `ScreenFlags.LIBRARY`, which is on, on Android and iOS. The Library
+  tab shows this screen. On Android, Saved, History, Watched, and Downloads open it on the
+  matching tab. On iOS the Library tab shows it inside the existing reader. The previous Library
+  stays in the app and is not shown.
+- [ ] Released after a device check
 
 ### Search and downloads settings
 - [x] Board search and web search, with scope and source filters; saved searches; search history.
@@ -432,8 +434,10 @@ stops the old reader embedding it in hosted mode.
    - [x] Roborazzi in dark, AMOLED, and light, including the largest font scale; interaction tests
    - [x] Android and iOS hosts wired, flag left off
    - [ ] Flag flipped and released
-7. **Library** (watched, saved, history, downloads) — screen, ViewModel, characterization,
-   screenshots and both hosts are in; `ScreenFlags.LIBRARY` stays off until the flag-flip step.
+7. **Library** (watched, saved, history, downloads) — shared screen behind `ScreenFlags.LIBRARY`,
+   which is on. The screen, ViewModel, characterization, screenshots and both hosts are in.
+   Those hosts show this screen. The previous Library stays the fallback until Phase 4
+   - [ ] Released after a device check
 8. **Settings** (the declarative schema), including Your sites
    ([redesign-handoff.md](redesign-handoff.md)). The new screen's copy is in resources.
    `SiteListMessages` stays for the flag-off screens until Phase 4
@@ -506,8 +510,8 @@ deletion. One PR per screen, on both apps. QA checks that screen's inventory row
 that screen's `ScreenFlags` entry is flipped, and Design gates the screen against the approved
 goldens at every window class, as defined in Phase 3. The old screen stays the fallback until Phase 4.
 
-`ScreenFlags` has ten entries, all `const false`: `FEED`, `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`,
-`BOARDS`, `CATALOG`, `SEARCH`, `LIBRARY`, `SETTINGS`, `ONBOARDING`.
+`ScreenFlags` has ten entries. `SETTINGS` and `LIBRARY` are on. The others stay `const false`:
+`FEED`, `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`, `BOARDS`, `CATALOG`, `SEARCH`, `ONBOARDING`.
 
 A screen's old code can be deleted only after its flag has shipped (Gate A). The Phase 3 exit on
 a real iPad and a foldable (Gate B) is required before deleting boards, the catalog, or the shell.
