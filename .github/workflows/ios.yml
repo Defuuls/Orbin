@@ -67,6 +67,9 @@ jobs:
 
       - name: Set up JDK and Gradle
         uses: ./.github/actions/setup-jdk-gradle
+        with:
+          # Restore only, to keep main's Actions cache under its limit (see the input's description).
+          cache-read-only: 'true'
 
       - name: Set up XcodeGen
         uses: ./.github/actions/setup-xcodegen

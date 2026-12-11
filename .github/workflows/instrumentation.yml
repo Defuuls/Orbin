@@ -41,6 +41,9 @@ jobs:
 
       - name: Set up JDK and Gradle
         uses: ./.github/actions/setup-jdk-gradle
+        with:
+          # Restore only, to keep main's Actions cache under its limit (see the input's description).
+          cache-read-only: 'true'
 
       # The runner ships KVM but leaves it root-owned; without this the emulator silently falls
       # back to software rendering and the job times out rather than failing usefully.
