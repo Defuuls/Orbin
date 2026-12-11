@@ -47,6 +47,7 @@ All notable changes to Orbin are documented here. The format is based on
 - Privacy policy: says exactly what Clear local activity deletes, and describes the screen privacy shield on both platforms.
 - Content: Orbin now shows media as each site serves it. The violent-media and NSFW media covers and their settings are removed on Android and iOS; only a poster's own spoiler covers a file. Offline copies saved with an app cover show the poster's original choice.
 - Content: the permanent filter now covers only child sexual abuse material. The gore, shock, violence, self-harm and harsh word lists are removed; the child-abuse terms stay and cannot be turned off.
+- iOS: choices saved by the previous reader (`orbin.native.*`) and hidden threads (`hidden_threads.txt`) are copied into the shared settings store on launch. A choice already stored there is kept. The old copies stay so the current reader is unchanged, and clearing local activity clears the copied hidden threads too.
 
 ## [242-Aurichalcite] - 2026-12-07
 
