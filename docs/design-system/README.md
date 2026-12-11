@@ -144,8 +144,6 @@ The 4 dp grid covers the spacing and layout sizes below. It does not cover type.
 | `size.switchInset` | 3dp | Thumb inset from the track |
 | `size.switchOffRing` | 1.5dp | Off-switch ring |
 | `size.toast` | 48dp | Toast |
-| `size.viewerActionWidth` | 72dp | Viewer action width |
-| `size.viewerActionHeight` | 52dp | Viewer action height |
 | `size.videoPlay` | 56dp | Round play and pause |
 | `size.stateIcon` | 56dp | Empty and error icon circle |
 | `size.focusRing` | 1.5dp | Focused field ring, every theme |
