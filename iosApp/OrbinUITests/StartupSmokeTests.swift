@@ -94,9 +94,10 @@ final class StartupSmokeTests: XCTestCase {
         captureMainScreens(named: "largest-text")
     }
 
-    /// The Compose root draws its four-tab bar and hosts the existing reader: Home shows the old
-    /// Posts screen without its own tab bar, with Search moved to a toolbar button. Setup is
-    /// finished first, so this checks the root, not onboarding. Also run alone on an iPad in CI.
+    /// The Compose root hosts the existing reader: Home shows the old Posts screen without its
+    /// own tab bar, with Search moved to a toolbar button. A phone shows the four-tab bar. An
+    /// iPad shows the rail or sidebar. Setup is finished first, so this checks the root, not
+    /// onboarding. Also run alone on an iPad in CI.
     func testRootHostsTheExistingReader() {
         usesBundledDirectory = true
         launchWithBundledDirectory(textSize: .large)
@@ -502,10 +503,14 @@ final class StartupSmokeTests: XCTestCase {
         return sorted.count % 2 == 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle]
     }
 
-    /// A Compose root tab, by its `ChromeTags.navItem` tag.
+    /// A Compose root destination. The phone bar is `orbin-nav-item-`. The rail and sidebar are `orbin-side-item-`.
     func rootTab(_ name: String) -> XCUIElement {
         app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier == %@", "orbin-nav-item-\(name)")
+            NSPredicate(
+                format: "identifier == %@ OR identifier == %@",
+                "orbin-nav-item-\(name)",
+                "orbin-side-item-\(name)"
+            )
         ).firstMatch
     }
 
