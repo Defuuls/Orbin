@@ -131,9 +131,10 @@ a row is open.
 - [ ] Jump Bar (Home, All, favourites, type any board code and go, ⌘L, open on launch)
 - [x] Board about sheet (intent; the catalog's visible sheet is the sort sheet)
 - [x] Links open in the system browser; open a board in the browser
-- [ ] Flag-flip blocker: the iOS host ignores a board tap (`NativeRootView` boards list) and a
-  thread tap (`NativeRootView` catalog). Wire those before `ScreenFlags.BOARDS` or
-  `ScreenFlags.CATALOG` is turned on.
+- [ ] Flag-flip blocker: the iOS host ignores a board tap (`NativeRootView` boards list). Wire
+  that before `ScreenFlags.BOARDS` is turned on.
+- [x] The iOS catalog opens a tapped thread. `NativeRootView` pushes it over the catalog cover.
+  A wide window keeps the thread beside the list. `ScreenFlags.CATALOG` is on.
 - [ ] Backlog: drawer with sections, reorderable favourites, most visited and A–Z search; long-press a
   board to open it on top; reorderable More Actions tiles; swipe from one thread to the next.
 
@@ -424,9 +425,11 @@ stops the old reader embedding it in hosted mode.
    - [ ] Exit: the two budgets Phase 0 never captured, measured by CH-17 on an iPhone with
      ProMotion, an iPad and a Pixel 10 Pro XL, and written down here: the next video playing within
      300 ms of a swipe on Wi-Fi, and memory flat across 100 swipes
-5. **Boards and catalog** — shared screens are behind the flag (off). Catalog header, grid,
-   badges and sort sheet follow the phase 2 spec. The layout sheet (Card / Compact / Grid /
-   Immersive) belongs to the feed screen, not this one.
+5. **Boards and catalog** — `ScreenFlags.CATALOG` is on. `ScreenFlags.BOARDS` stays off until the
+   iOS board-tap blocker is wired. Catalog header, grid, badges and sort sheet follow the phase 2
+   spec. The layout sheet (Card / Compact / Grid / Immersive) belongs to the feed screen, not this
+   one.
+   - [ ] Released after a device check
 6. **Search** — shared screen behind `ScreenFlags.SEARCH` (default off)
    - [x] Field 44 dp, tab strip 40 dp with a 48 dp hit area, copy in Compose resources
    - [x] Results rows (list thumb, spoiler cover, saved searches) and the "No matches" state from the final search sheet
@@ -510,8 +513,8 @@ deletion. One PR per screen, on both apps. QA checks that screen's inventory row
 that screen's `ScreenFlags` entry is flipped, and Design gates the screen against the approved
 goldens at every window class, as defined in Phase 3. The old screen stays the fallback until Phase 4.
 
-`ScreenFlags` has ten entries. `SETTINGS` and `LIBRARY` are on. The others stay `const false`:
-`FEED`, `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`, `BOARDS`, `CATALOG`, `SEARCH`, `ONBOARDING`.
+`ScreenFlags` has ten entries. `SETTINGS`, `LIBRARY`, and `CATALOG` are on. The others stay
+`const false`: `FEED`, `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`, `BOARDS`, `SEARCH`, `ONBOARDING`.
 
 A screen's old code can be deleted only after its flag has shipped (Gate A). The Phase 3 exit on
 a real iPad and a foldable (Gate B) is required before deleting boards, the catalog, or the shell.

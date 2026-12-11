@@ -777,13 +777,9 @@ struct NativeRootView: View {
         }
         .orbinScreenCover(item: $catalogBoard) { board in
             if RedesignHostKt.redesignCatalogEnabled() {
-                RedesignCatalog(
-                    providerId: board.providerId,
-                    boardId: board.code,
-                    title: board.title,
-                    siteName: board.siteLabel,
-                    onBack: { catalogBoard = nil }
-                )
+                CatalogBoardCover(board: board, commentTheme: commentTheme) {
+                    catalogBoard = nil
+                }
             }
         }
     }
@@ -2507,6 +2503,63 @@ struct RedesignBoardList: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+}
+
+/// The redesigned catalog inside the Boards cover.
+///
+/// A narrow window asks the host to open the tapped thread. This stack pushes that thread over
+/// the catalog, so Back returns to the catalog. The cover's own back dismisses the catalog.
+/// A wide window keeps the thread in the catalog pane and does not call `onOpenThread`.
+/// `NativeThreadView` is the legacy thread while `ScreenFlags.THREAD` is off, and the shared
+/// thread when that flag is on. The controller does not write SwiftUI state from
+/// `updateUIViewController`.
+private struct CatalogBoardCover: View {
+    let board: NativeBoardItem
+    let commentTheme: NativeCommentTheme
+    let onBack: () -> Void
+    @State private var openedThread: SharedOpenedThread?
+
+    var body: some View {
+        NavigationStack {
+            RedesignCatalog(
+                providerId: board.providerId,
+                boardId: board.code,
+                title: board.title,
+                siteName: board.siteLabel,
+                onOpenThread: { threadId, title in
+                    let id = threadId.int64Value
+                    guard id > 0 else { return }
+                    openedThread = SharedOpenedThread(
+                        provider: board.providerId,
+                        board: board.code,
+                        thread: id,
+                        title: title
+                    )
+                },
+                onBack: onBack
+            )
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(
+                isPresented: Binding(
+                    get: { openedThread != nil },
+                    set: { isPresented in
+                        if !isPresented { openedThread = nil }
+                    }
+                )
+            ) {
+                if let opened = openedThread {
+                    NativeThreadView(
+                        providerId: opened.provider,
+                        boardCode: opened.board,
+                        threadId: opened.thread,
+                        threadTitle: opened.title,
+                        commentTheme: commentTheme
+                    )
+                    .toolbar(.visible, for: .navigationBar)
+                }
+            }
+        }
+    }
 }
 
 /// Shared catalog. Shown only when the catalog flag is on.
