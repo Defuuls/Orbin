@@ -1,0 +1,6 @@
+{
+  "covers": ["CH-17"],
+  "notes": {
+    "CH-17": "scripts/bench_android.sh and scripts/bench_ios.sh with CH_OUT set; see device-runbook.md"
+  }
+}

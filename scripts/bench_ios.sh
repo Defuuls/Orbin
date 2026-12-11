@@ -57,6 +57,12 @@ PY
 )"
 
 refresh_args=()
+# CH_OUT=path writes the verdict as a CH-17 recording too (qa/video-characterization/README.md).
+# CH_SUBJECT is old (the shipped playback, the default) or new (the clean-room replacement).
+ch_args=()
+if [[ -n "${CH_OUT:-}" ]]; then
+  ch_args=(--ch-out "$CH_OUT" --ch-subject "${CH_SUBJECT:-old}")
+fi
 if [[ "$refresh" != "0" ]]; then
   refresh_args=(--refresh-hz "$refresh")
 fi
@@ -68,7 +74,8 @@ python3 scripts/bench_judge.py ios \
   --build Release \
   --device "$DEVICE_NAME" \
   --os "iOS" \
-  "${refresh_args[@]}"
+  ${refresh_args[@]+"${refresh_args[@]}"} \
+  ${ch_args[@]+"${ch_args[@]}"}
 judge_status=$?
 set -e
 if [[ "$xcode_status" -ne 0 || "$judge_status" -ne 0 ]]; then
