@@ -26,5 +26,9 @@ internal object NativeReaderCleanup : ReaderCleanup {
 
     override suspend fun clearVideoCache() = clearNativeVideoCache()
 
-    override suspend fun clearReaderState() = withContext(Dispatchers.Main.immediate) { forgetNativeReaderState() }
+    override suspend fun clearReaderState() {
+        // The shared copy is removed first. The marker stays, so the file is not copied back.
+        AppGraph.clearCopiedIosHiddenThreads()
+        withContext(Dispatchers.Main.immediate) { forgetNativeReaderState() }
+    }
 }
