@@ -327,6 +327,11 @@ fun OrbinNavHost(
                     onOpenMedia = { thread, index ->
                         navController.navigate(Route.Gallery(boardRoute.provider, boardRoute.board, thread, index))
                     },
+                    onOpenMediaFiltered = { thread, index, filter ->
+                        navController.navigate(
+                            Route.FilteredMedia(boardRoute.provider, boardRoute.board, thread, index, filter),
+                        )
+                    },
                     savedState = backStackEntry.savedStateHandle,
                 )
                 return@composable
@@ -478,6 +483,18 @@ fun OrbinNavHost(
                 onOpenMedia = { index ->
                     navController.navigate(Route.Gallery(route.provider, route.board, route.thread, index))
                 },
+                onOpenMediaFiltered = { index, filter ->
+                    navController.navigate(
+                        Route.FilteredMedia(route.provider, route.board, route.thread, index, filter),
+                    )
+                },
+                mediaScrollIndex = mediaScrollIndex.takeIf { it != NO_THREAD_MEDIA_SCROLL_INDEX },
+                onMediaScrollConsumed = {
+                    backStackEntry.savedStateHandle[THREAD_MEDIA_SCROLL_INDEX_KEY] = NO_THREAD_MEDIA_SCROLL_INDEX
+                },
+                initialPostId = initialPostId.takeIf { it > 0 },
+                onInitialPostConsumed = { backStackEntry.savedStateHandle[INITIAL_THREAD_POST_ID_KEY] = -1L },
+                threadTabsBar = tabsBar,
                 legacy = {
                     NextThreadScreen(
                         onBack = { navController.navigateUp() },

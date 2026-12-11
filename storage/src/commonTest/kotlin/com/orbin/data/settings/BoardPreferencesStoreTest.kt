@@ -90,4 +90,17 @@ class BoardPreferencesStoreTest {
             dataStore.edit { it[stringPreferencesKey("feed_thread_limit_site_g")] = "SEVEN" }
             assertNull(store.observeFeedThreadLimit(site, BoardId("g")).first())
         }
+
+    @Test
+    fun autoCollapseIsRememberedPerBoard() =
+        runTest {
+            val store = BoardPreferencesStore(backgroundScope.dataStore())
+            assertEquals(false, store.observeAutoCollapse(site, BoardId("g")).first())
+            store.setAutoCollapse(site, BoardId("g"), enabled = true)
+            assertEquals(true, store.observeAutoCollapse(site, BoardId("g")).first())
+            assertEquals(false, store.observeAutoCollapse(site, BoardId("b")).first())
+            assertEquals(false, store.observeAutoCollapse(other, BoardId("g")).first())
+            store.setAutoCollapse(site, BoardId("g"), enabled = false)
+            assertEquals(false, store.observeAutoCollapse(site, BoardId("g")).first())
+        }
 }

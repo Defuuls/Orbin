@@ -156,17 +156,17 @@ rail from the design spec (one colour at every level), not the old depth colours
 - [x] New-count pill
 - [x] Inline video players. The posts list elects one https video. Android plays it with the existing player and hands the playhead to the viewer. iOS keeps the thumbnail until the same player can be embedded
 - [x] Files layout. Posts and Files switch from the overflow menu. Files is a grid in viewer order, with kind filters. A covered file does not request its image
-- [ ] Save page
-- [ ] Auto-collapse per board
-- [ ] Anchored branch collapse beyond unfolding a quote's parents
-- [ ] Quote previews and backlinks
-- [ ] OP-only and new-only filters
-- [ ] Volume-key navigation
-- [x] Live refresh interval. Automatic backs off while nothing new arrives. Off, a saved copy, and a closed or archived thread do not poll. A missing thread stops the loop. Android polls only while resumed
-- [ ] Jump-button position setting (the button sits at the bottom end until Settings owns that choice)
-- [ ] Deleted-thread archive. After a thread is gone, the reader can ask for an archived copy. The screen shows that copy, or a fixed sentence for the failure.
+- [x] Save page. Files offers it when the host can write the page. Android copies the zip into Downloads. iOS writes Orbin's folder and offers the share sheet
+- [x] Auto-collapse per board. A thread on that board opens with each reply branch collapsed. The opening post stays open. Turning it off and on applies it again
+- [x] Anchored branch collapse beyond unfolding a quote's parents. Collapse other replies keeps the path to the selected post open and folds every other branch
+- [x] Quote previews and backlinks. A quote or backlink opens that post over the list when quote previews are on, and jumps when they are off. Backlinks are the posts that quote this one
+- [x] OP-only and new-only filters. The opening post stays. OP only keeps the original poster's replies. New only keeps replies that arrived since the last visit
+- [x] Volume-key navigation. On Android, volume down moves to the next post and volume up to the previous while that setting is on and the activity is resumed. Past either end the keys change the volume. iOS has no volume-key control
+- [x] Live refresh interval. Automatic backs off while nothing new arrives. Off, a saved copy, and a closed or archived thread do not poll. A missing thread stops the loop. Android polls only while resumed. iOS pauses when the scene resigns active
+- [x] Jump-button position setting. Settings > Reading > Jump button chooses the bottom end or the bottom start. The button sits at the bottom end until that choice is changed
+- [x] Deleted-thread archive. After a thread is gone, and only when Settings > Reading > Ask 4plebs for a deleted thread is on, the reader can ask for an archived copy. The screen shows that copy, or a fixed sentence for the failure. Off, nothing is offered and nothing is contacted
 
-Turning `ScreenFlags.THREAD` on still needs `onOpenMediaFiltered`, `mediaScrollIndex`, `initialPostId`, and `threadTabsBar`, and an iOS inline player from the clean-room integration (Android already uses the existing player). The flag stays off until those exist.
+Turning `ScreenFlags.THREAD` on still needs an iOS inline player from the clean-room integration (Android already uses the existing player). `onOpenMediaFiltered`, `mediaScrollIndex`, `initialPostId`, and `threadTabsBar` are wired on the Android hosts. iOS takes the post and media index on the thread controller and filters the viewer files. The flag stays off until the iOS player exists.
 
 ### Media viewer
 

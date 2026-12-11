@@ -30,6 +30,11 @@ fun ThreadWithArchive(
     model: ThreadViewModel,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    threadTabsBar: (@Composable () -> Unit)? = null,
+    initialPostId: Long? = null,
+    onInitialPostConsumed: () -> Unit = {},
+    mediaScrollIndex: Int? = null,
+    onMediaScrollConsumed: () -> Unit = {},
 ) {
     val threadState by model.state.collectAsState()
     val offer by model.archiveOffer.collectAsState()
@@ -40,7 +45,16 @@ fun ThreadWithArchive(
             ViewModelProvider.create(owner, remembered).get(ArchiveViewModel::class)
         }
     if (session == null) {
-        ThreadScreen(state = threadState, onIntent = model::onIntent, modifier = modifier)
+        ThreadScreen(
+            state = threadState,
+            onIntent = model::onIntent,
+            modifier = modifier,
+            threadTabsBar = threadTabsBar,
+            initialPostId = initialPostId,
+            onInitialPostConsumed = onInitialPostConsumed,
+            mediaScrollIndex = mediaScrollIndex,
+            onMediaScrollConsumed = onMediaScrollConsumed,
+        )
         return
     }
     val archiveState by session.state.collectAsState()
@@ -59,6 +73,11 @@ fun ThreadWithArchive(
             onThread = model::onIntent,
             onArchive = session::onIntent,
             modifier = modifier,
+            threadTabsBar = threadTabsBar,
+            initialPostId = initialPostId,
+            onInitialPostConsumed = onInitialPostConsumed,
+            mediaScrollIndex = mediaScrollIndex,
+            onMediaScrollConsumed = onMediaScrollConsumed,
         )
     }
 }
@@ -72,6 +91,11 @@ internal fun ThreadNotFoundWithArchive(
     onThread: (ThreadIntent) -> Unit,
     onArchive: (ArchiveIntent) -> Unit,
     modifier: Modifier = Modifier,
+    threadTabsBar: (@Composable () -> Unit)? = null,
+    initialPostId: Long? = null,
+    onInitialPostConsumed: () -> Unit = {},
+    mediaScrollIndex: Int? = null,
+    onMediaScrollConsumed: () -> Unit = {},
 ) {
     Column(modifier.fillMaxSize()) {
         OrbinTopBar(title = title, back = backAction { onThread(ThreadIntent.Close) })
@@ -80,6 +104,11 @@ internal fun ThreadNotFoundWithArchive(
             onIntent = onThread,
             modifier = Modifier.weight(1f),
             belowFailure = { ArchiveFollowUp(archiveState, onArchive) },
+            threadTabsBar = threadTabsBar,
+            initialPostId = initialPostId,
+            onInitialPostConsumed = onInitialPostConsumed,
+            mediaScrollIndex = mediaScrollIndex,
+            onMediaScrollConsumed = onMediaScrollConsumed,
         )
     }
 }

@@ -5,6 +5,7 @@ import com.orbin.core.model.Bookmark
 import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.ThreadMemory
+import com.orbin.domain.repository.BoardPreferencesRepository
 import com.orbin.domain.repository.BookmarkRepository
 import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.SavedThreadRepository
@@ -25,6 +26,8 @@ class ThreadReaderPorts(
     val history: HistoryRepository,
     val savedThreads: SavedThreadRepository,
     val settings: Flow<AppSettings> = flowOf(AppSettings.Default),
+    val boards: BoardPreferencesRepository? = null,
+    val savePage: (suspend (Thread) -> Boolean)? = null,
 )
 
 /** What a host needs to construct [ThreadViewModel]. */
@@ -53,6 +56,13 @@ data class ThreadContent(
     val files: List<ThreadFileTile> = emptyList(),
     val fileFilter: ThreadFileKindFilter = ThreadFileKindFilter.All,
     val playback: ThreadPlayback = ThreadPlayback(),
+    val replyFilter: ThreadReplyFilter = ThreadReplyFilter.All,
+    val preview: ThreadPost? = null,
+    val jumpAtStart: Boolean = false,
+    val volumeKeys: Boolean = false,
+    val autoCollapse: Boolean = false,
+    val canSavePage: Boolean = false,
+    val canAutoCollapse: Boolean = false,
 )
 
 /** A post row: opening post or reply, in reading order. */
@@ -71,6 +81,7 @@ data class ThreadPost(
     val plain: String,
     val media: List<ThreadMedia>,
     val actions: List<ThreadAction>,
+    val backlinks: List<Long> = emptyList(),
 )
 
 /** A piece of a post body. */
@@ -115,6 +126,9 @@ enum class ThreadPane { Posts, Files }
 
 /** Which files the Files layout lists. All keeps every kind. */
 enum class ThreadFileKindFilter { All, Still, Gif, Video }
+
+/** Which replies the posts list keeps. The opening post always stays. */
+enum class ThreadReplyFilter { All, OriginalPoster, Fresh }
 
 /** Playback for this thread's board, already resolved from the saved scope. */
 data class ThreadPlayback(
@@ -177,6 +191,7 @@ sealed interface ThreadEffect {
         val postId: Long,
         val url: String,
         val files: List<ThreadViewerFile> = emptyList(),
+        val filter: ThreadFileKindFilter = ThreadFileKindFilter.All,
     ) : ThreadEffect
 
     data class OpenLink(
@@ -277,6 +292,28 @@ sealed interface ThreadIntent {
 
     /** The thread left the screen. Stops live refresh. */
     data object Hidden : ThreadIntent
+
+    /** Opens a quote preview when that setting is on, and jumps when it is off. */
+    data class Preview(
+        val postId: Long,
+    ) : ThreadIntent
+
+    data object ClosePreview : ThreadIntent
+
+    data class SetReplyFilter(
+        val filter: ThreadReplyFilter,
+    ) : ThreadIntent
+
+    /** Unfolds the path to [postId] and collapses every other branch. */
+    data class AnchorBranch(
+        val postId: Long,
+    ) : ThreadIntent
+
+    data object SavePage : ThreadIntent
+
+    data class SetAutoCollapse(
+        val enabled: Boolean,
+    ) : ThreadIntent
 }
 
 /** Working copy the reducer updates. Not a screen state. */
@@ -303,6 +340,11 @@ internal data class ThreadHold(
     val notice: MessageKey? = null,
     val pane: ThreadPane = ThreadPane.Posts,
     val fileFilter: ThreadFileKindFilter = ThreadFileKindFilter.All,
+    val replyFilter: ThreadReplyFilter = ThreadReplyFilter.All,
+    val previewStack: List<Long> = emptyList(),
+    val autoCollapse: Boolean = false,
+    val canSavePage: Boolean = false,
+    val canAutoCollapse: Boolean = false,
 )
 
 internal sealed interface ThreadWork {
@@ -317,6 +359,12 @@ internal sealed interface ThreadWork {
     data class WriteBookmark(
         val remove: Boolean,
         val bookmark: Bookmark?,
+    ) : ThreadWork
+
+    data object SavePage : ThreadWork
+
+    data class SetAutoCollapse(
+        val enabled: Boolean,
     ) : ThreadWork
 }
 

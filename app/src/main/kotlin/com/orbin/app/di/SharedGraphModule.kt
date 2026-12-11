@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.orbin.app.redesign.AndroidServices
 import com.orbin.app.redesign.AppServices
+import com.orbin.app.redesign.threadArchiveAccess
 import com.orbin.core.common.dispatchers.Dispatcher
 import com.orbin.core.common.dispatchers.OrbinDispatcher
 import com.orbin.core.common.network.DnsPrivacyMonitor
@@ -37,6 +38,7 @@ import com.orbin.domain.sites.AddSiteUseCase
 import com.orbin.feature.settings.BackupService
 import com.orbin.graph.SharedGraph
 import com.orbin.graph.createSharedGraph
+import com.orbin.network.di.BaseOkHttp
 import com.orbin.platform.AndroidClipboard
 import com.orbin.platform.AndroidShareSheet
 import com.orbin.provider.api.ImageBoardProvider
@@ -51,7 +53,9 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.ElementsIntoSet
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
 import javax.inject.Singleton
 
 /**
@@ -187,6 +191,7 @@ object AppServicesModule {
         updater: AppUpdater,
         backup: BackupService,
         @ApplicationContext context: Context,
+        @BaseOkHttp http: OkHttpClient,
     ): AppServices =
         AppServices(
             graph,
@@ -202,5 +207,13 @@ object AppServicesModule {
                 shareSheet = AndroidShareSheet(context),
                 clipboard = AndroidClipboard(context),
             ),
+            archives =
+                threadArchiveAccess(http) {
+                    val reading =
+                        graph.settings.settings
+                            .first()
+                            .threadReading
+                    if (reading.deletedThreadArchive) setOf("4plebs") else emptySet()
+                },
         )
 }

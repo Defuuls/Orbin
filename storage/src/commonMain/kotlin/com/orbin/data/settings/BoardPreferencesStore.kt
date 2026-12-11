@@ -2,6 +2,7 @@ package com.orbin.data.settings
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -115,5 +116,26 @@ class BoardPreferencesStore(
             provider: ProviderId,
             board: BoardId,
         ): Preferences.Key<String> = stringPreferencesKey("feed_thread_limit_${provider.value}_${board.value}")
+
+        fun autoCollapse(
+            provider: ProviderId,
+            board: BoardId,
+        ): Preferences.Key<Boolean> = booleanPreferencesKey("auto_collapse_${provider.value}_${board.value}")
+    }
+
+    override fun observeAutoCollapse(
+        provider: ProviderId,
+        board: BoardId,
+    ): Flow<Boolean> = dataStore.data.map { preferences -> preferences[autoCollapse(provider, board)] == true }
+
+    override suspend fun setAutoCollapse(
+        provider: ProviderId,
+        board: BoardId,
+        enabled: Boolean,
+    ) {
+        dataStore.edit { preferences ->
+            val key = autoCollapse(provider, board)
+            if (enabled) preferences[key] = true else preferences.remove(key)
+        }
     }
 }

@@ -57,6 +57,7 @@ import com.orbin.ui.resources.settings_current_site
 import com.orbin.ui.resources.settings_data
 import com.orbin.ui.resources.settings_data_saving
 import com.orbin.ui.resources.settings_deep_scan
+import com.orbin.ui.resources.settings_deleted_archive
 import com.orbin.ui.resources.settings_dim_screen
 import com.orbin.ui.resources.settings_dim_viewed
 import com.orbin.ui.resources.settings_dns_fallback
@@ -94,6 +95,7 @@ import com.orbin.ui.resources.settings_import_theme
 import com.orbin.ui.resources.settings_incognito_keyboard
 import com.orbin.ui.resources.settings_incognito_tabs
 import com.orbin.ui.resources.settings_inline_links
+import com.orbin.ui.resources.settings_jump_button
 import com.orbin.ui.resources.settings_large_cards
 import com.orbin.ui.resources.settings_launch_board
 import com.orbin.ui.resources.settings_layout_hint
@@ -340,6 +342,8 @@ internal object SettingsCopyText {
             SettingsCopy.COLORFUL_INDENTS to Res.string.settings_colorful_indents,
             SettingsCopy.QUOTE_PREVIEWS to Res.string.settings_quote_previews,
             SettingsCopy.VOLUME_KEYS to Res.string.settings_volume_keys,
+            SettingsCopy.JUMP_BUTTON to Res.string.settings_jump_button,
+            SettingsCopy.DELETED_ARCHIVE to Res.string.settings_deleted_archive,
             SettingsCopy.LIVE_REFRESH to Res.string.settings_live_refresh,
         )
     private val part3: Map<SettingsCopy, StringResource> =

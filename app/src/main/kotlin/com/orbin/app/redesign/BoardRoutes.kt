@@ -63,6 +63,7 @@ fun CatalogRoute(
     onBrowse: (String) -> Unit,
     onBack: () -> Unit,
     onOpenMedia: (Long, Int) -> Unit,
+    onOpenMediaFiltered: ((Long, Int, String) -> Unit)? = null,
     savedState: SavedStateHandle = SavedStateHandle(),
 ) {
     val provider = ProviderId(providerId)
@@ -114,6 +115,10 @@ fun CatalogRoute(
                         thread = threadId,
                         title = threadTitle,
                         onOpenMedia = { index -> onOpenMedia(threadId, index) },
+                        onOpenMediaFiltered =
+                            onOpenMediaFiltered?.let { open ->
+                                { index, filter -> open(threadId, index, filter) }
+                            },
                         store = model.detailThread,
                     )
                 },
