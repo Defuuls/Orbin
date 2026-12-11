@@ -194,13 +194,13 @@ final class ComposePresentationHost: UIViewController {
         animated flag: Bool,
         completion: (() -> Void)? = nil
     ) {
-        exposeToAccessibility(viewControllerToPresent)
+        ComposePresentationHost.exposeToAccessibility(viewControllerToPresent)
         super.present(viewControllerToPresent, animated: flag) { [weak self] in
-            Self.exposeToAccessibility(viewControllerToPresent)
+            ComposePresentationHost.exposeToAccessibility(viewControllerToPresent)
             self?.giveKeyboardFocus(to: viewControllerToPresent)
             completion?()
         }
-        exposeToAccessibility(viewControllerToPresent)
+        ComposePresentationHost.exposeToAccessibility(viewControllerToPresent)
     }
 
     override func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
