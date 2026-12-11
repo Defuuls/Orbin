@@ -5,6 +5,7 @@ import com.orbin.core.model.SwipeTarget
 import com.orbin.core.model.ThreadMemory
 import com.orbin.core.model.allowsSystemNetworkFeatures
 import com.orbin.domain.link.LinkPolicy
+import com.orbin.domain.media.viewerFiles
 import com.orbin.presentation.copy.MessageKey
 
 internal fun reduce(
@@ -126,7 +127,16 @@ private fun revealMedia(
     hold: ThreadHold,
     postId: Long,
     viewerIndex: Int,
-): ThreadStep = ThreadStep(hold.copy(revealedMedia = hold.revealedMedia + mediaKey(postId, viewerIndex)))
+): ThreadStep {
+    // Spoilers are remembered by file key, so a reveal follows its file and not its position.
+    val file =
+        hold.thread
+            ?.viewerFiles()
+            ?.getOrNull(viewerIndex)
+            ?.takeIf { it.postId.value == postId }
+            ?: return ThreadStep(hold)
+    return ThreadStep(hold.copy(revealedMedia = hold.revealedMedia + file.key))
+}
 
 private fun openLink(
     hold: ThreadHold,
