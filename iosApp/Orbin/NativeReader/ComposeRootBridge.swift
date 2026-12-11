@@ -108,11 +108,16 @@ enum ComposeRootCover {
 /// The lock cover is applied to the Compose view before this host exists. `viewDidLoad` copies
 /// that state, and later covers find this host by its view class.
 ///
-/// The host is not the first responder. Reader shortcuts live on the hosted controller, which
-/// is down a different branch of the responder chain, so this controller adds nothing of its
-/// own while no sheet is up. While a sheet is up, Escape dismisses it when the sheet did not
-/// already claim Escape (`inputEscape` or SwiftUI `.keyboardShortcut(.cancelAction)`). Other
-/// reader shortcuts are left on the chain so they still fire.
+/// When the Compose child never draws, `fallBackToExistingReader` swaps that child for the
+/// existing reader. This controller stays the window root and the presentation context.
+///
+/// The host is not the first responder, and its view cannot become one. Reader shortcuts live
+/// on the hosted controller, down a different branch of the responder chain. While nothing is
+/// presented the host adds no commands (`mergedKeyCommands` with a nil sheet and nil content).
+/// While a sheet is up, Escape dismisses it when that sheet did not already claim Escape
+/// (`inputEscape`, or `escapeDismisses`, which is a hidden cancellation shortcut — not a
+/// `.keyboardShortcut(.cancelAction)` on a `.confirmationAction` item). Other reader shortcuts
+/// stay on the chain.
 final class ComposePresentationHost: UIViewController {
     private var content: UIViewController
 
@@ -197,16 +202,15 @@ final class ComposePresentationHost: UIViewController {
     }
 
     override var keyCommands: [UIKeyCommand]? {
-        // Nothing presented: add nothing, so the reader's own commands stay on the chain.
-        // A sheet that already has Escape: add nothing, so its command is not retargeted here.
-        guard presentedViewController != nil else { return nil }
+        // Idle passes nil for both lists: the host adds nothing, and the reader's commands stay
+        // on the reader. A sheet that already has Escape also gets nothing from the host.
         let escape = UIKeyCommand(
             input: UIKeyCommand.inputEscape,
             modifierFlags: [],
             action: #selector(dismissPresentedSheet)
         )
         let merged = Self.mergedKeyCommands(
-            presented: presentedViewController?.keyCommands ?? [],
+            presented: presentedViewController.map { $0.keyCommands ?? [] },
             content: nil,
             dismissEscape: escape
         )
@@ -243,11 +247,13 @@ final class ComposePresentationHost: UIViewController {
     }
 
     /// Commands this host itself contributes. Reader and sheet commands are not copied: copying
-    /// them would retarget their selectors at this controller. `presented == nil` means nothing
-    /// is up, and the caller passes the reader's commands only so a test can see they are left
-    /// unchanged; the host passes nil. A sheet that already has a bare Escape gets nothing from
-    /// the host. Otherwise the host's only command is Escape, which dismisses the sheet before
-    /// the reader's Close Thread shortcut, further down the chain, can see it.
+    /// them would retarget their selectors at this controller.
+    ///
+    /// `presented == nil` is idle. `content == nil` (what the host passes) adds nothing, so the
+    /// reader's commands stay on the reader. A test may pass the reader's commands as `content`
+    /// to show they come back unchanged. A sheet that already has a bare Escape gets nothing
+    /// from the host. Otherwise the host's only command is Escape, which dismisses the sheet
+    /// before the reader's Close Thread shortcut, further down the chain, can see it.
     static func mergedKeyCommands(
         presented: [UIKeyCommand]?,
         content: [UIKeyCommand]?,
@@ -297,6 +303,24 @@ final class ComposePresentationHost: UIViewController {
 /// and it does not take the keyboard from the reader or a sheet.
 final class ComposePresentationHostView: UIView {
     override var canBecomeFirstResponder: Bool { false }
+}
+
+extension View {
+    /// Escape dismisses [dismiss] without attaching `.cancelAction` to a `.confirmationAction` item.
+    ///
+    /// That placement is the Return shortcut, and iOS does not install Escape on it, so the
+    /// presentation host would not see the sheet as already owning Escape. This hidden control is
+    /// the cancellation shortcut the host looks for.
+    func escapeDismisses(_ dismiss: @escaping () -> Void) -> some View {
+        background {
+            Button(action: dismiss) {
+                Color.clear.frame(width: 0, height: 0)
+            }
+            .keyboardShortcut(.cancelAction)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+        }
+    }
 }
 
 /// Window levels the scene uses. The lock cover must sit above the reader's window, whichever root

@@ -24,7 +24,18 @@ internal fun noticeText(notice: SettingsNotice): String =
             settingsText(notice.copy, notice.boards, notice.bookmarks, notice.searches)
         is SettingsNotice.SiteAdded ->
             settingsText(notice.copy, notice.host.isolateLtr(), settingsText(notice.engine))
+        is SettingsNotice.ClearIncomplete -> settingsText(notice.copy, failedNames(notice.failed))
     }
+
+@Composable
+private fun failedNames(failed: List<SettingsCopy>): String {
+    val names = StringBuilder()
+    for (copy in failed) {
+        if (names.isNotEmpty()) names.append(", ")
+        names.append(settingsText(copy))
+    }
+    return names.toString()
+}
 
 @Composable
 private fun detailText(notice: SettingsNotice.Detail): String {

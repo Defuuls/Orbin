@@ -2,17 +2,29 @@ package com.orbin.ui.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -185,6 +197,96 @@ class SettingsInteractionTest {
             }
         }
         composeRule.onNodeWithText(LINK_DNS_SENTENCE).assertExists()
+        composeRule.onNodeWithTag(SETTINGS_NOTICE).assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite),
+        )
+    }
+
+    @Test
+    fun anArmedConfirmTimesOutToIdleWithAHaptic() {
+        val intents = mutableListOf<SettingsIntent>()
+        val performed = mutableListOf<HapticFeedbackType>()
+        val feedback =
+            object : HapticFeedback {
+                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                    performed += hapticFeedbackType
+                }
+            }
+        val snapshot = SettingsSnapshot(AppSettings(), SettingPlatform.ANDROID)
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.setContent {
+                OrbinTheme {
+                    CompositionLocalProvider(LocalHapticFeedback provides feedback) {
+                        SettingsScreen(
+                            ScreenState.Content(
+                                SettingsPage(
+                                    snapshot = snapshot,
+                                    rows = emptyList(),
+                                    pendingConfirm = "clearActivity",
+                                    notice = SettingsNotice.Plain(SettingsCopy.CONFIRM_AGAIN),
+                                ),
+                            ),
+                            onIntent = { intents += it },
+                        )
+                    }
+                }
+            }
+            composeRule.mainClock.advanceTimeBy(3_000)
+            composeRule.waitForIdle()
+            assertTrue(intents.none { it == SettingsIntent.DismissNotice })
+            assertTrue(performed.isEmpty())
+            composeRule.mainClock.advanceTimeBy(1_001)
+            composeRule.waitForIdle()
+            assertEquals(
+                listOf(SettingsIntent.DismissNotice),
+                intents.filter { it == SettingsIntent.DismissNotice },
+            )
+            assertEquals(listOf(HapticFeedbackType.ToggleOff), performed)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun aFailedClearNamesTheStepAndNotAnException() {
+        val snapshot = SettingsSnapshot(AppSettings(), SettingPlatform.ANDROID)
+        composeRule.setContent {
+            OrbinTheme {
+                SettingsScreen(
+                    ScreenState.Content(
+                        SettingsPage(
+                            snapshot = snapshot,
+                            rows = emptyList(),
+                            notice = SettingsNotice.ClearIncomplete(listOf(SettingsCopy.CLEAR_NAME_IMAGES)),
+                        ),
+                    ),
+                    onIntent = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Couldn't clear cached images.").assertExists()
+        composeRule.onAllNodesWithText("unavailable", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun anExternalLinkMarkIsNamedAndTheInAppChevronIsNot() {
+        val snapshot = SettingsSnapshot(AppSettings(), SettingPlatform.ANDROID)
+        val rows =
+            SettingsCatalog.rows(snapshot).filter { it.id == "help" || it.id == "history" }
+        composeRule.setContent {
+            OrbinTheme {
+                SettingsScreen(
+                    ScreenState.Content(SettingsPage(snapshot = snapshot, rows = rows)),
+                    onIntent = {},
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription("Opens outside the app", substring = true).assertExists()
+        composeRule
+            .onAllNodesWithContentDescription("Opens outside the app", substring = true)
+            .assertCountEquals(1)
+        composeRule.onNodeWithText("History").assertExists()
     }
 
     private fun show(

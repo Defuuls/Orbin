@@ -473,6 +473,7 @@ struct NativeThreadView: View {
                 }
                 .navigationTitle("No. \(quoted.id)")
                 .navigationBarTitleDisplayMode(.inline)
+                .escapeDismisses { previewQuotedPost = nil }
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Jump to Post") {
@@ -485,7 +486,6 @@ struct NativeThreadView: View {
                         Button("Done") {
                             previewQuotedPost = nil
                         }
-                        .keyboardShortcut(.cancelAction)
                     }
                 }
             }

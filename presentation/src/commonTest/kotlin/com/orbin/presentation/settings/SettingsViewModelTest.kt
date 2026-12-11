@@ -74,6 +74,36 @@ class SettingsViewModelTest {
         }
 
     @Test
+    fun anArmedConfirmReturnsToIdleWhenItTimesOut() =
+        runOnMain {
+            val harness = harness()
+            harness.model.onIntent(SettingsIntent.Activate("clearActivity"))
+            advanceUntilIdle()
+            assertEquals("clearActivity", harness.page().pendingConfirm)
+            assertEquals(SettingsNotice.Plain(SettingsCopy.CONFIRM_AGAIN), harness.page().notice)
+            harness.model.onIntent(SettingsIntent.DismissNotice)
+            advanceUntilIdle()
+            assertNull(harness.page().pendingConfirm)
+            assertNull(harness.page().notice)
+            assertEquals(0, harness.services.deviceClears)
+        }
+
+    @Test
+    fun clearActivityNamesTheStepThatFailed() =
+        runOnMain {
+            val harness = harness()
+            harness.services.imageFails = true
+            harness.model.onIntent(SettingsIntent.Activate("clearActivity"))
+            advanceUntilIdle()
+            harness.model.onIntent(SettingsIntent.Activate("clearActivity"))
+            advanceUntilIdle()
+            val notice = harness.page().notice
+            assertIs<SettingsNotice.ClearIncomplete>(notice)
+            assertEquals(listOf(SettingsCopy.CLEAR_NAME_IMAGES), notice.failed)
+            assertFalse(notice.toString().contains("unavailable"))
+        }
+
+    @Test
     fun queryIsStored() =
         runOnMain {
             val harness = harness()

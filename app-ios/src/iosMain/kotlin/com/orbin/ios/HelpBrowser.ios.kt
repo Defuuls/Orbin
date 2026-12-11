@@ -41,16 +41,22 @@ private const val CLOSE_BAR_POINTS = 52.0
  * Opens Help in a web view inside the app. The page can only follow https links
  * [LinkPolicy] accepts, and nothing opens under Strict DNS.
  */
-internal fun presentHelpBrowser(url: String) {
+internal fun presentHelpBrowser(
+    url: String,
+    title: String,
+    close: String,
+) {
     val safe = helpBrowserTarget(url, NativeUiSettings.current.allowsSystemNetworkFeatures) ?: return
     val presenter = topViewController() ?: return
-    val page = HelpBrowserController(safe)
+    val page = HelpBrowserController(safe, title, close)
     page.modalPresentationStyle = UIModalPresentationPageSheet
     presenter.presentViewController(page, animated = true, completion = null)
 }
 
 internal class HelpBrowserController(
     private val url: String,
+    private val pageTitle: String,
+    private val closeLabel: String,
 ) : UIViewController(nibName = null, bundle = null) {
     private val navigation = HelpBrowserNavigation()
     private var web: WKWebView? = null
@@ -58,12 +64,12 @@ internal class HelpBrowserController(
 
     override fun viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor.whiteColor
+        view.backgroundColor = UIColor.systemBackgroundColor
         (view as UIAccessibilityIdentificationProtocol).accessibilityIdentifier = HELP_BROWSER
-        title = "Help"
+        title = pageTitle
         val dismiss =
             UIButton.buttonWithType(UIButtonTypeSystem).apply {
-                setTitle("Close", forState = UIControlStateNormal)
+                setTitle(closeLabel, forState = UIControlStateNormal)
                 val action =
                     UIAction.actionWithHandler {
                         dismissViewControllerAnimated(true, null)
@@ -83,6 +89,9 @@ internal class HelpBrowserController(
                     },
             )
         page.navigationDelegate = navigation
+        page.opaque = false
+        page.backgroundColor = UIColor.systemBackgroundColor
+        page.scrollView.backgroundColor = UIColor.systemBackgroundColor
         page.autoresizingMask = UIViewAutoresizingFlexibleWidth or UIViewAutoresizingFlexibleHeight
         (page as UIAccessibilityIdentificationProtocol).accessibilityIdentifier = HELP_BROWSER
         view.addSubview(page)
