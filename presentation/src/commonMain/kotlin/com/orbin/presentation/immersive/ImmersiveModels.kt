@@ -172,6 +172,7 @@ sealed interface ImmersiveEffect {
         val post: FeedPost,
     ) : ImmersiveEffect
 
+    /** The host places [file] with SaveToLibrary. A host that ignores this drops the save. */
     data class SaveFile(
         val post: FeedPost,
         val file: FeedMedia,

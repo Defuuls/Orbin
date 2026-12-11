@@ -120,7 +120,7 @@ The sidebar, the rail, the start-edge indicator, and the column's padding follow
 
 ## Largest font
 
-Labels stay on one line. `maxLines` is 1, `softWrap` is false, and overflow is ellipsis, the same text rules as the tab-bar label. At the largest font (the gallery's 2× scale) the labeled sidebar still shows those labels and ellipsizes them. It does not turn into the icon rail because a label no longer fits.
+Labels stay on one line. `maxLines = 1`, `softWrap = false`, and overflow is ellipsis, the same text rules as the tab-bar label. At the largest font (the gallery's 2× scale) the labeled sidebar still shows those labels and ellipsizes them. It does not turn into the icon rail because a label no longer fits.
 
 The rail draws no labels at any font scale, including the default size. Its items are the icon, the start-edge bar when selected, the hover fill, the focus ring, and the tooltip.
 

@@ -48,13 +48,9 @@ import com.orbin.ui.keyboard.KeyboardShortcuts
 import com.orbin.ui.keyboard.SearchFocus
 import com.orbin.ui.keyboard.bindSearchFocus
 import com.orbin.ui.resources.Res
-import com.orbin.ui.resources.thread_files
 import com.orbin.ui.resources.thread_jump_previous
-import com.orbin.ui.resources.thread_posts
 import com.orbin.ui.resources.thread_refresh
 import com.orbin.ui.resources.thread_search
-import com.orbin.ui.resources.thread_select
-import com.orbin.ui.resources.thread_select_on
 import com.orbin.ui.resources.ui_back
 import com.orbin.ui.resources.ui_empty_title
 import com.orbin.ui.resources.ui_try_again
@@ -87,6 +83,11 @@ fun ThreadScreen(
     onIntent: (ThreadIntent) -> Unit,
     modifier: Modifier = Modifier,
     belowFailure: (@Composable () -> Unit)? = null,
+    threadTabsBar: (@Composable () -> Unit)? = null,
+    initialPostId: Long? = null,
+    onInitialPostConsumed: () -> Unit = {},
+    mediaScrollIndex: Int? = null,
+    onMediaScrollConsumed: () -> Unit = {},
 ) {
     val scheme = LocalScheme.current
     val intent = rememberUpdatedState(onIntent)
@@ -102,7 +103,18 @@ fun ThreadScreen(
             )
         }
     KeyboardShortcuts(onShortcut = sink::perform, modifier = modifier) {
-        ThreadFrame(state, onIntent, search, scheme, belowFailure)
+        ThreadFrame(
+            state,
+            onIntent,
+            search,
+            scheme,
+            belowFailure,
+            threadTabsBar,
+            initialPostId,
+            onInitialPostConsumed,
+            mediaScrollIndex,
+            onMediaScrollConsumed,
+        )
     }
 }
 
@@ -113,6 +125,11 @@ private fun ThreadFrame(
     search: SearchFocus,
     scheme: UiScheme,
     belowFailure: (@Composable () -> Unit)?,
+    threadTabsBar: (@Composable () -> Unit)?,
+    initialPostId: Long?,
+    onInitialPostConsumed: () -> Unit,
+    mediaScrollIndex: Int?,
+    onMediaScrollConsumed: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize().background(scheme.ground)) {
         when (state) {
@@ -132,7 +149,17 @@ private fun ThreadFrame(
                     )
                     if (belowFailure != null) belowFailure()
                 }
-            is ScreenState.Content -> ThreadContent(state.data, onIntent, search)
+            is ScreenState.Content -> {
+                ThreadFocus(
+                    state.data,
+                    onIntent,
+                    initialPostId,
+                    onInitialPostConsumed,
+                    mediaScrollIndex,
+                    onMediaScrollConsumed,
+                )
+                ThreadContent(state.data, onIntent, search, threadTabsBar)
+            }
         }
     }
 }
@@ -142,13 +169,14 @@ private fun ThreadContent(
     content: ThreadContent,
     onIntent: (ThreadIntent) -> Unit,
     search: SearchFocus,
+    threadTabsBar: (@Composable () -> Unit)?,
 ) {
     val inline = rememberThreadInlineState()
     CompositionLocalProvider(
         LocalThreadPlayback provides content.playback,
         LocalThreadInline provides inline,
     ) {
-        ThreadBody(content, onIntent, search)
+        ThreadBody(content, onIntent, search, threadTabsBar)
     }
 }
 
@@ -157,6 +185,7 @@ private fun ThreadBody(
     content: ThreadContent,
     onIntent: (ThreadIntent) -> Unit,
     search: SearchFocus,
+    threadTabsBar: (@Composable () -> Unit)?,
 ) {
     val list = LocalRetainedThreadList.current ?: rememberLazyListState()
     val reduceMotion = LocalReduceMotion.current
@@ -180,6 +209,7 @@ private fun ThreadBody(
     }
     Column(Modifier.fillMaxSize()) {
         ThreadBar(content, onIntent, search)
+        threadTabsBar?.invoke()
         val notice = content.notice
         if (notice != null) {
             BasicText(
@@ -229,10 +259,21 @@ private fun ColumnScope.PostsList(
                 )
             }
         }
+        val preview = content.preview
+        if (preview != null) {
+            ThreadPreview(
+                preview,
+                onIntent,
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = (OrbinMetrics.ICON_BUTTON + OrbinMetrics.SCREEN).dp),
+            )
+        }
+        val edge = if (content.jumpAtStart) Alignment.BottomStart else Alignment.BottomEnd
         JumpControls(
             newCount = content.newCount,
             onIntent = onIntent,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(OrbinMetrics.SCREEN.dp),
+            modifier = Modifier.align(edge).padding(OrbinMetrics.SCREEN.dp),
         )
     }
 }
@@ -246,7 +287,6 @@ private fun ThreadBar(
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
     val searchLabel = stringResource(Res.string.thread_search)
-    val select = stringResource(if (content.textSelect) Res.string.thread_select_on else Res.string.thread_select)
     Column(Modifier.fillMaxWidth().background(scheme.surface)) {
         OrbinTopBar(
             title = content.title,
@@ -266,31 +306,7 @@ private fun ThreadBar(
                         onClick = { onIntent(ThreadIntent.Refresh) },
                     ),
                 ),
-            overflow =
-                listOf(
-                    BarAction(
-                        icon = OrbinIcons.Layout,
-                        label =
-                            stringResource(
-                                if (content.pane == ThreadPane.Files) {
-                                    Res.string.thread_posts
-                                } else {
-                                    Res.string.thread_files
-                                },
-                            ),
-                        tag = ThreadTags.LAYOUT,
-                        onClick = {
-                            val next = if (content.pane == ThreadPane.Files) ThreadPane.Posts else ThreadPane.Files
-                            onIntent(ThreadIntent.SetPane(next))
-                        },
-                    ),
-                    BarAction(
-                        icon = OrbinIcons.Copy,
-                        label = select,
-                        tag = ThreadTags.SELECT,
-                        onClick = { onIntent(ThreadIntent.ToggleTextSelect) },
-                    ),
-                ),
+            overflow = ThreadOverflow(content, onIntent),
             overflowTag = ThreadTags.MORE,
         )
         val query = rememberTextFieldState(content.search)

@@ -6,7 +6,9 @@ package com.orbin.presentation.nav
  * `j` and `k` move the selection. Feed and Thread scroll that row into view. [openBeside] is
  * kept for a future two-pane host: no screen passes [split], so a move does not open another
  * pane. Escape closes an open detail first, then goes back. Command or Ctrl+R refreshes.
- * Command or Ctrl+L focuses the search field.
+ * Command or Ctrl+L focuses the search field. Up and Down move inside the sidebar or the rail.
+ * They do not move the Feed or Thread selection. `openBeside` stays unused until a two-pane host
+ * passes it.
  *
  * Catalog calls [dispatchShortcut] from its own screen. This file does not touch that screen.
  */
@@ -16,6 +18,8 @@ enum class Shortcut {
     Refresh,
     FocusSearch,
     Escape,
+    Up,
+    Down,
 }
 
 /** What [dispatchShortcut] asks the screen's ViewModel to do. */
@@ -32,6 +36,11 @@ sealed interface ShortcutStep {
     data object CloseDetail : ShortcutStep
 
     data object Back : ShortcutStep
+
+    /** Up or Down in the sidebar. [forward] is Down. */
+    data class Side(
+        val forward: Boolean,
+    ) : ShortcutStep
 }
 
 /**
@@ -49,6 +58,8 @@ fun dispatchShortcut(
         Shortcut.Refresh -> ShortcutStep.Refresh
         Shortcut.FocusSearch -> ShortcutStep.FocusSearch
         Shortcut.Escape -> if (detailOpen) ShortcutStep.CloseDetail else ShortcutStep.Back
+        Shortcut.Up -> ShortcutStep.Side(forward = false)
+        Shortcut.Down -> ShortcutStep.Side(forward = true)
     }
 
 /**
@@ -63,6 +74,7 @@ class ShortcutSink(
     private val onFocusSearch: () -> Unit = {},
     private val onCloseDetail: () -> Unit = {},
     private val onBack: () -> Unit = {},
+    private val onSide: (forward: Boolean) -> Unit = {},
 ) {
     fun perform(shortcut: Shortcut) {
         when (val step = dispatchShortcut(shortcut, detailOpen, split)) {
@@ -71,6 +83,7 @@ class ShortcutSink(
             ShortcutStep.FocusSearch -> onFocusSearch()
             ShortcutStep.CloseDetail -> onCloseDetail()
             ShortcutStep.Back -> onBack()
+            is ShortcutStep.Side -> onSide(step.forward)
         }
     }
 }
@@ -85,6 +98,8 @@ data class ShortcutTitles(
     val refresh: String,
     val search: String,
     val back: String,
+    val up: String,
+    val down: String,
 )
 
 /**

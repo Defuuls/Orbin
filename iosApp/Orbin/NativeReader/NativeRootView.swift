@@ -633,7 +633,8 @@ struct NativeRootView: View {
         })
     }
 
-    /// The old search, opened as a sheet from the search button on Posts.
+    /// Search, opened as a sheet from the search button on Posts. The sheet is the shared screen
+    /// while the destination flag is on, and the old search of loaded threads while it is off.
     private func withHostedSearchSheet<Content: View>(_ content: Content) -> some View {
         content.sheet(isPresented: $showHostedSearch) {
             NavigationStack {
@@ -770,7 +771,23 @@ struct NativeRootView: View {
     private var boardsView: some View {
         Group {
             if RedesignHostKt.redesignBoardsEnabled() {
-                RedesignBoardList { _, _, _ in }
+                RedesignBoardList { providerId, code, title in
+                    let board = boards.first { $0.providerId == providerId && $0.code == code }
+                        ?? NativeBoardItem(
+                            id: "\(providerId)#\(code)",
+                            providerId: providerId,
+                            code: code,
+                            title: title,
+                            siteLabel: "",
+                            isFavorite: false
+                        )
+                    if RedesignHostKt.redesignCatalogEnabled() {
+                        catalogBoard = board
+                    } else {
+                        selectBoard(board)
+                        selectedTab = .posts
+                    }
+                }
             } else {
                 legacyBoards
             }

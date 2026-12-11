@@ -2,6 +2,7 @@ package com.orbin.app.redesign
 
 import android.content.Context
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.orbin.app.navigation.DisplayedFileSaver
 import com.orbin.app.search.SearchBindings
 import com.orbin.app.settings.AndroidSettingsServices
 import com.orbin.app.settings.SettingsGraph
@@ -16,6 +17,7 @@ import com.orbin.feature.settings.BackupService
 import com.orbin.graph.SharedGraph
 import com.orbin.platform.Clipboard
 import com.orbin.platform.ShareSheet
+import com.orbin.presentation.archive.ArchiveAccess
 import com.orbin.presentation.feed.FeedReader
 import com.orbin.presentation.feed.RepositoryFeedReader
 import com.orbin.presentation.firstrun.FirstRunViewModel
@@ -38,6 +40,7 @@ import com.orbin.presentation.thread.ThreadReaderPorts
 class AppServices(
     val graph: SharedGraph,
     val android: AndroidServices,
+    private val archives: ArchiveAccess? = null,
 ) {
     fun searchBindings(): SearchBindings =
         SearchBindings(
@@ -68,8 +71,10 @@ class AppServices(
                     history = graph.history,
                     savedThreads = graph.savedThreads,
                     settings = graph.settings.settings,
+                    boards = graph.boardPreferencesRepository,
+                    savePage = { thread -> saveThreadPage(graph.threadArchive, android.downloads, thread) },
                 ),
-            archives = null,
+            archives = archives,
         )
 
     fun firstRunViewModel(): FirstRunViewModel =
@@ -133,6 +138,7 @@ class AndroidServices(
     val backup: BackupService,
     val shareSheet: ShareSheet,
     val clipboard: Clipboard,
+    val fileSaver: DisplayedFileSaver,
 )
 
 /**

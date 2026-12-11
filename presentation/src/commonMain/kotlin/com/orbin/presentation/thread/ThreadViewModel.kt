@@ -52,6 +52,8 @@ class ThreadViewModel(
     private var loadJob: Job? = null
     private var liveJob: Job? = null
     private var historyWritten = false
+    private var savingPage = false
+    private var lastFailure: DataError? = null
 
     override val state: StateFlow<ScreenState<ThreadContent>> = states.asStateFlow()
 
@@ -82,11 +84,13 @@ class ThreadViewModel(
     }
 
     init {
+        hold = hold.copy(canSavePage = ports.savePage != null, canAutoCollapse = ports.boards != null)
         viewModelScope.launch {
             hold = hold.copy(memory = ports.memory.get(key))
             launch { ports.memory.observe(key).collect { incoming -> applyMemory(incoming) } }
             launch { ports.bookmarks.observeBookmark(key).collect { incoming -> applyBookmark(incoming) } }
             launch { ports.settings.collect { incoming -> applySettings(incoming) } }
+            launch { watchAutoCollapse() }
             load(force = false)
         }
     }
@@ -145,6 +149,9 @@ class ThreadViewModel(
                 viewModelScope.launch { ports.memory.update(key) { work.value.copy(key = key) } }
             is ThreadWork.WriteBookmark ->
                 viewModelScope.launch { writeBookmark(work) }
+            ThreadWork.SavePage -> savePage()
+            is ThreadWork.SetAutoCollapse ->
+                viewModelScope.launch { ports.boards?.setAutoCollapse(key.provider, key.board, work.enabled) }
         }
     }
 
@@ -183,21 +190,28 @@ class ThreadViewModel(
         val baseline = hold.memory.knownPostIds
         val recorded = recordKnown(hold.memory, visible)
         hold =
-            hold.copy(
-                thread = visible,
-                memory = recorded,
-                visitBaseline = baseline,
-                fromSaved = fromSaved,
-                loading = false,
-                failed = null,
-                webUrl = ports.threads.threadWebUrl(key),
+            withAutoCollapse(
+                hold.copy(
+                    thread = visible,
+                    memory = recorded,
+                    visitBaseline = baseline,
+                    fromSaved = fromSaved,
+                    loading = false,
+                    failed = null,
+                    webUrl = ports.threads.threadWebUrl(key),
+                ),
             )
+        lastFailure = null
         offers.value = null
         restoreAnchor()
         publish()
         val stored = ports.memory.get(key)
-        val next = recordKnown(stored, visible)
-        if (next != stored) ports.memory.update(key) { recordKnown(it, visible) }
+        val next = withAutoCollapse(hold.copy(memory = recordKnown(stored, visible))).memory
+        if (next != stored) {
+            ports.memory.update(key) { current ->
+                withAutoCollapse(hold.copy(memory = recordKnown(current, visible))).memory
+            }
+        }
         if (!fromSaved) {
             ports.savedThreads.cacheLastLoaded(thread)
             recordHistory(visible)
@@ -205,6 +219,7 @@ class ThreadViewModel(
     }
 
     private suspend fun acceptFailure(error: DataError) {
+        lastFailure = error
         if (hold.thread != null) {
             hold = hold.copy(loading = false, refreshError = error.toUiError())
             offers.value = null
@@ -222,8 +237,9 @@ class ThreadViewModel(
     }
 
     private fun offerFor(error: DataError): ArchiveOffer? {
-        val access = archives ?: return null
-        if (!error.offersDeletedThreadArchive()) return null
+        val access = archives
+        val asked = hold.settings.threadReading.deletedThreadArchive
+        if (access == null || !asked || !error.offersDeletedThreadArchive()) return null
         return ArchiveOffer(key.board.value, key.thread.value, access.hostName)
     }
 
@@ -253,9 +269,12 @@ class ThreadViewModel(
     }
 
     private fun applyMemory(memory: ThreadMemory) {
-        if (memory == hold.memory) return
-        hold = hold.copy(memory = memory)
+        val next = withAutoCollapse(hold.copy(memory = memory))
+        if (next.memory == hold.memory) return
+        val write = next.memory != memory
+        hold = next
         publish()
+        if (write) perform(ThreadWork.WriteMemory(next.memory))
     }
 
     private fun applyBookmark(bookmark: com.orbin.core.model.Bookmark?) {
@@ -266,8 +285,43 @@ class ThreadViewModel(
 
     private fun applySettings(settings: com.orbin.core.model.AppSettings) {
         if (settings == hold.settings) return
-        hold = hold.copy(settings = settings)
+        val stack = if (settings.threadReading.quotePreviews) hold.previewStack else emptyList()
+        hold = hold.copy(settings = settings, previewStack = stack)
+        val error = lastFailure
+        if (hold.thread == null && error != null) offers.value = offerFor(error)
         publish()
+    }
+
+    private suspend fun watchAutoCollapse() {
+        val boards = ports.boards ?: return
+        boards.observeAutoCollapse(key.provider, key.board).collect { enabled ->
+            val cleared =
+                if (enabled) {
+                    hold.memory
+                } else {
+                    hold.memory.copy(foldedPaths = hold.memory.foldedPaths - AUTO_COLLAPSE_MARK)
+                }
+            val next = withAutoCollapse(hold.copy(autoCollapse = enabled, memory = cleared))
+            val write = next.memory != hold.memory
+            if (next.autoCollapse == hold.autoCollapse && !write) return@collect
+            hold = next
+            publish()
+            if (write) perform(ThreadWork.WriteMemory(next.memory))
+        }
+    }
+
+    private fun savePage() {
+        if (savingPage) return
+        val thread = hold.thread ?: return
+        val save = ports.savePage ?: return
+        savingPage = true
+        viewModelScope.launch {
+            val saved = runCatching { save(thread) }.getOrDefault(false)
+            val notice = if (saved) MessageKey.THREAD_PAGE_SAVED else MessageKey.THREAD_PAGE_FAILED
+            hold = hold.copy(notice = notice)
+            savingPage = false
+            publish()
+        }
     }
 
     private fun publish() {

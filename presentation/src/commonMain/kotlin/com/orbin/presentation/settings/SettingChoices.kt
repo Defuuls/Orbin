@@ -8,6 +8,7 @@ import com.orbin.core.model.CatalogSort
 import com.orbin.core.model.DohProvider
 import com.orbin.core.model.DownloadOrganization
 import com.orbin.core.model.FormFactor
+import com.orbin.core.model.JumpButtonEdge
 import com.orbin.core.model.LiveRefreshInterval
 import com.orbin.core.model.NightSchedule
 import com.orbin.core.model.ReaderFont
@@ -125,6 +126,17 @@ private fun motionChoices(): List<ChoiceSpec> =
             { it.threadReading.liveRefresh },
         ) { value ->
             setThreadReadingSettings(latest().threadReading.copy(liveRefresh = value))
+        },
+        enumChoice(
+            "jumpButtonEdge",
+            SettingsSection.READING,
+            SettingsCopy.JUMP_BUTTON,
+            "threadReading",
+            JumpButtonEdge.entries,
+            { it.label },
+            { it.threadReading.jumpButtonEdge },
+        ) { value ->
+            setThreadReadingSettings(latest().threadReading.copy(jumpButtonEdge = value))
         },
     )
 

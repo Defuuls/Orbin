@@ -109,7 +109,7 @@ OP and NEW are the only weights outside 400–700. Both are 11/14 at 800, with 0
 
 Compact is the default. A phone list row is at least 80 dp: a 64 dp thumbnail, 8 dp vertical padding, and 16 dp horizontal padding. The thumbnail-to-text gap is 12 dp. Card density is defined so a card layout can be offered later. `LIST_THUMB_SIZE` is the only definition of the 64 dp list thumbnail; compact density reads it.
 
-The 4 dp grid covers the spacing and layout sizes below. It does not cover type. Named exceptions, each pinned to its value: `size.focusRing` and `size.switchOffRing` (1.5 dp), `size.focusRingInset` (2 dp), `size.switchThumb` (22 dp), `size.switchInset` (3 dp), and the system insets (`size.topInsetIos` 54, `size.bottomInsetIos` 34, `size.topInsetAndroid` 32, `size.bottomInsetAndroid` 24). `size.touchIos` is the platform minimum and `size.divider` is a hairline.
+The 4 dp grid covers the spacing and layout sizes below. It does not cover type. Named exceptions, each pinned to its value: `size.focusRing` and `size.switchOffRing` (1.5 dp), `size.focusRingInset` (2 dp), `size.switchThumb` (22 dp), `size.switchInset` (3 dp), and the system insets (`size.topInsetIos` 54, `size.bottomInsetIos` 34, `size.topInsetAndroid` 32, `size.bottomInsetAndroid` 24). `size.sidebarIndicator` is the 3 dp exception. `size.touchIos` is the platform minimum and `size.divider` is a hairline. Hover uses `OrbinMetrics.HOVER_ALPHA` (0.06), the alpha of `color.text` inside a hovered item.
 
 | Token | Value | Use |
 | --- | --- | --- |
@@ -132,6 +132,13 @@ The 4 dp grid covers the spacing and layout sizes below. It does not cover type.
 | `size.topBar` | 48dp | Top bar |
 | `size.tabs` | 40dp | Sort tabs |
 | `size.bottomNav` | 56dp | Bottom nav, plus the bottom inset |
+| `size.sidebarIndicator` | 3dp | Selected sidebar and rail start-edge bar |
+| `size.rail` | 80dp | Icon-only rail, excluding the start safe inset |
+| `size.sidebar` | 240dp | Labeled sidebar from 840 dp up to, and not including, 1200 dp |
+| `size.sidebarWide` | 280dp | Labeled sidebar at 1200 dp and wider |
+| `size.sidebarWideMin` | 1200dp | Raw-dp threshold for the wide sidebar |
+| `size.expandedWindow` | 840dp | Labeled sidebar from this width up, when the height is at least 600 dp |
+| `size.detailMin` | 360dp | Minimum detail pane. Below this, the content is one pane |
 | `size.buttonPrimary` | 40dp | Filled button |
 | `size.buttonOutlined` | 36dp | Outlined button |
 | `size.pillNew` | 36dp | New-count pill. Hit area extends to 48 dp |

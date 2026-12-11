@@ -61,19 +61,31 @@ data class ReaderPaneWidths(
  * The catalog gets five twelfths of the width after the divider, rounded down and capped at
  * 420dp; the thread gets the remainder. Call only for windows eligible for two panes: widths
  * below [TWO_PANE_MIN_WIDTH_DP] are rejected, and the caller still checks the window height.
+ *
+ * A leftover after the rail or sidebar uses [paneWidths], which keeps this fraction and cap
+ * and does not apply the 700 dp check. That check stays on the window.
  */
 fun readerPaneWidths(windowWidthDp: Int): ReaderPaneWidths {
     require(windowWidthDp >= TWO_PANE_MIN_WIDTH_DP) {
         "Two panes require a window at least ${TWO_PANE_MIN_WIDTH_DP}dp wide."
     }
+    return paneWidths(windowWidthDp)
+}
+
+/**
+ * Five twelfths of [widthDp] after the divider, rounded down and capped at 420 dp.
+ * The thread gets the remainder. Unlike [readerPaneWidths], a leftover under 700 dp is accepted.
+ * The caller checks the window size and the detail floor.
+ */
+fun paneWidths(widthDp: Int): ReaderPaneWidths {
     val catalog =
-        ((windowWidthDp.toLong() - PANE_DIVIDER_DP) * CATALOG_PANE_NUMERATOR / CATALOG_PANE_DENOMINATOR)
-            .coerceAtMost(CATALOG_PANE_MAX_DP.toLong())
+        ((widthDp.toLong() - PANE_DIVIDER_DP) * CATALOG_PANE_NUMERATOR / CATALOG_PANE_DENOMINATOR)
+            .coerceIn(0L, CATALOG_PANE_MAX_DP.toLong())
             .toInt()
     return ReaderPaneWidths(
         catalogDp = catalog,
         dividerDp = PANE_DIVIDER_DP,
-        threadDp = windowWidthDp - PANE_DIVIDER_DP - catalog,
+        threadDp = widthDp - PANE_DIVIDER_DP - catalog,
     )
 }
 

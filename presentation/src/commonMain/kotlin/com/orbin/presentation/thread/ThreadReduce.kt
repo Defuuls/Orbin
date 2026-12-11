@@ -14,7 +14,15 @@ internal fun reduce(
     now: Long,
 ): ThreadStep {
     val current = if (intent is ThreadIntent.JumpTo) hold else hold.copy(notice = null)
-    return when (intent) {
+    return readingReduce(current, intent) ?: postedReduce(current, intent, now)
+}
+
+private fun postedReduce(
+    current: ThreadHold,
+    intent: ThreadIntent,
+    now: Long,
+): ThreadStep =
+    when (intent) {
         ThreadIntent.Retry, ThreadIntent.Refresh -> reload(current)
         is ThreadIntent.SetCollapsed -> collapse(current, intent.postId, intent.collapsed)
         is ThreadIntent.Drag -> drag(current, intent.postId, intent.offsetDp, now)
@@ -36,8 +44,8 @@ internal fun reduce(
         is ThreadIntent.SetPane -> ThreadStep(current.copy(pane = intent.pane))
         is ThreadIntent.SetFileFilter -> ThreadStep(current.copy(fileFilter = intent.filter))
         ThreadIntent.Shown, ThreadIntent.Hidden -> ThreadStep(current)
+        else -> ThreadStep(current)
     }
-}
 
 private fun reload(hold: ThreadHold): ThreadStep =
     ThreadStep(
@@ -75,7 +83,7 @@ private fun jump(
     }
 }
 
-private fun jumpTo(
+internal fun jumpTo(
     hold: ThreadHold,
     postId: Long,
 ): ThreadStep {
@@ -84,15 +92,15 @@ private fun jumpTo(
     val revealed = revealFolds(hold, postId)
     val visible = projectOrEmpty(hold.copy(memory = revealed)).any { it.id == postId }
     if (!visible) {
-        val notice =
-            if (hold.search.isNotBlank()) MessageKey.THREAD_REPLY_FILTERED else MessageKey.THREAD_REPLY_HIDDEN
+        val filtered = hold.search.isNotBlank() || hold.replyFilter != ThreadReplyFilter.All
+        val notice = if (filtered) MessageKey.THREAD_REPLY_FILTERED else MessageKey.THREAD_REPLY_HIDDEN
         return ThreadStep(hold.copy(notice = notice))
     }
     val seen = revealed.copy(seenPostIds = revealed.seenPostIds + postId)
-    return write(hold.copy(highlight = postId, notice = null), seen)
+    return write(hold.copy(highlight = postId, notice = null, previewStack = emptyList()), seen)
 }
 
-private fun jumpNotice(
+internal fun jumpNotice(
     hold: ThreadHold,
     postId: Long,
 ): MessageKey? {
@@ -113,6 +121,7 @@ private fun openMedia(
         projectOrEmpty(hold).firstOrNull { it.id == postId }?.media?.firstOrNull { it.viewerIndex == viewerIndex }
             ?: return ThreadStep(hold)
     if (media.spoiler && !media.revealed) return ThreadStep(hold)
+    val filter = if (hold.pane == ThreadPane.Files) hold.fileFilter else ThreadFileKindFilter.All
     return ThreadStep(
         hold.copy(
             effect =
@@ -121,6 +130,7 @@ private fun openMedia(
                     postId = postId,
                     url = media.url,
                     files = viewerFiles(hold),
+                    filter = filter,
                 ),
         ),
     )

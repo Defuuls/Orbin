@@ -481,6 +481,8 @@ internal fun model(
     saved: SavedThreadRepository = FakeSaved(),
     settings: MutableStateFlow<AppSettings> = MutableStateFlow(AppSettings.Default),
     archives: com.orbin.presentation.archive.ArchiveAccess? = null,
+    boards: com.orbin.domain.repository.BoardPreferencesRepository? = null,
+    savePage: (suspend (Thread) -> Boolean)? = null,
 ) = ThreadViewModel(
     sites = FakeSiteRegistry(emptyList()),
     key = threadFixtureKey,
@@ -493,6 +495,8 @@ internal fun model(
             history = history,
             savedThreads = saved,
             settings = settings,
+            boards = boards,
+            savePage = savePage,
         ),
     clock = { 5_000L },
     archives = archives,

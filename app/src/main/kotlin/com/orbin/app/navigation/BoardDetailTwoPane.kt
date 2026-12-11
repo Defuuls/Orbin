@@ -113,6 +113,8 @@ fun BoardDetailTwoPane(
                                 onOpenMedia = { index ->
                                     onOpenGallery(route.provider, route.board, route.thread, index)
                                 },
+                                mediaScrollIndex = mediaScrollIndex,
+                                onMediaScrollConsumed = onMediaScrollConsumed,
                                 legacy = {
                                     NextThreadScreen(
                                         onBack = {

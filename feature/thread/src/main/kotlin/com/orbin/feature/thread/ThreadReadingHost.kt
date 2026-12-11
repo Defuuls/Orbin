@@ -129,6 +129,31 @@ internal fun ThreadReadingSettings.toStyle(): ThreadReadingStyle =
         indentColors = if (colorfulIndents) ThreadReadingStyle.ColorfulIndents else emptyList(),
     )
 
+/**
+ * Volume keys step between posts while [enabled] and the activity is resumed.
+ * The activity already forwards those keys here. [onStep] returns false at either end
+ * so the key changes the volume instead.
+ */
+@Composable
+fun ThreadVolumeKeySteps(
+    enabled: Boolean,
+    onStep: (Boolean) -> Boolean,
+) {
+    if (!enabled) return
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val step by rememberUpdatedState(onStep)
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val unregister = VolumeKeyNavigation.register { direction -> step(direction > 0) }
+            try {
+                awaitCancellation()
+            } finally {
+                unregister()
+            }
+        }
+    }
+}
+
 private fun Context.copyToClipboard(text: String) = AndroidClipboard(this).copyText(text)
 
 private fun Context.sharePost(text: String) {
