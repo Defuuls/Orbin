@@ -721,7 +721,7 @@ struct NativeRootView: View {
             )
             .fullScreenCover(item: $sharedPlayback) { play in
                 if let url = URL(string: play.url) {
-                    HostedMediaViewer(
+                    NativeMediaViewer(
                         items: [NativeMediaItem(id: play.url, url: url, isVideo: true, kind: "VIDEO")],
                         providerId: play.provider,
                         boardCode: play.board,
@@ -1567,7 +1567,7 @@ private struct NativeFeedListView: View {
         }
         .fullScreenCover(item: $playingPost) { post in
             if let video = post.video {
-                HostedMediaViewer(
+                NativeMediaViewer(
                     items: [video],
                     providerId: post.providerId,
                     boardCode: post.boardCode,

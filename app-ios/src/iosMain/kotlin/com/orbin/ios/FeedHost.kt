@@ -1,5 +1,6 @@
 package com.orbin.ios
 
+import com.orbin.platform.topViewController
 import com.orbin.presentation.feed.FeedTarget
 import com.orbin.presentation.feed.FeedViewModel
 import com.orbin.presentation.feed.FeedViewModelLease
@@ -8,6 +9,11 @@ import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.ui.feed.feedViewController
 import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
+import platform.UIKit.UIAlertAction
+import platform.UIKit.UIAlertActionStyleCancel
+import platform.UIKit.UIAlertActionStyleDefault
+import platform.UIKit.UIAlertController
+import platform.UIKit.UIAlertControllerStyleAlert
 import platform.UIKit.UIViewController
 
 /**
@@ -59,13 +65,13 @@ class IosFeedHost(
                 onChooseBoards = { this.onChooseBoards() },
                 onShare = { text, url -> shareContent(text, url) },
                 onSaveFile = { post, file ->
-                    NativeUiMedia.save(
+                    requestImmersiveSave(
                         providerId = post.key.provider.value,
                         boardCode = post.key.board.value,
                         threadId = post.key.thread.value,
                         sourceUrl = file.sourceUrl,
                         confirmed = false,
-                    ) {}
+                    )
                 },
             )
         cached = created
@@ -80,6 +86,41 @@ class IosFeedHost(
 fun openIosFeedHost(): IosFeedHost? {
     val lease = openFeedSession() ?: return null
     return IosFeedHost(lease)
+}
+
+/**
+ * Queues the file. When Photos still needs a yes, asks with the same words as the shared viewer,
+ * then saves again confirmed.
+ */
+private fun requestImmersiveSave(
+    providerId: String,
+    boardCode: String,
+    threadId: Long,
+    sourceUrl: String,
+    confirmed: Boolean,
+) {
+    NativeUiMedia.save(providerId, boardCode, threadId, sourceUrl, confirmed) { result ->
+        if (saveResultAsksAgain(result) && !confirmed) {
+            confirmPhotosSave {
+                requestImmersiveSave(providerId, boardCode, threadId, sourceUrl, confirmed = true)
+            }
+        }
+    }
+}
+
+/** "Ask before saving to Photos". Download saves; Cancel leaves the file alone. */
+private fun confirmPhotosSave(onConfirm: () -> Unit) {
+    val alert =
+        UIAlertController.alertControllerWithTitle(
+            PHOTOS_CONFIRM_TITLE,
+            message = null,
+            preferredStyle = UIAlertControllerStyleAlert,
+        )
+    alert.addAction(
+        UIAlertAction.actionWithTitle(PHOTOS_CONFIRM_DOWNLOAD, UIAlertActionStyleDefault) { _ -> onConfirm() },
+    )
+    alert.addAction(UIAlertAction.actionWithTitle(PHOTOS_CONFIRM_CANCEL, UIAlertActionStyleCancel, handler = null))
+    topViewController()?.presentViewController(alert, animated = true, completion = null)
 }
 
 private fun feedModel(): FeedViewModel {
@@ -100,3 +141,6 @@ private fun feedModel(): FeedViewModel {
 }
 
 private const val MILLIS_PER_SECOND = 1000.0
+private const val PHOTOS_CONFIRM_TITLE = "Ask before saving to Photos"
+private const val PHOTOS_CONFIRM_DOWNLOAD = "Download"
+private const val PHOTOS_CONFIRM_CANCEL = "Cancel"

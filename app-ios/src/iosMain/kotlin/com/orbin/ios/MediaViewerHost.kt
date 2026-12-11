@@ -122,8 +122,12 @@ private fun viewerActions(
                 }
             }
         },
-        onShare = { file, _ ->
-            if (file.url.isNotBlank()) IosShareSheet().shareText(file.url)
+        onShare = { file, anchor ->
+            if (file.url.isNotBlank()) {
+                val sheet = IosShareSheet()
+                val rect = anchor?.asShareAnchor()
+                if (rect == null) sheet.shareText(file.url) else sheet.shareText(file.url, null, rect)
+            }
         },
         onCopyLink = { file ->
             if (file.url.isNotBlank()) IosClipboard().copyText(file.url)

@@ -53,6 +53,9 @@ enum class NativeSaveResult {
     REFUSED,
 }
 
+/** True when the save callback must ask, then call save again with confirmed true. */
+internal fun saveResultAsksAgain(result: NativeSaveResult): Boolean = result == NativeSaveResult.NEEDS_CONFIRMATION
+
 /**
  * Whether a save to the Photos library must be confirmed first. Private saves never reach Photos,
  * and neither does a file Photos cannot hold, so neither needs asking; this is the Compose
