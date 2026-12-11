@@ -637,6 +637,7 @@ struct NativeRootView: View {
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Done") { showHostedSearch = false }
+                                .keyboardShortcut(.cancelAction)
                         }
                     }
             }
@@ -2328,6 +2329,7 @@ struct NativeJumpBarSheet: View {
                     Button("Done") {
                         dismiss()
                     }
+                    .keyboardShortcut(.cancelAction)
                 }
             }
         }

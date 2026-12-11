@@ -48,6 +48,51 @@ final class ComposeRootBridgeTests: XCTestCase {
         XCTAssertTrue(sheet.view.accessibilityViewIsModal)
     }
 
+    func testTheHostDoesNotTakeTheKeyboardAndEscapeDismissesASheet() {
+        let readerEscape = UIKeyCommand(
+            input: UIKeyCommand.inputEscape,
+            modifierFlags: [],
+            action: #selector(ComposePresentationHost.dismissPresentedSheet)
+        )
+        let readerJ = UIKeyCommand(input: "j", modifierFlags: [], action: #selector(ComposePresentationHost.dismissPresentedSheet))
+        let dismiss = UIKeyCommand(
+            input: UIKeyCommand.inputEscape,
+            modifierFlags: [],
+            action: #selector(ComposePresentationHost.dismissPresentedSheet)
+        )
+
+        let idle = ComposePresentationHost.mergedKeyCommands(
+            presented: nil,
+            content: [readerJ, readerEscape],
+            dismissEscape: dismiss
+        )
+        XCTAssertEqual(idle.map(\.input), ["j", UIKeyCommand.inputEscape])
+
+        let sheetOwnsEscape = ComposePresentationHost.mergedKeyCommands(
+            presented: [readerEscape],
+            content: [readerJ, readerEscape],
+            dismissEscape: dismiss
+        )
+        XCTAssertTrue(sheetOwnsEscape.isEmpty)
+
+        let sheetNeedsEscape = ComposePresentationHost.mergedKeyCommands(
+            presented: [readerJ],
+            content: [readerJ, readerEscape],
+            dismissEscape: dismiss
+        )
+        XCTAssertEqual(sheetNeedsEscape.count, 1)
+        XCTAssertTrue(ComposePresentationHost.isBareEscape(sheetNeedsEscape[0]))
+        XCTAssertEqual(sheetNeedsEscape[0].action, #selector(ComposePresentationHost.dismissPresentedSheet))
+
+        let compose = UIViewController()
+        let host = ComposePresentationHost(content: compose)
+        host.loadViewIfNeeded()
+        XCTAssertFalse(host.canBecomeFirstResponder)
+        XCTAssertFalse(host.view.canBecomeFirstResponder)
+        XCTAssertNil(host.keyCommands)
+        XCTAssertEqual(host.preferredFocusEnvironments.first as? UIViewController, compose)
+    }
+
     func testTheLockCoverFollowsTheComposeViewOntoThePresentationHost() {
         let compose = UIViewController()
         compose.loadViewIfNeeded()
