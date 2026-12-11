@@ -46,6 +46,8 @@ code, tests, performance). These decisions are approved; build on them rather th
 
 - **#1143** iOS "Clear local activity" in the new Settings clears what the old screen cleared (image caches, video and web data, hidden and selected threads). `IosSettingsServices` is now in `app-ios` commonMain behind a `ReaderCleanup`. The three cache rows are Android-only. `SettingsPlatformServicesTest.iosRowsReachOnlyTheServicesIosProvides` pins which services iOS rows reach, split into implemented and deliberately idle: a new iOS row that lands on a do-nothing `SettingsServices` default fails it.
 - **#1145** The Compose root is iOS's only interface. The Labs trial and `ComposeRootSwitch` are gone; `RootChoice` lets debug and device-perf builds open the existing root with `-OrbinExistingRoot YES`, only for cold-start comparisons. `StartupSmokeTests.testRootColdStartIsNoSlowerThanTheExistingRoot` compares the two on the iPhone simulator in CI.
+- **#1152** If the Compose root's previous launch never drew its first frame, or the first frame misses 15 seconds, that launch opens the existing root; a second miss in a row keeps every later launch on the existing root until the app build changes, and a draw inside the limit resets the count.
+- **#1152** The selected root tab is stored in the user defaults and restored on the next launch, unless the stored name is not a tab the root can draw under `IOS_ROOT_FLAGS`, in which case the root opens on Home.
 
 ### Left, in order (one PR each, drafts)
 
@@ -61,6 +63,9 @@ code, tests, performance). These decisions are approved; build on them rather th
 - **The iPad step can fail to find its simulator.** On #1143, "Compose root on iPad" failed before any test ran: `xcodebuild` reported "Unable to find a device matching the provided destination specifier" right after `simctl bootstatus` showed the iPad booted. If it happens twice, fix the workflow (for example, wait for `xcodebuild -showdestinations` to list the UDID) rather than re-running.
 - **Theme files after the flip.** With the flag on, shared theme files leave out the accent lines. Older builds reject those shorter files rather than misreading them (`ThemeText` needs eight lines). That's safe, but say so in the release notes.
 - **The guard's iOS list isn't checked against the class.** `IOS_PROVIDED` in `SettingsPlatformServicesTest` is written out by hand; a change to `IosSettingsServices` must update it.
+- **The 15 second first-frame limit is unmeasured on a device,** and the in-process swap back to the existing root, lock cover included, is compiled only by the macOS jobs.
+- The 15 second timeout swaps the child inside `ComposePresentationHost` during the same launch only when no Compose frame has drawn, so the screen is blank and nothing visible is replaced; a late frame after that swap is ignored, the lock cover still follows the reader and the host, and two consecutive missed launches keep every later launch on the existing root until the app build changes.
+- **A stored tab whose screen flag is on is ignored,** because the root still has no redesigned screen for it, so the pull request that turns a flag on must restore that tab or the reader comes back to Home.
 
 ### How this work was run
 

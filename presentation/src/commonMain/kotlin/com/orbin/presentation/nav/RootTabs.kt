@@ -105,3 +105,11 @@ class RootTabs(
 }
 
 internal const val SELECTED_TAB_KEY = "orbin.presentation.rootTab"
+
+/**
+ * Saved state that opens a root on [selected], with only that tab loaded.
+ * A fresh [SavedStateHandle] does not survive the process being killed; a host that keeps the
+ * tab's name itself passes it back here on the next launch.
+ */
+fun savedStateWithRootTab(selected: RootTab): SavedStateHandle =
+    SavedStateHandle().also { saved -> saved[SELECTED_TAB_KEY] = selected.name }

@@ -162,7 +162,13 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
     private func composeRootController(in scene: UIWindowScene, lock: AppLockModel) -> UIViewController {
         composeRoot?.dispose()
         let existing = ExistingReaderTabs()
-        let root = IosRoot(existing: existing) { ShellSignpost.drawn(root: "compose") }
+        let root = IosRoot(
+            existing: existing,
+            onFirstFrame: { ShellSignpost.drawn(root: "compose") },
+            onDrawTimedOut: { [weak self] in
+                self?.fallBackToExistingRoot()
+            }
+        )
         existing.root = root
         composeRoot = root
         let controller = root.controller()
@@ -172,6 +178,28 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         cover(lock.covered)
         installLockWindow(in: scene, lock: lock, applyCover: cover)
         return controller
+    }
+
+    /// The Compose root did not draw in time. This launch shows the existing reader instead, with
+    /// the lock cover still above it. The window root stays a `ComposePresentationHost`, so a sheet
+    /// that is already up keeps that presentation context. The next launch tries the Compose root again.
+    private func fallBackToExistingRoot() {
+        guard composeRoot != nil, let window = window, let scene = window.windowScene else { return }
+        composeRoot?.dispose()
+        composeRoot = nil
+        let lock = lockModel ?? AppLockModel()
+        lockModel = lock
+        let reader = UIHostingController(rootView: LockedNativeRoot(isCovered: lock.covered))
+        installLockWindow(in: scene, lock: lock) { [weak reader] covered in
+            reader?.rootView = LockedNativeRoot(isCovered: covered)
+            ComposeRootCover.apply(covered: covered, to: reader?.view)
+        }
+        if let host = window.rootViewController as? ComposePresentationHost {
+            host.fallBackToExistingReader(reader)
+        } else {
+            window.rootViewController = ComposePresentationHost(content: reader)
+        }
+        ComposeRootCover.apply(covered: lock.covered, to: reader.view)
     }
 
     /// The lock cover lives in its own window above the reader's. Drawn inside the reader's root,
