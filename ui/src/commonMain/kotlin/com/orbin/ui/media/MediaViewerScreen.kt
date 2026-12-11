@@ -55,7 +55,6 @@ import com.orbin.presentation.media.ViewerKind
 import com.orbin.presentation.media.ViewerLoad
 import com.orbin.presentation.media.ViewerMetrics
 import com.orbin.presentation.media.ViewerState
-import com.orbin.presentation.media.covered
 import com.orbin.presentation.media.dismissCommits
 import com.orbin.presentation.media.groundAlpha
 import com.orbin.presentation.media.horizontalDelta
@@ -63,6 +62,7 @@ import com.orbin.presentation.media.pageLoad
 import com.orbin.presentation.media.pagingEnabled
 import com.orbin.presentation.media.retryDelayMillis
 import com.orbin.presentation.media.showArrows
+import com.orbin.presentation.media.spoilerCovered
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.viewer_next
 import com.orbin.ui.resources.viewer_page_count
@@ -275,7 +275,7 @@ private fun ViewerPager(
                 ViewerPage(
                     file = item,
                     load = state.pageLoad(item.key),
-                    covered = item.covered(state.revealed),
+                    covered = item.spoilerCovered(state.revealed),
                     scale = if (page == index) state.scale else ViewerMetrics.FIT_SCALE,
                     requestBytes = requestBytes && page == index,
                     focused = focused,

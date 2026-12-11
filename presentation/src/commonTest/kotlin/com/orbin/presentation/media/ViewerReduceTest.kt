@@ -86,8 +86,8 @@ class ViewerReduceTest {
         val hidden = reduceViewer(revealed, ViewerIntent.ToggleChrome, listOf(file(ViewerKind.Image)))
         assertFalse(hidden.chrome)
         assertTrue("a" in hidden.revealed)
-        assertTrue(file(ViewerKind.Video, spoiler = true).covered(emptySet()))
-        assertFalse(file(ViewerKind.Video, spoiler = true).covered(setOf("a")))
+        assertTrue(file(ViewerKind.Video, spoiler = true).spoilerCovered(emptySet()))
+        assertFalse(file(ViewerKind.Video, spoiler = true).spoilerCovered(setOf("a")))
     }
 
     @Test

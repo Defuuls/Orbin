@@ -126,7 +126,7 @@ object ViewerMetrics {
 
 fun ViewerState.pageLoad(key: String): PageLoad = loads[key] ?: PageLoad()
 
-fun ViewerFile.covered(revealed: Set<String>): Boolean = spoiler && key !in revealed
+fun ViewerFile.spoilerCovered(revealed: Set<String>): Boolean = spoiler && key !in revealed
 
 fun viewerZoomable(kind: ViewerKind): Boolean = kind == ViewerKind.Image || kind == ViewerKind.Gif
 

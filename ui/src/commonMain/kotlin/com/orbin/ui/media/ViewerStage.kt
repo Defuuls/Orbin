@@ -117,7 +117,7 @@ internal fun ViewerPage(
     val ready = load.phase == ViewerLoad.Ready
     val zoomable = viewerZoomable(file.kind) && !covered && ready
     val transform =
-        rememberTransformableState { zoomChange, _, _ ->
+        rememberTransformableState { _, zoomChange, _, _ ->
             if (zoomable) onIntent(ViewerIntent.Pinch(zoomChange))
         }
     Box(modifier.fillMaxSize()) {
