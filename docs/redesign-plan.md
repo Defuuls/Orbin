@@ -201,8 +201,9 @@ follow that spec and the immersive section above. The chrome for the first build
 ### Search and downloads settings
 - [x] Board search and web search, with scope and source filters; saved searches; search history.
   The history switch is the Android-only `saveSearchHistory` row. Shared screen behind
-  `ScreenFlags.SEARCH`, which stays off.
-- [ ] Flag flipped and released
+  `ScreenFlags.SEARCH`, which is on. Android Search, and on iOS the Search tab and the Home
+  search sheet, show this screen. The previous search stays in the app and is not shown.
+- [ ] Released after a device check
 
 ### Settings, privacy and app
 - [x] Every stored `AppSettings` field is reachable from `SettingsCatalog` once, except
@@ -352,8 +353,10 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
     `RootTabs`, and hosts every destination. While a tab's screen is off, the root shows it in one
     shared copy of the old SwiftUI reader (`NativeRootView(hosted:)`), which draws only that tab,
     with no tab bar or iPad sidebar of its own. Search becomes a toolbar button on Posts that opens
-    the old search as a sheet, and iPad keeps the old list and thread split. On a phone, tabs load
-    when first opened, stay loaded (at most four), and a memory warning releases the hidden ones.
+    search as a sheet. While `ScreenFlags.SEARCH` is on, that sheet is the shared screen. While it
+    is off, the sheet is the old search of loaded threads. iPad keeps the old list and thread split.
+    On a phone, tabs load when first opened, stay loaded (at most four), and a memory warning
+    releases the hidden ones.
     On iPad only the selected tab is built, as in the existing iPad layout, because every view in
     the list column adds its toolbar to the column's one bar; switching tabs there starts the tab
     at its top until the Phase 3 sidebar.
@@ -430,13 +433,13 @@ stops the old reader embedding it in hosted mode.
 5. **Boards and catalog** — shared screens are behind the flag (off). Catalog header, grid,
    badges and sort sheet follow the phase 2 spec. The layout sheet (Card / Compact / Grid /
    Immersive) belongs to the feed screen, not this one.
-6. **Search** — shared screen behind `ScreenFlags.SEARCH` (default off)
+6. **Search** — shared screen behind `ScreenFlags.SEARCH`, which is on
    - [x] Field 44 dp, tab strip 40 dp with a 48 dp hit area, copy in Compose resources
    - [x] Results rows (list thumb, spoiler cover, saved searches) and the "No matches" state from the final search sheet
    - [x] ViewModel in `:presentation`, one test per intent, characterization tests ported
    - [x] Roborazzi in dark, AMOLED, and light, including the largest font scale; interaction tests
-   - [x] Android and iOS hosts wired, flag left off
-   - [ ] Flag flipped and released
+   - [x] Android and iOS hosts wired. `ScreenFlags.SEARCH` is on, so those hosts show this screen. The previous search stays the fallback until Phase 4
+   - [ ] Released after a device check
 7. **Library** (watched, saved, history, downloads) — shared screen behind `ScreenFlags.LIBRARY`,
    which is on. The screen, ViewModel, characterization, screenshots and both hosts are in.
    Those hosts show this screen. The previous Library stays the fallback until Phase 4
@@ -515,8 +518,8 @@ deletion. One PR per screen, on both apps. QA checks that screen's inventory row
 that screen's `ScreenFlags` entry is flipped, and Design gates the screen against the approved
 goldens at every window class, as defined in Phase 3. The old screen stays the fallback until Phase 4.
 
-`ScreenFlags` has ten entries. `SETTINGS`, `LIBRARY`, and `ONBOARDING` are on. The others stay
-`const false`: `FEED`, `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`, `BOARDS`, `CATALOG`, `SEARCH`.
+`ScreenFlags` has ten entries. `SETTINGS`, `LIBRARY`, `ONBOARDING`, and `SEARCH` are on. The others
+stay `const false`: `FEED`, `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`, `BOARDS`, `CATALOG`.
 
 A screen's old code can be deleted only after its flag has shipped (Gate A). The Phase 3 exit on
 a real iPad and a foldable (Gate B) is required before deleting boards, the catalog, or the shell.

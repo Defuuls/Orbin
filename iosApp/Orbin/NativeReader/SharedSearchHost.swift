@@ -2,7 +2,7 @@ import OrbinKit
 import SwiftUI
 import UIKit
 
-/// The shared search screen. The destination flag is off, so the host keeps the existing search.
+/// The shared search screen. The host shows this while `searchDestinationEnabled()` is true.
 struct SharedSearchRepresentable: UIViewControllerRepresentable {
     var onOpenThread: (String, String, Int64, String) -> Void
 
