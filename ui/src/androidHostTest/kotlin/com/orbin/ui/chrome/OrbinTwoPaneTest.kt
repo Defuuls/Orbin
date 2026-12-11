@@ -20,12 +20,14 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import com.orbin.core.model.paneWidths
 import com.orbin.core.model.readerPaneWidths
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
@@ -179,6 +181,34 @@ class OrbinTwoPaneTest {
         assertEquals(readerPaneWidths(1024).catalogDp.toFloat(), (list.right - list.left).value, 0.5f)
     }
 
+    @Test
+    fun publishedWindowSplitsTheLeftoverAndKeeps700By600() {
+        showPublished(windowWidth = 700.dp, boxWidth = 620.dp)
+        val panes = paneWidths(620)
+        val list = composeRule.onNodeWithTag(OrbinTwoPaneTags.LIST).getUnclippedBoundsInRoot()
+        val detail = composeRule.onNodeWithTag(OrbinTwoPaneTags.DETAIL).getUnclippedBoundsInRoot()
+        assertEquals(panes.catalogDp.toFloat(), (list.right - list.left).value, 0.5f)
+        assertEquals(panes.threadDp.toFloat(), (detail.right - detail.left).value, 0.5f)
+        assertTrue(panes.threadDp >= 360)
+    }
+
+    @Test
+    fun publishedWindowCollapsesWhenLeftoverDetailIsUnder360() {
+        showPublished(windowWidth = 840.dp, boxWidth = 600.dp)
+        composeRule.onNodeWithTag(OrbinTwoPaneTags.DIVIDER).assertDoesNotExist()
+        composeRule.onNodeWithTag(OrbinTwoPaneTags.LIST).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbinTwoPaneTags.DETAIL).assertDoesNotExist()
+    }
+
+    @Test
+    fun publishedWideWindowStillSplitsBesideTheSidebar() {
+        showPublished(windowWidth = 1024.dp, boxWidth = 784.dp)
+        val panes = paneWidths(784)
+        val list = composeRule.onNodeWithTag(OrbinTwoPaneTags.LIST).getUnclippedBoundsInRoot()
+        assertEquals(panes.catalogDp.toFloat(), (list.right - list.left).value, 0.5f)
+        assertEquals(457, panes.threadDp)
+    }
+
     private fun assertSplit(
         width: Int,
         catalogDp: Int,
@@ -216,6 +246,28 @@ class OrbinTwoPaneTest {
             OrbinTheme(preference = AppearancePreference.Dark) {
                 CompositionLocalProvider(LocalLayoutDirection provides direction) {
                     Box(Modifier.size(width, windowHeight).testTag(FRAME)) {
+                        OrbinTwoPane(
+                            selected = false,
+                            onCloseDetail = {},
+                            onBack = {},
+                            list = {},
+                            detail = {},
+                            detailEmpty = {},
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showPublished(
+        windowWidth: Dp,
+        boxWidth: Dp,
+    ) {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                CompositionLocalProvider(LocalRawWindow provides DpSize(windowWidth, windowHeight)) {
+                    Box(Modifier.size(boxWidth, windowHeight).testTag(FRAME)) {
                         OrbinTwoPane(
                             selected = false,
                             onCloseDetail = {},
