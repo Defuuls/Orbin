@@ -3,17 +3,22 @@ import XCTest
 
 /// The first test launches the installed production app without app-specific test flags or
 /// content fixtures, against the real board directory; it skips rather than fails when that
-/// directory cannot be reached. The second launches with the test-only bundled board directory
-/// (`-OrbinUITestBundledDirectory`, read only by debug builds) and captures the main screens at
-/// default and largest Dynamic Type as result-bundle attachments.
+/// directory cannot be reached. The others launch with the test-only bundled board directory
+/// (`-OrbinUITestBundledDirectory`, read only by debug builds). Every launch opens the Compose
+/// root, the app's one interface, except the cold-start comparison's existing-root launches.
 ///
 /// XCTest runs these in name order on one installation: the live test needs a fresh install, so
 /// it runs first, and the bundled test accepts either a finished or an unfinished setup.
 final class StartupSmokeTests: XCTestCase {
     private static let bundledDirectoryArgument = "-OrbinUITestBundledDirectory"
     private static let bundledDirectoryEnvironment = "ORBIN_UI_TEST_BUNDLED_DIRECTORY"
-    /// Mirrors `ComposeRootSwitch.ARGUMENT` in app-ios.
-    private static let composeRootArgument = "-OrbinComposeRoot"
+    /// Mirrors `RootChoice.EXISTING_ROOT_ARGUMENT` in app-ios. Only the cold-start comparison uses it.
+    private static let existingRootArgument = "-OrbinExistingRoot"
+    /// The Compose root's first launch may be this much slower than the existing root's before the
+    /// comparison fails: a ratio, plus a fixed allowance for the simulator's and XCUITest's noise.
+    private static let coldStartRatioAllowed = 1.25
+    private static let coldStartSlackSeconds = 0.4
+    private static let coldStartRuns = 5
     private static let liveDirectoryUnavailable =
         "Skipped: the real board directory did not load, so the live first-run check could not run. " +
         "This test depends on the network; testReaderScreensWithBundledBoardDirectory covers the app offline."
@@ -30,22 +35,22 @@ final class StartupSmokeTests: XCTestCase {
         usesBundledDirectory = false
     }
 
-    /// A fresh install opens the native reader on an empty Home: nothing is followed yet, so Home
+    /// A fresh install opens the Compose root on an empty Home: nothing is followed yet, so Home
     /// offers Choose Boards. Starring a board is what fills Home, and the star survives a cold
     /// launch. Skips, rather than fails, when the live directory or the board's catalog can't load.
     func testFirstLaunchFillsHomeOnceABoardIsStarred() throws {
         app.launch()
-        let posts = app.tabBars.buttons["Posts"]
-        waitUntilExists([posts, releaseNotesDoneButton()], description: "The native reader on a fresh install")
+        let home = rootTab("Home")
+        waitUntilExists([home, releaseNotesDoneButton()], description: "The Compose root on a fresh install")
         dismissReleaseNotesIfPresent()
-        waitUntilHittable([posts], description: "The Posts tab")
+        waitUntilHittable([home], description: "The Home tab")
         XCTAssertFalse(labeled("Welcome to Orbin").exists, "The native reader has no separate onboarding")
 
         let chooseBoards = button("Choose Boards")
         waitUntilExists([chooseBoards], description: "An empty Home offers Choose Boards")
         attachScreenshot(named: "ios-first-run-empty-home")
 
-        app.tabBars.buttons["Boards"].tap()
+        rootTab("Boards").tap()
         // /3/ is a SFW board whose metadata appears first in the real 4chan directory.
         // Only board metadata is captured; the live feed is never attached as a screenshot.
         let board = app.buttons.matching(
@@ -68,7 +73,7 @@ final class StartupSmokeTests: XCTestCase {
         app.terminate()
         app.launch()
         dismissReleaseNotesIfPresent()
-        waitUntilHittable([posts], description: "The Posts tab after a cold launch")
+        waitUntilHittable([home], description: "The Home tab after a cold launch")
         try assertHomeShowsThreads(chooseBoards)
     }
 
@@ -86,20 +91,15 @@ final class StartupSmokeTests: XCTestCase {
         captureMainScreens(named: "largest-text")
     }
 
-    /// With `-OrbinComposeRoot` (read only by debug builds), the Compose root draws its four-tab
-    /// bar and hosts the existing reader: Home shows the old Posts screen without its own tab bar,
-    /// with Search moved to a toolbar button. Setup is finished on the native root first, so this
-    /// checks the root, not onboarding. Named to run after the tests that need a fresh install.
-    func testSwitchedOnComposeRootHostsTheExistingReader() {
+    /// The Compose root draws its four-tab bar and hosts the existing reader: Home shows the old
+    /// Posts screen without its own tab bar, with Search moved to a toolbar button. Setup is
+    /// finished first, so this checks the root, not onboarding. Also run alone on an iPad in CI.
+    func testRootHostsTheExistingReader() {
         usesBundledDirectory = true
         launchWithBundledDirectory(textSize: .large)
         completeSetupWithBundledDirectoryIfNeeded()
 
-        launchWithBundledDirectory(textSize: .large, extraArguments: [Self.composeRootArgument, "YES"])
-        let hostedSearch = app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier == %@", "hosted-reader-search")
-        ).firstMatch
-        dismissReleaseNotesIfPresent()
+        let hostedSearch = hostedReaderSearch()
         waitUntilExists([hostedSearch], description: "Home shows the existing Posts screen inside the Compose root")
         for tab in ["Home", "Boards", "Library", "Settings"] {
             waitUntilExists([rootTab(tab)], description: "The Compose root's \(tab) tab")
@@ -119,6 +119,51 @@ final class StartupSmokeTests: XCTestCase {
         waitUntilHittable([hostedSearch], description: "Going back to Home shows Posts again")
     }
 
+    /// Cold start, Compose root against the existing root, launched in turn so both see the same
+    /// simulator. Each time runs from `launch()` until the root's Home tab can be tapped. The
+    /// Compose root's median may not exceed the existing root's by more than the allowance.
+    /// Device numbers stay with `DevicePerfTests`; this catches a regression before release.
+    func testRootColdStartIsNoSlowerThanTheExistingRoot() {
+        usesBundledDirectory = true
+        launchWithBundledDirectory(textSize: .large)
+        completeSetupWithBundledDirectoryIfNeeded()
+
+        let existingArguments = [Self.existingRootArgument, "YES"]
+        let existingHome = app.tabBars.buttons["Posts"]
+        // One unmeasured launch of each first, so neither root's samples include a one-off.
+        _ = coldStart(extraArguments: existingArguments, until: existingHome, description: "The existing root's Posts tab")
+        dismissReleaseNotesIfPresent()
+        _ = coldStart(extraArguments: [], until: rootTab("Home"), description: "The Home tab")
+        dismissReleaseNotesIfPresent()
+
+        var composeTimes: [TimeInterval] = []
+        var existingTimes: [TimeInterval] = []
+        for _ in 0..<Self.coldStartRuns {
+            existingTimes.append(coldStart(
+                extraArguments: existingArguments,
+                until: existingHome,
+                description: "The existing root's Posts tab"
+            ))
+            composeTimes.append(coldStart(extraArguments: [], until: rootTab("Home"), description: "The Home tab"))
+        }
+        let compose = median(composeTimes)
+        let existing = median(existingTimes)
+        let allowed = existing * Self.coldStartRatioAllowed + Self.coldStartSlackSeconds
+        let summary = XCTAttachment(string: """
+            Compose root: \(composeTimes.map { String(format: "%.3f", $0) }) median \(String(format: "%.3f", compose)) s
+            Existing root: \(existingTimes.map { String(format: "%.3f", $0) }) median \(String(format: "%.3f", existing)) s
+            Allowed: \(String(format: "%.3f", allowed)) s
+            """)
+        summary.name = "ios-cold-start-comparison"
+        summary.lifetime = .keepAlways
+        add(summary)
+        XCTAssertLessThanOrEqual(
+            compose,
+            allowed,
+            "The Compose root's cold start (median \(compose) s) is slower than the existing root's (\(existing) s) allows"
+        )
+    }
+
     func testLaunchPerformance() {
         let options = XCTMeasureOptions()
         options.iterationCount = 3
@@ -128,14 +173,13 @@ final class StartupSmokeTests: XCTestCase {
     }
 
     /// Continuity check: opening a thread from the feed takes 1 tap, and switching display modes
-    /// (Card, Full Card, Grid, Detail) takes at most 2 taps on the native reader.
+    /// (Card, Full Card, Grid, Detail) takes at most 2 taps on the hosted reader.
     func testMinimumClickCountContinuityWithBundledDirectory() {
         usesBundledDirectory = true
         launchWithBundledDirectory(textSize: .large)
         completeSetupWithBundledDirectoryIfNeeded()
 
-        let nativePosts = app.tabBars.buttons["Posts"]
-        if becomesHittable([nativePosts], timeout: 10) {
+        if becomesHittable([rootTab("Home")], timeout: 10) {
             let moreOptions = button("More options")
             if becomesHittable([moreOptions], timeout: 5) {
                 var modeSwitchTaps = 0
@@ -183,13 +227,17 @@ final class StartupSmokeTests: XCTestCase {
 
     private func launchWithBundledDirectory(textSize: UIContentSizeCategory, extraArguments: [String] = []) {
         app.terminate()
+        prepareBundledLaunch(textSize: textSize, extraArguments: extraArguments)
+        app.launch()
+    }
+
+    private func prepareBundledLaunch(textSize: UIContentSizeCategory, extraArguments: [String]) {
         // The flag carries a value so UIKit's "-key value" argument pairs stay aligned.
         app.launchArguments = [
             "-UIPreferredContentSizeCategoryName", textSize.rawValue,
             Self.bundledDirectoryArgument, "YES",
         ] + extraArguments
         app.launchEnvironment[Self.bundledDirectoryEnvironment] = "1"
-        app.launch()
     }
 
     /// The live test usually finishes setup first; when it was skipped or stopped early, setup
@@ -198,10 +246,9 @@ final class StartupSmokeTests: XCTestCase {
         let getStarted = app.buttons.matching(NSPredicate(format: "label == %@", "Get started")).firstMatch
         let startBrowsing = app.buttons.matching(NSPredicate(format: "label == %@", "Start browsing")).firstMatch
         let feedTab = navigationEntry("FEED")
-        let nativePosts = app.tabBars.buttons["Posts"]
-        let sidebarPosts = readerSidebarPosts()
+        let home = rootTab("Home")
         waitUntilExists(
-            [getStarted, startBrowsing, releaseNotesDoneButton(), feedTab, nativePosts, sidebarPosts],
+            [getStarted, startBrowsing, releaseNotesDoneButton(), feedTab, home],
             description: "Onboarding, this release's notes, or Home with the bundled directory"
         )
         dismissReleaseNotesIfPresent()
@@ -230,31 +277,33 @@ final class StartupSmokeTests: XCTestCase {
     private func openHomeAfterLaunch() {
         let done = releaseNotesDoneButton()
         let feedTab = navigationEntry("FEED")
-        let nativePosts = app.tabBars.buttons["Posts"]
-        let sidebarPosts = readerSidebarPosts()
-        waitUntilExists([done, feedTab, nativePosts, sidebarPosts], description: "Home or this release's notes")
+        let home = rootTab("Home")
+        waitUntilExists([done, feedTab, home], description: "Home or this release's notes")
         // The notes can arrive just after Home appears; give them a moment before using the tabs.
         if becomesHittable([done], timeout: 5) {
             done.tap()
         }
-        // The iPad reader's sidebar starts collapsed in portrait: its Posts row is on Home but off
-        // screen, so it only has to exist. A tab bar must be tappable.
-        if sidebarPosts.exists && !nativePosts.exists && !feedTab.exists {
-            return
-        }
-        waitUntilHittable([feedTab, nativePosts], description: "The Feed tab with the bundled directory")
+        waitUntilHittable([feedTab, home], description: "The Home tab with the bundled directory")
     }
 
-    /// Feed, Boards, the /3/ catalog, Library and Settings, each asserted and captured.
+    /// Each root tab and the hosted search, captured; the older shared reader's screens otherwise.
     private func captureMainScreens(named textSize: String) {
-        if app.tabBars.buttons["Posts"].exists {
-            for tab in ["Posts", "Boards", "Library", "Search", "Settings"] {
-                let button = app.tabBars.buttons[tab]
-                waitUntilHittable([button], description: "Native \(tab) tab")
+        if rootTab("Home").exists {
+            for tab in ["Home", "Boards", "Library", "Settings"] {
+                let button = rootTab(tab)
+                waitUntilHittable([button], description: "The root's \(tab) tab")
                 button.tap()
-                attachScreenshot(named: "ios-native-\(tab.lowercased())-" + textSize)
+                attachScreenshot(named: "ios-root-\(tab.lowercased())-" + textSize)
             }
-            app.tabBars.buttons["Posts"].tap()
+            rootTab("Home").tap()
+            let search = hostedReaderSearch()
+            waitUntilHittable([search], description: "Home's search button")
+            search.tap()
+            let done = button("Done")
+            waitUntilHittable([done], description: "The search sheet's Done button")
+            attachScreenshot(named: "ios-root-search-" + textSize)
+            done.tap()
+            waitUntilHittable([search], description: "Done closes search onto Home")
             return
         }
         tapNavigationEntry("FEED")
@@ -403,11 +452,33 @@ final class StartupSmokeTests: XCTestCase {
         return XCTSkip(Self.liveDirectoryUnavailable + " " + detail)
     }
 
-    /// Posts in the reader's iPad sidebar, which iPad shows instead of a tab bar.
-    private func readerSidebarPosts() -> XCUIElement {
+    /// Home's search button in the hosted reader, where the root puts Search.
+    private func hostedReaderSearch() -> XCUIElement {
         app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier == %@", "reader-sidebar-Posts")
+            NSPredicate(format: "identifier == %@", "hosted-reader-search")
         ).firstMatch
+    }
+
+    /// One cold launch with the bundled directory, timed until [element] can be tapped.
+    private func coldStart(extraArguments: [String], until element: XCUIElement, description: String) -> TimeInterval {
+        app.terminate()
+        prepareBundledLaunch(textSize: .large, extraArguments: extraArguments)
+        let started = Date()
+        app.launch()
+        let deadline = started.addingTimeInterval(60)
+        while !(element.exists && element.isHittable) {
+            if Date() > deadline {
+                XCTFail("\(description) did not appear within 60 seconds of a cold launch")
+                break
+            }
+        }
+        return Date().timeIntervalSince(started)
+    }
+
+    private func median(_ values: [TimeInterval]) -> TimeInterval {
+        let sorted = values.sorted()
+        let middle = sorted.count / 2
+        return sorted.count % 2 == 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle]
     }
 
     /// A Compose root tab, by its `ChromeTags.navItem` tag.

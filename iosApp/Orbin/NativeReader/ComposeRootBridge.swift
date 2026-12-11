@@ -56,39 +56,6 @@ extension NativeTab {
     }
 }
 
-/// Settings → Labs: the reader can try the Compose root before its switch is on. It takes effect at
-/// the next launch. A trial launch that never drew turns it off, and this section says so.
-struct ComposeRootTrialSection: View {
-    @State private var wanted = IosRootKt.composeRootTrialWanted()
-    @State private var fellBack = IosRootKt.composeRootTrialFellBack()
-
-    var body: some View {
-        Section {
-            Toggle(isOn: Binding(
-                get: { wanted },
-                set: { on in
-                    IosRootKt.setComposeRootTrialWanted(on: on)
-                    wanted = IosRootKt.composeRootTrialWanted()
-                    fellBack = IosRootKt.composeRootTrialFellBack()
-                }
-            )) {
-                Label("Try the New Navigation", systemImage: "flask")
-            }
-            .accessibilityIdentifier("compose-root-trial")
-        } header: {
-            Text("Labs")
-        } footer: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("An early version of the new tab bar. Takes effect the next time Orbin opens.")
-                if fellBack {
-                    Text("The new navigation didn't open last time, so Orbin went back to the current one.")
-                        .accessibilityIdentifier("compose-root-trial-fell-back")
-                }
-            }
-        }
-    }
-}
-
 /// `ShellDrawn` marks when the app's shell first draws, for either root, so a cold-start trace can
 /// compare the two. It is emitted once per process.
 enum ShellSignpost {

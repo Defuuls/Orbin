@@ -253,7 +253,7 @@ jobs:
           -configuration Debug
           -destination "platform=iOS Simulator,id=$ORBIN_IOS_IPAD_DEVICE"
           -parallel-testing-enabled NO
-          -only-testing:OrbinUITests/StartupSmokeTests/testSwitchedOnComposeRootHostsTheExistingReader
+          -only-testing:OrbinUITests/StartupSmokeTests/testRootHostsTheExistingReader
           -resultBundlePath "$RUNNER_TEMP/orbin-ipad-root.xcresult"
           -skipPackagePluginValidation
           CODE_SIGNING_ALLOWED=NO
