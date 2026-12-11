@@ -92,9 +92,11 @@ class SettingsLinkRowsTest {
             android.model.onIntent(SettingsIntent.OpenLink("github"))
             advanceUntilIdle()
             assertNull(android.page().request)
+            assertEquals(SettingsNotice.Plain(SettingsCopy.LINK_DNS), android.page().notice)
             android.model.onIntent(SettingsIntent.OpenLink("history"))
             advanceUntilIdle()
             assertEquals(SettingsRequest.OpenHistory, android.page().request)
+            assertEquals(SettingsNotice.Plain(SettingsCopy.LINK_DNS), android.page().notice)
 
             val ios = harness(platform = SettingPlatform.IOS, redesign = true)
             ios.settings.state.value = AppSettings(strictDohEnabled = true)
@@ -102,6 +104,10 @@ class SettingsLinkRowsTest {
             ios.model.onIntent(SettingsIntent.OpenLink("help"))
             advanceUntilIdle()
             assertNull(ios.page().request)
+            assertEquals(SettingsNotice.Plain(SettingsCopy.LINK_DNS), ios.page().notice)
+            ios.model.onIntent(SettingsIntent.OpenLink("github"))
+            advanceUntilIdle()
+            assertEquals(SettingsNotice.Plain(SettingsCopy.LINK_DNS), ios.page().notice)
             assertFalse(ios.settings.state.value.allowsSystemNetworkFeatures)
         }
 }

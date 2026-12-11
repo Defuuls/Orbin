@@ -158,6 +158,7 @@ enum class SettingsCopy {
     DNS_HINT,
     DNS_FALLBACK,
     DNS_STRICT,
+    LINK_DNS,
     PRIVATE_FILES,
     ASK_PHOTOS,
     INCOGNITO_KEYBOARD,

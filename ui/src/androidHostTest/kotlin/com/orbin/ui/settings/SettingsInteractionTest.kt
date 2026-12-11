@@ -25,6 +25,7 @@ import com.orbin.presentation.settings.SettingValue
 import com.orbin.presentation.settings.SettingsCatalog
 import com.orbin.presentation.settings.SettingsCopy
 import com.orbin.presentation.settings.SettingsIntent
+import com.orbin.presentation.settings.SettingsNotice
 import com.orbin.presentation.settings.SettingsPage
 import com.orbin.presentation.settings.SettingsSection
 import com.orbin.presentation.settings.SettingsSnapshot
@@ -166,6 +167,26 @@ class SettingsInteractionTest {
         assertTrue(SettingsCopyText.coversEveryKey())
     }
 
+    @Test
+    fun strictDnsTellsTheReaderWhyALinkStaysClosed() {
+        val snapshot = SettingsSnapshot(AppSettings(strictDohEnabled = true), SettingPlatform.ANDROID)
+        composeRule.setContent {
+            OrbinTheme {
+                SettingsScreen(
+                    ScreenState.Content(
+                        SettingsPage(
+                            snapshot = snapshot,
+                            rows = SettingsCatalog.rows(snapshot).filter { it.value is SettingValue.Link },
+                            notice = SettingsNotice.Plain(SettingsCopy.LINK_DNS),
+                        ),
+                    ),
+                    onIntent = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText(LINK_DNS_SENTENCE).assertExists()
+    }
+
     private fun show(
         intents: MutableList<SettingsIntent>,
         device: SettingPlatform = SettingPlatform.ANDROID,
@@ -200,6 +221,9 @@ class SettingsInteractionTest {
         }
     }
 }
+
+private const val LINK_DNS_SENTENCE =
+    "This link stays closed. Strict encrypted DNS is on, and opening it would use the device's DNS."
 
 private fun switchRow(
     id: String,

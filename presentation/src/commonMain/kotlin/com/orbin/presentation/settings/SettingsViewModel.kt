@@ -194,8 +194,15 @@ class SettingsViewModel(
         val spec = SettingsCatalog.link(id) ?: return
         val snap = currentSnap() ?: return
         if (!spec.platform.visibleOn(snap.device)) return
-        val request = linkRequest(spec, snap) ?: return
-        chrome.update { it.copy(request = request) }
+        val blocked = spec.destination == LinkDestination.EXTERNAL && !snap.settings.allowsSystemNetworkFeatures
+        val request = if (blocked) null else linkRequest(spec, snap)
+        chrome.update { current ->
+            when {
+                blocked -> current.copy(request = null, notice = SettingsNotice.Plain(SettingsCopy.LINK_DNS))
+                request != null -> current.copy(request = request)
+                else -> current
+            }
+        }
     }
 
     private fun activate(id: String) {
@@ -413,12 +420,11 @@ private fun linkRequest(
         LinkDestination.EXTERNAL -> externalLink(spec, snap)
     }
 
-/** Nothing when Strict DNS is on, or when the address is not an https URL [LinkPolicy] accepts. */
+/** Null when the address is not an https URL [LinkPolicy] accepts. Strict DNS is handled by the caller. */
 private fun externalLink(
     spec: LinkSpec,
     snap: SettingsSnapshot,
 ): SettingsRequest? {
-    if (!snap.settings.allowsSystemNetworkFeatures) return null
     val safe = spec.url?.let(LinkPolicy::sanitize) ?: return null
     return SettingsRequest.OpenExternal(url = safe, inAppBrowser = spec.inAppBrowser == snap.device)
 }
