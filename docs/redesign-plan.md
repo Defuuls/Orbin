@@ -174,7 +174,8 @@ The shared viewer is unbuilt. `ScreenFlags.MEDIA_VIEWER` is `const false`. The o
 ships this behaviour; these boxes are the new screen, so they stay open. Video playback comes
 only from the gated clean-room integration. Nobody builds playback fresh from
 [docs/media/video-playback-spec.md](media/video-playback-spec.md). The viewer's non-video parts
-follow that spec and the immersive section above.
+follow that spec and the immersive section above. The chrome for the first build is specified in
+[Media viewer chrome](design-system/media-viewer.md).
 
 - [ ] Pager through every file of a thread
 - [ ] Images with zoom
@@ -457,18 +458,24 @@ screenshots and interaction tests (T2), and budgets re-measured. The flag stays 
 is a later PR, one screen at a time, after the Phase 3 iOS sheet and presentation PR.
 
 ### Phase 3: iPad and foldables
+
+The expanded-window chrome (the phone tab bar, the icon rail, and the labeled sidebar) is specified in [design-system/sidebar.md](design-system/sidebar.md). The implementation is a later PR.
+
 - Expanded layouts: sidebar, list and detail side by side, keyboard shortcuts (`j`/`k`, `⌘R`,
   `⌘L`, `Esc`), pointer hover and multi-window. Phone back-stack restoration and per-entry
   ViewModel scopes are a Phase 1 requirement; this phase adds expanded and multi-window state
   on that navigator.
-- Keyboard shortcuts, before the hover work: `j` and `k` move the selection on Feed and Thread
+- Keyboard shortcuts: `j` and `k` move the selection on Feed and Thread
   and scroll that row into view. Opening the other pane has not shipped. `openBeside` stays on
   the shortcut step for a future two-pane host, and no screen passes it. `Esc` closes an open
   detail, then goes back. Command or Ctrl+R refreshes. Command or Ctrl+L focuses the search
   field. The focus ring is the existing 1.5 dp violet stroke. On an edge-to-edge row it sits
   inside the row and does not move it; a card that already has a gutter draws it outside. It
   shows only after a key. A pointer or a touch clears it. Holding Command on iPad lists the
-  shortcuts. Pointer hover is a later change. The catalog screen is not wired to these keys yet.
+  shortcuts. Pointer hover ships in the Phase 3 sidebar PR: `scheme.text` at 6% alpha inside the
+  item, with tooltips on icon-only buttons, as
+  [design-system/sidebar.md](design-system/sidebar.md) specifies. The catalog screen is not wired
+  to these keys yet.
 - iOS sheet PR (#1126): window-size full-size sheets. The screen-flag step comes
   immediately after it.
 - **Goldens at every window class,** accepted in the design review of #1124:
@@ -476,7 +483,9 @@ is a later PR, one screen at a time, after the Phase 3 iOS sheet and presentatio
     The 600 golden shows the phone layout. Two panes appear when `showsTwoPanes` on raw dp sees a
     width of at least 700 and a height of at least 600.
   - Sidebar: a board pane at 840 dp and above, icons only from 700 to 839 dp, with the selected
-    item marked by the start-edge bar and the bar width a `:ui` token.
+    item marked by the start-edge bar. The bar width is the `:ui` token
+    `OrbinMetrics.SIDEBAR_INDICATOR` (`size.sidebarIndicator`), 3 dp, in
+    [design-system/sidebar.md](design-system/sidebar.md).
   - Keyboard: the focus ring shows only for keyboard focus, Esc closes the pane before it backs
     out, and holding Cmd on iPad lists the shortcuts.
   - Hover: `scheme.text` at 6% alpha inside the element's bounds, with tooltips only on icon-only
