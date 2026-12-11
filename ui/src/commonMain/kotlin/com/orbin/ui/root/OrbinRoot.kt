@@ -81,21 +81,24 @@ fun OrbinRoot(
     val chromeMode = remember { KeyboardMode() }
     BoxWithConstraints(modifier.fillMaxSize().background(scheme.ground).testTag(RootTags.ROOT)) {
         val chrome = windowChrome(maxWidth, maxHeight)
+        val labeled = rememberUpdatedState(chrome != WindowChrome.Rail)
         val keys =
-            SideKeys { forward ->
-                chromeMode.key()
-                moveSide(
-                    forward = forward,
-                    labeled = chrome != WindowChrome.Rail,
-                    selected = current.value.selected,
-                    selectedFavorite = favoriteNow.value,
-                    favorites = favoriteRows.value,
-                    onSelect = {
-                        clearFavorite.value()
-                        selectTab.value(it)
-                    },
-                    onSelectFavorite = { selectFavorite.value(it) },
-                )
+            remember {
+                SideKeys { forward ->
+                    chromeMode.key()
+                    moveSide(
+                        forward = forward,
+                        labeled = labeled.value,
+                        selected = current.value.selected,
+                        selectedFavorite = favoriteNow.value,
+                        favorites = favoriteRows.value,
+                        onSelect = {
+                            clearFavorite.value()
+                            selectTab.value(it)
+                        },
+                        onSelectFavorite = { selectFavorite.value(it) },
+                    )
+                }
             }
         CompositionLocalProvider(
             LocalRawWindow provides DpSize(maxWidth, maxHeight),
