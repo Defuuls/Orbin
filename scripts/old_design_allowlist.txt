@@ -16,6 +16,7 @@ app/src/androidTest/kotlin/com/orbin/app/TestDatabaseModule.kt
 app/src/androidTest/kotlin/com/orbin/app/VideoPlaybackSmokeTest.kt
 # Video characterization (CH) scenarios reach the shipped playback only through its Hilt graph, since the clean-room rules forbid reading its constructor. The Hilt use leaves these files when the old playback sources are deleted (PR8 of the clean-room plan).
 app/src/androidTest/kotlin/com/orbin/app/ch/ChNetworkModule.kt
+app/src/androidTest/kotlin/com/orbin/app/ch/ChPlayerScenariosTest.kt
 app/src/androidTest/kotlin/com/orbin/app/ch/ChScenarioTest.kt
 app/src/androidTest/kotlin/com/orbin/app/ch/ChServerScenariosTest.kt
 app/src/androidTest/kotlin/com/orbin/app/ch/ChSubject.kt

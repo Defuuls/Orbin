@@ -1,0 +1,110 @@
+{
+  "id": "CH-03",
+  "scenario": "pool saturation, differing fractions",
+  "subject": "old",
+  "commit": "de4b973bbb26fd6a0084f37e25fdf3d18319a630",
+  "device": "Google sdk_gphone64_x86_64",
+  "os": "Android 15 (API 35)",
+  "network": "emulator, loopback only, scripted HTTPS origin (ChOrigin)",
+  "inputs": {
+    "surfaces": 5,
+    "shownFractions": [
+      0.1,
+      0.2,
+      0.4,
+      0.8,
+      1
+    ],
+    "audible": false
+  },
+  "outputs": {
+    "holdsPlayer": [
+      false,
+      true,
+      true,
+      true,
+      true
+    ],
+    "distinctLivePlayers": 4,
+    "droppedSurface": 1,
+    "holdsPlayerAfterDrop": [
+      false,
+      false,
+      true,
+      true,
+      true
+    ],
+    "refusedSurfaceGotPlayerAfterDrop": false,
+    "states": [
+      {
+        "hasPlayer": false,
+        "playing": false,
+        "buffering": false,
+        "firstFrame": false,
+        "failed": false,
+        "positionMs": 0,
+        "durationMs": 0,
+        "scrubPositionMs": null,
+        "muted": true,
+        "rate": 1,
+        "loop": true
+      },
+      {
+        "hasPlayer": false,
+        "playing": false,
+        "buffering": false,
+        "firstFrame": false,
+        "failed": false,
+        "positionMs": 2414,
+        "durationMs": 3000,
+        "scrubPositionMs": null,
+        "muted": true,
+        "rate": 1,
+        "loop": true
+      },
+      {
+        "hasPlayer": true,
+        "playing": true,
+        "buffering": false,
+        "firstFrame": false,
+        "failed": false,
+        "positionMs": 2224,
+        "durationMs": 3000,
+        "scrubPositionMs": null,
+        "muted": true,
+        "rate": 1,
+        "loop": true
+      },
+      {
+        "hasPlayer": true,
+        "playing": true,
+        "buffering": false,
+        "firstFrame": false,
+        "failed": false,
+        "positionMs": 2188,
+        "durationMs": 3000,
+        "scrubPositionMs": null,
+        "muted": true,
+        "rate": 1,
+        "loop": true
+      },
+      {
+        "hasPlayer": true,
+        "playing": true,
+        "buffering": false,
+        "firstFrame": false,
+        "failed": false,
+        "positionMs": 2167,
+        "durationMs": 3000,
+        "scrubPositionMs": null,
+        "muted": true,
+        "rate": 1,
+        "loop": true
+      }
+    ]
+  },
+  "timingsMs": {
+    "settleWindow": 3000
+  },
+  "notes": []
+}

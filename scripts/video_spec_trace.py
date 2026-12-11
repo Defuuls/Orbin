@@ -9,7 +9,9 @@ characterization recordings (``CH-01`` to ``CH-18``) in
   acceptance test 41 or ``ch06_`` for CH-06 (the previous implementation's own
   tests under ``media/src/test/.../media/video/`` never count), or
 - ``qa/video-characterization/device-scripts.json`` lists it under ``covers``,
-  for items only a real device can run.
+  for items only a real device can run, or
+- for a CH item, a recording with that ``id`` is committed under
+  ``qa/video-characterization/baseline/`` (CH-01 is recorded by a script, not a test).
 
 Items not covered yet are listed in ``qa/video-characterization/trace-pending.txt``.
 The check fails when an item is neither covered nor pending, and when a pending
@@ -30,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / "docs" / "media" / "video-playback-spec.md"
 PENDING = ROOT / "qa" / "video-characterization" / "trace-pending.txt"
 DEVICE_SCRIPTS = ROOT / "qa" / "video-characterization" / "device-scripts.json"
+BASELINES = ROOT / "qa" / "video-characterization" / "baseline"
 
 ACCEPTANCE_HEADING = "## Black-box acceptance tests"
 CH_ROW = re.compile(r"^\|\s*(CH-\d{2})\s*\|", re.MULTILINE)
@@ -84,6 +87,16 @@ def covered_by_device_scripts(text: str) -> set[str]:
     return set(data.get("covers", []))
 
 
+def covered_by_recordings(texts: list[str]) -> set[str]:
+    """CH ids of committed recordings. Acceptance tests are never covered by a recording."""
+    ids = set()
+    for text in texts:
+        item = json.loads(text).get("id", "")
+        if CH_ROW.match(f"| {item} |"):
+            ids.add(item)
+    return ids
+
+
 def load_pending(text: str) -> list[str]:
     return [line.strip() for line in text.splitlines() if line.strip() and not line.startswith("#")]
 
@@ -122,6 +135,8 @@ def main() -> int:
             covered |= covered_in_source(path.read_text(encoding="utf-8", errors="replace"))
     if DEVICE_SCRIPTS.is_file():
         covered |= covered_by_device_scripts(DEVICE_SCRIPTS.read_text(encoding="utf-8"))
+    if BASELINES.is_dir():
+        covered |= covered_by_recordings([p.read_text(encoding="utf-8") for p in sorted(BASELINES.rglob("*.json"))])
     pending = load_pending(PENDING.read_text(encoding="utf-8")) if PENDING.is_file() else []
     result = check(items, covered, pending)
     print(f"Video spec items: {len(items)}; covered: {len(items & covered)}; pending: {len(pending)}")

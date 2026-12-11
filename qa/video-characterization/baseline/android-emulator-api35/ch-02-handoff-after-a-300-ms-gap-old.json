@@ -1,0 +1,67 @@
+{
+  "id": "CH-02",
+  "scenario": "handoff after a 300 ms gap",
+  "subject": "old",
+  "commit": "de4b973bbb26fd6a0084f37e25fdf3d18319a630",
+  "device": "Google sdk_gphone64_x86_64",
+  "os": "Android 15 (API 35)",
+  "network": "emulator, loopback only, scripted HTTPS origin (ChOrigin)",
+  "inputs": {
+    "gapMs": 300,
+    "clip": "playback-smoke.mp4, 3 s"
+  },
+  "outputs": {
+    "inlineGrantedPlayerMs": 0,
+    "inlineFirstFrameMs": 148,
+    "beforeGap": {
+      "hasPlayer": true,
+      "playing": true,
+      "buffering": false,
+      "firstFrame": true,
+      "failed": false,
+      "positionMs": 762,
+      "durationMs": 3000,
+      "scrubPositionMs": null,
+      "muted": true,
+      "rate": 1,
+      "loop": true
+    },
+    "atEndOfGapBeforeFullscreenWant": {
+      "hasPlayer": false,
+      "playing": false,
+      "buffering": false,
+      "firstFrame": true,
+      "failed": false,
+      "positionMs": 1010,
+      "durationMs": 3000,
+      "scrubPositionMs": null,
+      "muted": true,
+      "rate": 1,
+      "loop": true
+    },
+    "playerStillPublishedAtEndOfGap": false,
+    "samePlayerAtEndOfGap": false,
+    "samePlayerRightAfterFullscreenWant": false,
+    "samePlayerAfterSettle": false,
+    "positionRightAfterFullscreenWantMs": 1010,
+    "afterSettle": {
+      "hasPlayer": true,
+      "playing": false,
+      "buffering": false,
+      "firstFrame": true,
+      "failed": false,
+      "positionMs": 1010,
+      "durationMs": 3000,
+      "scrubPositionMs": null,
+      "muted": true,
+      "rate": 1,
+      "loop": true
+    },
+    "originRequestsBeforeGap": 1,
+    "originRequestsAfter": 1
+  },
+  "timingsMs": {},
+  "notes": [
+    "Same local stream is judged by origin requests: no new request means no new origin fetch."
+  ]
+}
