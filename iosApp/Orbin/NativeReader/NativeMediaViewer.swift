@@ -12,6 +12,8 @@ struct NativeMediaItem: Identifiable, Hashable {
     /// Spoilered by the site, or covered by the violent-media cover: hidden until tapped.
     var isSpoiler: Bool = false
     var postId: Int64 = 0
+    /// [ThreadFile.key] when the shared viewer should keep a spoiler reveal. Empty on the current viewer.
+    var fileKey: String = ""
 }
 
 extension NativeMediaItem {

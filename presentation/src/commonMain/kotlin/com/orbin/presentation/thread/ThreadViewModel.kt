@@ -17,6 +17,7 @@ import com.orbin.presentation.archive.ArchiveAccess
 import com.orbin.presentation.archive.ArchiveOffer
 import com.orbin.presentation.archive.ArchiveViewModel
 import com.orbin.presentation.copy.MessageKey
+import com.orbin.presentation.media.RevealedMediaSession
 import com.orbin.presentation.nav.viewModelFactory
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.state.UiError
@@ -44,6 +45,7 @@ class ThreadViewModel(
     private val ports: ThreadReaderPorts,
     private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val archives: ArchiveAccess? = null,
+    private val revealedSession: RevealedMediaSession = RevealedMediaSession(),
 ) : ScreenViewModel<ThreadContent, ThreadIntent>(sites) {
     private val states = MutableStateFlow<ScreenState<ThreadContent>>(ScreenState.Loading)
     private val archiveModels = ViewModelStore()
@@ -87,7 +89,18 @@ class ThreadViewModel(
             launch { ports.memory.observe(key).collect { incoming -> applyMemory(incoming) } }
             launch { ports.bookmarks.observeBookmark(key).collect { incoming -> applyBookmark(incoming) } }
             launch { ports.settings.collect { incoming -> applySettings(incoming) } }
+            launch { watchRevealed() }
             load(force = false)
+        }
+    }
+
+    /** Keys uncovered in the viewer, including ones that arrive after this screen has loaded. */
+    private suspend fun watchRevealed() {
+        revealedSession.keys.collect { incoming ->
+            val extra = incoming - hold.revealedMedia
+            if (extra.isEmpty()) return@collect
+            hold = hold.copy(revealedMedia = hold.revealedMedia + extra)
+            publish()
         }
     }
 
@@ -103,8 +116,10 @@ class ThreadViewModel(
             }
             else -> Unit
         }
+        val before = hold.revealedMedia
         val step = reduce(hold, intent, clock())
         hold = step.hold
+        revealedSession.adopt(hold.revealedMedia - before)
         publish()
         perform(step.work)
     }

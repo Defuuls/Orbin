@@ -4,6 +4,7 @@ package com.orbin.presentation.feed
 
 import com.orbin.core.model.MediaAttachment
 import com.orbin.core.model.MediaType
+import com.orbin.presentation.flags.ScreenFlags
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlin.test.Test
@@ -52,6 +53,29 @@ class FeedIosHostTest {
             assertEquals(listOf("https://alpha.example/clip.mp4"), played)
             assertEquals(1, choseBoards)
             watching.cancel()
+        }
+
+    @Test
+    fun immersiveStaysOnTheFeedWhileTheFlagIsOff() =
+        runFeed {
+            assertFalse(ScreenFlags.IMMERSIVE)
+            var opened = 0
+            iosImmersiveRequest = { opened += 1 }
+            val model = feed(homeSite(thread("alpha", "g", 4)))
+            val watching =
+                launch {
+                    model.collectIosNavigation(
+                        onOpen = { _, _, _, _ -> },
+                        onPlay = { _, _, _, _ -> },
+                        onChooseBoards = {},
+                    )
+                }
+            advanceUntilIdle()
+            model.onIntent(FeedIntent.OpenImmersive)
+            advanceUntilIdle()
+            assertEquals(0, opened)
+            watching.cancel()
+            iosImmersiveRequest = null
         }
 
     @Test

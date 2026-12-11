@@ -5,9 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -163,90 +163,111 @@ private fun ViewerCaptionRow(
     val roles = LocalTextRoles.current
     val density = LocalDensity.current
     var shareAnchor by remember { mutableStateOf<ViewerAnchor?>(null) }
-    var countWidth by remember { mutableStateOf(0.dp) }
-    val reserve = countWidth / 2 + OrbinMetrics.EDGE.dp
-    Box(modifier) {
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.width(touchTargetForPlatform().dp))
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Row(
-                    Modifier.widthIn(max = OrbinMetrics.SHEET_CONTENT_MAX.dp).fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ViewerFittedText(
-                        text = file.name,
-                        style = roles.header,
-                        color = scheme.onMedia,
-                        modifier = Modifier.weight(1f).padding(end = reserve).testTag(ViewerTags.NAME),
-                    )
-                    Row(
-                        Modifier.padding(start = reserve),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ViewerIconButton(
-                            icon = OrbinIcons.Save,
-                            label = stringResource(Res.string.viewer_download),
-                            tag = ViewerTags.SAVE,
-                            focusId = ViewerTags.SAVE,
-                            focused = focused,
-                            onClick = { actions.onSave(file) },
-                        )
-                        ViewerIconButton(
-                            icon = OrbinIcons.Share,
-                            label = stringResource(Res.string.viewer_share),
-                            tag = ViewerTags.SHARE,
-                            focusId = ViewerTags.SHARE,
-                            focused = focused,
-                            onClick = { if (canOfferShare(file)) actions.onShare(file, shareAnchor) },
-                            modifier =
-                                Modifier.onGloballyPositioned { coordinates ->
-                                    val origin = coordinates.positionInRoot()
-                                    shareAnchor =
-                                        ViewerAnchor(
-                                            left = origin.x,
-                                            top = origin.y,
-                                            width = coordinates.size.width.toFloat(),
-                                            height = coordinates.size.height.toFloat(),
-                                        )
-                                },
-                        )
-                        Box {
-                            ViewerIconButton(
-                                icon = OrbinIcons.Overflow,
-                                label = stringResource(Res.string.ui_more),
-                                tag = ViewerTags.MORE,
-                                focusId = ViewerTags.MORE,
-                                focused = focused,
-                                onClick = { onIntent(ViewerIntent.OpenMenu) },
-                            )
-                            if (menu) {
-                                ViewerMenu(
-                                    file = file,
-                                    allowBrowser = actions.allowBrowser,
-                                    onIntent = onIntent,
-                                    onCopy = { actions.onCopyLink(file) },
-                                    onBrowser = { actions.onOpenBrowser(file) },
+    var countWidthPx by remember { mutableStateOf(0f) }
+    val closePx = with(density) { touchTargetForPlatform().dp.toPx() }
+    BoxWithConstraints(modifier) {
+        val barPx = with(density) { maxWidth.toPx() }
+        val place =
+            viewerBarPlacement(
+                bar = barPx,
+                countWidth = countWidthPx,
+                closeWidth = closePx,
+                actionWidth = closePx * VIEWER_ACTION_BUTTONS,
+                columnMax = with(density) { OrbinMetrics.SHEET_CONTENT_MAX.dp.toPx() },
+                closeGap = with(density) { OrbinMetrics.TIGHT.dp.toPx() },
+                countGap = with(density) { OrbinMetrics.EDGE.dp.toPx() },
+            )
+        val nameStart = with(density) { place.nameStart.toDp() }
+        val nameWidth = with(density) { (place.nameEnd - place.nameStart).toDp() }
+        val actionsEndInset = with(density) { (barPx - place.actionsEnd).toDp() }
+        val actionsWidth = with(density) { (place.actionsEnd - place.actionsStart).toDp() }
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = nameStart)
+                    .width(nameWidth),
+            ) {
+                ViewerFittedText(
+                    text = file.name,
+                    style = roles.header,
+                    color = scheme.onMedia,
+                    modifier = Modifier.fillMaxWidth().testTag(ViewerTags.NAME),
+                )
+            }
+            Row(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = actionsEndInset)
+                    .width(actionsWidth),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ViewerIconButton(
+                    icon = OrbinIcons.Save,
+                    label = stringResource(Res.string.viewer_download),
+                    tag = ViewerTags.SAVE,
+                    focusId = ViewerTags.SAVE,
+                    focused = focused,
+                    onClick = { actions.onSave(file) },
+                )
+                ViewerIconButton(
+                    icon = OrbinIcons.Share,
+                    label = stringResource(Res.string.viewer_share),
+                    tag = ViewerTags.SHARE,
+                    focusId = ViewerTags.SHARE,
+                    focused = focused,
+                    onClick = { if (canOfferShare(file)) actions.onShare(file, shareAnchor) },
+                    modifier =
+                        Modifier.onGloballyPositioned { coordinates ->
+                            val origin = coordinates.positionInRoot()
+                            shareAnchor =
+                                ViewerAnchor(
+                                    left = origin.x,
+                                    top = origin.y,
+                                    width = coordinates.size.width.toFloat(),
+                                    height = coordinates.size.height.toFloat(),
                                 )
-                            }
-                            if (info) ViewerInfo(file, onIntent)
-                        }
+                        },
+                )
+                Box {
+                    ViewerIconButton(
+                        icon = OrbinIcons.Overflow,
+                        label = stringResource(Res.string.ui_more),
+                        tag = ViewerTags.MORE,
+                        focusId = ViewerTags.MORE,
+                        focused = focused,
+                        onClick = { onIntent(ViewerIntent.OpenMenu) },
+                    )
+                    if (menu) {
+                        ViewerMenu(
+                            file = file,
+                            allowBrowser = actions.allowBrowser,
+                            onIntent = onIntent,
+                            onCopy = { actions.onCopyLink(file) },
+                            onBrowser = { actions.onOpenBrowser(file) },
+                        )
                     }
+                    if (info) ViewerInfo(file, onIntent)
                 }
             }
+            BasicText(
+                text = count,
+                modifier =
+                    Modifier
+                        .align(Alignment.Center)
+                        .testTag(ViewerTags.COUNT)
+                        .onGloballyPositioned { coordinates ->
+                            val next = coordinates.size.width.toFloat()
+                            if (next != countWidthPx) countWidthPx = next
+                        },
+                style = roles.caption.copy(color = scheme.onMedia, textAlign = TextAlign.Center),
+            )
         }
-        BasicText(
-            text = count,
-            modifier =
-                Modifier
-                    .align(Alignment.Center)
-                    .testTag(ViewerTags.COUNT)
-                    .onGloballyPositioned { coordinates ->
-                        countWidth = with(density) { coordinates.size.width.toDp() }
-                    },
-            style = roles.caption.copy(color = scheme.onMedia, textAlign = TextAlign.Center),
-        )
     }
 }
+
+private const val VIEWER_ACTION_BUTTONS = 3f
 
 @Composable
 private fun ViewerMenu(

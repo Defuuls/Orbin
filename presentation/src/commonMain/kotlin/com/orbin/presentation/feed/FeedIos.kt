@@ -1,9 +1,15 @@
 package com.orbin.presentation.feed
 
+import com.orbin.presentation.flags.ScreenFlags
+
+/** Set by the posts-tab controller. Invoked only while the immersive flag is on. */
+var iosImmersiveRequest: (() -> Unit)? = null
+
 /**
  * What the iOS posts tab does with one feed effect.
- * [FeedEffect.Immersive] does not navigate. The pager is a separate screen, and the host
- * stays on this feed while [com.orbin.presentation.flags.ScreenFlags.IMMERSIVE] is off.
+ * [FeedEffect.Immersive] does not navigate. The posts-tab controller opens the pager itself
+ * when [ScreenFlags.IMMERSIVE] is on, by reading [iosImmersiveRequest].
+ * While that flag is off the host stays on this feed.
  */
 sealed interface IosFeedNavigation {
     data class Open(
@@ -50,6 +56,11 @@ fun FeedEffect.iosNavigation(): IosFeedNavigation? =
         FeedEffect.Immersive -> null
     }
 
+/** Opens the shared pager only while its flag is on. The collector is the only reader of feed effects. */
+internal fun FeedEffect.openImmersivePager() {
+    if (this == FeedEffect.Immersive && ScreenFlags.IMMERSIVE) iosImmersiveRequest?.invoke()
+}
+
 /**
  * The only iOS collector. The posts-tab controller calls this, and the host test calls it too,
  * so the test cannot pass with a collector of its own after the controller call is deleted.
@@ -60,6 +71,7 @@ suspend fun FeedViewModel.collectIosNavigation(
     onChooseBoards: () -> Unit,
 ) {
     effects.collect { effect ->
+        effect.openImmersivePager()
         effect.iosNavigation()?.deliver(onOpen, onPlay, onChooseBoards)
     }
 }

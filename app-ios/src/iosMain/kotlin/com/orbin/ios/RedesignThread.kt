@@ -7,6 +7,7 @@ import com.orbin.core.model.ThreadKey
 import com.orbin.platform.IosClipboard
 import com.orbin.platform.IosShareSheet
 import com.orbin.presentation.flags.ScreenFlags
+import com.orbin.presentation.media.RevealedMedia
 import com.orbin.presentation.thread.ThreadEffect
 import com.orbin.presentation.thread.ThreadReaderPorts
 import com.orbin.presentation.thread.ThreadViewModel
@@ -26,6 +27,8 @@ data class IosThreadViewerFile(
     val video: Boolean,
     val animated: Boolean,
     val spoiler: Boolean,
+    val audio: Boolean = false,
+    val key: String = "",
 )
 
 /** The existing viewer, in one argument so Swift is not handed boxed Int or Long callback slots. */
@@ -80,6 +83,7 @@ private fun threadViewModel(
                 settings = graph.readerSettings.settings,
             ),
         archives = null,
+        revealedSession = RevealedMedia.shared,
     )
 }
 
@@ -103,6 +107,8 @@ internal fun deliver(
                                 video = file.video,
                                 animated = file.animated,
                                 spoiler = file.spoiler,
+                                audio = file.audio,
+                                key = file.key,
                             )
                         },
                 ),

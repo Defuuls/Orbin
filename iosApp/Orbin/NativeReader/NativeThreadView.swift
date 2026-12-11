@@ -414,7 +414,7 @@ struct NativeThreadView: View {
         .onChange(of: hiddenPostIds) { _ in recomputeVisiblePosts() }
         .onChange(of: inThreadSearch) { _ in recomputeVisiblePosts() }
         .fullScreenCover(item: $presentedMedia) { media in
-            NativeMediaViewer(
+            HostedMediaViewer(
                 items: media.items,
                 initialIndex: media.initialIndex,
                 providerId: providerId,

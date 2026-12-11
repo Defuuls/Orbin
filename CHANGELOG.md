@@ -21,6 +21,7 @@ All notable changes to Orbin are documented here. The format is based on
 - Sites: the feed, home, search, board picker and Settings follow the site list as it changes, and load several sites at once, at most four at a time, each with its own time limit, retrying only the ones that failed.
 
 ### Fixed
+- Media viewer and immersive scroll: a long file name no longer runs into the page count or the Close button, a text card clears Close, the dark spoiler mark stays visible, and "Auto-advance" stays on one line. iOS hosts both screens behind their flags, which stay off.
 - Tab bar: the selected tab's pill has a violet outline, so the selection is visible on the light background. A long label at the largest text size ends in an ellipsis instead of running into the next tab.
 - iOS: the Jump Bar, and the other sheets the reader presents from inside the Compose root, are in the accessibility tree. Each Jump Bar row is one button, titled with its subtitle, and named `jump-bar-entry-<id>` (Home is `jump-bar-entry-home`). Escape dismisses the sheet (Done is the cancel shortcut); the reader's other hardware shortcuts are left alone.
 - Deleted threads: a `Retry-After` of 0 seconds, or any value that parses as 0, waits 60 seconds. A negative, empty, or non-numeric value also waits 60 seconds, and a longer wait stays capped at 24 hours.

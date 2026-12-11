@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,6 +82,7 @@ object ImmersiveTags {
     const val PLAYING = "immersive-playing"
     const val FAST = "immersive-fast"
     const val SPOILER = "immersive-spoiler"
+    const val SPOILER_ICON = "immersive-spoiler-icon"
 
     fun segment(index: Int) = "immersive-segment-$index"
 
@@ -281,9 +284,13 @@ private fun ImmersiveCommands(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ActionRow(content: @Composable () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp)) { content() }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
+        verticalArrangement = Arrangement.spacedBy(OrbinMetrics.EDGE.dp),
+    ) { content() }
 }
 
 @Composable
@@ -302,6 +309,9 @@ private fun TextAction(
                 .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = OrbinMetrics.TIGHT.dp),
         style = LocalTextRoles.current.label.copy(color = scheme.onMedia),
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
     )
 }
 

@@ -57,6 +57,16 @@ class IosFeedHost(
                 onOpen = { provider, board, thread, title -> this.onOpen(provider, board, thread, title) },
                 onPlay = { provider, board, thread, url -> this.onPlay(provider, board, thread, url) },
                 onChooseBoards = { this.onChooseBoards() },
+                onShare = { text, url -> shareContent(text, url) },
+                onSaveFile = { post, file ->
+                    NativeUiMedia.save(
+                        providerId = post.key.provider.value,
+                        boardCode = post.key.board.value,
+                        threadId = post.key.thread.value,
+                        sourceUrl = file.sourceUrl,
+                        confirmed = false,
+                    ) {}
+                },
             )
         cached = created
         return created

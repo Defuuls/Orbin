@@ -14,6 +14,7 @@ class MediaViewerController(
     initialIndex: Int = 0,
     initialRevealed: Set<String> = emptySet(),
     initialLoads: Map<String, PageLoad> = emptyMap(),
+    private val revealedSession: RevealedMediaSession = RevealedMediaSession(),
 ) {
     var files: List<ViewerFile> = files
         private set
@@ -22,7 +23,7 @@ class MediaViewerController(
         MutableStateFlow(
             ViewerState(
                 index = safeIndex(initialIndex, files.size),
-                revealed = initialRevealed,
+                revealed = initialRevealed + revealedSession.keys.value,
                 loads = initialLoads,
             ),
         )
@@ -30,6 +31,16 @@ class MediaViewerController(
 
     fun onIntent(intent: ViewerIntent) {
         _state.value = reduceViewer(_state.value, intent, files)
+        if (intent is ViewerIntent.Reveal) revealedSession.reveal(intent.key)
+    }
+
+    /** Pulls keys the thread uncovered while this viewer is open. */
+    fun adoptRevealed(incoming: Set<String>) {
+        if (incoming.isEmpty()) return
+        _state.update { current ->
+            val extra = incoming - current.revealed
+            if (extra.isEmpty()) current else current.copy(revealed = current.revealed + extra)
+        }
     }
 
     /** Keeps reveal and chrome when a late load replaces an empty list. The first list adopts [start]. */

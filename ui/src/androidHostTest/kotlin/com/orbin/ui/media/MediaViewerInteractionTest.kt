@@ -32,6 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -67,6 +68,24 @@ class MediaViewerInteractionTest {
         composeRule.waitForIdle()
         assertEquals(ViewerMetrics.DOUBLE_TAP_SCALE, controller.state.value.scale)
         assertEquals(0, saves)
+    }
+
+    @Test
+    fun aLongNameClearsTheCountAndTheCloseControl() {
+        val files = List(7) { index -> sample(ViewerKind.Image).copy(key = "file-$index", name = LONG_NAME) }
+        val controller =
+            MediaViewerController(
+                files = files,
+                initialIndex = 1,
+                initialLoads = files.associate { it.key to PageLoad(phase = ViewerLoad.Ready) },
+            )
+        showController(controller)
+        val name = composeRule.onNodeWithTag(ViewerTags.NAME).getUnclippedBoundsInRoot()
+        val count = composeRule.onNodeWithTag(ViewerTags.COUNT).getUnclippedBoundsInRoot()
+        val close = composeRule.onNodeWithTag(ViewerTags.CLOSE).getUnclippedBoundsInRoot()
+        assertTrue(name.right <= count.left)
+        assertTrue(name.left >= close.right)
+        assertTrue(count.right <= composeRule.onNodeWithTag(ViewerTags.SAVE).getUnclippedBoundsInRoot().left)
     }
 
     @Test
@@ -113,7 +132,31 @@ class MediaViewerInteractionTest {
         composeRule.waitForIdle()
         return controller
     }
+
+    private fun showController(controller: MediaViewerController) {
+        composeRule.setContent {
+            val state by controller.state.collectAsState()
+            OrbinTheme {
+                CompositionLocalProvider(
+                    LocalViewerFrames provides
+                        ViewerFrames { _, _, _, _ ->
+                            Box(Modifier.fillMaxSize())
+                        },
+                ) {
+                    MediaViewerScreen(
+                        files = controller.files,
+                        state = state,
+                        onIntent = controller::onIntent,
+                        actions = ViewerActions(),
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+    }
 }
+
+private const val LONG_NAME = "evening-board-capture-very-long-file-name-that-must-not-cover-the-count.jpg"
 
 private fun image() = sample(ViewerKind.Image)
 

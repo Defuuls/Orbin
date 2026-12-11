@@ -18,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -48,6 +50,7 @@ import com.orbin.ui.theme.LocalScheme
 import com.orbin.ui.theme.LocalTextRoles
 import com.orbin.ui.theme.touchTarget
 import com.orbin.ui.tokens.OrbinMetrics
+import com.orbin.ui.tokens.UiScheme
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -97,8 +100,12 @@ private fun ImmersiveText(
     val scheme = LocalScheme.current
     Column(
         modifier
-            .testTag(ImmersiveTags.TEXT)
-            .padding(OrbinMetrics.SCREEN.dp),
+            .padding(
+                start = OrbinMetrics.SCREEN.dp,
+                end = OrbinMetrics.SCREEN.dp,
+                bottom = OrbinMetrics.SCREEN.dp,
+                top = immersiveCardTopClearance(OrbinMetrics.ICON_BUTTON, OrbinMetrics.TIGHT).dp,
+            ).testTag(ImmersiveTags.TEXT),
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.INSET.dp),
     ) {
         OrbinUserText(text = post.title, style = LocalTextRoles.current.header, color = scheme.onMedia)
@@ -126,7 +133,8 @@ private fun ImmersiveCover(
             Image(
                 imageVector = OrbinIcons.EyeOff,
                 contentDescription = null,
-                modifier = Modifier.size(OrbinMetrics.ICON_DEFAULT.dp),
+                modifier = Modifier.size(OrbinMetrics.ICON_DEFAULT.dp).testTag(ImmersiveTags.SPOILER_ICON),
+                colorFilter = ColorFilter.tint(immersiveSpoilerIconTint(scheme)),
             )
             BasicText(
                 text = reveal,
@@ -216,6 +224,15 @@ private fun PlayBadge(
         }
     }
 }
+
+/** Text and audio-only cards start below the Close control. Audio is not an immersive file. */
+internal fun immersiveCardTopClearance(
+    closeTarget: Int,
+    gap: Int,
+): Int = closeTarget + gap
+
+/** The eye on a spoiler cover. [UiScheme.muted] stays visible on the dark placeholder. */
+internal fun immersiveSpoilerIconTint(scheme: UiScheme): Color = scheme.muted
 
 private fun FeedMedia.toVisual(): MediaVisual =
     MediaVisual(
