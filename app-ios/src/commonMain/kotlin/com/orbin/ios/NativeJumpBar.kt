@@ -78,6 +78,17 @@ private fun NativeBoardRecord.toJumpEntry() =
         isFavorite = isFavorite,
     )
 
+/**
+ * Accessibility identifier for one Jump Bar row: `jump-bar-entry-<id>`. Home's id is `home`.
+ * The SwiftUI row uses this same string; it stays internal so it is not added to the OrbinKit
+ * header.
+ */
+internal fun nativeJumpBarRowIdentifier(entry: NativeJumpEntry): String = "jump-bar-entry-${entry.id}"
+
+/** Title and subtitle as the row's one accessibility label. An empty subtitle is the title alone. */
+internal fun nativeJumpBarRowLabel(entry: NativeJumpEntry): String =
+    if (entry.subtitle.isEmpty()) entry.title else "${entry.title}, ${entry.subtitle}"
+
 /** The stored launch value for a Jump Bar row. */
 fun nativeLaunchValue(entry: NativeJumpEntry): String =
     when (entry.kind) {

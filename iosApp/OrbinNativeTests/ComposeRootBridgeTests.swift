@@ -28,6 +28,86 @@ final class ComposeRootBridgeTests: XCTestCase {
         ComposeRootCover.apply(covered: true, to: nil)
     }
 
+    func testThePresentationHostLeavesAccessibilityToItsSubviews() {
+        let compose = UIViewController()
+        let host = ComposePresentationHost(content: compose)
+        host.loadViewIfNeeded()
+
+        XCTAssertTrue(host.definesPresentationContext)
+        XCTAssertFalse(compose.definesPresentationContext)
+        XCTAssertNil(host.view.accessibilityElements)
+        XCTAssertFalse(host.view.isAccessibilityElement)
+        XCTAssertEqual(compose.parent, host)
+        XCTAssertTrue(compose.view.isDescendant(of: host.view))
+        XCTAssertNotEqual(compose.view, host.view)
+        XCTAssertEqual(host.childForStatusBarStyle, compose)
+        XCTAssertEqual(host.childForStatusBarHidden, compose)
+
+        let sheet = UIViewController()
+        ComposePresentationHost.exposeToAccessibility(sheet)
+        XCTAssertTrue(sheet.view.accessibilityViewIsModal)
+    }
+
+    func testTheHostDoesNotTakeTheKeyboardAndEscapeDismissesASheet() {
+        let readerEscape = UIKeyCommand(
+            input: UIKeyCommand.inputEscape,
+            modifierFlags: [],
+            action: #selector(ComposePresentationHost.dismissPresentedSheet)
+        )
+        let readerJ = UIKeyCommand(input: "j", modifierFlags: [], action: #selector(ComposePresentationHost.dismissPresentedSheet))
+        let dismiss = UIKeyCommand(
+            input: UIKeyCommand.inputEscape,
+            modifierFlags: [],
+            action: #selector(ComposePresentationHost.dismissPresentedSheet)
+        )
+
+        let idle = ComposePresentationHost.mergedKeyCommands(
+            presented: nil,
+            content: [readerJ, readerEscape],
+            dismissEscape: dismiss
+        )
+        XCTAssertEqual(idle.map(\.input), ["j", UIKeyCommand.inputEscape])
+
+        let sheetOwnsEscape = ComposePresentationHost.mergedKeyCommands(
+            presented: [readerEscape],
+            content: [readerJ, readerEscape],
+            dismissEscape: dismiss
+        )
+        XCTAssertTrue(sheetOwnsEscape.isEmpty)
+
+        let sheetNeedsEscape = ComposePresentationHost.mergedKeyCommands(
+            presented: [readerJ],
+            content: [readerJ, readerEscape],
+            dismissEscape: dismiss
+        )
+        XCTAssertEqual(sheetNeedsEscape.count, 1)
+        XCTAssertTrue(ComposePresentationHost.isBareEscape(sheetNeedsEscape[0]))
+        XCTAssertEqual(sheetNeedsEscape[0].action, #selector(ComposePresentationHost.dismissPresentedSheet))
+
+        let compose = UIViewController()
+        let host = ComposePresentationHost(content: compose)
+        host.loadViewIfNeeded()
+        XCTAssertFalse(host.canBecomeFirstResponder)
+        XCTAssertFalse(host.view.canBecomeFirstResponder)
+        XCTAssertNil(host.keyCommands)
+        XCTAssertEqual(host.preferredFocusEnvironments.first as? UIViewController, compose)
+    }
+
+    func testTheLockCoverFollowsTheComposeViewOntoThePresentationHost() {
+        let compose = UIViewController()
+        compose.loadViewIfNeeded()
+        ComposeRootCover.apply(covered: true, to: compose.view)
+
+        let host = ComposePresentationHost(content: compose)
+        host.loadViewIfNeeded()
+        XCTAssertTrue(host.view.accessibilityElementsHidden)
+        XCTAssertFalse(host.view.isUserInteractionEnabled)
+
+        ComposeRootCover.apply(covered: false, to: compose.view)
+        XCTAssertFalse(host.view.accessibilityElementsHidden)
+        XCTAssertTrue(host.view.isUserInteractionEnabled)
+    }
+
     func testEveryRootTabMapsToAReaderTabAndBack() {
         for name in ["Home", "Boards", "Library", "Settings"] {
             let tab = NativeTab(rootTabName: name)
