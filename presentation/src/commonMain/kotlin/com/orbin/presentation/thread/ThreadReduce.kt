@@ -33,6 +33,9 @@ internal fun reduce(
         is ThreadIntent.MarkSeen -> markSeen(current, intent.postId)
         is ThreadIntent.SaveAnchor -> anchor(current, intent.postId)
         ThreadIntent.Close -> close(current)
+        is ThreadIntent.SetPane -> ThreadStep(current.copy(pane = intent.pane))
+        is ThreadIntent.SetFileFilter -> ThreadStep(current.copy(fileFilter = intent.filter))
+        ThreadIntent.Shown, ThreadIntent.Hidden -> ThreadStep(current)
     }
 }
 

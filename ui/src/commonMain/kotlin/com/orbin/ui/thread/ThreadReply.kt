@@ -54,7 +54,6 @@ import com.orbin.presentation.thread.ThreadPost
 import com.orbin.ui.chrome.OrbinIconButton
 import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.keyboard.keyboardFocusRing
-import com.orbin.ui.media.MediaImage
 import com.orbin.ui.media.MediaKind
 import com.orbin.ui.media.MediaVisual
 import com.orbin.ui.resources.Res
@@ -295,14 +294,11 @@ private fun MediaRow(
     val side = if (post.opening) OrbinMetrics.THUMB_THREAD_OP else OrbinMetrics.LIST_THUMB_SIZE
     Row(horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp)) {
         post.media.forEach { media ->
-            MediaImage(
-                media = media.visual(),
-                revealed = !media.spoiler || media.revealed,
-                onReveal = { onIntent(ThreadIntent.RevealMedia(post.id, media.viewerIndex)) },
-                onRetry = { onIntent(ThreadIntent.RevealMedia(post.id, media.viewerIndex)) },
-                onClick = { onIntent(ThreadIntent.OpenMedia(post.id, media.viewerIndex)) },
-                modifier = Modifier.size(side.dp).testTag(ThreadTags.media(post.id, media.viewerIndex)),
-                cornerRadius = OrbinMetrics.LIST_THUMB_RADIUS.dp,
+            ThreadMediaTile(
+                post = post,
+                media = media,
+                onIntent = onIntent,
+                modifier = Modifier.size(side.dp),
             )
         }
     }
@@ -392,7 +388,7 @@ private fun marker(
 
 private const val VISUAL_DEPTH_CAP = 4
 
-private fun ThreadMedia.visual(): MediaVisual =
+internal fun ThreadMedia.visual(): MediaVisual =
     MediaVisual(
         width = width,
         height = height,
