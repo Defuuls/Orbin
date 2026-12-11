@@ -13,7 +13,7 @@ A row marked **Behaviour change** is shipping behaviour this viewer does not kee
 | 1 | **Behaviour change.** The pager is horizontal, matching the immersive section, and the order is mirrored in RTL. A vertical drag dismisses, from any file. `readerMediaSwipeToClose` does not carry over. | QA must not keep the old horizontal swipe-to-close. |
 | 2 | **Behaviour change.** `size.viewerDismiss` is 96 dp, or a fling faster than 900 dp/s, on any file. | The gallery's close distance is 96 dp; the native close also commits on a fast fling, and only on the first file. |
 | 3 | While zoomed there is no dismiss. One finger pans, and the reader zooms out first. | A zoomed drag already pans, and a dismiss would fight that pan. |
-| 4 | **Behaviour change.** Double-tap zooms to `scale.viewerDoubleTap` (2.0). Double-tap again returns to fit. Save is a bar action. | The shipping image and video views save on double-tap. |
+| 4 | **Behaviour change.** Double-tap zooms to `scale.viewerDoubleTap` (2.0). Double-tap again returns to fit. Save is a bar action. Save-on-double-tap removed; approved by CEO; on the TestFlight checklist. | The shipping image and video views save on double-tap. |
 | 5 | **Behaviour change.** The spoiler cover is a `color.placeholder` field with no blur, so a covered file never loads its bytes. The reveal control uses `ui_spoiler_reveal`. The reveal is stored by `ThreadFile.key`. There is no `size.viewerSpoilerBlur`. | The gallery cover is black, says "Spoiler — tap to reveal", and is keyed by source URL. |
 | 6 | **Behaviour change.** On a video page, tapping the centered play badge opens the existing player. Tapping anywhere else toggles the chrome. | The shipping viewer plays the video in place. |
 | 7 | **Behaviour change.** The viewer's video badge is a centered `size.videoPlay` (56 dp) play glyph on a `color.scrim` circle, named "Play video". The 10 dp thumbnail chip stays at the top end of thumbnails. | The thumbnail chip is a different surface and does not change. |
@@ -27,7 +27,7 @@ A row marked **Behaviour change** is shipping behaviour this viewer does not kee
 | 15 | **Behaviour change.** Retry after 800 ms and again after 2,400 ms, then show Retry. The message is `ui_error_body`, plus the encrypted-DNS hint on a network failure. It never shows exception text. | Those delays are the native viewer's automatic retries, and network failures already carry the hint. |
 | 16 | **Behaviour change.** Space toggles the chrome only when no button has focus. Left and Right follow the visual order, so they are swapped in RTL. j is next and k is previous. Esc closes. | j and k are already Next and Previous, and Space must not steal a focused button. |
 | 17 | **Behaviour change.** Accessibility custom actions: Next, Previous, Zoom in, and Zoom out. On windows 700 dp and wider, previous and next arrow buttons sit at the edges. | Every gesture needs another way to do it, including on a phone where the arrows are hidden. |
-| 18 | The file name is one line with an ellipsis. `OrbinUserText` gains optional `maxLines` and `overflow` in a Design-owned `:ui` PR that lands before the viewer. Screen PRs do not edit `UserText.kt`. | The composable cannot ellipsize today, and the viewer PR must not take that edit. |
+| 18 | `OrbinUserText` and `UserText.kt` are not changed. The viewer shortens the file name and caption itself, inside its own screen code. Measure the line, then truncate with an ellipsis at the end, keeping `isolateEmbeds()` so the direction stays correct in RTL. The caption is still capped at `viewerChromeMax` 560 dp. | The rule against editing shared `:ui` stands. |
 | 19 | Targets use `Modifier.touchTarget()`: 48 dp on Android and 44 pt on iOS. | That helper is already the platform floor. |
 | 20 | Remove `size.viewerActionWidth` and `size.viewerActionHeight`. Actions use the touch target. | Both constants have no caller. |
 | 21 | Goldens are the 60 names from the first list, plus `amoled_840` for image, spoiler, and video still, and `large_600` for image and failed. 65 files, listed below. | T2 asks for AMOLED and for the largest font, covered here by these five extra captures. |
@@ -66,9 +66,7 @@ The accessible name is `ui_close` ("Close").
 
 ### File name
 
-The name is the file's own text. Pass it through `String.isolateEmbeds()`, then draw it with `OrbinUserText`, so direction follows the text (`TextDirection.Content`, start-aligned) and each URL or quote link inside the name is an LTR isolate. One line, ellipsized. Role `type.header` (17 sp / 22 sp, weight 700). Color `color.onMedia`.
-
-`OrbinUserText` does not take `maxLines` or `overflow` today. A Design-owned `:ui` PR adds those optional parameters and lands before the viewer implementation. The viewer calls them as `maxLines` 1 and ellipsis overflow. A screen PR does not edit `UserText.kt`.
+The name is the file's own text. `OrbinUserText` and `UserText.kt` are not changed. The viewer shortens the file name and the caption itself, inside its own screen code. It passes the name through `String.isolateEmbeds()`, measures the line, and truncates with an ellipsis at the end. `isolateEmbeds()` keeps the direction correct in RTL. The caption is still capped at `viewerChromeMax` 560 dp. Role `type.header` (17 sp / 22 sp, weight 700). Color `color.onMedia`. The shortened string is what the screen draws.
 
 ### Actions
 
