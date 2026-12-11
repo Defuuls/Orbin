@@ -70,6 +70,16 @@ class MediaViewerInteractionTest {
     }
 
     @Test
+    fun saveCallsTheHostAndDoesNotPlay() {
+        var plays by mutableIntStateOf(0)
+        var saves by mutableIntStateOf(0)
+        show(image(), plays = { plays += 1 }, saves = { saves += 1 })
+        composeRule.onNodeWithTag(ViewerTags.SAVE).performClick()
+        assertEquals(1, saves)
+        assertEquals(0, plays)
+    }
+
+    @Test
     fun closeStaysWhenTheChromeHides() {
         val controller = show(image())
         controller.onIntent(ViewerIntent.ToggleChrome)

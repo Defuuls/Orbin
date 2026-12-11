@@ -71,8 +71,6 @@ data class ArchiveFailure(
 /** What the archive screen is showing. */
 sealed interface ArchiveState {
     data class Offer(
-        val board: String,
-        val number: Long,
         val hostName: String,
     ) : ArchiveState
 
@@ -80,8 +78,6 @@ sealed interface ArchiveState {
 
     data class Copy(
         val host: String,
-        val board: String,
-        val number: Long,
         val title: String,
         val posts: List<ArchivePost>,
     ) : ArchiveState

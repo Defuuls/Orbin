@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.orbin.core.model.AppSettings
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.MediaAttachment
 import com.orbin.core.model.MediaType
@@ -23,6 +24,7 @@ import com.orbin.presentation.state.ScreenState
 import com.orbin.provider.api.ProviderRegistry
 import com.orbin.ui.feed.FeedScreen
 import com.orbin.ui.theme.OrbinTheme
+import kotlinx.coroutines.flow.Flow
 
 /** The shared feed, used only when [com.orbin.presentation.flags.ScreenFlags.FEED] is on. */
 @Composable
@@ -33,6 +35,8 @@ internal fun FeedDestination(
     onOpenThread: (provider: String, board: String, thread: Long, title: String) -> Unit,
     onPlay: (provider: String, board: String, thread: Long, attachment: MediaAttachment) -> Unit,
     onChooseBoards: () -> Unit,
+    settings: Flow<AppSettings>,
+    saver: DisplayedFileSaver,
 ) {
     var immersiveOpen by remember { mutableStateOf(false) }
     val model =
@@ -69,6 +73,7 @@ internal fun FeedDestination(
         }
     }
     val state = model.state.collectAsStateWithLifecycle()
+    val currentSettings by settings.collectAsStateWithLifecycle(AppSettings.Default)
     OrbinTheme {
         val shown = (state.value as? ScreenState.Content)?.data
         if (ScreenFlags.IMMERSIVE && immersiveOpen && shown != null) {
@@ -80,6 +85,8 @@ internal fun FeedDestination(
                 onOpenThread = onOpenThread,
                 onPlay = onPlay,
                 onFeed = model::onIntent,
+                settings = currentSettings,
+                saver = saver,
             )
         } else {
             FeedScreen(state = state.value, onIntent = model::onIntent)

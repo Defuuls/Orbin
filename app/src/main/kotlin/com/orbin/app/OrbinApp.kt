@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,6 +63,7 @@ import com.orbin.app.navigation.openPendingRoute
 import com.orbin.app.navigation.openPrimaryDestination
 import com.orbin.app.navigation.primaryWatchedBadge
 import com.orbin.feature.home.FeedDownloadBadgeViewModel
+import com.orbin.ui.chrome.LocalRawWindow
 import com.orbin.ui.chrome.showsTwoPanes
 import com.orbin.uinext.components.LibraryNavigation
 import com.orbin.uinext.components.LocalLibraryNavigation
@@ -111,55 +113,59 @@ fun OrbinApp(
     SystemBarAppearance(immersive = immersive, readerBarVisible = readerBarVisible)
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // List and detail share the window from 700 dp wide and 600 dp tall.
+        // The labeled sidebar starts at 840 dp. Those are two thresholds.
         val twoPaneBoardDetail = showsTwoPanes(maxWidth, maxHeight)
         val snackbarHostState = LocalOrbinSnackbarHostState.current
-        Box(modifier = Modifier.fillMaxSize()) {
-            OrbinContentFrame(
-                isOnline = isOnline,
-                statusBarColor =
-                    when {
-                        transparentStatusBar -> Color.Transparent
-                        readerBarVisible -> reader.statusBar
-                        immersive -> Color.Black
-                        else -> next.background
-                    },
-            ) {
-                // Each destination owns its insets via its own top bar / chrome.
-                val openPrimary: (NextDestination) -> Unit = { navController.openPrimaryDestination(it, library) }
-                val downloadBadge = adaptiveDownloadBadge()
-                val watchedBadge = primaryWatchedBadge()
-                CompositionLocalProvider(
-                    LocalLibraryMemory provides library,
-                    LocalLibraryNavigation provides
-                        LibraryNavigation(
-                            onSelect = { navController.openLibrary(it, library) },
-                            onPrimary = openPrimary,
-                            watchedBadge = watchedBadge,
-                            downloadBadge = downloadBadge,
-                        ),
+        CompositionLocalProvider(LocalRawWindow provides DpSize(maxWidth, maxHeight)) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                OrbinContentFrame(
+                    isOnline = isOnline,
+                    statusBarColor =
+                        when {
+                            transparentStatusBar -> Color.Transparent
+                            readerBarVisible -> reader.statusBar
+                            immersive -> Color.Black
+                            else -> next.background
+                        },
                 ) {
-                    OnboardingNavigation(
-                        navController = navController,
-                        startWithOnboarding = startWithOnboarding,
-                        pendingRoute = pendingRoute,
-                        onPendingRouteHandled = onPendingRouteHandled,
-                        onOnboardingCompleted = onOnboardingCompleted,
-                    ) { acknowledgeCompletion ->
-                        OrbinNavHost(
+                    // Each destination owns its insets via its own top bar / chrome.
+                    val openPrimary: (NextDestination) -> Unit = { navController.openPrimaryDestination(it, library) }
+                    val downloadBadge = adaptiveDownloadBadge()
+                    val watchedBadge = primaryWatchedBadge()
+                    CompositionLocalProvider(
+                        LocalLibraryMemory provides library,
+                        LocalLibraryNavigation provides
+                            LibraryNavigation(
+                                onSelect = { navController.openLibrary(it, library) },
+                                onPrimary = openPrimary,
+                                watchedBadge = watchedBadge,
+                                downloadBadge = downloadBadge,
+                            ),
+                    ) {
+                        OnboardingNavigation(
                             navController = navController,
-                            modifier = Modifier.fillMaxSize(),
-                            startDestination = initialStartDestination,
-                            chromeHidesOnScroll = false,
-                            twoPaneBoardDetail = twoPaneBoardDetail,
-                            onOnboardingCompleted = acknowledgeCompletion,
-                        )
+                            startWithOnboarding = startWithOnboarding,
+                            pendingRoute = pendingRoute,
+                            onPendingRouteHandled = onPendingRouteHandled,
+                            onOnboardingCompleted = onOnboardingCompleted,
+                        ) { acknowledgeCompletion ->
+                            OrbinNavHost(
+                                navController = navController,
+                                modifier = Modifier.fillMaxSize(),
+                                startDestination = initialStartDestination,
+                                chromeHidesOnScroll = false,
+                                twoPaneBoardDetail = twoPaneBoardDetail,
+                                onOnboardingCompleted = acknowledgeCompletion,
+                            )
+                        }
                     }
                 }
+                NextSnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
-            NextSnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
         }
     }
 }
@@ -304,9 +310,3 @@ private tailrec fun Context.findActivity(): Activity? =
         is ContextWrapper -> baseContext.findActivity()
         else -> null
     }
-
-/**
- * Width at which the catalog and a thread are shown side by side.
- *
- * Material's expanded breakpoint: 840dp is enough to split into two readable columns.
- */

@@ -46,7 +46,8 @@ data class ViewerAnchor(
 )
 
 /**
- * What the host does for the viewer. Save is the shipping download. Play opens the existing player.
+ * What the host does for the viewer. Save goes through SaveToLibrary: private Downloads by default,
+ * and the system Photos library only after the reader confirms. Play opens the existing player.
  * Share, copy, and the browser stay with the host because those are system surfaces.
  */
 class ViewerActions(

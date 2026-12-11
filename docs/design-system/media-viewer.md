@@ -19,7 +19,7 @@ A row marked **Behaviour change** is shipping behaviour this viewer does not kee
 | 7 | **Behaviour change.** The viewer's video badge is a centered `size.videoPlay` (56 dp) play glyph on a `color.scrim` circle, named "Play video". The 10 dp thumbnail chip stays at the top end of thumbnails. | The thumbnail chip is a different surface and does not change. |
 | 8 | If the file cannot be staged, share its link. Nothing opens only when there is no file and no link. | This keeps `MediaFileShare`. |
 | 9 | **Behaviour change.** The implementation PR adds an optional source-anchor rect to `ShareSheet`. On iPad the popover anchors to the share button. With no anchor it uses `anchorToMiddleOf`. | The popover currently anchors to the middle of the presenter. |
-| 10 | The first build keeps the shipping download action. Private saves, ask before Photos, and the Downloads list land later with `SaveToLibrary` in `:platform`. | `SaveToLibrary` is not in the module yet. Later step. |
+| 10 | Save uses `:platform` `SaveToLibrary`. The default is a private copy in the app's Downloads storage, which is registered on the Downloads list. A photo or video is copied to the system Photos library only after the reader confirms. The flag stays off. | A silent export to Photos is not allowed. |
 | 11 | **Behaviour change.** More lists File info (name, size, dimensions), Copy link, and Open in browser. Playback rows arrive with video. | The shipping overflow is a playback and info menu. |
 | 12 | **Behaviour change.** Close is `OrbinIcons.Clear` on a `color.scrim` circle. It stays visible, its target is the platform minimum, and the overlay does not use `OrbinTopBar`. | The shipping bar hides Close with the chrome and draws a back chevron. |
 | 13 | **Behaviour change.** Close is pinned to the window's start edge, inside the safe area. Only the caption and the action row are capped at `size.viewerChromeMax` (560 dp), centered. | 560 dp is the sheet column, and the media stays full-window. |
@@ -72,7 +72,7 @@ The name is the file's own text. `OrbinUserText` and `UserText.kt` are not chang
 
 Save, share, and more are icon buttons at the end of the capped row. Each glyph is `size.iconDefault` in `color.onMedia`. Each hit target is `Modifier.touchTarget()`. `size.viewerActionWidth` (72 dp) and `size.viewerActionHeight` (52 dp) are withdrawn. The implementation deletes both constants from `OrbinMetrics` and the two rows from the design-system token table. They have no caller.
 
-Save runs the shipping download. Double-tap does not save. The accessible name is Download, the shipping gallery label. Private saves, the ask-before-Photos confirmation, and the Downloads list are a later step: they land with `SaveToLibrary` in `:platform`, which is not in the module yet.
+Save calls `:platform` `SaveToLibrary`. Double-tap does not save. The accessible name is Download, the shipping gallery label. The default copy is private, in the app's Downloads storage, and it is registered on the Downloads list. A photo or video is copied to the system Photos library only after the reader confirms the prompt. `ScreenFlags.MEDIA_VIEWER` stays off.
 
 Share uses `OrbinIcons.Share`. The accessible name is Share. More uses `OrbinIcons.Overflow`. The accessible name is `ui_more` ("More").
 
@@ -147,7 +147,7 @@ The retry action is `ui_try_again` ("Try again"), shown only after the two autom
 
 ## Save and share
 
-Save and share are the top-bar actions above. Save is the shipping download for this build.
+Save and share are the top-bar actions above. Save calls `:platform` `SaveToLibrary`: a private Downloads copy by default, registered on the Downloads list, and a system Photos copy only after the reader confirms.
 
 Share calls `:platform` `ShareSheet` after the file is staged. When the file cannot be staged, the sheet receives the link, which is what `MediaFileShare` does now. The sheet opens only when there is a file or a link. When there is neither, nothing opens.
 

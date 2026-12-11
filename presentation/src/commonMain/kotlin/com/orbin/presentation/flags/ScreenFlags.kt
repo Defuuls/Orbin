@@ -3,8 +3,8 @@ package com.orbin.presentation.flags
 /**
  * The only redesign flag type. One switch per Phase 2 screen. A screen stays on its existing
  * UI until its flag is turned on here. [SETTINGS] is on: that screen is the redesigned one, and
- * the whole app paints Violet. [ONBOARDING] is on: a new install opens the redesigned first run.
- * The other screens stay off.
+ * the whole app paints Violet. [LIBRARY] is on: Library is the redesigned screen.
+ * [ONBOARDING] is on: a new install opens the redesigned first run. The other screens stay off.
  */
 object ScreenFlags {
     const val FEED = false
@@ -14,7 +14,7 @@ object ScreenFlags {
     const val BOARDS = false
     const val CATALOG = false
     const val SEARCH = false
-    const val LIBRARY = false
+    const val LIBRARY = true
     const val SETTINGS = true
     const val ONBOARDING = true
 }

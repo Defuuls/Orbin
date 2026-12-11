@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -290,18 +291,18 @@ fun OrbinSideBar(
 ) {
     val colors = reader
     val direction = LocalLayoutDirection.current
-    val left = WindowInsets.safeDrawing.asPaddingValues().calculateLeftPadding(direction)
+    val start = WindowInsets.safeDrawing.asPaddingValues().calculateStartPadding(direction)
     val status = libraryStatus(downloadBadge, watchedBadge)
     val iconOnly = !navigationLabelsFit(destinations.map { orbinBottomLabel(it) }, TAB_WIDTH - TAB_LABEL_INSET)
     Box(
         modifier =
             modifier
-                .width(112.dp + left)
+                .width(112.dp + start)
                 .fillMaxHeight()
                 .background(colors.background)
                 .windowInsetsPadding(
                     WindowInsets.safeDrawing.only(
-                        WindowInsetsSides.Left + WindowInsetsSides.Top + WindowInsetsSides.Bottom,
+                        WindowInsetsSides.Start + WindowInsetsSides.Top + WindowInsetsSides.Bottom,
                     ),
                 ).padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 12.dp),
         contentAlignment = Alignment.TopCenter,

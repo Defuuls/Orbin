@@ -42,6 +42,7 @@ import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.boards.BoardCodeTile
 import com.orbin.ui.chrome.BarAction
+import com.orbin.ui.chrome.LocalRawWindow
 import com.orbin.ui.chrome.OrbinIconButton
 import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.chrome.OrbinSheet
@@ -149,9 +150,13 @@ fun CatalogContent(
     val leave = { onIntent(CatalogIntent.Back) }
     LaunchedEffect(selectedId) { onDetailSelection(selectedId) }
     BoxWithConstraints(modifier.fillMaxSize().background(scheme.ground)) {
-        val twoPane = showsTwoPanes(maxWidth, maxHeight)
+        val raw = LocalRawWindow.current
+        val twoPane = showsTwoPanes(raw?.width ?: maxWidth, raw?.height ?: maxHeight)
         val openRow = { id: Long ->
             if (twoPane) selectedRaw = id else onIntent(CatalogIntent.OpenThread(id))
+        }
+        val openFile = { id: Long, fileId: String ->
+            onIntent(CatalogIntent.OpenShownFile(id, fileId))
         }
         CompositionLocalProvider(
             LocalCatalogDetailClose provides closeDetail,
@@ -170,6 +175,7 @@ fun CatalogContent(
                         gridState = gridState,
                         listState = listState,
                         onOpen = openRow,
+                        onOpenFile = openFile,
                         onBack = { if (selectedId != null) closeDetail() else leave() },
                     )
                 },
@@ -204,6 +210,7 @@ private fun CatalogColumn(
     gridState: LazyGridState,
     listState: LazyListState,
     onOpen: (Long) -> Unit,
+    onOpenFile: (Long, String) -> Unit,
     onBack: () -> Unit,
 ) {
     val data = (state as? ScreenState.Content)?.data
@@ -242,6 +249,7 @@ private fun CatalogColumn(
                         listState,
                         selectedId,
                         onOpen,
+                        onOpenFile,
                     )
                 } else {
                     CatalogGrid(
@@ -253,6 +261,7 @@ private fun CatalogColumn(
                         gridState,
                         selectedId,
                         onOpen,
+                        onOpenFile,
                     )
                 }
             }

@@ -100,6 +100,7 @@ fun CatalogGrid(
     gridState: LazyGridState = rememberLazyGridState(),
     selectedId: Long? = null,
     onOpen: (Long) -> Unit = { onIntent(CatalogIntent.OpenThread(it)) },
+    onOpenFile: (Long, String) -> Unit = { id, _ -> onOpen(id) },
 ) {
     val metrics = CatalogMetrics
     if (rows.isEmpty()) {
@@ -115,7 +116,7 @@ fun CatalogGrid(
         verticalArrangement = Arrangement.spacedBy(metrics.rowGap.dp),
     ) {
         items(rows, key = { it.threadId }) { row ->
-            CatalogCell(row, query, row.threadId == selectedId, onOpen)
+            CatalogCell(row, query, row.threadId == selectedId, onOpen, onOpenFile)
         }
     }
 }
@@ -130,6 +131,7 @@ fun CatalogList(
     listState: LazyListState = rememberLazyListState(),
     selectedId: Long? = null,
     onOpen: (Long) -> Unit = { onIntent(CatalogIntent.OpenThread(it)) },
+    onOpenFile: (Long, String) -> Unit = { id, _ -> onOpen(id) },
 ) {
     if (rows.isEmpty()) {
         CatalogPlaceholder(noMatch, modifier)
@@ -137,7 +139,7 @@ fun CatalogList(
     }
     LazyColumn(state = listState, modifier = modifier.testTag(CatalogTags.THREADS)) {
         lazyItems(rows, key = { it.threadId }) { row ->
-            CatalogListRow(row, query, row.threadId == selectedId, onOpen)
+            CatalogListRow(row, query, row.threadId == selectedId, onOpen, onOpenFile)
         }
     }
 }
@@ -201,6 +203,7 @@ private fun CatalogCell(
     query: String,
     selected: Boolean,
     onOpen: (Long) -> Unit,
+    onOpenFile: (Long, String) -> Unit,
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
@@ -237,7 +240,7 @@ private fun CatalogCell(
                     revealed = revealed || !row.spoiler,
                     onReveal = { revealed = true },
                     onRetry = {},
-                    onClick = { onOpen(row.threadId) },
+                    onClick = { row.openThumbnail(onOpen, onOpenFile) },
                     modifier = Modifier.fillMaxSize(),
                     cornerRadius = metrics.thumbRadius.dp,
                 )
@@ -264,6 +267,7 @@ private fun CatalogListRow(
     query: String,
     selected: Boolean,
     onOpen: (Long) -> Unit,
+    onOpenFile: (Long, String) -> Unit,
 ) {
     val scheme = LocalScheme.current
     val roles = LocalTextRoles.current
@@ -298,7 +302,7 @@ private fun CatalogListRow(
                         revealed = revealed || !row.spoiler,
                         onReveal = { revealed = true },
                         onRetry = {},
-                        onClick = { onOpen(row.threadId) },
+                        onClick = { row.openThumbnail(onOpen, onOpenFile) },
                         modifier = Modifier.fillMaxSize(),
                         cornerRadius = OrbinMetrics.LIST_THUMB_RADIUS.dp,
                     )
@@ -461,6 +465,15 @@ private fun StatusBadges(
             }.first().measure(constraints.copy(minWidth = 0, maxWidth = room))
         layout(chips.width, chips.height) { chips.place(0, 0) }
     }
+}
+
+/** The thumbnail opens the file it draws. The rest of the card still opens the thread. */
+private fun CatalogRow.openThumbnail(
+    onOpen: (Long) -> Unit,
+    onOpenFile: (Long, String) -> Unit,
+) {
+    val file = shownFileId
+    if (file == null) onOpen(threadId) else onOpenFile(threadId, file)
 }
 
 /** The end mark [MediaKindBadge] draws, or null when the thumbnail has none. */

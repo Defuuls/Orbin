@@ -20,10 +20,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orbin.ui.resources.Res
 import com.orbin.ui.resources.ui_loading
@@ -92,7 +94,7 @@ fun ErrorState(
         modifier.fillMaxWidth().padding(OrbinMetrics.SECTION.dp),
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.SCREEN.dp),
     ) {
-        BasicText(text = message, style = roles.body.copy(color = scheme.text))
+        BasicText(text = message.keepTrailingPeriod(), style = roles.body.copy(color = scheme.text))
         TryAgainButton(onRetry = onRetry, focused = focused)
     }
 }
@@ -117,8 +119,8 @@ fun ErrorState(
         verticalArrangement = Arrangement.spacedBy(OrbinMetrics.TIGHT.dp),
     ) {
         StateIcon(icon)
-        BasicText(text = title, style = roles.header.copy(color = scheme.text))
-        BasicText(text = body, style = roles.body.copy(color = scheme.muted))
+        BasicText(text = title.keepTrailingPeriod(), style = roles.header.copy(color = scheme.text))
+        BasicText(text = body.keepTrailingPeriod(), style = roles.body.copy(color = scheme.muted))
         TryAgainButton(onRetry = onRetry, focused = focused)
     }
 }
@@ -176,3 +178,45 @@ object StateTags {
 }
 
 private const val SKELETON_ROWS = 3
+
+/** Left-to-right mark. It holds a trailing period on an English sentence inside an RTL paragraph. */
+private const val LTR_MARK = "\u200E"
+
+/**
+ * In a right-to-left layout, a trailing period on an English sentence jumps to the start.
+ * A left-to-right mark immediately before that period keeps it after the sentence.
+ * A sentence whose first letter is itself right-to-left is left unchanged.
+ */
+@Composable
+private fun String.keepTrailingPeriod(): String {
+    if (LocalLayoutDirection.current != LayoutDirection.Rtl) return this
+    return lineSequence().joinToString("\n") { line ->
+        if (line.endsWith('.') && line.firstLetterIsLtr()) {
+            line.dropLast(1) + LTR_MARK + "."
+        } else {
+            line
+        }
+    }
+}
+
+private fun String.firstLetterIsLtr(): Boolean {
+    for (ch in this) {
+        if (!ch.isLetter()) continue
+        return !ch.isRtlLetter()
+    }
+    return true
+}
+
+private fun Char.isRtlLetter(): Boolean = RTL_LETTERS.any { code in it }
+
+private val RTL_LETTERS =
+    listOf(
+        0x0590..0x05FF,
+        0x0700..0x07FF,
+        0xFB1D..0xFB4F,
+        0x0600..0x06FF,
+        0x0750..0x077F,
+        0x08A0..0x08FF,
+        0xFB50..0xFDFF,
+        0xFE70..0xFEFF,
+    )

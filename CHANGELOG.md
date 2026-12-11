@@ -21,6 +21,9 @@ All notable changes to Orbin are documented here. The format is based on
 - Sites: the feed, home, search, board picker and Settings follow the site list as it changes, and load several sites at once, at most four at a time, each with its own time limit, retrying only the ones that failed.
 
 ### Fixed
+- Catalog: a post that has a video, including one that leads with a video, shows the video badge on the card. The thumbnail is the picture when the post has one, and tapping that thumbnail opens that picture.
+- Errors: in a right-to-left layout, the period at the end of an English error sentence stays after the sentence.
+- Deleted threads: a rate-limit wait of an hour or more is read in hours. Back on the archive screen closes the thread.
 - Tab bar: the selected tab's pill has a violet outline, so the selection is visible on the light background. A long label at the largest text size ends in an ellipsis instead of running into the next tab.
 - iOS: the Jump Bar, and the other sheets the reader presents from inside the Compose root, are in the accessibility tree. Each Jump Bar row is one button, titled with its subtitle, and named `jump-bar-entry-<id>` (Home is `jump-bar-entry-home`). Escape dismisses the sheet (Done is the cancel shortcut); the reader's other hardware shortcuts are left alone.
 - Deleted threads: a `Retry-After` of 0 seconds, or any value that parses as 0, waits 60 seconds. A negative, empty, or non-numeric value also waits 60 seconds, and a longer wait stays capped at 24 hours.
@@ -31,6 +34,7 @@ All notable changes to Orbin are documented here. The format is based on
 - Links: the in-app browser is removed on Android and iOS, with its "Open links in the app" setting. Links open in the system browser (Custom Tabs on Android, honouring incognito custom tabs; the default browser on iOS), and still not at all under Strict DNS. The cookies, logins and cache the old browser kept are deleted the first time the updated app starts.
 
 ### Changed
+- Library: Android and iOS open the redesigned Library. The tabs are Watched, Saved, History, and Downloads. Watched and Saved come from bookmarks. History comes from threads you open. Downloads lists transfers and saved files, and a poster's spoiler stays covered. On Android, Saved, History, Watched, and Downloads open that screen on the matching tab. On iOS this replaces the Watched, Saved, and History picker. The previous Library stays in the app and is not shown.
 - First run: a new install on Android and iOS opens the redesigned setup. Choose the boards to follow. Theme and privacy are offered once and do not block reading. A reader who already follows a board stays on the current reader.
 - Appearance: Orbin now uses the Violet theme throughout. Any accent, custom color, or dynamic color you previously chose stays saved on your device, so returning to an older version restores it. Exported and shared theme files no longer include accent settings. Older versions of Orbin won't import those files instead of misreading them.
 - Sharing: copied text is labeled "Orbin" and marked sensitive, so the system does not preview it. On iOS it stays on this device only and is cleared after 60 seconds. On iPad, the share sheet is an anchored popover.
@@ -44,6 +48,7 @@ All notable changes to Orbin are documented here. The format is based on
 - Privacy policy: says exactly what Clear local activity deletes, and describes the screen privacy shield on both platforms.
 - Content: Orbin now shows media as each site serves it. The violent-media and NSFW media covers and their settings are removed on Android and iOS; only a poster's own spoiler covers a file. Offline copies saved with an app cover show the poster's original choice.
 - Content: the permanent filter now covers only child sexual abuse material. The gore, shock, violence, self-harm and harsh word lists are removed; the child-abuse terms stay and cannot be turned off.
+- iOS: choices saved by the previous reader (`orbin.native.*`) and hidden threads (`hidden_threads.txt`) are copied into the shared settings store on launch. A choice already stored there is kept. The old copies stay so the current reader is unchanged, and clearing local activity clears the copied hidden threads too.
 
 ## [242-Aurichalcite] - 2026-12-07
 

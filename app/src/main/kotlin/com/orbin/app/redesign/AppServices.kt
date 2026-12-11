@@ -2,6 +2,7 @@ package com.orbin.app.redesign
 
 import android.content.Context
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.orbin.app.navigation.DisplayedFileSaver
 import com.orbin.app.search.SearchBindings
 import com.orbin.app.settings.AndroidSettingsServices
 import com.orbin.app.settings.SettingsGraph
@@ -133,6 +134,7 @@ class AndroidServices(
     val backup: BackupService,
     val shareSheet: ShareSheet,
     val clipboard: Clipboard,
+    val fileSaver: DisplayedFileSaver,
 )
 
 /**

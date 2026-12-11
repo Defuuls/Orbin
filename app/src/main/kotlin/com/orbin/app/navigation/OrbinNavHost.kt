@@ -180,7 +180,8 @@ fun OrbinNavHost(
                 onDestination = onDestination,
             ) { sourceOpenThread ->
                 if (ScreenFlags.FEED) {
-                    val wiring = rememberFeedWiring(routeServices())
+                    val services = routeServices()
+                    val wiring = rememberFeedWiring(services)
                     FeedDestination(
                         target = homeFeedTarget(),
                         sites = wiring.sites,
@@ -190,6 +191,8 @@ fun OrbinNavHost(
                             navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
                         },
                         onChooseBoards = { navController.navigateToTab(Route.BoardGallery) },
+                        settings = services.graph.settings.settings,
+                        saver = services.android.fileSaver,
                     )
                     return@SourceReaderRouteDestination
                 }
@@ -327,12 +330,18 @@ fun OrbinNavHost(
                     onOpenMedia = { thread, index ->
                         navController.navigate(Route.Gallery(boardRoute.provider, boardRoute.board, thread, index))
                     },
+                    onOpenShownFile = { thread, attachment ->
+                        navController.navigate(
+                            selectedMediaRoute(boardRoute.provider, boardRoute.board, thread, attachment),
+                        )
+                    },
                     savedState = backStackEntry.savedStateHandle,
                 )
                 return@composable
             }
             if (screen == BoardScreen.Feed) {
-                val wiring = rememberFeedWiring(routeServices())
+                val services = routeServices()
+                val wiring = rememberFeedWiring(services)
                 FeedDestination(
                     target = boardFeedTarget(boardRoute.provider, boardRoute.board),
                     sites = wiring.sites,
@@ -342,6 +351,8 @@ fun OrbinNavHost(
                         navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
                     },
                     onChooseBoards = { navController.navigateToTab(Route.BoardGallery) },
+                    settings = services.graph.settings.settings,
+                    saver = services.android.fileSaver,
                 )
                 return@composable
             }

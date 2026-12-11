@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.common.truth.Truth.assertThat
+import com.orbin.app.navigation.DisplayedFileSaver
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.Bookmark
@@ -48,7 +49,11 @@ import com.orbin.feature.settings.BackupService
 import com.orbin.feature.settings.BackupSummary
 import com.orbin.graph.SharedGraph
 import com.orbin.platform.Clipboard
+import com.orbin.platform.LibraryStore
+import com.orbin.platform.PhotosConsent
+import com.orbin.platform.SaveToLibrary
 import com.orbin.platform.ShareSheet
+import com.orbin.platform.StoreExport
 import com.orbin.presentation.feed.FeedLayout
 import com.orbin.presentation.library.LibraryPage
 import com.orbin.presentation.library.LibraryTab
@@ -311,6 +316,29 @@ private class Harness {
                 backup,
                 shareSheet = mockk<ShareSheet>(),
                 clipboard = mockk<Clipboard>(),
+                fileSaver =
+                    DisplayedFileSaver(
+                        library =
+                            SaveToLibrary(
+                                object : LibraryStore {
+                                    override suspend fun copyPrivate(
+                                        sourcePath: String,
+                                        fileName: String,
+                                    ): String? = null
+
+                                    override suspend fun exportToPhotos(
+                                        sourcePath: String,
+                                        fileName: String,
+                                        mimeType: String?,
+                                        consent: PhotosConsent,
+                                    ): StoreExport = StoreExport.Denied
+                                },
+                                downloads = { _ -> true },
+                                permit = { _ -> true },
+                            ),
+                        stage = { _, _ -> null },
+                        enqueue = { _, _, _ -> -1L },
+                    ),
             ),
         )
 }

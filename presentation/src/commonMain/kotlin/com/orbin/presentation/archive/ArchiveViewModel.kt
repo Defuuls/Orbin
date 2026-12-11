@@ -22,7 +22,7 @@ class ArchiveViewModel(
     private val hostName: String,
     private val lookup: ArchiveLookup,
 ) : ViewModel() {
-    private val states = MutableStateFlow<ArchiveState>(ArchiveState.Offer(board, number, hostName))
+    private val states = MutableStateFlow<ArchiveState>(ArchiveState.Offer(hostName))
     private var reading: Job? = null
 
     val state: StateFlow<ArchiveState> = states.asStateFlow()
@@ -81,8 +81,6 @@ internal fun projectArchive(archived: ArchivedThread): ArchiveState.Copy {
         }
     return ArchiveState.Copy(
         host = archived.host,
-        board = thread.key.board.value,
-        number = thread.key.thread.value,
         title = thread.subject.orEmpty().trim(),
         posts = posts,
     )
