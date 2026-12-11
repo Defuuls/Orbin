@@ -78,7 +78,25 @@ data class SettingsPage(
     val themeName: String = "",
     val importText: String = "",
     val postFilterEditor: PostFilterEditorPage? = null,
+    val request: SettingsRequest? = null,
 )
+
+/**
+ * One navigation the settings screen asks the host to perform. The screen does not navigate
+ * itself. The host runs this once through `HandleRequests`, then sends [SettingsIntent.ConsumeRequest].
+ * External URLs have already passed [com.orbin.domain.link.LinkPolicy]. The host checks that
+ * rule and Strict DNS again before opening anything.
+ */
+sealed interface SettingsRequest {
+    /** The in-app History screen. Android only until Library flips. */
+    data object OpenHistory : SettingsRequest
+
+    data class OpenExternal(
+        val url: String,
+        /** Help on iOS. Every other external link uses the system browser. */
+        val inAppBrowser: Boolean,
+    ) : SettingsRequest
+}
 
 sealed interface SettingsIntent {
     data class Toggle(
@@ -98,6 +116,12 @@ sealed interface SettingsIntent {
     data class Activate(
         val id: String,
     ) : SettingsIntent
+
+    data class OpenLink(
+        val id: String,
+    ) : SettingsIntent
+
+    data object ConsumeRequest : SettingsIntent
 
     data class Query(
         val text: String,

@@ -6,6 +6,8 @@ import com.orbin.core.common.concurrent.FanOutOutcome
 import com.orbin.core.model.AppSettings
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.ProviderId
+import com.orbin.core.model.allowsSystemNetworkFeatures
+import com.orbin.domain.link.LinkPolicy
 import com.orbin.domain.sites.SiteListModel
 import com.orbin.domain.sites.keptThreadKeys
 import com.orbin.presentation.ScreenViewModel
@@ -78,6 +80,8 @@ class SettingsViewModel(
             is SettingsIntent.Choose -> choose(intent.id, intent.index)
             is SettingsIntent.EditText -> edit(intent.id, intent.text)
             is SettingsIntent.Activate -> activate(intent.id)
+            is SettingsIntent.OpenLink -> openLink(intent.id)
+            SettingsIntent.ConsumeRequest -> chrome.update { it.copy(request = null) }
             is SettingsIntent.Query -> chrome.update { it.copy(query = intent.text) }
             is SettingsIntent.OpenChoice -> openChoice(intent.id)
             SettingsIntent.CloseChoice -> chrome.update { it.copy(openChoiceId = null) }
@@ -184,6 +188,21 @@ class SettingsViewModel(
         if (index !in rules.indices) return
         val next = buildList { rules.forEachIndexed { i, rule -> if (i != index) add(rule) } }
         launch { stores.repository.setPostFilterRules(next) }
+    }
+
+    private fun openLink(id: String) {
+        val spec = SettingsCatalog.link(id) ?: return
+        val snap = currentSnap() ?: return
+        if (!spec.platform.visibleOn(snap.device)) return
+        val blocked = spec.destination == LinkDestination.EXTERNAL && !snap.settings.allowsSystemNetworkFeatures
+        val request = if (blocked) null else linkRequest(spec, snap)
+        chrome.update { current ->
+            when {
+                blocked -> current.copy(request = null, notice = SettingsNotice.Plain(SettingsCopy.LINK_DNS))
+                request != null -> current.copy(request = request)
+                else -> current
+            }
+        }
     }
 
     private fun activate(id: String) {
@@ -310,6 +329,7 @@ class SettingsViewModel(
                         null
                     },
                 snapshot = snapshot,
+                request = local.request,
             )
         return ScreenState.Content(page, partialFailures = local.failures)
     }
@@ -388,4 +408,23 @@ internal data class Chrome(
     val failures: List<PartialFailure> = emptyList(),
     val postFiltersOpen: Boolean = false,
     val filterDraft: PostFilterEditorDraft = PostFilterEditorDraft(),
+    val request: SettingsRequest? = null,
 )
+
+private fun linkRequest(
+    spec: LinkSpec,
+    snap: SettingsSnapshot,
+): SettingsRequest? =
+    when (spec.destination) {
+        LinkDestination.IN_APP -> SettingsRequest.OpenHistory
+        LinkDestination.EXTERNAL -> externalLink(spec, snap)
+    }
+
+/** Null when the address is not an https URL [LinkPolicy] accepts. Strict DNS is handled by the caller. */
+private fun externalLink(
+    spec: LinkSpec,
+    snap: SettingsSnapshot,
+): SettingsRequest? {
+    val safe = spec.url?.let(LinkPolicy::sanitize) ?: return null
+    return SettingsRequest.OpenExternal(url = safe, inAppBrowser = spec.inAppBrowser == snap.device)
+}

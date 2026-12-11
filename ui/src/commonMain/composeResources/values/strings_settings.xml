@@ -144,6 +144,7 @@
     <string name="settings_dns_hint">Turn this on to stop loading instead of using the network's DNS.</string>
     <string name="settings_dns_fallback">Encrypted DNS is blocked on this network. Lookups are using the system resolver.</string>
     <string name="settings_dns_strict">Lookups never fall back. If encrypted DNS is blocked, pages do not load.</string>
+    <string name="settings_link_dns">Strict DNS is on, so this link won't open. Opening it would skip your encrypted DNS.</string>
     <string name="settings_private_files">Keep saved files private</string>
     <string name="settings_ask_photos">Ask before saving to Photos</string>
     <string name="settings_incognito_keyboard">Private keyboard</string>
@@ -228,4 +229,6 @@
     <string name="settings_theme_invalid">That text isn't an Orbin theme.</string>
     <string name="settings_confirm_again">Tap again to confirm.</string>
     <string name="settings_layout_hint">These options apply to %1$s.</string>
+    <string name="settings_help">Help</string>
+    <string name="settings_github">GitHub</string>
 </resources>

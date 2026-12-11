@@ -41,7 +41,12 @@ fun settingsRedesignEnabled(): Boolean = redesignForThisLaunch
 @Suppress("unused")
 fun makeSettingsController(): UIViewController {
     val model = settingsModel ?: createSettingsModel().also { settingsModel = it }
-    return settingsViewController(model.state, model::onIntent)
+    return settingsViewController(
+        model.state,
+        model::onIntent,
+        onExternal = { url -> NativeUiLinks.open(url) },
+        onInAppBrowser = { url -> presentHelpBrowser(url) },
+    )
 }
 
 private fun createSettingsModel(): SettingsViewModel {

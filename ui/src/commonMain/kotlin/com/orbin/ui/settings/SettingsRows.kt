@@ -1,5 +1,6 @@
 package com.orbin.ui.settings
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.toggleable
@@ -30,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -40,11 +43,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orbin.presentation.settings.LinkDestination
 import com.orbin.presentation.settings.SettingRow
 import com.orbin.presentation.settings.SettingValue
 import com.orbin.presentation.settings.SettingsCopy
 import com.orbin.presentation.settings.SettingsIntent
 import com.orbin.presentation.settings.TrailingKind
+import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.keyboard.trackTextEntry
 import com.orbin.ui.text.isolateLtr
 import com.orbin.ui.text.userText
@@ -83,6 +88,9 @@ internal fun Modifier.settingsFieldChrome(fill: Color): Modifier =
         .padding(OrbinMetrics.SCREEN.dp)
 
 internal const val ROW_TAG = "settings-row"
+internal const val SETTINGS_LINK = "settings-link"
+internal const val SETTINGS_LINK_CHEVRON = "settings-link-chevron"
+internal const val SETTINGS_LINK_EXTERNAL = "settings-link-external"
 
 private const val WORD_VALUE_MAX = 160
 
@@ -148,6 +156,7 @@ internal fun SettingsRows(
                 }
             is SettingValue.Info -> ValueRow(row, label, hint, value.detail, value.trailing, onClick = null)
             is SettingValue.Text -> TextRow(row, label, value.text, onIntent)
+            is SettingValue.Link -> LinkRow(row, label, value.destination) { onIntent(SettingsIntent.OpenLink(row.id)) }
         }
         if (row.id == "saveTheme") {
             DraftField(settingsText(SettingsCopy.THEME_NAME), themeName) { onIntent(SettingsIntent.ThemeName(it)) }
@@ -161,6 +170,46 @@ internal fun SettingsRows(
         }
         androidx.compose.foundation.layout.Box(
             Modifier.fillMaxWidth().height(OrbinMetrics.DIVIDER.dp).background(LocalScheme.current.hairline),
+        )
+    }
+}
+
+/**
+ * A row that leaves Settings. In-app destinations use the forward chevron, which mirrors in RTL
+ * because [OrbinIcons.Back] does. External links use the open-link mark, which does not mirror.
+ */
+@Composable
+private fun LinkRow(
+    row: SettingRow,
+    label: String,
+    destination: LinkDestination,
+    onOpen: () -> Unit,
+) {
+    val scheme = LocalScheme.current
+    val roles = LocalTextRoles.current
+    val external = destination == LinkDestination.EXTERNAL
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = OrbinMetrics.ROW_SETTINGS_MIN.dp)
+            .testTag(SETTINGS_LINK + "-" + row.id)
+            .clickable(enabled = row.enabled, role = Role.Button, onClick = onOpen)
+            .padding(horizontal = OrbinMetrics.SCREEN.dp, vertical = OrbinMetrics.TIGHT.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        BasicText(label, modifier = Modifier.weight(1f), style = roles.label.copy(color = scheme.text))
+        Image(
+            imageVector = if (external) OrbinIcons.OpenExternal else OrbinIcons.Back,
+            contentDescription = null,
+            modifier =
+                Modifier
+                    .size(OrbinMetrics.ICON_SMALL.dp)
+                    .testTag(if (external) SETTINGS_LINK_EXTERNAL else SETTINGS_LINK_CHEVRON)
+                    .graphicsLayer {
+                        if (!external) scaleX = -1f
+                    },
+            colorFilter = ColorFilter.tint(scheme.muted),
         )
     }
 }

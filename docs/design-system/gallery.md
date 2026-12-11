@@ -28,6 +28,7 @@ The other screenshot folders on `main` (`ui-next/`, `feature/gallery/` and `core
 - [Search](#search)
 - [Library](#library)
 - [Settings](#settings)
+- [Settings link rows](#settings-link-rows)
 - [Post-filter editor](#post-filter-editor)
 - [Sheets](#sheets)
 - [Archive (deleted-thread archive lookup)](#archive-deleted-thread-archive-lookup)
@@ -213,6 +214,17 @@ The Settings screen, its switch rows, loading, empty, error and disabled states,
 | Empty | ![settings empty dark](../../ui/src/androidHostTest/screenshots/settings_empty_dark.png) | — | — | — | — | — | ![settings empty dark rtl](../../ui/src/androidHostTest/screenshots/settings_empty_dark_rtl.png) |
 | Error | ![settings error dark](../../ui/src/androidHostTest/screenshots/settings_error_dark.png) | — | — | — | — | — | — |
 | Post-filters row, 600 dp | ![settings post filters dark 600](../../ui/src/androidHostTest/screenshots/settings_post_filters_dark_600.png) | — | — | — | — | — | — |
+
+## Settings link rows
+
+History (a chevron) beside Help and GitHub (the external-link mark), at the Phase 3 window widths ([`SettingsLinkScreenshotTest`](../../ui/src/androidHostTest/kotlin/com/orbin/ui/settings/SettingsLinkScreenshotTest.kt)).
+
+| Width | Dark | Light | Right to left (dark) | Largest font, 2× (dark) |
+| --- | --- | --- | --- | --- |
+| 600 dp | ![settings links dark 600](../../ui/src/androidHostTest/screenshots/settings_links_dark_600.png) | ![settings links light 600](../../ui/src/androidHostTest/screenshots/settings_links_light_600.png) | — | — |
+| 700 dp | ![settings links dark 700](../../ui/src/androidHostTest/screenshots/settings_links_dark_700.png) | ![settings links light 700](../../ui/src/androidHostTest/screenshots/settings_links_light_700.png) | — | — |
+| 840 dp | ![settings links dark 840](../../ui/src/androidHostTest/screenshots/settings_links_dark_840.png) | ![settings links light 840](../../ui/src/androidHostTest/screenshots/settings_links_light_840.png) | ![settings links rtl 840](../../ui/src/androidHostTest/screenshots/settings_links_rtl_840.png) | — |
+| 1024 dp | ![settings links dark 1024](../../ui/src/androidHostTest/screenshots/settings_links_dark_1024.png) | ![settings links light 1024](../../ui/src/androidHostTest/screenshots/settings_links_light_1024.png) | — | ![settings links large 1024](../../ui/src/androidHostTest/screenshots/settings_links_large_1024.png) |
 
 ## Post-filter editor
 

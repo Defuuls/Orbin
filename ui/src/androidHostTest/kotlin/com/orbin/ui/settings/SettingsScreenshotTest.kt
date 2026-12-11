@@ -233,7 +233,8 @@ private fun previewPage(): SettingsPage {
         )
     return SettingsPage(
         snapshot = snapshot,
-        rows = SettingsCatalog.rows(snapshot),
+        // Link rows have their own capture. This page stays the one the recorded goldens show.
+        rows = SettingsCatalog.rows(snapshot).filter { it.value !is SettingValue.Link },
         sites = listOf(SiteRow("site:example.org", "example.org", readable = true)),
         removedHosts = listOf("gone.example"),
     )

@@ -18,6 +18,7 @@ import com.orbin.data.database.dao.DownloadDao
 import com.orbin.domain.repository.HistoryRepository
 import com.orbin.domain.repository.SettingsRepository
 import com.orbin.domain.repository.ThreadMemoryRepository
+import com.orbin.presentation.settings.SettingsLinks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
@@ -550,7 +551,7 @@ private val AppThemeMode.label: String get() = name.lowercase().replaceFirstChar
 
 /** The privacy policy and project information live in the project's own repository. */
 internal const val PRIVACY_POLICY_URL = "https://github.com/Defuuls/Orbin/blob/main/PRIVACY.md"
-internal const val CONTACT_URL = "https://github.com/Defuuls/Orbin"
+internal const val CONTACT_URL = SettingsLinks.PROJECT
 
 internal const val STRICT_DNS_HINT =
     "Load each video fully before playing, and turn off 4chan web search and opening links in the browser, " +

@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.orbin.core.model.AppSettings
 import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.settings.EngineOption
+import com.orbin.presentation.settings.LinkDestination
 import com.orbin.presentation.settings.SettingPlatform
 import com.orbin.presentation.settings.SettingRow
 import com.orbin.presentation.settings.SettingValue
@@ -33,6 +35,7 @@ import com.orbin.presentation.settings.SettingsSnapshot
 import com.orbin.presentation.settings.SiteRow
 import com.orbin.presentation.settings.TrailingKind
 import com.orbin.presentation.state.ScreenState
+import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.state.StateTags
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.AppearancePreference
@@ -44,6 +47,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -58,6 +62,27 @@ class SettingsDirectionTest {
 
     @Test
     fun aHostRowSitsOnTheStartEdgeInRtl() = assertHostOnTheStartEdge(LayoutDirection.Rtl)
+
+    @Test
+    fun aLinkRowIsAtLeast52DpAndTheChevronSitsOnTheEnd() {
+        showLink(LayoutDirection.Ltr, LinkDestination.IN_APP)
+        composeRule.onNodeWithTag(SETTINGS_LINK + "-history").assertHeightIsAtLeast(52.dp)
+        assertMarkOnTheEnd(LayoutDirection.Ltr, "history", SETTINGS_LINK_CHEVRON)
+    }
+
+    @Test
+    fun theChevronSitsOnTheEndInRtl() {
+        assertTrue(OrbinIcons.Back.autoMirror)
+        showLink(LayoutDirection.Rtl, LinkDestination.IN_APP)
+        assertMarkOnTheEnd(LayoutDirection.Rtl, "history", SETTINGS_LINK_CHEVRON)
+    }
+
+    @Test
+    fun theExternalMarkSitsOnTheEndAndDoesNotMirror() {
+        assertFalse(OrbinIcons.OpenExternal.autoMirror)
+        showLink(LayoutDirection.Rtl, LinkDestination.EXTERNAL)
+        assertMarkOnTheEnd(LayoutDirection.Rtl, "help", SETTINGS_LINK_EXTERNAL)
+    }
 
     @Test
     fun aFormattedSizeAndATimeReadLeftToRightInRtl() {
@@ -239,6 +264,52 @@ class SettingsDirectionTest {
             ),
             title,
         )
+    }
+
+    private fun showLink(
+        direction: LayoutDirection,
+        destination: LinkDestination,
+    ) {
+        val id = if (destination == LinkDestination.IN_APP) "history" else "help"
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    Box(Modifier.width(390.dp)) {
+                        SettingsRows(
+                            SettingRow(
+                                id = id,
+                                section = SettingsSection.ABOUT,
+                                label =
+                                    if (destination == LinkDestination.IN_APP) {
+                                        SettingsCopy.HISTORY
+                                    } else {
+                                        SettingsCopy.HELP
+                                    },
+                                value = SettingValue.Link(destination),
+                            ),
+                            if (destination == LinkDestination.IN_APP) "History" else "Help",
+                            null,
+                            {},
+                            "",
+                            "",
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun assertMarkOnTheEnd(
+        direction: LayoutDirection,
+        id: String,
+        iconTag: String,
+    ) {
+        val row = composeRule.onNodeWithTag(SETTINGS_LINK + "-" + id).getUnclippedBoundsInRoot()
+        val icon = composeRule.onNodeWithTag(iconTag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val towardEnd = if (direction == LayoutDirection.Ltr) row.right - icon.right else icon.left - row.left
+        val towardStart = if (direction == LayoutDirection.Ltr) icon.left - row.left else row.right - icon.right
+        assertTrue(towardEnd.value < towardStart.value, "mark should sit on the end edge")
     }
 
     private fun assertHostOnTheStartEdge(direction: LayoutDirection) {

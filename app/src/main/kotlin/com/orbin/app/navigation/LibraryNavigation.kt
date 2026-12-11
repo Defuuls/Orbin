@@ -9,6 +9,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
+import com.orbin.presentation.settings.SettingsLinks
 import com.orbin.uinext.components.LibrarySection
 import com.orbin.uinext.components.NextDestination
 
@@ -78,7 +79,7 @@ internal fun NavHostController.openSettingsLink(
         "history" -> navigate(Route.History)
         "watched" -> openLibrary(LibrarySection.WATCHED, memory)
         "downloads" -> openLibrary(LibrarySection.DOWNLOADS, memory)
-        "help" -> openUri("https://github.com/Defuuls/Orbin/wiki")
+        "help" -> openUri(SettingsLinks.HELP)
     }
 }
 

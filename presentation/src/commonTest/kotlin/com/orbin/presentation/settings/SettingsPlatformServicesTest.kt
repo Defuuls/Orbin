@@ -60,7 +60,7 @@ class SettingsPlatformServicesTest {
                     harness.model.onIntent(SettingsIntent.Activate(row.id))
                     harness.model.onIntent(SettingsIntent.Activate(row.id))
                 }
-                is SettingValue.Choice, is SettingValue.Text, is SettingValue.Info -> Unit
+                is SettingValue.Choice, is SettingValue.Text, is SettingValue.Info, is SettingValue.Link -> Unit
             }
             advanceUntilIdle()
         }
