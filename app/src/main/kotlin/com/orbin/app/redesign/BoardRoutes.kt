@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.SingletonImageLoader
 import com.orbin.app.navigation.CatalogOpenedThread
 import com.orbin.core.model.BoardId
+import com.orbin.core.model.MediaAttachment
 import com.orbin.core.model.ProviderId
 import com.orbin.graph.SharedGraph
 import com.orbin.presentation.boards.BoardsIntent
@@ -53,6 +54,20 @@ fun BoardListRoute(
     OrbinTheme { BoardsContent(state, model::onIntent) }
 }
 
+private fun CatalogNavigation.OpenShownFile.toAttachment(): MediaAttachment =
+    MediaAttachment(
+        id = attachmentId,
+        originalFileName = fileName,
+        extension = extension,
+        type = type,
+        sourceUrl = sourceUrl,
+        thumbnailUrl = thumbnailUrl,
+        width = width,
+        height = height,
+        isSpoiler = spoiler,
+        durationMs = durationMs,
+    )
+
 @Composable
 fun CatalogRoute(
     graph: SharedGraph,
@@ -63,6 +78,7 @@ fun CatalogRoute(
     onBrowse: (String) -> Unit,
     onBack: () -> Unit,
     onOpenMedia: (Long, Int) -> Unit,
+    onOpenShownFile: (Long, MediaAttachment) -> Unit,
     onOpenMediaFiltered: ((Long, Int, String) -> Unit)? = null,
     savedState: SavedStateHandle = SavedStateHandle(),
 ) {
@@ -91,6 +107,7 @@ fun CatalogRoute(
     HandleRequests(request, consume = { model.onIntent(CatalogIntent.ConsumeRequest) }) { current ->
         when (current) {
             is CatalogNavigation.OpenThread -> onOpenThread(providerId, boardId, current.threadId, current.title)
+            is CatalogNavigation.OpenShownFile -> onOpenShownFile(current.threadId, current.toAttachment())
             is CatalogNavigation.Browse -> current.url?.let(onBrowse)
             CatalogNavigation.Back -> onBack()
         }

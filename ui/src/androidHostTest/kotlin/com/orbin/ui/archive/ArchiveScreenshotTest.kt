@@ -107,13 +107,11 @@ private val windows =
         Window("large_1024", AppearancePreference.Dark, 2f, 1024, 900, LayoutDirection.Ltr),
     )
 
-private fun offerPage() = ArchiveState.Offer(board = "adv", number = 100L, hostName = "4plebs")
+private fun offerPage() = ArchiveState.Offer(hostName = "4plebs")
 
 private fun copyPage() =
     ArchiveState.Copy(
         host = "archive.4plebs.org",
-        board = "adv",
-        number = 100L,
         title = "Daily check",
         posts =
             listOf(

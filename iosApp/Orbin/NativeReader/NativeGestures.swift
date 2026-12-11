@@ -154,8 +154,8 @@ func nativePresentShare(_ items: [Any]) {
         popover.sourceRect = CGRect(
             x: sourceView.bounds.midX,
             y: sourceView.bounds.midY,
-            width: 0,
-            height: 0
+            width: 1,
+            height: 1
         )
         popover.permittedArrowDirections = []
     }
