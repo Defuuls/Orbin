@@ -49,7 +49,7 @@ code, tests, performance). These decisions are approved; build on them rather th
 - **#1149** iOS Settings smoke test (3A, 10A). Debug and test builds honour `-OrbinSettingsRedesign YES`; release builds ignore it. iPhone and iPad open Settings and check the screen draws, iCloud rows are present, and updates, cache rows and History are absent. Help opens in the app.
 - **#1151** Link rows (5A, 6A, 10A). History on Android, Help and GitHub on both platforms, through `HandleRequests`.
 - **#1150** Pre-flip Design. 1 dp `accent.mark` border on the light-mode active tab pill, tab labels ellipsize at the largest font, re-recorded `root_*` goldens.
-- **Settings flag flip.** `ScreenFlags.SETTINGS` is on. The other screen flags stay off. One flag check lives in `ScreenFlagsTest`. `SettingsIntent.Appeared` re-measures cache sizes on both platforms; the iOS model stays the process-lifetime `settingsModel`. `SettingsFirstDraw` is the iOS signpost around the first draw, for TestFlight, with no pre-warming. The release-note copy (1A) is in `CHANGELOG.md`. The two inventory rows stay unticked until a device check (4A).
+- **#1154** Settings flag flip. `ScreenFlags.SETTINGS` is on. The other screen flags stay off. One flag check lives in `ScreenFlagsTest`. `SettingsIntent.Appeared` re-measures cache sizes on both platforms; the iOS model stays the process-lifetime `settingsModel`. `SettingsFirstDraw` is the iOS signpost around the first draw, for TestFlight, with no pre-warming. The release-note copy (1A) is in `CHANGELOG.md`. The two inventory rows stay unticked until a device check (4A).
 
 ### Left
 
