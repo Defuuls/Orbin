@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -58,8 +59,8 @@ internal fun PhotosSavePrompt(
                 Modifier.fillMaxWidth().padding(horizontal = OrbinMetrics.SCREEN.dp),
                 horizontalArrangement = Arrangement.spacedBy(OrbinMetrics.INSET.dp, Alignment.End),
             ) {
-                PromptLabel(stringResource(R.string.photos_save_cancel), onDismiss)
-                PromptLabel(stringResource(R.string.photos_save_confirm), onConfirm)
+                PromptLabel(stringResource(R.string.photos_save_cancel), scheme.muted, onDismiss)
+                PromptLabel(stringResource(R.string.photos_save_confirm), scheme.accentText, onConfirm)
             }
         }
     }
@@ -68,9 +69,9 @@ internal fun PhotosSavePrompt(
 @Composable
 private fun PromptLabel(
     label: String,
+    color: Color,
     onClick: () -> Unit,
 ) {
-    val scheme = LocalScheme.current
     Box(
         Modifier
             .touchTarget()
@@ -79,7 +80,7 @@ private fun PromptLabel(
             .padding(horizontal = OrbinMetrics.SCREEN.dp),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(text = label, style = LocalTextRoles.current.label.copy(color = scheme.text))
+        BasicText(text = label, style = LocalTextRoles.current.label.copy(color = color))
     }
 }
 

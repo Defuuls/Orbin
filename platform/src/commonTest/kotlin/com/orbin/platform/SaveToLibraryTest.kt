@@ -65,6 +65,24 @@ class SaveToLibraryTest {
         }
 
     @Test
+    fun aContentUriDoesNotReplaceThePhotosFileName() =
+        runTest {
+            val store =
+                FakeStore(export = StoreExport.Saved("content://media/external/images/media/12345"))
+            val list = FakeDownloads()
+            val result =
+                library(store, list).save(
+                    file("Album/evening.jpg"),
+                    LibraryDestination.Photos,
+                    PhotosConsent(granted = true),
+                )
+
+            assertEquals("evening.jpg", assertIs<SaveResult.Photos>(result).fileName)
+            assertEquals("evening.jpg", list.entries.single().fileName)
+            assertEquals("content://media/external/images/media/12345", list.entries.single().path)
+        }
+
+    @Test
     fun aFilePhotosCannotHoldStaysPrivateEvenWhenPhotosWasAsked() =
         runTest {
             val store = FakeStore()

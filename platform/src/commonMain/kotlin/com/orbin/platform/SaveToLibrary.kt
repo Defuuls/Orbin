@@ -149,11 +149,16 @@ class SaveToLibrary(
         privateFile: Boolean,
         photos: Boolean,
     ): SaveResult {
+        // A Photos reference is a content URI or the staged cache path, not the name to show.
         val storedName =
-            reference
-                .substringAfterLast('/')
-                .substringAfterLast('\\')
-                .ifBlank { libraryFileName(file.fileName) }
+            if (photos) {
+                libraryFileName(file.fileName)
+            } else {
+                reference
+                    .substringAfterLast('/')
+                    .substringAfterLast('\\')
+                    .ifBlank { libraryFileName(file.fileName) }
+            }
         val listed =
             downloads.register(
                 ListedDownload(

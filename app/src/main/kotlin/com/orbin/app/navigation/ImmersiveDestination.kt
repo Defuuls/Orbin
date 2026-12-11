@@ -68,9 +68,12 @@ internal fun ImmersiveDestination(
         model.effects.collect { effect ->
             if (effect is ImmersiveEffect.SaveFile) {
                 val request = effect.file.toDisplayedSave(currentSettings, consented = false)
-                when (val result = saver.save(request)) {
-                    SaveResult.NeedsConsent -> pendingSave = request
-                    else -> context.reportLibrarySave(result)
+                // Staging can download the file. Keep Close, Open, and Play moving while it runs.
+                scope.launch {
+                    when (val result = saver.save(request)) {
+                        SaveResult.NeedsConsent -> pendingSave = request
+                        else -> context.reportLibrarySave(result)
+                    }
                 }
             } else {
                 effect.deliver(onOpenThread, onPlay, onFeed, onShare, onClose)
