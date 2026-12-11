@@ -51,6 +51,9 @@ jobs:
       - name: Old-design references
         run: python3 scripts/old_design_references.py
 
+      - name: Video spec traceability
+        run: python3 scripts/video_spec_trace.py
+
       - name: Spell check prose
         run: |
           python3 -m pip install --quiet codespell==2.4.1

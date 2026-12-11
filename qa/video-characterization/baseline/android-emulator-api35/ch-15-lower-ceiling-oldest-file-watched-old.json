@@ -1,0 +1,23 @@
+{
+  "id": "CH-15",
+  "scenario": "lower ceiling, oldest file watched",
+  "subject": "old",
+  "commit": "560f225c16987b1bbc28144e64caea0717d4171e",
+  "device": "Google sdk_gphone64_x86_64",
+  "os": "Android 15 (API 35)",
+  "network": "emulator, loopback only, scripted HTTPS origin (ChOrigin)",
+  "inputs": {
+    "files": "three finished 1 MiB files, downloaded in order 0, 1, 2; file 0 watched",
+    "ceilingAfter": 1048576
+  },
+  "outputs": {
+    "cachedAfter": [
+      true,
+      false,
+      false
+    ],
+    "cacheSizeAfter": 1048576
+  },
+  "timingsMs": {},
+  "notes": []
+}

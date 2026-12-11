@@ -1,0 +1,33 @@
+{
+  "id": "CH-08",
+  "scenario": "origin ignores range on resume",
+  "subject": "old",
+  "commit": "560f225c16987b1bbc28144e64caea0717d4171e",
+  "device": "Google sdk_gphone64_x86_64",
+  "os": "Android 15 (API 35)",
+  "network": "emulator, loopback only, scripted HTTPS origin (ChOrigin)",
+  "inputs": {
+    "objectBytes": 3145728,
+    "originBehavior": "first answer closes halfway; later answers are 200 with the whole body, whatever the Range"
+  },
+  "outputs": {
+    "finishedFile": true,
+    "finishedBytes": 3145728,
+    "byteExact": true,
+    "error": null,
+    "originRequests": [
+      {
+        "range": null,
+        "atMs": 616
+      },
+      {
+        "range": "bytes=1572864-",
+        "atMs": 1287
+      }
+    ]
+  },
+  "timingsMs": {
+    "untilWaitReturned": 1364
+  },
+  "notes": []
+}

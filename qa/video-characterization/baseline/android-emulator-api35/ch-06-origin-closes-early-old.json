@@ -1,0 +1,57 @@
+{
+  "id": "CH-06",
+  "scenario": "origin closes early",
+  "subject": "old",
+  "commit": "560f225c16987b1bbc28144e64caea0717d4171e",
+  "device": "Google sdk_gphone64_x86_64",
+  "os": "Android 15 (API 35)",
+  "network": "emulator, loopback only, scripted HTTPS origin (ChOrigin)",
+  "inputs": {
+    "objectBytes": 2097152,
+    "originBehavior": "promises full length, closes halfway, every attempt"
+  },
+  "outputs": {
+    "sourceScheme": "http",
+    "loopback": {
+      "status": 200,
+      "contentLength": "2097152",
+      "contentRange": null,
+      "contentType": "video\/mp4",
+      "acceptRanges": "bytes",
+      "connection": "close",
+      "bodyBytes": 2031616,
+      "closedByServer": true,
+      "elapsedMs": 8464
+    },
+    "bodyMatchesOriginPrefix": true,
+    "originRequests": [
+      {
+        "range": null,
+        "atMs": 593
+      },
+      {
+        "range": "bytes=1048576-",
+        "atMs": 1242
+      },
+      {
+        "range": "bytes=1572864-",
+        "atMs": 2321
+      },
+      {
+        "range": "bytes=1835008-",
+        "atMs": 4390
+      },
+      {
+        "range": "bytes=1966080-",
+        "atMs": 8462
+      }
+    ]
+  },
+  "timingsMs": {
+    "untilLoopbackResponseEnded": 8464,
+    "retryWindow": 7869
+  },
+  "notes": [
+    "Viewer text is not recorded here; it needs the screen and is part of the device recordings."
+  ]
+}
