@@ -51,18 +51,19 @@ internal fun ImmersiveSession.currentFiles(): List<FeedMedia> = current()?.immer
 
 internal fun ImmersiveSession.currentFile(): FeedMedia? = currentFiles().getOrNull(fileIndex)
 
-internal fun ImmersiveSession.covered(file: FeedMedia?): Boolean = file != null && file.spoiler && file.id !in revealed
+internal fun ImmersiveSession.isSpoilerCovered(file: FeedMedia?): Boolean =
+    file != null && file.spoiler && file.id !in revealed
 
 internal fun ImmersiveSession.canZoom(): Boolean {
     val file = currentFile() ?: return false
-    if (file.kind == FeedMediaKind.Video || covered(file)) return false
+    if (file.kind == FeedMediaKind.Video || isSpoilerCovered(file)) return false
     return true
 }
 
 internal fun ImmersiveSession.playback(): ImmersivePlayback {
     val file = currentFile()
     val allowed = autoplay.allowsOnNetwork(isMetered = metered, isDataSaver = dataSaver)
-    val active = file != null && file.kind == FeedMediaKind.Video && !covered(file) && allowed && !paused
+    val active = file != null && file.kind == FeedMediaKind.Video && !isSpoilerCovered(file) && allowed && !paused
     return ImmersivePlayback(
         active = active,
         fileId = file?.id,
@@ -81,7 +82,7 @@ internal fun ImmersiveSession.storyDwell(): Long? {
 
 private fun ImmersiveSession.canAdvance(file: FeedMedia): Boolean {
     if (!autoAdvance || reduceMotion || paused) return false
-    if (file.kind == FeedMediaKind.Video || covered(file)) return false
+    if (file.kind == FeedMediaKind.Video || isSpoilerCovered(file)) return false
     return true
 }
 
@@ -113,7 +114,7 @@ private fun ImmersiveSession.decodeAt(
     val file = post?.immersiveFiles()?.getOrNull(fileAt)
     if (post == null || file == null) return null
     val url = if (file.kind == FeedMediaKind.Video) file.thumbnailUrl else file.sourceUrl
-    if (covered(file) || url.isBlank()) return null
+    if (isSpoilerCovered(file) || url.isBlank()) return null
     return ImmersiveDecode(post.id, file.id, url)
 }
 

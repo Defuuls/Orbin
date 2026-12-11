@@ -126,7 +126,7 @@ private fun ImmersiveSession.reduce(enabled: Boolean): ImmersiveStep =
 
 private fun ImmersiveSession.hold(): ImmersiveStep {
     val file = currentFile() ?: return alone()
-    if (file.kind != FeedMediaKind.Video || covered(file)) return alone()
+    if (file.kind != FeedMediaKind.Video || isSpoilerCovered(file)) return alone()
     return copy(fast = true).alone()
 }
 
@@ -143,7 +143,7 @@ private fun ImmersiveSession.zoomTo(target: Float): ImmersiveStep {
 private fun ImmersiveSession.openPlayer(): ImmersiveStep {
     val post = current() ?: return alone()
     val file = currentFile() ?: return alone()
-    if (covered(file)) return alone()
+    if (isSpoilerCovered(file)) return alone()
     return copy(menuOpen = false).with(ImmersiveEffect.Play(post, file))
 }
 
