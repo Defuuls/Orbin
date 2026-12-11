@@ -17,6 +17,56 @@ this note only adds what changed since the plan was written and where other work
   app's only interface and hosts the old reader for every tab; the Labs trial is gone. Each
   Phase 2 screen PR moves its tab into the root (`IOS_ROOT_FLAGS`).
 
+## Settings flag flip: approved plan, what's done, what's left
+
+The Settings flip (`ScreenFlags.SETTINGS`, Phase 2 step 8) went through the full review (architecture,
+code, tests, performance). These decisions are approved; build on them rather than reopening them.
+
+| # | Decision |
+|---|---|
+| 1A | The flip also turns the whole app Violet, as designed. The stored accent, custom colour and dynamic colour stay stored, so a rollback brings them back. Say so in the release notes. |
+| 2A | `ScreenFlags` stay compile-time constants. Roll out with a Play staged rollout (10% → 50% → 100%) and a TestFlight round before the App Store. No remote kill switch. |
+| 3A | An iOS UI smoke test opens the new Settings before the flip. |
+| 4A | The two unticked Settings inventory rows ("Filtering PR 2" and the saved/shared theme rows) are ticked in the flip PR only after a device check, with what was checked. |
+| 5A | Android History is reachable only through Settings once the flag flips (the old Library has no History). Add a link-row kind to `SettingsCatalog`, delivered through `HandleRequests`, with an Android-only History row until Library flips. |
+| 6A | Help (the wiki) and the GitHub project link go in About on both platforms, through the same link rows, the link policy and Strict DNS. |
+| 7 | No change: the flag is read in nine places, which is fine. |
+| 8A | One flag check, in `ScreenFlagsTest`: SETTINGS on, every other flag off. Delete `SettingsViewModelTest.theFlagStaysOff`. |
+| 9A | Tests whose result depends on the flag pass `redesign` explicitly, and the important ones run both ways. Before the flip PR, run the whole suite with the flag on and off and list every test whose result changes. |
+| 10A | Shared tests for which link rows each platform shows; an Android instrumentation test that opens Settings → History; the iOS smoke test checks iOS-only rows are present, Android-only rows absent, and Help goes to the in-app browser. |
+| 11A | One shared test: with an accent, custom colour and dynamic colour saved, run every action on the new Settings plus a theme import, then check those three values are unchanged. |
+| 12A | iOS clear-activity parity. **Done in #1143.** |
+| 13A | One signpost around the first draw of Settings on iOS, read in TestFlight. Only if the first open takes more than about 300 ms, come back with options (no pre-warming without numbers). |
+| 14A | Add `SettingsIntent.Appeared`, sent by both platforms, which re-measures cache sizes. The iOS model stays a process-lifetime singleton (`settingsModel` in `SettingsHost.kt`). |
+| 15 | No change: rebuilding the catalog per keystroke costs microseconds. |
+| 16 | **Open for the owner to decide.** The old iOS Settings has an App Icon page that the new one lacks, but no alternate icons are bundled (no `CFBundleAlternateIcons`), so it only offers "Default" and changes nothing. Recommendation: drop it, and add an iOS-only row only when alternate icons ship. The Labs row is no longer needed (see 17A). |
+| 17A | iOS has one interface: the Compose root, with no opt-in. **Done in #1145.** |
+
+### Done
+
+- **#1143** iOS "Clear local activity" in the new Settings clears what the old screen cleared (image caches, video and web data, hidden and selected threads). `IosSettingsServices` is now in `app-ios` commonMain behind a `ReaderCleanup`. The three cache rows are Android-only. `SettingsPlatformServicesTest.iosRowsReachOnlyTheServicesIosProvides` pins which services iOS rows reach, split into implemented and deliberately idle: a new iOS row that lands on a do-nothing `SettingsServices` default fails it.
+- **#1145** The Compose root is iOS's only interface. The Labs trial and `ComposeRootSwitch` are gone; `RootChoice` lets debug and device-perf builds open the existing root with `-OrbinExistingRoot YES`, only for cold-start comparisons. `StartupSmokeTests.testRootColdStartIsNoSlowerThanTheExistingRoot` compares the two on the iPhone simulator in CI.
+
+### Left, in order (one PR each, drafts)
+
+1. **iOS Settings smoke test (3A, 10A).** It needs a debug-only way to open the new Settings before the flag flips: pass the same value to `settingsRedesignEnabled()`, the accent in `NativeRootView.swift`, and `SettingsViewModel(redesign = …)` in `createSettingsModel()`, so the screen, the theme behaviour and the accent always agree. It opens Settings on iPhone and iPad and checks the screen draws, iCloud rows are present, and updates, cache rows and History are absent. The Help check joins in step 2.
+2. **Link rows (5A, 6A, 10A).** A link kind in `SettingsModel` (today: toggle, choice, text, action), requests through `HandleRequests`, History on Android, and Help and GitHub on both platforms. Shared tests plus one Android instrumentation test (Settings → History).
+3. **The flip.** `ScreenFlags.SETTINGS = true`, with 8A, 9A, 11A, 13A and 14A, the release-note copy (1A), and the staged-rollout and QA checklist (2A, 4A).
+
+### Open risks to check first
+
+- **#1145 was merged before its iOS jobs finished.** Check "iOS app (Release archive)" and "iOS app (simulator)" on main at `1eca342f` before anything else. That PR's Swift was never compiled before the merge. Don't cut a TestFlight or App Store build from main until both pass.
+- **The cold-start allowance is a guess.** The comparison allows the root's median to exceed the existing root's by 25% plus 0.4 s (`coldStartRatioAllowed`, `coldStartSlackSeconds` in `StartupSmokeTests.swift`). Change it only with a run's numbers (the `ios-cold-start-comparison` attachment), and say why in the PR.
+- **The iPad step can fail to find its simulator.** On #1143, "Compose root on iPad" failed before any test ran: `xcodebuild` reported "Unable to find a device matching the provided destination specifier" right after `simctl bootstatus` showed the iPad booted. If it happens twice, fix the workflow (for example, wait for `xcodebuild -showdestinations` to list the UDID) rather than re-running.
+- **Theme files after the flip.** With the flag on, shared theme files leave out the accent lines. Older builds reject those shorter files rather than misreading them (`ThemeText` needs eight lines). That's safe, but say so in the release notes.
+- **The guard's iOS list isn't checked against the class.** `IOS_PROVIDED` in `SettingsPlatformServicesTest` is written out by hand; a change to `IosSettingsServices` must update it.
+
+### How this work was run
+
+- Review in four sections (architecture, code, tests, performance), with options, effort, risk and a recommendation for each issue, and a pause for approval after each. A design problem found mid-implementation goes back to the owner with options. It's never quietly picked.
+- Draft PRs, merge commits only, no force-push or rebase. Merge only on the owner's ask, and only when every check is green. At most one re-run per failed job. Never skip or quarantine a test.
+- There's no Mac. Swift is compiled and tested only by the macOS CI jobs, and device checks happen in TestFlight.
+
 ## Owed from Phase 0
 
 Two immersive-scroll budgets from P1 were not captured in the spike's final round:
