@@ -18,6 +18,7 @@ The other screenshot folders on `main` (`ui-next/`, `feature/gallery/` and `core
 ## Contents
 
 - [App shell and shared chrome](#app-shell-and-shared-chrome)
+- [Sidebar and rail](#sidebar-and-rail)
 - [Components](#components)
 - [Feed (Home and board feeds)](#feed-home-and-board-feeds)
 - [Immersive scroll](#immersive-scroll)
@@ -53,6 +54,24 @@ Top bar, navigation, tabs and sheet chrome ([`ChromeScreenshotTest`](../../ui/sr
 | Chrome | ![chrome dark](../../ui/src/androidHostTest/screenshots/chrome_dark.png) | ![chrome light](../../ui/src/androidHostTest/screenshots/chrome_light.png) | ![chrome amoled](../../ui/src/androidHostTest/screenshots/chrome_amoled.png) | ![chrome dark large](../../ui/src/androidHostTest/screenshots/chrome_dark_large.png) | ![chrome light large](../../ui/src/androidHostTest/screenshots/chrome_light_large.png) | ![chrome amoled large](../../ui/src/androidHostTest/screenshots/chrome_amoled_large.png) | ![chrome dark rtl](../../ui/src/androidHostTest/screenshots/chrome_dark_rtl.png) |
 | Bottom nav, 360 dp, 2× font (dark) | — | — | — | ![bottom nav 2x 360](../../ui/src/androidHostTest/screenshots/bottom_nav_2x_360.png) | — | — | — |
 | Bottom nav, 360 dp, 2× font, long label (dark) | — | — | — | ![bottom nav 2x long label](../../ui/src/androidHostTest/screenshots/bottom_nav_2x_long_label.png) | — | — | — |
+
+## Sidebar and rail
+
+The phone tab bar, the icon-only rail, and the labeled sidebar ([`SidebarScreenshotTest`](../../ui/src/androidHostTest/kotlin/com/orbin/ui/chrome/SidebarScreenshotTest.kt)). At 600 dp the bottom tab bar stays. The icon rail is 80 dp at 700 dp, with no labels and with list and detail side by side. The labeled sidebar is 240 dp from 840 dp: one content pane at 840 dp, and list and detail side by side at 1024 dp. Right to left and the 2× font are dark. There is no rail golden at 840 or 1024. The names and behavior are specified in [Sidebar and rail](sidebar.md).
+
+**Phone tab bar and labeled sidebar**
+
+| Width | Dark | Light | Right to left (dark) | Largest font, 2× (dark) |
+| --- | --- | --- | --- | --- |
+| 600 dp | ![sidebar dark 600](../../ui/src/androidHostTest/screenshots/sidebar_dark_600.png) | ![sidebar light 600](../../ui/src/androidHostTest/screenshots/sidebar_light_600.png) | — | — |
+| 840 dp | ![sidebar dark 840](../../ui/src/androidHostTest/screenshots/sidebar_dark_840.png) | ![sidebar light 840](../../ui/src/androidHostTest/screenshots/sidebar_light_840.png) | ![sidebar rtl 840](../../ui/src/androidHostTest/screenshots/sidebar_rtl_840.png) | — |
+| 1024 dp | ![sidebar dark 1024](../../ui/src/androidHostTest/screenshots/sidebar_dark_1024.png) | ![sidebar light 1024](../../ui/src/androidHostTest/screenshots/sidebar_light_1024.png) | — | ![sidebar large 1024](../../ui/src/androidHostTest/screenshots/sidebar_large_1024.png) |
+
+**Icon rail**
+
+| Width | Dark | Light | Right to left (dark) | Largest font, 2× (dark) |
+| --- | --- | --- | --- | --- |
+| 700 dp | ![rail dark 700](../../ui/src/androidHostTest/screenshots/rail_dark_700.png) | ![rail light 700](../../ui/src/androidHostTest/screenshots/rail_light_700.png) | ![rail rtl 700](../../ui/src/androidHostTest/screenshots/rail_rtl_700.png) | ![rail large 700](../../ui/src/androidHostTest/screenshots/rail_large_700.png) |
 
 ## Components
 
@@ -421,7 +440,6 @@ The full-window media viewer behind `ScreenFlags.MEDIA_VIEWER`, which stays off:
 ## Redesigned screens without goldens yet
 
 - AMOLED at the Phase 3 window widths exists for the media viewer image, spoiler and video still, each at 840 dp. The immersive image row includes an AMOLED golden at 600 dp. The other Phase 3 sets cover dark, light, right to left and 2× font.
-- The [sidebar and rail spec](sidebar.md) names the goldens the implementation PR records: `sidebar_dark_600.png`, `sidebar_light_600.png`, `sidebar_dark_840.png`, `sidebar_light_840.png`, `sidebar_dark_1024.png`, `sidebar_light_1024.png`, `sidebar_rtl_840.png`, `sidebar_large_1024.png`, `rail_dark_700.png`, `rail_light_700.png`, `rail_rtl_700.png`, and `rail_large_700.png`. That PR adds each file to this page. The images are not in the screenshot folder yet, so this page does not link them.
 
 ## Marketing images in `docs/assets`
 
