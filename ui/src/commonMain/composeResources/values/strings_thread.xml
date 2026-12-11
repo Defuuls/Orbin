@@ -19,4 +19,12 @@
     <string name="thread_quote_dead">Quote of post %1$d, not in this thread</string>
     <string name="thread_parent">Reply to post %1$d</string>
     <string name="thread_hidden">%1$d hidden</string>
+    <string name="thread_files">Files</string>
+    <string name="thread_posts">Posts</string>
+    <string name="thread_files_all">All</string>
+    <string name="thread_files_images">Images</string>
+    <string name="thread_files_videos">Videos</string>
+    <string name="thread_files_gifs">GIFs</string>
+    <string name="thread_files_empty">No files</string>
+    <string name="thread_fullscreen">Full screen</string>
 </resources>

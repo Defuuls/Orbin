@@ -39,6 +39,8 @@ data class ThreadViewerRequest(
 /**
  * The shared Thread screen, or unused while [redesignThreadEnabled] is false.
  * [onOpenViewer] receives one [ThreadViewerRequest].
+ * Inline video on iOS stays a thumbnail that opens this viewer until the shared player can be embedded.
+ * Android already supplies that player. This signature stays as it is.
  */
 fun redesignThreadController(
     provider: String,

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,6 +38,7 @@ import com.orbin.presentation.nav.ShortcutSink
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.thread.ThreadContent
 import com.orbin.presentation.thread.ThreadIntent
+import com.orbin.presentation.thread.ThreadPane
 import com.orbin.ui.chrome.BarAction
 import com.orbin.ui.chrome.OrbinIconButton
 import com.orbin.ui.chrome.OrbinIcons
@@ -45,7 +48,9 @@ import com.orbin.ui.keyboard.KeyboardShortcuts
 import com.orbin.ui.keyboard.SearchFocus
 import com.orbin.ui.keyboard.bindSearchFocus
 import com.orbin.ui.resources.Res
+import com.orbin.ui.resources.thread_files
 import com.orbin.ui.resources.thread_jump_previous
+import com.orbin.ui.resources.thread_posts
 import com.orbin.ui.resources.thread_refresh
 import com.orbin.ui.resources.thread_search
 import com.orbin.ui.resources.thread_select
@@ -74,6 +79,7 @@ val LocalRetainedThreadList = staticCompositionLocalOf<LazyListState?> { null }
 /**
  * The Thread screen. Stateless: the ViewModel owns the state, and this draws it.
  * A media tap reports [ThreadIntent.OpenMedia]; the host opens the existing viewer.
+ * One https video plays inline when the host sets [LocalInlineVideo]. Files is a separate layout.
  */
 @Composable
 fun ThreadScreen(
@@ -137,18 +143,36 @@ private fun ThreadContent(
     onIntent: (ThreadIntent) -> Unit,
     search: SearchFocus,
 ) {
+    val inline = rememberThreadInlineState()
+    CompositionLocalProvider(
+        LocalThreadPlayback provides content.playback,
+        LocalThreadInline provides inline,
+    ) {
+        ThreadBody(content, onIntent, search)
+    }
+}
+
+@Composable
+private fun ThreadBody(
+    content: ThreadContent,
+    onIntent: (ThreadIntent) -> Unit,
+    search: SearchFocus,
+) {
     val list = LocalRetainedThreadList.current ?: rememberLazyListState()
     val reduceMotion = LocalReduceMotion.current
     val posts by rememberUpdatedState(content.posts)
     val report by rememberUpdatedState(onIntent)
-    LaunchedEffect(list) {
+    val showingPosts = content.pane == ThreadPane.Posts
+    LaunchedEffect(list, showingPosts) {
+        if (!showingPosts) return@LaunchedEffect
         snapshotFlow { list.layoutInfo.visibleItemsInfo.map { it.index } }.collect { indexes ->
             val first = indexes.firstOrNull()?.let { posts.getOrNull(it) }
             if (first != null) report(ThreadIntent.SaveAnchor(first.id))
             indexes.forEach { index -> posts.getOrNull(index)?.let { report(ThreadIntent.MarkSeen(it.id)) } }
         }
     }
-    LaunchedEffect(content.highlightId) {
+    LaunchedEffect(content.highlightId, showingPosts) {
+        if (!showingPosts) return@LaunchedEffect
         val id = content.highlightId ?: return@LaunchedEffect
         val index = content.posts.indexOfFirst { it.id == id }
         if (index < 0) return@LaunchedEffect
@@ -172,31 +196,44 @@ private fun ThreadContent(
         if (refreshError != null) {
             RefreshError(refreshError.title.text(), onIntent)
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(
-                state = list,
-                modifier = Modifier.fillMaxSize().testTag(ThreadTags.LIST),
-                contentPadding =
-                    androidx.compose.foundation.layout.PaddingValues(
-                        bottom = (OrbinMetrics.ICON_BUTTON + OrbinMetrics.SCREEN).dp,
-                    ),
-            ) {
-                items(content.posts, key = { it.id }, contentType = { "post" }) { post ->
-                    ThreadReply(
-                        post = post,
-                        textSelect = content.textSelect,
-                        highlighted = post.id == content.highlightId,
-                        onIntent = onIntent,
-                        title = content.title,
-                    )
-                }
-            }
-            JumpControls(
-                newCount = content.newCount,
-                onIntent = onIntent,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(OrbinMetrics.SCREEN.dp),
-            )
+        if (showingPosts) {
+            PostsList(content, onIntent, list)
+        } else {
+            ThreadFiles(content, onIntent, Modifier.weight(1f).fillMaxWidth())
         }
+    }
+}
+
+@Composable
+private fun ColumnScope.PostsList(
+    content: ThreadContent,
+    onIntent: (ThreadIntent) -> Unit,
+    list: LazyListState,
+) {
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(
+            state = list,
+            modifier = Modifier.fillMaxSize().testTag(ThreadTags.LIST),
+            contentPadding =
+                androidx.compose.foundation.layout.PaddingValues(
+                    bottom = (OrbinMetrics.ICON_BUTTON + OrbinMetrics.SCREEN).dp,
+                ),
+        ) {
+            items(content.posts, key = { it.id }, contentType = { "post" }) { post ->
+                ThreadReply(
+                    post = post,
+                    textSelect = content.textSelect,
+                    highlighted = post.id == content.highlightId,
+                    onIntent = onIntent,
+                    title = content.title,
+                )
+            }
+        }
+        JumpControls(
+            newCount = content.newCount,
+            onIntent = onIntent,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(OrbinMetrics.SCREEN.dp),
+        )
     }
 }
 
@@ -231,6 +268,22 @@ private fun ThreadBar(
                 ),
             overflow =
                 listOf(
+                    BarAction(
+                        icon = OrbinIcons.Layout,
+                        label =
+                            stringResource(
+                                if (content.pane == ThreadPane.Files) {
+                                    Res.string.thread_posts
+                                } else {
+                                    Res.string.thread_files
+                                },
+                            ),
+                        tag = ThreadTags.LAYOUT,
+                        onClick = {
+                            val next = if (content.pane == ThreadPane.Files) ThreadPane.Posts else ThreadPane.Files
+                            onIntent(ThreadIntent.SetPane(next))
+                        },
+                    ),
                     BarAction(
                         icon = OrbinIcons.Copy,
                         label = select,

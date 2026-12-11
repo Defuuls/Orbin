@@ -8,6 +8,9 @@ object ThreadTags {
     const val SELECT = "thread-select"
     const val MORE = "thread-more"
     const val LIST = "thread-list"
+    const val FILES = "thread-files"
+    const val LAYOUT = "thread-layout"
+    const val PLAYER = "thread-inline-player"
     const val NOTICE = "thread-notice"
     const val ERROR = "thread-refresh-error"
     const val RETRY = "thread-retry"
@@ -38,4 +41,12 @@ object ThreadTags {
         id: Long,
         name: String,
     ): String = "thread-action-$id-$name"
+
+    fun file(index: Int): String = "thread-file-$index"
+
+    fun filter(name: String): String = "thread-file-filter-$name"
+
+    fun play(id: String): String = "thread-inline-play-$id"
+
+    fun fullscreen(id: String): String = "thread-inline-full-$id"
 }

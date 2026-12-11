@@ -75,6 +75,10 @@ internal fun projectThread(hold: ThreadHold): ThreadContent {
         refreshError = hold.refreshError,
         effect = hold.effect,
         notice = hold.notice?.text(),
+        pane = hold.pane,
+        files = fileTiles(hold),
+        fileFilter = hold.fileFilter,
+        playback = playbackOf(hold),
     )
 }
 
@@ -225,7 +229,7 @@ private fun mediaOf(
             viewerIndex = entry.index,
             width = file.width,
             height = file.height,
-            kind = file.kind(),
+            kind = file.threadKind(),
             spoiler = file.isSpoiler,
             revealed = entry.key in revealed,
             description = file.originalFileName.ifBlank { file.extension },
@@ -233,7 +237,7 @@ private fun mediaOf(
         )
     }
 
-private fun MediaAttachment.kind(): ThreadMediaKind =
+internal fun MediaAttachment.threadKind(): ThreadMediaKind =
     when (type) {
         MediaType.VIDEO -> ThreadMediaKind.Video
         MediaType.ANIMATED_IMAGE -> ThreadMediaKind.Gif
