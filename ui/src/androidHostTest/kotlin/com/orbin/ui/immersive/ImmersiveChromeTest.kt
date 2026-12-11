@@ -46,7 +46,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -145,10 +144,10 @@ class ImmersiveChromeTest {
     }
 
     @Test
-    fun goldenNamesAreReservedAndNoPngIsCommitted() {
+    fun recordedGoldensKeepTheReservedNames() {
         val folder = File("src/androidHostTest/screenshots")
         IMMERSIVE_GOLDEN_NAMES.forEach { name ->
-            assertFalse(File(folder, name).exists(), name)
+            assertTrue(File(folder, name).isFile, name)
         }
     }
 
@@ -263,7 +262,7 @@ private fun file(
         description = id,
     )
 
-/** Names Design records later. This change commits none of the files. */
+/** Goldens [ImmersiveScreenshotTest] records. */
 internal val IMMERSIVE_GOLDEN_NAMES =
     listOf(
         "immersive_image_dark_600.png",

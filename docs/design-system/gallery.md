@@ -20,6 +20,7 @@ The other screenshot folders on `main` (`ui-next/`, `feature/gallery/` and `core
 - [App shell and shared chrome](#app-shell-and-shared-chrome)
 - [Components](#components)
 - [Feed (Home and board feeds)](#feed-home-and-board-feeds)
+- [Immersive scroll](#immersive-scroll)
 - [Keyboard focus: Feed and Thread](#keyboard-focus-feed-and-thread)
 - [Thread](#thread)
 - [Boards directory](#boards-directory)
@@ -85,6 +86,20 @@ The Feed in its three layouts: card, compact (the `list` goldens) and grid, plus
 | Grid | ![feed grid dark](../../ui/src/androidHostTest/screenshots/feed_grid_dark.png) | ![feed grid light](../../ui/src/androidHostTest/screenshots/feed_grid_light.png) | ![feed grid amoled](../../ui/src/androidHostTest/screenshots/feed_grid_amoled.png) | ![feed grid dark large](../../ui/src/androidHostTest/screenshots/feed_grid_dark_large.png) | ![feed grid rtl](../../ui/src/androidHostTest/screenshots/feed_grid_rtl.png) |
 | Layout sheet | ![feed sheet dark](../../ui/src/androidHostTest/screenshots/feed_sheet_dark.png) | ![feed sheet light](../../ui/src/androidHostTest/screenshots/feed_sheet_light.png) | ![feed sheet amoled](../../ui/src/androidHostTest/screenshots/feed_sheet_amoled.png) | ![feed sheet dark large](../../ui/src/androidHostTest/screenshots/feed_sheet_dark_large.png) | — |
 | Right-to-left layout, mixed post text | — | — | — | — | ![feed rtl content](../../ui/src/androidHostTest/screenshots/feed_rtl_content.png) |
+
+## Immersive scroll
+
+The full-screen card pager ([`ImmersiveScreenshotTest`](../../ui/src/androidHostTest/kotlin/com/orbin/ui/immersive/ImmersiveScreenshotTest.kt)), behind `ScreenFlags.IMMERSIVE`, which stays off. One post fills the screen. The title, board, reply count and actions sit in a bottom overlay. A spoiler stays covered, a text thread is a full-screen card, and a video shows its still with the play control. Hiding the overlay leaves the media and the close control. At 840 dp and 1024 dp the phone column stays centred; the 1024 dp golden opens the reply panel. Right to left is 840 dp. The largest font is 2× at 600 dp. Immersive forces the AMOLED scheme, so the ground is black in every appearance and the light and AMOLED image goldens match the dark one.
+
+|  | Dark | Light | AMOLED | Dark, 2× font | Dark, right to left |
+| --- | --- | --- | --- | --- | --- |
+| Image, 600 dp | ![immersive image dark 600](../../ui/src/androidHostTest/screenshots/immersive_image_dark_600.png) | ![immersive image light 600](../../ui/src/androidHostTest/screenshots/immersive_image_light_600.png) | ![immersive image amoled 600](../../ui/src/androidHostTest/screenshots/immersive_image_amoled_600.png) | ![immersive large 600](../../ui/src/androidHostTest/screenshots/immersive_large_600.png) | — |
+| Spoiler, 600 dp | ![immersive spoiler dark 600](../../ui/src/androidHostTest/screenshots/immersive_spoiler_dark_600.png) | — | — | — | — |
+| Text, 600 dp | ![immersive text dark 600](../../ui/src/androidHostTest/screenshots/immersive_text_dark_600.png) | — | — | — | — |
+| Video still, 600 dp | ![immersive video still dark 600](../../ui/src/androidHostTest/screenshots/immersive_video_still_dark_600.png) | — | — | — | — |
+| Overlay hidden, 600 dp | ![immersive overlay hidden dark 600](../../ui/src/androidHostTest/screenshots/immersive_overlay_hidden_dark_600.png) | — | — | — | — |
+| Replies, 1024 dp | ![immersive replies dark 1024](../../ui/src/androidHostTest/screenshots/immersive_replies_dark_1024.png) | — | — | — | — |
+| 840 dp | — | — | — | — | ![immersive rtl 840](../../ui/src/androidHostTest/screenshots/immersive_rtl_840.png) |
 
 ## Keyboard focus: Feed and Thread
 
@@ -347,8 +362,7 @@ The first-run steps: home, theme sheet, boards and privacy sheet, with failed an
 ## Redesigned screens without goldens yet
 
 - **Media viewer** (Phase 2 step 3) is not built in `:ui` yet, so there are no goldens for it. The viewer's chrome, and the golden file names the implementation PR adds to this page, are in [Media viewer chrome](media-viewer.md).
-- **Immersive card scroll** (Phase 2 step 4) is in `:ui` behind `ScreenFlags.IMMERSIVE`, which stays off. Design has not recorded goldens for it. The names to add, with no images linked until those files exist, are `immersive_image_dark_600.png`, `immersive_image_light_600.png`, `immersive_image_amoled_600.png`, `immersive_spoiler_dark_600.png`, `immersive_text_dark_600.png`, `immersive_video_still_dark_600.png`, `immersive_overlay_hidden_dark_600.png`, `immersive_replies_dark_1024.png`, `immersive_rtl_840.png`, and `immersive_large_600.png`.
-- There are no AMOLED goldens at the Phase 3 window widths (600 to 1024 dp); those sets cover dark, light, right to left and 2× font.
+- There are no AMOLED goldens at the Phase 3 window widths (600 to 1024 dp); those sets cover dark, light, right to left and 2× font. The immersive image row is the exception: it includes an AMOLED golden at 600 dp.
 - The [sidebar and rail spec](sidebar.md) names the goldens the implementation PR records: `sidebar_dark_600.png`, `sidebar_light_600.png`, `sidebar_dark_840.png`, `sidebar_light_840.png`, `sidebar_dark_1024.png`, `sidebar_light_1024.png`, `sidebar_rtl_840.png`, `sidebar_large_1024.png`, `rail_dark_700.png`, `rail_light_700.png`, `rail_rtl_700.png`, and `rail_large_700.png`. That PR adds each file to this page. The images are not in the screenshot folder yet, so this page does not link them.
 
 ## Marketing images in `docs/assets`
