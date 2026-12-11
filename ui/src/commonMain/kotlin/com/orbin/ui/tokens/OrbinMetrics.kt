@@ -7,8 +7,8 @@ import androidx.compose.runtime.Immutable
  *
  * Spacing and layout sizes sit on a 4 dp grid. The Inter roles do not. [gridUnits] is that grid.
  * The 1.5 dp rings, the 22 dp switch thumb, its 3 dp inset, and the system insets are named
- * exceptions and are not on the grid. OP and NEW are 11/14 at weight 800; every other role
- * stays in 400–700.
+ * exceptions and are not on the grid. [SIDEBAR_INDICATOR] is the 3 dp exception.
+ * OP and NEW are 11/14 at weight 800; every other role stays in 400–700.
  *
  * [LIST_THUMB_SIZE] is the only 64 dp list thumbnail. [DensitySet.thumbnail] for [compact] reads it.
  */
@@ -110,6 +110,27 @@ object OrbinMetrics {
     const val TAB_INDICATOR = 2
     const val CHIP_RING = 1
 
+    /** Start-edge selection bar. The 3 dp exception: a stroke, not a spacing step. */
+    const val SIDEBAR_INDICATOR = 3
+
+    /** Icon-only rail. No labels. Excludes the start safe inset. */
+    const val RAIL = 80
+
+    /** Labeled sidebar from [EXPANDED_WINDOW_MIN] up to, and not including, [SIDEBAR_WIDE_MIN]. */
+    const val SIDEBAR = 240
+
+    /** Labeled sidebar at [SIDEBAR_WIDE_MIN] and wider. */
+    const val SIDEBAR_WIDE = 280
+
+    /** Raw-dp threshold for [SIDEBAR_WIDE]. */
+    const val SIDEBAR_WIDE_MIN = 1200
+
+    /** Labeled sidebar from this width up, when the height is at least 600 dp. */
+    const val EXPANDED_WINDOW_MIN = 840
+
+    /** Minimum detail pane. Below this, the content is one pane. */
+    const val DETAIL_MIN = 360
+
     /** Focused field ring and the off-switch ring. Both are 1.5 dp. */
     const val FOCUS_RING = 1.5f
     const val SWITCH_OFF_RING = 1.5f
@@ -122,6 +143,9 @@ object OrbinMetrics {
 
     /** A disabled settings row, label and switch together. The off switch does not use this. */
     const val DISABLED_ROW_ALPHA = 0.38f
+
+    /** Alpha of color.text inside a hovered item's own bounds. */
+    const val HOVER_ALPHA = 0.06f
 
     /** Extra tracking on SPOILER, and on [opLabel] and [newLabel]. Section headers use [SECTION_TRACKING]. */
     const val EMPHASIS_TRACKING = 0.4f
@@ -214,6 +238,12 @@ object OrbinMetrics {
             STATE_ICON,
             TOUCH_ANDROID,
             TOUCH_IOS,
+            RAIL,
+            SIDEBAR,
+            SIDEBAR_WIDE,
+            SIDEBAR_WIDE_MIN,
+            EXPANDED_WINDOW_MIN,
+            DETAIL_MIN,
             compact.paddingX,
             compact.paddingY,
             compact.gap,
