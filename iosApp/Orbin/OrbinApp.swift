@@ -192,12 +192,14 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         let reader = UIHostingController(rootView: LockedNativeRoot(isCovered: lock.covered))
         installLockWindow(in: scene, lock: lock) { [weak reader] covered in
             reader?.rootView = LockedNativeRoot(isCovered: covered)
+            ComposeRootCover.apply(covered: covered, to: reader?.view)
         }
         if let host = window.rootViewController as? ComposePresentationHost {
             host.fallBackToExistingReader(reader)
         } else {
             window.rootViewController = ComposePresentationHost(content: reader)
         }
+        ComposeRootCover.apply(covered: lock.covered, to: reader.view)
     }
 
     /// The lock cover lives in its own window above the reader's. Drawn inside the reader's root,

@@ -127,6 +127,28 @@ final class ComposeRootBridgeTests: XCTestCase {
         XCTAssertNil(compose.presentedViewController)
     }
 
+    func testACoveredFallbackUnlocksTheReaderAndTheHost() {
+        let compose = UIViewController()
+        compose.loadViewIfNeeded()
+        ComposeRootCover.apply(covered: true, to: compose.view)
+
+        let host = ComposePresentationHost(content: compose)
+        host.loadViewIfNeeded()
+
+        let reader = UIViewController()
+        host.fallBackToExistingReader(reader)
+        XCTAssertTrue(reader.view.accessibilityElementsHidden)
+        XCTAssertFalse(reader.view.isUserInteractionEnabled)
+        XCTAssertTrue(host.view.accessibilityElementsHidden)
+        XCTAssertFalse(host.view.isUserInteractionEnabled)
+
+        ComposeRootCover.apply(covered: false, to: reader.view)
+        XCTAssertFalse(reader.view.accessibilityElementsHidden)
+        XCTAssertTrue(reader.view.isUserInteractionEnabled)
+        XCTAssertFalse(host.view.accessibilityElementsHidden)
+        XCTAssertTrue(host.view.isUserInteractionEnabled)
+    }
+
     func testTheLockCoverFollowsTheComposeViewOntoThePresentationHost() {
         let compose = UIViewController()
         compose.loadViewIfNeeded()

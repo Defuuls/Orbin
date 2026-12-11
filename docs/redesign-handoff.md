@@ -63,7 +63,7 @@ code, tests, performance). These decisions are approved; build on them rather th
 - **Theme files after the flip.** With the flag on, shared theme files leave out the accent lines. Older builds reject those shorter files rather than misreading them (`ThemeText` needs eight lines). That's safe, but say so in the release notes.
 - **The guard's iOS list isn't checked against the class.** `IOS_PROVIDED` in `SettingsPlatformServicesTest` is written out by hand; a change to `IosSettingsServices` must update it.
 - **The 15 second first-frame limit is unmeasured on a device,** and the in-process swap back to the existing root, lock cover included, is compiled only by the macOS jobs.
-- The 15 second timeout swaps to the existing root during the same launch only when no Compose frame has drawn, so the screen is blank and nothing visible is replaced; a late frame after that swap is ignored, and two consecutive missed launches keep every later launch on the existing root until the app build changes.
+- The 15 second timeout swaps the child inside `ComposePresentationHost` during the same launch only when no Compose frame has drawn, so the screen is blank and nothing visible is replaced; a late frame after that swap is ignored, the lock cover still follows the reader and the host, and two consecutive missed launches keep every later launch on the existing root until the app build changes.
 - **A stored tab whose screen flag is on is ignored,** because the root still has no redesigned screen for it, so the pull request that turns a flag on must restore that tab or the reader comes back to Home.
 
 ### How this work was run

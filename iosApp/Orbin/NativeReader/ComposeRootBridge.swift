@@ -154,11 +154,10 @@ final class ComposePresentationHost: UIViewController {
     func fallBackToExistingReader(_ reader: UIViewController) {
         let previous = content
         guard previous !== reader else { return }
+        let covered = previous.view.accessibilityElementsHidden
         reader.definesPresentationContext = false
         reader.view.frame = view.bounds
         reader.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        reader.view.accessibilityElementsHidden = previous.view.accessibilityElementsHidden
-        reader.view.isUserInteractionEnabled = previous.view.isUserInteractionEnabled
         addChild(reader)
         view.addSubview(reader.view)
         previous.willMove(toParent: nil)
@@ -166,6 +165,9 @@ final class ComposePresentationHost: UIViewController {
         previous.removeFromParent()
         reader.didMove(toParent: self)
         content = reader
+        // The reader is in the host now, so the cover reaches both this view and the host.
+        ComposeRootCover.apply(covered: covered, to: reader.view)
+        UIAccessibility.post(notification: .screenChanged, argument: reader.view)
     }
 
     override func viewDidLayoutSubviews() {
