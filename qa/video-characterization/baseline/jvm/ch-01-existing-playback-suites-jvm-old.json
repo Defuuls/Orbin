@@ -1,0 +1,128 @@
+{
+  "id": "CH-01",
+  "scenario": "existing playback suites, JVM",
+  "subject": "old",
+  "commit": "fcc180b",
+  "device": "JVM, Robolectric (Linux, JDK 21)",
+  "os": "Robolectric, compileSdk 37",
+  "network": "none (offline suites)",
+  "inputs": {
+    "suitePrefixes": [
+      "com.orbin.media.video.",
+      "com.orbin.app.VideoPlaybackSmokeTest"
+    ]
+  },
+  "outputs": {
+    "suites": [
+      {
+        "suite": "DoubleTapSeekTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "FeedAutoplayTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "HttpStatusDetectionTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "InlineLoopResizeModeTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "OffFrameReleaseTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "PlaybackSessionTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "PlayerRetryAndFocusTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "RateLimitRetryPolicyTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "SimpleVideoRulesTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "VideoFirstFrameLogTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "VideoPlayerRepeatModeTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "VideoPrefixDataSourceTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "VideoPreloaderTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "VideoServerTest",
+        "tests": 19,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "totals": {
+      "tests": 85,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "allPassed": true
+  },
+  "timingsMs": {},
+  "notes": [
+    "Counts only. Test method names, messages and stack traces are not recorded."
+  ]
+}

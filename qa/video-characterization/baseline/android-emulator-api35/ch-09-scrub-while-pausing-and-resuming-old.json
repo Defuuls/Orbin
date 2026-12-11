@@ -1,0 +1,180 @@
+{
+  "id": "CH-09",
+  "scenario": "scrub while pausing and resuming",
+  "subject": "old",
+  "commit": "de4b973bbb26fd6a0084f37e25fdf3d18319a630",
+  "device": "Google sdk_gphone64_x86_64",
+  "os": "Android 15 (API 35)",
+  "network": "emulator, loopback only, scripted HTTPS origin (ChOrigin)",
+  "inputs": {
+    "clip": "playback-smoke.mp4, 3 s",
+    "settleAfterEachStepMs": 600
+  },
+  "outputs": {
+    "firstFrameMs": 860,
+    "steps": [
+      {
+        "step": "start",
+        "hasPlayer": true,
+        "playing": true,
+        "buffering": false,
+        "firstFrame": true,
+        "failed": false,
+        "positionMs": 1100,
+        "durationMs": 3000,
+        "scrubPositionMs": null,
+        "muted": true,
+        "rate": 1,
+        "loop": true
+      },
+      {
+        "step": "scrub to 1500 while playing",
+        "hasPlayer": true,
+        "playing": true,
+        "buffering": false,
+        "firstFrame": true,
+        "failed": false,
+        "positionMs": 2057,
+        "durationMs": 3000,
+        "scrubPositionMs": null,
+        "muted": true,
+        "rate": 1,
+        "loop": true
+      },
+      {
+        "step": "pause",
+        "hasPlayer": true,
+        "playing": false,
+        "buffering": false,
+        "firstFrame": true,
+        "failed": false,
+        "positionMs": 2057,
+        "durationMs": 3000,
+        "scrubPositionMs": null,
+        "muted": true,
+        "rate": 1,
+        "loop": true
+      },
+      {
+        "step": "scrub to 2500 while paused",
+        "hasPlayer": true,
+        "playing": false,
+        "buffering": false,
+        "firstFrame": true,
+        "failed": false,
+        "positionMs": 2057,
+        "durationMs": 3000,
+        "scrubPositionMs": null,
+        "muted": true,
+        "rate": 1,
+        "loop": true
+      },
+      {
+        "step": "resume",
+        "hasPlayer": true,
+        "playing": true,
+        "buffering": false,
+        "firstFrame": true,
+        "failed": false,
+        "positionMs": 60,
+        "durationMs": 3000,
+        "scrubPositionMs": null,
+        "muted": true,
+        "rate": 1,
+        "loop": true
+      },
+      {
+        "step": "scrub through 500 then 2500 while playing",
+        "hasPlayer": true,
+        "playing": true,
+        "buffering": false,
+        "firstFrame": true,
+        "failed": false,
+        "positionMs": 46,
+        "durationMs": 3000,
+        "scrubPositionMs": null,
+        "muted": true,
+        "rate": 1,
+        "loop": true
+      },
+      {
+        "step": "scrub past the end (60000)",
+        "hasPlayer": true,
+        "playing": true,
+        "buffering": false,
+        "firstFrame": true,
+        "failed": false,
+        "positionMs": 585,
+        "durationMs": 3000,
+        "scrubPositionMs": null,
+        "muted": true,
+        "rate": 1,
+        "loop": true
+      },
+      {
+        "step": "scrub to 1000",
+        "hasPlayer": true,
+        "playing": true,
+        "buffering": false,
+        "firstFrame": true,
+        "failed": false,
+        "positionMs": 1584,
+        "durationMs": 3000,
+        "scrubPositionMs": null,
+        "muted": true,
+        "rate": 1,
+        "loop": true
+      }
+    ],
+    "duringScrub": [
+      {
+        "targets": [
+          1500
+        ],
+        "scrubPositionMs": 1500,
+        "positionAtScrubStartMs": 1100,
+        "positionBeforeScrubEndMs": 1100,
+        "playingDuringScrub": false
+      },
+      {
+        "targets": [
+          2500
+        ],
+        "scrubPositionMs": 2500,
+        "positionAtScrubStartMs": 2057,
+        "positionBeforeScrubEndMs": 2057,
+        "playingDuringScrub": false
+      },
+      {
+        "targets": [
+          500,
+          2500
+        ],
+        "scrubPositionMs": 2500,
+        "positionAtScrubStartMs": 60,
+        "positionBeforeScrubEndMs": 60,
+        "playingDuringScrub": false
+      },
+      {
+        "targets": [
+          60000
+        ],
+        "scrubPositionMs": 3000,
+        "positionAtScrubStartMs": 46,
+        "positionBeforeScrubEndMs": 46,
+        "playingDuringScrub": false
+      },
+      {
+        "targets": [
+          1000
+        ],
+        "scrubPositionMs": 1000,
+        "positionAtScrubStartMs": 585,
+        "positionBeforeScrubEndMs": 585,
+        "playingDuringScrub": false
+      }
+    ]
+  },
+  "timingsMs": {},
+  "notes": []
+}

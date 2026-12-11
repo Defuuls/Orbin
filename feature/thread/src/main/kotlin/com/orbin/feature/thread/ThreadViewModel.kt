@@ -30,6 +30,7 @@ import com.orbin.core.reader.ThreadPresentationCache
 import com.orbin.core.reader.knownPostIds
 import com.orbin.core.reader.readerRows
 import com.orbin.core.reader.visibleMediaIndices
+import com.orbin.domain.media.viewerFiles
 import com.orbin.domain.repository.BookmarkRepository
 import com.orbin.domain.repository.DisabledThreadArchive
 import com.orbin.domain.repository.DownloadRepository
@@ -295,12 +296,12 @@ class ThreadViewModel
                                     memory,
                                     revealedPosts.value,
                                 ).toSet()
-                        thread.allPosts
-                            .flatMap { post -> post.attachments.map { post.id to it } }
-                            .filterIndexed { index, (_, attachment) ->
-                                index in allowed &&
-                                    (!videosOnly || attachment.type == MediaType.VIDEO)
-                            }
+                        thread
+                            .viewerFiles()
+                            .filter { file ->
+                                file.index in allowed &&
+                                    (!videosOnly || file.attachment.type == MediaType.VIDEO)
+                            }.map { file -> file.postId to file.attachment }
                     }
                 attachments.forEach { (postId, attachment) ->
                     downloadRepository.enqueue(

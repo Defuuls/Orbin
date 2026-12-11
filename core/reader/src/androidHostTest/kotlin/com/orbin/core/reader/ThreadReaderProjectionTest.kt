@@ -13,6 +13,7 @@ import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
 import com.orbin.core.model.ThreadMemory
+import com.orbin.domain.media.viewerFiles
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.test.runTest
@@ -119,5 +120,23 @@ class ThreadReaderProjectionTest {
             val hidden = index.readerRows(nested = true, hiddenPostIds = setOf(2))
             assertEquals("Hidden by you", hidden.single { it.id == "2" }.hiddenReason)
             assertFalse(hidden.any { it.id == "3" })
+        }
+
+    @Test
+    fun everyFileNumberAgreesWithTheSharedListEvenForAnUnfilteredSavedCopy() =
+        runTest {
+            // A saved copy can predate the site-level filter, so it may still carry a caught reply.
+            val thread = Thread(key, post(1, "Opening"), persistentListOf(post(2), post(3, "cp"), post(4)))
+            val index = thread.preparePresentation()
+            val shared = thread.viewerFiles()
+
+            assertEquals(listOf(PostId(2), PostId(4)), shared.map { it.postId })
+            assertEquals(shared.map { it.attachment }, index.attachments)
+            assertEquals(shared.map { it.key }, index.fileCells.map { it.id })
+            shared.forEach { file ->
+                assertEquals(file.postId, index.postIdForMediaIndex(file.index))
+                assertEquals(file.postId, thread.mediaPostId(file.index))
+            }
+            assertEquals(listOf(0, 1), index.visibleMediaIndices(AppSettings(), ThreadMemory(key)))
         }
 }

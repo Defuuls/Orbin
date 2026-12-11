@@ -3,7 +3,7 @@ package com.orbin.presentation.thread
 import com.orbin.core.model.MediaType
 import com.orbin.core.model.Thread
 import com.orbin.core.model.ThreadMemory
-import com.orbin.core.model.isPermanentlyFiltered
+import com.orbin.domain.media.viewerFiles
 import com.orbin.domain.thread.replyDepths
 
 internal fun projectOrEmpty(hold: ThreadHold): List<ThreadPost> =
@@ -42,16 +42,15 @@ internal fun revealFolds(
 }
 
 internal fun viewerFiles(hold: ThreadHold): List<ThreadViewerFile> =
-    hold.thread?.allPosts?.flatMap { post ->
-        post.attachments.filterNot { it.isPermanentlyFiltered() }.map { file ->
-            ThreadViewerFile(
-                postId = post.id.value,
-                url = file.sourceUrl,
-                video = file.type == MediaType.VIDEO,
-                animated = file.type == MediaType.ANIMATED_IMAGE,
-                spoiler = file.isSpoiler,
-            )
-        }
+    hold.thread?.viewerFiles()?.map { entry ->
+        val file = entry.attachment
+        ThreadViewerFile(
+            postId = entry.postId.value,
+            url = file.sourceUrl,
+            video = file.type == MediaType.VIDEO,
+            animated = file.type == MediaType.ANIMATED_IMAGE,
+            spoiler = file.isSpoiler,
+        )
     } ?: emptyList()
 
 private fun foldHiding(
