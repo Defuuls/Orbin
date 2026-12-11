@@ -1,6 +1,7 @@
 package com.orbin.ui.chrome
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,12 +19,16 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -411,6 +416,81 @@ class ChromeTest {
             .readsAs(TEXT, not = MUTED)
     }
 
+    @Test
+    fun activeNavPillHasAnAccentMarkBorderAndUnselectedItemsDoNot() {
+        val cases =
+            listOf(
+                "dark" to (AppearancePreference.Dark to RAISED),
+                "light" to (AppearancePreference.Light to LIGHT_RAISED),
+                "amoled" to (AppearancePreference.Amoled to AMOLED_RAISED),
+            )
+        composeRule.setContent {
+            Column {
+                cases.forEach { (tag, case) ->
+                    Box(Modifier.testTag(tag)) {
+                        OrbinTheme(preference = case.first) {
+                            OrbinBottomNav(selected = RootTab.Home, onSelect = {}, insets = WindowInsets(0.dp))
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.onAllNodesWithTag(ChromeTags.NAV_PILL, useUnmergedTree = true).assertCountEquals(cases.size)
+        cases.forEach { (tag, case) ->
+            val pill = composeRule.onNode(pillIn(tag), useUnmergedTree = true).captureToImage()
+            assertEquals(VIOLET_MARK, pill.argb(pill.width / 2, 0), "$tag border")
+            assertEquals(case.second, pill.argb(2, pill.height / 2), "$tag fill")
+            RootTab.entries.filter { it != RootTab.Home }.forEach { tab ->
+                val item = composeRule.onNode(nodeIn(tag, ChromeTags.navItem(tab.name))).captureToImage()
+                assertEquals(0, item.count(VIOLET_MARK), "${tab.name} drew a border in $tag")
+            }
+        }
+    }
+
+    @Config(sdk = [35], qualifiers = "en-rUS-w360dp-mdpi")
+    @Test
+    fun aLongNavLabelEllipsizesInsideItsItemAt2x() {
+        composeRule.setContent {
+            Column {
+                Box(Modifier.testTag("ltr")) {
+                    OrbinTheme(preference = AppearancePreference.Dark, textScale = LARGEST) {
+                        OrbinBottomNav(
+                            selected = RootTab.Settings,
+                            onSelect = {},
+                            insets = WindowInsets(0.dp),
+                            labelOf = { tab -> longNavLabel(tab) },
+                        )
+                    }
+                }
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Box(Modifier.testTag("rtl")) {
+                        OrbinTheme(preference = AppearancePreference.Dark, textScale = LARGEST) {
+                            OrbinBottomNav(
+                                selected = RootTab.Settings,
+                                onSelect = {},
+                                insets = WindowInsets(0.dp),
+                                labelOf = { tab -> longNavLabel(tab) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        assertLongLabelStaysInsideItsItem("ltr")
+        val library = composeRule.onNode(nodeIn("ltr", ChromeTags.navLabel("Library")), useUnmergedTree = true)
+        val settings = composeRule.onNode(nodeIn("ltr", ChromeTags.navLabel("Settings")), useUnmergedTree = true)
+        val libraryBounds = library.getUnclippedBoundsInRoot()
+        val settingsBounds = settings.getUnclippedBoundsInRoot()
+        assertTrue(
+            settingsBounds.left.value + 0.5f >= libraryBounds.right.value,
+            "the long label collides with Library",
+        )
+        assertLongLabelStaysInsideItsItem("rtl")
+        val home = composeRule.onNode(nodeIn("rtl", ChromeTags.navItem("Home"))).getUnclippedBoundsInRoot()
+        val settingsItem = composeRule.onNode(nodeIn("rtl", ChromeTags.navItem("Settings"))).getUnclippedBoundsInRoot()
+        assertTrue(settingsItem.right.value <= home.left.value, "RTL put Settings to the right of Home")
+    }
+
     @Config(sdk = [35], qualifiers = "en-rUS-w360dp-mdpi")
     @Test
     fun navLabelsStayOneLineAt2xOnA360dpScreen() {
@@ -500,6 +580,34 @@ class ChromeTest {
         assertEquals(1, dismissed)
     }
 
+    private fun assertLongLabelStaysInsideItsItem(parent: String) {
+        val item = composeRule.onNode(nodeIn(parent, ChromeTags.navItem("Settings"))).getUnclippedBoundsInRoot()
+        val label =
+            composeRule
+                .onNode(nodeIn(parent, ChromeTags.navLabel("Settings")), useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+        assertTrue(label.left.value >= item.left.value - 0.5f, "label starts before its item")
+        assertTrue(label.right.value <= item.right.value + 0.5f, "label ends after its item")
+        val layout = textLayout(parent, ChromeTags.navLabel("Settings"))
+        assertEquals(1, layout.lineCount)
+        assertTrue(layout.isLineEllipsized(0), "the long label did not ellipsize")
+        val width = layout.size.width.toFloat()
+        val inset = layout.getLineLeft(0)
+        val endGap = width - layout.getLineRight(0)
+        assertEquals(inset, endGap, 1.5f, "ellipsis is not centred")
+    }
+
+    private fun textLayout(
+        parent: String,
+        tag: String,
+    ): TextLayoutResult {
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule
+            .onNode(nodeIn(parent, tag), useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        return layouts.single()
+    }
+
     private fun textLayout(tag: String): TextLayoutResult {
         val layouts = mutableListOf<TextLayoutResult>()
         composeRule
@@ -508,6 +616,13 @@ class ChromeTest {
         return layouts.single()
     }
 }
+
+private fun nodeIn(
+    parent: String,
+    tag: String,
+): SemanticsMatcher = hasTestTag(tag) and hasAnyAncestor(hasTestTag(parent))
+
+private fun pillIn(parent: String): SemanticsMatcher = nodeIn(parent, ChromeTags.NAV_PILL)
 
 private fun ImageBitmap.halfInk(left: Boolean): Int {
     val buffer = IntArray(width * height)
@@ -559,6 +674,14 @@ private fun Int.dist(other: Int): Int {
     return dr * dr + dg * dg + db * db
 }
 
+private fun longNavLabel(tab: RootTab): String =
+    when (tab) {
+        RootTab.Home -> "Home"
+        RootTab.Boards -> "Boards"
+        RootTab.Library -> "Library"
+        RootTab.Settings -> "Settings and preferences"
+    }
+
 private const val LARGEST = 2f
 private const val NARROW_SCREEN = 360f
 private const val TAB_PADDING = 16f
@@ -567,6 +690,8 @@ private const val MUTED = 0xFFB9B3D9.toInt()
 private const val VIOLET_TEXT = 0xFFA78BFA.toInt()
 private const val VIOLET_MARK = 0xFF8B5CF6.toInt()
 private const val RAISED = 0xFF1E1850.toInt()
+private const val LIGHT_RAISED = 0xFFFFFFFF.toInt()
+private const val AMOLED_RAISED = 0xFF15122B.toInt()
 private const val HAIRLINE = 0xFF3A3468.toInt()
 private const val GROUND = 0xFF0E0B24.toInt()
 private const val BLACK = 0xFF000000.toInt()

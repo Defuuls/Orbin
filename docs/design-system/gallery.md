@@ -50,6 +50,7 @@ Top bar, navigation, tabs and sheet chrome ([`ChromeScreenshotTest`](../../ui/sr
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Chrome | ![chrome dark](../../ui/src/androidHostTest/screenshots/chrome_dark.png) | ![chrome light](../../ui/src/androidHostTest/screenshots/chrome_light.png) | ![chrome amoled](../../ui/src/androidHostTest/screenshots/chrome_amoled.png) | ![chrome dark large](../../ui/src/androidHostTest/screenshots/chrome_dark_large.png) | ![chrome light large](../../ui/src/androidHostTest/screenshots/chrome_light_large.png) | ![chrome amoled large](../../ui/src/androidHostTest/screenshots/chrome_amoled_large.png) | ![chrome dark rtl](../../ui/src/androidHostTest/screenshots/chrome_dark_rtl.png) |
 | Bottom nav, 360 dp, 2× font (dark) | — | — | — | ![bottom nav 2x 360](../../ui/src/androidHostTest/screenshots/bottom_nav_2x_360.png) | — | — | — |
+| Bottom nav, 360 dp, 2× font, long label (dark) | — | — | — | ![bottom nav 2x long label](../../ui/src/androidHostTest/screenshots/bottom_nav_2x_long_label.png) | — | — | — |
 
 ## Components
 
