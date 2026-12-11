@@ -1,0 +1,28 @@
+{
+  "id": "CH-06",
+  "scenario": "origin never sends headers",
+  "subject": "old",
+  "commit": "560f225c16987b1bbc28144e64caea0717d4171e",
+  "device": "Google sdk_gphone64_x86_64",
+  "os": "Android 15 (API 35)",
+  "network": "emulator, loopback only, scripted HTTPS origin (ChOrigin)",
+  "inputs": {},
+  "outputs": {
+    "loopback": {
+      "status": 200,
+      "contentLength": null,
+      "contentRange": null,
+      "contentType": "video\/webm",
+      "acceptRanges": "bytes",
+      "connection": "close",
+      "bodyBytes": 0,
+      "closedByServer": true,
+      "elapsedMs": 614
+    },
+    "originRequests": 1
+  },
+  "timingsMs": {
+    "untilLoopbackResponseEnded": 614
+  },
+  "notes": []
+}

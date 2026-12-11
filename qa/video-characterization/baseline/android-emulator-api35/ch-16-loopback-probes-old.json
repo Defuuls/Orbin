@@ -1,0 +1,310 @@
+{
+  "id": "CH-16",
+  "scenario": "loopback probes",
+  "subject": "old",
+  "commit": "560f225c16987b1bbc28144e64caea0717d4171e",
+  "device": "Google sdk_gphone64_x86_64",
+  "os": "Android 15 (API 35)",
+  "network": "emulator, loopback only, scripted HTTPS origin (ChOrigin)",
+  "inputs": {
+    "objectBytes": 262144
+  },
+  "outputs": {
+    "sourceScheme": "http",
+    "pathSegmentCount": 2,
+    "firstSegmentLength": 32,
+    "probes": {
+      "valid GET": {
+        "status": 200,
+        "contentLength": "262144",
+        "contentRange": null,
+        "contentType": "video\/mp4",
+        "acceptRanges": "bytes",
+        "connection": "close",
+        "bodyBytes": 262144,
+        "closedByServer": true,
+        "elapsedMs": 604
+      },
+      "valid HEAD": {
+        "status": 200,
+        "contentLength": "262144",
+        "contentRange": null,
+        "contentType": "video\/mp4",
+        "acceptRanges": "bytes",
+        "connection": "close",
+        "bodyBytes": 0,
+        "closedByServer": true,
+        "elapsedMs": 3
+      },
+      "POST to valid stream": {
+        "status": 405,
+        "contentLength": "0",
+        "contentRange": null,
+        "contentType": null,
+        "acceptRanges": null,
+        "connection": "close",
+        "bodyBytes": 0,
+        "closedByServer": true,
+        "elapsedMs": 1
+      },
+      "lowercase get": {
+        "status": 200,
+        "contentLength": "262144",
+        "contentRange": null,
+        "contentType": "video\/mp4",
+        "acceptRanges": "bytes",
+        "connection": "close",
+        "bodyBytes": 262144,
+        "closedByServer": true,
+        "elapsedMs": 3
+      },
+      "first segment dropped": {
+        "status": 404,
+        "contentLength": "0",
+        "contentRange": null,
+        "contentType": null,
+        "acceptRanges": null,
+        "connection": "close",
+        "bodyBytes": 0,
+        "closedByServer": true,
+        "elapsedMs": 1
+      },
+      "first segment replaced": {
+        "status": 404,
+        "contentLength": "0",
+        "contentRange": null,
+        "contentType": null,
+        "acceptRanges": null,
+        "connection": "close",
+        "bodyBytes": 0,
+        "closedByServer": true,
+        "elapsedMs": 2
+      },
+      "last segment replaced": {
+        "status": 404,
+        "contentLength": "0",
+        "contentRange": null,
+        "contentType": null,
+        "acceptRanges": null,
+        "connection": "close",
+        "bodyBytes": 0,
+        "closedByServer": true,
+        "elapsedMs": 2
+      },
+      "last segment guessed from public URL": {
+        "status": 404,
+        "contentLength": "0",
+        "contentRange": null,
+        "contentType": null,
+        "acceptRanges": null,
+        "connection": "close",
+        "bodyBytes": 0,
+        "closedByServer": true,
+        "elapsedMs": 1
+      },
+      "public path on loopback": {
+        "status": 404,
+        "contentLength": "0",
+        "contentRange": null,
+        "contentType": null,
+        "acceptRanges": null,
+        "connection": "close",
+        "bodyBytes": 0,
+        "closedByServer": true,
+        "elapsedMs": 1
+      },
+      "extra segment": {
+        "status": 404,
+        "contentLength": "0",
+        "contentRange": null,
+        "contentType": null,
+        "acceptRanges": null,
+        "connection": "close",
+        "bodyBytes": 0,
+        "closedByServer": true,
+        "elapsedMs": 1
+      },
+      "empty last segment": {
+        "status": 404,
+        "contentLength": "0",
+        "contentRange": null,
+        "contentType": null,
+        "acceptRanges": null,
+        "connection": "close",
+        "bodyBytes": 0,
+        "closedByServer": true,
+        "elapsedMs": 2
+      },
+      "foreign Host": {
+        "status": 400,
+        "contentLength": "0",
+        "contentRange": null,
+        "contentType": null,
+        "acceptRanges": null,
+        "connection": "close",
+        "bodyBytes": 0,
+        "closedByServer": true,
+        "elapsedMs": 2
+      },
+      "localhost Host": {
+        "status": 200,
+        "contentLength": "262144",
+        "contentRange": null,
+        "contentType": "video\/mp4",
+        "acceptRanges": "bytes",
+        "connection": "close",
+        "bodyBytes": 262144,
+        "closedByServer": true,
+        "elapsedMs": 4
+      },
+      "LF-only line endings": {
+        "status": 200,
+        "contentLength": "262144",
+        "contentRange": null,
+        "contentType": "video\/mp4",
+        "acceptRanges": "bytes",
+        "connection": "close",
+        "bodyBytes": 262144,
+        "closedByServer": true,
+        "elapsedMs": 3
+      },
+      "request line exactly 8 KiB": {
+        "status": 200,
+        "contentLength": "262144",
+        "contentRange": null,
+        "contentType": "video\/mp4",
+        "acceptRanges": "bytes",
+        "connection": "close",
+        "bodyBytes": 262144,
+        "closedByServer": true,
+        "elapsedMs": 40
+      },
+      "request line 8 KiB plus 1": {
+        "status": 431,
+        "contentLength": "0",
+        "contentRange": null,
+        "contentType": null,
+        "acceptRanges": null,
+        "connection": "close",
+        "bodyBytes": 0,
+        "closedByServer": true,
+        "elapsedMs": 38
+      },
+      "64 header lines": {
+        "status": 200,
+        "contentLength": "262144",
+        "contentRange": null,
+        "contentType": "video\/mp4",
+        "acceptRanges": "bytes",
+        "connection": "close",
+        "bodyBytes": 262144,
+        "closedByServer": true,
+        "elapsedMs": 8
+      },
+      "65 header lines": {
+        "status": 431,
+        "contentLength": "0",
+        "contentRange": null,
+        "contentType": null,
+        "acceptRanges": null,
+        "connection": "close",
+        "bodyBytes": 0,
+        "closedByServer": true,
+        "elapsedMs": 7
+      },
+      "not a request line": {
+        "status": null,
+        "contentLength": null,
+        "contentRange": null,
+        "contentType": null,
+        "acceptRanges": null,
+        "connection": null,
+        "bodyBytes": 0,
+        "closedByServer": true,
+        "elapsedMs": 1
+      },
+      "range bytes=-0": {
+        "status": 416,
+        "contentLength": null,
+        "contentRange": "bytes *\/262144",
+        "contentType": null,
+        "acceptRanges": null,
+        "connection": "close",
+        "bodyBytes": 0,
+        "closedByServer": true,
+        "elapsedMs": 1
+      },
+      "range past end": {
+        "status": 416,
+        "contentLength": null,
+        "contentRange": "bytes *\/262144",
+        "contentType": null,
+        "acceptRanges": null,
+        "connection": "close",
+        "bodyBytes": 0,
+        "closedByServer": true,
+        "elapsedMs": 1
+      },
+      "range end before start": {
+        "status": 416,
+        "contentLength": null,
+        "contentRange": "bytes *\/262144",
+        "contentType": null,
+        "acceptRanges": null,
+        "connection": "close",
+        "bodyBytes": 0,
+        "closedByServer": true,
+        "elapsedMs": 1
+      },
+      "range last 1024": {
+        "status": 206,
+        "contentLength": "1024",
+        "contentRange": "bytes 261120-262143\/262144",
+        "contentType": "video\/mp4",
+        "acceptRanges": "bytes",
+        "connection": "close",
+        "bodyBytes": 1024,
+        "closedByServer": true,
+        "elapsedMs": 2
+      },
+      "range middle": {
+        "status": 206,
+        "contentLength": "100",
+        "contentRange": "bytes 100-199\/262144",
+        "contentType": "video\/mp4",
+        "acceptRanges": "bytes",
+        "connection": "close",
+        "bodyBytes": 100,
+        "closedByServer": true,
+        "elapsedMs": 2
+      },
+      "two ranges": {
+        "status": 206,
+        "contentLength": "10",
+        "contentRange": "bytes 0-9\/262144",
+        "contentType": "video\/mp4",
+        "acceptRanges": "bytes",
+        "connection": "close",
+        "bodyBytes": 10,
+        "closedByServer": true,
+        "elapsedMs": 2
+      }
+    },
+    "lastRangeBytesMatch": true,
+    "middleRangeBytesMatch": true,
+    "idleConnectionClosedAfterMs": 5006,
+    "concurrentIdleConnections": {
+      "opened": 24,
+      "closedWithin2s": 8,
+      "stillOpenAfter2s": 16
+    },
+    "nonLoopbackInterface": {
+      "tested": true,
+      "accepted": false
+    }
+  },
+  "timingsMs": {},
+  "notes": [
+    "The token and id are not recorded. Only segment counts and lengths are."
+  ]
+}

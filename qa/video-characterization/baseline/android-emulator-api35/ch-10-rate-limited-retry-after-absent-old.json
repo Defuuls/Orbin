@@ -1,0 +1,35 @@
+{
+  "id": "CH-10",
+  "scenario": "rate limited, Retry-After absent",
+  "subject": "old",
+  "commit": "560f225c16987b1bbc28144e64caea0717d4171e",
+  "device": "Google sdk_gphone64_x86_64",
+  "os": "Android 15 (API 35)",
+  "network": "emulator, loopback only, scripted HTTPS origin (ChOrigin)",
+  "inputs": {
+    "retryAfterSeconds": null,
+    "quietWindowMs": 15000
+  },
+  "outputs": {
+    "loopback": {
+      "status": 429,
+      "contentLength": "0",
+      "contentRange": null,
+      "contentType": null,
+      "acceptRanges": null,
+      "connection": "close",
+      "bodyBytes": 0,
+      "closedByServer": true,
+      "elapsedMs": 603
+    },
+    "originRequests": [
+      567
+    ]
+  },
+  "timingsMs": {
+    "untilLoopbackResponseEnded": 603
+  },
+  "notes": [
+    "Server level only. The viewer countdown, reload count and jitter need the screen; they are recorded on the emulator in the player scenarios."
+  ]
+}

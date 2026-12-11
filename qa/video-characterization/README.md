@@ -42,7 +42,8 @@ One JSON file per scenario and implementation, named `<id>-<scenario>-<subject>.
 | CH-04, 05, 11 to 14, 17, 18 | Device scripts, listed in `device-scripts.json` (later PR) | The Pixel 10 Pro XL, an iPhone with ProMotion, an iPad |
 
 The Instrumentation tests workflow uploads the JSON as the `video-characterization-api-<level>`
-artifact. Baselines from the shipped code are copied here from that artifact, unchanged.
+artifact. Baselines from the shipped code are copied here from that artifact, unchanged, under
+`baseline/<device>/`. The first set, `baseline/android-emulator-api35/`, is from commit `560f225`.
 
 ## Coverage
 

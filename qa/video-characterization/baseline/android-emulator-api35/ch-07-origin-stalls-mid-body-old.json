@@ -1,0 +1,33 @@
+{
+  "id": "CH-07",
+  "scenario": "origin stalls mid-body",
+  "subject": "old",
+  "commit": "560f225c16987b1bbc28144e64caea0717d4171e",
+  "device": "Google sdk_gphone64_x86_64",
+  "os": "Android 15 (API 35)",
+  "network": "emulator, loopback only, scripted HTTPS origin (ChOrigin)",
+  "inputs": {
+    "objectBytes": 2097152,
+    "originBehavior": "sends 256 KiB, then nothing for 120 s",
+    "observedForMs": 30000
+  },
+  "outputs": {
+    "loopback": {
+      "status": 200,
+      "contentLength": "2097152",
+      "contentRange": null,
+      "contentType": "video\/mp4",
+      "acceptRanges": "bytes",
+      "connection": "close",
+      "bodyBytes": 262144,
+      "closedByServer": false,
+      "elapsedMs": 30664
+    },
+    "stillOpenWhenObservationEnded": true,
+    "originRequests": 1
+  },
+  "timingsMs": {
+    "untilLoopbackResponseEndedOrObservationEnded": 30664
+  },
+  "notes": []
+}
