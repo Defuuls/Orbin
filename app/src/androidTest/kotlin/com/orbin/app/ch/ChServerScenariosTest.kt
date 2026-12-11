@@ -92,6 +92,8 @@ class ChServerScenariosTest : ChScenarioTest() {
             val payload = body(3 * MIB, seed = 8)
             val path = "/ch08-ignores-range.mp4"
             val url = origin.script(path, Behavior.IgnoresRangeOnResume(payload))
+            // Waiting does not start a download (spec: "Wait for one download"); resolving does.
+            server.source(url)
             val result = timed(OBSERVE_MS.toLong()) { server.downloadedFile(url) }
             val file = result.value
             recorder("CH-08", "origin ignores range on resume", subject)
@@ -144,7 +146,7 @@ class ChServerScenariosTest : ChScenarioTest() {
                         Behavior.Normal(body(MIB, seed = 150 + it)),
                     )
                 }
-            urls.forEach { server.downloadedFile(it) }
+            urls.forEach { finish(server, it) }
             val before = urls.map { server.cachedFile(it) != null }
             val sizeBefore = server.cacheSize()
             server.setMaxCacheBytes(2L * MIB + MIB / 2)
@@ -177,7 +179,7 @@ class ChServerScenariosTest : ChScenarioTest() {
                         ),
                     )
                 }
-            urls.forEach { server.downloadedFile(it) }
+            urls.forEach { finish(server, it) }
             server.watch(urls[0])
             server.setMaxCacheBytes(MIB.toLong())
             val after = urls.map { server.cachedFile(it) != null }
@@ -288,6 +290,16 @@ class ChServerScenariosTest : ChScenarioTest() {
                 .note("The token and id are not recorded. Only segment counts and lengths are.")
                 .write()
         }
+
+    /** Resolves [url] so it downloads, waits for the finished file, then clears its on-screen mark. */
+    private suspend fun finish(
+        server: ChServer,
+        url: String,
+    ) {
+        server.source(url)
+        server.downloadedFile(url)
+        server.unwatch(url)
+    }
 
     /** For each of [count] connections opened at once and left idle: whether the server closed it within 2 s. */
     private fun concurrentIdle(
