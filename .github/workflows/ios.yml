@@ -211,9 +211,10 @@ jobs:
       # Exercise UIApplication/UIScene startup, the real packaged fonts, and Compose accessibility.
       # Follow a SFW board, finish mandatory setup, and verify cold-launch persistence.
       # Explicit screenshots contain only onboarding metadata, before opening the live feed.
+      # StartupSmokeTests also opens the redesigned Settings (`-OrbinSettingsRedesign`) on this iPhone.
       - name: Launch the installed app and capture native startup screens
         if: ${{ !cancelled() && steps.simulator_build.outcome == 'success' }}
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: >-
           xcodebuild test
           -project iosApp/Orbin.xcodeproj
@@ -230,8 +231,8 @@ jobs:
           ONLY_ACTIVE_ARCH=YES
 
       # The Compose root on iPad: the hosted reader keeps its list and thread split there, with no
-      # sidebar of its own. Only that test runs, on its own iPad, after the iPhone is shut down so
-      # the two simulators never share the runner's memory.
+      # sidebar of its own. That test and the pre-flip Settings smoke test run, on their own iPad,
+      # after the iPhone is shut down so the two simulators never share the runner's memory.
       - name: Boot an iPad simulator for the Compose root
         id: ipad_boot
         if: ${{ !cancelled() && steps.simulator_build.outcome == 'success' }}
@@ -245,7 +246,7 @@ jobs:
 
       - name: Compose root on iPad
         if: ${{ !cancelled() && steps.ipad_boot.outcome == 'success' }}
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: >-
           xcodebuild test
           -project iosApp/Orbin.xcodeproj
@@ -254,6 +255,7 @@ jobs:
           -destination "platform=iOS Simulator,id=$ORBIN_IOS_IPAD_DEVICE"
           -parallel-testing-enabled NO
           -only-testing:OrbinUITests/StartupSmokeTests/testRootHostsTheExistingReader
+          -only-testing:OrbinUITests/StartupSmokeTests/testSettingsRedesignOpensBeforeTheFlagFlips
           -resultBundlePath "$RUNNER_TEMP/orbin-ipad-root.xcresult"
           -skipPackagePluginValidation
           CODE_SIGNING_ALLOWED=NO

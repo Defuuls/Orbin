@@ -30,7 +30,7 @@ code, tests, performance). These decisions are approved; build on them rather th
 | 4A | The two unticked Settings inventory rows ("Filtering PR 2" and the saved/shared theme rows) are ticked in the flip PR only after a device check, with what was checked. |
 | 5A | Android History is reachable only through Settings once the flag flips (the old Library has no History). Add a link-row kind to `SettingsCatalog`, delivered through `HandleRequests`, with an Android-only History row until Library flips. |
 | 6A | Help (the wiki) and the GitHub project link go in About on both platforms, through the same link rows, the link policy and Strict DNS. |
-| 7 | No change: the flag is read in nine places, which is fine. |
+| 7 | No change: the flag is read in ten places, which is fine. |
 | 8A | One flag check, in `ScreenFlagsTest`: SETTINGS on, every other flag off. Delete `SettingsViewModelTest.theFlagStaysOff`. |
 | 9A | Tests whose result depends on the flag pass `redesign` explicitly, and the important ones run both ways. Before the flip PR, run the whole suite with the flag on and off and list every test whose result changes. |
 | 10A | Shared tests for which link rows each platform shows; an Android instrumentation test that opens Settings → History; the iOS smoke test checks iOS-only rows are present, Android-only rows absent, and Help goes to the in-app browser. |
@@ -39,7 +39,7 @@ code, tests, performance). These decisions are approved; build on them rather th
 | 13A | One signpost around the first draw of Settings on iOS, read in TestFlight. Only if the first open takes more than about 300 ms, come back with options (no pre-warming without numbers). |
 | 14A | Add `SettingsIntent.Appeared`, sent by both platforms, which re-measures cache sizes. The iOS model stays a process-lifetime singleton (`settingsModel` in `SettingsHost.kt`). |
 | 15 | No change: rebuilding the catalog per keystroke costs microseconds. |
-| 16 | **Open for the owner to decide.** The old iOS Settings has an App Icon page that the new one lacks, but no alternate icons are bundled (no `CFBundleAlternateIcons`), so it only offers "Default" and changes nothing. Recommendation: drop it, and add an iOS-only row only when alternate icons ship. The Labs row is no longer needed (see 17A). |
+| 16 | **Decided** by the CEO in the owner's absence: drop the iOS App Icon page; add an iOS-only row only when alternate icons ship. |
 | 17A | iOS has one interface: the Compose root, with no opt-in. **Done in #1145.** |
 
 ### Done
@@ -49,9 +49,10 @@ code, tests, performance). These decisions are approved; build on them rather th
 
 ### Left, in order (one PR each, drafts)
 
-1. **iOS Settings smoke test (3A, 10A).** It needs a debug-only way to open the new Settings before the flag flips: pass the same value to `settingsRedesignEnabled()`, the accent in `NativeRootView.swift`, and `SettingsViewModel(redesign = …)` in `createSettingsModel()`, so the screen, the theme behaviour and the accent always agree. It opens Settings on iPhone and iPad and checks the screen draws, iCloud rows are present, and updates, cache rows and History are absent. The Help check joins in step 2.
-2. **Link rows (5A, 6A, 10A).** A link kind in `SettingsModel` (today: toggle, choice, text, action), requests through `HandleRequests`, History on Android, and Help and GitHub on both platforms. Shared tests plus one Android instrumentation test (Settings → History).
-3. **The flip.** `ScreenFlags.SETTINGS = true`, with 8A, 9A, 11A, 13A and 14A, the release-note copy (1A), and the staged-rollout and QA checklist (2A, 4A).
+1. **iOS Settings smoke test (3A, 10A).** It needs a debug-only way to open the new Settings before the flag flips: pass the same value to `settingsRedesignEnabled()`, the accent in `NativeRootView.swift`, and `SettingsViewModel(redesign = …)` in `createSettingsModel()`, so the screen, the theme behaviour and the accent always agree. Debug and test builds honour `-OrbinSettingsRedesign YES`; release builds ignore it. It opens Settings on iPhone and iPad and checks the screen draws, iCloud rows are present, and updates, cache rows and History are absent. The Help check joins in step 2.
+2. **Link rows (5A, 6A, 10A).** A link kind in `SettingsModel` (today: Switch, Choice, Text, Action, Info), requests through `HandleRequests`, History on Android, and Help and GitHub on both platforms. Shared tests plus one Android instrumentation test (Settings → History). The link-row PR adds a new row kind, so it needs its own goldens and gallery rows (dark and light at 600 and 840, plus RTL and the largest font) showing the in-app row (chevron) versus external rows (Help, GitHub). Design records them.
+3. **Pre-flip Design.** 1 dp `accent.mark` border on the light-mode active tab pill, tab labels ellipsize at the largest font, re-recorded `root_*` goldens.
+4. **The flip.** `ScreenFlags.SETTINGS = true`, with 8A, 9A, 11A, 13A and 14A, the release-note copy (1A), and the staged-rollout and QA checklist (2A, 4A). Design reviews the 1A release-note copy.
 
 ### Open risks to check first
 
