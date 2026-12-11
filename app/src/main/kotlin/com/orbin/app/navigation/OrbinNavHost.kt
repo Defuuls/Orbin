@@ -327,6 +327,11 @@ fun OrbinNavHost(
                     onOpenMedia = { thread, index ->
                         navController.navigate(Route.Gallery(boardRoute.provider, boardRoute.board, thread, index))
                     },
+                    onOpenShownFile = { thread, attachment ->
+                        navController.navigate(
+                            selectedMediaRoute(boardRoute.provider, boardRoute.board, thread, attachment),
+                        )
+                    },
                     savedState = backStackEntry.savedStateHandle,
                 )
                 return@composable

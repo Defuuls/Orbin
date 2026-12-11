@@ -3,6 +3,7 @@ package com.orbin.presentation.catalog
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.CatalogMode
 import com.orbin.core.model.CatalogSort
+import com.orbin.core.model.MediaType
 import com.orbin.core.model.ProviderId
 
 data class CatalogTarget(
@@ -42,6 +43,7 @@ data class CatalogRow(
     val closed: Boolean,
     val archived: Boolean,
     val thumbnailUrl: String? = null,
+    val shownFileId: String? = null,
 )
 
 data class CatalogData(
@@ -78,6 +80,24 @@ sealed interface CatalogNavigation {
     data class OpenThread(
         val threadId: Long,
         val title: String,
+    ) : CatalogNavigation
+
+    /**
+     * The file the card thumbnail is showing. [attachmentId] is that file, not whichever file
+     * leads the post.
+     */
+    data class OpenShownFile(
+        val threadId: Long,
+        val attachmentId: String,
+        val fileName: String,
+        val extension: String,
+        val type: MediaType,
+        val sourceUrl: String,
+        val thumbnailUrl: String,
+        val width: Int = 0,
+        val height: Int = 0,
+        val spoiler: Boolean = false,
+        val durationMs: Long? = null,
     ) : CatalogNavigation
 
     data class Browse(
@@ -126,6 +146,11 @@ sealed interface CatalogIntent {
 
     data class OpenThread(
         val threadId: Long,
+    ) : CatalogIntent
+
+    data class OpenShownFile(
+        val threadId: Long,
+        val fileId: String,
     ) : CatalogIntent
 
     data object OpenInBrowser : CatalogIntent

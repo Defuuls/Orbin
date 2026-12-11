@@ -11,11 +11,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -24,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import coil3.ColorImage
@@ -236,6 +240,31 @@ class CatalogInteractionTest {
         )
         composeRule.waitUntil(timeoutMillis = 5_000) { fetches == 1 }
     }
+
+    @Test
+    fun tappingTheThumbnailOpensTheFileItShowsAndALeadingVideoStillBadges() {
+        var intent: CatalogIntent? = null
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalCoilImageLoader provides countingLoader {},
+                LocalMediaRenderer provides CoilMediaRenderer,
+            ) {
+                OrbinTheme(preference = AppearancePreference.Dark) {
+                    CatalogContent(
+                        "/wsg/",
+                        ScreenState.Content(sample().copy(rows = listOf(videoLeadingRow()))),
+                        onIntent = { intent = it },
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithContentDescription("Play", useUnmergedTree = true).assertCountEquals(2)
+        composeRule.onNodeWithTag(MediaTags.FRAME, useUnmergedTree = true).performTouchInput { click() }
+        val open = assertIs<CatalogIntent.OpenShownFile>(intent)
+        assertEquals(7L, open.threadId)
+        assertEquals("still", open.fileId)
+    }
 }
 
 private fun countingLoader(onFetch: () -> Unit): ImageLoader {
@@ -277,6 +306,26 @@ private fun CatalogInteractionTest.assertIconLinesUpWith(title: String) {
     val label = composeRule.onNodeWithText(title).getUnclippedBoundsInRoot()
     assertEquals(label.left.value, icon.left.value, 0.5f, title)
 }
+
+private fun videoLeadingRow() =
+    CatalogRow(
+        threadId = 7,
+        title = "Leads with a video",
+        boardCode = "wsg",
+        replies = 2,
+        files = 2,
+        durationLabel = "0:24",
+        createdAtMillis = 0L,
+        media = CatalogMedia.Video,
+        mediaWidth = 4,
+        mediaHeight = 5,
+        spoiler = false,
+        sticky = false,
+        closed = false,
+        archived = false,
+        thumbnailUrl = "https://example.org/still",
+        shownFileId = "still",
+    )
 
 private fun sample(spoiler: Boolean = false) =
     CatalogData(

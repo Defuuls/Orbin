@@ -63,6 +63,17 @@ data class MediaAttachment(
             }
 }
 
+/**
+ * The file a catalog card draws. A later picture is used when the first file is not one, so a
+ * post that leads with a video still draws the picture when it has one. With no picture, the
+ * first file is the one on the card, including a video-only post.
+ */
+fun List<MediaAttachment>.shownOnCard(): MediaAttachment? =
+    firstOrNull { it.type == MediaType.IMAGE || it.type == MediaType.ANIMATED_IMAGE } ?: firstOrNull()
+
+/** A video badge belongs on the card when the post has a video, including one that leads. */
+fun List<MediaAttachment>.showsVideoBadge(): Boolean = any { it.type == MediaType.VIDEO }
+
 /** Actual format, dimensions and byte size for compact attachment metadata. */
 fun MediaAttachment.attachmentDetails(): String =
     buildList {

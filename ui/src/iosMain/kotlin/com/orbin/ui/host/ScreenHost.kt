@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.window.ComposeUIViewController
 import coil3.ImageLoader
+import com.orbin.core.model.MediaType
 import com.orbin.presentation.boards.BoardsIntent
 import com.orbin.presentation.boards.BoardsRequest
 import com.orbin.presentation.boards.BoardsViewModel
@@ -48,6 +49,7 @@ fun catalogController(
     onBrowse: (String) -> Unit,
     onBack: () -> Unit,
     threadPane: @Composable (Long) -> Unit = {},
+    onOpenShownFile: (Long, String, Boolean) -> Unit = { _, _, _ -> },
 ): UIViewController =
     ComposeUIViewController {
         CloseOpenThreadWhenReleased(model.detailThread)
@@ -56,6 +58,8 @@ fun catalogController(
         HandleRequests(request, consume = { model.onIntent(CatalogIntent.ConsumeRequest) }) { current ->
             when (current) {
                 is CatalogNavigation.OpenThread -> onOpenThread(current.threadId, current.title)
+                is CatalogNavigation.OpenShownFile ->
+                    onOpenShownFile(current.threadId, current.sourceUrl, current.type == MediaType.VIDEO)
                 is CatalogNavigation.Browse -> current.url?.let(onBrowse)
                 CatalogNavigation.Back -> onBack()
             }
