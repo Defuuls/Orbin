@@ -62,8 +62,8 @@ python3 scripts/bench_judge.py android \
   --build benchmarkRelease \
   --device "$(adb shell getprop ro.product.model | tr -d '\r')" \
   --os "$(adb shell getprop ro.build.version.release | tr -d '\r')" \
-  "${refresh_args[@]}" \
-  "${ch_args[@]}"
+  ${refresh_args[@]+"${refresh_args[@]}"} \
+  ${ch_args[@]+"${ch_args[@]}"}
 judge_status=$?
 set -e
 if [[ "$gradle_status" -ne 0 || "$judge_status" -ne 0 ]]; then

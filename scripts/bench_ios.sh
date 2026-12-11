@@ -74,8 +74,8 @@ python3 scripts/bench_judge.py ios \
   --build Release \
   --device "$DEVICE_NAME" \
   --os "iOS" \
-  "${refresh_args[@]}" \
-  "${ch_args[@]}"
+  ${refresh_args[@]+"${refresh_args[@]}"} \
+  ${ch_args[@]+"${ch_args[@]}"}
 judge_status=$?
 set -e
 if [[ "$xcode_status" -ne 0 || "$judge_status" -ne 0 ]]; then
