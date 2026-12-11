@@ -449,6 +449,30 @@ def header_lines(args: argparse.Namespace) -> list[str]:
     return lines
 
 
+def ch17_record(verdict: Verdict, args: argparse.Namespace) -> dict:
+    """The verdict as a CH-17 recording, in the shape qa/video-characterization/README.md describes."""
+    rows = [
+        {"metric": metric, "test": test, "statistic": statistic, "value": value, "target": target, "result": result}
+        for metric, test, statistic, value, target, result in verdict.rows
+    ]
+    return {
+        "id": "CH-17",
+        "scenario": f"device budgets, {args.platform}",
+        "subject": args.ch_subject,
+        "commit": args.commit,
+        "device": args.device,
+        "os": args.os,
+        "network": args.ch_network,
+        "inputs": {"build": args.build, "refreshHz": args.refresh_hz},
+        "outputs": {"rows": rows, "overall": "FAIL" if verdict.failed else "PASS"},
+        "timingsMs": {},
+        "notes": [
+            "Rows are bench_judge.py's verdict, unchanged. M3 is swipe to first frame, "
+            "M4 memory growth over 100 swipes, M2 frame timing, M5 the long-thread peak."
+        ],
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Judge device-perf results")
     parser.add_argument("platform", choices=("android", "ios"))
@@ -464,6 +488,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--device", default="unknown")
     parser.add_argument("--os", default="unknown")
     parser.add_argument("--refresh-hz", type=float)
+    parser.add_argument("--ch-out", type=Path, help="also write the verdict as a CH-17 recording to this file")
+    parser.add_argument("--ch-subject", default="old", choices=("old", "new"))
+    parser.add_argument("--ch-network", default="clips stored on the device (no network fetch)")
     args = parser.parse_args(argv)
 
     if args.platform == "android":
@@ -481,6 +508,10 @@ def main(argv: list[str] | None = None) -> int:
             [float(value) for value in existing],
         )
     print(verdict.render(header_lines(args)))
+    if args.ch_out:
+        args.ch_out.parent.mkdir(parents=True, exist_ok=True)
+        args.ch_out.write_text(json.dumps(ch17_record(verdict, args), indent=2) + "\n", encoding="utf-8")
+        print(f"CH-17 recording written to {args.ch_out}")
     return 1 if verdict.failed else 0
 
 
