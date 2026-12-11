@@ -147,13 +147,13 @@ thread screens comes from this track and nowhere else.
 | PR0b | Player CH scenarios; CH-01, CH-02, CH-03 and CH-09 recordings of the old player | **Merged**, [#1142](https://github.com/Defuuls/Orbin/pull/1142) |
 | PR0c | Bench scripts write the CH-17 recording; device runbook for the hand-recorded CH items | **Merged**, [#1144](https://github.com/Defuuls/Orbin/pull/1144) |
 | Device baselines | CH-04, 05, 11 to 14, 17 and 18 on the shipped app, on a Pixel 10 Pro XL, an iPhone with ProMotion and an iPad | **Owed by the owner** (needs their devices). Follow [qa/video-characterization/device-runbook.md](qa/video-characterization/device-runbook.md) |
-| PR1 | Shared playback core: new `:playback` module with the state model, fail clocks, pool arbitration, 429 countdown and preload set, all on virtual time | Written; 69 tests, about 99% line coverage, ktlint, detekt and architecture checks clean locally. Closes spec items T1, T2, T4, T5, T7, T8, T10, T38, T41, T42, T53, T55. iOS compile only runs in CI. **See the note below on where it lives** |
+| PR1 | Shared playback core: new `:playback` module with the state model, fail clocks, pool arbitration, 429 countdown and preload set, all on virtual time | **Open as draft [#1173](https://github.com/Defuuls/Orbin/pull/1173)** (branch `claude/project-thread-yy7ykt`). 69 tests, about 99% line coverage, ktlint, detekt and architecture checks clean locally. Closes spec items T1, T2, T4, T5, T7, T8, T10, T38, T41, T42, T53, T55. The iOS compile runs only in CI, so wait for both iOS app jobs |
 | PR2 to PR8 | See 2.4.3 | Not started |
 
-**Where PR1 lives.** Look for an open PR adding a `:playback` module, or for `playback/` on `main`.
-If neither exists, PR1 was never pushed and is lost: rewrite it from this section and the spec,
-under the rules in 2.4.2. Items T3, T6, T27, T28 and T43 were deliberately left open by PR1
-because they depend on the server or app wiring in later PRs.
+Nothing from this track is left unpushed: everything is on `main` or in #1173. Items T3, T6, T27,
+T28 and T43 were deliberately left open by PR1 because they depend on the server or app wiring in
+later PRs. `claude/*` branches are not yours to push to (section 4): to change #1173, ask the
+owner, or open a follow-up branch from it.
 
 The CH recordings of the old code are in [qa/video-characterization/](qa/video-characterization/)
 (see its README for the format). `qa/video-characterization/trace-pending.txt` lists spec items
@@ -173,7 +173,7 @@ empty before PR8.
 - CH scenarios reach playback only through the spec's caller-compatibility signatures, and the
   server only through `VideoMediaEntryPoint`. They record what happened and never judge. If the old
   code fails or hangs a scenario, record it as-is and do not investigate it by reading old code.
-- New code lives in its own module and package (`:playback`, `com.orbin.media.playback`). Old and
+- New code lives in its own module and package (`:playback`, `com.orbin.playback`). Old and
   new run side by side behind a debug switch until PR8. Nothing old is deleted before PR8.
 - **The similarity gate is reviewed by the owner**, not by the agent that wrote the code. Give the
   owner the gate report and matched runs, not a walkthrough of the implementation.
@@ -210,7 +210,7 @@ The owner approved this shape after a full architecture, code-quality, test and 
 PR order, one small PR each:
 
 1. **PR0** CH harness and old-code recordings. Merged (#1139, #1142, #1144).
-2. **PR1** Shared core and pool. Written, see 2.4.1.
+2. **PR1** Shared core and pool. Draft [#1173](https://github.com/Defuuls/Orbin/pull/1173).
 3. **PR2** Android ExoPlayer adapter.
 4. **PR3** Loopback server and disk cache.
 5. **PR4** Preload and prefix warm.
