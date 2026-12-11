@@ -53,6 +53,7 @@ internal class SettingsTasks(
                     { services.clearWebSearchData() },
                     { services.clearImageCache() },
                     { services.clearVideoCache() },
+                    { services.clearDeviceActivity() },
                 ),
             )
         notice(if (ok) SettingsCopy.CLEARED else SettingsCopy.CLEAR_FAILED)

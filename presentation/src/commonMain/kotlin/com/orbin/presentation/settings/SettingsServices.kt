@@ -49,6 +49,9 @@ interface SettingsServices {
 
     suspend fun clearWebSearchData() = Unit
 
+    /** Reader state only this device keeps, outside the shared stores. Part of clearing activity. */
+    suspend fun clearDeviceActivity() = Unit
+
     suspend fun exportBackup(versionName: String) = Unit
 
     suspend fun importBackup(text: String): BackupImportCounts = BackupImportCounts()

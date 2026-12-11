@@ -438,6 +438,7 @@ internal fun harness(
                 .Found(EngineKind.VICHAN)
         },
     redesign: Boolean = ScreenFlags.SETTINGS,
+    platform: SettingPlatform = SettingPlatform.ANDROID,
 ): Harness {
     val settings = MemorySettings()
     val history = MemoryHistory()
@@ -460,14 +461,14 @@ internal fun harness(
                 updates,
             ),
             services,
-            SettingPlatform.ANDROID,
+            platform,
             versionName = "1-Test",
             redesign = redesign,
         )
     return Harness(settings, history, downloads, userSites, services, updates, model)
 }
 
-private fun Harness.page(): SettingsPage {
+internal fun Harness.page(): SettingsPage {
     val state = model.state.value
     assertIs<ScreenState.Content<SettingsPage>>(state)
     return state.data

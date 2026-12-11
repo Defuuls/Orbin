@@ -309,12 +309,15 @@ internal class MemoryUpdates : UpdateRepository {
     override suspend fun checkForUpdate(currentVersionName: String) = next
 }
 
+/** Fake services. [calls] names every service function the screen reached, in order. */
 internal class MemoryServices : SettingsServices {
     val fallback = MutableStateFlow(false)
     val launch = MutableStateFlow(true)
     val sync = MutableStateFlow(DeviceSyncState(available = true))
+    val calls = mutableListOf<String>()
     var imageClears = 0
     var videoClears = 0
+    var deviceClears = 0
     var imageFails = false
     var exported = false
     var exportFails = false
@@ -323,38 +326,72 @@ internal class MemoryServices : SettingsServices {
     override val checkOnLaunch = launch
     override val deviceSync = sync
 
+    override fun setStrictMode(enabled: Boolean) {
+        calls += "setStrictMode"
+    }
+
     override fun setCheckOnLaunch(enabled: Boolean) {
+        calls += "setCheckOnLaunch"
         launch.value = enabled
     }
 
     override fun setDeviceSyncEnabled(enabled: Boolean) {
+        calls += "setDeviceSyncEnabled"
         sync.value = sync.value.copy(enabled = enabled)
     }
 
-    override suspend fun imageCacheBytes() = 12L
+    override fun syncDeviceNow() {
+        calls += "syncDeviceNow"
+    }
 
-    override suspend fun videoCacheBytes() = 34L
+    override fun deleteDeviceSync() {
+        calls += "deleteDeviceSync"
+    }
+
+    override suspend fun imageCacheBytes(): Long {
+        calls += "imageCacheBytes"
+        return 12L
+    }
+
+    override suspend fun videoCacheBytes(): Long {
+        calls += "videoCacheBytes"
+        return 34L
+    }
 
     override suspend fun clearImageCache() {
+        calls += "clearImageCache"
         imageClears += 1
         if (imageFails) error("image cache unavailable")
     }
 
     override suspend fun clearVideoCache() {
+        calls += "clearVideoCache"
         videoClears += 1
     }
 
+    override suspend fun clearWebSearchData() {
+        calls += "clearWebSearchData"
+    }
+
+    override suspend fun clearDeviceActivity() {
+        calls += "clearDeviceActivity"
+        deviceClears += 1
+    }
+
     override suspend fun exportBackup(versionName: String) {
+        calls += "exportBackup"
         if (exportFails) error("disk")
         exported = true
     }
 
     override suspend fun importBackup(text: String): BackupImportCounts {
+        calls += "importBackup"
         if (text.isBlank()) error("empty")
         return BackupImportCounts(boards = 2, bookmarks = 3, searches = 1)
     }
 
     override fun offerAvailable(status: UpdateStatus.Available) {
+        calls += "offerAvailable"
         offered = status.name
     }
 }
