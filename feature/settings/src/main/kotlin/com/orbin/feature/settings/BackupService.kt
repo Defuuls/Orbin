@@ -29,6 +29,7 @@ import com.orbin.domain.repository.SearchRepository
 import com.orbin.domain.repository.SettingsRepository
 import com.orbin.domain.repository.ThreadMemoryRepository
 import com.orbin.domain.repository.restorePortableSettings
+import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.provider.api.ProviderRegistry
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -271,7 +272,7 @@ class BackupService
         }
 
         private suspend fun restoreSettings(settings: AppSettings) {
-            settingsRepository.restorePortableSettings(settings)
+            settingsRepository.restorePortableSettings(settings, redesign = ScreenFlags.SETTINGS)
             settingsRepository.setOnboardingCompleted(true)
         }
 

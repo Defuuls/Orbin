@@ -17,6 +17,7 @@ import com.orbin.core.model.toHistoryEntry
 import com.orbin.domain.repository.ManagedMediaFiles
 import com.orbin.domain.repository.restorePortableSettings
 import com.orbin.domain.repository.validManagedMediaKey
+import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.provider.api.ProviderMetadata
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
@@ -224,7 +225,12 @@ class PortableCloudStore(
     }
 
     private suspend fun applyPreferences(value: AppSettings) {
-        settings.restorePortableSettings(value, beforeEach = ::authorize, preserveLocalPrivacy = true)
+        settings.restorePortableSettings(
+            value,
+            beforeEach = ::authorize,
+            preserveLocalPrivacy = true,
+            redesign = ScreenFlags.SETTINGS,
+        )
     }
 
     private suspend fun applyBoard(

@@ -25,7 +25,7 @@ code, tests, performance). These decisions are approved; build on them rather th
 | # | Decision |
 |---|---|
 | 1A | The flip also turns the whole app Violet, as designed. The stored accent, custom colour and dynamic colour stay stored, so a rollback brings them back. Say so in the release notes. |
-| 2A | `ScreenFlags` stay compile-time constants. Roll out with a Play staged rollout (10% → 50% → 100%) and a TestFlight round before the App Store. No remote kill switch. |
+| 2A | `ScreenFlags` stay compile-time constants. Roll out by Android sideloading and an iOS TestFlight build. No remote kill switch. |
 | 3A | An iOS UI smoke test opens the new Settings before the flip. |
 | 4A | The two unticked Settings inventory rows ("Filtering PR 2" and the saved/shared theme rows) are ticked in the flip PR only after a device check, with what was checked. |
 | 5A | Android History is reachable only through Settings once the flag flips (the old Library has no History). Add a link-row kind to `SettingsCatalog`, delivered through `HandleRequests`, with an Android-only History row until Library flips. |
@@ -59,7 +59,7 @@ No further code PR in this sequence. Still to do on a device, not in a PR:
 
 - Tick "Filtering PR 2" and the saved/shared theme rows only after a device check, and write down what was checked (4A).
 - Read `SettingsFirstDraw` in TestFlight (13A). Only if the first open takes more than about 300 ms, come back with options. No pre-warming without numbers.
-- Roll out with Play at 10%, then 50%, then 100%, and a TestFlight round before the App Store (2A). No remote kill switch.
+- Roll out by Android sideloading and an iOS TestFlight build (2A). No remote kill switch.
 
 ### Open risks to check first
 

@@ -1,10 +1,6 @@
 import UIKit
 import XCTest
 
-/// Mirrors `SettingsRedesignLaunch.ARGUMENT` in app-ios. Debug and test builds honour it when
-/// the flag is off; a release build ignores it. A value keeps UIKit's "-key value" pairs aligned.
-private let settingsRedesignArgument = "-OrbinSettingsRedesign"
-
 /// `settings-screen` and `settings-row-` plus the catalog id, from the settings screen.
 private let settingsScreenId = "settings-screen"
 private let icloudRowIds = [
@@ -29,12 +25,10 @@ extension StartupSmokeTests {
     /// Opens the redesigned Settings on whichever simulator CI launched (iPhone in the startup
     /// step, iPad in the existing iPad step). The screen must draw, the iCloud rows must be
     /// there, Updates, the cache rows and History must not, and Help must open in the app.
-    /// The launch argument still opens that screen on a test build if the flag is turned off.
+    /// The compile-time flag opens the screen. A debug or test build can still force it with
+    /// `-OrbinSettingsRedesign YES` when the flag is off; this test does not pass that argument.
     @objc func testSettingsRedesignOpensBeforeTheFlagFlips() {
-        launchWithBundledDirectory(
-            textSize: .large,
-            extraArguments: [settingsRedesignArgument, "YES"]
-        )
+        launchWithBundledDirectory(textSize: .large)
         completeSetupWithBundledDirectoryIfNeeded()
 
         let settings = rootTab("Settings")

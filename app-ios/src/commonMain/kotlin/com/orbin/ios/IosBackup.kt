@@ -23,6 +23,7 @@ import com.orbin.domain.repository.MediaLibraryRepository
 import com.orbin.domain.repository.SettingsRepository
 import com.orbin.domain.repository.ThreadMemoryRepository
 import com.orbin.domain.repository.restorePortableSettings
+import com.orbin.presentation.flags.ScreenFlags
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -339,7 +340,11 @@ class IosBackup(
     }
 
     private suspend fun restoreSettings(restored: AppSettings) {
-        settings.restorePortableSettings(restored, beforeEach = ::requireAuthorization)
+        settings.restorePortableSettings(
+            restored,
+            beforeEach = ::requireAuthorization,
+            redesign = ScreenFlags.SETTINGS,
+        )
         requireAuthorization()
         settings.setOnboardingCompleted(true)
     }

@@ -8,11 +8,17 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 
-/** Portable data cannot change local privacy, DNS security, the app lock, private storage or setup. */
+/**
+ * Portable data cannot change local privacy, DNS security, the app lock, private storage or setup.
+ *
+ * [redesign] skips the accent. The stored accent, custom colour and dynamic colour stay so a
+ * rollback of the Violet theme can bring them back. Callers pass the screen flag explicitly.
+ */
 suspend fun SettingsRepository.restorePortableSettings(
     restored: AppSettings,
     beforeEach: suspend () -> Unit = { currentCoroutineContext().ensureActive() },
     preserveLocalPrivacy: Boolean = false,
+    redesign: Boolean = false,
 ) {
     val oldOverrides = settings.first().playbackPreferences.overrides
     for (entry in oldOverrides) {
@@ -25,8 +31,10 @@ suspend fun SettingsRepository.restorePortableSettings(
         beforeEach()
         setPlaybackSettings(entry.scope, entry.settings)
     }
-    beforeEach()
-    setAccentTheme(restored.accentTheme)
+    if (!redesign) {
+        beforeEach()
+        setAccentTheme(restored.accentTheme)
+    }
     beforeEach()
     setThreadLayout(restored.threadLayout)
     beforeEach()

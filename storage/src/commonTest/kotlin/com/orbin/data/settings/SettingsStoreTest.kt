@@ -621,4 +621,43 @@ class SettingsStoreTest {
             assertEquals(false, settings.tintedMediaBackground)
             assertEquals(preload, settings.mediaPreload)
         }
+
+    @Test
+    fun redesignRestoreLeavesStoredColourUntouched() =
+        runTest {
+            val store = preparedColourStore()
+            store.restorePortableSettings(colourBackup(), redesign = true)
+            val stored = store.settings.first()
+            assertEquals(AccentTheme.TEAL, stored.accentTheme)
+            assertEquals(0xFF1E88E5, stored.customColorArgb)
+            assertTrue(stored.syncDynamicColor)
+            assertTrue(stored.amoled)
+        }
+
+    @Test
+    fun theOldRestoreWritesTheAccentBack() =
+        runTest {
+            val store = preparedColourStore()
+            store.restorePortableSettings(colourBackup(), redesign = false)
+            val stored = store.settings.first()
+            assertEquals(AccentTheme.CYAN, stored.accentTheme)
+            assertEquals(0xFF1E88E5, stored.customColorArgb)
+            assertTrue(stored.syncDynamicColor)
+        }
+
+    private suspend fun CoroutineScope.preparedColourStore(): SettingsStore {
+        val store = SettingsStore(dataStore())
+        store.setAccentTheme(AccentTheme.TEAL)
+        store.setCustomColor(0xFF1E88E5)
+        store.setSyncDynamicColor(true)
+        return store
+    }
+
+    private fun colourBackup() =
+        AppSettings(
+            accentTheme = AccentTheme.CYAN,
+            customColorArgb = 0xFF010203,
+            syncDynamicColor = false,
+            amoled = true,
+        )
 }
