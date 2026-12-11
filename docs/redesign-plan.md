@@ -334,8 +334,8 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
   [video playback specification](media/video-playback-spec.md).
 - `:platform` interfaces and both implementations, as A4 describes: `ShareSheet` and `Clipboard`
   now, which the old screens and the redesigned thread on both platforms already use.
-  `SaveToLibrary` lands with the media viewer in Phase 2. Phase 4 does not delete the native
-  islands until the module exists.
+  `SaveToLibrary` is in `:platform` and is what the media viewer and immersive save-file actions call.
+  Phase 4 does not delete the old native islands until video has its shared replacement too.
 - App shells:
   - Android: the redesigned screens read one `AppServices` (the `SharedGraph` and the few
     Android-only services), provided once by `MainActivity`. They hold no Hilt lookups, and
@@ -407,7 +407,8 @@ stops the old reader embedding it in hosted mode.
      is a still and a play badge until the clean-room player is gated. Tap the badge to open the
      existing player. Images fit, with pinch to zoom. Stories advance on their own only for images
      and GIFs, and only when the reader turns that on
-   - [x] The same actions as the other layouts: open the thread, watch, save, share, hide, save the file
+   - [x] The same actions as the other layouts: open the thread, watch, save, share, hide, save the file.
+     Save file calls `:platform` `SaveToLibrary` (private Downloads by default, a prompt before Photos)
    - [x] A poster's spoiler stays covered and never autoplays. Strict DNS, the child-abuse filter, and
      the reader's filters still decide what appears, because the pager shows posts the feed already
      kept. A text-only thread is a full-screen text card
@@ -456,7 +457,8 @@ stops the old reader embedding it in hosted mode.
 
 Still open in Phase 2: the media viewer (step 3), the immersive card scroll (step 4), and a new
 iOS shell (shared screens are still hosted inside the SwiftUI reader). The `:platform` module is
-in the build with `ShareSheet` and `Clipboard`; `SaveToLibrary` lands with the media viewer.
+in the build with `ShareSheet`, `Clipboard`, and `SaveToLibrary`. The media viewer and the immersive
+save-file action call it. `ScreenFlags.MEDIA_VIEWER` and `ScreenFlags.IMMERSIVE` stay off.
 
 For every screen: characterization tests ported (T4), a ViewModel with a test per intent (T1),
 screenshots and interaction tests (T2), and budgets re-measured. The flag stays off. Flipping it
