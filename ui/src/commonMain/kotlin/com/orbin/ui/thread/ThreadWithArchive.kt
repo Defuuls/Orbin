@@ -13,6 +13,7 @@ import com.orbin.presentation.archive.ArchiveState
 import com.orbin.presentation.archive.ArchiveViewModel
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.thread.ThreadContent
+import com.orbin.presentation.thread.ThreadEffect
 import com.orbin.presentation.thread.ThreadIntent
 import com.orbin.presentation.thread.ThreadViewModel
 import com.orbin.ui.archive.ArchiveFollowUp
@@ -44,11 +45,16 @@ fun ThreadWithArchive(
         return
     }
     val archiveState by session.state.collectAsState()
+    val dismiss = {
+        model.onIntent(ThreadIntent.Close)
+        val delivered = (model.state.value as? ScreenState.Content)?.data?.effect == ThreadEffect.Close
+        if (!delivered) onClose()
+    }
     if (archiveState is ArchiveState.Copy) {
         ArchiveScreen(
             state = archiveState,
             onIntent = session::onIntent,
-            onClose = onClose,
+            onClose = dismiss,
             modifier = modifier,
         )
     } else {
@@ -56,7 +62,9 @@ fun ThreadWithArchive(
             title = model.threadTitle,
             threadState = threadState,
             archiveState = archiveState,
-            onThread = model::onIntent,
+            onThread = { intent ->
+                if (intent == ThreadIntent.Close) dismiss() else model.onIntent(intent)
+            },
             onArchive = session::onIntent,
             modifier = modifier,
         )

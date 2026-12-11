@@ -22,6 +22,9 @@ All notable changes to Orbin are documented here. The format is based on
 
 ### Fixed
 - Media viewer and immersive scroll: a long file name no longer runs into the page count or the Close button, a text card clears Close, the dark spoiler mark stays visible, and "Auto-advance" stays on one line. iOS hosts both screens behind their flags, which stay off.
+- Catalog: a post that has a video, including one that leads with a video, shows the video badge on the card. The thumbnail is the picture when the post has one, and tapping that thumbnail opens that picture.
+- Errors: in a right-to-left layout, the period at the end of an English error sentence stays after the sentence.
+- Deleted threads: a rate-limit wait of an hour or more is read in hours. Back on the archive screen closes the thread.
 - Tab bar: the selected tab's pill has a violet outline, so the selection is visible on the light background. A long label at the largest text size ends in an ellipsis instead of running into the next tab.
 - iOS: the Jump Bar, and the other sheets the reader presents from inside the Compose root, are in the accessibility tree. Each Jump Bar row is one button, titled with its subtitle, and named `jump-bar-entry-<id>` (Home is `jump-bar-entry-home`). Escape dismisses the sheet (Done is the cancel shortcut); the reader's other hardware shortcuts are left alone.
 - Deleted threads: a `Retry-After` of 0 seconds, or any value that parses as 0, waits 60 seconds. A negative, empty, or non-numeric value also waits 60 seconds, and a longer wait stays capped at 24 hours.

@@ -7,7 +7,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -97,6 +100,35 @@ class CatalogScreenshotTest {
 
     @Test
     fun skeleton() = captureState("skeleton", ScreenState.Loading)
+
+    /**
+     * A post that leads with a video, then a still. The card badges the video and draws the still.
+     * Design records `catalog_video_leading_dark.png` from this composition.
+     */
+    @Test
+    fun videoLeading() {
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                CompositionLocalProvider(
+                    LocalCoilImageLoader provides sampleImages(),
+                    LocalMediaRenderer provides CoilMediaRenderer,
+                ) {
+                    CatalogContent(
+                        title = "/wsg/",
+                        state = ScreenState.Content(fixture(false).copy(rows = listOf(videoLeadingRow()))),
+                        onIntent = {},
+                        modifier = Modifier.width(PHONE.dp).height(PHONE_HEIGHT.dp),
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(FRAME)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Leads with a video").assertExists()
+        composeRule.onAllNodesWithContentDescription("Play", useUnmergedTree = true).assertCountEquals(2)
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/catalog_video_leading_dark.png")
+    }
 
     @Test
     fun empty() =
@@ -264,6 +296,15 @@ private fun rtlFixture() =
                 ),
             ),
     )
+
+private fun videoLeadingRow() =
+    row(
+        id = 8,
+        title = "Leads with a video",
+        files = 2,
+        replies = 4,
+        video = true,
+    ).copy(thumbnailUrl = "https://example.org/still", shownFileId = "still")
 
 private fun row(
     id: Long,

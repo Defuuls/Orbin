@@ -158,6 +158,7 @@ One board's catalog on a phone, with the sort sheet, search and no-match states 
 | Loading (skeleton) | ![catalog skeleton](../../ui/src/androidHostTest/screenshots/catalog_skeleton.png) | — | — | — | — | — | — |
 | Empty | ![catalog empty](../../ui/src/androidHostTest/screenshots/catalog_empty.png) | — | — | — | — | — | — |
 | Error | ![catalog error](../../ui/src/androidHostTest/screenshots/catalog_error.png) | — | — | — | — | — | — |
+| Post leading with a video | ![catalog video leading](../../ui/src/androidHostTest/screenshots/catalog_video_leading_dark.png) | — | — | — | — | — | — |
 
 ## Catalog and thread, two-pane
 

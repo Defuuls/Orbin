@@ -122,6 +122,7 @@ class DeviceBackupFiles : BackupFiles {
             pickerDelegate = delegate
             picker.delegate = delegate
             picker.allowsMultipleSelection = false
+            picker.anchorToMiddleOf(presenter)
             continuation.invokeOnCancellation {
                 picker.delegate = null
                 if (pickerDelegate === delegate) pickerDelegate = null

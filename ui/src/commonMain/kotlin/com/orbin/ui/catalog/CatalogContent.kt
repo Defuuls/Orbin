@@ -153,6 +153,9 @@ fun CatalogContent(
         val openRow = { id: Long ->
             if (twoPane) selectedRaw = id else onIntent(CatalogIntent.OpenThread(id))
         }
+        val openFile = { id: Long, fileId: String ->
+            onIntent(CatalogIntent.OpenShownFile(id, fileId))
+        }
         CompositionLocalProvider(
             LocalCatalogDetailClose provides closeDetail,
             LocalRetainedThreadList provides threadList,
@@ -170,6 +173,7 @@ fun CatalogContent(
                         gridState = gridState,
                         listState = listState,
                         onOpen = openRow,
+                        onOpenFile = openFile,
                         onBack = { if (selectedId != null) closeDetail() else leave() },
                     )
                 },
@@ -204,6 +208,7 @@ private fun CatalogColumn(
     gridState: LazyGridState,
     listState: LazyListState,
     onOpen: (Long) -> Unit,
+    onOpenFile: (Long, String) -> Unit,
     onBack: () -> Unit,
 ) {
     val data = (state as? ScreenState.Content)?.data
@@ -242,6 +247,7 @@ private fun CatalogColumn(
                         listState,
                         selectedId,
                         onOpen,
+                        onOpenFile,
                     )
                 } else {
                     CatalogGrid(
@@ -253,6 +259,7 @@ private fun CatalogColumn(
                         gridState,
                         selectedId,
                         onOpen,
+                        onOpenFile,
                     )
                 }
             }

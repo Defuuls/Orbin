@@ -31,7 +31,7 @@ import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.nav.viewModelFactory
 import com.orbin.presentation.runOnMain
 import com.orbin.presentation.state.ScreenState
-import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -206,6 +206,35 @@ class CatalogViewModelTest {
         }
 
     @Test
+    fun openingTheThumbnailUsesTheFileOnTheCard() =
+        runOnMain {
+            val video =
+                attachment().copy(
+                    id = "clip",
+                    type = MediaType.VIDEO,
+                    sourceUrl = "https://cdn.example/clip.webm",
+                    thumbnailUrl = "https://cdn.example/clip.jpg",
+                )
+            val still =
+                attachment().copy(
+                    id = "still",
+                    sourceUrl = "https://cdn.example/still.jpg",
+                    thumbnailUrl = "https://cdn.example/still-thumb.jpg",
+                )
+            val model = model(MemoryLoader(listOf(thread(1, attachments = listOf(video, still)))))
+            advanceUntilIdle()
+            val row = model.content().rows.single()
+            assertEquals(CatalogMedia.Video, row.media)
+            assertEquals("still", row.shownFileId)
+            assertEquals(still.thumbnailUrl, row.thumbnailUrl)
+            model.onIntent(CatalogIntent.OpenShownFile(1, "still"))
+            val open = assertIs<CatalogNavigation.OpenShownFile>(model.content().request)
+            assertEquals("still", open.attachmentId)
+            assertEquals(still.sourceUrl, open.sourceUrl)
+            assertEquals(MediaType.IMAGE, open.type)
+        }
+
+    @Test
     fun openThreadNamesTheThread() =
         runOnMain {
             val model = model()
@@ -359,6 +388,7 @@ private val target = CompanionTarget
 private fun thread(
     id: Long,
     subject: String = "Thread $id",
+    attachments: List<MediaAttachment> = listOf(attachment()),
 ) = CatalogThread(
     key = ThreadKey(ProviderId("fourchan"), BoardId("g"), ThreadId(id)),
     originalPost =
@@ -368,7 +398,7 @@ private fun thread(
             threadId = ThreadId(id),
             isOriginalPost = true,
             subject = subject,
-            attachments = persistentListOf(attachment()),
+            attachments = attachments.toPersistentList(),
         ),
     stats = ThreadStats(replyCount = 3, imageCount = 1),
 )

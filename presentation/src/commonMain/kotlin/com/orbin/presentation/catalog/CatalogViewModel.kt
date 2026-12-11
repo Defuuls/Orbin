@@ -8,6 +8,7 @@ import com.orbin.core.model.Bookmark
 import com.orbin.core.model.CatalogSort
 import com.orbin.core.model.CatalogThread
 import com.orbin.core.model.HistoryEntry
+import com.orbin.core.model.MediaAttachment
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
 import com.orbin.core.model.ThreadKey
@@ -111,6 +112,7 @@ class CatalogViewModel(
             is CatalogIntent.MarkRead -> markRead(intent.threadIds)
             CatalogIntent.StarBoard -> toggleStar()
             is CatalogIntent.OpenThread -> openThread(intent.threadId)
+            is CatalogIntent.OpenShownFile -> openShown(intent.threadId, intent.fileId)
             CatalogIntent.OpenInBrowser -> request.value = CatalogNavigation.Browse(boardUrl())
             CatalogIntent.ToggleAbout -> about.value = !about.value
             is CatalogIntent.SetVisible -> visible.value = intent.visible
@@ -199,6 +201,38 @@ class CatalogViewModel(
         val title = thread.originalPost.subject ?: "/${target.boardId.value}/"
         request.value = CatalogNavigation.OpenThread(threadId, title)
     }
+
+    /** Opens the attachment the card is drawing, matched by id, not by list position. */
+    private fun openShown(
+        threadId: Long,
+        fileId: String,
+    ) {
+        val shown = shownAttachment(threadId, fileId) ?: return
+        request.value =
+            CatalogNavigation.OpenShownFile(
+                threadId = threadId,
+                attachmentId = shown.id,
+                fileName = shown.originalFileName,
+                extension = shown.extension,
+                type = shown.type,
+                sourceUrl = shown.sourceUrl,
+                thumbnailUrl = shown.thumbnailUrl,
+                width = shown.width,
+                height = shown.height,
+                spoiler = shown.isSpoiler,
+                durationMs = shown.durationMs,
+            )
+    }
+
+    private fun shownAttachment(
+        threadId: Long,
+        fileId: String,
+    ): MediaAttachment? =
+        latest
+            .firstOrNull { it.key.thread.value == threadId }
+            ?.originalPost
+            ?.attachments
+            ?.firstOrNull { it.id == fileId }
 
     private fun CatalogThread.toBookmark(watched: Boolean): Bookmark =
         Bookmark(
