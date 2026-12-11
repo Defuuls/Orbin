@@ -16,12 +16,20 @@ def fail(errors: list[str], message: str) -> None:
     errors.append(message)
 
 
+def leaf_dependency_errors(module: str, deps: set[str], why: str) -> list[str]:
+    """A leaf module depends on no other project. [why] finishes the sentence in the error."""
+    return [f"{module} has forbidden dependency {dep}; {why} and depends on no other project" for dep in sorted(deps)]
+
+
 def platform_dependency_errors(deps: set[str]) -> list[str]:
     """:platform wraps the system (share sheet, clipboard) and nothing else, so it depends on no project."""
-    return [
-        f":platform has forbidden dependency {dep}; it wraps the system and depends on no other project"
-        for dep in sorted(deps)
-    ]
+    return leaf_dependency_errors(":platform", deps, "it wraps the system")
+
+
+def playback_dependency_errors(deps: set[str]) -> list[str]:
+    """:playback is the clean-room playback core. It is pure rules on virtual time, so it depends on no
+    project, which also keeps it from reaching the previous playback sources in :media."""
+    return leaf_dependency_errors(":playback", deps, "it is the pure playback core")
 
 
 # Compose UI, including the Compose half of navigationevent. runtime-annotation is not UI.

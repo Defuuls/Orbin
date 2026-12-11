@@ -73,6 +73,7 @@ include(":network")
 include(":storage")
 include(":media")
 include(":platform")
+include(":playback")
 
 include(":provider:api")
 include(":provider:common")
