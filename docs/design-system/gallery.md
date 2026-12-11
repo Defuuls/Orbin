@@ -142,7 +142,7 @@ One board's catalog on a phone, with the sort sheet, search and no-match states 
 | Loading (skeleton) | ![catalog skeleton](../../ui/src/androidHostTest/screenshots/catalog_skeleton.png) | — | — | — | — | — | — |
 | Empty | ![catalog empty](../../ui/src/androidHostTest/screenshots/catalog_empty.png) | — | — | — | — | — | — |
 | Error | ![catalog error](../../ui/src/androidHostTest/screenshots/catalog_error.png) | — | — | — | — | — | — |
-| Post leading with a video | Design records `catalog_video_leading_dark.png` from [`CatalogScreenshotTest.videoLeading`](../../ui/src/androidHostTest/kotlin/com/orbin/ui/catalog/CatalogScreenshotTest.kt). The card badges the video and draws the still that follows it. The PNG is not linked until that recording lands. | — | — | — | — | — | — |
+| Post leading with a video | ![catalog video leading](../../ui/src/androidHostTest/screenshots/catalog_video_leading_dark.png) | — | — | — | — | — | — |
 
 ## Catalog and thread, two-pane
 

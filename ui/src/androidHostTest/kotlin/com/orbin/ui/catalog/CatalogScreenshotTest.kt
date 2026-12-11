@@ -103,8 +103,7 @@ class CatalogScreenshotTest {
 
     /**
      * A post that leads with a video, then a still. The card badges the video and draws the still.
-     * Design records `catalog_video_leading_dark.png` from this composition. The PNG is not
-     * captured here.
+     * Design records `catalog_video_leading_dark.png` from this composition.
      */
     @Test
     fun videoLeading() {
@@ -128,6 +127,7 @@ class CatalogScreenshotTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Leads with a video").assertExists()
         composeRule.onAllNodesWithContentDescription("Play", useUnmergedTree = true).assertCountEquals(2)
+        composeRule.onRoot().captureRoboImage("src/androidHostTest/screenshots/catalog_video_leading_dark.png")
     }
 
     @Test
