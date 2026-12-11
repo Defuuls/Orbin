@@ -324,7 +324,8 @@ Each phase ends with its exit criteria met, a green CI including both iOS jobs, 
 - `:ui` design system (tokens, themes, type, components) with screenshot tests.
 - `:presentation`: `ScreenState`, `UiError` and the navigator are in place, including phone
   back-stack restoration and a ViewModel scope on each back-stack entry (not Phase 3). The
-  settings schema is still to come. New ViewModels follow `ProviderRegistry.providers` and load
+  settings schema is `SettingsCatalog`, built with the Settings screen in Phase 2 step 8.
+  New ViewModels follow `ProviderRegistry.providers` and load
   sites through `FanOut`; see [redesign-handoff.md](redesign-handoff.md).
 - The two immersive-scroll budgets Phase 0 never captured (next-video start after a swipe, and
   memory over 100 swipes) can only be measured on the real immersive screen, so they are part of
@@ -449,9 +450,9 @@ stops the old reader embedding it in hosted mode.
 9. **Onboarding and first run** (fixes the iOS first run left by #999). The screen, ViewModel and
    both hosts are in. The per-destination flag stays off, so the current reader remains.
 
-Still open in Phase 2: the media viewer (step 3), the immersive card scroll (step 4), a new iOS
-shell (shared screens are still hosted inside the SwiftUI reader), and the `:platform` module
-(it is not in the build).
+Still open in Phase 2: the media viewer (step 3), the immersive card scroll (step 4), and a new
+iOS shell (shared screens are still hosted inside the SwiftUI reader). The `:platform` module is
+in the build with `ShareSheet` and `Clipboard`; `SaveToLibrary` lands with the media viewer.
 
 For every screen: characterization tests ported (T4), a ViewModel with a test per intent (T1),
 screenshots and interaction tests (T2), and budgets re-measured. The flag stays off. Flipping it
