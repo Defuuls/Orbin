@@ -144,7 +144,8 @@ a row is open.
 
 ### Thread
 
-The shared screen is behind `ScreenFlags.THREAD`, which is on, on Android and iOS. Depth uses the
+The shared screen is behind `ScreenFlags.THREAD`, which is on for Android. iOS reads
+`redesignThreadEnabled()`, which stays false until the clean-room iOS inline player lands. Depth uses the
 muted reply rail from the design spec (one colour at every level), not the old depth colours.
 
 - [x] Nested replies, the 2 dp muted rail, and collapse
@@ -172,7 +173,7 @@ muted reply rail from the design spec (one colour at every level), not the old d
 - [x] Deleted-thread archive. After a thread is gone, and only when Settings > Reading > Ask 4plebs for a deleted thread is on, the reader can ask for an archived copy. The screen shows that copy, or a fixed sentence for the failure. Off, nothing is offered and nothing is contacted
 - [ ] Released after a device check
 
-`ScreenFlags.THREAD` is on, shipping with the interim iOS thumbnail-plus-viewer behaviour (matching Media Viewer and Immersive) until the clean-room integration (PR5 + PR6) delivers the iOS inline player. Android plays inline video with the existing player. `onOpenMediaFiltered`, `mediaScrollIndex`, `initialPostId`, and `threadTabsBar` are wired on the Android hosts. iOS takes the post and media index on the thread controller and filters the viewer files. The previous thread screen stays as fallback until Phase 4.
+`ScreenFlags.THREAD` is on for Android. The owner decided (Dec 11, 2026) that iOS must not ship the shared thread with a still frame in place of inline video, so iOS keeps the previous thread (`redesignThreadEnabled()` in `app-ios/.../ThreadFlags.kt` returns false) until the clean-room integration (PR5 + PR6) delivers the iOS inline player. Android plays inline video with the existing player. `onOpenMediaFiltered`, `mediaScrollIndex`, `initialPostId`, and `threadTabsBar` are wired on the Android hosts. iOS takes the post and media index on the thread controller and filters the viewer files. The previous thread screen stays as fallback until Phase 4.
 
 ### Media viewer
 

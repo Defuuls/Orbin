@@ -175,7 +175,7 @@ struct NativeThreadView: View {
     }
 
     var body: some View {
-        if RedesignThreadKt.redesignThreadEnabled() {
+        if ThreadFlagsKt.redesignThreadEnabled() {
             RedesignThreadHost(
                 providerId: providerId,
                 boardCode: boardCode,
