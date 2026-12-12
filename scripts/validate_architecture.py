@@ -16,9 +16,11 @@ from architecture_rules import (
     check_old_di_free,
     check_presentation,
     check_ui_module,
+    clean_room_import_errors,
     fail,
     old_di_reference_errors,
     platform_dependency_errors,
+    playback_android_dependency_errors,
     playback_dependency_errors,
 )
 
@@ -274,6 +276,12 @@ def main() -> int:
     # :playback is the clean-room playback core: rules only, engines and the server live elsewhere.
     for error in playback_dependency_errors(deps.get(":playback", set())):
         fail(errors, error)
+    for error in playback_android_dependency_errors(deps.get(":playback-android", set())):
+        fail(errors, error)
+    for module in (":playback", ":playback-android"):
+        for path, imported in source_imports(module):
+            for error in clean_room_import_errors(str(path.relative_to(ROOT)), imported):
+                fail(errors, error)
 
     # The redesigned screens, their ViewModels and their Android routes stay free of Hilt.
     check_old_di_free(errors)

@@ -86,6 +86,47 @@ class PlaybackLeafTest(unittest.TestCase):
         self.assertEqual(validate_architecture.project_dependencies(":playback"), set())
 
 
+class PlaybackAndroidTest(unittest.TestCase):
+    def test_depending_on_the_core_alone_is_allowed(self) -> None:
+        self.assertEqual(validate_architecture.playback_android_dependency_errors({":playback"}), [])
+        self.assertEqual(validate_architecture.playback_android_dependency_errors(set()), [])
+
+    def test_a_dependency_on_media_is_reported(self) -> None:
+        errors = validate_architecture.playback_android_dependency_errors({":playback", ":media"})
+
+        self.assertEqual(errors, [":playback-android has forbidden dependency :media; it may depend only on :playback"])
+
+    def test_every_other_project_is_reported(self) -> None:
+        errors = validate_architecture.playback_android_dependency_errors({":network", ":platform"})
+
+        self.assertEqual(len(errors), 2)
+
+    def test_the_real_module_depends_on_the_core_alone(self) -> None:
+        self.assertIn(":playback-android", validate_architecture.included_modules())
+        self.assertEqual(validate_architecture.project_dependencies(":playback-android"), {":playback"})
+
+
+class CleanRoomImportTest(unittest.TestCase):
+    def test_an_import_from_the_old_playback_package_fails(self) -> None:
+        errors = validate_architecture.clean_room_import_errors("a/X.kt", "com.orbin.media.video.VideoPlayer")
+
+        self.assertEqual(len(errors), 1)
+        self.assertIn("a/X.kt imports com.orbin.media.video.VideoPlayer", errors[0])
+
+    def test_any_media_import_fails(self) -> None:
+        self.assertEqual(len(validate_architecture.clean_room_import_errors("a/X.kt", "com.orbin.media.di.Thing")), 1)
+        self.assertEqual(len(validate_architecture.clean_room_import_errors("a/X.kt", "com.orbin.media")), 1)
+
+    def test_lookalike_and_unrelated_packages_pass(self) -> None:
+        for imported in ("com.orbin.mediaviewer.X", "com.orbin.playback.PlayerEngine", "androidx.media3.common.Player"):
+            self.assertEqual(validate_architecture.clean_room_import_errors("a/X.kt", imported), [], imported)
+
+    def test_the_real_clean_room_sources_import_nothing_from_media(self) -> None:
+        for module in (":playback", ":playback-android"):
+            for path, imported in validate_architecture.source_imports(module):
+                self.assertEqual(validate_architecture.clean_room_import_errors(str(path), imported), [], str(path))
+
+
 class OldInjectionFreeTest(unittest.TestCase):
     MESSAGE = "uses Dagger injection in redesigned code; take it as a parameter instead"
 

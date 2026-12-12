@@ -114,7 +114,8 @@ thread screens comes from this track and nowhere else.
 | PR0c | Bench scripts write the CH-17 recording; device runbook for the hand-recorded CH items | **Merged**, [#1144](https://github.com/Defuuls/Orbin/pull/1144) |
 | Device baselines | CH-04, 05, 11 to 14, 17 and 18 on the shipped app, on a Pixel 10 Pro XL, an iPhone with ProMotion and an iPad | **Owed by the owner** (needs their devices). Follow [qa/video-characterization/device-runbook.md](qa/video-characterization/device-runbook.md) |
 | PR1 | Shared playback core: new `:playback` module with the state model, fail clocks, pool arbitration, 429 countdown and preload set, all on virtual time | **Merged**, [#1173](https://github.com/Defuuls/Orbin/pull/1173). Closes spec items T1, T2, T4, T5, T7, T8, T10, T38, T41, T42, T53, T55 |
-| PR2 to PR8 | See 2.2.3 | **Not started.** Start them in a fresh session that has never opened the old playback sources, and never in the session that did the redesign flips (1.1) |
+| PR2 | Android ExoPlayer adapter: new `:playback-android` module with `ExoEngineHost` and `ExoEngine` | **Open as a draft**, branch `claude/playback-pr2-exoplayer-adapter`. Closes no `trace-pending.txt` item on its own: its T3 and T11 tests are the halves that need PR3 and a device |
+| PR3 to PR8 | See 2.2.3 | **Not started.** Same clean-room session as PR2, which has never opened the old playback sources |
 
 Everything from this track is on `main`. Items T3, T6, T27,
 T28 and T43 were deliberately left open by PR1 because they depend on the server or app wiring in

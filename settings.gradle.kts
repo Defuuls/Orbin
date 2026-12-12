@@ -74,6 +74,7 @@ include(":storage")
 include(":media")
 include(":platform")
 include(":playback")
+include(":playback-android")
 
 include(":provider:api")
 include(":provider:common")

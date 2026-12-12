@@ -32,6 +32,26 @@ def playback_dependency_errors(deps: set[str]) -> list[str]:
     return leaf_dependency_errors(":playback", deps, "it is the pure playback core")
 
 
+# The previous playback lives in :media (docs/media/video-playback-spec.md, "Withdrawn sources").
+# The clean-room modules must not reach it, by dependency or by import.
+OLD_PLAYBACK_PACKAGE = "com.orbin.media"
+
+
+def playback_android_dependency_errors(deps: set[str]) -> list[str]:
+    """:playback-android is the clean-room Android engine. It builds on the :playback core alone."""
+    return [
+        f":playback-android has forbidden dependency {dep}; it may depend only on :playback"
+        for dep in sorted(deps - {":playback"})
+    ]
+
+
+def clean_room_import_errors(path: str, imported: str) -> list[str]:
+    """A clean-room playback source file may not import anything from :media, where the old playback lives."""
+    if imported == OLD_PLAYBACK_PACKAGE or imported.startswith(OLD_PLAYBACK_PACKAGE + "."):
+        return [f"{path} imports {imported}; the clean-room playback must not reach the previous playback in :media"]
+    return []
+
+
 # Compose UI, including the Compose half of navigationevent. runtime-annotation is not UI.
 COMPOSE_UI_PREFIXES = (
     "androidx.compose.",
