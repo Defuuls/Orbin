@@ -9,7 +9,11 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import com.orbin.presentation.feed.FeedContent
 import com.orbin.presentation.feed.FeedHeading
@@ -100,7 +104,7 @@ internal fun FeedSheetPanel(
                 label = stringResource(Res.string.immersive_name),
                 selected = false,
                 onClick = { onIntent(FeedIntent.OpenImmersive) },
-                icon = OrbinIcons.Collapse,
+                icon = immersiveLayoutIcon(),
             )
         }
         BasicText(
@@ -110,6 +114,42 @@ internal fun FeedSheetPanel(
         )
     }
 }
+
+/**
+ * One full-screen card with a play mark. Private to this sheet so the immersive row
+ * does not reuse the Collapse chevron, and so the shared icon set stays unchanged.
+ */
+internal fun immersiveLayoutIcon(): ImageVector = ImmersiveLayoutMark
+
+@Suppress("MagicNumber")
+private val ImmersiveLayoutMark: ImageVector =
+    ImageVector
+        .Builder(
+            name = "ImmersiveLayout",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd) {
+                moveTo(8f, 2f)
+                lineTo(16f, 2f)
+                lineTo(16f, 22f)
+                lineTo(8f, 22f)
+                close()
+                moveTo(10f, 4.5f)
+                lineTo(14f, 4.5f)
+                lineTo(14f, 19.5f)
+                lineTo(10f, 19.5f)
+                close()
+            }
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(11f, 9.5f)
+                lineTo(14.2f, 12f)
+                lineTo(11f, 14.5f)
+                close()
+            }
+        }.build()
 
 /** Card is a picture, Compact is stacked rows, Grid is the 2×2 tile. */
 internal fun layoutIcon(layout: FeedLayout): ImageVector =

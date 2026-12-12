@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.orbin.app.redesign.LocalAppServices
 import com.orbin.core.model.allowsSystemNetworkFeatures
@@ -26,6 +27,7 @@ import com.orbin.feature.gallery.GalleryViewModel
 import com.orbin.platform.SaveResult
 import com.orbin.platform.ShareAnchor
 import com.orbin.presentation.media.MediaViewerController
+import com.orbin.presentation.media.RevealedMedia
 import com.orbin.presentation.media.ViewerActions
 import com.orbin.presentation.media.ViewerAnchor
 import com.orbin.presentation.media.ViewerFile
@@ -132,7 +134,13 @@ private class ViewerHolder(
     files: List<ViewerFile>,
     start: Int,
 ) : ViewModel() {
-    val controller = MediaViewerController(files, start)
+    val controller = MediaViewerController(files, start, revealedSession = RevealedMedia.shared)
+
+    init {
+        viewModelScope.launch {
+            RevealedMedia.shared.keys.collect { controller.adoptRevealed(it) }
+        }
+    }
 }
 
 private fun GalleryContentState.Ready.toViewerFiles(): List<ViewerFile> {

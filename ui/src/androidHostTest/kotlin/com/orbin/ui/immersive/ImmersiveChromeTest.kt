@@ -6,14 +6,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
@@ -88,6 +92,25 @@ class ImmersiveChromeTest {
         composeRule.onNodeWithText("Just words", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onAllNodesWithTag(MediaTags.REQUEST, useUnmergedTree = true).assertCountEquals(0)
         composeRule.onAllNodesWithTag(ImmersiveTags.PROGRESS).assertCountEquals(0)
+        val close = composeRule.onNodeWithTag(ImmersiveTags.CLOSE).getUnclippedBoundsInRoot()
+        val card = composeRule.onNodeWithTag(ImmersiveTags.TEXT, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(card.top >= close.bottom)
+    }
+
+    @Test
+    fun autoAdvanceStaysOnOneLine() {
+        show(content(files = listOf(file("clip", FeedMediaKind.Video))))
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithText("Auto-advance").performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+            it(layouts)
+        }
+        assertEquals(1, layouts.single().lineCount)
+    }
+
+    @Test
+    fun theDarkSpoilerIconIsDrawn() {
+        show(content(files = listOf(file("secret", spoiler = true))))
+        composeRule.onNodeWithTag(ImmersiveTags.SPOILER_ICON, useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test

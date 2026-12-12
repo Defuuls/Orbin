@@ -22,6 +22,7 @@ All notable changes to Orbin are documented here. The format is based on
 - Sites: the feed, home, search, board picker and Settings follow the site list as it changes, and load several sites at once, at most four at a time, each with its own time limit, retrying only the ones that failed.
 
 ### Fixed
+- Media viewer and immersive scroll: a long file name no longer runs into the page count or the Close button, a text card clears Close, the dark spoiler mark stays visible, and "Auto-advance" stays on one line. iOS hosts both screens behind their flags, which stay off.
 - Catalog: a post that has a video, including one that leads with a video, shows the video badge on the card. The thumbnail is the picture when the post has one, and tapping that thumbnail opens that picture.
 - Errors: in a right-to-left layout, the period at the end of an English error sentence stays after the sentence.
 - Deleted threads: a rate-limit wait of an hour or more is read in hours. Back on the archive screen closes the thread.

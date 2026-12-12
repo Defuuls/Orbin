@@ -169,6 +169,8 @@ data class ThreadViewerFile(
     val video: Boolean,
     val animated: Boolean,
     val spoiler: Boolean,
+    val audio: Boolean = false,
+    val key: String = "",
 )
 
 /** An action a row can run from a swipe, a button, or an accessibility action. */

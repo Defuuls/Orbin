@@ -27,6 +27,7 @@ import com.orbin.domain.repository.ThreadRepository
 import com.orbin.presentation.FakeSiteRegistry
 import com.orbin.presentation.copy.MessageKey
 import com.orbin.presentation.flags.ScreenFlags
+import com.orbin.presentation.media.RevealedMediaSession
 import com.orbin.presentation.runOnMain
 import com.orbin.presentation.state.ScreenState
 import kotlinx.collections.immutable.persistentListOf
@@ -481,6 +482,7 @@ internal fun model(
     saved: SavedThreadRepository = FakeSaved(),
     settings: MutableStateFlow<AppSettings> = MutableStateFlow(AppSettings.Default),
     archives: com.orbin.presentation.archive.ArchiveAccess? = null,
+    revealed: RevealedMediaSession = RevealedMediaSession(),
     boards: com.orbin.domain.repository.BoardPreferencesRepository? = null,
     savePage: (suspend (Thread) -> Boolean)? = null,
 ) = ThreadViewModel(
@@ -500,6 +502,7 @@ internal fun model(
         ),
     clock = { 5_000L },
     archives = archives,
+    revealedSession = revealed,
 )
 
 internal fun memoryStore(): ThreadMemoryRepository =

@@ -5,6 +5,7 @@ import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.tokens.OrbinMetrics
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 
 class FeedCardMetricsTest {
@@ -30,6 +31,15 @@ class FeedCardMetricsTest {
         assertSame(OrbinIcons.Image, layoutIcon(FeedLayout.Card))
         assertSame(OrbinIcons.Boards, layoutIcon(FeedLayout.Compact))
         assertSame(OrbinIcons.Layout, layoutIcon(FeedLayout.Grid))
+    }
+
+    @Test
+    fun theImmersiveRowHasItsOwnGlyph() {
+        val icon = immersiveLayoutIcon()
+        assertNotSame(OrbinIcons.Collapse, icon)
+        assertNotSame(OrbinIcons.Layout, icon)
+        assertNotSame(OrbinIcons.Image, icon)
+        assertNotSame(OrbinIcons.Boards, icon)
     }
 
     @Test

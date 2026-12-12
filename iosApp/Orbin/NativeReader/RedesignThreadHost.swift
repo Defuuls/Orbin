@@ -26,7 +26,7 @@ struct RedesignThreadHost: View {
             onClose: { dismiss() }
         )
         .fullScreenCover(item: $presented) { media in
-            NativeMediaViewer(
+            HostedMediaViewer(
                 items: media.items.isEmpty ? media.fallback : media.items,
                 initialIndex: media.items.isEmpty ? 0 : min(media.initialIndex, max(media.items.count - 1, 0)),
                 providerId: providerId,
@@ -80,7 +80,8 @@ func redesignPresentedMedia(_ request: ThreadViewerRequest) -> RedesignPresented
                 isVideo: file.video || kind == .webm || kind == .audio,
                 kind: kind.name,
                 isSpoiler: file.spoiler,
-                postId: file.postId
+                postId: file.postId,
+                fileKey: file.key
             )
         },
         initialIndex: Int(request.index),

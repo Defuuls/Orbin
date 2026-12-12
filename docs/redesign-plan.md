@@ -176,7 +176,7 @@ Turning `ScreenFlags.THREAD` on still needs an iOS inline player from the clean-
 
 ### Media viewer
 
-The shared viewer is unbuilt. `ScreenFlags.MEDIA_VIEWER` is `const false`. The old viewer still
+The shared viewer is behind `ScreenFlags.MEDIA_VIEWER`, which is `const false`. The old viewer still
 ships this behaviour; these boxes are the new screen, so they stay open. Video playback comes
 only from the gated clean-room integration. Nobody builds playback fresh from
 [docs/media/video-playback-spec.md](media/video-playback-spec.md). The viewer's non-video parts
@@ -402,11 +402,12 @@ stops the old reader embedding it in hosted mode.
    - [x] Sort tabs, pull to refresh, per-card new count, failure and empty states
    - [x] Flag default is off. The existing feed stays on screen
 2. **Thread** (nesting, swipes, jump button, new replies, quotes)
-3. **Media viewer** (pager, video, covers, save and share) — unbuilt. Every inventory row above is open.
+3. **Media viewer** (pager, video, covers, save and share) — behind its flag. Every inventory row above is open.
    - [ ] Video playback comes only from the gated clean-room integration. Nobody builds it fresh from
      [docs/media/video-playback-spec.md](media/video-playback-spec.md)
    - [ ] Non-video parts follow that spec and the immersive section
    - [ ] Characterization tests, a ViewModel with a test per intent, screenshots, and both hosts
+   - [x] iOS presents the shared viewer when the flag is on and the current viewer otherwise. The flag stays off
    - [ ] `ScreenFlags.MEDIA_VIEWER` stays off until the flag-flip step
 4. **Immersive card scroll** (built on the Feed ViewModel and the media viewer's player).
    The screen and its ViewModel are in. The flag stays off. In-place video decode waits for the
@@ -432,6 +433,7 @@ stops the old reader embedding it in hosted mode.
    - [x] Next, previous, and pause are also buttons. VoiceOver and TalkBack read the overlay through
      custom actions. Reduce Motion turns off auto-advance, and pager snaps use a linear
      `motion.standard` tween instead of a spring
+   - [x] iOS posts tab opens this pager when the flag is on. The flag stays off
    - [x] `ScreenFlags.IMMERSIVE` stays off until the flag-flip step
    - [ ] Exit: the two budgets Phase 0 never captured, measured by CH-17 on an iPhone with
      ProMotion, an iPad and a Pixel 10 Pro XL, and written down here: the next video playing within

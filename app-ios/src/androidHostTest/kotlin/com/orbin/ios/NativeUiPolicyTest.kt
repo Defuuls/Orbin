@@ -47,4 +47,11 @@ class NativeUiPolicyTest {
             nativeSaveNeedsConfirmation(askBeforePhotos = false, privateSavedFiles = false, "a.jpg", confirmed = false),
         )
     }
+
+    @Test
+    fun onlyAConfirmationResultAsksTheReaderAgain() {
+        assertTrue(saveResultAsksAgain(NativeSaveResult.NEEDS_CONFIRMATION))
+        assertFalse(saveResultAsksAgain(NativeSaveResult.SAVED))
+        assertFalse(saveResultAsksAgain(NativeSaveResult.REFUSED))
+    }
 }

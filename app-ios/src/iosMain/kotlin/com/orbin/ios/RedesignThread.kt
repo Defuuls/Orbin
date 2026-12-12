@@ -13,6 +13,7 @@ import com.orbin.platform.IosShareSheet
 import com.orbin.presentation.archive.ArchiveAccess
 import com.orbin.presentation.archive.ArchiveLookup
 import com.orbin.presentation.flags.ScreenFlags
+import com.orbin.presentation.media.RevealedMedia
 import com.orbin.presentation.thread.ThreadEffect
 import com.orbin.presentation.thread.ThreadFileKindFilter
 import com.orbin.presentation.thread.ThreadReaderPorts
@@ -35,6 +36,8 @@ data class IosThreadViewerFile(
     val video: Boolean,
     val animated: Boolean,
     val spoiler: Boolean,
+    val audio: Boolean = false,
+    val key: String = "",
 )
 
 /** The existing viewer, in one argument so Swift is not handed boxed Int or Long callback slots. */
@@ -100,6 +103,7 @@ private fun threadViewModel(
                 savePage = { page -> graph.pages.save(page) != null },
             ),
         archives = threadArchives(),
+        revealedSession = RevealedMedia.shared,
     )
 }
 
@@ -166,6 +170,8 @@ internal fun viewerRequest(effect: ThreadEffect.OpenViewer): ThreadViewerRequest
                     video = file.video,
                     animated = file.animated,
                     spoiler = file.spoiler,
+                    audio = file.audio,
+                    key = file.key,
                 )
             },
     )

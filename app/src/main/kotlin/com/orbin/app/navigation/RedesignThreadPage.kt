@@ -23,6 +23,7 @@ import com.orbin.core.model.ThreadKey
 import com.orbin.feature.thread.ThreadVolumeKeySteps
 import com.orbin.platform.ShareSheet
 import com.orbin.presentation.flags.ScreenFlags
+import com.orbin.presentation.media.RevealedMedia
 import com.orbin.presentation.nav.OpenThreadStore
 import com.orbin.presentation.state.ScreenState
 import com.orbin.presentation.thread.ThreadEffect
@@ -103,7 +104,14 @@ internal fun CatalogOpenedThread(
     val key = ThreadKey(ProviderId(provider), BoardId(board), ThreadId(thread))
     val model =
         store.modelFor(key) {
-            ThreadViewModel(bindings.sites, key, title, bindings.ports, archives = bindings.archives)
+            ThreadViewModel(
+                bindings.sites,
+                key,
+                title,
+                bindings.ports,
+                archives = bindings.archives,
+                revealedSession = RevealedMedia.shared,
+            )
         }
     val state by model.state.collectAsStateWithLifecycle()
     val effect = (state as? ScreenState.Content)?.data?.effect
@@ -146,7 +154,14 @@ private fun RedesignThreadPage(
     val key = ThreadKey(ProviderId(provider), BoardId(board), ThreadId(thread))
     val model =
         viewModel(key = "$provider/$board/$thread") {
-            ThreadViewModel(bindings.sites, key, title, bindings.ports, archives = bindings.archives)
+            ThreadViewModel(
+                bindings.sites,
+                key,
+                title,
+                bindings.ports,
+                archives = bindings.archives,
+                revealedSession = RevealedMedia.shared,
+            )
         }
     val state by model.state.collectAsStateWithLifecycle()
     val effect = (state as? ScreenState.Content)?.data?.effect

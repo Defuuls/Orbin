@@ -2551,7 +2551,7 @@ struct RedesignCatalog: View {
             }
         )
         .fullScreenCover(item: $presented) { media in
-            NativeMediaViewer(
+            HostedMediaViewer(
                 items: media.items.isEmpty ? media.fallback : media.items,
                 initialIndex: media.items.isEmpty ? 0 : min(media.initialIndex, max(media.items.count - 1, 0)),
                 providerId: providerId,
