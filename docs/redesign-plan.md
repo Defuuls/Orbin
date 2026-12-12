@@ -175,12 +175,13 @@ Turning `ScreenFlags.THREAD` on still needs an iOS inline player from the clean-
 
 ### Media viewer
 
-The shared viewer is behind `ScreenFlags.MEDIA_VIEWER`, which is `const false`. The old viewer still
-ships this behaviour; these boxes are the new screen, so they stay open. Video playback comes
-only from the gated clean-room integration. Nobody builds playback fresh from
+The shared viewer is behind `ScreenFlags.MEDIA_VIEWER`, which is on, on Android and iOS. Video
+stays a still frame plus a play badge that opens the existing player until the gated clean-room
+integration (PR6) lands. Nobody builds playback fresh from
 [docs/media/video-playback-spec.md](media/video-playback-spec.md). The viewer's non-video parts
 follow that spec and the immersive section above. The chrome for the first build is specified in
-[Media viewer chrome](design-system/media-viewer.md).
+[Media viewer chrome](design-system/media-viewer.md). The previous viewer stays as the fallback
+until Phase 4.
 
 - [ ] Pager through every file of a thread
 - [ ] Images with zoom
@@ -406,8 +407,9 @@ stops the old reader embedding it in hosted mode.
      [docs/media/video-playback-spec.md](media/video-playback-spec.md)
    - [ ] Non-video parts follow that spec and the immersive section
    - [ ] Characterization tests, a ViewModel with a test per intent, screenshots, and both hosts
-   - [x] iOS presents the shared viewer when the flag is on and the current viewer otherwise. The flag stays off
-   - [ ] `ScreenFlags.MEDIA_VIEWER` stays off until the flag-flip step
+   - [x] iOS presents the shared viewer when the flag is on and the current viewer otherwise
+   - [x] `ScreenFlags.MEDIA_VIEWER` is on on Android and iOS (video stays a still frame plus play badge until clean-room PR6); the previous viewer stays as fallback until Phase 4
+   - [ ] Released after a device check
 4. **Immersive card scroll** (built on the Feed ViewModel and the media viewer's player).
    The screen and its ViewModel are in. The flag stays off. In-place video decode waits for the
    gated clean-room player. Device budgets are still unmeasured.
@@ -537,8 +539,8 @@ deletion. One PR per screen, on both apps. QA checks that screen's inventory row
 that screen's `ScreenFlags` entry is flipped, and Design gates the screen against the approved
 goldens at every window class, as defined in Phase 3. The old screen stays the fallback until Phase 4.
 
-`ScreenFlags` has ten entries. `SETTINGS`, `LIBRARY`, `ONBOARDING`, `SEARCH`, `BOARDS`, and
-`CATALOG` are on. The others stay `const false`: `FEED`, `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`.
+`ScreenFlags` has ten entries. `SETTINGS`, `LIBRARY`, `ONBOARDING`, `SEARCH`, `BOARDS`,
+`CATALOG`, and `MEDIA_VIEWER` are on. The others stay `const false`: `FEED`, `THREAD`, `IMMERSIVE`.
 
 A screen's old code can be deleted only after its flag has shipped (Gate A). The Phase 3 exit on
 a real iPad and a foldable (Gate B) is required before deleting boards, the catalog, or the shell.

@@ -3,7 +3,6 @@
 package com.orbin.presentation.media
 
 import com.orbin.domain.media.viewerFiles
-import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.runOnMain
 import com.orbin.presentation.thread.ThreadIntent
 import com.orbin.presentation.thread.model
@@ -19,7 +18,6 @@ class RevealedMediaSyncTest {
     @Test
     fun theViewerAndTheThreadKeepTheSameReveal() =
         runOnMain {
-            assertFalse(ScreenFlags.MEDIA_VIEWER)
             val session = RevealedMediaSession()
             val thread = sample(spoiler = true)
             val key = thread.viewerFiles().single().key
