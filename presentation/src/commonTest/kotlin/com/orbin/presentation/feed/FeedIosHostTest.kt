@@ -56,9 +56,9 @@ class FeedIosHostTest {
         }
 
     @Test
-    fun immersiveStaysOnTheFeedWhileTheFlagIsOff() =
+    fun immersiveOpensOnIosWhenTheFlagIsOn() =
         runFeed {
-            assertFalse(ScreenFlags.IMMERSIVE)
+            assertTrue(ScreenFlags.IMMERSIVE)
             var opened = 0
             iosImmersiveRequest = { opened += 1 }
             val model = feed(homeSite(thread("alpha", "g", 4)))
@@ -73,7 +73,7 @@ class FeedIosHostTest {
             advanceUntilIdle()
             model.onIntent(FeedIntent.OpenImmersive)
             advanceUntilIdle()
-            assertEquals(0, opened)
+            assertEquals(1, opened)
             watching.cancel()
             iosImmersiveRequest = null
         }

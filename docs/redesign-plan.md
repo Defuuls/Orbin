@@ -411,8 +411,8 @@ stops the old reader embedding it in hosted mode.
    - [x] `ScreenFlags.MEDIA_VIEWER` is on on Android and iOS (video stays a still frame plus play badge until clean-room PR6); the previous viewer stays as fallback until Phase 4
    - [ ] Released after a device check
 4. **Immersive card scroll** (built on the Feed ViewModel and the media viewer's player).
-   The screen and its ViewModel are in. The flag stays off. In-place video decode waits for the
-   gated clean-room player. Device budgets are still unmeasured.
+   The screen and its ViewModel are behind `ScreenFlags.IMMERSIVE`, which is on. In-place video
+   decode waits for the gated clean-room player (PR6). Device budgets stay open until PR7.
    - [x] One post per screen, media edge to edge, with the title, board, reply count and actions in
      an overlay along the bottom that fades on tap
    - [x] Swipe up and down between threads. Swipe left and right between that thread's files, with a
@@ -434,8 +434,9 @@ stops the old reader embedding it in hosted mode.
    - [x] Next, previous, and pause are also buttons. VoiceOver and TalkBack read the overlay through
      custom actions. Reduce Motion turns off auto-advance, and pager snaps use a linear
      `motion.standard` tween instead of a spring
-   - [x] iOS posts tab opens this pager when the flag is on. The flag stays off
-   - [x] `ScreenFlags.IMMERSIVE` stays off until the flag-flip step
+   - [x] iOS posts tab opens this pager when the flag is on
+   - [x] `ScreenFlags.IMMERSIVE` is on on Android and iOS
+   - [ ] Released after a device check
    - [ ] Exit: the two budgets Phase 0 never captured, measured by CH-17 on an iPhone with
      ProMotion, an iPad and a Pixel 10 Pro XL, and written down here: the next video playing within
      300 ms of a swipe on Wi-Fi, and memory flat across 100 swipes
@@ -540,7 +541,7 @@ that screen's `ScreenFlags` entry is flipped, and Design gates the screen agains
 goldens at every window class, as defined in Phase 3. The old screen stays the fallback until Phase 4.
 
 `ScreenFlags` has ten entries. `SETTINGS`, `LIBRARY`, `ONBOARDING`, `SEARCH`, `BOARDS`,
-`CATALOG`, and `MEDIA_VIEWER` are on. The others stay `const false`: `FEED`, `THREAD`, `IMMERSIVE`.
+`CATALOG`, `MEDIA_VIEWER`, and `IMMERSIVE` are on. The others stay `const false`: `FEED`, `THREAD`.
 
 A screen's old code can be deleted only after its flag has shipped (Gate A). The Phase 3 exit on
 a real iPad and a foldable (Gate B) is required before deleting boards, the catalog, or the shell.

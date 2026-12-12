@@ -2,7 +2,6 @@ package com.orbin.presentation.immersive
 
 import com.orbin.core.model.CardAutoplayMode
 import com.orbin.presentation.feed.FeedMediaKind
-import com.orbin.presentation.flags.ScreenFlags
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -10,11 +9,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ImmersivePolicyTest {
-    @Test
-    fun flagStaysOff() {
-        assertFalse(ScreenFlags.IMMERSIVE)
-    }
-
     @Test
     fun phoneFillsTheWindowAndAWideWindowCentresAPhoneColumn() {
         val phone = immersiveFrame(390, 800)
