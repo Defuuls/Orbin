@@ -493,17 +493,24 @@ The expanded-window chrome (the phone tab bar, the icon rail, and the labeled si
   `⌘L`, `Esc`), pointer hover and multi-window. Phone back-stack restoration and per-entry
   ViewModel scopes are a Phase 1 requirement; this phase adds expanded and multi-window state
   on that navigator.
-- Keyboard shortcuts: `j` and `k` move the selection on Feed and Thread
-  and scroll that row into view. Opening the other pane has not shipped. `openBeside` stays on
-  the shortcut step for a future two-pane host, and no screen passes it. `Esc` closes an open
-  detail, then goes back. Command or Ctrl+R refreshes. Command or Ctrl+L focuses the search
-  field. The focus ring is the existing 1.5 dp violet stroke. On an edge-to-edge row it sits
-  inside the row and does not move it; a card that already has a gutter draws it outside. It
-  shows only after a key. A pointer or a touch clears it. Holding Command on iPad lists the
-  shortcuts. Pointer hover ships in the Phase 3 sidebar PR: `scheme.text` at 6% alpha inside the
-  item, with tooltips on icon-only buttons, as
-  [design-system/sidebar.md](design-system/sidebar.md) specifies. The catalog screen is not wired
-  to these keys yet.
+- Keyboard shortcuts: `j` and `k` move the selection on Feed, Thread, and the catalog
+  and scroll that row into view. The catalog is the two-pane host that passes `split`, so
+  `openBeside` opens the focused row in the other pane when the window is at least 700 by 600 dp.
+  A move on a narrower window only moves the focus ring. Feed and Thread still leave `split`
+  false. `Esc` closes an open detail, then goes back. Command or Ctrl+R refreshes. Command or
+  Ctrl+L focuses the search field. The focus ring is the existing 1.5 dp violet stroke. On an
+  edge-to-edge row it sits inside the row and does not move it; a card that already has a gutter
+  draws it outside. It shows only after a key. A pointer or a touch clears it. Holding Command
+  on iPad lists the shortcuts, including the catalog's. Pointer hover ships in the Phase 3
+  sidebar PR: `scheme.text` at 6% alpha inside the item, with tooltips on icon-only buttons, as
+  [design-system/sidebar.md](design-system/sidebar.md) specifies.
+- Multi-window state is per window. A second window keeps its own selected destination,
+  favourite, and open item. Resizing across 700 dp, 840 dp, 1200 dp, or the 600 dp height line
+  keeps that state and changes only the chrome class. Under 700 by 600 the window shows the phone
+  layout. Crossing the 360 dp detail floor changes two panes into one, or one into two, and keeps
+  the open item. A width change does not close the detail. The selected tab still survives
+  process death under `orbin.presentation.rootTab` for the primary window only. A second window
+  does not write that key.
 - iOS sheet PR (#1126): window-size full-size sheets. The screen-flag step comes
   immediately after it.
 - **Goldens at every window class,** accepted in the design review of #1124:
@@ -518,8 +525,9 @@ The expanded-window chrome (the phone tab bar, the icon rail, and the labeled si
     out, and holding Cmd on iPad lists the shortcuts.
   - Hover: `scheme.text` at 6% alpha inside the element's bounds, with tooltips only on icon-only
     buttons.
-  - Multi-window: state is per window and survives a resize across 700 dp, and under 700 by 600
-    the window shows the phone layout.
+  - Multi-window: state is per window and survives a resize across 700 dp, 840 dp, 1200 dp, and
+    the 600 dp height line. Under 700 by 600 the window shows the phone layout. The open item
+    stays when the detail floor flips two panes into one.
 - **Exit:** verified on an iPad and a foldable; screenshots at every window class, as defined above.
 
 ### Flip and release each screen flag

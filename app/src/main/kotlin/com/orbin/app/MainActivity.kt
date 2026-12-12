@@ -19,6 +19,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -41,6 +43,9 @@ import com.orbin.data.notification.NotificationLaunchToken
 import com.orbin.domain.repository.DiagnosticsRepository
 import com.orbin.domain.repository.VersionGuardRepository
 import com.orbin.domain.repository.WhatsNewRepository
+import com.orbin.ui.chrome.LocalWindowDirectory
+import com.orbin.ui.chrome.LocalWindowId
+import com.orbin.ui.chrome.WindowDirectory
 import com.orbin.uinext.screens.SetupThemeOption
 import com.orbin.uinext.screens.UpdateThemeConfig
 import com.orbin.uinext.screens.WhatsNewOnUpdate
@@ -135,6 +140,10 @@ class MainActivity : FragmentActivity() {
     private var authenticationSession = 0
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    /** This activity is one window. A second activity keeps its own record. */
+    private val windowDirectory = WindowDirectory()
+    private val windowKey = "activity-${System.identityHashCode(this)}"
+
     /** The recovery UI shown when startup has been crash-looping. */
     @Composable
     private fun SafeMode() {
@@ -223,6 +232,27 @@ class MainActivity : FragmentActivity() {
         outState.putBoolean(KEY_UNLOCKED, unlocked)
         outState.putBoolean(KEY_RELOCK_ON_RESUME, relockOnResume)
         outState.putBoolean(KEY_PENDING_ROUTE_CONSUMED, pendingRouteConsumed)
+    }
+
+    /**
+     * Publishes this window's size. A resize keeps the tab, the favourite, and the open item.
+     * The catalog writes that open item into the same record.
+     */
+    @Composable
+    private fun TrackWindow(
+        directory: WindowDirectory,
+        id: String,
+    ) {
+        val configuration = LocalConfiguration.current
+        val width = configuration.screenWidthDp.dp
+        val height = configuration.screenHeightDp.dp
+        SideEffect {
+            if (directory.session(id) == null) {
+                directory.attach(id, width, height)
+            } else {
+                directory.resize(id, width, height)
+            }
+        }
     }
 
     @Composable
@@ -329,7 +359,12 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        CompositionLocalProvider(LocalAppServices provides resolveAppServices) {
+        CompositionLocalProvider(
+            LocalAppServices provides resolveAppServices,
+            LocalWindowDirectory provides windowDirectory,
+            LocalWindowId provides windowKey,
+        ) {
+            TrackWindow(windowDirectory, windowKey)
             AppContent(
                 settings = settings,
                 ready = ready,
@@ -409,6 +444,7 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
+        windowDirectory.detach(windowKey)
         cancelActiveAuthentication()
         super.onDestroy()
     }

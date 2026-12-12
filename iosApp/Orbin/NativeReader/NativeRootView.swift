@@ -2585,7 +2585,9 @@ private struct RedesignCatalogController: UIViewControllerRepresentable {
         ) ?? UIViewController()
     }
 
-    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {
+        // The scene delegate owns this window's size. Nothing here writes view state.
+    }
 }
 
 private struct OptionalDynamicTypeSize: ViewModifier {

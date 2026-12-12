@@ -95,6 +95,8 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
     private var applyCover: ((Bool) -> Void)?
     /// The Compose root while it is on screen; it holds the existing reader's host.
     private var composeRoot: IosRoot?
+    /// This scene's window. A second scene has its own id and its own record.
+    private var windowId = ""
 
     func scene(
         _ scene: UIScene,
@@ -102,6 +104,13 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         options connectionOptions: UIScene.ConnectionOptions
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
+        windowId = session.persistentIdentifier
+        let bounds = windowScene.coordinateSpace.bounds
+        IosWindowsKt.attachIosWindow(
+            id: windowId,
+            widthDp: Double(bounds.width),
+            heightDp: Double(bounds.height)
+        )
         if let item = connectionOptions.shortcutItem {
             _ = QuickActions.shared.perform(type: item.type)
         }
@@ -109,6 +118,24 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = makeRoot(in: windowScene)
         self.window = window
         window.makeKeyAndVisible()
+    }
+
+    func sceneDidDisconnect(_ scene: UIScene) {
+        IosWindowsKt.detachIosWindow(id: windowId)
+    }
+
+    func windowScene(
+        _ windowScene: UIWindowScene,
+        didUpdate previousCoordinateSpace: UICoordinateSpace,
+        interfaceOrientation previousInterfaceOrientation: UIInterfaceOrientation,
+        traitCollection previousTraitCollection: UITraitCollection
+    ) {
+        let bounds = windowScene.coordinateSpace.bounds
+        IosWindowsKt.resizeIosWindow(
+            id: windowId,
+            widthDp: Double(bounds.width),
+            heightDp: Double(bounds.height)
+        )
     }
 
     /// The shared first run replaces the reader only when the onboarding flag is on and this
@@ -167,7 +194,8 @@ private final class OrbinSceneDelegate: UIResponder, UIWindowSceneDelegate {
             onFirstFrame: { ShellSignpost.drawn(root: "compose") },
             onDrawTimedOut: { [weak self] in
                 self?.fallBackToExistingRoot()
-            }
+            },
+            windowId: windowId
         )
         existing.root = root
         composeRoot = root

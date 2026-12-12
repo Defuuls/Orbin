@@ -13,10 +13,16 @@ import com.orbin.presentation.boards.BoardsViewModel
 import com.orbin.presentation.catalog.CatalogIntent
 import com.orbin.presentation.catalog.CatalogNavigation
 import com.orbin.presentation.catalog.CatalogViewModel
+import com.orbin.presentation.nav.ShortcutSlot
 import com.orbin.presentation.state.ScreenState
 import com.orbin.ui.boards.BoardsContent
 import com.orbin.ui.catalog.CatalogContent
 import com.orbin.ui.catalog.CloseOpenThreadWhenReleased
+import com.orbin.ui.chrome.LocalWindowDirectory
+import com.orbin.ui.chrome.LocalWindowId
+import com.orbin.ui.chrome.WindowDirectory
+import com.orbin.ui.keyboard.LocalShortcutSlot
+import com.orbin.ui.keyboard.withShortcutCommands
 import com.orbin.ui.media.CoilMediaRenderer
 import com.orbin.ui.media.LocalCoilImageLoader
 import com.orbin.ui.media.LocalMediaRenderer
@@ -50,32 +56,41 @@ fun catalogController(
     onBack: () -> Unit,
     threadPane: @Composable (Long) -> Unit = {},
     onOpenShownFile: (Long, String, Boolean) -> Unit = { _, _, _ -> },
-): UIViewController =
-    ComposeUIViewController {
-        CloseOpenThreadWhenReleased(model.detailThread)
-        val state by model.state.collectAsState()
-        val request = (state as? ScreenState.Content)?.data?.request
-        HandleRequests(request, consume = { model.onIntent(CatalogIntent.ConsumeRequest) }) { current ->
-            when (current) {
-                is CatalogNavigation.OpenThread -> onOpenThread(current.threadId, current.title)
-                is CatalogNavigation.OpenShownFile ->
-                    onOpenShownFile(current.threadId, current.sourceUrl, current.type == MediaType.VIDEO)
-                is CatalogNavigation.Browse -> current.url?.let(onBrowse)
-                CatalogNavigation.Back -> onBack()
+    windows: WindowDirectory? = null,
+    windowId: String? = null,
+): UIViewController {
+    val slot = ShortcutSlot()
+    val compose =
+        ComposeUIViewController {
+            CloseOpenThreadWhenReleased(model.detailThread)
+            val state by model.state.collectAsState()
+            val request = (state as? ScreenState.Content)?.data?.request
+            HandleRequests(request, consume = { model.onIntent(CatalogIntent.ConsumeRequest) }) { current ->
+                when (current) {
+                    is CatalogNavigation.OpenThread -> onOpenThread(current.threadId, current.title)
+                    is CatalogNavigation.OpenShownFile ->
+                        onOpenShownFile(current.threadId, current.sourceUrl, current.type == MediaType.VIDEO)
+                    is CatalogNavigation.Browse -> current.url?.let(onBrowse)
+                    CatalogNavigation.Back -> onBack()
+                }
+            }
+            OrbinTheme {
+                CompositionLocalProvider(
+                    LocalShortcutSlot provides slot,
+                    LocalWindowDirectory provides windows,
+                    LocalWindowId provides windowId,
+                    LocalCoilImageLoader provides images,
+                    LocalMediaRenderer provides CoilMediaRenderer,
+                ) {
+                    CatalogContent(
+                        title,
+                        state,
+                        model::onIntent,
+                        threadPane = threadPane,
+                        onDetailSelection = { id -> if (id == null) model.detailThread.close() },
+                    )
+                }
             }
         }
-        OrbinTheme {
-            CompositionLocalProvider(
-                LocalCoilImageLoader provides images,
-                LocalMediaRenderer provides CoilMediaRenderer,
-            ) {
-                CatalogContent(
-                    title,
-                    state,
-                    model::onIntent,
-                    threadPane = threadPane,
-                    onDetailSelection = { id -> if (id == null) model.detailThread.close() },
-                )
-            }
-        }
-    }
+    return compose.withShortcutCommands(slot)
+}
