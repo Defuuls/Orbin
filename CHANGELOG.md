@@ -6,6 +6,17 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [244-Aventurine] - 2026-12-12
+
+### Changed
+- Thread: iOS goes back to the previous thread screen until the clean-room iOS inline player lands, instead of showing the redesigned thread with a still frame in place of inline video. Android keeps the redesigned Thread screen with inline video.
+- Catalog: on iPad, while iOS keeps the previous thread screen, a thread opens full screen from a wide catalog instead of beside it. Before, the side pane showed the redesigned thread.
+
+### Fixed
+- Media viewer: on iOS, a video opened from a thread no longer fails with "This did not load." It shows the file's thumbnail, or a plain page when there is none, with Play. On both apps, a video whose thumbnail fails to load still offers Play.
+- Pictures: Feed, Immersive, Thread, Search and Library showed empty placeholders instead of pictures on Android and iOS. They now load through the app's own connection (encrypted DNS) on both.
+
+
 ## [243-Autunite] - 2026-12-12
 
 ### Added
@@ -3684,7 +3695,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v243-Autunite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v244-Aventurine...HEAD
+[244-Aventurine]: https://github.com/Defuuls/Orbin/compare/v243-Autunite...v244-Aventurine
 [243-Autunite]: https://github.com/Defuuls/Orbin/compare/v242-Aurichalcite...v243-Autunite
 [242-Aurichalcite]: https://github.com/Defuuls/Orbin/compare/v241-Augite...v242-Aurichalcite
 [241-Augite]: https://github.com/Defuuls/Orbin/compare/v240-Atacamite...v241-Augite
