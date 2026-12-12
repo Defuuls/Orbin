@@ -6,6 +6,9 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+- Thread: iOS goes back to the previous thread screen until the clean-room iOS inline player lands, instead of showing the redesigned thread with a still frame in place of inline video. Android keeps the redesigned Thread screen with inline video.
+
 ## [243-Autunite] - 2026-12-12
 
 ### Added
