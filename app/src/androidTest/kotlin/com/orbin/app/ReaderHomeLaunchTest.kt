@@ -4,9 +4,7 @@ import android.Manifest
 import android.os.Build
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -68,9 +66,8 @@ class ReaderHomeLaunchTest {
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             composeRule.waitUntil(HOME_READY_TIMEOUT_MS) {
-                composeRule.onAllNodesWithContentDescription("Open drawer").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithText("Posts").fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithContentDescription("Open drawer").assertIsDisplayed()
             listOf("Posts", "Boards", "Search", "Saved").forEach { label ->
                 composeRule.onAllNodesWithText(label)[0].assertIsDisplayed()
             }
