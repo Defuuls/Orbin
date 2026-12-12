@@ -183,12 +183,17 @@ class TouchBoundsTest {
 
     @Test
     fun aScreenThatProvidesNoRendererStillLoadsRealImages() {
-        var fetches by mutableIntStateOf(0)
+        val fetches = AtomicInteger(0)
+        val loader =
+            ImageLoader
+                .Builder(RuntimeEnvironment.getApplication())
+                .components { add(CountingFetchers { fetches.incrementAndGet() }) }
+                .build()
         composeRule.setContent {
-            CompositionLocalProvider(LocalCoilImageLoader provides networkLoader { fetches += 1 }) {
+            CompositionLocalProvider(LocalCoilImageLoader provides loader) {
                 OrbinTheme {
                     PostRow(
-                        post = sample(WIDE.copy(model = NETWORK_MODEL)),
+                        post = sample(WIDE.copy(model = BytesKey(NETWORK_MODEL))),
                         mediaRevealed = true,
                         onClick = {},
                         onRevealMedia = {},
@@ -197,7 +202,7 @@ class TouchBoundsTest {
                 }
             }
         }
-        composeRule.waitUntil(5_000) { fetches > 0 }
+        composeRule.waitUntil(5_000) { fetches.get() > 0 }
     }
 
     @Test

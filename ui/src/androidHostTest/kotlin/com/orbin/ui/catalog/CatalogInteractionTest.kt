@@ -109,6 +109,7 @@ class CatalogInteractionTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rUS-w1280dp-h900dp-mdpi")
     fun aWideWindowWithoutThreadsBesideSendsOpenThreadAndShowsNoPanes() {
         var intent: CatalogIntent? = null
         var paneShown = false
@@ -134,6 +135,7 @@ class CatalogInteractionTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rUS-w1280dp-h900dp-mdpi")
     fun theSameWideWindowWithThreadsBesideOpensThePaneInstead() {
         var intent: CatalogIntent? = null
         var paneShown = false
