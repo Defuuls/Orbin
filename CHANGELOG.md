@@ -6,6 +6,26 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+## [243-Autunite] - 2026-12-12
+
+### Added
+- Redesign: all 10 Compose Multiplatform screens are now enabled on Android, iPhone, and iPad — Feed (Card, Compact, Grid, and Immersive card scroll), Boards, Catalog, Thread (nested replies, muted rail, Files grid, page save, quote previews, backlinks, OP/new filters, live refresh, 4plebs deleted-thread archive), Media Viewer, Search, Library (Watched, Saved, History, Downloads), Settings (declarative catalog with Your sites), and First Run.
+- iPad and foldables: adaptive icon rail (700-839 dp) and labeled sidebar (840+ dp), full-window sheets, per-window multi-window state across resizes, two-pane catalog/thread layouts, pointer hover, and hardware keyboard shortcuts (j/k, openBeside, Esc, Command/Ctrl+R, Command/Ctrl+L).
+- Sites: Settings > Your sites adds custom image boards by HTTPS address with engine detection (vichan/LynxChan), live multi-site fan-out loading, and safe removal that keeps bookmarks and history.
+- Playback: added clean-room shared playback core (:playback, PR1) on virtual time; redesigned Media Viewer, Immersive, and iOS Thread use still-frame + play-badge video handoff until Clean-Room PR6.
+
+### Changed
+- Appearance: Orbin now uses the Violet theme throughout. Any accent, custom color, or dynamic color you previously chose stays saved on your device so returning to an older version restores it. Exported and shared theme files no longer include accent lines; older builds reject those shorter files rather than misreading them.
+- Saved files: 'Keep new saved files in Orbin' is on by default on Android and iOS behind private storage and ask-before-Photos.
+- iOS: Compose root is now the single interface with first-frame fallback protection, tab persistence, and one-time migration of legacy orbin.native.* defaults and hidden_threads.txt into the shared store.
+- Architecture: replaced generated DI in SharedGraph with manual wiring and decoupled SearchRoute, AndroidSettingsServices, app-ios, and OrbinAsyncImage from legacy feature/reader modules.
+
+### Fixed
+- Android: wrapped redesigned Home Feed in PrimaryBottomBar on compact windows so bottom navigation remains available.
+- Media viewer & immersive chrome: fixed caption/page-count clearance at 600 dp, synced spoiler reveals between Thread and Viewer, and improved iOS share sheet popover anchoring.
+- Links & privacy: removed the in-app browser in favor of the system browser (honoring Strict DNS), cleared legacy cookies on upgrade, and kept the permanent child-abuse filter active on every path.
+
+
 ### Added
 - Thread: the redesigned thread screen, still off, can save a thread page, auto-collapse reply branches per board, collapse every branch except the one you are reading, preview quotes and show backlinks, filter to the original poster or to new replies, move with the volume keys on Android, and place the jump button at the bottom start or end. A deleted thread offers 4plebs only after that setting is turned on. File filters stay above the thumbnails. iOS pauses live refresh when the app leaves the foreground. Opening a filtered file, returning to a viewer page, opening on a post, and the thread tab strip are wired for the flip.
 - Thread: the redesigned thread screen can show a Files grid, play one https video inline on Android with the existing player, and refresh on the saved live-refresh interval. The screen stays off, so the current thread is unchanged.
@@ -3664,7 +3684,8 @@ included, so this is equally safe as a fresh install.
 - **Gallery:** media can be swiped between items again — a zoomable image no longer
   consumes single-finger swipes unless it is zoomed in, so the pager scrolls as intended.
 
-[Unreleased]: https://github.com/Defuuls/Orbin/compare/v242-Aurichalcite...HEAD
+[Unreleased]: https://github.com/Defuuls/Orbin/compare/v243-Autunite...HEAD
+[243-Autunite]: https://github.com/Defuuls/Orbin/compare/v242-Aurichalcite...v243-Autunite
 [242-Aurichalcite]: https://github.com/Defuuls/Orbin/compare/v241-Augite...v242-Aurichalcite
 [241-Augite]: https://github.com/Defuuls/Orbin/compare/v240-Atacamite...v241-Augite
 [240-Atacamite]: https://github.com/Defuuls/Orbin/compare/v239-Astrophyllite...v240-Atacamite
