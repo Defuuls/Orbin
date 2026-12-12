@@ -1,28 +1,33 @@
-# Orbin 242 - Aurichalcite
+# Orbin 243 - Autunite
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 242
-codename = "Aurichalcite"
-version_code = 260
+number = 243
+codename = "Autunite"
+version_code = 261
 
-highlight = "Native iOS/iPadOS video and WebM playback via Ktor + AVPlayer, cross-platform performance optimizations, dead code cleanup, and security/media hardening."
+highlight = "Unified Violet Compose Multiplatform UI across all 10 screens on Android, iPhone, and iPad — including Home Feed, Boards, Catalog, Thread, Media Viewer, Immersive scroll, Search, Library, Settings, and First Run."
 
 summary = [
-  "bump Orbin to 242-Aurichalcite / versionCode 260",
-  "harden iOS/Android security, crypto, storage, and native media playback (#1068, #1069, #1070, #1071, #1072)",
+  "bump Orbin to 243-Autunite / versionCode 261",
+  "ship all 10 redesigned Compose Multiplatform screens on Android and iOS (Violet theme, Phase 3 iPad/foldable sidebar and keyboard shortcuts)",
+  "include Phase 4 prep (SharedGraph manual DI, iOS persistence migration, feature/ui-next decoupling) and clean-room :playback core PR1",
 ]
 
 [changelog]
-Changed = [
-  "iOS/iPadOS: routed all WebM and remote video playback through AppGraph.client (with Referer, User-Agent, cookies, and encrypted DNS) into OrbinMediaConverter and native AVPlayer instead of WKWebView or raw AVPlayer network requests.",
-  "Cleanup: removed 83 files and over 6,800 lines of dead code, unused Android XML resources, and stale Gradle dependencies across Android, iOS, core, and ui-next (#1070).",
-  "Performance: enabled SQLite WAL mode and incremental vacuum for the media cache, bounded image prefetching, added Compose pager keys/contentTypes, and moved SwiftUI/KMP startup, mapping, and image decoding work off the main thread (#1071).",
+Added = [
+  "Redesign: all 10 Compose Multiplatform screens are now enabled on Android, iPhone, and iPad — Feed (Card, Compact, Grid, and Immersive card scroll), Boards, Catalog, Thread (nested replies, muted rail, Files grid, page save, quote previews, backlinks, OP/new filters, live refresh, 4plebs deleted-thread archive), Media Viewer, Search, Library (Watched, Saved, History, Downloads), Settings (declarative catalog with Your sites), and First Run.",
+  "iPad and foldables: adaptive icon rail (700-839 dp) and labeled sidebar (840+ dp), full-window sheets, per-window multi-window state across resizes, two-pane catalog/thread layouts, pointer hover, and hardware keyboard shortcuts (j/k, openBeside, Esc, Command/Ctrl+R, Command/Ctrl+L).",
+  "Sites: Settings > Your sites adds custom image boards by HTTPS address with engine detection (vichan/LynxChan), live multi-site fan-out loading, and safe removal that keeps bookmarks and history.",
+  "Playback: added clean-room shared playback core (:playback, PR1) on virtual time; redesigned Media Viewer, Immersive, and iOS Thread use still-frame + play-badge video handoff until Clean-Room PR6.",
 ]
-Security = [
-  "iOS: made AppLockGate fail closed on Invalidated/Failed, synchronized the background privacy overlay to eliminate the app-switcher snapshot race, excluded media exports from iCloud backups with pre-configured file protection, enforced LinkPolicy sanitization and Ktor redirect policy validation, and gated media prefetching behind spoiler covers (#1072).",
-  "Android: replaced CipherInputStream/CipherOutputStream with explicit AES-GCM tag verification and header AAD binding, added mid-stream byte caps in DownloadFetcher and VideoServer, enabled FLAG_SECURE from the first frame, sanitized backup/update snackbar errors, extended diagnostics redaction, and validated provider mapper IDs and filenames (#1072).",
+Changed = [
+  "Appearance: Orbin now uses the Violet theme throughout. Any accent, custom color, or dynamic color you previously chose stays saved on your device so returning to an older version restores it. Exported and shared theme files no longer include accent lines; older builds reject those shorter files rather than misreading them.",
+  "Saved files: 'Keep new saved files in Orbin' is on by default on Android and iOS behind private storage and ask-before-Photos.",
+  "iOS: Compose root is now the single interface with first-frame fallback protection, tab persistence, and one-time migration of legacy orbin.native.* defaults and hidden_threads.txt into the shared store.",
+  "Architecture: replaced generated DI in SharedGraph with manual wiring and decoupled SearchRoute, AndroidSettingsServices, app-ios, and OrbinAsyncImage from legacy feature/reader modules.",
 ]
 Fixed = [
-  "iOS: fixed media viewer transport controls, WebM pause/seek, Slider scrubbing, gesture latching, inline text spoilers, collapsed branch labels, Home-Screen Quick Actions, and library refresh callbacks (#1068, #1069).",
-  "Android: synced VideoPlayer controls with GalleryScreen chrome, populated durationMs when autoPlay is disabled, propagated upstream HTTP 429 through VideoServer, scoped SavedMediaLibrary dialog fullscreen flags, preserved extensions on long filenames, persisted violent-media cover state, and disambiguated AllMediaItem grid keys (#1072).",
+  "Android: wrapped redesigned Home Feed in PrimaryBottomBar on compact windows so bottom navigation remains available.",
+  "Media viewer & immersive chrome: fixed caption/page-count clearance at 600 dp, synced spoiler reveals between Thread and Viewer, and improved iOS share sheet popover anchoring.",
+  "Links & privacy: removed the in-app browser in favor of the system browser (honoring Strict DNS), cleared legacy cookies on upgrade, and kept the permanent child-abuse filter active on every path.",
 ]
