@@ -12,7 +12,7 @@ The architecture's executable enforcement lives in [engineering quality gates](q
 | Layer | Modules | Responsibility | Android? |
 | --- | --- | --- | --- |
 | Presentation | `app`, `app-ios`, `feature:*`, `ui-next`, `core:ui`, `core:designsystem` | Compose UI, navigation, ViewModels, immutable UI state | `app`, `feature:*` yes; `ui-next`, `core:ui` and `core:designsystem` shared with iOS†; `app-ios` iOS |
-| Composition | `core:graph` | Shared `kotlin-inject` dependency graph (`SharedGraph`) consumed by `:app` and `:app-ios` | shared (Android + iOS) |
+| Composition | `core:graph` | Shared dependency graph (`SharedGraph`) consumed by `:app` and `:app-ios` | shared (Android + iOS) |
 | Domain | `domain` | Use cases, repository **contracts** | no* |
 | Data | `core:data`, `data`, `storage`, `core:network`, `network`, `media`, `provider:*` | Repository implementations, Room/DataStore, HTTP, engines | `data`, `network`, `media` yes; `core:data`, `storage`, `core:network` and `provider:*` shared with iOS‡ |
 | Model | `core:model` | Pure domain entities shared by all layers | no |
@@ -21,8 +21,8 @@ The architecture's executable enforcement lives in [engineering quality gates](q
 \* `domain`, `provider:*`, `core:network`, `core:common` and `core:model` are Kotlin Multiplatform
 (`orbin.kmp.library`: a JVM target for Android plus iOS targets), shared with the iOS app. The
 build fails if an Android dependency leaks into them, and the iOS targets reject JVM-only APIs.
-Shared repositories, stores, and providers are wired once in `:core:graph` (`SharedGraph` via
-`kotlin-inject`) and bridged into Hilt on Android via `SharedGraphModule` in `:app`. The Android
+Shared repositories, stores, and providers are wired once in `:core:graph` (`SharedGraph`)
+and bridged into Hilt on Android via `SharedGraphModule` in `:app`. The Android
 side of `core:common` — dispatcher qualifiers and their Hilt module, external links, the app-lock
 signal — lives in `core:common-android`, which re-exports `core:common`. `domain` exposes
 `PagingData` through the multiplatform `paging-common`.

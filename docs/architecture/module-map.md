@@ -21,7 +21,7 @@ large repository locally understandable without tracing the whole dependency gra
 | `domain` | repository contracts and use cases | business rules need changing without Android/network details |
 | `data` | Android-specific repository/database wiring and worker orchestration | Android database encryption, WorkManager or Hilt bindings change |
 | `core:data` | shared repository implementations, settings stores, thread archiver and update/whats-new stores (KMP, shared with iOS) | caching, persistence or provider-to-domain flow changes |
-| `core:graph` | shared `kotlin-inject` dependency graph (`SharedGraph`, `orbinProviders`) consumed only by `:app` and `:app-ios` | cross-platform dependency wiring or registered provider list changes |
+| `core:graph` | shared dependency graph (`SharedGraph`, `orbinProviders`) consumed only by `:app` and `:app-ios` | cross-platform dependency wiring or registered provider list changes |
 | `core:network` | shared HTTP request policy, HTTPS-only enforcement and POWBlock solver (KMP, Ktor) | shared request headers, cache policy or POWBlock handling changes |
 | `storage` | the Room schema, DAOs and database-only repositories, and board preferences (DataStore), shared with iOS | a table, query, migration, bookmark/history rule or followed-board rule changes |
 | `network` | shared OkHttp client, the Ktor client on top of it, connectivity | HTTP policy, DoH, caching or connectivity changes |

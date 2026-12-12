@@ -249,7 +249,7 @@ def main() -> int:
         if dep.startswith(":feature:") or dep in android_only:
             fail(errors, f":app-ios depends on Android-only module {dep}")
 
-    # :core:graph is the composition shared by both apps (kotlin-inject). It builds for iOS, so it
+    # :core:graph is the composition shared by both apps. It builds for iOS, so it
     # may use only shared modules; and only the two composition roots may depend on it, or wiring
     # would leak inward into domain, data or features.
     for dep in sorted(deps.get(":core:graph", set())):

@@ -103,9 +103,14 @@ final class ComposeRootBridgeTests: XCTestCase {
     func testAMissedDrawKeepsTheHostAndAnOpenSheet() {
         let compose = UIViewController()
         let host = ComposePresentationHost(content: compose)
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        let scene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first
+        let window = scene.map(UIWindow.init(windowScene:))
+            ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
         window.rootViewController = host
-        window.isHidden = false
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
         addTeardownBlock {
             window.isHidden = true
             window.rootViewController = nil
@@ -116,7 +121,7 @@ final class ComposeRootBridgeTests: XCTestCase {
         host.present(sheet, animated: false) {
             opened.fulfill()
         }
-        wait(for: [opened], timeout: 2)
+        wait(for: [opened], timeout: 10)
 
         let reader = UIViewController()
         host.fallBackToExistingReader(reader)

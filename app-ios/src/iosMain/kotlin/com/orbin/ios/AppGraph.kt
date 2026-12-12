@@ -82,7 +82,7 @@ internal object AppGraph {
     private val database = openDatabase()
 
     /**
-     * The sites, stores and repositories, built by the same kotlin-inject graph Android uses. One
+     * The sites, stores and repositories, built by the same shared graph Android uses. One
      * DataStore file holds both settings and board preferences, as on Android.
      */
     private val preferences = openMigratedPreferences()

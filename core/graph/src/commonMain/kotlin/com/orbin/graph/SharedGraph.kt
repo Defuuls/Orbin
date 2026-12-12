@@ -69,16 +69,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import me.tatarka.inject.annotations.Component
-import me.tatarka.inject.annotations.KmpComponentCreate
-import me.tatarka.inject.annotations.Provides
-import me.tatarka.inject.annotations.Scope
 import okio.Path.Companion.toPath
-
-/** One instance per [SharedGraph], which each platform makes once per process. */
-@Scope
-@Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY_GETTER)
-annotation class AppScope
 
 /** The lenient parser the providers expect. Android and iOS both read through this one. */
 val OrbinJson: Json =
@@ -90,168 +81,111 @@ val OrbinJson: Json =
     }
 
 /**
- * What Android and iOS build the app from, wired once at compile time.
+ * What Android and iOS build the app from, wired once in this class.
  *
  * The constructor takes what only a platform can make: the [HttpClient] (OkHttp engine on Android,
  * Darwin on iOS), the opened [OrbinDatabase] (encrypted on Android), the settings [DataStore] and
  * the dispatcher provider work runs on. Everything else is built here, the same way on both: the
- * sites, the settings stores and the database-backed repositories. A missing or duplicate binding
- * fails the build rather than the first launch.
+ * sites, the settings stores and the database-backed repositories.
  *
- * Create it with [createSharedGraph].
+ * A stored binding is created the first time it is read and then reused for this instance.
+ * [addSite] is the exception: each read builds a new [AddSiteUseCase]. [settings] and
+ * [boardPreferencesRepository] are one [SettingsRepositoryImpl].
+ *
+ * Create it with [createSharedGraph]. Tests subclass this and override the bindings they need;
+ * the class stays abstract so the constructor is not a second entry point.
  */
-@AppScope
-@Component
-@Suppress("TooManyFunctions") // One provider function per shared binding, as in Android's SharedGraphModule.
+@Suppress("UnnecessaryAbstractClass")
 abstract class SharedGraph(
-    @get:Provides protected val client: HttpClient,
-    @get:Provides protected val database: OrbinDatabase,
-    @get:Provides protected val preferences: DataStore<Preferences>,
-    @get:Provides protected val dispatcher: CoroutineDispatcher,
-    @get:Provides protected val offlineDirectory: String? = null,
+    private val client: HttpClient,
+    private val database: OrbinDatabase,
+    private val preferences: DataStore<Preferences>,
+    private val dispatcher: CoroutineDispatcher,
+    private val offlineDirectory: String? = null,
 ) {
     private val repositoryLifetime = RepositoryLifetime(dispatcher)
+    private val scope: CoroutineScope
+        get() = repositoryLifetime.scope
 
     /** Stop and await this graph's repository jobs before its caller closes the database. */
     suspend fun shutdown() = repositoryLifetime.shutdown()
 
-    @Provides
-    protected fun repositoryScope(): CoroutineScope = repositoryLifetime.scope
+    open val json: Json
+        get() = OrbinJson
 
-    abstract val json: Json
-    abstract val settingsStore: SettingsStore
-    abstract val boardPreferences: BoardPreferencesStore
-    abstract val bookmarks: BookmarkRepository
-    abstract val history: HistoryRepository
-    abstract val providers: Set<ImageBoardProvider>
-    abstract val providerDiagnostics: ProviderDiagnostics
+    open val settingsStore: SettingsStore by lazy { SettingsStore(preferences) }
 
-    abstract val boards: BoardRepository
-    abstract val catalog: CatalogRepository
-    abstract val threads: ThreadRepository
-    abstract val threadMemory: ThreadMemoryRepository
-    abstract val mediaLibrary: MediaLibraryRepository
-    abstract val savedThreads: SavedThreadRepository
-    abstract val search: SearchRepository
-    abstract val clips: ClipRepository
-    abstract val settings: SettingsRepository
-    abstract val boardPreferencesRepository: BoardPreferencesRepository
-    abstract val providerRegistry: ProviderRegistry
-    abstract val userSites: UserSiteRepository
-    abstract val addSite: AddSiteUseCase
-    abstract val updates: UpdateRepository
-    abstract val whatsNew: WhatsNewStore
-    abstract val threadArchive: ThreadArchiver
+    open val boardPreferences: BoardPreferencesStore by lazy { BoardPreferencesStore(preferences) }
 
-    @Provides
-    protected fun json(): Json = OrbinJson
+    open val bookmarks: BookmarkRepository by lazy { BookmarkRepositoryImpl(database.bookmarkDao()) }
 
-    // Settings and board preferences share one DataStore file, as they always have.
-    @AppScope
-    @Provides
-    protected fun settingsStore(preferences: DataStore<Preferences>): SettingsStore = SettingsStore(preferences)
-
-    @AppScope
-    @Provides
-    protected fun boardPreferences(preferences: DataStore<Preferences>): BoardPreferencesStore =
-        BoardPreferencesStore(preferences)
-
-    @AppScope
-    @Provides
-    protected fun bookmarks(database: OrbinDatabase): BookmarkRepository =
-        BookmarkRepositoryImpl(database.bookmarkDao())
-
-    @AppScope
-    @Provides
-    protected fun history(
-        database: OrbinDatabase,
-        settings: SettingsRepository,
-        scope: CoroutineScope,
-    ): HistoryRepository =
+    open val history: HistoryRepository by lazy {
         SessionHistoryRepository(HistoryRepositoryImpl(database.historyDao()), settings.settings, scope)
+    }
 
-    @AppScope
-    @Provides
-    protected fun providerDiagnostics(): ProviderDiagnostics = InMemoryProviderDiagnostics()
+    open val providers: Set<ImageBoardProvider> by lazy { orbinProviders(client, json, dispatcher).toSet() }
 
-    @AppScope
-    @Provides
-    protected fun settingsRepositoryImpl(
-        settingsStore: SettingsStore,
-        boardPreferences: BoardPreferencesStore,
-    ): SettingsRepositoryImpl = SettingsRepositoryImpl(settingsStore, boardPreferences)
+    open val providerDiagnostics: ProviderDiagnostics by lazy { InMemoryProviderDiagnostics() }
 
-    @Provides
-    protected fun settingsRepository(impl: SettingsRepositoryImpl): SettingsRepository = impl
+    open val boards: BoardRepository by lazy {
+        BoardRepositoryImpl(providerRegistry, database.boardDao(), dispatcher)
+    }
 
-    @Provides
-    protected fun boardPreferencesRepository(impl: SettingsRepositoryImpl): BoardPreferencesRepository = impl
+    open val catalog: CatalogRepository by lazy { CatalogRepositoryImpl(providerRegistry) }
 
-    @AppScope
-    @Provides
-    protected fun userSiteRepository(preferences: DataStore<Preferences>): UserSiteRepository =
-        UserSitesStore(preferences)
+    open val threads: ThreadRepository by lazy {
+        ThreadRepositoryImpl(providerRegistry, BuildReplyGraphUseCase(), dispatcher, savedThreads)
+    }
 
-    @AppScope
-    @Provides
-    protected fun providerRegistry(
-        providers: Set<ImageBoardProvider>,
-        diagnostics: ProviderDiagnostics,
-        userSites: UserSiteRepository,
-        scope: CoroutineScope,
-        client: HttpClient,
-        json: Json,
-        dispatcher: CoroutineDispatcher,
-    ): ProviderRegistry =
-        ProviderRegistryImpl(providers, diagnostics, userSites.sites, scope) { site ->
+    open val threadMemory: ThreadMemoryRepository by lazy {
+        SessionThreadMemoryRepository(RoomThreadMemoryRepository(database.threadMemoryDao()), settings.settings)
+    }
+
+    open val mediaLibrary: MediaLibraryRepository by lazy { RoomMediaLibraryRepository(database.mediaLibraryDao()) }
+
+    open val savedThreads: SavedThreadRepository by lazy { savedThreadRepository() }
+
+    open val search: SearchRepository by lazy {
+        SearchRepositoryImpl(providerRegistry, database.recentSearchDao(), database.savedSearchDao(), dispatcher)
+    }
+
+    open val clips: ClipRepository by lazy { RoomClipRepository(database.clipDao(), dispatcher) }
+
+    private val settingsRepositoryImpl: SettingsRepositoryImpl by lazy {
+        SettingsRepositoryImpl(settingsStore, boardPreferences)
+    }
+
+    open val settings: SettingsRepository
+        get() = settingsRepositoryImpl
+
+    open val boardPreferencesRepository: BoardPreferencesRepository
+        get() = settingsRepositoryImpl
+
+    open val providerRegistry: ProviderRegistry by lazy {
+        ProviderRegistryImpl(providers, providerDiagnostics, userSites.sites, scope) { site ->
             userSiteProvider(site, client, json, dispatcher)
         }
+    }
+
+    open val userSites: UserSiteRepository by lazy { UserSitesStore(preferences) }
 
     /** Detection asks with its own redirect rules (see [HttpSiteDetector]), on the shared client. */
-    @AppScope
-    @Provides
-    protected fun siteDetector(client: HttpClient): SiteDetector =
+    private val siteDetector: SiteDetector by lazy {
         HttpSiteDetector(HttpSiteDetector.withoutRedirects(client), userSiteSignatures)
+    }
 
-    @Provides
-    protected fun addSiteUseCase(
-        registry: ProviderRegistry,
-        userSites: UserSiteRepository,
-        detector: SiteDetector,
-    ): AddSiteUseCase = AddSiteUseCase(registry, userSites, detector)
+    open val addSite: AddSiteUseCase
+        get() = AddSiteUseCase(providerRegistry, userSites, siteDetector)
 
-    @AppScope
-    @Provides
-    protected fun boardRepository(
-        registry: ProviderRegistry,
-        database: OrbinDatabase,
-        dispatcher: CoroutineDispatcher,
-    ): BoardRepository = BoardRepositoryImpl(registry, database.boardDao(), dispatcher)
+    open val updates: UpdateRepository by lazy { UpdateRepositoryImpl(client, dispatcher) }
 
-    @AppScope
-    @Provides
-    protected fun catalogRepository(registry: ProviderRegistry): CatalogRepository = CatalogRepositoryImpl(registry)
+    open val whatsNew: WhatsNewStore by lazy { WhatsNewStore(preferences) }
 
-    @AppScope
-    @Provides
-    protected fun threadRepository(
-        registry: ProviderRegistry,
-        dispatcher: CoroutineDispatcher,
-        savedThreads: SavedThreadRepository,
-    ): ThreadRepository = ThreadRepositoryImpl(registry, BuildReplyGraphUseCase(), dispatcher, savedThreads)
+    // Whole threads saved as a page with their files, for keeps.
+    open val threadArchive: ThreadArchiver by lazy { ThreadArchiver(client, dispatcher) }
 
-    @AppScope
-    @Provides
     @Suppress("TooGenericExceptionCaught") // Optional cache pruning tolerates platform database failures.
-    protected fun savedThreadRepository(
-        database: OrbinDatabase,
-        dispatcher: CoroutineDispatcher,
-        offlineDirectory: String?,
-        bookmarks: BookmarkRepository,
-        history: HistoryRepository,
-        settings: SettingsRepository,
-        scope: CoroutineScope,
-    ): SavedThreadRepository {
+    private fun savedThreadRepository(): SavedThreadRepository {
         val repository =
             SavedThreadRepositoryImpl(
                 database.savedThreadDao(),
@@ -286,62 +220,6 @@ abstract class SharedGraph(
         }
         return repository
     }
-
-    @AppScope
-    @Provides
-    protected fun threadMemory(
-        database: OrbinDatabase,
-        settings: SettingsRepository,
-    ): ThreadMemoryRepository =
-        SessionThreadMemoryRepository(RoomThreadMemoryRepository(database.threadMemoryDao()), settings.settings)
-
-    @AppScope
-    @Provides
-    protected fun mediaLibrary(database: OrbinDatabase): MediaLibraryRepository =
-        RoomMediaLibraryRepository(database.mediaLibraryDao())
-
-    @AppScope
-    @Provides
-    protected fun searchRepository(
-        registry: ProviderRegistry,
-        database: OrbinDatabase,
-        dispatcher: CoroutineDispatcher,
-    ): SearchRepository =
-        SearchRepositoryImpl(registry, database.recentSearchDao(), database.savedSearchDao(), dispatcher)
-
-    @AppScope
-    @Provides
-    protected fun clipRepository(
-        database: OrbinDatabase,
-        dispatcher: CoroutineDispatcher,
-    ): ClipRepository = RoomClipRepository(database.clipDao(), dispatcher)
-
-    @AppScope
-    @Provides
-    protected fun updateRepository(
-        client: HttpClient,
-        dispatcher: CoroutineDispatcher,
-    ): UpdateRepository = UpdateRepositoryImpl(client, dispatcher)
-
-    // Whole threads saved as a page with their files, for keeps.
-    @AppScope
-    @Provides
-    protected fun threadArchive(
-        client: HttpClient,
-        dispatcher: CoroutineDispatcher,
-    ): ThreadArchiver = ThreadArchiver(client, dispatcher)
-
-    @AppScope
-    @Provides
-    protected fun whatsNew(preferences: DataStore<Preferences>): WhatsNewStore = WhatsNewStore(preferences)
-
-    @AppScope
-    @Provides
-    protected fun providers(
-        client: HttpClient,
-        json: Json,
-        dispatcher: CoroutineDispatcher,
-    ): Set<ImageBoardProvider> = orbinProviders(client, json, dispatcher).toSet()
 }
 
 /**
@@ -399,12 +277,19 @@ fun userSiteProvider(
         EngineKind.GENERIC, EngineKind.TINYIB, EngineKind.FOURCHAN, EngineKind.WAKABA -> null
     }
 
-/** Makes the graph; kotlin-inject generates the `actual` for each target. */
-@KmpComponentCreate
-expect fun createSharedGraph(
+/** Makes the graph. Android and iOS each call this once per process. */
+fun createSharedGraph(
     client: HttpClient,
     database: OrbinDatabase,
     preferences: DataStore<Preferences>,
     dispatcher: CoroutineDispatcher,
     offlineDirectory: String? = null,
-): SharedGraph
+): SharedGraph = SharedGraphInstance(client, database, preferences, dispatcher, offlineDirectory)
+
+private class SharedGraphInstance(
+    client: HttpClient,
+    database: OrbinDatabase,
+    preferences: DataStore<Preferences>,
+    dispatcher: CoroutineDispatcher,
+    offlineDirectory: String?,
+) : SharedGraph(client, database, preferences, dispatcher, offlineDirectory)
