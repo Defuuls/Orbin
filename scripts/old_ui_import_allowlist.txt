@@ -87,6 +87,5 @@ feature/thread/src/main/kotlin/com/orbin/feature/thread/ThreadReadingHost.kt
 feature/thread/src/test/kotlin/com/orbin/feature/thread/BlockedThreadHostTest.kt
 feature/thread/src/test/kotlin/com/orbin/feature/thread/ReplySwipeTest.kt
 media/build.gradle.kts
-media/src/main/kotlin/com/orbin/media/image/OrbinAsyncImage.kt
 media/src/main/kotlin/com/orbin/media/video/VideoControls.kt
 media/src/main/kotlin/com/orbin/media/video/VideoPlayer.kt
