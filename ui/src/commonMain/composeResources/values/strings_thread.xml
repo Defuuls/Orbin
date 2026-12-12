@@ -27,4 +27,14 @@
     <string name="thread_files_gifs">GIFs</string>
     <string name="thread_files_empty">No files</string>
     <string name="thread_fullscreen">Full screen</string>
+    <string name="thread_filter_all">All replies</string>
+    <string name="thread_filter_op">OP only</string>
+    <string name="thread_filter_new">New only</string>
+    <string name="thread_save_page">Save page</string>
+    <string name="thread_auto_collapse">Auto-collapse this board</string>
+    <string name="thread_auto_collapse_on">Auto-collapse is on</string>
+    <string name="thread_focus_branch">Collapse other replies</string>
+    <string name="thread_preview_open">Open in thread</string>
+    <string name="thread_preview_close">Close preview</string>
+    <string name="thread_backlink">Replies: post %1$d</string>
 </resources>

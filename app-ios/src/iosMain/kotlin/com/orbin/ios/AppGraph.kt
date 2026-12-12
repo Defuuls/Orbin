@@ -3,6 +3,7 @@
 package com.orbin.ios
 
 import com.orbin.data.settings.FixedNetworkConfigProvider
+import com.orbin.data.settings.IosNativePersistenceMigration
 import com.orbin.data.settings.LegacySyncCleanup
 import com.orbin.data.settings.LegacyThemeMigration
 import com.orbin.graph.createSharedGraph
@@ -12,6 +13,7 @@ import io.ktor.client.engine.darwin.Darwin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSBundle
 import platform.Foundation.NSDate
@@ -83,7 +85,7 @@ internal object AppGraph {
      * The sites, stores and repositories, built by the same shared graph Android uses. One
      * DataStore file holds both settings and board preferences, as on Android.
      */
-    private val preferences = openPreferences()
+    private val preferences = openMigratedPreferences()
     private val shared =
         createSharedGraph(
             client,
@@ -204,4 +206,25 @@ internal object AppGraph {
     val appBuild: String = infoString("CFBundleVersion").orEmpty()
 
     private fun infoString(key: String): String? = NSBundle.mainBundle.objectForInfoDictionaryKey(key) as? String
+
+    /**
+     * The shared store has to contain the previous reader's saved choices before anything reads
+     * it. The copy is one small preferences file and, when present, the hidden-thread list.
+     */
+    private fun openMigratedPreferences() =
+        openPreferences().also { opened ->
+            runCatching {
+                runBlocking(Dispatchers.IO) { migrateInstalledIosNativePersistence(opened) }
+            }.onFailure { error ->
+                platform.Foundation.NSLog(
+                    "AppGraph: iOS persistence migration failed (%@)",
+                    error::class.simpleName ?: "Throwable",
+                )
+            }
+        }
+
+    /** Drops the copied hidden-thread list. The reader's own file is cleared separately. */
+    internal suspend fun clearCopiedIosHiddenThreads() {
+        IosNativePersistenceMigration.clearHiddenThreads(preferences)
+    }
 }

@@ -401,6 +401,7 @@ class CurrentDesignTest(unittest.TestCase):
             "size.bottomInsetIos": 34.0,
             "size.topInsetAndroid": 32.0,
             "size.bottomInsetAndroid": 24.0,
+            "size.sidebarIndicator": 3.0,
         }
         for name, expected in pinned_odd.items():
             self.assertEqual(measures[name], expected, name)
@@ -435,6 +436,14 @@ class CurrentDesignTest(unittest.TestCase):
         self.assertIn("BOTTOM_INSET_IOS = 34", metrics)
         self.assertIn("TOP_INSET_ANDROID = 32", metrics)
         self.assertIn("BOTTOM_INSET_ANDROID = 24", metrics)
+        self.assertIn("SIDEBAR_INDICATOR = 3", metrics)
+        self.assertIn("RAIL = 80", metrics)
+        self.assertIn("SIDEBAR = 240", metrics)
+        self.assertIn("SIDEBAR_WIDE = 280", metrics)
+        self.assertIn("SIDEBAR_WIDE_MIN = 1200", metrics)
+        self.assertIn("EXPANDED_WINDOW_MIN = 840", metrics)
+        self.assertIn("DETAIL_MIN = 360", metrics)
+        self.assertIn("HOVER_ALPHA = 0.06f", metrics)
         self.assertIn(
             "val opLabel = TypeStep(size = 11, line = 14, weight = 800, tracking = EMPHASIS_TRACKING)",
             metrics,

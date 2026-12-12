@@ -3,11 +3,15 @@ package com.orbin.app.di
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import com.orbin.app.navigation.DisplayedFileSaver
+import com.orbin.app.navigation.RepositoryDownloadsList
 import com.orbin.app.redesign.AndroidServices
 import com.orbin.app.redesign.AppServices
+import com.orbin.app.redesign.threadArchiveAccess
 import com.orbin.core.common.dispatchers.Dispatcher
 import com.orbin.core.common.dispatchers.OrbinDispatcher
 import com.orbin.core.common.network.DnsPrivacyMonitor
+import com.orbin.core.model.PermanentContentFilter
 import com.orbin.data.database.OrbinDatabase
 import com.orbin.data.settings.BoardPreferencesStore
 import com.orbin.data.settings.SettingsStore
@@ -37,8 +41,12 @@ import com.orbin.domain.sites.AddSiteUseCase
 import com.orbin.feature.settings.BackupService
 import com.orbin.graph.SharedGraph
 import com.orbin.graph.createSharedGraph
+import com.orbin.media.share.MediaFileShare
+import com.orbin.network.di.BaseOkHttp
 import com.orbin.platform.AndroidClipboard
+import com.orbin.platform.AndroidLibraryStore
 import com.orbin.platform.AndroidShareSheet
+import com.orbin.platform.SaveToLibrary
 import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderDiagnostics
 import com.orbin.provider.api.ProviderRegistry
@@ -51,7 +59,9 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.ElementsIntoSet
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
 import javax.inject.Singleton
 
 /**
@@ -186,7 +196,9 @@ object AppServicesModule {
         dns: DnsPrivacyMonitor,
         updater: AppUpdater,
         backup: BackupService,
+        mediaFileShare: MediaFileShare,
         @ApplicationContext context: Context,
+        @BaseOkHttp http: OkHttpClient,
     ): AppServices =
         AppServices(
             graph,
@@ -201,6 +213,26 @@ object AppServicesModule {
                 backup,
                 shareSheet = AndroidShareSheet(context),
                 clipboard = AndroidClipboard(context),
+                fileSaver =
+                    DisplayedFileSaver(
+                        library =
+                            SaveToLibrary(
+                                AndroidLibraryStore(context),
+                                RepositoryDownloadsList(downloads),
+                            ) { file -> !PermanentContentFilter.matches(file.fileName) },
+                        stage = mediaFileShare::stageForLibrary,
+                        enqueue = { url, name, privateTarget ->
+                            downloads.enqueue(url, name, privateTarget = privateTarget)
+                        },
+                    ),
             ),
+            archives =
+                threadArchiveAccess(http) {
+                    val reading =
+                        graph.settings.settings
+                            .first()
+                            .threadReading
+                    if (reading.deletedThreadArchive) setOf("4plebs") else emptySet()
+                },
         )
 }

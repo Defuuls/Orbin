@@ -46,6 +46,18 @@ class MediaFileShare
         @BaseOkHttp private val okHttpClient: OkHttpClient,
         private val videoServer: VideoServer,
     ) {
+        /**
+         * Stages [sourceUrl] the same way a share does, and returns the local path.
+         * Null when the file cannot be fetched. The caller places that path with SaveToLibrary.
+         */
+        suspend fun stageForLibrary(
+            sourceUrl: String,
+            fileName: String,
+        ): String? =
+            runCatching { stage(sourceUrl, fileName).absolutePath }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrNull()
+
         suspend fun share(
             sourceUrl: String,
             fileName: String,

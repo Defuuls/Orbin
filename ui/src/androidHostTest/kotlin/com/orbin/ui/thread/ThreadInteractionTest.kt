@@ -82,7 +82,7 @@ class ThreadInteractionTest {
                 .config[SemanticsActions.CustomActions]
         assertTrue(custom.any { it.label == "Collapse" && it.action() })
         val user = intents.filter { it !is ThreadIntent.MarkSeen && it !is ThreadIntent.SaveAnchor }
-        assertEquals(ThreadIntent.JumpTo(1), user[0])
+        assertEquals(ThreadIntent.Preview(1), user[0])
         assertEquals(ThreadIntent.JumpNext, user[1])
         assertEquals(ThreadIntent.JumpPrevious, user[2])
         assertEquals(ThreadIntent.SetCollapsed(2, collapsed = true), user[3])

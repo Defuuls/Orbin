@@ -18,10 +18,12 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.orbin.core.model.ReaderPaneWidths
 import com.orbin.core.model.TWO_PANE_MIN_WIDTH_DP
 import com.orbin.core.model.WIDE_SCREEN_MIN_DP
-import com.orbin.core.model.readerPaneWidths
+import com.orbin.core.model.paneWidths
 import com.orbin.ui.theme.LocalScheme
+import com.orbin.ui.tokens.OrbinMetrics
 import kotlin.math.roundToInt
 
 /** Test tags for [OrbinTwoPane]. [LIST] is the start pane. */
@@ -33,14 +35,16 @@ object OrbinTwoPaneTags {
 }
 
 /**
- * List and detail side by side when [showsTwoPanes] is true: the window is at least 700 dp
- * wide, and the split needs a height of at least 600 dp. The list pane is the start pane.
- * [list], [detail], and [detailEmpty] are the caller's content. This chrome draws no screen copy.
+ * List and detail side by side when [showsTwoPanes] is true on the raw window: at least 700 dp
+ * wide and 600 dp tall. The list pane is the start pane. [list], [detail], and [detailEmpty]
+ * are the caller's content. This chrome draws no screen copy.
  *
- * The split is [readerPaneWidths]. The list takes five twelfths of the width after the divider,
- * capped at 420 dp, and the detail pane takes the rest. A divider of that function's width
- * (1 dp) sits between them, in the hairline role. Both panes use the surface role. This layout
- * does not recompute the split.
+ * The threshold reads [LocalRawWindow] when the root has published the window, so a rail or
+ * sidebar leftover is not treated as the window. A pane composed on its own uses its own box,
+ * which is that window. The panes then share the width of this box. The list takes five
+ * twelfths of that leftover after the divider, capped at 420 dp, and the detail pane takes
+ * the rest. Under [OrbinMetrics.DETAIL_MIN] the content is one pane. A divider of 1 dp sits
+ * between the panes, in the hairline role. Both panes use the surface role.
  *
  * The detail pane shows [detailEmpty] when [selected] is false and [detail] when a thread is
  * selected.
@@ -79,9 +83,18 @@ fun OrbinTwoPane(
         )
     }
     BoxWithConstraints(modifier.fillMaxSize().testTag(OrbinTwoPaneTags.ROOT)) {
-        if (showsTwoPanes(maxWidth, maxHeight)) {
+        val raw = LocalRawWindow.current
+        val windowWidth = raw?.width ?: maxWidth
+        val windowHeight = raw?.height ?: maxHeight
+        val panes =
+            if (showsTwoPanes(windowWidth, windowHeight)) {
+                paneWidths(maxWidth.value.roundToInt()).takeIf { it.threadDp >= OrbinMetrics.DETAIL_MIN }
+            } else {
+                null
+            }
+        if (panes != null) {
             TwoPaneSplit(
-                widthDp = maxWidth.value.roundToInt(),
+                panes = panes,
                 selected = selected,
                 list = list,
                 detail = detail,
@@ -102,14 +115,13 @@ fun OrbinTwoPane(
 
 @Composable
 private fun TwoPaneSplit(
-    widthDp: Int,
+    panes: ReaderPaneWidths,
     selected: Boolean,
     list: @Composable () -> Unit,
     detail: @Composable () -> Unit,
     detailEmpty: @Composable () -> Unit,
 ) {
     val scheme = LocalScheme.current
-    val panes = readerPaneWidths(widthDp)
     Row(
         Modifier.fillMaxSize().background(scheme.surface),
         horizontalArrangement = Arrangement.Start,

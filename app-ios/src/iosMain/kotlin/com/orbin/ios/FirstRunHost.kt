@@ -9,7 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import platform.UIKit.UIViewController
 
-/** False until Phase 4. The native reader stays the first-run path while this is off. */
+/** The redesigned first run. The native reader stays the first-run path while this is off. */
 fun redesignOnboardingEnabled(): Boolean = ScreenFlags.ONBOARDING
 
 /**
@@ -31,15 +31,19 @@ fun iosReaderNeedsFirstRun(onResult: (Boolean) -> Unit) {
 /**
  * Shared first run for a fresh install. [onLeave] returns to the reader, whether or not a board
  * was followed. #999 removed the Compose first run; this is that path, behind the flag.
+ * A debug UI-test launch with the bundled directory reads that fixture. Release builds do not.
  */
-fun firstRunViewController(onLeave: () -> Unit): UIViewController =
-    makeFirstRunController(
+fun firstRunViewController(onLeave: () -> Unit): UIViewController {
+    val bundled = bundledDirectoryLaunch
+    val fixture = if (bundled) AppGraph.providers else emptyList()
+    return makeFirstRunController(
         model =
             FirstRunViewModel(
-                AppGraph.providerRegistry,
-                AppGraph.boardRepository,
+                firstRunRegistry(bundled, AppGraph.providerRegistry, fixture),
+                firstRunBoardRepository(bundled, AppGraph.boardRepository, fixture),
                 AppGraph.boardPreferences,
                 AppGraph.settingsStore,
             ),
         onLeave = onLeave,
     )
+}

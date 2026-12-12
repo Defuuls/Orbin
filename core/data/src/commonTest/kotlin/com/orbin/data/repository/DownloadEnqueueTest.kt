@@ -151,6 +151,26 @@ class DownloadEnqueueTest {
             assertEquals(2, dao.all().size)
             assertEquals(listOf(first, second), queue.enqueued)
         }
+
+    @Test
+    fun aRecordedSaveIsListedOnceAndDoesNotStartATransfer() =
+        runTest {
+            val dao = FakeDownloadDao()
+            val queue = RecordingQueue()
+            val repo = DownloadRepositoryImpl(dao, queue, Dispatchers.Unconfined)
+
+            assertTrue(repo.recordSaved(URL, NAME, privateFile = true))
+            assertTrue(queue.enqueued.isEmpty())
+            val row = dao.all().single()
+            assertEquals(DownloadStatus.COMPLETED.name, row.status)
+            assertTrue(row.privateTarget)
+            assertEquals("library/", row.relativeDir)
+            assertTrue(repo.recordSaved(URL, NAME, privateFile = true))
+            assertEquals(1, dao.all().size)
+            assertTrue(!repo.recordSaved("http://files.example/a.jpg", NAME, privateFile = true))
+            assertTrue(!repo.recordSaved(URL, "cp.webm", privateFile = true))
+            assertEquals(1, dao.all().size)
+        }
 }
 
 private fun entry(

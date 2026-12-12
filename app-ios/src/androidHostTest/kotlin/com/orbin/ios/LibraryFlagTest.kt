@@ -1,13 +1,13 @@
 package com.orbin.ios
 
 import com.orbin.presentation.flags.ScreenFlags
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibraryFlagTest {
     @Test
-    fun theSharedLibraryScreenStaysOff() {
-        assertFalse(ScreenFlags.LIBRARY)
-        assertFalse(libraryScreenEnabled())
+    fun theSharedLibraryScreenIsOn() {
+        assertTrue(ScreenFlags.LIBRARY)
+        assertTrue(libraryScreenEnabled())
     }
 }

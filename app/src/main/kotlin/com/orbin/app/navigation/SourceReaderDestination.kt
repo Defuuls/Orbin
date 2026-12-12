@@ -215,6 +215,19 @@ internal fun SourceReaderDestination(
                                     onOpenMedia = { index ->
                                         onOpenGallery(route.provider, route.board, route.thread, index)
                                     },
+                                    onOpenMediaFiltered =
+                                        onOpenFilteredGallery?.let { open ->
+                                            { index, filter ->
+                                                open(route.provider, route.board, route.thread, index, filter)
+                                            }
+                                        },
+                                    mediaScrollIndex = mediaScrollIndex,
+                                    onMediaScrollConsumed = onMediaScrollConsumed,
+                                    initialPostId =
+                                        initialPostId.takeIf {
+                                            initialPostOwner == "${route.provider}/${route.board}/${route.thread}"
+                                        },
+                                    onInitialPostConsumed = onInitialPostConsumed,
                                     legacy = {
                                         NextThreadScreen(
                                             onBack = closeThread,

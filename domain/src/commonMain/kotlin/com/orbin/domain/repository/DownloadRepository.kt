@@ -56,4 +56,15 @@ interface DownloadRepository {
         fileName: String,
         mimeType: String,
     ): Boolean = false
+
+    /**
+     * Records a file that is already in app Downloads or the system gallery, so the Downloads list
+     * shows it. Does not start a transfer. Returns false when the address or the name is refused.
+     * A second record of the same completed file is not added.
+     */
+    suspend fun recordSaved(
+        url: String,
+        fileName: String,
+        privateFile: Boolean = true,
+    ): Boolean = false
 }
