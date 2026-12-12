@@ -3,6 +3,7 @@ package com.orbin.ui.media
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,6 +53,39 @@ class MediaViewerInteractionTest {
         composeRule.onNodeWithTag(ViewerTags.PLAY).performClick()
         assertEquals(1, plays)
         assertEquals(0, saves)
+    }
+
+    @Test
+    fun aVideoWithNoStillIsReadyAndOffersPlay() {
+        var plays by mutableIntStateOf(0)
+        var frames by mutableIntStateOf(0)
+        val file = video().copy(still = "")
+        val controller = showLoading(file, plays = { plays += 1 }) { _, _ -> frames += 1 }
+        assertEquals(ViewerLoad.Ready, controller.state.value.loads.getValue(file.key).phase)
+        assertEquals(0, frames)
+        composeRule.onNodeWithTag(ViewerTags.FAILURE).assertDoesNotExist()
+        composeRule.onNodeWithTag(ViewerTags.PLAY).performClick()
+        assertEquals(1, plays)
+    }
+
+    @Test
+    fun aVideoWhoseStillFailsStillOffersPlay() {
+        var plays by mutableIntStateOf(0)
+        val file = video()
+        val controller = showLoading(file, plays = { plays += 1 }) { _, onFailed -> onFailed(true) }
+        assertEquals(ViewerLoad.Ready, controller.state.value.loads.getValue(file.key).phase)
+        composeRule.onNodeWithTag(ViewerTags.FAILURE).assertDoesNotExist()
+        composeRule.onNodeWithTag(ViewerTags.PLAY).performClick()
+        assertEquals(1, plays)
+    }
+
+    @Test
+    fun anImageWhoseStillFailsIsNotReady() {
+        val file = image()
+        val controller = showLoading(file) { _, onFailed -> onFailed(false) }
+        val phase = controller.state.value.loads.getValue(file.key).phase
+        assertTrue(phase == ViewerLoad.Waiting || phase == ViewerLoad.Failed, "an image failure is not ready: $phase")
+        composeRule.onNodeWithTag(ViewerTags.PLAY).assertDoesNotExist()
     }
 
     @Test
@@ -135,6 +169,36 @@ class MediaViewerInteractionTest {
                                 onPlay = { plays() },
                                 onSave = { saves() },
                             ),
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        return controller
+    }
+
+    /** Starts the page loading, with a frame that calls [frame] with its ready and failed callbacks. */
+    private fun showLoading(
+        file: ViewerFile,
+        plays: () -> Unit = {},
+        frame: (() -> Unit, (Boolean) -> Unit) -> Unit,
+    ): MediaViewerController {
+        val controller = MediaViewerController(files = listOf(file))
+        composeRule.setContent {
+            val state by controller.state.collectAsState()
+            OrbinTheme {
+                CompositionLocalProvider(
+                    LocalViewerFrames provides
+                        ViewerFrames { _, _, onReady, onFailed ->
+                            LaunchedEffect(Unit) { frame(onReady, onFailed) }
+                            Box(Modifier.fillMaxSize())
+                        },
+                ) {
+                    MediaViewerScreen(
+                        files = controller.files,
+                        state = state,
+                        onIntent = controller::onIntent,
+                        actions = ViewerActions(onPlay = { plays() }),
                     )
                 }
             }

@@ -34,6 +34,8 @@ data class IosThreadViewerFile(
     val spoiler: Boolean,
     val audio: Boolean = false,
     val key: String = "",
+    /** The thumbnail the viewer draws for a video or audio page. Empty draws none; Play still shows. */
+    val thumbnail: String = "",
 )
 
 /** The existing viewer, in one argument so Swift is not handed boxed Int or Long callback slots. */
@@ -168,6 +170,7 @@ internal fun viewerRequest(effect: ThreadEffect.OpenViewer): ThreadViewerRequest
                     spoiler = file.spoiler,
                     audio = file.audio,
                     key = file.key,
+                    thumbnail = file.thumbnail,
                 )
             },
     )

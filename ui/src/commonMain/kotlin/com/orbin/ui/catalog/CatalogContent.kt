@@ -140,7 +140,9 @@ val LocalCatalogDetailClose = staticCompositionLocalOf<() -> Unit> { {} }
  *
  * A window at least 700 dp wide and 600 dp tall shows this list beside [threadPane].
  * Tapping a row on a narrower window sends [CatalogIntent.OpenThread] so the host opens
- * that thread, instead of marking the row here.
+ * that thread, instead of marking the row here. With [threadsBeside] false the list is always
+ * full width and every tap goes to the host, as on a narrow window: iOS passes false while it
+ * keeps the previous thread screen, which cannot sit in [threadPane].
  * The list scroll state lives here, so it survives closing the thread and a resize across
  * 700 dp. Back closes the open thread first, then leaves the board.
  * [onDetailSelection] is the open thread, or null once the pane is closed. A resize does not
@@ -158,6 +160,7 @@ fun CatalogContent(
     modifier: Modifier = Modifier,
     threadPane: @Composable (Long) -> Unit = {},
     onDetailSelection: (Long?) -> Unit = {},
+    threadsBeside: Boolean = true,
 ) {
     val scheme = LocalScheme.current
     val data = (state as? ScreenState.Content)?.data
@@ -209,7 +212,7 @@ fun CatalogContent(
     }
     BoxWithConstraints(modifier.fillMaxSize().background(scheme.ground)) {
         val raw = LocalRawWindow.current
-        val twoPane = showsTwoPanes(raw?.width ?: maxWidth, raw?.height ?: maxHeight)
+        val twoPane = threadsBeside && showsTwoPanes(raw?.width ?: maxWidth, raw?.height ?: maxHeight)
         val rowIds = data?.rows?.map { it.threadId }.orEmpty()
         val openRow = { id: Long ->
             apply(keys.focus(id, open = twoPane))
@@ -252,6 +255,7 @@ fun CatalogContent(
                     openRow = openRow,
                     openFile = openFile,
                     threadPane = threadPane,
+                    threadsBeside = threadsBeside,
                 )
                 if (data?.sortOpen == true) {
                     Box(
@@ -286,7 +290,27 @@ private fun CatalogPanes(
     openRow: (Long) -> Unit,
     openFile: (Long, String) -> Unit,
     threadPane: @Composable (Long) -> Unit,
+    threadsBeside: Boolean,
 ) {
+    val list: @Composable () -> Unit = {
+        CatalogColumn(
+            title = title,
+            state = state,
+            onIntent = onIntent,
+            selectedId = selectedId,
+            focusedId = focusedId,
+            gridState = gridState,
+            listState = listState,
+            search = search,
+            onOpen = openRow,
+            onOpenFile = openFile,
+            onBack = { if (selectedId != null) closeDetail() else leave() },
+        )
+    }
+    if (!threadsBeside) {
+        list()
+        return
+    }
     CompositionLocalProvider(
         LocalCatalogDetailClose provides closeDetail,
         LocalRetainedThreadList provides threadList,
@@ -295,21 +319,7 @@ private fun CatalogPanes(
             selected = selectedId != null,
             onCloseDetail = closeDetail,
             onBack = leave,
-            list = {
-                CatalogColumn(
-                    title = title,
-                    state = state,
-                    onIntent = onIntent,
-                    selectedId = selectedId,
-                    focusedId = focusedId,
-                    gridState = gridState,
-                    listState = listState,
-                    search = search,
-                    onOpen = openRow,
-                    onOpenFile = openFile,
-                    onBack = { if (selectedId != null) closeDetail() else leave() },
-                )
-            },
+            list = list,
             detail = {
                 val id = selectedId
                 if (id != null) threadPane(id)

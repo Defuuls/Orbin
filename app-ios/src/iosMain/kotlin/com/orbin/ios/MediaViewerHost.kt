@@ -9,9 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
-import coil3.ImageLoader
-import coil3.PlatformContext
-import coil3.network.ktor3.KtorNetworkFetcherFactory
 import com.orbin.core.model.allowsSystemNetworkFeatures
 import com.orbin.platform.IosClipboard
 import com.orbin.platform.IosShareSheet
@@ -21,6 +18,7 @@ import com.orbin.presentation.media.RevealedMedia
 import com.orbin.presentation.media.ViewerActions
 import com.orbin.presentation.media.ViewerFile
 import com.orbin.presentation.media.ViewerKind
+import com.orbin.presentation.media.viewerStill
 import com.orbin.ui.media.LocalCoilImageLoader
 import com.orbin.ui.media.MediaViewerScreen
 import com.orbin.ui.theme.OrbinTheme
@@ -80,9 +78,8 @@ private fun SharedViewer(
         RevealedMedia.shared.keys.collect { controller.adoptRevealed(it) }
     }
     val state by controller.state.collectAsState()
-    val images = remember { viewerImages() }
     OrbinTheme {
-        CompositionLocalProvider(LocalCoilImageLoader provides images) {
+        CompositionLocalProvider(LocalCoilImageLoader provides sharedImages) {
             MediaViewerScreen(
                 files = pages,
                 state = state,
@@ -140,28 +137,23 @@ private fun viewerActions(
         onPlay = { file -> onPlay(file.url) },
     )
 
-private fun IosThreadViewerFile.toViewerPage(): ViewerFile =
-    ViewerFile(
+private fun IosThreadViewerFile.toViewerPage(): ViewerFile {
+    val kind =
+        when {
+            audio -> ViewerKind.Audio
+            animated -> ViewerKind.Gif
+            video -> ViewerKind.Video
+            else -> ViewerKind.Image
+        }
+    return ViewerFile(
         key = key.ifBlank { url },
         name = url.substringAfterLast('/').ifBlank { url },
         url = url,
-        still = url,
+        still = viewerStill(kind, thumbnail, url),
         width = 0,
         height = 0,
         sizeBytes = 0L,
-        kind =
-            when {
-                audio -> ViewerKind.Audio
-                animated -> ViewerKind.Gif
-                video -> ViewerKind.Video
-                else -> ViewerKind.Image
-            },
+        kind = kind,
         spoiler = spoiler,
     )
-
-private fun viewerImages(): ImageLoader =
-    ImageLoader
-        .Builder(PlatformContext.INSTANCE)
-        .components {
-            add(KtorNetworkFetcherFactory(httpClient = { AppGraph.client }))
-        }.build()
+}

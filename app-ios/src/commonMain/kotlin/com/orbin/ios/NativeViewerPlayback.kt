@@ -222,6 +222,8 @@ data class NativeViewerMediaItem(
     val kind: String,
     val isSpoiler: Boolean,
     val fileName: String,
+    /** The file's thumbnail, which the shared viewer draws as a video's still. Empty when none. */
+    val thumbnail: String = "",
 )
 
 /**
@@ -252,6 +254,7 @@ fun nativeViewerThreadMedia(posts: List<Post>): List<NativeViewerMediaItem> =
                     kind = kind.name,
                     isSpoiler = file.isSpoiler,
                     fileName = file.originalFileName,
+                    thumbnail = file.thumbnailUrl,
                 )
             }
     }

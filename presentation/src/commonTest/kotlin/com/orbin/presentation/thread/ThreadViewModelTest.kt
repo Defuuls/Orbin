@@ -296,6 +296,11 @@ class ThreadViewModelTest {
             assertEquals(0, effect.index)
             assertEquals(1L, effect.postId)
             assertEquals("https://example.test/file.jpg", effect.url)
+            assertEquals(
+                "https://example.test/file.jpg",
+                effect.files.first().thumbnail,
+                "the viewer gets the file's thumbnail",
+            )
         }
 
     @Test

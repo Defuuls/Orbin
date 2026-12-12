@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -46,6 +47,7 @@ import com.orbin.presentation.media.ViewerIntent
 import com.orbin.presentation.media.ViewerKind
 import com.orbin.presentation.media.ViewerLoad
 import com.orbin.presentation.media.opensExistingPlayer
+import com.orbin.presentation.media.viewerDrawsStill
 import com.orbin.presentation.media.viewerZoomable
 import com.orbin.ui.chrome.OrbinIcons
 import com.orbin.ui.keyboard.keyboardFocusRing
@@ -116,6 +118,10 @@ internal fun ViewerPage(
 ) {
     val ready = load.phase == ViewerLoad.Ready
     val zoomable = viewerZoomable(file.kind) && !covered && ready
+    val drawsStill = viewerDrawsStill(file)
+    if (!drawsStill && !ready) {
+        LaunchedEffect(file.key) { onIntent(ViewerIntent.LoadReady(file.key)) }
+    }
     val transform =
         rememberTransformableState { _, zoomChange, _, _ ->
             if (zoomable) onIntent(ViewerIntent.Pinch(zoomChange))
@@ -125,7 +131,7 @@ internal fun ViewerPage(
             covered -> ViewerSpoiler(file, focused, onIntent)
             load.phase == ViewerLoad.Failed -> ViewerFailure(file, load.network, focused, actions, onIntent)
             else -> {
-                if (ready || requestBytes) {
+                if ((ready || requestBytes) && drawsStill) {
                     Box(
                         Modifier
                             .fillMaxSize()
@@ -144,7 +150,15 @@ internal fun ViewerPage(
                             file = file,
                             attempt = load.failures,
                             onReady = { onIntent(ViewerIntent.LoadReady(file.key)) },
-                            onFailed = { network -> onIntent(ViewerIntent.LoadFailed(file.key, network)) },
+                            onFailed = { network ->
+                                // A player page's still is only a preview: when it fails, the
+                                // page is still ready so Play stays reachable.
+                                if (opensExistingPlayer(file.kind)) {
+                                    onIntent(ViewerIntent.LoadReady(file.key))
+                                } else {
+                                    onIntent(ViewerIntent.LoadFailed(file.key, network))
+                                }
+                            },
                         )
                     }
                 }

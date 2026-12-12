@@ -124,6 +124,30 @@ class ViewerReduceTest {
     }
 
     @Test
+    fun aVideoOrAudioSourceIsNeverUsedAsTheStill() {
+        assertEquals("thumb.jpg", viewerStill(ViewerKind.Video, "thumb.jpg", "clip.mp4"))
+        assertEquals("", viewerStill(ViewerKind.Video, "", "clip.mp4"))
+        assertEquals("", viewerStill(ViewerKind.Audio, "  ", "song.mp3"))
+        assertEquals("shot.jpg", viewerStill(ViewerKind.Image, "", "shot.jpg"))
+        assertEquals("loop.gif", viewerStill(ViewerKind.Gif, "", "loop.gif"))
+        assertEquals("thumb.jpg", viewerStill(ViewerKind.Image, "thumb.jpg", "shot.jpg"))
+    }
+
+    @Test
+    fun anAttachmentVideoWithNoThumbnailDrawsNoStillAndIsReadyAtOnce() {
+        val video = attachment(MediaType.VIDEO).copy(thumbnailUrl = "").toViewerFile("k")
+        assertEquals("", video.still)
+        assertFalse(viewerDrawsStill(video))
+        val withThumb = attachment(MediaType.VIDEO).toViewerFile("k")
+        assertEquals("thumb.jpg", withThumb.still)
+        assertTrue(viewerDrawsStill(withThumb))
+        val image = attachment(MediaType.IMAGE).copy(thumbnailUrl = "").toViewerFile("k")
+        assertEquals("https://example.com/shot.jpg", image.still)
+        assertTrue(viewerDrawsStill(image))
+        assertTrue(viewerDrawsStill(file(ViewerKind.Image).copy(still = "")))
+    }
+
+    @Test
     fun theFirstListAdoptsTheStartIndexAndKeepsReveal() {
         val controller = MediaViewerController(emptyList())
         controller.onIntent(ViewerIntent.Reveal("b"))

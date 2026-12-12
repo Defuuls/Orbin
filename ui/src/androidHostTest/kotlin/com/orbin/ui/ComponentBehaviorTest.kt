@@ -182,6 +182,25 @@ class TouchBoundsTest {
     }
 
     @Test
+    fun aScreenThatProvidesNoRendererStillLoadsRealImages() {
+        var fetches by mutableIntStateOf(0)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalCoilImageLoader provides networkLoader { fetches += 1 }) {
+                OrbinTheme {
+                    PostRow(
+                        post = sample(WIDE.copy(model = NETWORK_MODEL)),
+                        mediaRevealed = true,
+                        onClick = {},
+                        onRevealMedia = {},
+                        onRetryMedia = {},
+                    )
+                }
+            }
+        }
+        composeRule.waitUntil(5_000) { fetches > 0 }
+    }
+
+    @Test
     fun spoilerThumbnailKeepsTheSquareAndDoesNotFetch() {
         var fetches by mutableIntStateOf(0)
         composeRule.setContent {

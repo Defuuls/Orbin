@@ -601,7 +601,8 @@ struct NativeThreadView: View {
                 url: itemUrl,
                 isVideo: post.isVideo,
                 isSpoiler: post.isCovered,
-                postId: post.id
+                postId: post.id,
+                thumbnail: post.thumbnailUrl ?? ""
             )
         }
         let targetId = postId.map { "\($0)-\(url.absoluteString)" }

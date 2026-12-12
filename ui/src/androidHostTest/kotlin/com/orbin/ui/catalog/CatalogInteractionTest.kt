@@ -64,6 +64,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -105,6 +106,53 @@ class CatalogInteractionTest {
         composeRule.onNodeWithTag(CatalogTags.row(1)).assertIsNotSelected()
         composeRule.onNodeWithTag(CatalogTags.GRID).assertIsDisplayed()
         composeRule.onNodeWithTag(OrbinTwoPaneTags.DIVIDER).assertDoesNotExist()
+    }
+
+    @Test
+    fun aWideWindowWithoutThreadsBesideSendsOpenThreadAndShowsNoPanes() {
+        var intent: CatalogIntent? = null
+        var paneShown = false
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                Box(Modifier.size(900.dp, 800.dp)) {
+                    CatalogContent(
+                        "/wsg/",
+                        ScreenState.Content(sample()),
+                        onIntent = { intent = it },
+                        threadPane = { paneShown = true },
+                        threadsBeside = false,
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag(OrbinTwoPaneTags.ROOT).assertDoesNotExist()
+        composeRule.onNodeWithTag(CatalogTags.row(1)).performClick()
+        assertEquals(1L, assertIs<CatalogIntent.OpenThread>(intent).threadId)
+        composeRule.onNodeWithTag(CatalogTags.row(1)).assertIsNotSelected()
+        composeRule.onNodeWithTag(OrbinTwoPaneTags.DIVIDER).assertDoesNotExist()
+        assertFalse(paneShown)
+    }
+
+    @Test
+    fun theSameWideWindowWithThreadsBesideOpensThePaneInstead() {
+        var intent: CatalogIntent? = null
+        var paneShown = false
+        composeRule.setContent {
+            OrbinTheme(preference = AppearancePreference.Dark) {
+                Box(Modifier.size(900.dp, 800.dp)) {
+                    CatalogContent(
+                        "/wsg/",
+                        ScreenState.Content(sample()),
+                        onIntent = { intent = it },
+                        threadPane = { paneShown = true },
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag(CatalogTags.row(1)).performClick()
+        composeRule.waitForIdle()
+        assertTrue(intent !is CatalogIntent.OpenThread)
+        assertTrue(paneShown)
     }
 
     @Test

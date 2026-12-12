@@ -86,6 +86,7 @@ internal fun viewerFiles(hold: ThreadHold): List<ThreadViewerFile> =
             spoiler = file.isSpoiler,
             audio = file.type == MediaType.AUDIO,
             key = entry.key,
+            thumbnail = file.thumbnailUrl,
         )
     } ?: emptyList()
 

@@ -171,6 +171,8 @@ data class ThreadViewerFile(
     val spoiler: Boolean,
     val audio: Boolean = false,
     val key: String = "",
+    /** The file's thumbnail, the viewer's still for a video. Empty when the site has none. */
+    val thumbnail: String = "",
 )
 
 /** An action a row can run from a swipe, a button, or an accessibility action. */
