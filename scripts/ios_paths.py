@@ -29,11 +29,11 @@ IOS_PATHS = (
     "app-ios/**",
     "iosApp/**",
     "ui-next/**",
-    # Phase 2 screens and the new player bring :ui and :media into the iOS app.
+    # Phase 2 screens and the new player bring :ui and :media into the iOS app. Add "playback/**"
+    # when the clean-room player (PR5) brings :playback into the iOS framework.
     "ui/**",
     "media/**",
     "platform/**",
-    "playback/**",
     "core/designsystem/**",
     "core/ui/**",
     "core/reader/**",
