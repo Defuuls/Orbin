@@ -24,6 +24,7 @@ import com.orbin.presentation.media.ViewerIntent
 import com.orbin.presentation.media.ViewerKind
 import com.orbin.presentation.media.ViewerLoad
 import com.orbin.presentation.media.ViewerMetrics
+import com.orbin.presentation.media.pageLoad
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.OrbinMetrics
 import org.junit.Rule
@@ -61,7 +62,7 @@ class MediaViewerInteractionTest {
         var frames by mutableIntStateOf(0)
         val file = video().copy(still = "")
         val controller = showLoading(file, plays = { plays += 1 }) { _, _ -> frames += 1 }
-        assertEquals(ViewerLoad.Ready, controller.state.value.loads.getValue(file.key).phase)
+        assertEquals(ViewerLoad.Ready, phaseOf(controller, file.key))
         assertEquals(0, frames)
         composeRule.onNodeWithTag(ViewerTags.FAILURE).assertDoesNotExist()
         composeRule.onNodeWithTag(ViewerTags.PLAY).performClick()
@@ -73,7 +74,7 @@ class MediaViewerInteractionTest {
         var plays by mutableIntStateOf(0)
         val file = video()
         val controller = showLoading(file, plays = { plays += 1 }) { _, onFailed -> onFailed(true) }
-        assertEquals(ViewerLoad.Ready, controller.state.value.loads.getValue(file.key).phase)
+        assertEquals(ViewerLoad.Ready, phaseOf(controller, file.key))
         composeRule.onNodeWithTag(ViewerTags.FAILURE).assertDoesNotExist()
         composeRule.onNodeWithTag(ViewerTags.PLAY).performClick()
         assertEquals(1, plays)
@@ -83,7 +84,7 @@ class MediaViewerInteractionTest {
     fun anImageWhoseStillFailsIsNotReady() {
         val file = image()
         val controller = showLoading(file) { _, onFailed -> onFailed(false) }
-        val phase = controller.state.value.loads.getValue(file.key).phase
+        val phase = phaseOf(controller, file.key)
         assertTrue(phase == ViewerLoad.Waiting || phase == ViewerLoad.Failed, "an image failure is not ready: $phase")
         composeRule.onNodeWithTag(ViewerTags.PLAY).assertDoesNotExist()
     }
@@ -228,6 +229,14 @@ class MediaViewerInteractionTest {
         }
         composeRule.waitForIdle()
     }
+}
+
+private fun phaseOf(
+    controller: MediaViewerController,
+    key: String,
+): ViewerLoad {
+    val state = controller.state.value
+    return state.pageLoad(key).phase
 }
 
 private const val LONG_NAME = "evening-board-capture-very-long-file-name-that-must-not-cover-the-count.jpg"
