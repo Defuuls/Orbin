@@ -19,6 +19,7 @@ from architecture_rules import (
     fail,
     old_di_reference_errors,
     platform_dependency_errors,
+    playback_dependency_errors,
 )
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -268,6 +269,10 @@ def main() -> int:
 
     # :platform is a leaf both apps and the old screens reach for the system's share sheet and clipboard.
     for error in platform_dependency_errors(deps.get(":platform", set())):
+        fail(errors, error)
+
+    # :playback is the clean-room playback core: rules only, engines and the server live elsewhere.
+    for error in playback_dependency_errors(deps.get(":playback", set())):
         fail(errors, error)
 
     # The redesigned screens, their ViewModels and their Android routes stay free of Hilt.

@@ -70,6 +70,22 @@ class PlatformLeafTest(unittest.TestCase):
         self.assertEqual(validate_architecture.project_dependencies(":platform"), set())
 
 
+class PlaybackLeafTest(unittest.TestCase):
+    def test_no_project_dependencies_is_allowed(self) -> None:
+        self.assertEqual(validate_architecture.playback_dependency_errors(set()), [])
+
+    def test_a_dependency_on_media_is_reported(self) -> None:
+        errors = validate_architecture.playback_dependency_errors({":media"})
+
+        self.assertEqual(len(errors), 1)
+        self.assertIn(":playback has forbidden dependency :media", errors[0])
+        self.assertIn("depends on no other project", errors[0])
+
+    def test_the_real_playback_module_has_no_project_dependencies(self) -> None:
+        self.assertIn(":playback", validate_architecture.included_modules())
+        self.assertEqual(validate_architecture.project_dependencies(":playback"), set())
+
+
 class OldInjectionFreeTest(unittest.TestCase):
     MESSAGE = "uses Dagger injection in redesigned code; take it as a parameter instead"
 

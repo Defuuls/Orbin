@@ -1,15 +1,8 @@
 # Spec items with no test yet. One per line. This list may only shrink, and it is empty
 # before the previous playback sources are deleted. See scripts/video_spec_trace.py.
-T1
-T2
 T3
-T4
-T5
 T6
-T7
-T8
 T9
-T10
 T11
 T12
 T13
@@ -37,11 +30,8 @@ T34
 T35
 T36
 T37
-T38
 T39
 T40
-T41
-T42
 T43
 T44
 T45
@@ -52,9 +42,7 @@ T49
 T50
 T51
 T52
-T53
 T54
-T55
 CH-04
 CH-05
 CH-11
