@@ -13,7 +13,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import com.orbin.feature.search.RetainedSearchBrowser
+import com.orbin.data.search.RetainedSearchBrowser
 import com.orbin.presentation.nav.viewModelFactory
 import com.orbin.presentation.search.SearchScopeChoice
 import com.orbin.presentation.search.SearchViewModel

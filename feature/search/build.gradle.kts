@@ -13,6 +13,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":data"))
     implementation(project(":ui-next"))
     implementation(project(":ui-sync"))
 }

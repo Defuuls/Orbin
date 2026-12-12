@@ -98,7 +98,6 @@ feature/onboarding/src/main/kotlin/com/orbin/feature/onboarding/OnboardingViewMo
 feature/search/src/main/kotlin/com/orbin/feature/search/NextSearchScreen.kt
 feature/search/src/main/kotlin/com/orbin/feature/search/SearchViewModel.kt
 feature/settings/src/androidTest/kotlin/com/orbin/feature/settings/SettingsTestSupport.kt
-feature/settings/src/main/kotlin/com/orbin/feature/settings/BackupService.kt
 feature/settings/src/main/kotlin/com/orbin/feature/settings/NextSettingsScreen.kt
 feature/settings/src/main/kotlin/com/orbin/feature/settings/SettingsViewModel.kt
 feature/settings/src/main/kotlin/com/orbin/feature/settings/sites/SitesScreen.kt

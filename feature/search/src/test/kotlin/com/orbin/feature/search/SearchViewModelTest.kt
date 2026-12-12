@@ -19,6 +19,7 @@ import com.orbin.core.testing.repository.FakeBoardRepository
 import com.orbin.core.testing.repository.FakeProviderRegistry
 import com.orbin.core.testing.repository.FakeSearchRepository
 import com.orbin.core.testing.repository.FakeSettingsRepository
+import com.orbin.data.search.RetainedSearchBrowser
 import com.orbin.domain.repository.BoardPreferencesRepository
 import com.orbin.domain.repository.SearchRepository
 import com.orbin.domain.usecase.ObserveActiveProviderUseCase

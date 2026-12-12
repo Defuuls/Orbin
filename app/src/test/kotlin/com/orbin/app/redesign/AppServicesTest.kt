@@ -29,6 +29,8 @@ import com.orbin.core.testing.repository.FakeSearchRepository
 import com.orbin.core.testing.repository.FakeSettingsRepository
 import com.orbin.core.testing.repository.FakeUpdateRepository
 import com.orbin.data.archive.ThreadArchiver
+import com.orbin.data.backup.BackupService
+import com.orbin.data.backup.BackupSummary
 import com.orbin.data.database.OrbinDatabase
 import com.orbin.data.settings.BoardPreferencesStore
 import com.orbin.data.settings.SettingsStore
@@ -45,8 +47,6 @@ import com.orbin.domain.repository.UserSiteRepository
 import com.orbin.domain.repository.VideoCacheRepository
 import com.orbin.domain.repository.WebSearchDataRepository
 import com.orbin.domain.sites.AddSiteUseCase
-import com.orbin.feature.settings.BackupService
-import com.orbin.feature.settings.BackupSummary
 import com.orbin.graph.SharedGraph
 import com.orbin.platform.Clipboard
 import com.orbin.platform.LibraryStore

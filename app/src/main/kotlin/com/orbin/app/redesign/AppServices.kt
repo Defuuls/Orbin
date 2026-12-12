@@ -7,13 +7,13 @@ import com.orbin.app.search.SearchBindings
 import com.orbin.app.settings.AndroidSettingsServices
 import com.orbin.app.settings.SettingsGraph
 import com.orbin.core.common.network.DnsPrivacyMonitor
+import com.orbin.data.backup.BackupService
 import com.orbin.domain.bookmarks.BookmarkStatusRefresher
 import com.orbin.domain.repository.AppUpdater
 import com.orbin.domain.repository.DownloadRepository
 import com.orbin.domain.repository.ImageCacheRepository
 import com.orbin.domain.repository.VideoCacheRepository
 import com.orbin.domain.repository.WebSearchDataRepository
-import com.orbin.feature.settings.BackupService
 import com.orbin.graph.SharedGraph
 import com.orbin.platform.Clipboard
 import com.orbin.platform.ShareSheet

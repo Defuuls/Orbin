@@ -12,6 +12,7 @@ import com.orbin.core.common.dispatchers.Dispatcher
 import com.orbin.core.common.dispatchers.OrbinDispatcher
 import com.orbin.core.common.network.DnsPrivacyMonitor
 import com.orbin.core.model.PermanentContentFilter
+import com.orbin.data.backup.BackupService
 import com.orbin.data.database.OrbinDatabase
 import com.orbin.data.settings.BoardPreferencesStore
 import com.orbin.data.settings.SettingsStore
@@ -38,7 +39,6 @@ import com.orbin.domain.repository.VideoCacheRepository
 import com.orbin.domain.repository.WebSearchDataRepository
 import com.orbin.domain.repository.WhatsNewRepository
 import com.orbin.domain.sites.AddSiteUseCase
-import com.orbin.feature.settings.BackupService
 import com.orbin.graph.SharedGraph
 import com.orbin.graph.createSharedGraph
 import com.orbin.media.share.MediaFileShare

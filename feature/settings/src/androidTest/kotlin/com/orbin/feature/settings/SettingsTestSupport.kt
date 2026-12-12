@@ -11,6 +11,7 @@ import com.orbin.core.testing.repository.FakeProviderRegistry
 import com.orbin.core.testing.repository.FakeSearchRepository
 import com.orbin.core.testing.repository.FakeSettingsRepository
 import com.orbin.core.testing.repository.FakeUpdateRepository
+import com.orbin.data.backup.BackupService
 
 /**
  * Builds a real [SettingsViewModel] over in-memory repositories, shared by every settings
