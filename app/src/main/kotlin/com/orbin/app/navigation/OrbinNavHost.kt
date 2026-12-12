@@ -182,18 +182,25 @@ fun OrbinNavHost(
                 if (ScreenFlags.FEED) {
                     val services = routeServices()
                     val wiring = rememberFeedWiring(services)
-                    FeedDestination(
-                        target = homeFeedTarget(),
-                        sites = wiring.sites,
-                        reader = wiring.reader,
-                        onOpenThread = sourceOpenThread,
-                        onPlay = { provider, board, thread, attachment ->
-                            navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
-                        },
-                        onChooseBoards = { navController.navigateToTab(Route.BoardGallery) },
-                        settings = services.graph.settings.settings,
-                        saver = services.android.fileSaver,
-                    )
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f)) {
+                            FeedDestination(
+                                target = homeFeedTarget(),
+                                sites = wiring.sites,
+                                reader = wiring.reader,
+                                onOpenThread = sourceOpenThread,
+                                onPlay = { provider, board, thread, attachment ->
+                                    navController.navigate(selectedMediaRoute(provider, board, thread, attachment))
+                                },
+                                onChooseBoards = { navController.navigateToTab(Route.BoardGallery) },
+                                settings = services.graph.settings.settings,
+                                saver = services.android.fileSaver,
+                            )
+                        }
+                        if (!LocalOrbinNavigationAtSide.current) {
+                            PrimaryBottomBar(NextDestination.FEED, openPrimary)
+                        }
+                    }
                     return@SourceReaderRouteDestination
                 }
                 NextFeedWithSiteSwitcherScreen(

@@ -8,10 +8,11 @@ package com.orbin.presentation.flags
  * [SEARCH] is on: Search is the redesigned screen. [BOARDS] is on: Boards is the redesigned
  * screen. [CATALOG] is on: the catalog is the redesigned screen. [MEDIA_VIEWER] is on: the
  * media viewer is the redesigned screen. [IMMERSIVE] is on: the immersive card scroll is
- * available from the feed. The other screens stay off.
+ * available from the feed. [FEED] is on: the Home feed is the redesigned screen. Only [THREAD]
+ * stays off.
  */
 object ScreenFlags {
-    const val FEED = false
+    const val FEED = true
     const val THREAD = false
     const val MEDIA_VIEWER = true
     const val IMMERSIVE = true
