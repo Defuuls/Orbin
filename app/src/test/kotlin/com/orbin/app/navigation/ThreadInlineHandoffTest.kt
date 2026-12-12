@@ -4,15 +4,15 @@ import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.thread.ThreadEffect
 import com.orbin.presentation.thread.ThreadViewerFile
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ThreadInlineHandoffTest {
     @Test
-    fun theThreadFlagStaysOffAndThePageUsesTheExistingPlayer() {
-        assertFalse(ScreenFlags.THREAD)
+    fun theThreadPageUsesTheExistingInlinePlayer() {
+        assertTrue(ScreenFlags.THREAD)
         assertSame(InstalledInlinePlayer, threadInlinePlayer)
     }
 

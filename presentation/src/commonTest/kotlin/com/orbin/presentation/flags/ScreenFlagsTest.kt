@@ -1,14 +1,13 @@
 package com.orbin.presentation.flags
 
 import kotlin.test.Test
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ScreenFlagsTest {
     @Test
-    fun everyScreenExceptThreadIsOn() {
+    fun everyRedesignedScreenIsOn() {
         assertTrue(ScreenFlags.FEED)
-        assertFalse(ScreenFlags.THREAD)
+        assertTrue(ScreenFlags.THREAD)
         assertTrue(ScreenFlags.MEDIA_VIEWER)
         assertTrue(ScreenFlags.IMMERSIVE)
         assertTrue(ScreenFlags.BOARDS)
