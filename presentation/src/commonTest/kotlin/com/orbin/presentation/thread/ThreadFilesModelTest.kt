@@ -8,7 +8,6 @@ import com.orbin.core.model.MediaType
 import com.orbin.core.model.PlaybackPreferences
 import com.orbin.core.model.PlaybackScope
 import com.orbin.core.model.PlaybackSettings
-import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.runOnMain
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,11 +18,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ThreadFilesModelTest {
-    @Test
-    fun theThreadFlagStaysOff() {
-        assertFalse(ScreenFlags.THREAD)
-    }
-
     @Test
     fun filesFollowViewerOrderAndTheBoardPlaybackAndARevealStaysOnThatFile() =
         runOnMain {

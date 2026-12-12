@@ -26,7 +26,6 @@ import com.orbin.domain.repository.ThreadMemoryRepository
 import com.orbin.domain.repository.ThreadRepository
 import com.orbin.presentation.FakeSiteRegistry
 import com.orbin.presentation.copy.MessageKey
-import com.orbin.presentation.flags.ScreenFlags
 import com.orbin.presentation.media.RevealedMediaSession
 import com.orbin.presentation.runOnMain
 import com.orbin.presentation.state.ScreenState
@@ -50,11 +49,6 @@ internal val threadFixtureKey = ThreadKey(ProviderId("p"), BoardId("g"), ThreadI
 
 class ThreadViewModelTest {
     private val key = threadFixtureKey
-
-    @Test
-    fun threadScreenStaysOff() {
-        assertFalse(ScreenFlags.THREAD)
-    }
 
     @Test
     fun retryReplacesAFailure() =

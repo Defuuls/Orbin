@@ -144,8 +144,8 @@ a row is open.
 
 ### Thread
 
-The shared screen is behind `ScreenFlags.THREAD`, which stays off. Depth uses the muted reply
-rail from the design spec (one colour at every level), not the old depth colours.
+The shared screen is behind `ScreenFlags.THREAD`, which is on, on Android and iOS. Depth uses the
+muted reply rail from the design spec (one colour at every level), not the old depth colours.
 
 - [x] Nested replies, the 2 dp muted rail, and collapse
 - [x] Jump to the last seen post
@@ -170,8 +170,9 @@ rail from the design spec (one colour at every level), not the old depth colours
 - [x] Live refresh interval. Automatic backs off while nothing new arrives. Off, a saved copy, and a closed or archived thread do not poll. A missing thread stops the loop. Android polls only while resumed. iOS pauses when the scene resigns active
 - [x] Jump-button position setting. Settings > Reading > Jump button chooses the bottom end or the bottom start. The button sits at the bottom end until that choice is changed
 - [x] Deleted-thread archive. After a thread is gone, and only when Settings > Reading > Ask 4plebs for a deleted thread is on, the reader can ask for an archived copy. The screen shows that copy, or a fixed sentence for the failure. Off, nothing is offered and nothing is contacted
+- [ ] Released after a device check
 
-Turning `ScreenFlags.THREAD` on still needs an iOS inline player from the clean-room integration (Android already uses the existing player). `onOpenMediaFiltered`, `mediaScrollIndex`, `initialPostId`, and `threadTabsBar` are wired on the Android hosts. iOS takes the post and media index on the thread controller and filters the viewer files. The flag stays off until the iOS player exists.
+`ScreenFlags.THREAD` is on, shipping with the interim iOS thumbnail-plus-viewer behaviour (matching Media Viewer and Immersive) until the clean-room integration (PR5 + PR6) delivers the iOS inline player. Android plays inline video with the existing player. `onOpenMediaFiltered`, `mediaScrollIndex`, `initialPostId`, and `threadTabsBar` are wired on the Android hosts. iOS takes the post and media index on the thread controller and filters the viewer files. The previous thread screen stays as fallback until Phase 4.
 
 ### Media viewer
 
@@ -541,8 +542,8 @@ deletion. One PR per screen, on both apps. QA checks that screen's inventory row
 that screen's `ScreenFlags` entry is flipped, and Design gates the screen against the approved
 goldens at every window class, as defined in Phase 3. The old screen stays the fallback until Phase 4.
 
-`ScreenFlags` has ten entries. `SETTINGS`, `LIBRARY`, `ONBOARDING`, `SEARCH`, `BOARDS`,
-`CATALOG`, `MEDIA_VIEWER`, `IMMERSIVE`, and `FEED` are on. Only `THREAD` stays `const false`.
+`ScreenFlags` has ten entries. All ten are now on: `SETTINGS`, `LIBRARY`, `ONBOARDING`,
+`SEARCH`, `BOARDS`, `CATALOG`, `MEDIA_VIEWER`, `IMMERSIVE`, `FEED`, and `THREAD`.
 
 A screen's old code can be deleted only after its flag has shipped (Gate A). The Phase 3 exit on
 a real iPad and a foldable (Gate B) is required before deleting boards, the catalog, or the shell.
