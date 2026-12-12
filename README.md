@@ -4,9 +4,9 @@ Privacy-focused, read-only **Android & iOS imageboard browser** built with Kotli
 
 [Website](https://defuuls.github.io/Orbin/) · [Architecture](docs/architecture/README.md) · [Developer Guide](docs/wiki/Developer-Guide.md) · [Upgrade Summary](docs/upgrade-summary.md) · [iOS Build](docs/ios.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [License](LICENSE)
 
-**Current release:** [242 — Aurichalcite](https://github.com/Defuuls/Orbin/releases/tag/v242-Aurichalcite)
+**Current release:** [243 — Autunite](https://github.com/Defuuls/Orbin/releases/tag/v243-Autunite)
 
-**What's new in 242:** Native iOS/iPadOS video and WebM playback via Ktor + AVPlayer, cross-platform performance optimizations, dead code cleanup, and security/media hardening.
+**What's new in 243:** Unified Violet Compose Multiplatform UI across all 10 screens on Android, iPhone, and iPad — including Home Feed, Boards, Catalog, Thread, Media Viewer, Immersive scroll, Search, Library, Settings, and First Run.
 
 ![Orbin on a violet ground, with the app icon and phones showing Home, a thread, and the image viewer](docs/assets/orbin-hero-screenshot.png)
 
