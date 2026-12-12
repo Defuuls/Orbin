@@ -475,7 +475,7 @@ final class StartupSmokeTests: XCTestCase {
         waitUntilHittable([back], description: "Back leaves the catalog")
         back.tap()
         let closed = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in !back.isHittable && rootTab("Home").isHittable },
+            predicate: NSPredicate { _, _ in !back.isHittable && self.rootTab("Home").isHittable },
             object: nil
         )
         XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 30), .completed, "Back dismisses the catalog")
