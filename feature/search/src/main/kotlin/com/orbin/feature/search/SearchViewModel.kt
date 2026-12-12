@@ -13,6 +13,7 @@ import com.orbin.core.model.SearchQuery
 import com.orbin.core.model.SearchScope
 import com.orbin.core.model.allowsSystemNetworkFeatures
 import com.orbin.core.model.isPermanentlyFiltered
+import com.orbin.data.search.RetainedSearchBrowser
 import com.orbin.domain.repository.BoardPreferencesRepository
 import com.orbin.domain.repository.BoardRepository
 import com.orbin.domain.repository.SearchRepository

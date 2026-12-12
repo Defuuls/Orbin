@@ -4,12 +4,12 @@ import android.content.Context
 import android.content.Intent
 import com.orbin.core.common.network.DnsPrivacyMonitor
 import com.orbin.core.model.UpdateStatus
+import com.orbin.data.backup.BackupService
+import com.orbin.data.backup.BackupSummary
 import com.orbin.domain.repository.AppUpdater
 import com.orbin.domain.repository.ImageCacheRepository
 import com.orbin.domain.repository.VideoCacheRepository
 import com.orbin.domain.repository.WebSearchDataRepository
-import com.orbin.feature.settings.BackupService
-import com.orbin.feature.settings.BackupSummary
 import com.orbin.presentation.settings.BackupImportCounts
 import com.orbin.presentation.settings.SettingsServices
 import kotlinx.coroutines.flow.Flow
