@@ -1,33 +1,24 @@
-# Orbin 243 - Autunite
+# Orbin 244 - Aventurine
 # Prepared with scripts/prepare_release.py; see release/README.md.
 
-number = 243
-codename = "Autunite"
-version_code = 261
+number = 244
+codename = "Aventurine"
+version_code = 262
 
-highlight = "Unified Violet Compose Multiplatform UI across all 10 screens on Android, iPhone, and iPad — including Home Feed, Boards, Catalog, Thread, Media Viewer, Immersive scroll, Search, Library, Settings, and First Run."
+highlight = "Pictures load on every redesigned screen again, and iOS viewer videos open with Play."
 
 summary = [
-  "bump Orbin to 243-Autunite / versionCode 261",
-  "ship all 10 redesigned Compose Multiplatform screens on Android and iOS (Violet theme, Phase 3 iPad/foldable sidebar and keyboard shortcuts)",
-  "include Phase 4 prep (SharedGraph manual DI, iOS persistence migration, feature/ui-next decoupling) and clean-room :playback core PR1",
+  "bump Orbin to 244-Aventurine / versionCode 262",
+  "fix the v243 iPad findings: iOS viewer video, empty pictures on both apps, iPad catalog pane",
+  "iOS keeps the previous thread screen until the clean-room iOS inline player lands",
 ]
 
 [changelog]
-Added = [
-  "Redesign: all 10 Compose Multiplatform screens are now enabled on Android, iPhone, and iPad — Feed (Card, Compact, Grid, and Immersive card scroll), Boards, Catalog, Thread (nested replies, muted rail, Files grid, page save, quote previews, backlinks, OP/new filters, live refresh, 4plebs deleted-thread archive), Media Viewer, Search, Library (Watched, Saved, History, Downloads), Settings (declarative catalog with Your sites), and First Run.",
-  "iPad and foldables: adaptive icon rail (700-839 dp) and labeled sidebar (840+ dp), full-window sheets, per-window multi-window state across resizes, two-pane catalog/thread layouts, pointer hover, and hardware keyboard shortcuts (j/k, openBeside, Esc, Command/Ctrl+R, Command/Ctrl+L).",
-  "Sites: Settings > Your sites adds custom image boards by HTTPS address with engine detection (vichan/LynxChan), live multi-site fan-out loading, and safe removal that keeps bookmarks and history.",
-  "Playback: added clean-room shared playback core (:playback, PR1) on virtual time; redesigned Media Viewer, Immersive, and iOS Thread use still-frame + play-badge video handoff until Clean-Room PR6.",
-]
 Changed = [
-  "Appearance: Orbin now uses the Violet theme throughout. Any accent, custom color, or dynamic color you previously chose stays saved on your device so returning to an older version restores it. Exported and shared theme files no longer include accent lines; older builds reject those shorter files rather than misreading them.",
-  "Saved files: 'Keep new saved files in Orbin' is on by default on Android and iOS behind private storage and ask-before-Photos.",
-  "iOS: Compose root is now the single interface with first-frame fallback protection, tab persistence, and one-time migration of legacy orbin.native.* defaults and hidden_threads.txt into the shared store.",
-  "Architecture: replaced generated DI in SharedGraph with manual wiring and decoupled SearchRoute, AndroidSettingsServices, app-ios, and OrbinAsyncImage from legacy feature/reader modules.",
+  "Thread: iOS goes back to the previous thread screen until the clean-room iOS inline player lands, instead of showing the redesigned thread with a still frame in place of inline video. Android keeps the redesigned Thread screen with inline video.",
+  "Catalog: on iPad, while iOS keeps the previous thread screen, a thread opens full screen from a wide catalog instead of beside it. Before, the side pane showed the redesigned thread.",
 ]
 Fixed = [
-  "Android: wrapped redesigned Home Feed in PrimaryBottomBar on compact windows so bottom navigation remains available.",
-  "Media viewer & immersive chrome: fixed caption/page-count clearance at 600 dp, synced spoiler reveals between Thread and Viewer, and improved iOS share sheet popover anchoring.",
-  "Links & privacy: removed the in-app browser in favor of the system browser (honoring Strict DNS), cleared legacy cookies on upgrade, and kept the permanent child-abuse filter active on every path.",
+  "Media viewer: on iOS, a video opened from a thread no longer fails with \"This did not load.\" It shows the file's thumbnail, or a plain page when there is none, with Play. On both apps, a video whose thumbnail fails to load still offers Play.",
+  "Pictures: Feed, Immersive, Thread, Search and Library showed empty placeholders instead of pictures on Android and iOS. They now load through the app's own connection (encrypted DNS) on both.",
 ]
