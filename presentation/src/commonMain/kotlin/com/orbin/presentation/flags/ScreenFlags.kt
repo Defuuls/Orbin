@@ -6,12 +6,13 @@ package com.orbin.presentation.flags
  * the whole app paints Violet. [LIBRARY] is on: Library is the redesigned screen.
  * [ONBOARDING] is on: a new install opens the redesigned first run.
  * [SEARCH] is on: Search is the redesigned screen. [BOARDS] is on: Boards is the redesigned
- * screen. [CATALOG] is on: the catalog is the redesigned screen. The other screens stay off.
+ * screen. [CATALOG] is on: the catalog is the redesigned screen. [MEDIA_VIEWER] is on: the
+ * media viewer is the redesigned screen. The other screens stay off.
  */
 object ScreenFlags {
     const val FEED = false
     const val THREAD = false
-    const val MEDIA_VIEWER = false
+    const val MEDIA_VIEWER = true
     const val IMMERSIVE = false
     const val BOARDS = true
     const val CATALOG = true
