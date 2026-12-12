@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -46,8 +47,6 @@ import com.orbin.media.hasHttpStatus
 import com.orbin.media.video.InlineLoop
 import com.orbin.media.video.canAutoplayInFeed
 import com.orbin.network.interceptor.RetryAfter
-import com.orbin.uinext.components.InlineAction
-import com.orbin.uinext.components.ReaderSpoilerCover
 
 /**
  * Thin wrapper over Coil's [AsyncImage] with visible failure state and request diagnostics.
@@ -167,15 +166,18 @@ fun OrbinAsyncImage(
                         textAlign = TextAlign.Center,
                     )
                     if (showRetryOnFailure) {
-                        InlineAction(
-                            label = stringResource(R.string.media_retry),
-                            accent = true,
+                        TextButton(
                             onClick = {
                                 loadFailed = false
                                 failureMessage = null
                                 retryAttempt++
                             },
-                        )
+                        ) {
+                            Text(
+                                text = stringResource(R.string.media_retry),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
                 }
             }
@@ -235,7 +237,7 @@ fun MediaThumbnail(
         contentAlignment = Alignment.Center,
     ) {
         if (covered) {
-            ReaderSpoilerCover(onReveal = { revealed = true }, modifier = Modifier.fillMaxSize())
+            SpoilerOverlay(modifier = Modifier.fillMaxSize().clickable { revealed = true })
         } else {
             OrbinAsyncImage(
                 url = imageUrl,

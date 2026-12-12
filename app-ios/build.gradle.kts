@@ -28,9 +28,7 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":ui"))
             implementation(project(":presentation"))
-            implementation(project(":core:reader"))
-            implementation(project(":presentation"))
-            implementation(project(":ui"))
+            implementation(project(":domain"))
             implementation(project(":storage"))
             implementation(project(":platform"))
             implementation(project(":core:data"))
@@ -40,7 +38,6 @@ kotlin {
             implementation(project(":provider:api"))
             implementation(project(":provider:vichan"))
             implementation(project(":provider:lynxchan"))
-            implementation(project(":presentation"))
             implementation(libs.ktor.client.core)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)

@@ -7,10 +7,10 @@ import com.orbin.core.model.HistoryEntry
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.Thread
 import com.orbin.domain.filter.ContentPolicy
+import com.orbin.domain.link.LinkPolicy
 import com.orbin.provider.api.ImageBoardProvider
 import com.orbin.provider.api.ProviderException
 import io.ktor.http.HttpStatusCode
-import com.orbin.core.reader.safeExternalLink as sharedSafeExternalLink
 
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
@@ -85,4 +85,4 @@ internal fun Thread.toHistoryEntry(nowMillis: Long): HistoryEntry =
     )
 
 /** The shared HTTPS-only rule is used by both platform readers. */
-internal fun safeExternalLink(url: String): String? = sharedSafeExternalLink(url)
+internal fun safeExternalLink(url: String): String? = LinkPolicy.sanitize(url)
