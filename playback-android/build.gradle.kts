@@ -17,11 +17,16 @@ dependencies {
     api(libs.media3.exoplayer)
     api(libs.media3.common)
 
+    // The disk cache's downloads (PR3a) fetch with the app's own OkHttp client, passed in.
+    api(libs.okhttp)
+    implementation(libs.kotlinx.coroutines.core)
+
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.media3.test.utils)
     testImplementation(libs.media3.test.utils.robolectric)
 }
