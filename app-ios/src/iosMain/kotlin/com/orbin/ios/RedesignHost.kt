@@ -4,9 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.SavedStateHandle
-import coil3.ImageLoader
-import coil3.PlatformContext
-import coil3.network.ktor3.KtorNetworkFetcherFactory
 import com.orbin.core.model.BoardId
 import com.orbin.core.model.ProviderId
 import com.orbin.core.model.ThreadId
@@ -70,7 +67,7 @@ fun redesignCatalogController(
     return catalogController(
         model,
         "/$boardId/",
-        sharedCatalogImages,
+        sharedImages,
         onOpenThread,
         { url -> NativeUiLinks.open(url) },
         onBack,
@@ -96,6 +93,9 @@ fun redesignCatalogController(
         },
         windows = IosWindows.directory,
         windowId = foregroundIosWindowId(),
+        // The previous thread screen is SwiftUI and cannot sit beside the list, so while iOS
+        // keeps it every thread opens full screen, the same as on a narrow window.
+        threadsBeside = redesignThreadEnabled(),
         threadPane = { threadId ->
             val rowTitle =
                 (model.state.value as? ScreenState.Content)
@@ -127,12 +127,4 @@ private fun IosCatalogThread(
     }
     ThreadLiveWhileComposed(model)
     ThreadWithArchive(model, onClose = close)
-}
-
-private val sharedCatalogImages: ImageLoader by lazy {
-    ImageLoader
-        .Builder(PlatformContext.INSTANCE)
-        .components {
-            add(KtorNetworkFetcherFactory(httpClient = { AppGraph.client }))
-        }.build()
 }

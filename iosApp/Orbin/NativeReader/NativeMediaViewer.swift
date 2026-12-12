@@ -14,6 +14,8 @@ struct NativeMediaItem: Identifiable, Hashable {
     var postId: Int64 = 0
     /// [ThreadFile.key] when the shared viewer should keep a spoiler reveal. Empty on the current viewer.
     var fileKey: String = ""
+    /// The thumbnail the shared viewer draws as a video's still. Empty draws none, and Play still shows.
+    var thumbnail: String = ""
 }
 
 extension NativeMediaItem {
@@ -24,7 +26,8 @@ extension NativeMediaItem {
             isVideo: record.kind == "VIDEO" || record.kind == "WEBM" || record.kind == "AUDIO",
             kind: record.kind,
             isSpoiler: record.isSpoiler,
-            postId: record.postId
+            postId: record.postId,
+            thumbnail: record.thumbnail
         )
     }
 }

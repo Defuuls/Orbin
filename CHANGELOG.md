@@ -8,6 +8,11 @@ All notable changes to Orbin are documented here. The format is based on
 
 ### Changed
 - Thread: iOS goes back to the previous thread screen until the clean-room iOS inline player lands, instead of showing the redesigned thread with a still frame in place of inline video. Android keeps the redesigned Thread screen with inline video.
+- Catalog: on iPad, while iOS keeps the previous thread screen, a thread opens full screen from a wide catalog instead of beside it. Before, the side pane showed the redesigned thread.
+
+### Fixed
+- Media viewer: on iOS, a video opened from a thread no longer fails with "This did not load." It shows the file's thumbnail, or a plain page when there is none, with Play. On both apps, a video whose thumbnail fails to load still offers Play.
+- Pictures: Feed, Immersive, Thread, Search and Library showed empty placeholders instead of pictures on Android and iOS. They now load through the app's own connection (encrypted DNS) on both.
 
 ## [243-Autunite] - 2026-12-12
 

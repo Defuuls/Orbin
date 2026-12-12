@@ -58,6 +58,7 @@ fun catalogController(
     onOpenShownFile: (Long, String, Boolean) -> Unit = { _, _, _ -> },
     windows: WindowDirectory? = null,
     windowId: String? = null,
+    threadsBeside: Boolean = true,
 ): UIViewController {
     val slot = ShortcutSlot()
     val compose =
@@ -88,6 +89,7 @@ fun catalogController(
                         model::onIntent,
                         threadPane = threadPane,
                         onDetailSelection = { id -> if (id == null) model.detailThread.close() },
+                        threadsBeside = threadsBeside,
                     )
                 }
             }

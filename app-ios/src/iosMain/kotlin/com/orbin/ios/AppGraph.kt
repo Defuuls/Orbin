@@ -104,6 +104,8 @@ internal object AppGraph {
         )
 
     init {
+        // Shared screens that are handed no image loader use Coil's singleton: make it this client's.
+        installSharedImages()
         scope.launch(Dispatchers.IO) {
             retireLegacyIosImageCache()
             NSURLCache.sharedURLCache.removeAllCachedResponses()

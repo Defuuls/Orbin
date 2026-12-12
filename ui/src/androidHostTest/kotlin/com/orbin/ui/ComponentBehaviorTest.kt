@@ -182,6 +182,30 @@ class TouchBoundsTest {
     }
 
     @Test
+    fun aScreenThatProvidesNoRendererStillLoadsRealImages() {
+        val fetches = AtomicInteger(0)
+        val loader =
+            ImageLoader
+                .Builder(RuntimeEnvironment.getApplication())
+                .components { add(CountingFetchers { fetches.incrementAndGet() }) }
+                .build()
+        composeRule.setContent {
+            CompositionLocalProvider(LocalCoilImageLoader provides loader) {
+                OrbinTheme {
+                    PostRow(
+                        post = sample(WIDE.copy(model = BytesKey(NETWORK_MODEL))),
+                        mediaRevealed = true,
+                        onClick = {},
+                        onRevealMedia = {},
+                        onRetryMedia = {},
+                    )
+                }
+            }
+        }
+        composeRule.waitUntil(5_000) { fetches.get() > 0 }
+    }
+
+    @Test
     fun spoilerThumbnailKeepsTheSquareAndDoesNotFetch() {
         var fetches by mutableIntStateOf(0)
         composeRule.setContent {

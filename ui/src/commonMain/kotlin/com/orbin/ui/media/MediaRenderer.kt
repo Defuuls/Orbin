@@ -21,34 +21,40 @@ class MediaRenderer(
     ) = content(media, scale)
 }
 
-val LocalMediaRenderer =
-    staticCompositionLocalOf {
-        MediaRenderer { _, _ ->
-            Box(Modifier.fillMaxSize().background(LocalScheme.current.placeholder))
-        }
-    }
-
 /** Set by tests and by the host when the app's encrypted-DNS loader should serve bytes. */
 val LocalCoilImageLoader = staticCompositionLocalOf<ImageLoader?> { null }
 
-/** Coil 3. A spoiler never composes this until the reader reveals it. Images are centre-cropped. */
+/**
+ * Coil 3, drawn over the placeholder colour, which shows while the bytes load or when they fail.
+ * With no [LocalCoilImageLoader], Coil's singleton loader serves the bytes: on Android the app's
+ * encrypted-DNS loader (`OrbinApplication`), on iOS the loader `AppGraph` installs on the app's
+ * one HTTP client. A spoiler never composes this until the reader reveals it.
+ */
 val CoilMediaRenderer =
     MediaRenderer { media, scale ->
         val loader = LocalCoilImageLoader.current
-        if (loader == null) {
-            AsyncImage(
-                model = media.model,
-                contentDescription = media.description,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = scale,
-            )
-        } else {
-            AsyncImage(
-                model = media.model,
-                contentDescription = media.description,
-                imageLoader = loader,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = scale,
-            )
+        Box(Modifier.fillMaxSize().background(LocalScheme.current.placeholder)) {
+            if (loader == null) {
+                AsyncImage(
+                    model = media.model,
+                    contentDescription = media.description,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = scale,
+                )
+            } else {
+                AsyncImage(
+                    model = media.model,
+                    contentDescription = media.description,
+                    imageLoader = loader,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = scale,
+                )
+            }
         }
     }
+
+/**
+ * The renderer every shared screen uses: real images by default. A host or test that needs
+ * another one (a placeholder in a screenshot, a counting fake) provides it.
+ */
+val LocalMediaRenderer = staticCompositionLocalOf { CoilMediaRenderer }

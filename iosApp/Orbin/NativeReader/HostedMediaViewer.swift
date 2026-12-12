@@ -109,7 +109,8 @@ private struct SharedMediaViewerRepresentable: UIViewControllerRepresentable {
                 animated: item.kind == "ANIMATED_IMAGE",
                 spoiler: item.isSpoiler,
                 audio: item.kind == "AUDIO",
-                key: item.fileKey
+                key: item.fileKey,
+                thumbnail: item.thumbnail
             )
         }
         return MediaViewerHostKt.sharedMediaViewerController(

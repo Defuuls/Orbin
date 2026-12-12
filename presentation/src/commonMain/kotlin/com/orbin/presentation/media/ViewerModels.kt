@@ -135,21 +135,40 @@ fun opensExistingPlayer(kind: ViewerKind): Boolean = kind == ViewerKind.Video ||
 
 fun canOfferShare(file: ViewerFile): Boolean = file.url.isNotBlank()
 
-fun MediaAttachment.toViewerFile(key: String): ViewerFile =
-    ViewerFile(
+/**
+ * The picture the viewer draws for a file. A video or audio source is not a picture, so a file the
+ * existing player opens never falls back to it. With no thumbnail, that page draws no picture and
+ * still offers Play (see [viewerDrawsStill]). An image with no thumbnail draws its source.
+ */
+fun viewerStill(
+    kind: ViewerKind,
+    thumbnailUrl: String,
+    sourceUrl: String,
+): String = thumbnailUrl.ifBlank { if (opensExistingPlayer(kind)) "" else sourceUrl }
+
+/**
+ * Whether a page waits for its picture before it is ready. A page the existing player opens with
+ * no still is ready at once, so its Play badge shows instead of a failure.
+ */
+fun viewerDrawsStill(file: ViewerFile): Boolean = file.still.isNotBlank() || !opensExistingPlayer(file.kind)
+
+fun MediaAttachment.toViewerFile(key: String): ViewerFile {
+    val kind =
+        when (type) {
+            MediaType.ANIMATED_IMAGE -> ViewerKind.Gif
+            MediaType.VIDEO -> ViewerKind.Video
+            MediaType.AUDIO -> ViewerKind.Audio
+            MediaType.IMAGE, MediaType.UNKNOWN -> ViewerKind.Image
+        }
+    return ViewerFile(
         key = key,
         name = originalFileName.ifBlank { sourceUrl.substringAfterLast('/') },
         url = sourceUrl,
-        still = thumbnailUrl.ifBlank { sourceUrl },
+        still = viewerStill(kind, thumbnailUrl, sourceUrl),
         width = width,
         height = height,
         sizeBytes = sizeBytes,
-        kind =
-            when (type) {
-                MediaType.ANIMATED_IMAGE -> ViewerKind.Gif
-                MediaType.VIDEO -> ViewerKind.Video
-                MediaType.AUDIO -> ViewerKind.Audio
-                MediaType.IMAGE, MediaType.UNKNOWN -> ViewerKind.Image
-            },
+        kind = kind,
         spoiler = isSpoiler,
     )
+}

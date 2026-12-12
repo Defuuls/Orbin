@@ -81,7 +81,8 @@ func redesignPresentedMedia(_ request: ThreadViewerRequest) -> RedesignPresented
                 kind: kind.name,
                 isSpoiler: file.spoiler,
                 postId: file.postId,
-                fileKey: file.key
+                fileKey: file.key,
+                thumbnail: file.thumbnail
             )
         },
         initialIndex: Int(request.index),

@@ -3,6 +3,7 @@ package com.orbin.ui.media
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -23,6 +24,7 @@ import com.orbin.presentation.media.ViewerIntent
 import com.orbin.presentation.media.ViewerKind
 import com.orbin.presentation.media.ViewerLoad
 import com.orbin.presentation.media.ViewerMetrics
+import com.orbin.presentation.media.pageLoad
 import com.orbin.ui.theme.OrbinTheme
 import com.orbin.ui.tokens.OrbinMetrics
 import org.junit.Rule
@@ -52,6 +54,39 @@ class MediaViewerInteractionTest {
         composeRule.onNodeWithTag(ViewerTags.PLAY).performClick()
         assertEquals(1, plays)
         assertEquals(0, saves)
+    }
+
+    @Test
+    fun aVideoWithNoStillIsReadyAndOffersPlay() {
+        var plays by mutableIntStateOf(0)
+        var frames by mutableIntStateOf(0)
+        val file = video().copy(still = "")
+        val controller = showLoading(file, plays = { plays += 1 }) { _, _ -> frames += 1 }
+        assertEquals(ViewerLoad.Ready, phaseOf(controller, file.key))
+        assertEquals(0, frames)
+        composeRule.onNodeWithTag(ViewerTags.FAILURE).assertDoesNotExist()
+        composeRule.onNodeWithTag(ViewerTags.PLAY).performClick()
+        assertEquals(1, plays)
+    }
+
+    @Test
+    fun aVideoWhoseStillFailsStillOffersPlay() {
+        var plays by mutableIntStateOf(0)
+        val file = video()
+        val controller = showLoading(file, plays = { plays += 1 }) { _, onFailed -> onFailed(true) }
+        assertEquals(ViewerLoad.Ready, phaseOf(controller, file.key))
+        composeRule.onNodeWithTag(ViewerTags.FAILURE).assertDoesNotExist()
+        composeRule.onNodeWithTag(ViewerTags.PLAY).performClick()
+        assertEquals(1, plays)
+    }
+
+    @Test
+    fun anImageWhoseStillFailsIsNotReady() {
+        val file = image()
+        val controller = showLoading(file) { _, onFailed -> onFailed(false) }
+        val phase = phaseOf(controller, file.key)
+        assertTrue(phase == ViewerLoad.Waiting || phase == ViewerLoad.Failed, "an image failure is not ready: $phase")
+        composeRule.onNodeWithTag(ViewerTags.PLAY).assertDoesNotExist()
     }
 
     @Test
@@ -143,6 +178,36 @@ class MediaViewerInteractionTest {
         return controller
     }
 
+    /** Starts the page loading, with a frame that calls [frame] with its ready and failed callbacks. */
+    private fun showLoading(
+        file: ViewerFile,
+        plays: () -> Unit = {},
+        frame: (() -> Unit, (Boolean) -> Unit) -> Unit,
+    ): MediaViewerController {
+        val controller = MediaViewerController(files = listOf(file))
+        composeRule.setContent {
+            val state by controller.state.collectAsState()
+            OrbinTheme {
+                CompositionLocalProvider(
+                    LocalViewerFrames provides
+                        ViewerFrames { _, _, onReady, onFailed ->
+                            LaunchedEffect(Unit) { frame(onReady, onFailed) }
+                            Box(Modifier.fillMaxSize())
+                        },
+                ) {
+                    MediaViewerScreen(
+                        files = controller.files,
+                        state = state,
+                        onIntent = controller::onIntent,
+                        actions = ViewerActions(onPlay = { plays() }),
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        return controller
+    }
+
     private fun showController(controller: MediaViewerController) {
         composeRule.setContent {
             val state by controller.state.collectAsState()
@@ -164,6 +229,14 @@ class MediaViewerInteractionTest {
         }
         composeRule.waitForIdle()
     }
+}
+
+private fun phaseOf(
+    controller: MediaViewerController,
+    key: String,
+): ViewerLoad {
+    val state = controller.state.value
+    return state.pageLoad(key).phase
 }
 
 private const val LONG_NAME = "evening-board-capture-very-long-file-name-that-must-not-cover-the-count.jpg"
