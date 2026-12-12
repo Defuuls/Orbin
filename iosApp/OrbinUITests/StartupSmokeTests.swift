@@ -54,7 +54,10 @@ final class StartupSmokeTests: XCTestCase {
             waitUntilHittable([home], description: "The Home tab after setup")
             XCTAssertFalse(labeled("Welcome to Orbin").exists, "The redesigned first run is not the old wizard")
             XCTAssertFalse(identified("first-run-home").exists, "Start leaves the redesigned first run")
-            try assertHomeShowsThreads(button("Choose Boards"))
+            let chooseBoards = app.buttons.matching(
+                NSPredicate(format: "label ==[c] %@", "Choose boards")
+            ).firstMatch
+            try assertHomeShowsThreads(chooseBoards)
 
             app.terminate()
             app.launch()
@@ -64,7 +67,7 @@ final class StartupSmokeTests: XCTestCase {
                 "A finished follow must not open first run again"
             )
             waitUntilHittable([home], description: "The Home tab after a cold launch")
-            try assertHomeShowsThreads(button("Choose Boards"))
+            try assertHomeShowsThreads(chooseBoards)
             return
         }
 
@@ -74,7 +77,9 @@ final class StartupSmokeTests: XCTestCase {
         waitUntilHittable([home], description: "The Home tab")
         XCTAssertFalse(labeled("Welcome to Orbin").exists, "The native reader has no separate onboarding")
 
-        let chooseBoards = button("Choose Boards")
+        let chooseBoards = app.buttons.matching(
+            NSPredicate(format: "label ==[c] %@", "Choose boards")
+        ).firstMatch
         waitUntilExists([chooseBoards], description: "An empty Home offers Choose Boards")
         attachScreenshot(named: "ios-first-run-empty-home")
 

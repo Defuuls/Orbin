@@ -61,9 +61,15 @@ class TabScreenTest {
 class RootTabsTest {
     @Test
     fun itOpensOnHomeWithOnlyHomeLoaded() {
-        val tabs = RootTabs(SavedStateHandle())
-
-        assertEquals(RootTabsState(RootTab.Home, setOf(RootTab.Home), existingTab = RootTab.Home), tabs.state.value)
+        val off = TabFlags(feed = false, boards = false, library = false, settings = false)
+        assertEquals(
+            RootTabsState(RootTab.Home, setOf(RootTab.Home), existingTab = RootTab.Home),
+            RootTabs(SavedStateHandle(), flags = off).state.value,
+        )
+        assertEquals(
+            RootTabsState(RootTab.Home, setOf(RootTab.Home), existingTab = null),
+            RootTabs(SavedStateHandle(), flags = off.copy(feed = true)).state.value,
+        )
     }
 
     @Test

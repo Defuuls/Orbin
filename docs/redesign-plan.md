@@ -392,14 +392,15 @@ Each screen PR that owns a root tab (Feed for Home, Boards, Library, Settings) a
 stops the old reader embedding it in hosted mode.
 
 1. **Feed** (Home and board feeds; card, compact and grid layouts)
-   - [x] Compact list, 64 dp thumb, 4 dp radius, row at least 80. Behind `ScreenFlags.FEED`, which is off
+   - [x] Compact list, 64 dp thumb, 4 dp radius, row at least 80. Behind `ScreenFlags.FEED`, which is on
    - [x] Grid, 8 dp tile radius
    - [x] Card layout: 12 dp inset and gap, 16:9 media, layout sheet
    - [x] Layout sheet rows are Card, Compact, and Grid. Immersive stays hidden until the pager
    - [x] Layout is stored per surface and falls back to the catalog mode
    - [x] iOS hosts the feed in the posts tab and collects Open, Play, and Choose boards
    - [x] Sort tabs, pull to refresh, per-card new count, failure and empty states
-   - [x] Flag default is off. The existing feed stays on screen
+   - [x] `ScreenFlags.FEED` is on on Android and iOS; the previous feed stays as the fallback until Phase 4
+   - [ ] Released after a device check
 2. **Thread** (nesting, swipes, jump button, new replies, quotes)
 3. **Media viewer** (pager, video, covers, save and share) — behind its flag. Every inventory row above is open.
    - [ ] Video playback comes only from the gated clean-room integration. Nobody builds it fresh from
@@ -537,8 +538,8 @@ deletion. One PR per screen, on both apps. QA checks that screen's inventory row
 that screen's `ScreenFlags` entry is flipped, and Design gates the screen against the approved
 goldens at every window class, as defined in Phase 3. The old screen stays the fallback until Phase 4.
 
-`ScreenFlags` has ten entries. `SETTINGS`, `LIBRARY`, `ONBOARDING`, `SEARCH`, `BOARDS`, and
-`CATALOG` are on. The others stay `const false`: `FEED`, `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`.
+`ScreenFlags` has ten entries. `SETTINGS`, `LIBRARY`, `ONBOARDING`, `SEARCH`, `BOARDS`,
+`CATALOG`, and `FEED` are on. The others stay `const false`: `THREAD`, `MEDIA_VIEWER`, `IMMERSIVE`.
 
 A screen's old code can be deleted only after its flag has shipped (Gate A). The Phase 3 exit on
 a real iPad and a foldable (Gate B) is required before deleting boards, the catalog, or the shell.
