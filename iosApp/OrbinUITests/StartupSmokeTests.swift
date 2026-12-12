@@ -40,8 +40,9 @@ final class StartupSmokeTests: XCTestCase {
 
     /// A fresh install with the onboarding flag on opens the redesigned first run. Following /3/
     /// finishes setup and fills Home, and that follow survives a cold launch. When the flag is
-    /// off, the Compose root's empty Home still offers Choose Boards and a star fills Home.
-    /// Skips, rather than fails, when the live directory or the board's catalog can't load.
+    /// off, the Compose root's empty Home still offers Choose Boards, and starring `/3/` in its
+    /// catalog cover fills Home. Skips, rather than fails, when the live directory or that catalog
+    /// can't load.
     func testFirstLaunchFillsHomeOnceABoardIsStarred() throws {
         app.launch()
         dismissReleaseNotesIfPresent()
@@ -86,14 +87,12 @@ final class StartupSmokeTests: XCTestCase {
         try waitForLiveLoad(board, what: "board directory")
         attachScreenshot(named: "ios-first-run-boards")
         board.tap()
-
-        let star = button("Add to favorites")
-        waitUntilHittable([star], description: "Opening /3/ shows its star")
-        hasOpenedFeed = true
-        star.tap()
-        waitUntilExists([button("Remove from favorites")], description: "The star saves /3/ as a favorite")
-
-        openHomeFromJumpBar()
+        try starCatalogBoard()
+        openHomeFromCatalog()
+        // Home already loaded, empty, before the star. Read favorites again.
+        if becomesHittable([chooseBoards], timeout: 10) {
+            refreshOpenHome()
+        }
         try assertHomeShowsThreads(chooseBoards)
 
         // The favorite persists, so a cold launch opens a filled Home.
@@ -451,28 +450,40 @@ final class StartupSmokeTests: XCTestCase {
         throw skipForUnavailableDirectory("The \(what) still failed after one retry.")
     }
 
-    /// The title of a board's feed opens the Jump Bar, which lists Home first.
-    private func openHomeFromJumpBar() {
-        let title = app.buttons.matching(
-            NSPredicate(format: "label BEGINSWITH %@ AND NOT label CONTAINS %@", "/3/", "3DCG")
+    /// Stars the open catalog board. The cover's star is `catalog-star` ("Star board", then
+    /// "Unstar board"). This is the same favorite Home reads.
+    private func starCatalogBoard() throws {
+        let star = identified("catalog-star")
+        try waitForLiveLoad(star, what: "board catalog")
+        hasOpenedFeed = true
+        star.tap()
+        let saved = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@ AND label == %@", "catalog-star", "Unstar board")
         ).firstMatch
-        waitUntilHittable([title], description: "The /3/ title opens the Jump Bar")
-        title.tap()
-        // The Compose Home tab is also labeled Home and sits under the sheet. Ask for the row.
-        let home = jumpBarEntry("home")
-        let exposed = becomesHittable([home], timeout: 30)
-        XCTAssertTrue(
-            exposed && home.exists && home.isHittable,
-            "The Jump Bar sheet exposes its Home row to accessibility"
-        )
-        home.tap()
+        waitUntilExists([saved], description: "The star saves /3/ as a favorite")
     }
 
-    /// A Jump Bar row, `jump-bar-entry-<id>` (`nativeJumpBarRowIdentifier`; Home is `home`).
-    private func jumpBarEntry(_ id: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier == %@", "jump-bar-entry-" + id)
-        ).firstMatch
+    /// Leaves the catalog cover, then opens Home. Phone uses `orbin-nav-item-`; iPad's rail and
+    /// sidebar use `orbin-side-item-`. Back is `catalog-back`.
+    private func openHomeFromCatalog() {
+        let back = identified("catalog-back")
+        waitUntilHittable([back], description: "Back leaves the catalog")
+        back.tap()
+        let closed = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in !back.isHittable && rootTab("Home").isHittable },
+            object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 30), .completed, "Back dismisses the catalog")
+        rootTab("Home").tap()
+    }
+
+    /// The open Home feed does not watch favorites, so a star from the catalog is invisible until
+    /// this refresh. Command-R is the feed's refresh shortcut; the drag is the pull to refresh.
+    private func refreshOpenHome() {
+        app.typeKey("r", modifierFlags: .command)
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.30))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.80))
+        start.press(forDuration: 0.05, thenDragTo: end)
     }
 
     /// Home has settled on rows: not loading, not empty, and not offering Choose Boards. A
