@@ -26,6 +26,8 @@ large repository locally understandable without tracing the whole dependency gra
 | `storage` | the Room schema, DAOs and database-only repositories, and board preferences (DataStore), shared with iOS | a table, query, migration, bookmark/history rule or followed-board rule changes |
 | `network` | shared OkHttp client, the Ktor client on top of it, connectivity | HTTP policy, DoH, caching or connectivity changes |
 | `media` | Coil/Media3/download mechanics | actual image/video loading or playback changes |
+| `playback` | the clean-room video playback core: state machine, fail clocks, player pool, 429 countdown, preload set (pure Kotlin, shared with iOS; depends on no project) | a playback rule from [the spec](../media/video-playback-spec.md) changes |
+| `playback-android` | the clean-room ExoPlayer engine the `playback` core drives (depends only on `:playback`, never on `:media`) | how a real Android player reports to the core, buffers or is torn down |
 | `provider:api` | provider SPI, capabilities, contract + diagnostics | cross-engine behavior or provider guarantees change |
 | `provider:vichan` | Vichan protocol adapter (KMP, Ktor) | Vichan JSON/HTML quirks change |
 | `provider:lynxchan` | LynxChan protocol adapter (KMP, Ktor) | LynxChan JSON/HTML quirks change |
