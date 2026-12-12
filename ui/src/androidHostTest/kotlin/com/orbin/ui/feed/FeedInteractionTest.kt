@@ -280,8 +280,15 @@ class FeedInteractionTest {
     }
 
     @Test
-    fun layoutSheetNamesHomeAndHidesImmersive() {
+    fun layoutSheetNamesHomeAndShowsImmersive() {
         show(FeedLayout.Card, mutableListOf(), sheet = true)
+        composeRule.onNodeWithText("Layout for Home").assertIsDisplayed()
+        composeRule.onNodeWithText("Immersive").assertIsDisplayed()
+    }
+
+    @Test
+    fun layoutSheetHidesImmersiveWhenFlagIsOff() {
+        show(FeedLayout.Card, mutableListOf(), sheet = true, showImmersive = false)
         composeRule.onNodeWithText("Layout for Home").assertIsDisplayed()
         composeRule.onAllNodesWithText("Immersive").assertCountEquals(0)
     }
@@ -305,6 +312,7 @@ class FeedInteractionTest {
         layout: FeedLayout,
         intents: MutableList<FeedIntent>,
         sheet: Boolean = false,
+        showImmersive: Boolean = com.orbin.presentation.flags.ScreenFlags.IMMERSIVE,
     ) {
         composeRule.setContent {
             OrbinTheme(preference = AppearancePreference.Dark) {
@@ -312,6 +320,7 @@ class FeedInteractionTest {
                     state = ScreenState.Content(sample(layout, sheet = sheet)),
                     onIntent = { intents += it },
                     modifier = Modifier.fillMaxSize(),
+                    showImmersive = showImmersive,
                 )
             }
         }
