@@ -486,12 +486,6 @@ final class StartupSmokeTests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 
-    private func identified(_ identifier: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier == %@", identifier)
-        ).firstMatch
-    }
-
     /// Home has settled on rows: not loading, not empty, and not offering Choose Boards. A
     /// catalog that fails to load skips the test, as the directory does.
     private func assertHomeShowsThreads(_ chooseBoards: XCUIElement) throws {
