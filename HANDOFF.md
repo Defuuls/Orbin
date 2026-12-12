@@ -379,9 +379,10 @@ CI jobs, by workflow file:
 | `.github/workflows/ios.yml` | iOS app (Release archive) | macos-26-intel | device archive |
 | `.github/workflows/codeql.yml` | CodeQL / Analyze | ubuntu | static security analysis |
 
-The iOS workflow runs only when a push touches iOS-relevant paths (`app-ios/**`, `iosApp/**`,
-`ui/**`, `presentation/**`, `CHANGELOG.md` and others listed in `ios.yml`). A docs-only PR does not
-run it.
+The iOS workflow runs on every PR and every push to `main`. Its first job, `iOS paths`, checks the
+change against `IOS_PATHS` in `scripts/ios_paths.py`, which is the only list of iOS-relevant paths
+(`app-ios/**`, `iosApp/**`, `ui/**`, `presentation/**`, `CHANGELOG.md` and others). When nothing
+matches, both macOS jobs are skipped, so a docs-only or Android-only PR does not wait for a Mac.
 
 **macOS runner queue.** The two iOS app jobs often wait a long time in the queue and take a long
 time to run. At snapshot time, `iOS app (simulator)` on #1168 sat queued for about two hours

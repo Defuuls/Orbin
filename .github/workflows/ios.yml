@@ -1,50 +1,17 @@
 name: iOS
 
 # Builds the iOS app on macOS: native tests and the app on the simulator, plus a separate
-# Release archive for devices. No signing, so it needs no secrets and runs on every PR or main
-# push that can change what the iOS app compiles. Uploading to TestFlight is testflight.yml.
+# Release archive for devices. No signing, so it needs no secrets. It runs on every PR and main
+# push, and skips the macOS jobs when nothing the iOS app compiles changed. Uploading to
+# TestFlight is testflight.yml.
 on:
+  # No paths filter: both macOS checks are required on main, so they must report on every pull
+  # request. The `changes` job below decides from scripts/ios_paths.py (the only list of iOS
+  # paths) and skips the macOS jobs when nothing iOS-relevant changed. A skipped required check
+  # counts as passing.
   push:
     branches: [main]
-    paths: &ios-paths
-      - 'app-ios/**'
-      - 'iosApp/**'
-      - 'ui-next/**'
-      # Phase 2 screens and the new player will bring :ui and :media into the iOS app.
-      - 'ui/**'
-      - 'media/**'
-      - 'platform/**'
-      - 'core/designsystem/**'
-      - 'core/ui/**'
-      - 'core/reader/**'
-      - 'core/model/**'
-      - 'core/common/**'
-      - 'domain/**'
-      - 'presentation/**'
-      - 'provider/**'
-      - 'storage/**'
-      - 'core/data/**'
-      - 'core/graph/**'
-      - 'core/network/**'
-      - 'build-logic/**'
-      - 'gradle/**'
-      - '*.gradle.kts'
-      - 'gradle.properties'
-      - 'gradlew'
-      - 'gradlew.bat'
-      - 'CHANGELOG.md'
-      - 'scripts/prepare_ios_framework_metadata.py'
-      - 'scripts/tests/test_prepare_ios_framework_metadata.py'
-      - 'scripts/prepare_ios_purpose_strings.py'
-      - 'scripts/tests/test_prepare_ios_purpose_strings.py'
-      - 'scripts/boot_ios_simulator.py'
-      - 'scripts/tests/test_boot_ios_simulator.py'
-      - '.github/actions/setup-jdk-gradle/**'
-      - '.github/actions/setup-xcodegen/**'
-      - '.github/workflows/ios.yml'
-      - '.github/workflows/testflight.yml'
   pull_request:
-    paths: *ios-paths
   workflow_dispatch:
 
 concurrency:
@@ -55,8 +22,30 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: iOS paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ios: ${{ steps.decide.outputs.ios }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Decide whether this change can affect the iOS app
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 scripts/ios_paths.py --event "$EVENT" --base "$BASE" --head "$HEAD"
+
   release-archive:
     name: iOS app (Release archive)
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
     # Match TestFlight's runner and memory budget for the optimized device framework link.
     runs-on: macos-26-intel
     timeout-minutes: 90
@@ -136,6 +125,8 @@ jobs:
 
   build:
     name: iOS app (simulator)
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
     # Apple silicon, so the arm64 simulator tests run natively.
     runs-on: macos-26
     steps:
