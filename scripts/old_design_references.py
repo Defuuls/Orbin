@@ -8,8 +8,8 @@ listed file no longer contains one, so the list can only shrink.
 
 kotlin-inject is banned, the same as Hilt and the old design names.
 
-This file, its test, the plan and the allowlist are not scanned. They name the
-patterns, or they list the files that contain them.
+This file, its test, the plan, the handoff (HANDOFF.md) and the allowlist are not
+scanned. They name the patterns, or they list the files that contain them.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ ALLOWLIST = ROOT / "scripts" / "old_design_allowlist.txt"
 IMPORT_ALLOWLIST = ROOT / "scripts" / "old_ui_import_allowlist.txt"
 EXEMPT = frozenset(
     {
+        "HANDOFF.md",
         "docs/redesign-plan.md",
         "scripts/old_design_allowlist.txt",
         "scripts/old_ui_import_allowlist.txt",
