@@ -24,7 +24,7 @@ Changed = [
   "Appearance: Orbin now uses the Violet theme throughout. Any accent, custom color, or dynamic color you previously chose stays saved on your device so returning to an older version restores it. Exported and shared theme files no longer include accent lines; older builds reject those shorter files rather than misreading them.",
   "Saved files: 'Keep new saved files in Orbin' is on by default on Android and iOS behind private storage and ask-before-Photos.",
   "iOS: Compose root is now the single interface with first-frame fallback protection, tab persistence, and one-time migration of legacy orbin.native.* defaults and hidden_threads.txt into the shared store.",
-  "Architecture: replaced kotlin-inject in SharedGraph with manual DI and decoupled SearchRoute, AndroidSettingsServices, app-ios, and OrbinAsyncImage from legacy feature/reader modules.",
+  "Architecture: replaced generated DI in SharedGraph with manual wiring and decoupled SearchRoute, AndroidSettingsServices, app-ios, and OrbinAsyncImage from legacy feature/reader modules.",
 ]
 Fixed = [
   "Android: wrapped redesigned Home Feed in PrimaryBottomBar on compact windows so bottom navigation remains available.",
