@@ -214,6 +214,17 @@ The PR queue and all ten flips are done (section 1). What is left:
   lists its own device checklist. The Settings checks still owed are in
   [docs/redesign-handoff.md](docs/redesign-handoff.md). On iOS the Thread screen is the previous
   one, by design (section 1).
+- **First iPad run of 243 (12:54 AM CT, Dec 12) found three bugs, fixed on `main` after 243:** every
+  video page in the iOS viewer failed ("This did not load."), because iOS passed the .mp4 as the
+  still. Feed, Immersive, Thread, Search and Library drew empty picture boxes on both apps,
+  because only the catalog and boards provided the Coil renderer. And on iPad the catalog's side
+  pane showed the redesigned thread although iOS keeps the previous one. So 243 is not a clean
+  build to finish the device checks on: check those screens again on the next build. The viewer's
+  top bar only spans a centered 560 dp column on iPad. That is the approved design
+  (docs/design-system/media-viewer.md, decision 13), not a bug.
+- Until PR6, the iOS catalog opens threads full screen on every window (`threadsBeside =
+  redesignThreadEnabled()` in `app-ios/.../RedesignHost.kt`). The catalog two-pane part of the
+  Phase 3 exit (2.1) can be checked on a foldable now, and on iPad only after PR6.
 - The owner also still owes the clean-room device baselines (2.2.1): CH-04, 05, 11 to 14, 17 and
   18 on a Pixel 10 Pro XL, an iPhone with ProMotion and an iPad.
 - Gate A: a screen's old code is deleted only after its flag has shipped **and** its device checks
