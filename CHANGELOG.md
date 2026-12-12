@@ -6,6 +6,9 @@ All notable changes to Orbin are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+- Thread: iOS goes back to the previous thread screen until the clean-room iOS inline player lands, instead of showing the redesigned thread with a still frame in place of inline video. Android keeps the redesigned Thread screen with inline video.
+
 ## [243-Autunite] - 2026-12-12
 
 ### Added
@@ -56,7 +59,7 @@ All notable changes to Orbin are documented here. The format is based on
 - Links: the in-app browser is removed on Android and iOS, with its "Open links in the app" setting. Links open in the system browser (Custom Tabs on Android, honouring incognito custom tabs; the default browser on iOS), and still not at all under Strict DNS. The cookies, logins and cache the old browser kept are deleted the first time the updated app starts.
 
 ### Changed
-- Thread: Android opens the redesigned Thread screen with nested replies, the muted reply rail, collapse and auto-collapse, jump button and jump-to-last-seen, in-thread search, Files grid, page save, quote previews and backlinks, OP/new filters, live refresh, and 4plebs archive lookup. Android plays one https video inline with the existing player. iOS keeps the previous thread screen until the clean-room iOS inline player lands, instead of showing the redesigned thread with a still frame in place of inline video. The previous thread screen stays in the app as fallback.
+- Thread: Android and iOS open the redesigned Thread screen with nested replies, the muted reply rail, collapse and auto-collapse, jump button and jump-to-last-seen, in-thread search, Files grid, page save, quote previews and backlinks, OP/new filters, live refresh, and 4plebs archive lookup. Android plays one https video inline with the existing player; iOS keeps the thumbnail plus viewer until the clean-room iOS inline player lands. The previous thread screen stays in the app as fallback.
 - Feed: Android and iOS open the redesigned Home feed with Card, Compact, and Grid layouts, per-surface layout memory, sort tabs, pull to refresh, and Choose boards on an empty Home. The previous feed stays in the app and is not shown.
 - Immersive scroll: Android and iOS offer the full-screen immersive card scroll from the redesigned Feed layout sheet, with vertical thread paging, horizontal file paging, spoiler covers, saving, and an expanded-window reply side panel. Video files show a still frame with a play badge that opens the existing player until the clean-room player lands.
 - Media viewer: Android and iOS open the redesigned media viewer for images, spoiler covers, saving, and sharing. Video files show a still frame with a play badge that opens the existing player until the clean-room player lands. The previous viewer stays in the app as fallback.
